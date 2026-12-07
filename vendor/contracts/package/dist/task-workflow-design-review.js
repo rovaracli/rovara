@@ -520,8 +520,8 @@ function cleanText(text) {
 }
 /**
  * A person answered the question card. Every question needs one answer (an option of that question, words, or both), the answers are cleaned (credentials redacted, control characters made
- * spaces) and kept with who gave them, and the planner runs again to resolve the findings (PLAN/READY). `by` is the person the broker authenticated and allowed (the requester, or the
- * high-risk approver for a high-risk question); nothing from the answer's own words says who they are.
+ * spaces) and kept with who gave them and from which surface, and the planner runs again to resolve the findings (PLAN/READY). `by` is the person the broker authenticated and allowed (the task's owner or a People
+ * co-owner, by the Ask's rule `askMayAnswer`; owner decision G1206-256); nothing from the answer's own words says who they are.
  */
 export function answerDesignQuestions(currentInput, input) {
     const { current, review } = located(currentInput, input.expectedRevision, { stage: "PLAN", states: ["WAITING"], statuses: ["waiting_answers"] });
@@ -546,7 +546,7 @@ export function answerDesignQuestions(currentInput, input) {
         return { questionId: answer.questionId, ...(answer.optionId === undefined ? {} : { optionId: answer.optionId }), ...(text === undefined || text === "" ? {} : { text }) };
     });
     const ordered = questions.map((question) => cleaned.find((answer) => answer.questionId === question.id));
-    const record = { ...round, answers: { by: { actorId: actor.data }, at: input.now, answers: ordered } };
+    const record = { ...round, answers: { by: { actorId: actor.data }, at: input.now, answers: ordered, ...(input.surface === undefined ? {} : { surface: input.surface }) } };
     const { waiting: _waiting, ...answered } = review;
     void _waiting;
     return moved(current, { stage: "PLAN", state: "READY", review: { ...answered, status: "resolving", rounds: withLastRound(review, record) }, now: input.now });

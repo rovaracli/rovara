@@ -142,8 +142,8 @@ export declare const CompanyAiSourceViewSchema: z.ZodObject<{
     updatedBy: z.ZodOptional<z.ZodString>;
     state: z.ZodCatch<z.ZodEnum<{
         none: "none";
-        chosen: "chosen";
         unreadable: "unreadable";
+        chosen: "chosen";
     }>>;
 }, z.core.$loose>;
 export type CompanyAiSourceView = z.infer<typeof CompanyAiSourceViewSchema>;

@@ -592,6 +592,21 @@ describe("a project's AI and spend limit", () => {
    expect(sent[1]!.body).toEqual({ expectedRevision: 3, perTaskUsd: null });
   } finally { f.close(); }
  });
+ it("says what a task here starts with, what Keep going adds, who may go past twice, and the company's hard cap; an older server (no `ceiling`) shows today's view", async () => {
+  const ceiling = { usd: 10, source: "bootstrap", keepGoingStepUsd: 5, ownerUpToUsd: 20, hardCapUsd: 15 };
+  const withCeiling = mountAlone(h(ProjectSpendLimits, { project: "web", developerId: me }), () => ({ status: 200, body: { ...limits({ sameAsCompany: true, usd: null }), ceiling } }), "/app/setup");
+  try {
+   const line = (await screen.findByTestId("project-spend-ceiling")).textContent;
+   expect(line).toContain("A task here starts with $10.00 (the default, since neither the project nor the company set one). Keep going adds $5.00; the task's owner can go up to $20.00.");
+   expect(line).toContain("No raise goes past the company's hard cap of $15.00 per task.");
+   expect(line).toContain("a company owner, a company admin or a project admin beyond");
+  } finally { withCeiling.close(); }
+  const older = mountAlone(h(ProjectSpendLimits, { project: "web", developerId: me }), () => ({ status: 200, body: limits({ sameAsCompany: true, usd: null }) }), "/app/setup");
+  try {
+   await screen.findByTestId("project-spend-same");
+   expect(screen.queryByTestId("project-spend-ceiling")).toBeNull();
+  } finally { older.close(); }
+ });
  it("the project's admin gets Save at once (no step-up since owner DEC 254zzz73); a read failure says fixed words, never the server's", async () => {
   const f = mountAlone(h(ProjectSpendLimits, { project: "web", developerId: me }), () => ({ status: 200, body: limits({ sameAsCompany: true, usd: null }) }));
   try {

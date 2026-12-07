@@ -89,11 +89,11 @@ export declare const LatestCheckSchema: z.ZodObject<{
             error: "error";
             success: "success";
             skipped: "skipped";
-            cancelled: "cancelled";
-            failure: "failure";
-            neutral: "neutral";
             timed_out: "timed_out";
+            neutral: "neutral";
             stale: "stale";
+            failure: "failure";
+            cancelled: "cancelled";
             action_required: "action_required";
             startup_failure: "startup_failure";
         }>>;

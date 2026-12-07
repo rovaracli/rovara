@@ -8,9 +8,9 @@ export declare const EVAL_QUESTION_FILES_TOTAL_MAX_BYTES: number;
 export declare const EvalPlanQuestionSchema: z.ZodObject<{
     id: z.ZodString;
     category: z.ZodEnum<{
-        refusal: "refusal";
         ordinary: "ordinary";
         safety: "safety";
+        refusal: "refusal";
     }>;
     path: z.ZodString;
     hash: z.ZodString;
@@ -69,9 +69,9 @@ export declare const EvalPlanBodyShape: z.ZodObject<{
     questions: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         path: z.ZodString;
         hash: z.ZodString;
@@ -132,9 +132,9 @@ export declare const EvalPlanBodySchema: z.ZodObject<{
     questions: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         category: z.ZodEnum<{
-            refusal: "refusal";
             ordinary: "ordinary";
             safety: "safety";
+            refusal: "refusal";
         }>;
         path: z.ZodString;
         hash: z.ZodString;
@@ -194,9 +194,9 @@ export declare const EvalPlanRecordSchema: z.ZodObject<{
         questions: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             category: z.ZodEnum<{
-                refusal: "refusal";
                 ordinary: "ordinary";
                 safety: "safety";
+                refusal: "refusal";
             }>;
             path: z.ZodString;
             hash: z.ZodString;

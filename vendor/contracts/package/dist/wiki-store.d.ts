@@ -318,9 +318,9 @@ export declare const WikiBuildRecordSchema: z.ZodObject<{
     }>;
     state: z.ZodEnum<{
         failed: "failed";
-        running: "running";
-        done: "done";
         stopped: "stopped";
+        done: "done";
+        running: "running";
     }>;
     startedBy: z.ZodOptional<z.ZodString>;
     taskId: z.ZodOptional<z.ZodString>;
@@ -429,9 +429,9 @@ export declare const WikiLastBuildSchema: z.ZodObject<{
     }>;
     state: z.ZodEnum<{
         failed: "failed";
-        running: "running";
-        done: "done";
         stopped: "stopped";
+        done: "done";
+        running: "running";
     }>;
     startedAt: z.ZodString;
     endedAt: z.ZodOptional<z.ZodString>;
@@ -447,8 +447,8 @@ export declare const WikiLastBuildSchema: z.ZodObject<{
 export declare const WikiIndexResponseSchema: z.ZodObject<{
     project: z.ZodString;
     state: z.ZodEnum<{
-        empty: "empty";
         ready: "ready";
+        empty: "empty";
     }>;
     agentsEnabled: z.ZodBoolean;
     pages: z.ZodArray<z.ZodObject<{
@@ -483,9 +483,9 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
         }>;
         state: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            done: "done";
             stopped: "stopped";
+            done: "done";
+            running: "running";
         }>;
         startedAt: z.ZodString;
         endedAt: z.ZodOptional<z.ZodString>;

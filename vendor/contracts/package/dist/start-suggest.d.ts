@@ -26,9 +26,9 @@ export declare const START_SMALL_TALK_KINDS: readonly ["greeting", "thanks", "he
 export declare const StartSuggestResponseSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         unknown: "unknown";
+        question: "question";
         small_change: "small_change";
         unclear: "unclear";
-        question: "question";
         large_change: "large_change";
         small_talk: "small_talk";
     }>;
@@ -38,8 +38,8 @@ export declare const StartSuggestResponseSchema: z.ZodObject<{
         failed: "failed";
     }>;
     pick: z.ZodEnum<{
-        answer: "answer";
         full: "full";
+        answer: "answer";
         quick: "quick";
     }>;
     smallTalk: z.ZodOptional<z.ZodEnum<{

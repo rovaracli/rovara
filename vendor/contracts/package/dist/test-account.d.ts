@@ -258,8 +258,8 @@ declare const TestAccountObjectSchema: z.ZodObject<{
     }, z.core.$strict>>;
     status: z.ZodEnum<{
         expired: "expired";
-        pending: "pending";
         active: "active";
+        pending: "pending";
         suspended: "suspended";
         deleting: "deleting";
     }>;
@@ -317,8 +317,8 @@ export declare function testAccountSchemaFor(options?: TestAccountSchemaOptions)
     }, z.core.$strict>>;
     status: z.ZodEnum<{
         expired: "expired";
-        pending: "pending";
         active: "active";
+        pending: "pending";
         suspended: "suspended";
         deleting: "deleting";
     }>;
@@ -366,8 +366,8 @@ export declare const TestAccountSchema: z.ZodObject<{
     }, z.core.$strict>>;
     status: z.ZodEnum<{
         expired: "expired";
-        pending: "pending";
         active: "active";
+        pending: "pending";
         suspended: "suspended";
         deleting: "deleting";
     }>;

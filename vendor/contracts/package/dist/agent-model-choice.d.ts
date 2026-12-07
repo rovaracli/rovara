@@ -28,10 +28,26 @@ export declare const OfferedModelLimitsSchema: z.ZodObject<{
     maxOutputTokens: z.ZodNumber;
 }, z.core.$strict>;
 /**
+ * A model's retirement, as data from its provider (a list's lifecycle dates, or one dated entry an operator made from the vendor's own page): the first day the provider no longer serves it (`YYYY-MM-DD`, UTC)
+ * and the replacement the provider named, a model name. On an offered model it is a warning (the model still works until the day); in `retired` it is a model already shut down.
+ */
+export declare const ModelRetirementDaySchema: z.ZodString;
+export declare const OfferedModelRetirementSchema: z.ZodObject<{
+    on: z.ZodString;
+    replacement: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+export declare const RetiredAgentModelSchema: z.ZodObject<{
+    model: z.ZodString;
+    on: z.ZodString;
+    replacement: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+export type RetiredAgentModel = z.infer<typeof RetiredAgentModelSchema>;
+/**
  * Optional facts about a live OpenRouter model (all additive; a gateway that sends none answers exactly as before): `priceKnown: false` in place of `price` (OpenRouter lists no price, as for a router),
  * `free` (a `:free` model: rate-limited, and the provider may keep prompts), `tested` (one of the models Rovara proved by hand), `limits`.
  */
 export declare const OfferedAgentModelSchema: z.ZodObject<{
+    displayName: z.ZodOptional<z.ZodString>;
     model: z.ZodString;
     price: z.ZodOptional<z.ZodObject<{
         inputUsdPerMillion: z.ZodNumber;
@@ -50,12 +66,17 @@ export declare const OfferedAgentModelSchema: z.ZodObject<{
         contextWindow: z.ZodNumber;
         maxOutputTokens: z.ZodNumber;
     }, z.core.$strict>>;
+    retiring: z.ZodOptional<z.ZodObject<{
+        on: z.ZodString;
+        replacement: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type OfferedAgentModel = z.infer<typeof OfferedAgentModelSchema>;
 /** What the gateway offers one company's agents. Never empty (a gateway that offers none answers a refusal instead), and a model is listed once. */
 export declare const OfferedAgentModelsSchema: z.ZodObject<{
     version: z.ZodLiteral<1>;
     models: z.ZodArray<z.ZodObject<{
+        displayName: z.ZodOptional<z.ZodString>;
         model: z.ZodString;
         price: z.ZodOptional<z.ZodObject<{
             inputUsdPerMillion: z.ZodNumber;
@@ -74,7 +95,16 @@ export declare const OfferedAgentModelsSchema: z.ZodObject<{
             contextWindow: z.ZodNumber;
             maxOutputTokens: z.ZodNumber;
         }, z.core.$strict>>;
+        retiring: z.ZodOptional<z.ZodObject<{
+            on: z.ZodString;
+            replacement: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
     }, z.core.$strict>>;
+    retired: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        model: z.ZodString;
+        on: z.ZodString;
+        replacement: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
     reviewerAccess: z.ZodOptional<z.ZodObject<{
         companyId: z.ZodString;
         companyLimitUsd: z.ZodNumber;
@@ -160,6 +190,7 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                     provider: z.ZodString;
                     modelId: z.ZodString;
                 }, z.core.$strict>;
+                displayName: z.ZodOptional<z.ZodString>;
                 thinkingLevel: z.ZodNullable<z.ZodEnum<{
                     off: "off";
                     minimal: "minimal";
@@ -245,6 +276,7 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                 provider: z.ZodString;
                 modelId: z.ZodString;
             }, z.core.$strict>;
+            displayName: z.ZodOptional<z.ZodString>;
             company: z.ZodString;
             label: z.ZodString;
             priced: z.ZodBoolean;
@@ -263,6 +295,7 @@ export declare const AgentModelPageSchema: z.ZodObject<{
     offered: z.ZodObject<{
         version: z.ZodLiteral<1>;
         models: z.ZodArray<z.ZodObject<{
+            displayName: z.ZodOptional<z.ZodString>;
             model: z.ZodString;
             price: z.ZodOptional<z.ZodObject<{
                 inputUsdPerMillion: z.ZodNumber;
@@ -281,7 +314,16 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                 contextWindow: z.ZodNumber;
                 maxOutputTokens: z.ZodNumber;
             }, z.core.$strict>>;
+            retiring: z.ZodOptional<z.ZodObject<{
+                on: z.ZodString;
+                replacement: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
+        retired: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            model: z.ZodString;
+            on: z.ZodString;
+            replacement: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
         reviewerAccess: z.ZodOptional<z.ZodObject<{
             companyId: z.ZodString;
             companyLimitUsd: z.ZodNumber;

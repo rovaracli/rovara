@@ -58,13 +58,14 @@ export declare const TaskPeopleViewSchema: z.ZodObject<{
         method: z.ZodOptional<z.ZodEnum<{
             slack: "slack";
             github: "github";
-            oidc: "oidc";
-            cloud: "cloud";
             saml: "saml";
+            cloud: "cloud";
+            oidc: "oidc";
         }>>;
     }, z.core.$strict>>;
     canManage: z.ZodBoolean;
     canTakeOwnership: z.ZodBoolean;
+    changesAvailable: z.ZodOptional<z.ZodBoolean>;
     addPeopleUrl: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type TaskPeopleView = z.infer<typeof TaskPeopleViewSchema>;
@@ -113,13 +114,14 @@ export declare const TaskPeopleChangeResultSchema: z.ZodDiscriminatedUnion<[z.Zo
             method: z.ZodOptional<z.ZodEnum<{
                 slack: "slack";
                 github: "github";
-                oidc: "oidc";
-                cloud: "cloud";
                 saml: "saml";
+                cloud: "cloud";
+                oidc: "oidc";
             }>>;
         }, z.core.$strict>>;
         canManage: z.ZodBoolean;
         canTakeOwnership: z.ZodBoolean;
+        changesAvailable: z.ZodOptional<z.ZodBoolean>;
         addPeopleUrl: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
 }, z.core.$strict>], "status">;
@@ -147,13 +149,14 @@ export declare const TaskPeopleViewResponseSchema: z.ZodObject<{
             method: z.ZodOptional<z.ZodEnum<{
                 slack: "slack";
                 github: "github";
-                oidc: "oidc";
-                cloud: "cloud";
                 saml: "saml";
+                cloud: "cloud";
+                oidc: "oidc";
             }>>;
         }, z.core.$strict>>;
         canManage: z.ZodBoolean;
         canTakeOwnership: z.ZodBoolean;
+        changesAvailable: z.ZodOptional<z.ZodBoolean>;
         addPeopleUrl: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     requestId: z.ZodString;
@@ -189,13 +192,14 @@ export declare const TaskPeopleChangeResponseSchema: z.ZodObject<{
                 method: z.ZodOptional<z.ZodEnum<{
                     slack: "slack";
                     github: "github";
-                    oidc: "oidc";
-                    cloud: "cloud";
                     saml: "saml";
+                    cloud: "cloud";
+                    oidc: "oidc";
                 }>>;
             }, z.core.$strict>>;
             canManage: z.ZodBoolean;
             canTakeOwnership: z.ZodBoolean;
+            changesAvailable: z.ZodOptional<z.ZodBoolean>;
             addPeopleUrl: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
     }, z.core.$strict>], "status">;

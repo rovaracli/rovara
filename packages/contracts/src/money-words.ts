@@ -44,8 +44,19 @@ export const WHO_APPROVES_ADMIN_VALUE = "A company owner or admin";
 export const KEEP_GOING_TITLE = "Keep going?";
 export const KEEP_GOING_LABEL = "Keep going";
 export const keepGoingQuestion = (moreUsd?: number): string => (moreUsd === undefined ? KEEP_GOING_TITLE + " This task reached its limit." : KEEP_GOING_TITLE + " This task reached its limit. Add $" + moreUsd.toFixed(2) + " more?");
-/** The line for a person who may not answer the card because the amount takes the task past twice its limit: a company owner or admin must. */
-export const KEEP_GOING_NEEDS_ADMIN_WORDS = "This would take the task past twice its limit, so only a company owner or admin can allow it. Ask one of them, or close the task.";
+/**
+ * Past twice the task's limit only an admin answers (Code PR 1923, `task.keep_going_beyond`): a company owner, a company admin, or the project's administrator, who need not own the task. Code marks such a card with the chip
+ * "Who answers" and gives the person who may not answer no Keep going button; a person who may sees the second line.
+ */
+export const KEEP_GOING_WHO_ANSWERS_LABEL = "Who answers";
+/** The card's other chip: "Reached; $5.00 more asked" (the amount only for a person who may see money). */
+export const KEEP_GOING_LIMIT_LABEL = "Task limit";
+/** The line for a person who may not answer the card because the amount takes the task past twice its limit (Code's own refusal words, word for word). */
+export const KEEP_GOING_NEEDS_ADMIN_WORDS = "This would take the task past twice its limit, so only a company owner or admin, or the project's administrator, can add more. Ask one of them, or close the task.";
+/** The line for a person who may answer it as an admin, whether or not the task is theirs. */
+export const KEEP_GOING_ADMIN_MAY_WORDS = "This task is past twice its limit. As a company owner, company admin or project admin you can allow more.";
+/** What closing says to an admin who is not the task's owner: only its owner closes it; they may allow more. */
+export const KEEP_GOING_ONLY_OWNER_CLOSES_WORDS = "Only the task's owner can close it. You can allow more instead.";
 /** What an older Code (before Code PR 1923) says for a task whose planning used what it was allowed: the same decision under its old title. Read only, so a card from an older Code still draws; new Code never sends it. */
 export const PLANNING_MORE_TITLE = "Planning needs more than expected";
 export const planningMoreQuestion = (moreUsd?: number): string => PLANNING_MORE_TITLE + ": allow " + (moreUsd === undefined ? "more" : "up to $" + moreUsd.toFixed(2) + " more") + "?";

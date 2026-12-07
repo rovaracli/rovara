@@ -78,12 +78,12 @@ export declare const SessionViewSchema: z.ZodObject<{
     }, z.core.$strict>], "kind">;
     status: z.ZodEnum<{
         failed: "failed";
-        running: "running";
-        cancelled: "cancelled";
-        waiting: "waiting";
-        paused: "paused";
         stopped: "stopped";
+        waiting: "waiting";
         starting: "starting";
+        paused: "paused";
+        cancelled: "cancelled";
+        running: "running";
         needs_person: "needs_person";
         succeeded: "succeeded";
     }>;
@@ -93,9 +93,9 @@ export declare const SessionViewSchema: z.ZodObject<{
     display: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             failed: "failed";
-            merged: "merged";
             queued: "queued";
             checking: "checking";
+            merged: "merged";
             planning: "planning";
             closed: "closed";
             needs_you: "needs_you";
@@ -172,12 +172,12 @@ export declare const SessionViewSchema: z.ZodObject<{
         following: z.ZodBoolean;
         actions: z.ZodArray<z.ZodEnum<{
             stop: "stop";
-            close: "close";
             handoff: "handoff";
+            close: "close";
             retry: "retry";
+            comment: "comment";
             share: "share";
             watch: "watch";
-            comment: "comment";
             steer: "steer";
             take_over: "take_over";
             make_agent: "make_agent";
@@ -285,10 +285,10 @@ export declare const SessionViewSchema: z.ZodObject<{
                 id: z.ZodString;
                 name: z.ZodString;
                 source: z.ZodEnum<{
+                    tracker: "tracker";
                     moved: "moved";
                     chosen: "chosen";
                     confirmed_at_plan: "confirmed_at_plan";
-                    tracker: "tracker";
                     inherited: "inherited";
                 }>;
             }, z.core.$strict>>>;
@@ -314,9 +314,9 @@ export declare const SessionViewSchema: z.ZodObject<{
             statusView: z.ZodOptional<z.ZodObject<{
                 state: z.ZodEnum<{
                     failed: "failed";
-                    merged: "merged";
                     queued: "queued";
                     checking: "checking";
+                    merged: "merged";
                     planning: "planning";
                     closed: "closed";
                     needs_you: "needs_you";
@@ -372,6 +372,31 @@ export declare const SessionViewSchema: z.ZodObject<{
                     words: z.ZodString;
                 }, z.core.$loose>>;
             }, z.core.$loose>>>;
+            messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                messageId: z.ZodString;
+                source: z.ZodEnum<{
+                    slack: "slack";
+                    linear: "linear";
+                    web: "web";
+                }>;
+                author: z.ZodObject<{
+                    developerId: z.ZodString;
+                    name: z.ZodString;
+                }, z.core.$strict>;
+                text: z.ZodString;
+                at: z.ZodString;
+                state: z.ZodEnum<{
+                    answered: "answered";
+                    sent: "sent";
+                    seen: "seen";
+                }>;
+                seenAt: z.ZodOptional<z.ZodString>;
+                answeredAt: z.ZodOptional<z.ZodString>;
+                detail: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>>>;
+            canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+            canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+            canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
             reviewFindings: z.ZodOptional<z.ZodObject<{
                 findings: z.ZodArray<z.ZodObject<{
                     findingId: z.ZodString;
@@ -534,9 +559,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                     id: z.ZodString;
                     type: z.ZodEnum<{
                         plan: "plan";
+                        answer: "answer";
                         design: "design";
                         requirements: "requirements";
-                        answer: "answer";
                         test_plan: "test_plan";
                         review_report: "review_report";
                     }>;
@@ -811,6 +836,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                         broken: z.ZodOptional<z.ZodLiteral<true>>;
                         neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                        alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                        reason: z.ZodOptional<z.ZodString>;
                         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                     }, z.core.$strict>>;
                     reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -836,8 +863,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
                         PASS: "PASS";
-                        INTERRUPTED: "INTERRUPTED";
                         FINDINGS: "FINDINGS";
+                        INTERRUPTED: "INTERRUPTED";
                     }>;
                     failureReason: z.ZodOptional<z.ZodEnum<{
                         TIMEOUT: "TIMEOUT";
@@ -872,6 +899,14 @@ export declare const SessionViewSchema: z.ZodObject<{
                             should_fix: "should_fix";
                             note: "note";
                         }>>;
+                        kind: z.ZodOptional<z.ZodEnum<{
+                            security: "security";
+                            secret: "secret";
+                            dangerous_file: "dangerous_file";
+                            robustness: "robustness";
+                            quality: "quality";
+                            outside_tier: "outside_tier";
+                        }>>;
                     }, z.core.$strict>, unknown>>, unknown>;
                     readOnly: z.ZodLiteral<true>;
                     recordedAt: z.ZodString;
@@ -890,6 +925,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                         evidence: z.ZodString;
                     }, z.core.$strict>>>;
                     modelFailure: z.ZodOptional<z.ZodString>;
+                    reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
                 }, z.core.$strict>>>;
                 acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     candidateDigest: z.ZodString;
@@ -1415,14 +1451,14 @@ export declare const SessionViewSchema: z.ZodObject<{
                             needed: z.ZodBoolean;
                             reasons: z.ZodArray<z.ZodEnum<{
                                 auth: "auth";
+                                money: "money";
+                                infrastructure: "infrastructure";
                                 new_api: "new_api";
                                 api_change: "api_change";
                                 data_model: "data_model";
                                 cross_repo_or_service: "cross_repo_or_service";
                                 new_dependency: "new_dependency";
-                                money: "money";
                                 pii: "pii";
-                                infrastructure: "infrastructure";
                                 small_change: "small_change";
                                 bug_fix: "bug_fix";
                             }>>;
@@ -1499,8 +1535,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         points: z.ZodArray<z.ZodObject<{
                             id: z.ZodString;
                             severity: z.ZodEnum<{
-                                note: "note";
                                 blocking: "blocking";
+                                note: "note";
                             }>;
                             text: z.ZodString;
                             claimId: z.ZodOptional<z.ZodString>;
@@ -1539,31 +1575,31 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>;
                     reasons: z.ZodArray<z.ZodEnum<{
                         auth: "auth";
+                        money: "money";
+                        infrastructure: "infrastructure";
                         new_api: "new_api";
                         api_change: "api_change";
                         data_model: "data_model";
                         cross_repo_or_service: "cross_repo_or_service";
                         new_dependency: "new_dependency";
-                        money: "money";
                         pii: "pii";
-                        infrastructure: "infrastructure";
                         small_change: "small_change";
                         bug_fix: "bug_fix";
                     }>>;
                     note: z.ZodOptional<z.ZodString>;
                     status: z.ZodEnum<{
                         not_run: "not_run";
+                        done: "done";
                         estimating: "estimating";
                         waiting_cost: "waiting_cost";
                         running: "running";
                         resolving: "resolving";
                         waiting_answers: "waiting_answers";
-                        done: "done";
                         stopped_at_cap: "stopped_at_cap";
                     }>;
                     tier: z.ZodEnum<{
-                        standard: "standard";
                         light: "light";
+                        standard: "standard";
                         thorough: "thorough";
                     }>;
                     estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -1598,13 +1634,13 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }, z.core.$strict>;
                         at: z.ZodString;
                         from: z.ZodEnum<{
-                            standard: "standard";
                             light: "light";
+                            standard: "standard";
                             thorough: "thorough";
                         }>;
                         tier: z.ZodEnum<{
-                            standard: "standard";
                             light: "light";
+                            standard: "standard";
                             thorough: "thorough";
                         }>;
                     }, z.core.$strict>], "kind">>>;
@@ -1636,6 +1672,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 packetDigest: z.ZodString;
                                 verified: z.ZodBoolean;
                                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                    timeout: "timeout";
                                     packet_digest_mismatch: "packet_digest_mismatch";
                                     session_reused: "session_reused";
                                     tool_not_read_only: "tool_not_read_only";
@@ -1643,7 +1680,6 @@ export declare const SessionViewSchema: z.ZodObject<{
                                     first_call_mismatch: "first_call_mismatch";
                                     no_usage_record: "no_usage_record";
                                     unreadable_output: "unreadable_output";
-                                    timeout: "timeout";
                                 }>>;
                                 tokensIn: z.ZodNumber;
                                 tokensOut: z.ZodNumber;
@@ -1670,9 +1706,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 text: z.ZodString;
                                 action: z.ZodOptional<z.ZodEnum<{
                                     fixed: "fixed";
+                                    declined: "declined";
                                     contested: "contested";
                                     asked: "asked";
-                                    declined: "declined";
                                 }>>;
                                 settled: z.ZodOptional<z.ZodBoolean>;
                             }, z.core.$strict>>;
@@ -1725,6 +1761,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                             filesRead: z.ZodArray<z.ZodString>;
                             verified: z.ZodBoolean;
                             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                timeout: "timeout";
                                 packet_digest_mismatch: "packet_digest_mismatch";
                                 session_reused: "session_reused";
                                 tool_not_read_only: "tool_not_read_only";
@@ -1732,7 +1769,6 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 first_call_mismatch: "first_call_mismatch";
                                 no_usage_record: "no_usage_record";
                                 unreadable_output: "unreadable_output";
-                                timeout: "timeout";
                             }>>;
                             inputProof: z.ZodOptional<z.ZodEnum<{
                                 proxy_first_call: "proxy_first_call";
@@ -1827,9 +1863,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                             findingId: z.ZodString;
                             action: z.ZodEnum<{
                                 fixed: "fixed";
+                                declined: "declined";
                                 contested: "contested";
                                 asked: "asked";
-                                declined: "declined";
                             }>;
                             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                 kind: z.ZodLiteral<"design">;
@@ -1918,6 +1954,15 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 optionId: z.ZodOptional<z.ZodString>;
                                 text: z.ZodOptional<z.ZodString>;
                             }, z.core.$strict>>;
+                            surface: z.ZodOptional<z.ZodEnum<{
+                                slack: "slack";
+                                github: "github";
+                                jira: "jira";
+                                linear: "linear";
+                                mcp: "mcp";
+                                web: "web";
+                                cli: "cli";
+                            }>>;
                         }, z.core.$strict>>;
                         oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                         mergeModel: z.ZodOptional<z.ZodObject<{
@@ -1954,13 +1999,13 @@ export declare const SessionViewSchema: z.ZodObject<{
                     notRunReason: z.ZodOptional<z.ZodEnum<{
                         skipped: "skipped";
                         timeout: "timeout";
+                        cancelled: "cancelled";
                         no_model_source: "no_model_source";
                         no_verified_model: "no_verified_model";
                         cost_declined: "cost_declined";
                         worker_failed: "worker_failed";
                         inputs_unverified: "inputs_unverified";
                         rearm_limit: "rearm_limit";
-                        cancelled: "cancelled";
                         task_limit: "task_limit";
                         switched_off: "switched_off";
                     }>>;
@@ -2078,6 +2123,16 @@ export declare const SessionViewSchema: z.ZodObject<{
                         changedCode: z.ZodNumber;
                         rounds: z.ZodOptional<z.ZodNumber>;
                     }, z.core.$strict>>>;
+                    securityReview: z.ZodOptional<z.ZodObject<{
+                        level: z.ZodEnum<{
+                            light: "light";
+                            normal: "normal";
+                            full: "full";
+                        }>;
+                        code: z.ZodString;
+                        reason: z.ZodString;
+                        candidateDigest: z.ZodString;
+                    }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 fixRounds: z.ZodOptional<z.ZodObject<{
                     ci: z.ZodNumber;
@@ -2232,11 +2287,11 @@ export declare const SessionViewSchema: z.ZodObject<{
             }, z.core.$strict>>;
             failure: z.ZodOptional<z.ZodObject<{
                 category: z.ZodEnum<{
-                    setup_failed: "setup_failed";
                     timed_out: "timed_out";
+                    setup_failed: "setup_failed";
+                    interrupted: "interrupted";
                     worker_unavailable: "worker_unavailable";
                     task_failed: "task_failed";
-                    interrupted: "interrupted";
                     publication_failed: "publication_failed";
                     budget_exhausted: "budget_exhausted";
                 }>;
@@ -2275,7 +2330,13 @@ export declare const SessionViewSchema: z.ZodObject<{
             closing: z.ZodOptional<z.ZodBoolean>;
             queue: z.ZodOptional<z.ZodObject<{
                 position: z.ZodNumber;
+                words: z.ZodOptional<z.ZodString>;
                 aheadOf: z.ZodArray<z.ZodString>;
+                holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    taskId: z.ZodString;
+                    title: z.ZodString;
+                    needsPerson: z.ZodBoolean;
+                }, z.core.$strict>>>;
             }, z.core.$strict>>;
             queuedStart: z.ZodOptional<z.ZodObject<{
                 queuedAt: z.ZodString;
@@ -2380,10 +2441,10 @@ export declare const SessionViewSchema: z.ZodObject<{
                     name: z.ZodString;
                     status: z.ZodEnum<{
                         failed: "failed";
-                        running: "running";
-                        done: "done";
-                        waiting: "waiting";
                         pending: "pending";
+                        waiting: "waiting";
+                        done: "done";
+                        running: "running";
                     }>;
                     report: z.ZodOptional<z.ZodString>;
                     tools: z.ZodOptional<z.ZodObject<{
@@ -2573,16 +2634,16 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         label: z.ZodEnum<{
                             real: "real";
+                            not_available: "not_available";
                             test_account: "test_account";
                             vendor_test: "vendor_test";
-                            faked_by_tests: "faked_by_tests";
-                            not_available: "not_available";
                             real_project_image: "real_project_image";
                             company_approved: "company_approved";
                             rovara_local_aws: "rovara_local_aws";
                             recorded_fake: "recorded_fake";
                             hand_written_fake: "hand_written_fake";
                             rovara_made_fake: "rovara_made_fake";
+                            faked_by_tests: "faked_by_tests";
                         }>;
                         imageDigest: z.ZodOptional<z.ZodString>;
                         fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -2590,8 +2651,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         approvedAt: z.ZodOptional<z.ZodString>;
                         mockSpecResult: z.ZodOptional<z.ZodEnum<{
                             matches: "matches";
-                            no_spec: "no_spec";
                             mismatch: "mismatch";
+                            no_spec: "no_spec";
                         }>>;
                         mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                             github: "github";
@@ -2625,8 +2686,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     accounts: z.ZodArray<z.ZodObject<{
                         profileId: z.ZodString;
                         kind: z.ZodEnum<{
-                            registered: "registered";
                             run_scoped: "run_scoped";
+                            registered: "registered";
                         }>;
                     }, z.core.$strict>>;
                 }, z.core.$strict>;
@@ -2659,8 +2720,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>;
                     class: z.ZodEnum<{
                         fixed: "fixed";
-                        regression: "regression";
                         passing: "passing";
+                        regression: "regression";
                         already_failing: "already_failing";
                         failing_no_before: "failing_no_before";
                         not_rerun: "not_rerun";
@@ -2745,8 +2806,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 low: "low";
                                 medium: "medium";
                                 high: "high";
-                                info: "info";
                                 critical: "critical";
+                                info: "info";
                             }>;
                             path: z.ZodString;
                             line: z.ZodNumber;
@@ -2776,18 +2837,18 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     selected: z.ZodNumber;
                     total: z.ZodNumber;
@@ -2830,8 +2891,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -2862,8 +2923,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -2884,8 +2945,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -2907,8 +2968,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -2929,8 +2990,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -3019,8 +3080,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         failed: "failed";
                         passed: "passed";
                         not_run: "not_run";
-                        pending: "pending";
                         blocked: "blocked";
+                        pending: "pending";
                         known_failing: "known_failing";
                     }>;
                     reason: z.ZodOptional<z.ZodEnum<{
@@ -3063,6 +3124,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>>;
                     passedTests: z.ZodOptional<z.ZodNumber>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                    detail: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -3139,8 +3201,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                 }>;
                 step: z.ZodNumber;
                 reason: z.ZodEnum<{
-                    exited: "exited";
                     timed_out: "timed_out";
+                    exited: "exited";
                     killed: "killed";
                     could_not_run: "could_not_run";
                 }>;
@@ -3183,16 +3245,16 @@ export declare const SessionViewSchema: z.ZodObject<{
                 }, z.core.$strict>>;
                 draft: z.ZodBoolean;
                 headSha: z.ZodString;
+                taskId: z.ZodString;
                 state: z.ZodEnum<{
                     open: "open";
                     merged: "merged";
                     closed: "closed";
                 }>;
-                taskId: z.ZodString;
                 ci: z.ZodEnum<{
                     none: "none";
-                    pending: "pending";
                     unreadable: "unreadable";
+                    pending: "pending";
                     passing: "passing";
                     failing: "failing";
                     required_missing: "required_missing";
@@ -3218,8 +3280,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>;
                     reason: z.ZodOptional<z.ZodEnum<{
                         skipped: "skipped";
-                        neutral: "neutral";
                         timed_out: "timed_out";
+                        neutral: "neutral";
                     }>>;
                     until: z.ZodOptional<z.ZodString>;
                     expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -3263,8 +3325,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>;
                     reason: z.ZodOptional<z.ZodEnum<{
                         skipped: "skipped";
-                        neutral: "neutral";
                         timed_out: "timed_out";
+                        neutral: "neutral";
                     }>>;
                     until: z.ZodOptional<z.ZodString>;
                     expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -3380,11 +3442,11 @@ export declare const SessionViewSchema: z.ZodObject<{
             }, z.core.$strict>], "kind">;
             status: z.ZodEnum<{
                 failed: "failed";
-                running: "running";
-                cancelled: "cancelled";
+                timed_out: "timed_out";
                 waiting: "waiting";
                 paused: "paused";
-                timed_out: "timed_out";
+                cancelled: "cancelled";
+                running: "running";
                 succeeded: "succeeded";
             }>;
             currentSeq: z.ZodNumber;
@@ -3409,12 +3471,12 @@ export declare const SessionViewSchema: z.ZodObject<{
                 }>;
                 status: z.ZodEnum<{
                     failed: "failed";
-                    running: "running";
-                    cancelled: "cancelled";
-                    waiting: "waiting";
-                    paused: "paused";
                     timed_out: "timed_out";
+                    waiting: "waiting";
                     starting: "starting";
+                    paused: "paused";
+                    cancelled: "cancelled";
+                    running: "running";
                     succeeded: "succeeded";
                 }>;
                 attempt: z.ZodNumber;
@@ -3523,7 +3585,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     });
-    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+    status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
     cost: {
         payer: {
             kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -3562,7 +3624,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
         level: "unknown" | "view" | "use" | "edit";
         owner: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         mayMerge?: true | undefined;
         ownerLeft?: string | undefined;
         chargedTo?: string | undefined;
@@ -3917,7 +3979,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             feature?: ({
                 id: string;
                 name: string;
-                source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
             } & {
                 [other: string]: unknown;
             }) | null | undefined;
@@ -3929,7 +3991,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             statusView?: ({
-                state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                 reason?: string | undefined;
                 next?: string | undefined;
                 nextOthers?: string | undefined;
@@ -3999,6 +4061,27 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            messages?: ({
+                messageId: string;
+                source: "slack" | "unknown" | "linear" | "web";
+                author: {
+                    developerId: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                text: string;
+                at: string;
+                state: "unknown" | "answered" | "sent" | "seen";
+                seenAt?: string | undefined;
+                answeredAt?: string | undefined;
+                detail?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            canMessage?: boolean | undefined;
+            canRetryFeedback?: boolean | undefined;
+            canAnswerQuestions?: boolean | undefined;
             reviewFindings?: ({
                 findings: ({
                     findingId: string;
@@ -4028,7 +4111,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 updatedAt: string;
                 artifacts: ({
                     id: string;
-                    type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                    type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                     version: number;
                     sha256: string;
                     producer: string;
@@ -4401,6 +4484,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         programNotFound?: true | undefined;
                         broken?: true | undefined;
                         neverStarted?: true | undefined;
+                        alreadyFailing?: true | undefined;
+                        reason?: string | undefined;
                         madeByRovara?: true | undefined;
                     } & {
                         [other: string]: unknown;
@@ -4421,7 +4506,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     role: "unknown" | "CRITIC" | "SECURITY";
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                     findings: ({
                         text: string;
                         origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -4431,6 +4516,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         advisory?: boolean | undefined;
                         blocking?: boolean | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                        kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -4447,6 +4533,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[] | undefined;
                     modelFailure?: string | undefined;
+                    reviewGate?: "unknown" | "v1" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -4949,7 +5036,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         assumptions: string[];
                         design?: ({
                             needed: boolean;
-                            reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                            reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                             note: string;
                         } & {
                             [other: string]: unknown;
@@ -4997,7 +5084,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         verdict: "unknown" | "ok" | "revise";
                         points: ({
                             id: string;
-                            severity: "unknown" | "note" | "blocking";
+                            severity: "unknown" | "blocking" | "note";
                             text: string;
                             claimId?: string | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -5023,9 +5110,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 }) | undefined;
                 designReview?: ({
                     decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                    reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                    status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                    status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                     spentUsd: number;
                     rounds: ({
                         round: 1 | 2;
@@ -5061,7 +5148,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             costUsd: number;
                             startedAt: string;
                             endedAt: string;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                             inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                             paraphrase?: string | undefined;
                         } & {
@@ -5112,7 +5199,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         })[];
                         resolutions: ({
                             findingId: string;
-                            action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                            action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                             note: string;
                             settled: boolean;
                             evidence?: (({
@@ -5192,6 +5279,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
@@ -5259,8 +5347,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         };
                         at: string;
-                        from: "unknown" | "standard" | "light" | "thorough";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        from: "unknown" | "light" | "standard" | "thorough";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                     } & {
                         [other: string]: unknown;
                     }))[] | undefined;
@@ -5292,7 +5380,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 tokensIn: number;
                                 tokensOut: number;
                                 costUsd: number;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                             } & {
                                 [other: string]: unknown;
                             })[];
@@ -5302,7 +5390,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                 fingerprint: string;
                                 text: string;
-                                action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                 settled?: boolean | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -5326,7 +5414,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                    notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -5407,6 +5495,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                    securityReview?: ({
+                        level: "unknown" | "light" | "normal" | "full";
+                        code: string;
+                        reason: string;
+                        candidateDigest: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -5545,7 +5641,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             failure?: ({
-                category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                 message: string;
                 stage?: "unknown" | "setup" | undefined;
             } & {
@@ -5582,6 +5678,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             queue?: ({
                 position: number;
                 aheadOf: string[];
+                words?: string | undefined;
+                holding?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -5665,7 +5769,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 steps: ({
                     id: string;
                     name: string;
-                    status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                    status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                     report?: string | undefined;
                     tools?: ({
                         failures: ({
@@ -5851,19 +5955,19 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     data: "unknown" | "synthetic";
                     accounts: ({
                         profileId: string;
-                        kind: "unknown" | "registered" | "run_scoped";
+                        kind: "unknown" | "run_scoped" | "registered";
                     } & {
                         [other: string]: unknown;
                     })[];
                     dependencies?: ({
                         name: string;
                         backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                        label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                        label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                         imageDigest?: string | undefined;
                         fixtureRevision?: number | undefined;
                         recordedAt?: string | undefined;
                         approvedAt?: string | undefined;
-                        mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                        mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                         mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                         madeUpAnswers?: number | undefined;
                         testsNotRun?: number | undefined;
@@ -5893,7 +5997,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     label: string;
                     before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                     after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                    class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                    class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                     durationMs: number;
                     exitCode?: number | null | undefined;
                     tests?: ({
@@ -5967,7 +6071,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         };
                         items: ({
                             ruleId: string;
-                            severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                            severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                             path: string;
                             line: number;
                             message: string;
@@ -5990,7 +6094,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -5999,7 +6103,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[];
                 selection: {
-                    method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                    method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                     selected: number;
                     total: number;
                     mapAgeHours?: number | undefined;
@@ -6023,7 +6127,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -6041,7 +6145,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -6051,7 +6155,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -6064,7 +6168,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -6074,7 +6178,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -6107,11 +6211,12 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 rows: ({
                     label: string;
                     command: string;
-                    status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                    status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                     what?: string | undefined;
                     reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                     passedTests?: number | undefined;
                     madeByRovara?: true | undefined;
+                    detail?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -6196,7 +6301,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             setupFailure?: ({
                 stage: "unknown" | "setup" | "readiness";
                 step: number;
-                reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                 exitCode?: number | undefined;
                 command?: string | undefined;
                 outputTail?: string | undefined;
@@ -6228,9 +6333,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                 draft: boolean;
                 headSha: string;
-                state: "unknown" | "open" | "merged" | "closed";
                 taskId: string;
-                ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                state: "unknown" | "open" | "merged" | "closed";
+                ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                 decisionDigest: string;
                 observedAt: string;
                 ciBasis: "unknown" | "required" | "all_checks";
@@ -6263,7 +6368,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     name: string;
                     state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                     source?: string | undefined;
-                    reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                    reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                     until?: string | undefined;
                     expectedMs?: number | undefined;
                     afterMs?: number | undefined;
@@ -6300,7 +6405,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     name: string;
                     state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                     source?: string | undefined;
-                    reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                    reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                     until?: string | undefined;
                     expectedMs?: number | undefined;
                     afterMs?: number | undefined;
@@ -6423,7 +6528,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             });
-            status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+            status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
             currentSeq: number;
             createdAt: string;
             updatedAt: string;
@@ -6438,7 +6543,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 stepId: string;
                 name: string;
                 kind: "unknown" | "agent" | "gate";
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                 attempt: number;
                 startedAt: string;
                 endedAt?: string | undefined;
@@ -6521,7 +6626,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
     peek?: string | undefined;
     lastRunFailed?: true | undefined;
     display?: ({
-        state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+        state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
         reason?: string | undefined;
         next?: string | undefined;
         nextOthers?: string | undefined;
@@ -6608,7 +6713,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     });
-    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+    status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
     cost: {
         payer: {
             kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -6647,7 +6752,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
         level: "unknown" | "view" | "use" | "edit";
         owner: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         mayMerge?: true | undefined;
         ownerLeft?: string | undefined;
         chargedTo?: string | undefined;
@@ -7002,7 +7107,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             feature?: ({
                 id: string;
                 name: string;
-                source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
             } & {
                 [other: string]: unknown;
             }) | null | undefined;
@@ -7014,7 +7119,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             statusView?: ({
-                state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                 reason?: string | undefined;
                 next?: string | undefined;
                 nextOthers?: string | undefined;
@@ -7084,6 +7189,27 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            messages?: ({
+                messageId: string;
+                source: "slack" | "unknown" | "linear" | "web";
+                author: {
+                    developerId: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                text: string;
+                at: string;
+                state: "unknown" | "answered" | "sent" | "seen";
+                seenAt?: string | undefined;
+                answeredAt?: string | undefined;
+                detail?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            canMessage?: boolean | undefined;
+            canRetryFeedback?: boolean | undefined;
+            canAnswerQuestions?: boolean | undefined;
             reviewFindings?: ({
                 findings: ({
                     findingId: string;
@@ -7113,7 +7239,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 updatedAt: string;
                 artifacts: ({
                     id: string;
-                    type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                    type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                     version: number;
                     sha256: string;
                     producer: string;
@@ -7486,6 +7612,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         programNotFound?: true | undefined;
                         broken?: true | undefined;
                         neverStarted?: true | undefined;
+                        alreadyFailing?: true | undefined;
+                        reason?: string | undefined;
                         madeByRovara?: true | undefined;
                     } & {
                         [other: string]: unknown;
@@ -7506,7 +7634,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     role: "unknown" | "CRITIC" | "SECURITY";
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                     findings: ({
                         text: string;
                         origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -7516,6 +7644,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         advisory?: boolean | undefined;
                         blocking?: boolean | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                        kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -7532,6 +7661,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[] | undefined;
                     modelFailure?: string | undefined;
+                    reviewGate?: "unknown" | "v1" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -8034,7 +8164,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         assumptions: string[];
                         design?: ({
                             needed: boolean;
-                            reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                            reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                             note: string;
                         } & {
                             [other: string]: unknown;
@@ -8082,7 +8212,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         verdict: "unknown" | "ok" | "revise";
                         points: ({
                             id: string;
-                            severity: "unknown" | "note" | "blocking";
+                            severity: "unknown" | "blocking" | "note";
                             text: string;
                             claimId?: string | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -8108,9 +8238,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 }) | undefined;
                 designReview?: ({
                     decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                    reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                    status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                    status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                     spentUsd: number;
                     rounds: ({
                         round: 1 | 2;
@@ -8146,7 +8276,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             costUsd: number;
                             startedAt: string;
                             endedAt: string;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                             inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                             paraphrase?: string | undefined;
                         } & {
@@ -8197,7 +8327,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         })[];
                         resolutions: ({
                             findingId: string;
-                            action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                            action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                             note: string;
                             settled: boolean;
                             evidence?: (({
@@ -8277,6 +8407,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
@@ -8344,8 +8475,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         };
                         at: string;
-                        from: "unknown" | "standard" | "light" | "thorough";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        from: "unknown" | "light" | "standard" | "thorough";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                     } & {
                         [other: string]: unknown;
                     }))[] | undefined;
@@ -8377,7 +8508,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 tokensIn: number;
                                 tokensOut: number;
                                 costUsd: number;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                             } & {
                                 [other: string]: unknown;
                             })[];
@@ -8387,7 +8518,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                 fingerprint: string;
                                 text: string;
-                                action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                 settled?: boolean | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -8411,7 +8542,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                    notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8492,6 +8623,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                    securityReview?: ({
+                        level: "unknown" | "light" | "normal" | "full";
+                        code: string;
+                        reason: string;
+                        candidateDigest: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8630,7 +8769,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             failure?: ({
-                category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                 message: string;
                 stage?: "unknown" | "setup" | undefined;
             } & {
@@ -8667,6 +8806,14 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             queue?: ({
                 position: number;
                 aheadOf: string[];
+                words?: string | undefined;
+                holding?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -8750,7 +8897,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 steps: ({
                     id: string;
                     name: string;
-                    status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                    status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                     report?: string | undefined;
                     tools?: ({
                         failures: ({
@@ -8936,19 +9083,19 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     data: "unknown" | "synthetic";
                     accounts: ({
                         profileId: string;
-                        kind: "unknown" | "registered" | "run_scoped";
+                        kind: "unknown" | "run_scoped" | "registered";
                     } & {
                         [other: string]: unknown;
                     })[];
                     dependencies?: ({
                         name: string;
                         backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                        label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                        label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                         imageDigest?: string | undefined;
                         fixtureRevision?: number | undefined;
                         recordedAt?: string | undefined;
                         approvedAt?: string | undefined;
-                        mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                        mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                         mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                         madeUpAnswers?: number | undefined;
                         testsNotRun?: number | undefined;
@@ -8978,7 +9125,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     label: string;
                     before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                     after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                    class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                    class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                     durationMs: number;
                     exitCode?: number | null | undefined;
                     tests?: ({
@@ -9052,7 +9199,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         };
                         items: ({
                             ruleId: string;
-                            severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                            severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                             path: string;
                             line: number;
                             message: string;
@@ -9075,7 +9222,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -9084,7 +9231,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[];
                 selection: {
-                    method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                    method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                     selected: number;
                     total: number;
                     mapAgeHours?: number | undefined;
@@ -9108,7 +9255,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -9126,7 +9273,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -9136,7 +9283,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -9149,7 +9296,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -9159,7 +9306,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -9192,11 +9339,12 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 rows: ({
                     label: string;
                     command: string;
-                    status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                    status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                     what?: string | undefined;
                     reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                     passedTests?: number | undefined;
                     madeByRovara?: true | undefined;
+                    detail?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -9281,7 +9429,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             setupFailure?: ({
                 stage: "unknown" | "setup" | "readiness";
                 step: number;
-                reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                 exitCode?: number | undefined;
                 command?: string | undefined;
                 outputTail?: string | undefined;
@@ -9313,9 +9461,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                 draft: boolean;
                 headSha: string;
-                state: "unknown" | "open" | "merged" | "closed";
                 taskId: string;
-                ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                state: "unknown" | "open" | "merged" | "closed";
+                ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                 decisionDigest: string;
                 observedAt: string;
                 ciBasis: "unknown" | "required" | "all_checks";
@@ -9348,7 +9496,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     name: string;
                     state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                     source?: string | undefined;
-                    reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                    reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                     until?: string | undefined;
                     expectedMs?: number | undefined;
                     afterMs?: number | undefined;
@@ -9385,7 +9533,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     name: string;
                     state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                     source?: string | undefined;
-                    reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                    reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                     until?: string | undefined;
                     expectedMs?: number | undefined;
                     afterMs?: number | undefined;
@@ -9508,7 +9656,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             });
-            status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+            status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
             currentSeq: number;
             createdAt: string;
             updatedAt: string;
@@ -9523,7 +9671,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 stepId: string;
                 name: string;
                 kind: "unknown" | "agent" | "gate";
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                 attempt: number;
                 startedAt: string;
                 endedAt?: string | undefined;
@@ -9606,7 +9754,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
     peek?: string | undefined;
     lastRunFailed?: true | undefined;
     display?: ({
-        state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+        state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
         reason?: string | undefined;
         next?: string | undefined;
         nextOthers?: string | undefined;
@@ -9703,12 +9851,12 @@ export declare const SessionResponseSchema: z.ZodObject<{
         }, z.core.$strict>], "kind">;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -9718,9 +9866,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
         display: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -9797,12 +9945,12 @@ export declare const SessionResponseSchema: z.ZodObject<{
             following: z.ZodBoolean;
             actions: z.ZodArray<z.ZodEnum<{
                 stop: "stop";
-                close: "close";
                 handoff: "handoff";
+                close: "close";
                 retry: "retry";
+                comment: "comment";
                 share: "share";
                 watch: "watch";
-                comment: "comment";
                 steer: "steer";
                 take_over: "take_over";
                 make_agent: "make_agent";
@@ -9910,10 +10058,10 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     id: z.ZodString;
                     name: z.ZodString;
                     source: z.ZodEnum<{
+                        tracker: "tracker";
                         moved: "moved";
                         chosen: "chosen";
                         confirmed_at_plan: "confirmed_at_plan";
-                        tracker: "tracker";
                         inherited: "inherited";
                     }>;
                 }, z.core.$strict>>>;
@@ -9939,9 +10087,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 statusView: z.ZodOptional<z.ZodObject<{
                     state: z.ZodEnum<{
                         failed: "failed";
-                        merged: "merged";
                         queued: "queued";
                         checking: "checking";
+                        merged: "merged";
                         planning: "planning";
                         closed: "closed";
                         needs_you: "needs_you";
@@ -9997,6 +10145,31 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         words: z.ZodString;
                     }, z.core.$loose>>;
                 }, z.core.$loose>>>;
+                messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    messageId: z.ZodString;
+                    source: z.ZodEnum<{
+                        slack: "slack";
+                        linear: "linear";
+                        web: "web";
+                    }>;
+                    author: z.ZodObject<{
+                        developerId: z.ZodString;
+                        name: z.ZodString;
+                    }, z.core.$strict>;
+                    text: z.ZodString;
+                    at: z.ZodString;
+                    state: z.ZodEnum<{
+                        answered: "answered";
+                        sent: "sent";
+                        seen: "seen";
+                    }>;
+                    seenAt: z.ZodOptional<z.ZodString>;
+                    answeredAt: z.ZodOptional<z.ZodString>;
+                    detail: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>>>;
+                canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+                canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+                canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
                 reviewFindings: z.ZodOptional<z.ZodObject<{
                     findings: z.ZodArray<z.ZodObject<{
                         findingId: z.ZodString;
@@ -10159,9 +10332,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         id: z.ZodString;
                         type: z.ZodEnum<{
                             plan: "plan";
+                            answer: "answer";
                             design: "design";
                             requirements: "requirements";
-                            answer: "answer";
                             test_plan: "test_plan";
                             review_report: "review_report";
                         }>;
@@ -10436,6 +10609,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                             broken: z.ZodOptional<z.ZodLiteral<true>>;
                             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                            alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                            reason: z.ZodOptional<z.ZodString>;
                             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                         }, z.core.$strict>>;
                         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -10461,8 +10636,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
                             PASS: "PASS";
-                            INTERRUPTED: "INTERRUPTED";
                             FINDINGS: "FINDINGS";
+                            INTERRUPTED: "INTERRUPTED";
                         }>;
                         failureReason: z.ZodOptional<z.ZodEnum<{
                             TIMEOUT: "TIMEOUT";
@@ -10497,6 +10672,14 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 should_fix: "should_fix";
                                 note: "note";
                             }>>;
+                            kind: z.ZodOptional<z.ZodEnum<{
+                                security: "security";
+                                secret: "secret";
+                                dangerous_file: "dangerous_file";
+                                robustness: "robustness";
+                                quality: "quality";
+                                outside_tier: "outside_tier";
+                            }>>;
                         }, z.core.$strict>, unknown>>, unknown>;
                         readOnly: z.ZodLiteral<true>;
                         recordedAt: z.ZodString;
@@ -10515,6 +10698,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             evidence: z.ZodString;
                         }, z.core.$strict>>>;
                         modelFailure: z.ZodOptional<z.ZodString>;
+                        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
                     }, z.core.$strict>>>;
                     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         candidateDigest: z.ZodString;
@@ -11040,14 +11224,14 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 needed: z.ZodBoolean;
                                 reasons: z.ZodArray<z.ZodEnum<{
                                     auth: "auth";
+                                    money: "money";
+                                    infrastructure: "infrastructure";
                                     new_api: "new_api";
                                     api_change: "api_change";
                                     data_model: "data_model";
                                     cross_repo_or_service: "cross_repo_or_service";
                                     new_dependency: "new_dependency";
-                                    money: "money";
                                     pii: "pii";
-                                    infrastructure: "infrastructure";
                                     small_change: "small_change";
                                     bug_fix: "bug_fix";
                                 }>>;
@@ -11124,8 +11308,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             points: z.ZodArray<z.ZodObject<{
                                 id: z.ZodString;
                                 severity: z.ZodEnum<{
-                                    note: "note";
                                     blocking: "blocking";
+                                    note: "note";
                                 }>;
                                 text: z.ZodString;
                                 claimId: z.ZodOptional<z.ZodString>;
@@ -11164,31 +11348,31 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>;
                         reasons: z.ZodArray<z.ZodEnum<{
                             auth: "auth";
+                            money: "money";
+                            infrastructure: "infrastructure";
                             new_api: "new_api";
                             api_change: "api_change";
                             data_model: "data_model";
                             cross_repo_or_service: "cross_repo_or_service";
                             new_dependency: "new_dependency";
-                            money: "money";
                             pii: "pii";
-                            infrastructure: "infrastructure";
                             small_change: "small_change";
                             bug_fix: "bug_fix";
                         }>>;
                         note: z.ZodOptional<z.ZodString>;
                         status: z.ZodEnum<{
                             not_run: "not_run";
+                            done: "done";
                             estimating: "estimating";
                             waiting_cost: "waiting_cost";
                             running: "running";
                             resolving: "resolving";
                             waiting_answers: "waiting_answers";
-                            done: "done";
                             stopped_at_cap: "stopped_at_cap";
                         }>;
                         tier: z.ZodEnum<{
-                            standard: "standard";
                             light: "light";
+                            standard: "standard";
                             thorough: "thorough";
                         }>;
                         estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -11223,13 +11407,13 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }, z.core.$strict>;
                             at: z.ZodString;
                             from: z.ZodEnum<{
-                                standard: "standard";
                                 light: "light";
+                                standard: "standard";
                                 thorough: "thorough";
                             }>;
                             tier: z.ZodEnum<{
-                                standard: "standard";
                                 light: "light";
+                                standard: "standard";
                                 thorough: "thorough";
                             }>;
                         }, z.core.$strict>], "kind">>>;
@@ -11261,6 +11445,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     packetDigest: z.ZodString;
                                     verified: z.ZodBoolean;
                                     verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                        timeout: "timeout";
                                         packet_digest_mismatch: "packet_digest_mismatch";
                                         session_reused: "session_reused";
                                         tool_not_read_only: "tool_not_read_only";
@@ -11268,7 +11453,6 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                         first_call_mismatch: "first_call_mismatch";
                                         no_usage_record: "no_usage_record";
                                         unreadable_output: "unreadable_output";
-                                        timeout: "timeout";
                                     }>>;
                                     tokensIn: z.ZodNumber;
                                     tokensOut: z.ZodNumber;
@@ -11295,9 +11479,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     text: z.ZodString;
                                     action: z.ZodOptional<z.ZodEnum<{
                                         fixed: "fixed";
+                                        declined: "declined";
                                         contested: "contested";
                                         asked: "asked";
-                                        declined: "declined";
                                     }>>;
                                     settled: z.ZodOptional<z.ZodBoolean>;
                                 }, z.core.$strict>>;
@@ -11350,6 +11534,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 filesRead: z.ZodArray<z.ZodString>;
                                 verified: z.ZodBoolean;
                                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                    timeout: "timeout";
                                     packet_digest_mismatch: "packet_digest_mismatch";
                                     session_reused: "session_reused";
                                     tool_not_read_only: "tool_not_read_only";
@@ -11357,7 +11542,6 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     first_call_mismatch: "first_call_mismatch";
                                     no_usage_record: "no_usage_record";
                                     unreadable_output: "unreadable_output";
-                                    timeout: "timeout";
                                 }>>;
                                 inputProof: z.ZodOptional<z.ZodEnum<{
                                     proxy_first_call: "proxy_first_call";
@@ -11452,9 +11636,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 findingId: z.ZodString;
                                 action: z.ZodEnum<{
                                     fixed: "fixed";
+                                    declined: "declined";
                                     contested: "contested";
                                     asked: "asked";
-                                    declined: "declined";
                                 }>;
                                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                     kind: z.ZodLiteral<"design">;
@@ -11543,6 +11727,15 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     optionId: z.ZodOptional<z.ZodString>;
                                     text: z.ZodOptional<z.ZodString>;
                                 }, z.core.$strict>>;
+                                surface: z.ZodOptional<z.ZodEnum<{
+                                    slack: "slack";
+                                    github: "github";
+                                    jira: "jira";
+                                    linear: "linear";
+                                    mcp: "mcp";
+                                    web: "web";
+                                    cli: "cli";
+                                }>>;
                             }, z.core.$strict>>;
                             oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                             mergeModel: z.ZodOptional<z.ZodObject<{
@@ -11579,13 +11772,13 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         notRunReason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
                             timeout: "timeout";
+                            cancelled: "cancelled";
                             no_model_source: "no_model_source";
                             no_verified_model: "no_verified_model";
                             cost_declined: "cost_declined";
                             worker_failed: "worker_failed";
                             inputs_unverified: "inputs_unverified";
                             rearm_limit: "rearm_limit";
-                            cancelled: "cancelled";
                             task_limit: "task_limit";
                             switched_off: "switched_off";
                         }>>;
@@ -11703,6 +11896,16 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             changedCode: z.ZodNumber;
                             rounds: z.ZodOptional<z.ZodNumber>;
                         }, z.core.$strict>>>;
+                        securityReview: z.ZodOptional<z.ZodObject<{
+                            level: z.ZodEnum<{
+                                light: "light";
+                                normal: "normal";
+                                full: "full";
+                            }>;
+                            code: z.ZodString;
+                            reason: z.ZodString;
+                            candidateDigest: z.ZodString;
+                        }, z.core.$strict>>;
                     }, z.core.$strict>>;
                     fixRounds: z.ZodOptional<z.ZodObject<{
                         ci: z.ZodNumber;
@@ -11857,11 +12060,11 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 }, z.core.$strict>>;
                 failure: z.ZodOptional<z.ZodObject<{
                     category: z.ZodEnum<{
-                        setup_failed: "setup_failed";
                         timed_out: "timed_out";
+                        setup_failed: "setup_failed";
+                        interrupted: "interrupted";
                         worker_unavailable: "worker_unavailable";
                         task_failed: "task_failed";
-                        interrupted: "interrupted";
                         publication_failed: "publication_failed";
                         budget_exhausted: "budget_exhausted";
                     }>;
@@ -11900,7 +12103,13 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
                     position: z.ZodNumber;
+                    words: z.ZodOptional<z.ZodString>;
                     aheadOf: z.ZodArray<z.ZodString>;
+                    holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        taskId: z.ZodString;
+                        title: z.ZodString;
+                        needsPerson: z.ZodBoolean;
+                    }, z.core.$strict>>>;
                 }, z.core.$strict>>;
                 queuedStart: z.ZodOptional<z.ZodObject<{
                     queuedAt: z.ZodString;
@@ -12005,10 +12214,10 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         name: z.ZodString;
                         status: z.ZodEnum<{
                             failed: "failed";
-                            running: "running";
-                            done: "done";
-                            waiting: "waiting";
                             pending: "pending";
+                            waiting: "waiting";
+                            done: "done";
+                            running: "running";
                         }>;
                         report: z.ZodOptional<z.ZodString>;
                         tools: z.ZodOptional<z.ZodObject<{
@@ -12198,16 +12407,16 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             label: z.ZodEnum<{
                                 real: "real";
+                                not_available: "not_available";
                                 test_account: "test_account";
                                 vendor_test: "vendor_test";
-                                faked_by_tests: "faked_by_tests";
-                                not_available: "not_available";
                                 real_project_image: "real_project_image";
                                 company_approved: "company_approved";
                                 rovara_local_aws: "rovara_local_aws";
                                 recorded_fake: "recorded_fake";
                                 hand_written_fake: "hand_written_fake";
                                 rovara_made_fake: "rovara_made_fake";
+                                faked_by_tests: "faked_by_tests";
                             }>;
                             imageDigest: z.ZodOptional<z.ZodString>;
                             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -12215,8 +12424,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             approvedAt: z.ZodOptional<z.ZodString>;
                             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                                 matches: "matches";
-                                no_spec: "no_spec";
                                 mismatch: "mismatch";
+                                no_spec: "no_spec";
                             }>>;
                             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                                 github: "github";
@@ -12250,8 +12459,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         accounts: z.ZodArray<z.ZodObject<{
                             profileId: z.ZodString;
                             kind: z.ZodEnum<{
-                                registered: "registered";
                                 run_scoped: "run_scoped";
+                                registered: "registered";
                             }>;
                         }, z.core.$strict>>;
                     }, z.core.$strict>;
@@ -12284,8 +12493,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>;
                         class: z.ZodEnum<{
                             fixed: "fixed";
-                            regression: "regression";
                             passing: "passing";
+                            regression: "regression";
                             already_failing: "already_failing";
                             failing_no_before: "failing_no_before";
                             not_rerun: "not_rerun";
@@ -12370,8 +12579,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     low: "low";
                                     medium: "medium";
                                     high: "high";
-                                    info: "info";
                                     critical: "critical";
+                                    info: "info";
                                 }>;
                                 path: z.ZodString;
                                 line: z.ZodNumber;
@@ -12401,18 +12610,18 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
                     }, z.core.$strict>>;
                     selection: z.ZodObject<{
                         method: z.ZodEnum<{
+                            full: "full";
                             coverage_map: "coverage_map";
                             import_graph: "import_graph";
                             declared: "declared";
-                            full: "full";
                         }>;
                         selected: z.ZodNumber;
                         total: z.ZodNumber;
@@ -12455,8 +12664,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -12487,8 +12696,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 }>;
                                 state: z.ZodEnum<{
                                     expired: "expired";
-                                    available: "available";
                                     withheld: "withheld";
+                                    available: "available";
                                 }>;
                                 href: z.ZodOptional<z.ZodString>;
                             }, z.core.$strict>>;
@@ -12509,8 +12718,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 }>;
                                 state: z.ZodEnum<{
                                     expired: "expired";
-                                    available: "available";
                                     withheld: "withheld";
+                                    available: "available";
                                 }>;
                                 href: z.ZodOptional<z.ZodString>;
                             }, z.core.$strict>>;
@@ -12532,8 +12741,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -12554,8 +12763,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -12644,8 +12853,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             failed: "failed";
                             passed: "passed";
                             not_run: "not_run";
-                            pending: "pending";
                             blocked: "blocked";
+                            pending: "pending";
                             known_failing: "known_failing";
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
@@ -12688,6 +12897,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>>;
                         passedTests: z.ZodOptional<z.ZodNumber>;
                         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                        detail: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -12764,8 +12974,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     }>;
                     step: z.ZodNumber;
                     reason: z.ZodEnum<{
-                        exited: "exited";
                         timed_out: "timed_out";
+                        exited: "exited";
                         killed: "killed";
                         could_not_run: "could_not_run";
                     }>;
@@ -12808,16 +13018,16 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                     draft: z.ZodBoolean;
                     headSha: z.ZodString;
+                    taskId: z.ZodString;
                     state: z.ZodEnum<{
                         open: "open";
                         merged: "merged";
                         closed: "closed";
                     }>;
-                    taskId: z.ZodString;
                     ci: z.ZodEnum<{
                         none: "none";
-                        pending: "pending";
                         unreadable: "unreadable";
+                        pending: "pending";
                         passing: "passing";
                         failing: "failing";
                         required_missing: "required_missing";
@@ -12843,8 +13053,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
-                            neutral: "neutral";
                             timed_out: "timed_out";
+                            neutral: "neutral";
                         }>>;
                         until: z.ZodOptional<z.ZodString>;
                         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -12888,8 +13098,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
-                            neutral: "neutral";
                             timed_out: "timed_out";
+                            neutral: "neutral";
                         }>>;
                         until: z.ZodOptional<z.ZodString>;
                         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -13005,11 +13215,11 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 }, z.core.$strict>], "kind">;
                 status: z.ZodEnum<{
                     failed: "failed";
-                    running: "running";
-                    cancelled: "cancelled";
+                    timed_out: "timed_out";
                     waiting: "waiting";
                     paused: "paused";
-                    timed_out: "timed_out";
+                    cancelled: "cancelled";
+                    running: "running";
                     succeeded: "succeeded";
                 }>;
                 currentSeq: z.ZodNumber;
@@ -13034,12 +13244,12 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     }>;
                     status: z.ZodEnum<{
                         failed: "failed";
-                        running: "running";
-                        cancelled: "cancelled";
-                        waiting: "waiting";
-                        paused: "paused";
                         timed_out: "timed_out";
+                        waiting: "waiting";
                         starting: "starting";
+                        paused: "paused";
+                        cancelled: "cancelled";
+                        running: "running";
                         succeeded: "succeeded";
                     }>;
                     attempt: z.ZodNumber;
@@ -13151,7 +13361,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         cost: {
             payer: {
                 kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -13190,7 +13400,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
             level: "unknown" | "view" | "use" | "edit";
             owner: boolean;
             following: boolean;
-            actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+            actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
             mayMerge?: true | undefined;
             ownerLeft?: string | undefined;
             chargedTo?: string | undefined;
@@ -13545,7 +13755,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 feature?: ({
                     id: string;
                     name: string;
-                    source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                    source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
                 } & {
                     [other: string]: unknown;
                 }) | null | undefined;
@@ -13557,7 +13767,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 statusView?: ({
-                    state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                    state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                     reason?: string | undefined;
                     next?: string | undefined;
                     nextOthers?: string | undefined;
@@ -13627,6 +13837,27 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                messages?: ({
+                    messageId: string;
+                    source: "slack" | "unknown" | "linear" | "web";
+                    author: {
+                        developerId: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    text: string;
+                    at: string;
+                    state: "unknown" | "answered" | "sent" | "seen";
+                    seenAt?: string | undefined;
+                    answeredAt?: string | undefined;
+                    detail?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canMessage?: boolean | undefined;
+                canRetryFeedback?: boolean | undefined;
+                canAnswerQuestions?: boolean | undefined;
                 reviewFindings?: ({
                     findings: ({
                         findingId: string;
@@ -13656,7 +13887,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     artifacts: ({
                         id: string;
-                        type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                        type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                         version: number;
                         sha256: string;
                         producer: string;
@@ -14029,6 +14260,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             programNotFound?: true | undefined;
                             broken?: true | undefined;
                             neverStarted?: true | undefined;
+                            alreadyFailing?: true | undefined;
+                            reason?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
                             [other: string]: unknown;
@@ -14049,7 +14282,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -14059,6 +14292,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             advisory?: boolean | undefined;
                             blocking?: boolean | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                            kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -14075,6 +14309,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         })[] | undefined;
                         modelFailure?: string | undefined;
+                        reviewGate?: "unknown" | "v1" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -14577,7 +14812,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             assumptions: string[];
                             design?: ({
                                 needed: boolean;
-                                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                                 note: string;
                             } & {
                                 [other: string]: unknown;
@@ -14625,7 +14860,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             verdict: "unknown" | "ok" | "revise";
                             points: ({
                                 id: string;
-                                severity: "unknown" | "note" | "blocking";
+                                severity: "unknown" | "blocking" | "note";
                                 text: string;
                                 claimId?: string | undefined;
                                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -14651,9 +14886,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     designReview?: ({
                         decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                        status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                        status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                         spentUsd: number;
                         rounds: ({
                             round: 1 | 2;
@@ -14689,7 +14924,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 costUsd: number;
                                 startedAt: string;
                                 endedAt: string;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                                 paraphrase?: string | undefined;
                             } & {
@@ -14740,7 +14975,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -14820,6 +15055,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 })[];
+                                surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -14887,8 +15123,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 [other: string]: unknown;
                             };
                             at: string;
-                            from: "unknown" | "standard" | "light" | "thorough";
-                            tier: "unknown" | "standard" | "light" | "thorough";
+                            from: "unknown" | "light" | "standard" | "thorough";
+                            tier: "unknown" | "light" | "standard" | "thorough";
                         } & {
                             [other: string]: unknown;
                         }))[] | undefined;
@@ -14920,7 +15156,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     tokensIn: number;
                                     tokensOut: number;
                                     costUsd: number;
-                                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 } & {
                                     [other: string]: unknown;
                                 })[];
@@ -14930,7 +15166,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -14954,7 +15190,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                        notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -15035,6 +15271,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                        securityReview?: ({
+                            level: "unknown" | "light" | "normal" | "full";
+                            code: string;
+                            reason: string;
+                            candidateDigest: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -15173,7 +15417,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 failure?: ({
-                    category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                    category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                     message: string;
                     stage?: "unknown" | "setup" | undefined;
                 } & {
@@ -15210,6 +15454,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 queue?: ({
                     position: number;
                     aheadOf: string[];
+                    words?: string | undefined;
+                    holding?: ({
+                        taskId: string;
+                        title: string;
+                        needsPerson: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -15293,7 +15545,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -15479,19 +15731,19 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         data: "unknown" | "synthetic";
                         accounts: ({
                             profileId: string;
-                            kind: "unknown" | "registered" | "run_scoped";
+                            kind: "unknown" | "run_scoped" | "registered";
                         } & {
                             [other: string]: unknown;
                         })[];
                         dependencies?: ({
                             name: string;
                             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                             imageDigest?: string | undefined;
                             fixtureRevision?: number | undefined;
                             recordedAt?: string | undefined;
                             approvedAt?: string | undefined;
-                            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                             madeUpAnswers?: number | undefined;
                             testsNotRun?: number | undefined;
@@ -15521,7 +15773,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         label: string;
                         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                         durationMs: number;
                         exitCode?: number | null | undefined;
                         tests?: ({
@@ -15595,7 +15847,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             };
                             items: ({
                                 ruleId: string;
-                                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                                 path: string;
                                 line: number;
                                 message: string;
@@ -15618,7 +15870,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -15627,7 +15879,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     selection: {
-                        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                         selected: number;
                         total: number;
                         mapAgeHours?: number | undefined;
@@ -15651,7 +15903,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -15669,7 +15921,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -15679,7 +15931,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -15692,7 +15944,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -15702,7 +15954,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -15735,11 +15987,12 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     rows: ({
                         label: string;
                         command: string;
-                        status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                        status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                         what?: string | undefined;
                         reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                         passedTests?: number | undefined;
                         madeByRovara?: true | undefined;
+                        detail?: string | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -15824,7 +16077,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 setupFailure?: ({
                     stage: "unknown" | "setup" | "readiness";
                     step: number;
-                    reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                    reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                     exitCode?: number | undefined;
                     command?: string | undefined;
                     outputTail?: string | undefined;
@@ -15856,9 +16109,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                     draft: boolean;
                     headSha: string;
-                    state: "unknown" | "open" | "merged" | "closed";
                     taskId: string;
-                    ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                    state: "unknown" | "open" | "merged" | "closed";
+                    ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                     decisionDigest: string;
                     observedAt: string;
                     ciBasis: "unknown" | "required" | "all_checks";
@@ -15891,7 +16144,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -15928,7 +16181,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -16051,7 +16304,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 });
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
                 currentSeq: number;
                 createdAt: string;
                 updatedAt: string;
@@ -16066,7 +16319,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     stepId: string;
                     name: string;
                     kind: "unknown" | "agent" | "gate";
-                    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                    status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                     attempt: number;
                     startedAt: string;
                     endedAt?: string | undefined;
@@ -16149,7 +16402,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -16242,7 +16495,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         cost: {
             payer: {
                 kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -16281,7 +16534,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
             level: "unknown" | "view" | "use" | "edit";
             owner: boolean;
             following: boolean;
-            actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+            actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
             mayMerge?: true | undefined;
             ownerLeft?: string | undefined;
             chargedTo?: string | undefined;
@@ -16636,7 +16889,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 feature?: ({
                     id: string;
                     name: string;
-                    source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                    source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
                 } & {
                     [other: string]: unknown;
                 }) | null | undefined;
@@ -16648,7 +16901,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 statusView?: ({
-                    state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                    state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                     reason?: string | undefined;
                     next?: string | undefined;
                     nextOthers?: string | undefined;
@@ -16718,6 +16971,27 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                messages?: ({
+                    messageId: string;
+                    source: "slack" | "unknown" | "linear" | "web";
+                    author: {
+                        developerId: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    text: string;
+                    at: string;
+                    state: "unknown" | "answered" | "sent" | "seen";
+                    seenAt?: string | undefined;
+                    answeredAt?: string | undefined;
+                    detail?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canMessage?: boolean | undefined;
+                canRetryFeedback?: boolean | undefined;
+                canAnswerQuestions?: boolean | undefined;
                 reviewFindings?: ({
                     findings: ({
                         findingId: string;
@@ -16747,7 +17021,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     artifacts: ({
                         id: string;
-                        type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                        type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                         version: number;
                         sha256: string;
                         producer: string;
@@ -17120,6 +17394,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             programNotFound?: true | undefined;
                             broken?: true | undefined;
                             neverStarted?: true | undefined;
+                            alreadyFailing?: true | undefined;
+                            reason?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
                             [other: string]: unknown;
@@ -17140,7 +17416,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -17150,6 +17426,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             advisory?: boolean | undefined;
                             blocking?: boolean | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                            kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -17166,6 +17443,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         })[] | undefined;
                         modelFailure?: string | undefined;
+                        reviewGate?: "unknown" | "v1" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -17668,7 +17946,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             assumptions: string[];
                             design?: ({
                                 needed: boolean;
-                                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                                 note: string;
                             } & {
                                 [other: string]: unknown;
@@ -17716,7 +17994,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             verdict: "unknown" | "ok" | "revise";
                             points: ({
                                 id: string;
-                                severity: "unknown" | "note" | "blocking";
+                                severity: "unknown" | "blocking" | "note";
                                 text: string;
                                 claimId?: string | undefined;
                                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -17742,9 +18020,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     designReview?: ({
                         decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                        status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                        status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                         spentUsd: number;
                         rounds: ({
                             round: 1 | 2;
@@ -17780,7 +18058,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 costUsd: number;
                                 startedAt: string;
                                 endedAt: string;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                                 paraphrase?: string | undefined;
                             } & {
@@ -17831,7 +18109,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -17911,6 +18189,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 })[];
+                                surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -17978,8 +18257,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 [other: string]: unknown;
                             };
                             at: string;
-                            from: "unknown" | "standard" | "light" | "thorough";
-                            tier: "unknown" | "standard" | "light" | "thorough";
+                            from: "unknown" | "light" | "standard" | "thorough";
+                            tier: "unknown" | "light" | "standard" | "thorough";
                         } & {
                             [other: string]: unknown;
                         }))[] | undefined;
@@ -18011,7 +18290,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     tokensIn: number;
                                     tokensOut: number;
                                     costUsd: number;
-                                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 } & {
                                     [other: string]: unknown;
                                 })[];
@@ -18021,7 +18300,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -18045,7 +18324,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                        notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18126,6 +18405,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                        securityReview?: ({
+                            level: "unknown" | "light" | "normal" | "full";
+                            code: string;
+                            reason: string;
+                            candidateDigest: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18264,7 +18551,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 failure?: ({
-                    category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                    category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                     message: string;
                     stage?: "unknown" | "setup" | undefined;
                 } & {
@@ -18301,6 +18588,14 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 queue?: ({
                     position: number;
                     aheadOf: string[];
+                    words?: string | undefined;
+                    holding?: ({
+                        taskId: string;
+                        title: string;
+                        needsPerson: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -18384,7 +18679,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -18570,19 +18865,19 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         data: "unknown" | "synthetic";
                         accounts: ({
                             profileId: string;
-                            kind: "unknown" | "registered" | "run_scoped";
+                            kind: "unknown" | "run_scoped" | "registered";
                         } & {
                             [other: string]: unknown;
                         })[];
                         dependencies?: ({
                             name: string;
                             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                             imageDigest?: string | undefined;
                             fixtureRevision?: number | undefined;
                             recordedAt?: string | undefined;
                             approvedAt?: string | undefined;
-                            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                             madeUpAnswers?: number | undefined;
                             testsNotRun?: number | undefined;
@@ -18612,7 +18907,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         label: string;
                         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                         durationMs: number;
                         exitCode?: number | null | undefined;
                         tests?: ({
@@ -18686,7 +18981,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             };
                             items: ({
                                 ruleId: string;
-                                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                                 path: string;
                                 line: number;
                                 message: string;
@@ -18709,7 +19004,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -18718,7 +19013,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     selection: {
-                        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                         selected: number;
                         total: number;
                         mapAgeHours?: number | undefined;
@@ -18742,7 +19037,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -18760,7 +19055,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -18770,7 +19065,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -18783,7 +19078,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -18793,7 +19088,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -18826,11 +19121,12 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     rows: ({
                         label: string;
                         command: string;
-                        status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                        status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                         what?: string | undefined;
                         reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                         passedTests?: number | undefined;
                         madeByRovara?: true | undefined;
+                        detail?: string | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -18915,7 +19211,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 setupFailure?: ({
                     stage: "unknown" | "setup" | "readiness";
                     step: number;
-                    reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                    reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                     exitCode?: number | undefined;
                     command?: string | undefined;
                     outputTail?: string | undefined;
@@ -18947,9 +19243,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                     draft: boolean;
                     headSha: string;
-                    state: "unknown" | "open" | "merged" | "closed";
                     taskId: string;
-                    ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                    state: "unknown" | "open" | "merged" | "closed";
+                    ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                     decisionDigest: string;
                     observedAt: string;
                     ciBasis: "unknown" | "required" | "all_checks";
@@ -18982,7 +19278,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -19019,7 +19315,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -19142,7 +19438,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 });
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
                 currentSeq: number;
                 createdAt: string;
                 updatedAt: string;
@@ -19157,7 +19453,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     stepId: string;
                     name: string;
                     kind: "unknown" | "agent" | "gate";
-                    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                    status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                     attempt: number;
                     startedAt: string;
                     endedAt?: string | undefined;
@@ -19240,7 +19536,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -19357,12 +19653,12 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
         }, z.core.$strict>], "kind">;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -19372,9 +19668,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
         display: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -19451,12 +19747,12 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
             following: z.ZodBoolean;
             actions: z.ZodArray<z.ZodEnum<{
                 stop: "stop";
-                close: "close";
                 handoff: "handoff";
+                close: "close";
                 retry: "retry";
+                comment: "comment";
                 share: "share";
                 watch: "watch";
-                comment: "comment";
                 steer: "steer";
                 take_over: "take_over";
                 make_agent: "make_agent";
@@ -19564,10 +19860,10 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     id: z.ZodString;
                     name: z.ZodString;
                     source: z.ZodEnum<{
+                        tracker: "tracker";
                         moved: "moved";
                         chosen: "chosen";
                         confirmed_at_plan: "confirmed_at_plan";
-                        tracker: "tracker";
                         inherited: "inherited";
                     }>;
                 }, z.core.$strict>>>;
@@ -19593,9 +19889,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 statusView: z.ZodOptional<z.ZodObject<{
                     state: z.ZodEnum<{
                         failed: "failed";
-                        merged: "merged";
                         queued: "queued";
                         checking: "checking";
+                        merged: "merged";
                         planning: "planning";
                         closed: "closed";
                         needs_you: "needs_you";
@@ -19651,6 +19947,31 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         words: z.ZodString;
                     }, z.core.$loose>>;
                 }, z.core.$loose>>>;
+                messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    messageId: z.ZodString;
+                    source: z.ZodEnum<{
+                        slack: "slack";
+                        linear: "linear";
+                        web: "web";
+                    }>;
+                    author: z.ZodObject<{
+                        developerId: z.ZodString;
+                        name: z.ZodString;
+                    }, z.core.$strict>;
+                    text: z.ZodString;
+                    at: z.ZodString;
+                    state: z.ZodEnum<{
+                        answered: "answered";
+                        sent: "sent";
+                        seen: "seen";
+                    }>;
+                    seenAt: z.ZodOptional<z.ZodString>;
+                    answeredAt: z.ZodOptional<z.ZodString>;
+                    detail: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>>>;
+                canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+                canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+                canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
                 reviewFindings: z.ZodOptional<z.ZodObject<{
                     findings: z.ZodArray<z.ZodObject<{
                         findingId: z.ZodString;
@@ -19813,9 +20134,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         id: z.ZodString;
                         type: z.ZodEnum<{
                             plan: "plan";
+                            answer: "answer";
                             design: "design";
                             requirements: "requirements";
-                            answer: "answer";
                             test_plan: "test_plan";
                             review_report: "review_report";
                         }>;
@@ -20090,6 +20411,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                             broken: z.ZodOptional<z.ZodLiteral<true>>;
                             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                            alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                            reason: z.ZodOptional<z.ZodString>;
                             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                         }, z.core.$strict>>;
                         reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -20115,8 +20438,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
                             PASS: "PASS";
-                            INTERRUPTED: "INTERRUPTED";
                             FINDINGS: "FINDINGS";
+                            INTERRUPTED: "INTERRUPTED";
                         }>;
                         failureReason: z.ZodOptional<z.ZodEnum<{
                             TIMEOUT: "TIMEOUT";
@@ -20151,6 +20474,14 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 should_fix: "should_fix";
                                 note: "note";
                             }>>;
+                            kind: z.ZodOptional<z.ZodEnum<{
+                                security: "security";
+                                secret: "secret";
+                                dangerous_file: "dangerous_file";
+                                robustness: "robustness";
+                                quality: "quality";
+                                outside_tier: "outside_tier";
+                            }>>;
                         }, z.core.$strict>, unknown>>, unknown>;
                         readOnly: z.ZodLiteral<true>;
                         recordedAt: z.ZodString;
@@ -20169,6 +20500,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             evidence: z.ZodString;
                         }, z.core.$strict>>>;
                         modelFailure: z.ZodOptional<z.ZodString>;
+                        reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
                     }, z.core.$strict>>>;
                     acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         candidateDigest: z.ZodString;
@@ -20694,14 +21026,14 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 needed: z.ZodBoolean;
                                 reasons: z.ZodArray<z.ZodEnum<{
                                     auth: "auth";
+                                    money: "money";
+                                    infrastructure: "infrastructure";
                                     new_api: "new_api";
                                     api_change: "api_change";
                                     data_model: "data_model";
                                     cross_repo_or_service: "cross_repo_or_service";
                                     new_dependency: "new_dependency";
-                                    money: "money";
                                     pii: "pii";
-                                    infrastructure: "infrastructure";
                                     small_change: "small_change";
                                     bug_fix: "bug_fix";
                                 }>>;
@@ -20778,8 +21110,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             points: z.ZodArray<z.ZodObject<{
                                 id: z.ZodString;
                                 severity: z.ZodEnum<{
-                                    note: "note";
                                     blocking: "blocking";
+                                    note: "note";
                                 }>;
                                 text: z.ZodString;
                                 claimId: z.ZodOptional<z.ZodString>;
@@ -20818,31 +21150,31 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>;
                         reasons: z.ZodArray<z.ZodEnum<{
                             auth: "auth";
+                            money: "money";
+                            infrastructure: "infrastructure";
                             new_api: "new_api";
                             api_change: "api_change";
                             data_model: "data_model";
                             cross_repo_or_service: "cross_repo_or_service";
                             new_dependency: "new_dependency";
-                            money: "money";
                             pii: "pii";
-                            infrastructure: "infrastructure";
                             small_change: "small_change";
                             bug_fix: "bug_fix";
                         }>>;
                         note: z.ZodOptional<z.ZodString>;
                         status: z.ZodEnum<{
                             not_run: "not_run";
+                            done: "done";
                             estimating: "estimating";
                             waiting_cost: "waiting_cost";
                             running: "running";
                             resolving: "resolving";
                             waiting_answers: "waiting_answers";
-                            done: "done";
                             stopped_at_cap: "stopped_at_cap";
                         }>;
                         tier: z.ZodEnum<{
-                            standard: "standard";
                             light: "light";
+                            standard: "standard";
                             thorough: "thorough";
                         }>;
                         estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -20877,13 +21209,13 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }, z.core.$strict>;
                             at: z.ZodString;
                             from: z.ZodEnum<{
-                                standard: "standard";
                                 light: "light";
+                                standard: "standard";
                                 thorough: "thorough";
                             }>;
                             tier: z.ZodEnum<{
-                                standard: "standard";
                                 light: "light";
+                                standard: "standard";
                                 thorough: "thorough";
                             }>;
                         }, z.core.$strict>], "kind">>>;
@@ -20915,6 +21247,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     packetDigest: z.ZodString;
                                     verified: z.ZodBoolean;
                                     verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                        timeout: "timeout";
                                         packet_digest_mismatch: "packet_digest_mismatch";
                                         session_reused: "session_reused";
                                         tool_not_read_only: "tool_not_read_only";
@@ -20922,7 +21255,6 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                         first_call_mismatch: "first_call_mismatch";
                                         no_usage_record: "no_usage_record";
                                         unreadable_output: "unreadable_output";
-                                        timeout: "timeout";
                                     }>>;
                                     tokensIn: z.ZodNumber;
                                     tokensOut: z.ZodNumber;
@@ -20949,9 +21281,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     text: z.ZodString;
                                     action: z.ZodOptional<z.ZodEnum<{
                                         fixed: "fixed";
+                                        declined: "declined";
                                         contested: "contested";
                                         asked: "asked";
-                                        declined: "declined";
                                     }>>;
                                     settled: z.ZodOptional<z.ZodBoolean>;
                                 }, z.core.$strict>>;
@@ -21004,6 +21336,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 filesRead: z.ZodArray<z.ZodString>;
                                 verified: z.ZodBoolean;
                                 verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                    timeout: "timeout";
                                     packet_digest_mismatch: "packet_digest_mismatch";
                                     session_reused: "session_reused";
                                     tool_not_read_only: "tool_not_read_only";
@@ -21011,7 +21344,6 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     first_call_mismatch: "first_call_mismatch";
                                     no_usage_record: "no_usage_record";
                                     unreadable_output: "unreadable_output";
-                                    timeout: "timeout";
                                 }>>;
                                 inputProof: z.ZodOptional<z.ZodEnum<{
                                     proxy_first_call: "proxy_first_call";
@@ -21106,9 +21438,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 findingId: z.ZodString;
                                 action: z.ZodEnum<{
                                     fixed: "fixed";
+                                    declined: "declined";
                                     contested: "contested";
                                     asked: "asked";
-                                    declined: "declined";
                                 }>;
                                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                     kind: z.ZodLiteral<"design">;
@@ -21197,6 +21529,15 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     optionId: z.ZodOptional<z.ZodString>;
                                     text: z.ZodOptional<z.ZodString>;
                                 }, z.core.$strict>>;
+                                surface: z.ZodOptional<z.ZodEnum<{
+                                    slack: "slack";
+                                    github: "github";
+                                    jira: "jira";
+                                    linear: "linear";
+                                    mcp: "mcp";
+                                    web: "web";
+                                    cli: "cli";
+                                }>>;
                             }, z.core.$strict>>;
                             oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                             mergeModel: z.ZodOptional<z.ZodObject<{
@@ -21233,13 +21574,13 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         notRunReason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
                             timeout: "timeout";
+                            cancelled: "cancelled";
                             no_model_source: "no_model_source";
                             no_verified_model: "no_verified_model";
                             cost_declined: "cost_declined";
                             worker_failed: "worker_failed";
                             inputs_unverified: "inputs_unverified";
                             rearm_limit: "rearm_limit";
-                            cancelled: "cancelled";
                             task_limit: "task_limit";
                             switched_off: "switched_off";
                         }>>;
@@ -21357,6 +21698,16 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             changedCode: z.ZodNumber;
                             rounds: z.ZodOptional<z.ZodNumber>;
                         }, z.core.$strict>>>;
+                        securityReview: z.ZodOptional<z.ZodObject<{
+                            level: z.ZodEnum<{
+                                light: "light";
+                                normal: "normal";
+                                full: "full";
+                            }>;
+                            code: z.ZodString;
+                            reason: z.ZodString;
+                            candidateDigest: z.ZodString;
+                        }, z.core.$strict>>;
                     }, z.core.$strict>>;
                     fixRounds: z.ZodOptional<z.ZodObject<{
                         ci: z.ZodNumber;
@@ -21511,11 +21862,11 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 }, z.core.$strict>>;
                 failure: z.ZodOptional<z.ZodObject<{
                     category: z.ZodEnum<{
-                        setup_failed: "setup_failed";
                         timed_out: "timed_out";
+                        setup_failed: "setup_failed";
+                        interrupted: "interrupted";
                         worker_unavailable: "worker_unavailable";
                         task_failed: "task_failed";
-                        interrupted: "interrupted";
                         publication_failed: "publication_failed";
                         budget_exhausted: "budget_exhausted";
                     }>;
@@ -21554,7 +21905,13 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
                     position: z.ZodNumber;
+                    words: z.ZodOptional<z.ZodString>;
                     aheadOf: z.ZodArray<z.ZodString>;
+                    holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        taskId: z.ZodString;
+                        title: z.ZodString;
+                        needsPerson: z.ZodBoolean;
+                    }, z.core.$strict>>>;
                 }, z.core.$strict>>;
                 queuedStart: z.ZodOptional<z.ZodObject<{
                     queuedAt: z.ZodString;
@@ -21659,10 +22016,10 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         name: z.ZodString;
                         status: z.ZodEnum<{
                             failed: "failed";
-                            running: "running";
-                            done: "done";
-                            waiting: "waiting";
                             pending: "pending";
+                            waiting: "waiting";
+                            done: "done";
+                            running: "running";
                         }>;
                         report: z.ZodOptional<z.ZodString>;
                         tools: z.ZodOptional<z.ZodObject<{
@@ -21852,16 +22209,16 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             label: z.ZodEnum<{
                                 real: "real";
+                                not_available: "not_available";
                                 test_account: "test_account";
                                 vendor_test: "vendor_test";
-                                faked_by_tests: "faked_by_tests";
-                                not_available: "not_available";
                                 real_project_image: "real_project_image";
                                 company_approved: "company_approved";
                                 rovara_local_aws: "rovara_local_aws";
                                 recorded_fake: "recorded_fake";
                                 hand_written_fake: "hand_written_fake";
                                 rovara_made_fake: "rovara_made_fake";
+                                faked_by_tests: "faked_by_tests";
                             }>;
                             imageDigest: z.ZodOptional<z.ZodString>;
                             fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -21869,8 +22226,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             approvedAt: z.ZodOptional<z.ZodString>;
                             mockSpecResult: z.ZodOptional<z.ZodEnum<{
                                 matches: "matches";
-                                no_spec: "no_spec";
                                 mismatch: "mismatch";
+                                no_spec: "no_spec";
                             }>>;
                             mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                                 github: "github";
@@ -21904,8 +22261,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         accounts: z.ZodArray<z.ZodObject<{
                             profileId: z.ZodString;
                             kind: z.ZodEnum<{
-                                registered: "registered";
                                 run_scoped: "run_scoped";
+                                registered: "registered";
                             }>;
                         }, z.core.$strict>>;
                     }, z.core.$strict>;
@@ -21938,8 +22295,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>;
                         class: z.ZodEnum<{
                             fixed: "fixed";
-                            regression: "regression";
                             passing: "passing";
+                            regression: "regression";
                             already_failing: "already_failing";
                             failing_no_before: "failing_no_before";
                             not_rerun: "not_rerun";
@@ -22024,8 +22381,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     low: "low";
                                     medium: "medium";
                                     high: "high";
-                                    info: "info";
                                     critical: "critical";
+                                    info: "info";
                                 }>;
                                 path: z.ZodString;
                                 line: z.ZodNumber;
@@ -22055,18 +22412,18 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
                     }, z.core.$strict>>;
                     selection: z.ZodObject<{
                         method: z.ZodEnum<{
+                            full: "full";
                             coverage_map: "coverage_map";
                             import_graph: "import_graph";
                             declared: "declared";
-                            full: "full";
                         }>;
                         selected: z.ZodNumber;
                         total: z.ZodNumber;
@@ -22109,8 +22466,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -22141,8 +22498,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 }>;
                                 state: z.ZodEnum<{
                                     expired: "expired";
-                                    available: "available";
                                     withheld: "withheld";
+                                    available: "available";
                                 }>;
                                 href: z.ZodOptional<z.ZodString>;
                             }, z.core.$strict>>;
@@ -22163,8 +22520,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 }>;
                                 state: z.ZodEnum<{
                                     expired: "expired";
-                                    available: "available";
                                     withheld: "withheld";
+                                    available: "available";
                                 }>;
                                 href: z.ZodOptional<z.ZodString>;
                             }, z.core.$strict>>;
@@ -22186,8 +22543,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -22208,8 +22565,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             state: z.ZodEnum<{
                                 expired: "expired";
-                                available: "available";
                                 withheld: "withheld";
+                                available: "available";
                             }>;
                             href: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
@@ -22298,8 +22655,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             failed: "failed";
                             passed: "passed";
                             not_run: "not_run";
-                            pending: "pending";
                             blocked: "blocked";
+                            pending: "pending";
                             known_failing: "known_failing";
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
@@ -22342,6 +22699,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>>;
                         passedTests: z.ZodOptional<z.ZodNumber>;
                         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                        detail: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -22418,8 +22776,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     }>;
                     step: z.ZodNumber;
                     reason: z.ZodEnum<{
-                        exited: "exited";
                         timed_out: "timed_out";
+                        exited: "exited";
                         killed: "killed";
                         could_not_run: "could_not_run";
                     }>;
@@ -22462,16 +22820,16 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                     draft: z.ZodBoolean;
                     headSha: z.ZodString;
+                    taskId: z.ZodString;
                     state: z.ZodEnum<{
                         open: "open";
                         merged: "merged";
                         closed: "closed";
                     }>;
-                    taskId: z.ZodString;
                     ci: z.ZodEnum<{
                         none: "none";
-                        pending: "pending";
                         unreadable: "unreadable";
+                        pending: "pending";
                         passing: "passing";
                         failing: "failing";
                         required_missing: "required_missing";
@@ -22497,8 +22855,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
-                            neutral: "neutral";
                             timed_out: "timed_out";
+                            neutral: "neutral";
                         }>>;
                         until: z.ZodOptional<z.ZodString>;
                         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -22542,8 +22900,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>;
                         reason: z.ZodOptional<z.ZodEnum<{
                             skipped: "skipped";
-                            neutral: "neutral";
                             timed_out: "timed_out";
+                            neutral: "neutral";
                         }>>;
                         until: z.ZodOptional<z.ZodString>;
                         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -22659,11 +23017,11 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 }, z.core.$strict>], "kind">;
                 status: z.ZodEnum<{
                     failed: "failed";
-                    running: "running";
-                    cancelled: "cancelled";
+                    timed_out: "timed_out";
                     waiting: "waiting";
                     paused: "paused";
-                    timed_out: "timed_out";
+                    cancelled: "cancelled";
+                    running: "running";
                     succeeded: "succeeded";
                 }>;
                 currentSeq: z.ZodNumber;
@@ -22688,12 +23046,12 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     }>;
                     status: z.ZodEnum<{
                         failed: "failed";
-                        running: "running";
-                        cancelled: "cancelled";
-                        waiting: "waiting";
-                        paused: "paused";
                         timed_out: "timed_out";
+                        waiting: "waiting";
                         starting: "starting";
+                        paused: "paused";
+                        cancelled: "cancelled";
+                        running: "running";
                         succeeded: "succeeded";
                     }>;
                     attempt: z.ZodNumber;
@@ -22810,7 +23168,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         cost: {
             payer: {
                 kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -22849,7 +23207,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
             level: "unknown" | "view" | "use" | "edit";
             owner: boolean;
             following: boolean;
-            actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+            actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
             mayMerge?: true | undefined;
             ownerLeft?: string | undefined;
             chargedTo?: string | undefined;
@@ -23204,7 +23562,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 feature?: ({
                     id: string;
                     name: string;
-                    source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                    source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
                 } & {
                     [other: string]: unknown;
                 }) | null | undefined;
@@ -23216,7 +23574,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 statusView?: ({
-                    state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                    state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                     reason?: string | undefined;
                     next?: string | undefined;
                     nextOthers?: string | undefined;
@@ -23286,6 +23644,27 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                messages?: ({
+                    messageId: string;
+                    source: "slack" | "unknown" | "linear" | "web";
+                    author: {
+                        developerId: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    text: string;
+                    at: string;
+                    state: "unknown" | "answered" | "sent" | "seen";
+                    seenAt?: string | undefined;
+                    answeredAt?: string | undefined;
+                    detail?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canMessage?: boolean | undefined;
+                canRetryFeedback?: boolean | undefined;
+                canAnswerQuestions?: boolean | undefined;
                 reviewFindings?: ({
                     findings: ({
                         findingId: string;
@@ -23315,7 +23694,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     artifacts: ({
                         id: string;
-                        type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                        type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                         version: number;
                         sha256: string;
                         producer: string;
@@ -23688,6 +24067,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             programNotFound?: true | undefined;
                             broken?: true | undefined;
                             neverStarted?: true | undefined;
+                            alreadyFailing?: true | undefined;
+                            reason?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
                             [other: string]: unknown;
@@ -23708,7 +24089,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -23718,6 +24099,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             advisory?: boolean | undefined;
                             blocking?: boolean | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                            kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -23734,6 +24116,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         })[] | undefined;
                         modelFailure?: string | undefined;
+                        reviewGate?: "unknown" | "v1" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -24236,7 +24619,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             assumptions: string[];
                             design?: ({
                                 needed: boolean;
-                                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                                 note: string;
                             } & {
                                 [other: string]: unknown;
@@ -24284,7 +24667,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             verdict: "unknown" | "ok" | "revise";
                             points: ({
                                 id: string;
-                                severity: "unknown" | "note" | "blocking";
+                                severity: "unknown" | "blocking" | "note";
                                 text: string;
                                 claimId?: string | undefined;
                                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -24310,9 +24693,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     designReview?: ({
                         decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                        status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                        status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                         spentUsd: number;
                         rounds: ({
                             round: 1 | 2;
@@ -24348,7 +24731,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 costUsd: number;
                                 startedAt: string;
                                 endedAt: string;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                                 paraphrase?: string | undefined;
                             } & {
@@ -24399,7 +24782,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -24479,6 +24862,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 })[];
+                                surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -24546,8 +24930,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 [other: string]: unknown;
                             };
                             at: string;
-                            from: "unknown" | "standard" | "light" | "thorough";
-                            tier: "unknown" | "standard" | "light" | "thorough";
+                            from: "unknown" | "light" | "standard" | "thorough";
+                            tier: "unknown" | "light" | "standard" | "thorough";
                         } & {
                             [other: string]: unknown;
                         }))[] | undefined;
@@ -24579,7 +24963,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     tokensIn: number;
                                     tokensOut: number;
                                     costUsd: number;
-                                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 } & {
                                     [other: string]: unknown;
                                 })[];
@@ -24589,7 +24973,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -24613,7 +24997,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                        notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -24694,6 +25078,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                        securityReview?: ({
+                            level: "unknown" | "light" | "normal" | "full";
+                            code: string;
+                            reason: string;
+                            candidateDigest: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -24832,7 +25224,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 failure?: ({
-                    category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                    category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                     message: string;
                     stage?: "unknown" | "setup" | undefined;
                 } & {
@@ -24869,6 +25261,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 queue?: ({
                     position: number;
                     aheadOf: string[];
+                    words?: string | undefined;
+                    holding?: ({
+                        taskId: string;
+                        title: string;
+                        needsPerson: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -24952,7 +25352,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -25138,19 +25538,19 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         data: "unknown" | "synthetic";
                         accounts: ({
                             profileId: string;
-                            kind: "unknown" | "registered" | "run_scoped";
+                            kind: "unknown" | "run_scoped" | "registered";
                         } & {
                             [other: string]: unknown;
                         })[];
                         dependencies?: ({
                             name: string;
                             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                             imageDigest?: string | undefined;
                             fixtureRevision?: number | undefined;
                             recordedAt?: string | undefined;
                             approvedAt?: string | undefined;
-                            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                             madeUpAnswers?: number | undefined;
                             testsNotRun?: number | undefined;
@@ -25180,7 +25580,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         label: string;
                         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                         durationMs: number;
                         exitCode?: number | null | undefined;
                         tests?: ({
@@ -25254,7 +25654,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             };
                             items: ({
                                 ruleId: string;
-                                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                                 path: string;
                                 line: number;
                                 message: string;
@@ -25277,7 +25677,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -25286,7 +25686,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     selection: {
-                        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                         selected: number;
                         total: number;
                         mapAgeHours?: number | undefined;
@@ -25310,7 +25710,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -25328,7 +25728,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -25338,7 +25738,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -25351,7 +25751,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -25361,7 +25761,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -25394,11 +25794,12 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     rows: ({
                         label: string;
                         command: string;
-                        status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                        status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                         what?: string | undefined;
                         reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                         passedTests?: number | undefined;
                         madeByRovara?: true | undefined;
+                        detail?: string | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -25483,7 +25884,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 setupFailure?: ({
                     stage: "unknown" | "setup" | "readiness";
                     step: number;
-                    reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                    reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                     exitCode?: number | undefined;
                     command?: string | undefined;
                     outputTail?: string | undefined;
@@ -25515,9 +25916,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                     draft: boolean;
                     headSha: string;
-                    state: "unknown" | "open" | "merged" | "closed";
                     taskId: string;
-                    ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                    state: "unknown" | "open" | "merged" | "closed";
+                    ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                     decisionDigest: string;
                     observedAt: string;
                     ciBasis: "unknown" | "required" | "all_checks";
@@ -25550,7 +25951,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -25587,7 +25988,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -25710,7 +26111,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 });
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
                 currentSeq: number;
                 createdAt: string;
                 updatedAt: string;
@@ -25725,7 +26126,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     stepId: string;
                     name: string;
                     kind: "unknown" | "agent" | "gate";
-                    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                    status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                     attempt: number;
                     startedAt: string;
                     endedAt?: string | undefined;
@@ -25808,7 +26209,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -25908,7 +26309,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         cost: {
             payer: {
                 kind: "unknown" | "member" | "project" | "agent" | "chain";
@@ -25947,7 +26348,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
             level: "unknown" | "view" | "use" | "edit";
             owner: boolean;
             following: boolean;
-            actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+            actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
             mayMerge?: true | undefined;
             ownerLeft?: string | undefined;
             chargedTo?: string | undefined;
@@ -26302,7 +26703,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 feature?: ({
                     id: string;
                     name: string;
-                    source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+                    source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
                 } & {
                     [other: string]: unknown;
                 }) | null | undefined;
@@ -26314,7 +26715,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 statusView?: ({
-                    state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                    state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                     reason?: string | undefined;
                     next?: string | undefined;
                     nextOthers?: string | undefined;
@@ -26384,6 +26785,27 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                messages?: ({
+                    messageId: string;
+                    source: "slack" | "unknown" | "linear" | "web";
+                    author: {
+                        developerId: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    text: string;
+                    at: string;
+                    state: "unknown" | "answered" | "sent" | "seen";
+                    seenAt?: string | undefined;
+                    answeredAt?: string | undefined;
+                    detail?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canMessage?: boolean | undefined;
+                canRetryFeedback?: boolean | undefined;
+                canAnswerQuestions?: boolean | undefined;
                 reviewFindings?: ({
                     findings: ({
                         findingId: string;
@@ -26413,7 +26835,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     artifacts: ({
                         id: string;
-                        type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                        type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                         version: number;
                         sha256: string;
                         producer: string;
@@ -26786,6 +27208,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             programNotFound?: true | undefined;
                             broken?: true | undefined;
                             neverStarted?: true | undefined;
+                            alreadyFailing?: true | undefined;
+                            reason?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
                             [other: string]: unknown;
@@ -26806,7 +27230,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -26816,6 +27240,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             advisory?: boolean | undefined;
                             blocking?: boolean | undefined;
                             scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                            kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -26832,6 +27257,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         })[] | undefined;
                         modelFailure?: string | undefined;
+                        reviewGate?: "unknown" | "v1" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -27334,7 +27760,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             assumptions: string[];
                             design?: ({
                                 needed: boolean;
-                                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                                 note: string;
                             } & {
                                 [other: string]: unknown;
@@ -27382,7 +27808,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             verdict: "unknown" | "ok" | "revise";
                             points: ({
                                 id: string;
-                                severity: "unknown" | "note" | "blocking";
+                                severity: "unknown" | "blocking" | "note";
                                 text: string;
                                 claimId?: string | undefined;
                                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -27408,9 +27834,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     designReview?: ({
                         decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                        status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                        tier: "unknown" | "standard" | "light" | "thorough";
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                        status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                        tier: "unknown" | "light" | "standard" | "thorough";
                         spentUsd: number;
                         rounds: ({
                             round: 1 | 2;
@@ -27446,7 +27872,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 costUsd: number;
                                 startedAt: string;
                                 endedAt: string;
-                                verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                                 paraphrase?: string | undefined;
                             } & {
@@ -27497,7 +27923,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -27577,6 +28003,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 })[];
+                                surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -27644,8 +28071,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 [other: string]: unknown;
                             };
                             at: string;
-                            from: "unknown" | "standard" | "light" | "thorough";
-                            tier: "unknown" | "standard" | "light" | "thorough";
+                            from: "unknown" | "light" | "standard" | "thorough";
+                            tier: "unknown" | "light" | "standard" | "thorough";
                         } & {
                             [other: string]: unknown;
                         }))[] | undefined;
@@ -27677,7 +28104,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     tokensIn: number;
                                     tokensOut: number;
                                     costUsd: number;
-                                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                                 } & {
                                     [other: string]: unknown;
                                 })[];
@@ -27687,7 +28114,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -27711,7 +28138,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                        notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -27792,6 +28219,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                        securityReview?: ({
+                            level: "unknown" | "light" | "normal" | "full";
+                            code: string;
+                            reason: string;
+                            candidateDigest: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -27930,7 +28365,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 failure?: ({
-                    category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+                    category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
                     message: string;
                     stage?: "unknown" | "setup" | undefined;
                 } & {
@@ -27967,6 +28402,14 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 queue?: ({
                     position: number;
                     aheadOf: string[];
+                    words?: string | undefined;
+                    holding?: ({
+                        taskId: string;
+                        title: string;
+                        needsPerson: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -28050,7 +28493,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -28236,19 +28679,19 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         data: "unknown" | "synthetic";
                         accounts: ({
                             profileId: string;
-                            kind: "unknown" | "registered" | "run_scoped";
+                            kind: "unknown" | "run_scoped" | "registered";
                         } & {
                             [other: string]: unknown;
                         })[];
                         dependencies?: ({
                             name: string;
                             backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                            label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                            label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                             imageDigest?: string | undefined;
                             fixtureRevision?: number | undefined;
                             recordedAt?: string | undefined;
                             approvedAt?: string | undefined;
-                            mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                            mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                             mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                             madeUpAnswers?: number | undefined;
                             testsNotRun?: number | undefined;
@@ -28278,7 +28721,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         label: string;
                         before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                         after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                        class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                        class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                         durationMs: number;
                         exitCode?: number | null | undefined;
                         tests?: ({
@@ -28352,7 +28795,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             };
                             items: ({
                                 ruleId: string;
-                                severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                                severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                                 path: string;
                                 line: number;
                                 message: string;
@@ -28375,7 +28818,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -28384,7 +28827,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     selection: {
-                        method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                        method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                         selected: number;
                         total: number;
                         mapAgeHours?: number | undefined;
@@ -28408,7 +28851,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -28426,7 +28869,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -28436,7 +28879,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 sha256: string;
                                 bytes: number;
                                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                                state: "unknown" | "expired" | "available" | "withheld";
+                                state: "unknown" | "expired" | "withheld" | "available";
                                 href?: string | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -28449,7 +28892,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -28459,7 +28902,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             sha256: string;
                             bytes: number;
                             retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                            state: "unknown" | "expired" | "available" | "withheld";
+                            state: "unknown" | "expired" | "withheld" | "available";
                             href?: string | undefined;
                         } & {
                             [other: string]: unknown;
@@ -28492,11 +28935,12 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     rows: ({
                         label: string;
                         command: string;
-                        status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                        status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                         what?: string | undefined;
                         reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                         passedTests?: number | undefined;
                         madeByRovara?: true | undefined;
+                        detail?: string | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -28581,7 +29025,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 setupFailure?: ({
                     stage: "unknown" | "setup" | "readiness";
                     step: number;
-                    reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+                    reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
                     exitCode?: number | undefined;
                     command?: string | undefined;
                     outputTail?: string | undefined;
@@ -28613,9 +29057,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
                     draft: boolean;
                     headSha: string;
-                    state: "unknown" | "open" | "merged" | "closed";
                     taskId: string;
-                    ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+                    state: "unknown" | "open" | "merged" | "closed";
+                    ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
                     decisionDigest: string;
                     observedAt: string;
                     ciBasis: "unknown" | "required" | "all_checks";
@@ -28648,7 +29092,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -28685,7 +29129,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         name: string;
                         state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                         source?: string | undefined;
-                        reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                        reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                         until?: string | undefined;
                         expectedMs?: number | undefined;
                         afterMs?: number | undefined;
@@ -28808,7 +29252,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 });
-                status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "succeeded";
+                status: "unknown" | "failed" | "timed_out" | "waiting" | "paused" | "cancelled" | "running" | "succeeded";
                 currentSeq: number;
                 createdAt: string;
                 updatedAt: string;
@@ -28823,7 +29267,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     stepId: string;
                     name: string;
                     kind: "unknown" | "agent" | "gate";
-                    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "timed_out" | "starting" | "succeeded";
+                    status: "unknown" | "failed" | "timed_out" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "succeeded";
                     attempt: number;
                     startedAt: string;
                     endedAt?: string | undefined;
@@ -28906,7 +29350,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -29002,10 +29446,10 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             id: z.ZodString;
             name: z.ZodString;
             source: z.ZodEnum<{
+                tracker: "tracker";
                 moved: "moved";
                 chosen: "chosen";
                 confirmed_at_plan: "confirmed_at_plan";
-                tracker: "tracker";
                 inherited: "inherited";
             }>;
         }, z.core.$strict>>>;
@@ -29031,9 +29475,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         statusView: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -29089,6 +29533,31 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 words: z.ZodString;
             }, z.core.$loose>>;
         }, z.core.$loose>>>;
+        messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+            messageId: z.ZodString;
+            source: z.ZodEnum<{
+                slack: "slack";
+                linear: "linear";
+                web: "web";
+            }>;
+            author: z.ZodObject<{
+                developerId: z.ZodString;
+                name: z.ZodString;
+            }, z.core.$strict>;
+            text: z.ZodString;
+            at: z.ZodString;
+            state: z.ZodEnum<{
+                answered: "answered";
+                sent: "sent";
+                seen: "seen";
+            }>;
+            seenAt: z.ZodOptional<z.ZodString>;
+            answeredAt: z.ZodOptional<z.ZodString>;
+            detail: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>>;
+        canMessage: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+        canRetryFeedback: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
+        canAnswerQuestions: z.ZodCatch<z.ZodOptional<z.ZodBoolean>>;
         reviewFindings: z.ZodOptional<z.ZodObject<{
             findings: z.ZodArray<z.ZodObject<{
                 findingId: z.ZodString;
@@ -29251,9 +29720,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 id: z.ZodString;
                 type: z.ZodEnum<{
                     plan: "plan";
+                    answer: "answer";
                     design: "design";
                     requirements: "requirements";
-                    answer: "answer";
                     test_plan: "test_plan";
                     review_report: "review_report";
                 }>;
@@ -29528,6 +29997,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     programNotFound: z.ZodOptional<z.ZodLiteral<true>>;
                     broken: z.ZodOptional<z.ZodLiteral<true>>;
                     neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
+                    alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
+                    reason: z.ZodOptional<z.ZodString>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
                 reviewOnly: z.ZodOptional<z.ZodBoolean>;
@@ -29553,8 +30024,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
                     PASS: "PASS";
-                    INTERRUPTED: "INTERRUPTED";
                     FINDINGS: "FINDINGS";
+                    INTERRUPTED: "INTERRUPTED";
                 }>;
                 failureReason: z.ZodOptional<z.ZodEnum<{
                     TIMEOUT: "TIMEOUT";
@@ -29589,6 +30060,14 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         should_fix: "should_fix";
                         note: "note";
                     }>>;
+                    kind: z.ZodOptional<z.ZodEnum<{
+                        security: "security";
+                        secret: "secret";
+                        dangerous_file: "dangerous_file";
+                        robustness: "robustness";
+                        quality: "quality";
+                        outside_tier: "outside_tier";
+                    }>>;
                 }, z.core.$strict>, unknown>>, unknown>;
                 readOnly: z.ZodLiteral<true>;
                 recordedAt: z.ZodString;
@@ -29607,6 +30086,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     evidence: z.ZodString;
                 }, z.core.$strict>>>;
                 modelFailure: z.ZodOptional<z.ZodString>;
+                reviewGate: z.ZodOptional<z.ZodLiteral<"v1">>;
             }, z.core.$strict>>>;
             acceptedFindings: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 candidateDigest: z.ZodString;
@@ -30132,14 +30612,14 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         needed: z.ZodBoolean;
                         reasons: z.ZodArray<z.ZodEnum<{
                             auth: "auth";
+                            money: "money";
+                            infrastructure: "infrastructure";
                             new_api: "new_api";
                             api_change: "api_change";
                             data_model: "data_model";
                             cross_repo_or_service: "cross_repo_or_service";
                             new_dependency: "new_dependency";
-                            money: "money";
                             pii: "pii";
-                            infrastructure: "infrastructure";
                             small_change: "small_change";
                             bug_fix: "bug_fix";
                         }>>;
@@ -30216,8 +30696,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     points: z.ZodArray<z.ZodObject<{
                         id: z.ZodString;
                         severity: z.ZodEnum<{
-                            note: "note";
                             blocking: "blocking";
+                            note: "note";
                         }>;
                         text: z.ZodString;
                         claimId: z.ZodOptional<z.ZodString>;
@@ -30256,31 +30736,31 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>;
                 reasons: z.ZodArray<z.ZodEnum<{
                     auth: "auth";
+                    money: "money";
+                    infrastructure: "infrastructure";
                     new_api: "new_api";
                     api_change: "api_change";
                     data_model: "data_model";
                     cross_repo_or_service: "cross_repo_or_service";
                     new_dependency: "new_dependency";
-                    money: "money";
                     pii: "pii";
-                    infrastructure: "infrastructure";
                     small_change: "small_change";
                     bug_fix: "bug_fix";
                 }>>;
                 note: z.ZodOptional<z.ZodString>;
                 status: z.ZodEnum<{
                     not_run: "not_run";
+                    done: "done";
                     estimating: "estimating";
                     waiting_cost: "waiting_cost";
                     running: "running";
                     resolving: "resolving";
                     waiting_answers: "waiting_answers";
-                    done: "done";
                     stopped_at_cap: "stopped_at_cap";
                 }>;
                 tier: z.ZodEnum<{
-                    standard: "standard";
                     light: "light";
+                    standard: "standard";
                     thorough: "thorough";
                 }>;
                 estimateUsd: z.ZodOptional<z.ZodNumber>;
@@ -30315,13 +30795,13 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }, z.core.$strict>;
                     at: z.ZodString;
                     from: z.ZodEnum<{
-                        standard: "standard";
                         light: "light";
+                        standard: "standard";
                         thorough: "thorough";
                     }>;
                     tier: z.ZodEnum<{
-                        standard: "standard";
                         light: "light";
+                        standard: "standard";
                         thorough: "thorough";
                     }>;
                 }, z.core.$strict>], "kind">>>;
@@ -30353,6 +30833,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             packetDigest: z.ZodString;
                             verified: z.ZodBoolean;
                             verifyFailure: z.ZodOptional<z.ZodEnum<{
+                                timeout: "timeout";
                                 packet_digest_mismatch: "packet_digest_mismatch";
                                 session_reused: "session_reused";
                                 tool_not_read_only: "tool_not_read_only";
@@ -30360,7 +30841,6 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                                 first_call_mismatch: "first_call_mismatch";
                                 no_usage_record: "no_usage_record";
                                 unreadable_output: "unreadable_output";
-                                timeout: "timeout";
                             }>>;
                             tokensIn: z.ZodNumber;
                             tokensOut: z.ZodNumber;
@@ -30387,9 +30867,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             text: z.ZodString;
                             action: z.ZodOptional<z.ZodEnum<{
                                 fixed: "fixed";
+                                declined: "declined";
                                 contested: "contested";
                                 asked: "asked";
-                                declined: "declined";
                             }>>;
                             settled: z.ZodOptional<z.ZodBoolean>;
                         }, z.core.$strict>>;
@@ -30442,6 +30922,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         filesRead: z.ZodArray<z.ZodString>;
                         verified: z.ZodBoolean;
                         verifyFailure: z.ZodOptional<z.ZodEnum<{
+                            timeout: "timeout";
                             packet_digest_mismatch: "packet_digest_mismatch";
                             session_reused: "session_reused";
                             tool_not_read_only: "tool_not_read_only";
@@ -30449,7 +30930,6 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             first_call_mismatch: "first_call_mismatch";
                             no_usage_record: "no_usage_record";
                             unreadable_output: "unreadable_output";
-                            timeout: "timeout";
                         }>>;
                         inputProof: z.ZodOptional<z.ZodEnum<{
                             proxy_first_call: "proxy_first_call";
@@ -30544,9 +31024,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         findingId: z.ZodString;
                         action: z.ZodEnum<{
                             fixed: "fixed";
+                            declined: "declined";
                             contested: "contested";
                             asked: "asked";
-                            declined: "declined";
                         }>;
                         evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                             kind: z.ZodLiteral<"design">;
@@ -30635,6 +31115,15 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             optionId: z.ZodOptional<z.ZodString>;
                             text: z.ZodOptional<z.ZodString>;
                         }, z.core.$strict>>;
+                        surface: z.ZodOptional<z.ZodEnum<{
+                            slack: "slack";
+                            github: "github";
+                            jira: "jira";
+                            linear: "linear";
+                            mcp: "mcp";
+                            web: "web";
+                            cli: "cli";
+                        }>>;
                     }, z.core.$strict>>;
                     oscillation: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     mergeModel: z.ZodOptional<z.ZodObject<{
@@ -30671,13 +31160,13 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 notRunReason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
                     timeout: "timeout";
+                    cancelled: "cancelled";
                     no_model_source: "no_model_source";
                     no_verified_model: "no_verified_model";
                     cost_declined: "cost_declined";
                     worker_failed: "worker_failed";
                     inputs_unverified: "inputs_unverified";
                     rearm_limit: "rearm_limit";
-                    cancelled: "cancelled";
                     task_limit: "task_limit";
                     switched_off: "switched_off";
                 }>>;
@@ -30795,6 +31284,16 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     changedCode: z.ZodNumber;
                     rounds: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strict>>>;
+                securityReview: z.ZodOptional<z.ZodObject<{
+                    level: z.ZodEnum<{
+                        light: "light";
+                        normal: "normal";
+                        full: "full";
+                    }>;
+                    code: z.ZodString;
+                    reason: z.ZodString;
+                    candidateDigest: z.ZodString;
+                }, z.core.$strict>>;
             }, z.core.$strict>>;
             fixRounds: z.ZodOptional<z.ZodObject<{
                 ci: z.ZodNumber;
@@ -30949,11 +31448,11 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         }, z.core.$strict>>;
         failure: z.ZodOptional<z.ZodObject<{
             category: z.ZodEnum<{
-                setup_failed: "setup_failed";
                 timed_out: "timed_out";
+                setup_failed: "setup_failed";
+                interrupted: "interrupted";
                 worker_unavailable: "worker_unavailable";
                 task_failed: "task_failed";
-                interrupted: "interrupted";
                 publication_failed: "publication_failed";
                 budget_exhausted: "budget_exhausted";
             }>;
@@ -30992,7 +31491,13 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         closing: z.ZodOptional<z.ZodBoolean>;
         queue: z.ZodOptional<z.ZodObject<{
             position: z.ZodNumber;
+            words: z.ZodOptional<z.ZodString>;
             aheadOf: z.ZodArray<z.ZodString>;
+            holding: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                taskId: z.ZodString;
+                title: z.ZodString;
+                needsPerson: z.ZodBoolean;
+            }, z.core.$strict>>>;
         }, z.core.$strict>>;
         queuedStart: z.ZodOptional<z.ZodObject<{
             queuedAt: z.ZodString;
@@ -31097,10 +31602,10 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 name: z.ZodString;
                 status: z.ZodEnum<{
                     failed: "failed";
-                    running: "running";
-                    done: "done";
-                    waiting: "waiting";
                     pending: "pending";
+                    waiting: "waiting";
+                    done: "done";
+                    running: "running";
                 }>;
                 report: z.ZodOptional<z.ZodString>;
                 tools: z.ZodOptional<z.ZodObject<{
@@ -31290,16 +31795,16 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     label: z.ZodEnum<{
                         real: "real";
+                        not_available: "not_available";
                         test_account: "test_account";
                         vendor_test: "vendor_test";
-                        faked_by_tests: "faked_by_tests";
-                        not_available: "not_available";
                         real_project_image: "real_project_image";
                         company_approved: "company_approved";
                         rovara_local_aws: "rovara_local_aws";
                         recorded_fake: "recorded_fake";
                         hand_written_fake: "hand_written_fake";
                         rovara_made_fake: "rovara_made_fake";
+                        faked_by_tests: "faked_by_tests";
                     }>;
                     imageDigest: z.ZodOptional<z.ZodString>;
                     fixtureRevision: z.ZodOptional<z.ZodNumber>;
@@ -31307,8 +31812,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     approvedAt: z.ZodOptional<z.ZodString>;
                     mockSpecResult: z.ZodOptional<z.ZodEnum<{
                         matches: "matches";
-                        no_spec: "no_spec";
                         mismatch: "mismatch";
+                        no_spec: "no_spec";
                     }>>;
                     mockSpecVendor: z.ZodOptional<z.ZodEnum<{
                         github: "github";
@@ -31342,8 +31847,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 accounts: z.ZodArray<z.ZodObject<{
                     profileId: z.ZodString;
                     kind: z.ZodEnum<{
-                        registered: "registered";
                         run_scoped: "run_scoped";
+                        registered: "registered";
                     }>;
                 }, z.core.$strict>>;
             }, z.core.$strict>;
@@ -31376,8 +31881,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>;
                 class: z.ZodEnum<{
                     fixed: "fixed";
-                    regression: "regression";
                     passing: "passing";
+                    regression: "regression";
                     already_failing: "already_failing";
                     failing_no_before: "failing_no_before";
                     not_rerun: "not_rerun";
@@ -31462,8 +31967,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             low: "low";
                             medium: "medium";
                             high: "high";
-                            info: "info";
                             critical: "critical";
+                            info: "info";
                         }>;
                         path: z.ZodString;
                         line: z.ZodNumber;
@@ -31493,18 +31998,18 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             selection: z.ZodObject<{
                 method: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 selected: z.ZodNumber;
                 total: z.ZodNumber;
@@ -31547,8 +32052,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -31579,8 +32084,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -31601,8 +32106,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         }>;
                         state: z.ZodEnum<{
                             expired: "expired";
-                            available: "available";
                             withheld: "withheld";
+                            available: "available";
                         }>;
                         href: z.ZodOptional<z.ZodString>;
                     }, z.core.$strict>>;
@@ -31624,8 +32129,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -31646,8 +32151,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     state: z.ZodEnum<{
                         expired: "expired";
-                        available: "available";
                         withheld: "withheld";
+                        available: "available";
                     }>;
                     href: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
@@ -31736,8 +32241,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     failed: "failed";
                     passed: "passed";
                     not_run: "not_run";
-                    pending: "pending";
                     blocked: "blocked";
+                    pending: "pending";
                     known_failing: "known_failing";
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
@@ -31780,6 +32285,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>>;
                 passedTests: z.ZodOptional<z.ZodNumber>;
                 madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                detail: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         designActions: z.ZodCatch<z.ZodOptional<z.ZodObject<{
@@ -31856,8 +32362,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             }>;
             step: z.ZodNumber;
             reason: z.ZodEnum<{
-                exited: "exited";
                 timed_out: "timed_out";
+                exited: "exited";
                 killed: "killed";
                 could_not_run: "could_not_run";
             }>;
@@ -31900,16 +32406,16 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             }, z.core.$strict>>;
             draft: z.ZodBoolean;
             headSha: z.ZodString;
+            taskId: z.ZodString;
             state: z.ZodEnum<{
                 open: "open";
                 merged: "merged";
                 closed: "closed";
             }>;
-            taskId: z.ZodString;
             ci: z.ZodEnum<{
                 none: "none";
-                pending: "pending";
                 unreadable: "unreadable";
+                pending: "pending";
                 passing: "passing";
                 failing: "failing";
                 required_missing: "required_missing";
@@ -31935,8 +32441,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
-                    neutral: "neutral";
                     timed_out: "timed_out";
+                    neutral: "neutral";
                 }>>;
                 until: z.ZodOptional<z.ZodString>;
                 expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -31980,8 +32486,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>;
                 reason: z.ZodOptional<z.ZodEnum<{
                     skipped: "skipped";
-                    neutral: "neutral";
                     timed_out: "timed_out";
+                    neutral: "neutral";
                 }>>;
                 until: z.ZodOptional<z.ZodString>;
                 expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -32351,7 +32857,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         feature?: ({
             id: string;
             name: string;
-            source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
         } & {
             [other: string]: unknown;
         }) | null | undefined;
@@ -32363,7 +32869,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -32433,6 +32939,27 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        messages?: ({
+            messageId: string;
+            source: "slack" | "unknown" | "linear" | "web";
+            author: {
+                developerId: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            text: string;
+            at: string;
+            state: "unknown" | "answered" | "sent" | "seen";
+            seenAt?: string | undefined;
+            answeredAt?: string | undefined;
+            detail?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        canMessage?: boolean | undefined;
+        canRetryFeedback?: boolean | undefined;
+        canAnswerQuestions?: boolean | undefined;
         reviewFindings?: ({
             findings: ({
                 findingId: string;
@@ -32462,7 +32989,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             artifacts: ({
                 id: string;
-                type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                 version: number;
                 sha256: string;
                 producer: string;
@@ -32835,6 +33362,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     programNotFound?: true | undefined;
                     broken?: true | undefined;
                     neverStarted?: true | undefined;
+                    alreadyFailing?: true | undefined;
+                    reason?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -32855,7 +33384,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -32865,6 +33394,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     advisory?: boolean | undefined;
                     blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                    kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -32881,6 +33411,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[] | undefined;
                 modelFailure?: string | undefined;
+                reviewGate?: "unknown" | "v1" | undefined;
             } & {
                 [other: string]: unknown;
             })[] | undefined;
@@ -33383,7 +33914,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     assumptions: string[];
                     design?: ({
                         needed: boolean;
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                         note: string;
                     } & {
                         [other: string]: unknown;
@@ -33431,7 +33962,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     verdict: "unknown" | "ok" | "revise";
                     points: ({
                         id: string;
-                        severity: "unknown" | "note" | "blocking";
+                        severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -33457,9 +33988,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             }) | undefined;
             designReview?: ({
                 decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                tier: "unknown" | "light" | "standard" | "thorough";
                 spentUsd: number;
                 rounds: ({
                     round: 1 | 2;
@@ -33495,7 +34026,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         costUsd: number;
                         startedAt: string;
                         endedAt: string;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                         paraphrase?: string | undefined;
                     } & {
@@ -33546,7 +34077,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -33626,6 +34157,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -33693,8 +34225,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     };
                     at: string;
-                    from: "unknown" | "standard" | "light" | "thorough";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    from: "unknown" | "light" | "standard" | "thorough";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                 } & {
                     [other: string]: unknown;
                 }))[] | undefined;
@@ -33726,7 +34258,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             tokensIn: number;
                             tokensOut: number;
                             costUsd: number;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -33736,7 +34268,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -33760,7 +34292,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -33841,6 +34373,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                securityReview?: ({
+                    level: "unknown" | "light" | "normal" | "full";
+                    code: string;
+                    reason: string;
+                    candidateDigest: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -33979,7 +34519,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         failure?: ({
-            category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+            category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
             message: string;
             stage?: "unknown" | "setup" | undefined;
         } & {
@@ -34016,6 +34556,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         queue?: ({
             position: number;
             aheadOf: string[];
+            words?: string | undefined;
+            holding?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -34099,7 +34647,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -34285,19 +34833,19 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 data: "unknown" | "synthetic";
                 accounts: ({
                     profileId: string;
-                    kind: "unknown" | "registered" | "run_scoped";
+                    kind: "unknown" | "run_scoped" | "registered";
                 } & {
                     [other: string]: unknown;
                 })[];
                 dependencies?: ({
                     name: string;
                     backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                    label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                    label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                     imageDigest?: string | undefined;
                     fixtureRevision?: number | undefined;
                     recordedAt?: string | undefined;
                     approvedAt?: string | undefined;
-                    mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                    mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                     mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                     madeUpAnswers?: number | undefined;
                     testsNotRun?: number | undefined;
@@ -34327,7 +34875,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 label: string;
                 before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                 after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                 durationMs: number;
                 exitCode?: number | null | undefined;
                 tests?: ({
@@ -34401,7 +34949,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     };
                     items: ({
                         ruleId: string;
-                        severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                        severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                         path: string;
                         line: number;
                         message: string;
@@ -34424,7 +34972,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -34433,7 +34981,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             selection: {
-                method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                 selected: number;
                 total: number;
                 mapAgeHours?: number | undefined;
@@ -34457,7 +35005,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -34475,7 +35023,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -34485,7 +35033,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -34498,7 +35046,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -34508,7 +35056,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -34541,11 +35089,12 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             rows: ({
                 label: string;
                 command: string;
-                status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                detail?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -34630,7 +35179,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -34662,9 +35211,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
             draft: boolean;
             headSha: string;
-            state: "unknown" | "open" | "merged" | "closed";
             taskId: string;
-            ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+            state: "unknown" | "open" | "merged" | "closed";
+            ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
             decisionDigest: string;
             observedAt: string;
             ciBasis: "unknown" | "required" | "all_checks";
@@ -34697,7 +35246,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -34734,7 +35283,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -35103,7 +35652,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         feature?: ({
             id: string;
             name: string;
-            source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
         } & {
             [other: string]: unknown;
         }) | null | undefined;
@@ -35115,7 +35664,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         statusView?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -35185,6 +35734,27 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        messages?: ({
+            messageId: string;
+            source: "slack" | "unknown" | "linear" | "web";
+            author: {
+                developerId: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            text: string;
+            at: string;
+            state: "unknown" | "answered" | "sent" | "seen";
+            seenAt?: string | undefined;
+            answeredAt?: string | undefined;
+            detail?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        canMessage?: boolean | undefined;
+        canRetryFeedback?: boolean | undefined;
+        canAnswerQuestions?: boolean | undefined;
         reviewFindings?: ({
             findings: ({
                 findingId: string;
@@ -35214,7 +35784,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             artifacts: ({
                 id: string;
-                type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+                type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
                 version: number;
                 sha256: string;
                 producer: string;
@@ -35587,6 +36157,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     programNotFound?: true | undefined;
                     broken?: true | undefined;
                     neverStarted?: true | undefined;
+                    alreadyFailing?: true | undefined;
+                    reason?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
                     [other: string]: unknown;
@@ -35607,7 +36179,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -35617,6 +36189,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     advisory?: boolean | undefined;
                     blocking?: boolean | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                    kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -35633,6 +36206,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[] | undefined;
                 modelFailure?: string | undefined;
+                reviewGate?: "unknown" | "v1" | undefined;
             } & {
                 [other: string]: unknown;
             })[] | undefined;
@@ -36135,7 +36709,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     assumptions: string[];
                     design?: ({
                         needed: boolean;
-                        reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                        reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                         note: string;
                     } & {
                         [other: string]: unknown;
@@ -36183,7 +36757,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     verdict: "unknown" | "ok" | "revise";
                     points: ({
                         id: string;
-                        severity: "unknown" | "note" | "blocking";
+                        severity: "unknown" | "blocking" | "note";
                         text: string;
                         claimId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -36209,9 +36783,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             }) | undefined;
             designReview?: ({
                 decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-                reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-                status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+                status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+                tier: "unknown" | "light" | "standard" | "thorough";
                 spentUsd: number;
                 rounds: ({
                     round: 1 | 2;
@@ -36247,7 +36821,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         costUsd: number;
                         startedAt: string;
                         endedAt: string;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                         paraphrase?: string | undefined;
                     } & {
@@ -36298,7 +36872,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -36378,6 +36952,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -36445,8 +37020,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     };
                     at: string;
-                    from: "unknown" | "standard" | "light" | "thorough";
-                    tier: "unknown" | "standard" | "light" | "thorough";
+                    from: "unknown" | "light" | "standard" | "thorough";
+                    tier: "unknown" | "light" | "standard" | "thorough";
                 } & {
                     [other: string]: unknown;
                 }))[] | undefined;
@@ -36478,7 +37053,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             tokensIn: number;
                             tokensOut: number;
                             costUsd: number;
-                            verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                            verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -36488,7 +37063,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -36512,7 +37087,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+                notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -36593,6 +37168,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                securityReview?: ({
+                    level: "unknown" | "light" | "normal" | "full";
+                    code: string;
+                    reason: string;
+                    candidateDigest: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -36731,7 +37314,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         failure?: ({
-            category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+            category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
             message: string;
             stage?: "unknown" | "setup" | undefined;
         } & {
@@ -36768,6 +37351,14 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         queue?: ({
             position: number;
             aheadOf: string[];
+            words?: string | undefined;
+            holding?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -36851,7 +37442,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -37037,19 +37628,19 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 data: "unknown" | "synthetic";
                 accounts: ({
                     profileId: string;
-                    kind: "unknown" | "registered" | "run_scoped";
+                    kind: "unknown" | "run_scoped" | "registered";
                 } & {
                     [other: string]: unknown;
                 })[];
                 dependencies?: ({
                     name: string;
                     backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                    label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                    label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                     imageDigest?: string | undefined;
                     fixtureRevision?: number | undefined;
                     recordedAt?: string | undefined;
                     approvedAt?: string | undefined;
-                    mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                    mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                     mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                     madeUpAnswers?: number | undefined;
                     testsNotRun?: number | undefined;
@@ -37079,7 +37670,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 label: string;
                 before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
                 after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-                class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+                class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
                 durationMs: number;
                 exitCode?: number | null | undefined;
                 tests?: ({
@@ -37153,7 +37744,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     };
                     items: ({
                         ruleId: string;
-                        severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                        severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                         path: string;
                         line: number;
                         message: string;
@@ -37176,7 +37767,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -37185,7 +37776,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             selection: {
-                method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+                method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
                 selected: number;
                 total: number;
                 mapAgeHours?: number | undefined;
@@ -37209,7 +37800,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -37227,7 +37818,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -37237,7 +37828,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         sha256: string;
                         bytes: number;
                         retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                        state: "unknown" | "expired" | "available" | "withheld";
+                        state: "unknown" | "expired" | "withheld" | "available";
                         href?: string | undefined;
                     } & {
                         [other: string]: unknown;
@@ -37250,7 +37841,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -37260,7 +37851,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -37293,11 +37884,12 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             rows: ({
                 label: string;
                 command: string;
-                status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+                status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                detail?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -37382,7 +37974,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -37414,9 +38006,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
             draft: boolean;
             headSha: string;
-            state: "unknown" | "open" | "merged" | "closed";
             taskId: string;
-            ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+            state: "unknown" | "open" | "merged" | "closed";
+            ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
             decisionDigest: string;
             observedAt: string;
             ciBasis: "unknown" | "required" | "all_checks";
@@ -37449,7 +38041,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -37486,7 +38078,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 name: string;
                 state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
                 source?: string | undefined;
-                reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+                reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
                 until?: string | undefined;
                 expectedMs?: number | undefined;
                 afterMs?: number | undefined;
@@ -37902,12 +38494,12 @@ export declare const SessionTileSchema: z.ZodObject<{
     summary: z.ZodObject<{
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -37915,6 +38507,7 @@ export declare const SessionTileSchema: z.ZodObject<{
         peek: z.ZodOptional<z.ZodString>;
         lastRunFailed: z.ZodOptional<z.ZodLiteral<true>>;
         workflowBlocked: z.ZodOptional<z.ZodLiteral<true>>;
+        answered: z.ZodOptional<z.ZodLiteral<true>>;
         costUsd: z.ZodOptional<z.ZodNumber>;
         runLimitUsd: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
         stopAtUsd: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
@@ -37924,9 +38517,9 @@ export declare const SessionTileSchema: z.ZodObject<{
         display: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";
@@ -37976,7 +38569,7 @@ export declare const SessionTileReaderSchema: z.ZodType<{
     level: "unknown" | "view" | "use" | "edit";
     revision: number;
     summary: {
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         needsPeople: string[];
         pendingApprovals: number;
         digest: string;
@@ -37985,12 +38578,13 @@ export declare const SessionTileReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         workflowBlocked?: true | undefined;
+        answered?: true | undefined;
         costUsd?: number | undefined;
         runLimitUsd?: number | undefined;
         stopAtUsd?: number | undefined;
         offline?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -38040,7 +38634,7 @@ export declare const SessionTileReaderSchema: z.ZodType<{
     level: "unknown" | "view" | "use" | "edit";
     revision: number;
     summary: {
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         needsPeople: string[];
         pendingApprovals: number;
         digest: string;
@@ -38049,12 +38643,13 @@ export declare const SessionTileReaderSchema: z.ZodType<{
         peek?: string | undefined;
         lastRunFailed?: true | undefined;
         workflowBlocked?: true | undefined;
+        answered?: true | undefined;
         costUsd?: number | undefined;
         runLimitUsd?: number | undefined;
         stopAtUsd?: number | undefined;
         offline?: true | undefined;
         display?: ({
-            state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+            state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
             reason?: string | undefined;
             next?: string | undefined;
             nextOthers?: string | undefined;
@@ -38130,12 +38725,12 @@ export declare const LiveTileSchema: z.ZodObject<{
     }, z.core.$strict>], "kind">;
     status: z.ZodEnum<{
         failed: "failed";
-        running: "running";
-        cancelled: "cancelled";
-        waiting: "waiting";
-        paused: "paused";
         stopped: "stopped";
+        waiting: "waiting";
         starting: "starting";
+        paused: "paused";
+        cancelled: "cancelled";
+        running: "running";
         needs_person: "needs_person";
         succeeded: "succeeded";
     }>;
@@ -38153,12 +38748,12 @@ export declare const LiveTileSchema: z.ZodObject<{
     following: z.ZodBoolean;
     actions: z.ZodArray<z.ZodEnum<{
         stop: "stop";
-        close: "close";
         handoff: "handoff";
+        close: "close";
         retry: "retry";
+        comment: "comment";
         share: "share";
         watch: "watch";
-        comment: "comment";
         steer: "steer";
         take_over: "take_over";
         make_agent: "make_agent";
@@ -38188,7 +38783,7 @@ export declare const LiveTileReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     });
-    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+    status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
     statusWords: string;
     viewingNow: ({
         developerId: string;
@@ -38199,7 +38794,7 @@ export declare const LiveTileReaderSchema: z.ZodType<{
     viewingNowCount: number;
     needsYou: boolean;
     following: boolean;
-    actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+    actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
     updatedAt: string;
     agent?: ({
         agentId: string;
@@ -38238,7 +38833,7 @@ export declare const LiveTileReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     });
-    status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+    status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
     statusWords: string;
     viewingNow: ({
         developerId: string;
@@ -38249,7 +38844,7 @@ export declare const LiveTileReaderSchema: z.ZodType<{
     viewingNowCount: number;
     needsYou: boolean;
     following: boolean;
-    actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+    actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
     updatedAt: string;
     agent?: ({
         agentId: string;
@@ -38304,12 +38899,12 @@ export declare const LiveResponseSchema: z.ZodObject<{
         }, z.core.$strict>], "kind">;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -38327,12 +38922,12 @@ export declare const LiveResponseSchema: z.ZodObject<{
         following: z.ZodBoolean;
         actions: z.ZodArray<z.ZodEnum<{
             stop: "stop";
-            close: "close";
             handoff: "handoff";
+            close: "close";
             retry: "retry";
+            comment: "comment";
             share: "share";
             watch: "watch";
-            comment: "comment";
             steer: "steer";
             take_over: "take_over";
             make_agent: "make_agent";
@@ -38365,7 +38960,7 @@ export declare const LiveResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         statusWords: string;
         viewingNow: ({
             developerId: string;
@@ -38376,7 +38971,7 @@ export declare const LiveResponseReaderSchema: z.ZodType<{
         viewingNowCount: number;
         needsYou: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         updatedAt: string;
         agent?: ({
             agentId: string;
@@ -38420,7 +39015,7 @@ export declare const LiveResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         statusWords: string;
         viewingNow: ({
             developerId: string;
@@ -38431,7 +39026,7 @@ export declare const LiveResponseReaderSchema: z.ZodType<{
         viewingNowCount: number;
         needsYou: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         updatedAt: string;
         agent?: ({
             agentId: string;
@@ -38497,12 +39092,12 @@ export declare const SessionListSchema: z.ZodObject<{
         summary: z.ZodObject<{
             status: z.ZodEnum<{
                 failed: "failed";
-                running: "running";
-                cancelled: "cancelled";
-                waiting: "waiting";
-                paused: "paused";
                 stopped: "stopped";
+                waiting: "waiting";
                 starting: "starting";
+                paused: "paused";
+                cancelled: "cancelled";
+                running: "running";
                 needs_person: "needs_person";
                 succeeded: "succeeded";
             }>;
@@ -38510,6 +39105,7 @@ export declare const SessionListSchema: z.ZodObject<{
             peek: z.ZodOptional<z.ZodString>;
             lastRunFailed: z.ZodOptional<z.ZodLiteral<true>>;
             workflowBlocked: z.ZodOptional<z.ZodLiteral<true>>;
+            answered: z.ZodOptional<z.ZodLiteral<true>>;
             costUsd: z.ZodOptional<z.ZodNumber>;
             runLimitUsd: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
             stopAtUsd: z.ZodOptional<z.ZodOptional<z.ZodNumber>>;
@@ -38519,9 +39115,9 @@ export declare const SessionListSchema: z.ZodObject<{
             display: z.ZodOptional<z.ZodObject<{
                 state: z.ZodEnum<{
                     failed: "failed";
-                    merged: "merged";
                     queued: "queued";
                     checking: "checking";
+                    merged: "merged";
                     planning: "planning";
                     closed: "closed";
                     needs_you: "needs_you";
@@ -38574,7 +39170,7 @@ export declare const SessionListReaderSchema: z.ZodType<{
         level: "unknown" | "view" | "use" | "edit";
         revision: number;
         summary: {
-            status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+            status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
             needsPeople: string[];
             pendingApprovals: number;
             digest: string;
@@ -38583,12 +39179,13 @@ export declare const SessionListReaderSchema: z.ZodType<{
             peek?: string | undefined;
             lastRunFailed?: true | undefined;
             workflowBlocked?: true | undefined;
+            answered?: true | undefined;
             costUsd?: number | undefined;
             runLimitUsd?: number | undefined;
             stopAtUsd?: number | undefined;
             offline?: true | undefined;
             display?: ({
-                state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                 reason?: string | undefined;
                 next?: string | undefined;
                 nextOthers?: string | undefined;
@@ -38643,7 +39240,7 @@ export declare const SessionListReaderSchema: z.ZodType<{
         level: "unknown" | "view" | "use" | "edit";
         revision: number;
         summary: {
-            status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+            status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
             needsPeople: string[];
             pendingApprovals: number;
             digest: string;
@@ -38652,12 +39249,13 @@ export declare const SessionListReaderSchema: z.ZodType<{
             peek?: string | undefined;
             lastRunFailed?: true | undefined;
             workflowBlocked?: true | undefined;
+            answered?: true | undefined;
             costUsd?: number | undefined;
             runLimitUsd?: number | undefined;
             stopAtUsd?: number | undefined;
             offline?: true | undefined;
             display?: ({
-                state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+                state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
                 reason?: string | undefined;
                 next?: string | undefined;
                 nextOthers?: string | undefined;
@@ -38981,7 +39579,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     feature?: ({
         id: string;
         name: string;
-        source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+        source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
     } & {
         [other: string]: unknown;
     }) | null | undefined;
@@ -38993,7 +39591,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     statusView?: ({
-        state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+        state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
         reason?: string | undefined;
         next?: string | undefined;
         nextOthers?: string | undefined;
@@ -39063,6 +39661,27 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    messages?: ({
+        messageId: string;
+        source: "slack" | "unknown" | "linear" | "web";
+        author: {
+            developerId: string;
+            name: string;
+        } & {
+            [other: string]: unknown;
+        };
+        text: string;
+        at: string;
+        state: "unknown" | "answered" | "sent" | "seen";
+        seenAt?: string | undefined;
+        answeredAt?: string | undefined;
+        detail?: string | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
+    canMessage?: boolean | undefined;
+    canRetryFeedback?: boolean | undefined;
+    canAnswerQuestions?: boolean | undefined;
     reviewFindings?: ({
         findings: ({
             findingId: string;
@@ -39092,7 +39711,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         updatedAt: string;
         artifacts: ({
             id: string;
-            type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+            type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
             version: number;
             sha256: string;
             producer: string;
@@ -39465,6 +40084,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 programNotFound?: true | undefined;
                 broken?: true | undefined;
                 neverStarted?: true | undefined;
+                alreadyFailing?: true | undefined;
+                reason?: string | undefined;
                 madeByRovara?: true | undefined;
             } & {
                 [other: string]: unknown;
@@ -39485,7 +40106,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             role: "unknown" | "CRITIC" | "SECURITY";
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
             findings: ({
                 text: string;
                 origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -39495,6 +40116,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 advisory?: boolean | undefined;
                 blocking?: boolean | undefined;
                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -39511,6 +40133,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[] | undefined;
             modelFailure?: string | undefined;
+            reviewGate?: "unknown" | "v1" | undefined;
         } & {
             [other: string]: unknown;
         })[] | undefined;
@@ -40013,7 +40636,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 assumptions: string[];
                 design?: ({
                     needed: boolean;
-                    reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                    reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                     note: string;
                 } & {
                     [other: string]: unknown;
@@ -40061,7 +40684,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 verdict: "unknown" | "ok" | "revise";
                 points: ({
                     id: string;
-                    severity: "unknown" | "note" | "blocking";
+                    severity: "unknown" | "blocking" | "note";
                     text: string;
                     claimId?: string | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -40087,9 +40710,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         }) | undefined;
         designReview?: ({
             decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-            reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-            status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-            tier: "unknown" | "standard" | "light" | "thorough";
+            reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+            status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+            tier: "unknown" | "light" | "standard" | "thorough";
             spentUsd: number;
             rounds: ({
                 round: 1 | 2;
@@ -40125,7 +40748,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     costUsd: number;
                     startedAt: string;
                     endedAt: string;
-                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                     inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                     paraphrase?: string | undefined;
                 } & {
@@ -40176,7 +40799,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 })[];
                 resolutions: ({
                     findingId: string;
-                    action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                    action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                     note: string;
                     settled: boolean;
                     evidence?: (({
@@ -40256,6 +40879,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
+                    surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -40323,8 +40947,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 };
                 at: string;
-                from: "unknown" | "standard" | "light" | "thorough";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                from: "unknown" | "light" | "standard" | "thorough";
+                tier: "unknown" | "light" | "standard" | "thorough";
             } & {
                 [other: string]: unknown;
             }))[] | undefined;
@@ -40356,7 +40980,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         tokensIn: number;
                         tokensOut: number;
                         costUsd: number;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -40366,7 +40990,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                         fingerprint: string;
                         text: string;
-                        action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                        action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                         settled?: boolean | undefined;
                     } & {
                         [other: string]: unknown;
@@ -40390,7 +41014,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+            notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -40471,6 +41095,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            securityReview?: ({
+                level: "unknown" | "light" | "normal" | "full";
+                code: string;
+                reason: string;
+                candidateDigest: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -40609,7 +41241,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     failure?: ({
-        category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+        category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
         message: string;
         stage?: "unknown" | "setup" | undefined;
     } & {
@@ -40646,6 +41278,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     queue?: ({
         position: number;
         aheadOf: string[];
+        words?: string | undefined;
+        holding?: ({
+            taskId: string;
+            title: string;
+            needsPerson: boolean;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -40729,7 +41369,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         steps: ({
             id: string;
             name: string;
-            status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+            status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
             report?: string | undefined;
             tools?: ({
                 failures: ({
@@ -40915,19 +41555,19 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             data: "unknown" | "synthetic";
             accounts: ({
                 profileId: string;
-                kind: "unknown" | "registered" | "run_scoped";
+                kind: "unknown" | "run_scoped" | "registered";
             } & {
                 [other: string]: unknown;
             })[];
             dependencies?: ({
                 name: string;
                 backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                 imageDigest?: string | undefined;
                 fixtureRevision?: number | undefined;
                 recordedAt?: string | undefined;
                 approvedAt?: string | undefined;
-                mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                 mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                 madeUpAnswers?: number | undefined;
                 testsNotRun?: number | undefined;
@@ -40957,7 +41597,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             label: string;
             before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
             after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-            class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+            class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
             durationMs: number;
             exitCode?: number | null | undefined;
             tests?: ({
@@ -41031,7 +41671,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 };
                 items: ({
                     ruleId: string;
-                    severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                    severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                     path: string;
                     line: number;
                     message: string;
@@ -41054,7 +41694,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -41063,7 +41703,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         })[];
         selection: {
-            method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+            method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
             selected: number;
             total: number;
             mapAgeHours?: number | undefined;
@@ -41087,7 +41727,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -41105,7 +41745,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -41115,7 +41755,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -41128,7 +41768,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -41138,7 +41778,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -41171,11 +41811,12 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         rows: ({
             label: string;
             command: string;
-            status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+            status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
             what?: string | undefined;
             reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
             passedTests?: number | undefined;
             madeByRovara?: true | undefined;
+            detail?: string | undefined;
         } & {
             [other: string]: unknown;
         })[];
@@ -41260,7 +41901,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     setupFailure?: ({
         stage: "unknown" | "setup" | "readiness";
         step: number;
-        reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+        reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
         exitCode?: number | undefined;
         command?: string | undefined;
         outputTail?: string | undefined;
@@ -41292,9 +41933,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
         draft: boolean;
         headSha: string;
-        state: "unknown" | "open" | "merged" | "closed";
         taskId: string;
-        ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+        state: "unknown" | "open" | "merged" | "closed";
+        ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
         decisionDigest: string;
         observedAt: string;
         ciBasis: "unknown" | "required" | "all_checks";
@@ -41327,7 +41968,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             name: string;
             state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
             source?: string | undefined;
-            reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+            reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
             until?: string | undefined;
             expectedMs?: number | undefined;
             afterMs?: number | undefined;
@@ -41364,7 +42005,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             name: string;
             state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
             source?: string | undefined;
-            reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+            reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
             until?: string | undefined;
             expectedMs?: number | undefined;
             afterMs?: number | undefined;
@@ -41729,7 +42370,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     feature?: ({
         id: string;
         name: string;
-        source: "unknown" | "moved" | "chosen" | "confirmed_at_plan" | "tracker" | "inherited";
+        source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
     } & {
         [other: string]: unknown;
     }) | null | undefined;
@@ -41741,7 +42382,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     statusView?: ({
-        state: "unknown" | "failed" | "merged" | "queued" | "checking" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
+        state: "unknown" | "failed" | "queued" | "checking" | "merged" | "planning" | "closed" | "needs_you" | "building" | "understanding" | "reviewing_design" | "paused_budget" | "ready_to_merge" | "finished_run";
         reason?: string | undefined;
         next?: string | undefined;
         nextOthers?: string | undefined;
@@ -41811,6 +42452,27 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    messages?: ({
+        messageId: string;
+        source: "slack" | "unknown" | "linear" | "web";
+        author: {
+            developerId: string;
+            name: string;
+        } & {
+            [other: string]: unknown;
+        };
+        text: string;
+        at: string;
+        state: "unknown" | "answered" | "sent" | "seen";
+        seenAt?: string | undefined;
+        answeredAt?: string | undefined;
+        detail?: string | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
+    canMessage?: boolean | undefined;
+    canRetryFeedback?: boolean | undefined;
+    canAnswerQuestions?: boolean | undefined;
     reviewFindings?: ({
         findings: ({
             findingId: string;
@@ -41840,7 +42502,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         updatedAt: string;
         artifacts: ({
             id: string;
-            type: "unknown" | "plan" | "design" | "requirements" | "answer" | "test_plan" | "review_report";
+            type: "unknown" | "plan" | "answer" | "design" | "requirements" | "test_plan" | "review_report";
             version: number;
             sha256: string;
             producer: string;
@@ -42213,6 +42875,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 programNotFound?: true | undefined;
                 broken?: true | undefined;
                 neverStarted?: true | undefined;
+                alreadyFailing?: true | undefined;
+                reason?: string | undefined;
                 madeByRovara?: true | undefined;
             } & {
                 [other: string]: unknown;
@@ -42233,7 +42897,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             role: "unknown" | "CRITIC" | "SECURITY";
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
             findings: ({
                 text: string;
                 origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -42243,6 +42907,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 advisory?: boolean | undefined;
                 blocking?: boolean | undefined;
                 scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                kind?: "unknown" | "security" | "secret" | "dangerous_file" | "robustness" | "quality" | "outside_tier" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -42259,6 +42924,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[] | undefined;
             modelFailure?: string | undefined;
+            reviewGate?: "unknown" | "v1" | undefined;
         } & {
             [other: string]: unknown;
         })[] | undefined;
@@ -42761,7 +43427,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 assumptions: string[];
                 design?: ({
                     needed: boolean;
-                    reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
+                    reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
                     note: string;
                 } & {
                     [other: string]: unknown;
@@ -42809,7 +43475,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 verdict: "unknown" | "ok" | "revise";
                 points: ({
                     id: string;
-                    severity: "unknown" | "note" | "blocking";
+                    severity: "unknown" | "blocking" | "note";
                     text: string;
                     claimId?: string | undefined;
                     scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
@@ -42835,9 +43501,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         }) | undefined;
         designReview?: ({
             decidedBy: "never" | "unknown" | "person" | "auto" | "always" | "person_skip";
-            reasons: ("unknown" | "auth" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "money" | "pii" | "infrastructure" | "small_change" | "bug_fix")[];
-            status: "unknown" | "not_run" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "done" | "stopped_at_cap";
-            tier: "unknown" | "standard" | "light" | "thorough";
+            reasons: ("unknown" | "auth" | "money" | "infrastructure" | "new_api" | "api_change" | "data_model" | "cross_repo_or_service" | "new_dependency" | "pii" | "small_change" | "bug_fix")[];
+            status: "unknown" | "not_run" | "done" | "estimating" | "waiting_cost" | "running" | "resolving" | "waiting_answers" | "stopped_at_cap";
+            tier: "unknown" | "light" | "standard" | "thorough";
             spentUsd: number;
             rounds: ({
                 round: 1 | 2;
@@ -42873,7 +43539,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     costUsd: number;
                     startedAt: string;
                     endedAt: string;
-                    verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                    verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                     inputProof?: "unknown" | "proxy_first_call" | "digest_only" | undefined;
                     paraphrase?: string | undefined;
                 } & {
@@ -42924,7 +43590,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 })[];
                 resolutions: ({
                     findingId: string;
-                    action: "unknown" | "fixed" | "contested" | "asked" | "declined";
+                    action: "unknown" | "fixed" | "declined" | "contested" | "asked";
                     note: string;
                     settled: boolean;
                     evidence?: (({
@@ -43004,6 +43670,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
+                    surface?: "slack" | "unknown" | "github" | "jira" | "linear" | "mcp" | "web" | "cli" | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -43071,8 +43738,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 };
                 at: string;
-                from: "unknown" | "standard" | "light" | "thorough";
-                tier: "unknown" | "standard" | "light" | "thorough";
+                from: "unknown" | "light" | "standard" | "thorough";
+                tier: "unknown" | "light" | "standard" | "thorough";
             } & {
                 [other: string]: unknown;
             }))[] | undefined;
@@ -43104,7 +43771,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         tokensIn: number;
                         tokensOut: number;
                         costUsd: number;
-                        verifyFailure?: "unknown" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | "timeout" | undefined;
+                        verifyFailure?: "unknown" | "timeout" | "packet_digest_mismatch" | "session_reused" | "tool_not_read_only" | "model_key_mismatch" | "first_call_mismatch" | "no_usage_record" | "unreadable_output" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -43114,7 +43781,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                         fingerprint: string;
                         text: string;
-                        action?: "unknown" | "fixed" | "contested" | "asked" | "declined" | undefined;
+                        action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
                         settled?: boolean | undefined;
                     } & {
                         [other: string]: unknown;
@@ -43138,7 +43805,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            notRunReason?: "unknown" | "skipped" | "timeout" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "cancelled" | "task_limit" | "switched_off" | undefined;
+            notRunReason?: "unknown" | "skipped" | "timeout" | "cancelled" | "no_model_source" | "no_verified_model" | "cost_declined" | "worker_failed" | "inputs_unverified" | "rearm_limit" | "task_limit" | "switched_off" | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -43219,6 +43886,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            securityReview?: ({
+                level: "unknown" | "light" | "normal" | "full";
+                code: string;
+                reason: string;
+                candidateDigest: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -43357,7 +44032,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     failure?: ({
-        category: "unknown" | "setup_failed" | "timed_out" | "worker_unavailable" | "task_failed" | "interrupted" | "publication_failed" | "budget_exhausted";
+        category: "unknown" | "timed_out" | "setup_failed" | "interrupted" | "worker_unavailable" | "task_failed" | "publication_failed" | "budget_exhausted";
         message: string;
         stage?: "unknown" | "setup" | undefined;
     } & {
@@ -43394,6 +44069,14 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     queue?: ({
         position: number;
         aheadOf: string[];
+        words?: string | undefined;
+        holding?: ({
+            taskId: string;
+            title: string;
+            needsPerson: boolean;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -43477,7 +44160,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         steps: ({
             id: string;
             name: string;
-            status: "unknown" | "failed" | "running" | "done" | "waiting" | "pending";
+            status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
             report?: string | undefined;
             tools?: ({
                 failures: ({
@@ -43663,19 +44346,19 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             data: "unknown" | "synthetic";
             accounts: ({
                 profileId: string;
-                kind: "unknown" | "registered" | "run_scoped";
+                kind: "unknown" | "run_scoped" | "registered";
             } & {
                 [other: string]: unknown;
             })[];
             dependencies?: ({
                 name: string;
                 backing: "unknown" | "none" | "local" | "project_image" | "emulated" | "test_account" | "vendor_test" | "fake";
-                label: "unknown" | "real" | "test_account" | "vendor_test" | "faked_by_tests" | "not_available" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake";
+                label: "unknown" | "real" | "not_available" | "test_account" | "vendor_test" | "real_project_image" | "company_approved" | "rovara_local_aws" | "recorded_fake" | "hand_written_fake" | "rovara_made_fake" | "faked_by_tests";
                 imageDigest?: string | undefined;
                 fixtureRevision?: number | undefined;
                 recordedAt?: string | undefined;
                 approvedAt?: string | undefined;
-                mockSpecResult?: "unknown" | "matches" | "no_spec" | "mismatch" | undefined;
+                mockSpecResult?: "unknown" | "matches" | "mismatch" | "no_spec" | undefined;
                 mockSpecVendor?: "unknown" | "github" | "stripe" | undefined;
                 madeUpAnswers?: number | undefined;
                 testsNotRun?: number | undefined;
@@ -43705,7 +44388,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             label: string;
             before: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
             after: "unknown" | "failed" | "passed" | "not_run" | "timed_out";
-            class: "unknown" | "fixed" | "regression" | "passing" | "already_failing" | "failing_no_before" | "not_rerun";
+            class: "unknown" | "fixed" | "passing" | "regression" | "already_failing" | "failing_no_before" | "not_rerun";
             durationMs: number;
             exitCode?: number | null | undefined;
             tests?: ({
@@ -43779,7 +44462,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 };
                 items: ({
                     ruleId: string;
-                    severity: "unknown" | "low" | "medium" | "high" | "info" | "critical";
+                    severity: "unknown" | "low" | "medium" | "high" | "critical" | "info";
                     path: string;
                     line: number;
                     message: string;
@@ -43802,7 +44485,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -43811,7 +44494,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         })[];
         selection: {
-            method: "unknown" | "coverage_map" | "import_graph" | "declared" | "full";
+            method: "unknown" | "full" | "coverage_map" | "import_graph" | "declared";
             selected: number;
             total: number;
             mapAgeHours?: number | undefined;
@@ -43835,7 +44518,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -43853,7 +44536,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -43863,7 +44546,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     sha256: string;
                     bytes: number;
                     retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                    state: "unknown" | "expired" | "available" | "withheld";
+                    state: "unknown" | "expired" | "withheld" | "available";
                     href?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -43876,7 +44559,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -43886,7 +44569,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 sha256: string;
                 bytes: number;
                 retentionClass: "unknown" | "evidence-short" | "evidence-std" | "evidence-record";
-                state: "unknown" | "expired" | "available" | "withheld";
+                state: "unknown" | "expired" | "withheld" | "available";
                 href?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -43919,11 +44602,12 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         rows: ({
             label: string;
             command: string;
-            status: "unknown" | "failed" | "passed" | "not_run" | "pending" | "blocked" | "known_failing";
+            status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
             what?: string | undefined;
             reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
             passedTests?: number | undefined;
             madeByRovara?: true | undefined;
+            detail?: string | undefined;
         } & {
             [other: string]: unknown;
         })[];
@@ -44008,7 +44692,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     setupFailure?: ({
         stage: "unknown" | "setup" | "readiness";
         step: number;
-        reason: "unknown" | "exited" | "timed_out" | "killed" | "could_not_run";
+        reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
         exitCode?: number | undefined;
         command?: string | undefined;
         outputTail?: string | undefined;
@@ -44040,9 +44724,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         review: "unknown" | "approved" | "not_requested" | "requested" | "changes_requested";
         draft: boolean;
         headSha: string;
-        state: "unknown" | "open" | "merged" | "closed";
         taskId: string;
-        ci: "unknown" | "none" | "pending" | "unreadable" | "passing" | "failing" | "required_missing";
+        state: "unknown" | "open" | "merged" | "closed";
+        ci: "unknown" | "none" | "unreadable" | "pending" | "passing" | "failing" | "required_missing";
         decisionDigest: string;
         observedAt: string;
         ciBasis: "unknown" | "required" | "all_checks";
@@ -44075,7 +44759,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             name: string;
             state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
             source?: string | undefined;
-            reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+            reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
             until?: string | undefined;
             expectedMs?: number | undefined;
             afterMs?: number | undefined;
@@ -44112,7 +44796,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             name: string;
             state: "unknown" | "failed" | "passed" | "not_run" | "waiting";
             source?: string | undefined;
-            reason?: "unknown" | "skipped" | "neutral" | "timed_out" | undefined;
+            reason?: "unknown" | "skipped" | "timed_out" | "neutral" | undefined;
             until?: string | undefined;
             expectedMs?: number | undefined;
             afterMs?: number | undefined;
@@ -44187,7 +44871,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
 export declare const SessionEventReaderSchema: z.ZodType<{
     eventId: string;
     at: string;
-    type: "unknown" | "step" | "status" | "shared" | "started" | "stopped" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
+    type: "unknown" | "step" | "status" | "stopped" | "shared" | "started" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
     text: string;
     actor?: ({
         kind: "unknown" | "member";
@@ -44211,7 +44895,7 @@ export declare const SessionEventReaderSchema: z.ZodType<{
 }, unknown, z.core.$ZodTypeInternals<{
     eventId: string;
     at: string;
-    type: "unknown" | "step" | "status" | "shared" | "started" | "stopped" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
+    type: "unknown" | "step" | "status" | "stopped" | "shared" | "started" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
     text: string;
     actor?: ({
         kind: "unknown" | "member";
@@ -44257,7 +44941,7 @@ export declare const SessionMessageReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     deliveryObservation?: ({
-        state: "unknown" | "not_used" | "checking" | "outside_plan";
+        state: "unknown" | "checking" | "not_used" | "outside_plan";
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -44301,7 +44985,7 @@ export declare const SessionMessageReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     deliveryObservation?: ({
-        state: "unknown" | "not_used" | "checking" | "outside_plan";
+        state: "unknown" | "checking" | "not_used" | "outside_plan";
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -44330,9 +45014,9 @@ export declare const SessionEventPageSchema: z.ZodObject<{
         type: z.ZodEnum<{
             step: "step";
             status: "status";
+            stopped: "stopped";
             shared: "shared";
             started: "started";
-            stopped: "stopped";
             handoff: "handoff";
             comment: "comment";
             steer: "steer";
@@ -44369,7 +45053,7 @@ export declare const SessionEventPageReaderSchema: z.ZodType<{
     events: ({
         eventId: string;
         at: string;
-        type: "unknown" | "step" | "status" | "shared" | "started" | "stopped" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
+        type: "unknown" | "step" | "status" | "stopped" | "shared" | "started" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
         text: string;
         actor?: ({
             kind: "unknown" | "member";
@@ -44398,7 +45082,7 @@ export declare const SessionEventPageReaderSchema: z.ZodType<{
     events: ({
         eventId: string;
         at: string;
-        type: "unknown" | "step" | "status" | "shared" | "started" | "stopped" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
+        type: "unknown" | "step" | "status" | "stopped" | "shared" | "started" | "handoff" | "comment" | "steer" | "take_over" | "steer_delivered" | "steer_not_delivered" | "retried" | "local_turn" | "ended";
         text: string;
         actor?: ({
             kind: "unknown" | "member";
@@ -44463,8 +45147,8 @@ export declare const SessionMessagePageSchema: z.ZodObject<{
         }, z.core.$strict>>;
         deliveryObservation: z.ZodCatch<z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
-                not_used: "not_used";
                 checking: "checking";
+                not_used: "not_used";
                 outside_plan: "outside_plan";
             }>;
         }, z.core.$strict>>>;
@@ -44518,7 +45202,7 @@ export declare const SessionMessagePageReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         deliveryObservation?: ({
-            state: "unknown" | "not_used" | "checking" | "outside_plan";
+            state: "unknown" | "checking" | "not_used" | "outside_plan";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -44567,7 +45251,7 @@ export declare const SessionMessagePageReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         deliveryObservation?: ({
-            state: "unknown" | "not_used" | "checking" | "outside_plan";
+            state: "unknown" | "checking" | "not_used" | "outside_plan";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -44801,12 +45485,12 @@ export declare const ProjectOverviewSchema: z.ZodObject<{
         }, z.core.$strict>], "kind">;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -44824,12 +45508,12 @@ export declare const ProjectOverviewSchema: z.ZodObject<{
         following: z.ZodBoolean;
         actions: z.ZodArray<z.ZodEnum<{
             stop: "stop";
-            close: "close";
             handoff: "handoff";
+            close: "close";
             retry: "retry";
+            comment: "comment";
             share: "share";
             watch: "watch";
-            comment: "comment";
             steer: "steer";
             take_over: "take_over";
             make_agent: "make_agent";
@@ -44901,7 +45585,7 @@ export declare const ProjectOverviewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         statusWords: string;
         viewingNow: ({
             developerId: string;
@@ -44912,7 +45596,7 @@ export declare const ProjectOverviewReaderSchema: z.ZodType<{
         viewingNowCount: number;
         needsYou: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         updatedAt: string;
         agent?: ({
             agentId: string;
@@ -45039,7 +45723,7 @@ export declare const ProjectOverviewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         });
-        status: "unknown" | "failed" | "running" | "cancelled" | "waiting" | "paused" | "stopped" | "starting" | "needs_person" | "succeeded";
+        status: "unknown" | "failed" | "stopped" | "waiting" | "starting" | "paused" | "cancelled" | "running" | "needs_person" | "succeeded";
         statusWords: string;
         viewingNow: ({
             developerId: string;
@@ -45050,7 +45734,7 @@ export declare const ProjectOverviewReaderSchema: z.ZodType<{
         viewingNowCount: number;
         needsYou: boolean;
         following: boolean;
-        actions: ("unknown" | "stop" | "close" | "handoff" | "retry" | "share" | "watch" | "comment" | "steer" | "take_over" | "make_agent")[];
+        actions: ("unknown" | "stop" | "handoff" | "close" | "retry" | "comment" | "share" | "watch" | "steer" | "take_over" | "make_agent")[];
         updatedAt: string;
         agent?: ({
             agentId: string;
@@ -45124,8 +45808,8 @@ export declare const SessionDiffSchema: z.ZodObject<{
     files: z.ZodArray<z.ZodObject<{
         path: z.ZodString;
         status: z.ZodEnum<{
-            added: "added";
             removed: "removed";
+            added: "added";
             modified: "modified";
             renamed: "renamed";
         }>;
@@ -45149,7 +45833,7 @@ export type SessionDiff = z.infer<typeof SessionDiffSchema>;
 export declare const SessionDiffReaderSchema: z.ZodType<{
     files: ({
         path: string;
-        status: "unknown" | "added" | "removed" | "modified" | "renamed";
+        status: "unknown" | "removed" | "added" | "modified" | "renamed";
         additions: number;
         deletions: number;
         previousPath?: string | undefined;
@@ -45171,7 +45855,7 @@ export declare const SessionDiffReaderSchema: z.ZodType<{
 }, unknown, z.core.$ZodTypeInternals<{
     files: ({
         path: string;
-        status: "unknown" | "added" | "removed" | "modified" | "renamed";
+        status: "unknown" | "removed" | "added" | "modified" | "renamed";
         additions: number;
         deletions: number;
         previousPath?: string | undefined;

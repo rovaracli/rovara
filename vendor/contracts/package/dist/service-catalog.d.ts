@@ -168,8 +168,8 @@ export declare const CatalogEntrySchema: z.ZodObject<{
     id: z.ZodString;
     family: z.ZodString;
     backing: z.ZodEnum<{
-        local: "local";
         helper: "helper";
+        local: "local";
         emulated: "emulated";
         fake: "fake";
     }>;
@@ -274,8 +274,8 @@ export declare const CatalogEntrySchema: z.ZodObject<{
         highOpen: z.ZodNumber;
     }, z.core.$strict>>;
     editions: z.ZodArray<z.ZodEnum<{
-        public: "public";
         enterprise: "enterprise";
+        public: "public";
     }>>;
     emulator: z.ZodOptional<z.ZodObject<{
         services: z.ZodObject<{
@@ -300,8 +300,8 @@ export declare const ServiceCatalogSchema: z.ZodObject<{
         id: z.ZodString;
         family: z.ZodString;
         backing: z.ZodEnum<{
-            local: "local";
             helper: "helper";
+            local: "local";
             emulated: "emulated";
             fake: "fake";
         }>;
@@ -406,8 +406,8 @@ export declare const ServiceCatalogSchema: z.ZodObject<{
             highOpen: z.ZodNumber;
         }, z.core.$strict>>;
         editions: z.ZodArray<z.ZodEnum<{
-            public: "public";
             enterprise: "enterprise";
+            public: "public";
         }>>;
         emulator: z.ZodOptional<z.ZodObject<{
             services: z.ZodObject<{

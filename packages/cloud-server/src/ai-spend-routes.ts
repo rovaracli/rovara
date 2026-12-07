@@ -187,30 +187,33 @@ export function projectSettingsOf(value: unknown): ProjectSettings | undefined {
   };
 }
 
-/** The company's default task limit in dollars, or null when it saves none or it cannot be read (Code's bootstrap then stands: never a guess). */
-async function companyDefaultUsd(context: RouteContext, companyId: string): Promise<number | null> {
+/** The company's default task limit and hard cap per task in dollars: each null when none is saved or it cannot be read (Code's bootstrap then stands, and no cap is said: never a guess). */
+interface CompanyTaskLimits { defaultUsd: number | null; hardCapUsd: number | null }
+async function companyTaskLimits(context: RouteContext, companyId: string): Promise<CompanyTaskLimits> {
   try {
     const stored = context.company === undefined ? undefined : await companySettings(context.company.store, companyId);
-    const micros = stored === undefined ? null : taskDefaultMicrosOf(stored.settings.budgets);
-    return micros === null ? null : micros / 1_000_000;
-  } catch { return null; }
+    if (stored === undefined) return { defaultUsd: null, hardCapUsd: null };
+    const micros = taskDefaultMicrosOf(stored.settings.budgets), cap = stored.settings.budgets.taskUsdMicros;
+    return { defaultUsd: micros === null ? null : micros / 1_000_000, hardCapUsd: cap === null ? null : cap / 1_000_000 };
+  } catch { return { defaultUsd: null, hardCapUsd: null }; }
 }
 
 /**
  * What a task of this project starts with and what "Keep going" adds (owner decisions 2026-12-06): the project's own limit, else the company's default, else the bootstrap (Code's `taskCeilingUsd`, the one rule; the
- * project's figure is the one Code resolved when it sent one). `ownerUpToUsd` is where the task's own owner may go; beyond it only a company owner or admin.
+ * project's figure is the one Code resolved when it sent one). `ownerUpToUsd` is where the task's own owner may go; beyond it only a company owner, a company admin or the project's administrator. `hardCapUsd` is the company's
+ * hard cap per task when it has one: a raise never goes past it (the card offers only the room left).
  */
-function ceilingOf(settings: ProjectSettings, companyUsd: number | null) {
-  const own = settings.perTaskUsd === undefined ? undefined : settings.perTaskUsd;
+function ceilingOf(settings: ProjectSettings, company: CompanyTaskLimits) {
+  const own = settings.perTaskUsd === undefined ? undefined : settings.perTaskUsd, companyUsd = company.defaultUsd;
   const usd = taskCeilingUsd({ projectUsd: own ?? null, companyUsd });
   const source = typeof own === "number" && own > 0 ? "project" : companyUsd !== null && companyUsd > 0 ? "company" : "bootstrap";
-  return { usd, source, keepGoingStepUsd: keepGoingMoreUsd(usd), ownerUpToUsd: usd * KEEP_GOING_OWNER_MULTIPLE };
+  return { usd, source, keepGoingStepUsd: keepGoingMoreUsd(usd), ownerUpToUsd: usd * KEEP_GOING_OWNER_MULTIPLE, ...(company.hardCapUsd === null ? {} : { hardCapUsd: company.hardCapUsd }) };
 }
 
 /** What the app shows: "Same as company" when the project sets no per-task limit of its own, else its amount (null: it asked for no limit of its own). */
-function projectView(project: string, settings: ProjectSettings, canChange: boolean, companyUsd: number | null) {
+function projectView(project: string, settings: ProjectSettings, canChange: boolean, company: CompanyTaskLimits) {
   return {
-    project, revision: settings.revision, ceiling: ceilingOf(settings, companyUsd),
+    project, revision: settings.revision, ceiling: ceilingOf(settings, company),
     perTask: settings.perTaskUsd === undefined ? { sameAsCompany: true, usd: null } : { sameAsCompany: false, usd: settings.perTaskUsd },
     ...(settings.appliedUsd === undefined ? {} : { appliedUsd: settings.appliedUsd }),
     canChange,
@@ -227,7 +230,7 @@ async function readSpendLimits(context: RouteContext): Promise<RouteAnswer> {
   const settings = projectSettingsOf(got.value);
   // Code lets the project's administrator change its settings, and a live company owner or admin change its per-task limit (project-settings.ts, L2-5 b: COMPANY_ADMIN_BUDGET_ONLY).
   // This page changes only that limit, so both are offered the change; Code still decides on every write.
-  return settings === undefined ? A.projectUnavailable : { status: 200, body: projectView(project, settings, projectAdmin(who, project) || companyAdmin(who), await companyDefaultUsd(context, who.companyId)) };
+  return settings === undefined ? A.projectUnavailable : { status: 200, body: projectView(project, settings, projectAdmin(who, project) || companyAdmin(who), await companyTaskLimits(context, who.companyId)) };
 }
 
 async function changeSpendLimits(context: RouteContext): Promise<RouteAnswer> {
@@ -251,7 +254,7 @@ async function changeSpendLimits(context: RouteContext): Promise<RouteAnswer> {
   if (perTask === null) delete overrides[PER_TASK_FIELD];
   else overrides[PER_TASK_FIELD] = perTask;
   // Nothing to change: answered without a write, but only to the project's administrator (a company owner or admin still goes to Code, which checks them live).
-  if (current.perTaskUsd === (perTask === null ? undefined : perTask) && projectAdmin(who, project)) return { status: 200, body: projectView(project, current, true, await companyDefaultUsd(context, who.companyId)) };
+  if (current.perTaskUsd === (perTask === null ? undefined : perTask) && projectAdmin(who, project)) return { status: 200, body: projectView(project, current, true, await companyTaskLimits(context, who.companyId)) };
   const wrote = await askCode(context, settingsPath(project), { method: "PUT", body: { expectedRevision: current.revision, overrides } }, projectSettingsRefusal);
   if ("refusal" in wrote) return wrote.refusal;
   const after = projectSettingsOf(wrote.value);
@@ -263,7 +266,7 @@ async function changeSpendLimits(context: RouteContext): Promise<RouteAnswer> {
       await recordCloudAction(context.audit, { companyId: who.companyId, actor: { developerId: who.developerId, name: who.name, type: "person" }, action: "company.task_limit.changed", via: "web", subject: `task_limit:project:${project}`, project, detail: `scope=project beforeUsd=${String(details["beforeUsd"])} afterUsd=${String(details["afterUsd"])}` }, context.now);
     } catch { console.log(JSON.stringify({ event: "cloud.audit_failed", action: "company.task_limit.changed", companyId: who.companyId })); }
   }
-  return { status: 200, body: projectView(project, after, true, await companyDefaultUsd(context, who.companyId)) };
+  return { status: 200, body: projectView(project, after, true, await companyTaskLimits(context, who.companyId)) };
 }
 
 const PROJECT = "([A-Za-z0-9][A-Za-z0-9._-]{0,99})";

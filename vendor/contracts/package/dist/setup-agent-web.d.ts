@@ -4,8 +4,8 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
     status: z.ZodEnum<{
         none: "none";
         failed: "failed";
-        running: "running";
         ready: "ready";
+        running: "running";
     }>;
     basedOnRevision: z.ZodNumber;
     limits: z.ZodObject<{
@@ -20,11 +20,11 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
     sessionId: z.ZodOptional<z.ZodString>;
     stop: z.ZodOptional<z.ZodEnum<{
         infrastructure: "infrastructure";
+        proposed: "proposed";
         attempts_used: "attempts_used";
         time_used: "time_used";
         budget_used: "budget_used";
         hosts_waiting: "hosts_waiting";
-        proposed: "proposed";
         stopped_by_person: "stopped_by_person";
         needs_code_change: "needs_code_change";
         changed_repository_files: "changed_repository_files";
@@ -32,11 +32,11 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
     summary: z.ZodOptional<z.ZodObject<{
         stop: z.ZodEnum<{
             infrastructure: "infrastructure";
+            proposed: "proposed";
             attempts_used: "attempts_used";
             time_used: "time_used";
             budget_used: "budget_used";
             hosts_waiting: "hosts_waiting";
-            proposed: "proposed";
             stopped_by_person: "stopped_by_person";
             needs_code_change: "needs_code_change";
             changed_repository_files: "changed_repository_files";
@@ -104,10 +104,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         setup: z.ZodArray<z.ZodObject<{
@@ -140,10 +140,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         tests: z.ZodArray<z.ZodObject<{
@@ -176,10 +176,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         checks: z.ZodArray<z.ZodObject<{
@@ -212,10 +212,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         testEnvironment: z.ZodArray<z.ZodObject<{
@@ -246,10 +246,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         devcontainer: z.ZodOptional<z.ZodObject<{
@@ -283,10 +283,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         knowledge: z.ZodArray<z.ZodObject<{
@@ -330,10 +330,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         specTarget: z.ZodOptional<z.ZodObject<{
@@ -369,10 +369,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         sources: z.ZodArray<z.ZodObject<{
@@ -409,10 +409,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         intake: z.ZodArray<z.ZodObject<{
@@ -423,8 +423,8 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                     other: "other";
                     jira: "jira";
                     linear: "linear";
-                    tracker: "tracker";
                     github_issue: "github_issue";
+                    tracker: "tracker";
                 }>;
                 hint: z.ZodString;
                 system: z.ZodOptional<z.ZodString>;
@@ -454,10 +454,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         allowedDomains: z.ZodArray<z.ZodObject<{
@@ -486,10 +486,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         secretsNeeded: z.ZodArray<z.ZodObject<{
@@ -521,10 +521,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         browserEvidence: z.ZodOptional<z.ZodObject<{
@@ -564,10 +564,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         promptLocations: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -607,10 +607,10 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>>;
         flaggedCommands: z.ZodArray<z.ZodObject<{
@@ -647,8 +647,8 @@ export declare const SetupAgentViewSchema: z.ZodObject<{
     failure: z.ZodOptional<z.ZodString>;
     verification: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodEnum<{
         unchecked: "unchecked";
-        verified: "verified";
         unverified: "unverified";
+        verified: "verified";
     }>>>;
     unmatched: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     verified: z.ZodOptional<z.ZodBoolean>;
@@ -675,8 +675,8 @@ export declare const SetupAgentCommandRequestSchema: z.ZodObject<{
 export declare const SetupAgentCommandReplySchema: z.ZodObject<{
     seq: z.ZodNumber;
     state: z.ZodEnum<{
-        done: "done";
         queued: "queued";
+        done: "done";
         taken: "taken";
     }>;
 }, z.core.$loose>;
@@ -698,8 +698,8 @@ export declare const SetupJournalReplySchema: z.ZodObject<{
     status: z.ZodEnum<{
         none: "none";
         failed: "failed";
-        running: "running";
         ready: "ready";
+        running: "running";
     }>;
     entries: z.ZodArray<z.ZodObject<{
         n: z.ZodNumber;
@@ -747,8 +747,8 @@ export declare const SetupConfirmReplySchema: z.ZodObject<{
     left: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         reason: z.ZodEnum<{
-            too_many: "too_many";
             unverified: "unverified";
+            too_many: "too_many";
             refused_command: "refused_command";
             not_a_command_item: "not_a_command_item";
             invalid_command: "invalid_command";

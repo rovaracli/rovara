@@ -61,8 +61,8 @@ export declare const MockSpecSliceSchema: z.ZodObject<{
     cutAt: z.ZodString;
     result: z.ZodEnum<{
         matches: "matches";
-        no_spec: "no_spec";
         mismatch: "mismatch";
+        no_spec: "no_spec";
     }>;
     findings: z.ZodArray<z.ZodString>;
 }, z.core.$loose>;

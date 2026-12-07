@@ -202,8 +202,8 @@ export declare const FixtureSetSchema: z.ZodObject<{
     }, z.core.$strict>;
     origin: z.ZodEnum<{
         recorded: "recorded";
-        written: "written";
         imported: "imported";
+        written: "written";
     }>;
     revision: z.ZodNumber;
     recordedAt: z.ZodOptional<z.ZodString>;

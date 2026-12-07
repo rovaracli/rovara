@@ -139,10 +139,10 @@ export declare const SessionRepoSchema: z.ZodObject<{
         needs_you: "needs_you";
     }>>>;
     reason: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
-        needs_code_change: "needs_code_change";
         unreadable: "unreadable";
-        install_failed: "install_failed";
         not_checked: "not_checked";
+        install_failed: "install_failed";
+        needs_code_change: "needs_code_change";
         needs_token: "needs_token";
         needs_secret: "needs_secret";
         needs_address: "needs_address";
@@ -248,8 +248,8 @@ export declare const SessionRepoSchema: z.ZodObject<{
         items: z.ZodArray<z.ZodObject<{
             kind: z.ZodCatch<z.ZodEnum<{
                 changed: "changed";
-                added: "added";
                 removed: "removed";
+                added: "added";
             }>>;
             area: z.ZodCatch<z.ZodEnum<{
                 check: "check";
@@ -416,9 +416,9 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
     status: z.ZodCatch<z.ZodEnum<{
         none: "none";
         failed: "failed";
-        running: "running";
-        done: "done";
         stopped: "stopped";
+        done: "done";
+        running: "running";
     }>>;
     sessionId: z.ZodOptional<z.ZodString>;
     taskId: z.ZodOptional<z.ZodString>;
@@ -467,10 +467,10 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
             needs_you: "needs_you";
         }>>>;
         reason: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
-            needs_code_change: "needs_code_change";
             unreadable: "unreadable";
-            install_failed: "install_failed";
             not_checked: "not_checked";
+            install_failed: "install_failed";
+            needs_code_change: "needs_code_change";
             needs_token: "needs_token";
             needs_secret: "needs_secret";
             needs_address: "needs_address";
@@ -576,8 +576,8 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
             items: z.ZodArray<z.ZodObject<{
                 kind: z.ZodCatch<z.ZodEnum<{
                     changed: "changed";
-                    added: "added";
                     removed: "removed";
+                    added: "added";
                 }>>;
                 area: z.ZodCatch<z.ZodEnum<{
                     check: "check";

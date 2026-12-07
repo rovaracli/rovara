@@ -315,9 +315,9 @@ export type ConfigChangeOutcomeRequest = z.infer<typeof ConfigChangeOutcomeReque
 export declare const AdminChangeStatusSchema: z.ZodEnum<{
     expired: "expired";
     failed: "failed";
-    declined: "declined";
     pending: "pending";
     applied: "applied";
+    declined: "declined";
     applying: "applying";
 }>;
 export type AdminChangeStatus = z.infer<typeof AdminChangeStatusSchema>;
@@ -326,8 +326,8 @@ export declare const ADMIN_CHANGE_ENDED: ReadonlySet<AdminChangeStatus>;
 export declare const AdminChangeOutcomeSchema: z.ZodEnum<{
     expired: "expired";
     failed: "failed";
-    declined: "declined";
     confirmed: "confirmed";
+    declined: "declined";
 }>;
 export type AdminChangeOutcome = z.infer<typeof AdminChangeOutcomeSchema>;
 export declare function outcomeOfStatus(status: AdminChangeStatus): AdminChangeOutcome | undefined;
@@ -356,9 +356,9 @@ export declare const AdminChangeViewSchema: z.ZodObject<{
     status: z.ZodEnum<{
         expired: "expired";
         failed: "failed";
-        declined: "declined";
         pending: "pending";
         applied: "applied";
+        declined: "declined";
         applying: "applying";
     }>;
     effect: z.ZodString;
@@ -407,9 +407,9 @@ export declare const AdminChangeResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             expired: "expired";
             failed: "failed";
-            declined: "declined";
             pending: "pending";
             applied: "applied";
+            declined: "declined";
             applying: "applying";
         }>;
         effect: z.ZodString;
@@ -492,16 +492,16 @@ export declare const AdminChangeAuditRecordSchema: z.ZodObject<{
     status: z.ZodEnum<{
         expired: "expired";
         failed: "failed";
-        declined: "declined";
         pending: "pending";
         applied: "applied";
+        declined: "declined";
         applying: "applying";
     }>;
     outcome: z.ZodOptional<z.ZodEnum<{
         expired: "expired";
         failed: "failed";
-        declined: "declined";
         confirmed: "confirmed";
+        declined: "declined";
     }>>;
     proposedAt: z.ZodString;
     confirmationRequestedAt: z.ZodOptional<z.ZodString>;
@@ -579,16 +579,16 @@ export declare const AdminChangesResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             expired: "expired";
             failed: "failed";
-            declined: "declined";
             pending: "pending";
             applied: "applied";
+            declined: "declined";
             applying: "applying";
         }>;
         outcome: z.ZodOptional<z.ZodEnum<{
             expired: "expired";
             failed: "failed";
-            declined: "declined";
             confirmed: "confirmed";
+            declined: "declined";
         }>>;
         proposedAt: z.ZodString;
         confirmationRequestedAt: z.ZodOptional<z.ZodString>;
@@ -669,16 +669,16 @@ export declare const RecordedChangeResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             expired: "expired";
             failed: "failed";
-            declined: "declined";
             pending: "pending";
             applied: "applied";
+            declined: "declined";
             applying: "applying";
         }>;
         outcome: z.ZodOptional<z.ZodEnum<{
             expired: "expired";
             failed: "failed";
-            declined: "declined";
             confirmed: "confirmed";
+            declined: "declined";
         }>>;
         proposedAt: z.ZodString;
         confirmationRequestedAt: z.ZodOptional<z.ZodString>;
@@ -1168,9 +1168,9 @@ export declare const AdminChangePendingRecordSchema: z.ZodObject<{
     status: z.ZodEnum<{
         expired: "expired";
         failed: "failed";
-        declined: "declined";
         pending: "pending";
         applied: "applied";
+        declined: "declined";
         applying: "applying";
     }>;
     createdAt: z.ZodString;

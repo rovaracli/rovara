@@ -306,9 +306,9 @@ export declare const McpControllerEventSchema: z.ZodDiscriminatedUnion<[z.ZodObj
     at: z.ZodString;
     reason: z.ZodEnum<{
         failed: "failed";
-        done: "done";
         disabled: "disabled";
         lifetime: "lifetime";
+        done: "done";
         idle: "idle";
         approval_changed: "approval_changed";
         secret_replaced: "secret_replaced";

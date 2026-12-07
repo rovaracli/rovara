@@ -127,9 +127,9 @@ export declare const TestEnvDependencyCandidateSchema: z.ZodObject<{
             scheme: z.ZodString;
             hostFamily: z.ZodEnum<{
                 unknown: "unknown";
-                local: "local";
                 private: "private";
                 cloud: "cloud";
+                local: "local";
             }>;
         }, z.core.$strict>>;
         resources: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -229,10 +229,10 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
         roundBudgetMin: z.ZodNumber;
         selection: z.ZodObject<{
             method: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 glob: z.ZodString;
@@ -259,8 +259,8 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
             }, z.core.$strict>;
             mode: z.ZodEnum<{
                 auto: "auto";
-                preprod: "preprod";
                 mock: "mock";
+                preprod: "preprod";
             }>;
             preprod: z.ZodOptional<z.ZodObject<{
                 url: z.ZodOptional<z.ZodString>;
@@ -397,9 +397,9 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">;
@@ -489,9 +489,9 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;
@@ -551,9 +551,9 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;
@@ -764,9 +764,9 @@ export declare const TestEnvDraftSchema: z.ZodObject<{
                 scheme: z.ZodString;
                 hostFamily: z.ZodEnum<{
                     unknown: "unknown";
-                    local: "local";
                     private: "private";
                     cloud: "cloud";
+                    local: "local";
                 }>;
             }, z.core.$strict>>;
             resources: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -951,10 +951,10 @@ export declare const TestEnvTaskPlanSchema: z.ZodObject<{
     roundBudgetMin: z.ZodNumber;
     selection: z.ZodObject<{
         method: z.ZodEnum<{
+            full: "full";
             coverage_map: "coverage_map";
             import_graph: "import_graph";
             declared: "declared";
-            full: "full";
         }>;
         declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
             glob: z.ZodString;
@@ -1128,10 +1128,10 @@ export declare const TestEnvSummarySchema: z.ZodObject<{
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     selectionMethod: z.ZodEnum<{
+        full: "full";
         coverage_map: "coverage_map";
         import_graph: "import_graph";
         declared: "declared";
-        full: "full";
     }>;
     roundBudgetMin: z.ZodNumber;
     nightly: z.ZodObject<{
@@ -1200,10 +1200,10 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             selectionMethod: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             roundBudgetMin: z.ZodNumber;
             nightly: z.ZodObject<{
@@ -1284,10 +1284,10 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             selectionMethod: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             roundBudgetMin: z.ZodNumber;
             nightly: z.ZodObject<{
@@ -1347,10 +1347,10 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
             roundBudgetMin: z.ZodNumber;
             selection: z.ZodObject<{
                 method: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     glob: z.ZodString;
@@ -1377,8 +1377,8 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>;
                 mode: z.ZodEnum<{
                     auto: "auto";
-                    preprod: "preprod";
                     mock: "mock";
+                    preprod: "preprod";
                 }>;
                 preprod: z.ZodOptional<z.ZodObject<{
                     url: z.ZodOptional<z.ZodString>;
@@ -1515,9 +1515,9 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>, z.ZodObject<{
                     kind: z.ZodLiteral<"none">;
                     reason: z.ZodEnum<{
+                        faked_by_tests: "faked_by_tests";
                         declined: "declined";
                         not_supported: "not_supported";
-                        faked_by_tests: "faked_by_tests";
                     }>;
                     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>], "kind">;
@@ -1607,9 +1607,9 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>, z.ZodObject<{
                     kind: z.ZodLiteral<"none">;
                     reason: z.ZodEnum<{
+                        faked_by_tests: "faked_by_tests";
                         declined: "declined";
                         not_supported: "not_supported";
-                        faked_by_tests: "faked_by_tests";
                     }>;
                     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>], "kind">>;
@@ -1669,9 +1669,9 @@ export declare const TestEnvironmentStateSchema: z.ZodObject<{
                 }, z.core.$strict>, z.ZodObject<{
                     kind: z.ZodLiteral<"none">;
                     reason: z.ZodEnum<{
+                        faked_by_tests: "faked_by_tests";
                         declined: "declined";
                         not_supported: "not_supported";
-                        faked_by_tests: "faked_by_tests";
                     }>;
                     excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>], "kind">>;
@@ -1970,10 +1970,10 @@ export declare const TestEnvEditBodySchema: z.ZodObject<{
         roundBudgetMin: z.ZodNumber;
         selection: z.ZodObject<{
             method: z.ZodEnum<{
+                full: "full";
                 coverage_map: "coverage_map";
                 import_graph: "import_graph";
                 declared: "declared";
-                full: "full";
             }>;
             declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 glob: z.ZodString;
@@ -2000,8 +2000,8 @@ export declare const TestEnvEditBodySchema: z.ZodObject<{
             }, z.core.$strict>;
             mode: z.ZodEnum<{
                 auto: "auto";
-                preprod: "preprod";
                 mock: "mock";
+                preprod: "preprod";
             }>;
             preprod: z.ZodOptional<z.ZodObject<{
                 url: z.ZodOptional<z.ZodString>;
@@ -2138,9 +2138,9 @@ export declare const TestEnvEditBodySchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">;
@@ -2230,9 +2230,9 @@ export declare const TestEnvEditBodySchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;
@@ -2292,9 +2292,9 @@ export declare const TestEnvEditBodySchema: z.ZodObject<{
             }, z.core.$strict>, z.ZodObject<{
                 kind: z.ZodLiteral<"none">;
                 reason: z.ZodEnum<{
+                    faked_by_tests: "faked_by_tests";
                     declined: "declined";
                     not_supported: "not_supported";
-                    faked_by_tests: "faked_by_tests";
                 }>;
                 excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>], "kind">>;
@@ -2470,8 +2470,8 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
     added: z.ZodArray<z.ZodString>;
     skipped: z.ZodArray<z.ZodObject<{
         reason: z.ZodEnum<{
-            too_many: "too_many";
             not_needed: "not_needed";
+            too_many: "too_many";
             different_directory: "different_directory";
             download_and_run: "download_and_run";
         }>;
@@ -2479,8 +2479,8 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
     }, z.core.$strict>>;
     settingsRevision: z.ZodNumber;
     setupCheck: z.ZodEnum<{
-        started: "started";
         not_started: "not_started";
+        started: "started";
         not_needed: "not_needed";
     }>;
     state: z.ZodObject<{
@@ -2514,10 +2514,10 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -2598,10 +2598,10 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -2661,10 +2661,10 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -2691,8 +2691,8 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -2829,9 +2829,9 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -2921,9 +2921,9 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -2983,9 +2983,9 @@ export declare const TestEnvApplyAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -3258,10 +3258,10 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -3342,10 +3342,10 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -3405,10 +3405,10 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -3435,8 +3435,8 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -3573,9 +3573,9 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -3665,9 +3665,9 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -3727,9 +3727,9 @@ export declare const TestEnvRequestApprovalAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -3995,10 +3995,10 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -4079,10 +4079,10 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
                 selectionMethod: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 roundBudgetMin: z.ZodNumber;
                 nightly: z.ZodObject<{
@@ -4142,10 +4142,10 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -4172,8 +4172,8 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -4310,9 +4310,9 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -4402,9 +4402,9 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -4464,9 +4464,9 @@ export declare const TestEnvApproveAnswerSchema: z.ZodObject<{
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;

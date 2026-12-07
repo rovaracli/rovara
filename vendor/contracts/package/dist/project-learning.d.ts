@@ -185,8 +185,8 @@ export declare const LearningRuleSchema: z.ZodObject<{
     requestId: z.ZodString;
     approvalId: z.ZodOptional<z.ZodString>;
     status: z.ZodEnum<{
-        pending: "pending";
         active: "active";
+        pending: "pending";
         removed: "removed";
         awaiting_approval: "awaiting_approval";
         not_applied: "not_applied";
@@ -217,8 +217,8 @@ export declare const LearningWalkKindSchema: z.ZodUnion<readonly [z.ZodEnum<{
 export type LearningWalkKind = z.infer<typeof LearningWalkKindSchema>;
 export declare const LearningWalkSchema: z.ZodObject<{
     status: z.ZodEnum<{
-        running: "running";
         done: "done";
+        running: "running";
     }>;
     afterProject: z.ZodOptional<z.ZodString>;
     startedAt: z.ZodString;
@@ -397,8 +397,8 @@ export declare const LearningRuleViewSchema: z.ZodObject<{
     stage: z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"*">]>;
     text: z.ZodString;
     status: z.ZodEnum<{
-        pending: "pending";
         active: "active";
+        pending: "pending";
         removed: "removed";
         awaiting_approval: "awaiting_approval";
         not_applied: "not_applied";
@@ -505,8 +505,8 @@ export declare const LearningViewAnswerSchema: z.ZodObject<{
         stage: z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"*">]>;
         text: z.ZodString;
         status: z.ZodEnum<{
-            pending: "pending";
             active: "active";
+            pending: "pending";
             removed: "removed";
             awaiting_approval: "awaiting_approval";
             not_applied: "not_applied";
@@ -674,7 +674,7 @@ export declare const LearningViewAnswerReaderSchema: z.ZodType<{
         id: string;
         stage: string;
         text: string;
-        status: "unknown" | "pending" | "active" | "removed" | "awaiting_approval" | "not_applied";
+        status: "unknown" | "active" | "pending" | "removed" | "awaiting_approval" | "not_applied";
         processVersion?: number | undefined;
     } & {
         [other: string]: unknown;
@@ -746,7 +746,7 @@ export declare const LearningViewAnswerReaderSchema: z.ZodType<{
         id: string;
         stage: string;
         text: string;
-        status: "unknown" | "pending" | "active" | "removed" | "awaiting_approval" | "not_applied";
+        status: "unknown" | "active" | "pending" | "removed" | "awaiting_approval" | "not_applied";
         processVersion?: number | undefined;
     } & {
         [other: string]: unknown;

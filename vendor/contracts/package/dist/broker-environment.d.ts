@@ -1551,6 +1551,13 @@ export declare const BROKER_SETTINGS: import("./settings/derive.js").BrokerSetti
     readonly class: "operator";
     readonly declaredIn: "both";
     readonly kept: 27;
+    readonly packed: {
+        readonly key: "webAppOrigin";
+        readonly code: "wo";
+        readonly variable: "WEB_APP_ORIGIN";
+        readonly order: 34;
+        readonly httpsOrigin: true;
+    };
     readonly carriedBy: readonly ["operator-kept"];
 }>, import("./index.js").InstallRowOf<{
     readonly part: "control-plane";
@@ -2147,6 +2154,38 @@ export declare const BROKER_SETTINGS: import("./settings/derive.js").BrokerSetti
         readonly variable: "ROVARA_PUBLIC_API_URL";
         readonly order: 32;
         readonly httpsOrigin: true;
+    };
+    readonly carriedBy: readonly ["operator-kept"];
+}>, import("./index.js").InstallRowOf<{
+    readonly part: "control-plane";
+    readonly parameter: "BrokerMemoryMb";
+    readonly type: {
+        readonly kind: "choice";
+        readonly values: readonly ["512", "1024", "1536", "2048"];
+    };
+    readonly default: "512";
+    readonly words: "The broker function's memory in MB (512, 1024, 1536 or 2048; the default, 512, is today's size). Lambda gives CPU in proportion to memory, so more memory makes each request faster and costs more per second";
+    readonly class: "operator";
+    readonly declaredIn: "both";
+    readonly kept: 49;
+    readonly carriedBy: readonly ["operator-kept"];
+}>, import("./index.js").InstallRowOf<{
+    readonly part: "control-plane";
+    readonly parameter: "BrokerSdkTracing";
+    readonly type: {
+        readonly kind: "choice";
+        readonly values: readonly ["true", "false"];
+    };
+    readonly default: "false";
+    readonly words: "true: the broker records each of its DynamoDB and S3 calls as an X-Ray subsegment, so a trace shows where a request's time went; false (the default): nothing is recorded and nothing changes";
+    readonly class: "operator";
+    readonly declaredIn: "both";
+    readonly kept: 50;
+    readonly packed: {
+        readonly key: "brokerSdkTracing";
+        readonly code: "bt";
+        readonly variable: "ROVARA_BROKER_SDK_TRACING";
+        readonly order: 33;
     };
     readonly carriedBy: readonly ["operator-kept"];
 }>, import("./index.js").InstallRowOf<{

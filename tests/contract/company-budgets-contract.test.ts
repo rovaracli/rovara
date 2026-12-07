@@ -88,3 +88,28 @@ describe("the lessons switch the company backend writes (DEC 226)", () => {
     expect(gates(item())?.[LESSONS_GATE]).toBe(false);
   });
 });
+
+// The gateway's `GATEWAY_COMPANY_TASK_DEFAULT_FIELD` (deploy.ts, Code PR 1923): the company's default task limit, a sixth budget in the same item. Whole micro-dollars up to the ceiling, absent or null for none,
+// never above the hard cap `taskUsdMicros`. It is not a cap: no call is held to it.
+describe("the company's default task limit the gateway reads", () => {
+  const TASK_DEFAULT_FIELD = "taskDefaultUsdMicros";
+  const budgetsOf = (item: Record<string, unknown> | undefined) => (item!.settings as { budgets: Record<string, unknown> }).budgets;
+  it("is written under the budgets of the settings item when a company saves one, and left out when it saves none", async () => {
+    const { store, item } = companies();
+    const base = defaultCompanySettings();
+    await store.putSettings(cid, valid({ ...base, budgets: { ...base.budgets, companyMonthlyUsdMicros: BUDGET_MAX, taskUsdMicros: 50_000_000, [TASK_DEFAULT_FIELD]: 30_000_000 } }), 0, by, "2026-11-15T12:00:00.000Z");
+    expect(budgetsOf(item())[TASK_DEFAULT_FIELD]).toBe(30_000_000);
+    await store.putSettings(cid, valid({ ...base, budgets: { ...base.budgets, companyMonthlyUsdMicros: BUDGET_MAX } }), 1, by, "2026-11-15T12:01:00.000Z");
+    expect(budgetsOf(item())).not.toHaveProperty(TASK_DEFAULT_FIELD);
+  });
+  it("is whole micro-dollars up to the ceiling, above 0, and not above the hard cap per task", () => {
+    const base = defaultCompanySettings();
+    const check = (value: unknown, taskUsdMicros: number | null = null) => validateCompanySettings({ ...base, budgets: { ...base.budgets, taskUsdMicros, [TASK_DEFAULT_FIELD]: value } }).ok;
+    expect(check(1)).toBe(true);
+    expect(check(null)).toBe(true);
+    expect(check(BUDGET_MAX)).toBe(true);
+    for (const bad of [0, -1, 1.5, BUDGET_MAX + 1, "5", true]) expect(check(bad), String(bad)).toBe(false);
+    expect(check(30_000_000, 30_000_000)).toBe(true);
+    expect(check(30_000_001, 30_000_000)).toBe(false);
+  });
+});

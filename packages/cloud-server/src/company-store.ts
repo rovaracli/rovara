@@ -6,7 +6,6 @@
 // bearer token finds the invite, and the route then checks the invite's company against the person's. `LocalCompanyStore` (memory) and
 // `DynamoCompanyStore` (company-dynamo.ts) meet the same tests (tests/unit/company-store.test.ts).
 import { POLICY_HOOK_PATTERNS, type CompanyRules, type CompanyRulesReader, type PolicyHookInstalls, type PublicJwk } from "./policy-hook.js";
-import { MONTHLY_ALERT_LEVELS, monthlyAlertKey, type MonthlyAlertLevel } from "@agentx/contracts";
 import { COMPANY_MONTHLY_DEFAULT_USD_MICROS, defaultCompanySettings, hookRulesOf, plainObject, validateCompanySettings, type CompanyBudgets, type CompanySettings } from "./company-settings.js";
 
 export const COMPANY_ID = POLICY_HOOK_PATTERNS.OrgId;
@@ -282,13 +281,6 @@ export interface CompanyStore {
   putSpendLimit(limit: Omit<SpendLimit, "version">, basis: SpendLimitBasis): Promise<number>;
   /** Removes the override, under the same two conditions. `basis.override` must be present. Throws CompanyStoreConflict. */
   removeSpendLimit(companyId: string, kind: SpendLimitKind, id: string, basis: SpendLimitBasis): Promise<void>;
-  /** The levels of this company's monthly limit that have already been alerted for `month` ("2026-12"). Throws when a row does not read. */
-  sentMonthlyAlerts(companyId: string, month: string): Promise<MonthlyAlertLevel[]>;
-  /**
-   * Writes the one-per-month alert row for a level, only while there is none (a condition that the key is absent): true for the caller that wrote it, false for every later one, however many servers race.
-   * The row is the alert's own key (`monthlyAlertKey`); it expires some months after the month it belongs to.
-   */
-  claimMonthlyAlert(companyId: string, month: string, level: MonthlyAlertLevel, at: string): Promise<boolean>;
   hookInstall(issuer: string): Promise<HookInstall | undefined>;
   /** An install operator's change (no app route writes this). Throws on an install that does not read. */
   putHookInstall(install: HookInstall): Promise<void>;
@@ -414,11 +406,6 @@ export class StoreHookInstalls implements PolicyHookInstalls {
 const copy = <T>(value: T): T => structuredClone(value);
 const liveChange = (change: PendingSettingsChange | undefined, nowMs: number) => (change !== undefined && Date.parse(change.expiresAt) > nowMs ? change : undefined);
 
-/** A month as the alerts name it ("2026-12") and the levels they come in (Code's `MONTHLY_ALERT_LEVELS`). */
-export const ALERT_MONTH = /^20\d{2}-(?:0[1-9]|1[0-2])$/u;
-export const validAlertLevel = (level: unknown): level is MonthlyAlertLevel => MONTHLY_ALERT_LEVELS.some((entry) => entry.level === level);
-export { monthlyAlertKey };
-
 /** Company data in this server's memory (tests, `cloud:local`). */
 export class LocalCompanyStore implements CompanyStore {
   private readonly settingsOf = new Map<string, StoredSettings>();
@@ -432,21 +419,6 @@ export class LocalCompanyStore implements CompanyStore {
   private readonly githubTrials = new Map<number, string>();
   private readonly trials = new Map<string, CompanyTrial>();
   private readonly keyTestsOf = new Map<string, KeyTest>();
-  private readonly alertsOf = new Set<string>();
-
-  async sentMonthlyAlerts(companyId: string, month: string) {
-    if (!COMPANY_ID.test(companyId) || !ALERT_MONTH.test(month)) throw new Error("invalid monthly alert");
-    return MONTHLY_ALERT_LEVELS.map((entry) => entry.level).filter((level) => this.alertsOf.has(monthlyAlertKey(companyId, month, level)));
-  }
-
-  /** One check and one write with no await between: of two racing callers exactly one gets true. */
-  async claimMonthlyAlert(companyId: string, month: string, level: MonthlyAlertLevel) {
-    if (!COMPANY_ID.test(companyId) || !ALERT_MONTH.test(month) || !validAlertLevel(level)) throw new Error("invalid monthly alert");
-    const key = monthlyAlertKey(companyId, month, level);
-    if (this.alertsOf.has(key)) return false;
-    this.alertsOf.add(key);
-    return true;
-  }
 
   async keyTests(companyId: string, project: string) {
     const out: Partial<Record<KeyTestProvider, KeyTest>> = {};

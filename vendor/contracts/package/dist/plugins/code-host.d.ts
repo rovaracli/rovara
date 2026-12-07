@@ -268,11 +268,11 @@ export declare const CheckConclusionSchema: z.ZodEnum<{
     error: "error";
     success: "success";
     skipped: "skipped";
-    cancelled: "cancelled";
-    failure: "failure";
-    neutral: "neutral";
     timed_out: "timed_out";
+    neutral: "neutral";
     stale: "stale";
+    failure: "failure";
+    cancelled: "cancelled";
     action_required: "action_required";
     startup_failure: "startup_failure";
 }>;
@@ -288,11 +288,11 @@ export declare const CheckSchema: z.ZodObject<{
         error: "error";
         success: "success";
         skipped: "skipped";
-        cancelled: "cancelled";
-        failure: "failure";
-        neutral: "neutral";
         timed_out: "timed_out";
+        neutral: "neutral";
         stale: "stale";
+        failure: "failure";
+        cancelled: "cancelled";
         action_required: "action_required";
         startup_failure: "startup_failure";
     }>>;
@@ -347,8 +347,8 @@ export declare const MERGEABLE_STATES: readonly ["clean", "conflicted", "behind"
 export declare const MergeableStateSchema: z.ZodEnum<{
     unknown: "unknown";
     draft: "draft";
-    blocked: "blocked";
     unstable: "unstable";
+    blocked: "blocked";
     behind: "behind";
     conflicted: "conflicted";
     clean: "clean";
@@ -392,8 +392,8 @@ export declare const ChangeRequestStatusSchema: z.ZodObject<{
     mergeableState: z.ZodEnum<{
         unknown: "unknown";
         draft: "draft";
-        blocked: "blocked";
         unstable: "unstable";
+        blocked: "blocked";
         behind: "behind";
         conflicted: "conflicted";
         clean: "clean";
@@ -410,11 +410,11 @@ export declare const ChangeRequestStatusSchema: z.ZodObject<{
             error: "error";
             success: "success";
             skipped: "skipped";
-            cancelled: "cancelled";
-            failure: "failure";
-            neutral: "neutral";
             timed_out: "timed_out";
+            neutral: "neutral";
             stale: "stale";
+            failure: "failure";
+            cancelled: "cancelled";
             action_required: "action_required";
             startup_failure: "startup_failure";
         }>>;
@@ -968,11 +968,11 @@ export declare const CodeHostEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         error: "error";
         success: "success";
         skipped: "skipped";
-        cancelled: "cancelled";
-        failure: "failure";
-        neutral: "neutral";
         timed_out: "timed_out";
+        neutral: "neutral";
         stale: "stale";
+        failure: "failure";
+        cancelled: "cancelled";
         action_required: "action_required";
         startup_failure: "startup_failure";
     }>;

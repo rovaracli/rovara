@@ -51,9 +51,9 @@ export declare const CodeIntentRequestSchema: z.ZodObject<{
         jira: "jira";
         linear: "linear";
         mcp: "mcp";
-        tracker: "tracker";
         cli: "cli";
         github_issue: "github_issue";
+        tracker: "tracker";
         offer: "offer";
         app: "app";
     }>;

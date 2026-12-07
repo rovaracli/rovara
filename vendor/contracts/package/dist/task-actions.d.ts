@@ -6,10 +6,11 @@ export type TaskActionId = (typeof TASK_ACTION_IDS)[number];
 export declare const TaskActionIdSchema: z.ZodEnum<{
     "task.stop": "task.stop";
     "task.merge": "task.merge";
+    "step.retry": "step.retry";
+    "task.close": "task.close";
     "plan.approve": "plan.approve";
     "plan.request-changes": "plan.request-changes";
     "plan.reject": "plan.reject";
-    "step.retry": "step.retry";
     "work.send-back": "work.send-back";
     "findings.resolve": "findings.resolve";
     "feedback.fix": "feedback.fix";
@@ -17,7 +18,6 @@ export declare const TaskActionIdSchema: z.ZodEnum<{
     "feedback.answer": "feedback.answer";
     "feedback.retry-review": "feedback.retry-review";
     "pull-request.keep": "pull-request.keep";
-    "task.close": "task.close";
     "task.continue": "task.continue";
     "task.review": "task.review";
     "pull-request.open": "pull-request.open";
@@ -155,10 +155,11 @@ export declare const ActionOfferSchema: z.ZodObject<{
     id: z.ZodEnum<{
         "task.stop": "task.stop";
         "task.merge": "task.merge";
+        "step.retry": "step.retry";
+        "task.close": "task.close";
         "plan.approve": "plan.approve";
         "plan.request-changes": "plan.request-changes";
         "plan.reject": "plan.reject";
-        "step.retry": "step.retry";
         "work.send-back": "work.send-back";
         "findings.resolve": "findings.resolve";
         "feedback.fix": "feedback.fix";
@@ -166,7 +167,6 @@ export declare const ActionOfferSchema: z.ZodObject<{
         "feedback.answer": "feedback.answer";
         "feedback.retry-review": "feedback.retry-review";
         "pull-request.keep": "pull-request.keep";
-        "task.close": "task.close";
         "task.continue": "task.continue";
         "task.review": "task.review";
         "pull-request.open": "pull-request.open";

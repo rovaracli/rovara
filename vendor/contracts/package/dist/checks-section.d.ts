@@ -10,8 +10,8 @@ export declare const LatestNotVerifiedSchema: z.ZodObject<{
     status: z.ZodLiteral<"not_verified">;
     reason: z.ZodEnum<{
         failed: "failed";
-        cancelled: "cancelled";
         no_report: "no_report";
+        cancelled: "cancelled";
         interrupted: "interrupted";
     }>;
 }, z.core.$strict>;
@@ -19,9 +19,9 @@ export type LatestNotVerified = z.infer<typeof LatestNotVerifiedSchema>;
 /** What the workspace keeps about its latest task: the report, or why there is none. */
 export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
     status: z.ZodEnum<{
+        regression: "regression";
         verified: "verified";
         not_verified: "not_verified";
-        regression: "regression";
     }>;
     notVerifiedReason: z.ZodOptional<z.ZodEnum<{
         error: "error";
@@ -58,8 +58,8 @@ export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
         }>;
         class: z.ZodEnum<{
             fixed: "fixed";
-            regression: "regression";
             passing: "passing";
+            regression: "regression";
             already_failing: "already_failing";
             failing_no_before: "failing_no_before";
             not_rerun: "not_rerun";
@@ -104,8 +104,8 @@ export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
     status: z.ZodLiteral<"not_verified">;
     reason: z.ZodEnum<{
         failed: "failed";
-        cancelled: "cancelled";
         no_report: "no_report";
+        cancelled: "cancelled";
         interrupted: "interrupted";
     }>;
 }, z.core.$strict>]>;

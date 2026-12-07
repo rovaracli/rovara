@@ -16,11 +16,11 @@ import { AdminSection } from "../parts.js";
 const reader = { parse: readTaskLimit };
 export const TASK_LIMIT_WORDS = Object.freeze({
  title: "Default task limit",
- about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner can take it up to twice the limit; past that only a company owner or admin can.",
+ about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner can take it up to twice the limit; past that only a company owner, a company admin or the project's admin can.",
  ownerOnly: "Only a company owner can change the default.",
- bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. Leave it empty to use $10.",
+ bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. It can't be above the hard cap per task. Leave it empty to use $10.",
  saved: "Saved. The new default applies to tasks that start from now on.",
- stopLow: "The hard stop per task is below twice this limit, so a raise someone approves with Keep going would be refused by the model gateway. Raise or clear the hard stop first.",
+ hardCap: "No raise goes past the hard cap per task. When a task is at the cap there is no Keep going card: it can only be closed.",
 });
 const W = TASK_LIMIT_WORDS;
 
@@ -47,9 +47,8 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
   <ul data-testid="task-limit-facts">
    <li data-testid="task-limit-ceiling">A task starts with <Money usd={limit.ceilingUsd} />{limit.defaultUsd === null ? " (nothing saved, so the $10 default applies)" : ""}.</li>
    <li data-testid="task-limit-step">Keep going adds <Money usd={limit.keepGoingStepUsd} />; the task's owner can go up to <Money usd={limit.ownerUpToUsd} />.</li>
-   <li data-testid="task-limit-hard-stop">Hard stop per task on the model gateway: {limit.hardStopUsd === null ? "none" : <Money usd={limit.hardStopUsd} />}.</li>
+   {limit.hardCapUsd !== undefined && <li data-testid="task-limit-hard-cap">Hard cap per task: {limit.hardCapUsd === null ? "none" : <Money usd={limit.hardCapUsd} />}. <VisibleText text={W.hardCap} /></li>}
   </ul>
-  {!limit.hardStopHoldsRaises && <p role="alert" data-testid="task-limit-stop-low"><VisibleText text={W.stopLow} /></p>}
   {limit.canChange
    ? <form aria-label="Change the default task limit" onSubmit={event => { event.preventDefault(); void save(); }}>
     <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : {})} />

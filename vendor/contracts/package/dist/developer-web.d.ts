@@ -3,9 +3,9 @@ import { z } from "zod";
 export declare const DeveloperSignInMethodSchema: z.ZodEnum<{
     slack: "slack";
     github: "github";
-    oidc: "oidc";
-    cloud: "cloud";
     saml: "saml";
+    cloud: "cloud";
+    oidc: "oidc";
 }>;
 export type DeveloperSignInMethod = z.infer<typeof DeveloperSignInMethodSchema>;
 /**

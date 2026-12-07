@@ -314,6 +314,10 @@ describe("a project's per-task limit", () => {
     const base = { ...(await import("../../packages/cloud-server/src/company-settings.js")).defaultCompanySettings() };
     await w.companies.putSettings(A, { ...base, budgets: { ...base.budgets, taskDefaultUsdMicros: 30_000_000 } }, stored?.version ?? 0, "ada", "2026-11-17T12:00:00.000Z");
     expect((await w.send("GET", LIMITS("payments"), pam)).body["ceiling"]).toEqual({ usd: 30, source: "company", keepGoingStepUsd: 15, ownerUpToUsd: 60 });
+    // A company hard cap per task is told with it: no raise goes past it.
+    const again = await w.companies.settings(A);
+    await w.companies.putSettings(A, { ...base, budgets: { ...base.budgets, taskDefaultUsdMicros: 30_000_000, taskUsdMicros: 40_000_000 } }, again?.version ?? 0, "ada", "2026-11-17T12:05:00.000Z");
+    expect((await w.send("GET", LIMITS("payments"), pam)).body["ceiling"]).toEqual({ usd: 30, source: "company", keepGoingStepUsd: 15, ownerUpToUsd: 60, hardCapUsd: 40 });
   });
 
   it("a plain project user is refused by Cloud (Code not asked); a company owner who isn't the project's admin is refused by Code; both in fixed words", async () => {

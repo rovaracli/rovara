@@ -52,10 +52,10 @@ export declare const ProposalConfidenceSchema: z.ZodEnum<{
  */
 export declare const PROPOSAL_RISKS: readonly ["safe", "needs_admin", "needs_second_person", "flagged"];
 export declare const ProposalRiskSchema: z.ZodEnum<{
-    flagged: "flagged";
     safe: "safe";
     needs_admin: "needs_admin";
     needs_second_person: "needs_second_person";
+    flagged: "flagged";
 }>;
 export type ProposalRisk = z.infer<typeof ProposalRiskSchema>;
 /**
@@ -88,10 +88,10 @@ export declare function proposedSchema<Value extends z.ZodType>(value: Value): z
         high: "high";
     }>;
     risk: z.ZodEnum<{
-        flagged: "flagged";
         safe: "safe";
         needs_admin: "needs_admin";
         needs_second_person: "needs_second_person";
+        flagged: "flagged";
     }>;
 }, z.core.$strict>;
 export type Proposed<Value> = {

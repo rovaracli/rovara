@@ -52,8 +52,6 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "ci_eval_check.set": "ci_eval_check.set";
         "company.ai_source_set": "company.ai_source_set";
         "company.created": "company.created";
-        "company.engine_model_cleared": "company.engine_model_cleared";
-        "company.engine_model_set": "company.engine_model_set";
         "company.guardrails_set": "company.guardrails_set";
         "company.import_undone": "company.import_undone";
         "company.imported": "company.imported";
@@ -70,6 +68,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.learning_switch_set": "company.learning_switch_set";
         "company.limits_set": "company.limits_set";
         "company.members_listed": "company.members_listed";
+        "company.model_test_confirmed": "company.model_test_confirmed";
         "company.preapproval_resent": "company.preapproval_resent";
         "company.preapproval_withdrawn": "company.preapproval_withdrawn";
         "company.preapprovals_listed": "company.preapprovals_listed";
@@ -90,6 +89,8 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.signin_client_set": "company.signin_client_set";
         "company.signin_linked": "company.signin_linked";
         "company.signin_unlinked": "company.signin_unlinked";
+        "company.slack_linked": "company.slack_linked";
+        "company.slack_unlinked": "company.slack_unlinked";
         "connection.removed": "connection.removed";
         "connection.saved": "connection.saved";
         "context_source.applied": "context_source.applied";
@@ -254,15 +255,19 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.feedback_decided": "task.feedback_decided";
         "task.feedback_kept": "task.feedback_kept";
         "task.findings_resolved": "task.findings_resolved";
+        "task.limit_lifted": "task.limit_lifted";
+        "task.mark_ready_pressed": "task.mark_ready_pressed";
+        "task.merge_approval_waived": "task.merge_approval_waived";
         "task.merge_pressed": "task.merge_pressed";
         "task.merge_result": "task.merge_result";
         "task.merge_update_pressed": "task.merge_update_pressed";
-        "task.planning_more_allowed": "task.planning_more_allowed";
         "task.pull_request": "task.pull_request";
         "task.questions_answered": "task.questions_answered";
+        "task.questions_refused": "task.questions_refused";
         "task.queue_cancelled": "task.queue_cancelled";
         "task.queue_stopped": "task.queue_stopped";
         "task.queued": "task.queued";
+        "task.reviewer_calls_reset": "task.reviewer_calls_reset";
         "task.second_review_acknowledged": "task.second_review_acknowledged";
         "task.sent_back": "task.sent_back";
         "task.shared": "task.shared";

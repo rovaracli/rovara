@@ -21,6 +21,13 @@ export declare const USAGE_CHECKPOINTS_FEATURE: "task.usageCheckpoints.v1";
  */
 export declare const CHECK_REPORT_NEW_TESTS_FEATURE: "task.checkReportNewTests.v1";
 /** The cancel of a run a spending limit stopped carries the limit's words (`payload.reason`), so the worker's last line says why it stopped. Sent only to a worker that lists it (its strict parse would refuse the field); any other worker gets the cancel as before. */
+/**
+ * The worker feature that reads `detectedChecks` on a build (IMPLEMENT) run: the test commands Rovara detected in the repository's own files, which the worker runs at the end of the build when the task selected no check
+ * and the builder ran no test command Rovara can replay. A worker that does not list it is sent none (its strict parse would refuse the field) and the task is "Not verified" as before.
+ */
+export declare const DETECTED_CHECKS_FEATURE: "task.detectedChecks.v1";
+/** The most detected test commands one build is sent. */
+export declare const DETECTED_CHECKS_MAX = 3;
 export declare const CANCEL_REASON_FEATURE: "task.cancelReason.v1";
 /** The most characters of a cancel's reason. */
 export declare const CANCEL_REASON_MAX_CHARS = 500;
@@ -38,7 +45,7 @@ export type EvalRequest = z.infer<typeof EvalRequestSchema>;
  * The same rule as the broker's `readGatewayUrl`; the worker checks it again (`evalGatewayOriginFrom`) before it binds anything.
  */
 export declare const EvalGatewayOriginSchema: z.ZodString;
-export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
+export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
 export type WorkerInvocationFeature = (typeof WORKER_INVOCATION_FEATURES)[number] | "project.setupSmoke";
 /** An agent step's payload (`agentStep`) goes only to a worker that lists this; the agent kind also needs AGENT_RUN_FEATURE. */
 export declare const AGENT_STEP_FEATURE: "task.agentStep";
@@ -672,6 +679,14 @@ export declare const WorkflowReviewContextSchema: z.ZodObject<{
         file: z.ZodOptional<z.ZodString>;
         line: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
+    securityTier: z.ZodOptional<z.ZodObject<{
+        level: z.ZodEnum<{
+            light: "light";
+            normal: "normal";
+            full: "full";
+        }>;
+        reason: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WorkflowReviewContext = z.infer<typeof WorkflowReviewContextSchema>;
 /** The owner's review retry note, bounded like the canonical task instruction and shown only as untrusted reviewer context. */
@@ -1730,13 +1745,13 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 checks: "checks";
                 setup: "setup";
                 sources: "sources";
+                network: "network";
+                repositories: "repositories";
                 devcontainer: "devcontainer";
-                intake: "intake";
                 knowledge: "knowledge";
+                intake: "intake";
                 specTarget: "specTarget";
                 readiness: "readiness";
-                repositories: "repositories";
-                network: "network";
             }> & z.core.$partial, z.ZodEnum<{
                 file: "file";
                 agent: "agent";
@@ -1863,10 +1878,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -1893,8 +1908,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -2031,9 +2046,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -2123,9 +2138,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -2185,9 +2200,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -2390,10 +2405,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -2420,8 +2435,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -2558,9 +2573,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -2650,9 +2665,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -2712,9 +2727,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -3008,11 +3023,11 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 fromRun: z.ZodString;
                 endedAs: z.ZodEnum<{
                     infrastructure: "infrastructure";
+                    proposed: "proposed";
                     attempts_used: "attempts_used";
                     time_used: "time_used";
                     budget_used: "budget_used";
                     hosts_waiting: "hosts_waiting";
-                    proposed: "proposed";
                     stopped_by_person: "stopped_by_person";
                     needs_code_change: "needs_code_change";
                     changed_repository_files: "changed_repository_files";
@@ -3021,16 +3036,16 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 proposalCut: z.ZodOptional<z.ZodArray<z.ZodEnum<{
                     sources: "sources";
                     devcontainer: "devcontainer";
-                    notes: "notes";
-                    promptLocations: "promptLocations";
-                    browserEvidence: "browserEvidence";
-                    intake: "intake";
-                    knowledge: "knowledge";
-                    specTarget: "specTarget";
-                    foundNotUsed: "foundNotUsed";
-                    testEnvironment: "testEnvironment";
-                    extraCitations: "extraCitations";
                     all: "all";
+                    knowledge: "knowledge";
+                    intake: "intake";
+                    testEnvironment: "testEnvironment";
+                    specTarget: "specTarget";
+                    browserEvidence: "browserEvidence";
+                    promptLocations: "promptLocations";
+                    foundNotUsed: "foundNotUsed";
+                    notes: "notes";
+                    extraCitations: "extraCitations";
                 }>>>;
                 journal: z.ZodObject<{
                     total: z.ZodNumber;
@@ -3118,10 +3133,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 roundBudgetMin: z.ZodNumber;
                 selection: z.ZodObject<{
                     method: z.ZodEnum<{
+                        full: "full";
                         coverage_map: "coverage_map";
                         import_graph: "import_graph";
                         declared: "declared";
-                        full: "full";
                     }>;
                     declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         glob: z.ZodString;
@@ -3148,8 +3163,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>;
                     mode: z.ZodEnum<{
                         auto: "auto";
-                        preprod: "preprod";
                         mock: "mock";
+                        preprod: "preprod";
                     }>;
                     preprod: z.ZodOptional<z.ZodObject<{
                         url: z.ZodOptional<z.ZodString>;
@@ -3286,9 +3301,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">;
@@ -3378,9 +3393,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -3440,9 +3455,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     }, z.core.$strict>, z.ZodObject<{
                         kind: z.ZodLiteral<"none">;
                         reason: z.ZodEnum<{
+                            faked_by_tests: "faked_by_tests";
                             declined: "declined";
                             not_supported: "not_supported";
-                            faked_by_tests: "faked_by_tests";
                         }>;
                         excludedTests: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>], "kind">>;
@@ -4237,6 +4252,14 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 file: z.ZodOptional<z.ZodString>;
                 line: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>>;
+            securityTier: z.ZodOptional<z.ZodObject<{
+                level: z.ZodEnum<{
+                    light: "light";
+                    normal: "normal";
+                    full: "full";
+                }>;
+                reason: z.ZodString;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
         workflowReviewNote: z.ZodOptional<z.ZodString>;
         workflowReviewers: z.ZodOptional<z.ZodArray<z.ZodEnum<{
@@ -4415,6 +4438,14 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         }, z.core.$strict>>;
         modelSelectionDiagnostic: z.ZodOptional<z.ZodString>;
         readiness: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            cwd: z.ZodString;
+            executable: z.ZodString;
+            args: z.ZodArray<z.ZodString>;
+            timeoutSeconds: z.ZodNumber;
+            env: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodRecord<z.ZodString, z.ZodString>>>;
+            secretNames: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        }, z.core.$strict>>>;
+        detectedChecks: z.ZodOptional<z.ZodArray<z.ZodObject<{
             cwd: z.ZodString;
             executable: z.ZodString;
             args: z.ZodArray<z.ZodString>;
@@ -4878,10 +4909,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             roundBudgetMin: z.ZodNumber;
             selection: z.ZodObject<{
                 method: z.ZodEnum<{
+                    full: "full";
                     coverage_map: "coverage_map";
                     import_graph: "import_graph";
                     declared: "declared";
-                    full: "full";
                 }>;
                 declared: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     glob: z.ZodString;
@@ -5711,13 +5742,13 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 checks: "checks";
                 setup: "setup";
                 sources: "sources";
+                network: "network";
+                repositories: "repositories";
                 devcontainer: "devcontainer";
-                intake: "intake";
                 knowledge: "knowledge";
+                intake: "intake";
                 specTarget: "specTarget";
                 readiness: "readiness";
-                repositories: "repositories";
-                network: "network";
             }> & z.core.$partial, z.ZodEnum<{
                 file: "file";
                 agent: "agent";
@@ -6473,13 +6504,13 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 checks: "checks";
                 setup: "setup";
                 sources: "sources";
+                network: "network";
+                repositories: "repositories";
                 devcontainer: "devcontainer";
-                intake: "intake";
                 knowledge: "knowledge";
+                intake: "intake";
                 specTarget: "specTarget";
                 readiness: "readiness";
-                repositories: "repositories";
-                network: "network";
             }> & z.core.$partial, z.ZodEnum<{
                 file: "file";
                 agent: "agent";

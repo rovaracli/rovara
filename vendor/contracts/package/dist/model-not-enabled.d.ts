@@ -1,7 +1,7 @@
 import { z } from "zod";
 export declare const EditionSchema: z.ZodEnum<{
-    public: "public";
     enterprise: "enterprise";
+    public: "public";
 }>;
 export type Edition = z.infer<typeof EditionSchema>;
 export declare function editionFromEnvironment(env?: {

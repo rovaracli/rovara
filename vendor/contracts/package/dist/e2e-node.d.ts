@@ -905,8 +905,8 @@ export declare const E2ERuntimeAvailabilitySchema: z.ZodObject<{
     }>;
     approval: z.ZodEnum<{
         approved: "approved";
-        declined: "declined";
         pending: "pending";
+        declined: "declined";
     }>;
     qualification: z.ZodEnum<{
         unqualified: "unqualified";
@@ -939,8 +939,8 @@ export declare const E2ECaseCoverageSchema: z.ZodObject<{
         "external-live": "external-live";
     }>;
     subject: z.ZodEnum<{
-        fixture: "fixture";
         candidate: "candidate";
+        fixture: "fixture";
         simulation: "simulation";
     }>;
     executedCandidateParts: z.ZodArray<z.ZodString>;
@@ -1290,9 +1290,9 @@ export declare const E2ECaseStatusSchema: z.ZodEnum<{
     skipped: "skipped";
     failed: "failed";
     passed: "passed";
-    cancelled: "cancelled";
     unstable: "unstable";
     stale: "stale";
+    cancelled: "cancelled";
 }>;
 export type E2ECaseStatus = z.infer<typeof E2ECaseStatusSchema>;
 export declare const E2EArtifactRefSchema: z.ZodObject<{
@@ -1321,9 +1321,9 @@ export declare const E2EAssertionReceiptSchema: z.ZodObject<{
         skipped: "skipped";
         failed: "failed";
         passed: "passed";
-        cancelled: "cancelled";
         unstable: "unstable";
         stale: "stale";
+        cancelled: "cancelled";
     }>;
     reason: z.ZodString;
 }, z.core.$strict>;
@@ -1338,9 +1338,9 @@ export declare const E2ECaseResultSchema: z.ZodObject<{
         skipped: "skipped";
         failed: "failed";
         passed: "passed";
-        cancelled: "cancelled";
         unstable: "unstable";
         stale: "stale";
+        cancelled: "cancelled";
     }>;
     reason: z.ZodString;
     attemptCount: z.ZodNumber;
@@ -1353,9 +1353,9 @@ export declare const E2ECaseResultSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             passed: "passed";
-            cancelled: "cancelled";
             unstable: "unstable";
             stale: "stale";
+            cancelled: "cancelled";
         }>;
         reason: z.ZodString;
     }, z.core.$strict>>;
@@ -1384,8 +1384,8 @@ export declare const E2ECaseResultSchema: z.ZodObject<{
             "external-live": "external-live";
         }>;
         subject: z.ZodEnum<{
-            fixture: "fixture";
             candidate: "candidate";
+            fixture: "fixture";
             simulation: "simulation";
         }>;
         executedCandidateParts: z.ZodArray<z.ZodString>;
@@ -1460,9 +1460,9 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
         skipped: "skipped";
         failed: "failed";
         passed: "passed";
-        cancelled: "cancelled";
         unstable: "unstable";
         stale: "stale";
+        cancelled: "cancelled";
     }>;
     qualification: z.ZodEnum<{
         trusted: "trusted";
@@ -1484,9 +1484,9 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             passed: "passed";
-            cancelled: "cancelled";
             unstable: "unstable";
             stale: "stale";
+            cancelled: "cancelled";
         }>;
         reason: z.ZodString;
         attemptCount: z.ZodNumber;
@@ -1499,9 +1499,9 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
                 skipped: "skipped";
                 failed: "failed";
                 passed: "passed";
-                cancelled: "cancelled";
                 unstable: "unstable";
                 stale: "stale";
+                cancelled: "cancelled";
             }>;
             reason: z.ZodString;
         }, z.core.$strict>>;
@@ -1530,8 +1530,8 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
                 "external-live": "external-live";
             }>;
             subject: z.ZodEnum<{
-                fixture: "fixture";
                 candidate: "candidate";
+                fixture: "fixture";
                 simulation: "simulation";
             }>;
             executedCandidateParts: z.ZodArray<z.ZodString>;
@@ -1546,8 +1546,8 @@ export declare const E2EQualifiedResultSchema: z.ZodObject<{
     modelReceiptIds: z.ZodArray<z.ZodString>;
     cleanup: z.ZodEnum<{
         failed: "failed";
-        pending: "pending";
         confirmed: "confirmed";
+        pending: "pending";
     }>;
     mockedOrigins: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;

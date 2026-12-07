@@ -649,8 +649,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                 }>;
                 approval: z.ZodEnum<{
                     approved: "approved";
-                    declined: "declined";
                     pending: "pending";
+                    declined: "declined";
                 }>;
                 qualification: z.ZodEnum<{
                     unqualified: "unqualified";
@@ -668,8 +668,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                 }>;
                 approval: z.ZodEnum<{
                     approved: "approved";
-                    declined: "declined";
                     pending: "pending";
+                    declined: "declined";
                 }>;
                 qualification: z.ZodEnum<{
                     unqualified: "unqualified";
@@ -1531,8 +1531,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1585,8 +1585,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1640,8 +1640,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1700,8 +1700,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1760,8 +1760,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1821,8 +1821,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -1882,8 +1882,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2310,8 +2310,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2364,8 +2364,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2419,8 +2419,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2479,8 +2479,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2539,8 +2539,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2600,8 +2600,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";
@@ -2661,8 +2661,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     supportedAssertions: z.ZodArray<z.ZodEnum<{
                         file: "file";
                         text: "text";
-                        state: "state";
                         json: "json";
+                        state: "state";
                         visible: "visible";
                         csv: "csv";
                         "http-status": "http-status";

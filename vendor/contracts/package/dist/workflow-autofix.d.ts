@@ -22,7 +22,7 @@ export declare const AUTO_FIX_TRANSIENT_GROUP_CODES: readonly ["deadline-exceede
 /** Group codes only a person (an administrator, the project's setup) can fix. */
 export declare const AUTO_FIX_PERSON_GROUP_CODES: readonly ["runtime-expired", "model-environment-unsafe", "login-failed", "model-route-changed-reapprove", "agent-route-not-approved", "model-route-not-tested"];
 /** Why Rovara asks instead of acting. The limit reasons name the limit the ask card tells the person about. */
-export declare const AUTO_FIX_ASK_REASONS: readonly ["needs-a-person", "original-code-also-fails", "unclear-fault", "owner-stopped", "autonomy-suggest", "autonomy-unreadable", "autonomy-no-company", "head-moved", "base-merged-limit", "send-back-limit", "retry-limit", "total-limit", "spend-cap", "day-budget", "history-full", "inputs-missing"];
+export declare const AUTO_FIX_ASK_REASONS: readonly ["needs-a-person", "original-code-also-fails", "unclear-fault", "owner-stopped", "autonomy-suggest", "autonomy-unreadable", "autonomy-no-company", "head-moved", "base-merged-limit", "send-back-limit", "retry-limit", "total-limit", "spend-cap", "day-budget", "history-full", "inputs-missing", "no-progress"];
 export type AutoFixAskReason = (typeof AUTO_FIX_ASK_REASONS)[number];
 /** How a check or the E2E checks behaved on the original code (the code the task started from). */
 export type OriginalCodeResult = "passed" | "failed" | "cannot-run";
@@ -51,6 +51,11 @@ export interface AutoFixFacts {
      * fault (within the same limits: two send backs, then a person is asked), and is never "fails on the original code" (which asks a person straight away).
      */
     newFailingChecks?: readonly string[] | undefined;
+    /**
+     * The proposed checks (by ID) the plan said should FAIL on the unchanged code (`expectOnBase: "fail"`: they test the new behaviour). Such a check that fails after the change is the code's: the change does not do what the plan said,
+     * so it is sent back like any code fault, and what the dry run saw on the unchanged code (it failed there too, as predicted) is never read as "the original code also fails". Absent: nothing was predicted.
+     */
+    mustFailBefore?: readonly string[] | undefined;
     /** The blocked run ended RUNTIME_UNAVAILABLE with a provider-outage class. */
     providerOutage?: boolean | undefined;
     /** The runner was busy. */
@@ -83,8 +88,6 @@ export interface AutoFixBudget {
     /** The time now, in ms: the re-runs after a merge of the base are counted per day. Absent: the clock. */
     nowMs?: number;
 }
-/** The default per-task cap for automatic fixing, in US dollars (owner decision 6). */
-export declare const AUTO_FIX_DEFAULT_CAP_USD = 15;
 /** At most this many original-code rounds are requested per approved plan. */
 export declare const AUTO_FIX_BASELINE_REQUEST_LIMIT = 1;
 export type AutoFixDecision = 
@@ -140,6 +143,25 @@ export declare function autoFixAskCard(ask: {
     reason: AutoFixAskReason;
     codes: readonly AutoFixCode[];
 }, stage: "VERIFY" | "REVIEW"): AutoFixAskCard;
+/**
+ * How many different problems these findings are. A finding that restates another (the same review role, the same words once its lead is taken off, or the same words followed by the reviewer's evidence) is the same
+ * problem and counts once: a reviewer that lists "X" and "Not fixed from the last review round: X (evidence)" in one report has found one thing, not two.
+ */
+export declare function distinctMustFixCount(findings: ReadonlyArray<{
+    role: string;
+    text: string;
+}>): number;
+/**
+ * The must-fix counts of the review round that just blocked and of the round before it, or undefined when there is no earlier round to compare with (the first review of a task). The earlier round's open blocking
+ * findings are what `earlierReview` keeps when new code replaces the reviewed code; the findings of this round are the blocking ones of the reviews of the code the workflow holds now (the owner's accepted ones are not open),
+ * with an `on` second review's open findings. Both are counted by `distinctMustFixCount`.
+ */
+export declare function reviewRoundProgress(workflow: Pick<WorkflowSnapshot, "candidate" | "reviews" | "acceptedFindings" | "earlierReview" | "secondReviewBlock">): {
+    previous: number;
+    current: number;
+} | undefined;
+/** Whether the fix round that was just reviewed left the reviews with no fewer must-fix problems than the round before: another round would not help. A first review has no round before it, so never. */
+export declare function reviewMadeNoProgress(workflow: Pick<WorkflowSnapshot, "candidate" | "reviews" | "acceptedFindings" | "earlierReview" | "secondReviewBlock">): boolean;
 /**
  * What to do about a blocked VERIFY or REVIEW of the current candidate.
  *

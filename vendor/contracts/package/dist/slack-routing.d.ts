@@ -161,9 +161,9 @@ export declare const QuickAutoStartResultSchema: z.ZodDiscriminatedUnion<[z.ZodO
     started: z.ZodLiteral<false>;
     reason: z.ZodEnum<{
         design_review: "design_review";
-        too_long: "too_long";
         not_recorded: "not_recorded";
         start_refused: "start_refused";
+        too_long: "too_long";
         unusual_text: "unusual_text";
         high_risk: "high_risk";
         thread_busy: "thread_busy";

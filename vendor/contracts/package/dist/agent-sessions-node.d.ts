@@ -205,12 +205,12 @@ export declare const AgentSessionRecordSchema: z.ZodObject<{
         event: "event";
         schedule: "schedule";
         chain: "chain";
-        tracker: "tracker";
-        nightly: "nightly";
         cli: "cli";
         github_issue: "github_issue";
+        tracker: "tracker";
         offer: "offer";
         app: "app";
+        nightly: "nightly";
         test_run: "test_run";
         automatic: "automatic";
     }>, z.ZodLiteral<"local">]>;
@@ -239,12 +239,12 @@ export declare const AgentSessionRecordSchema: z.ZodObject<{
     summary: z.ZodObject<{
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            cancelled: "cancelled";
-            waiting: "waiting";
-            paused: "paused";
             stopped: "stopped";
+            waiting: "waiting";
             starting: "starting";
+            paused: "paused";
+            cancelled: "cancelled";
+            running: "running";
             needs_person: "needs_person";
             succeeded: "succeeded";
         }>;
@@ -252,6 +252,7 @@ export declare const AgentSessionRecordSchema: z.ZodObject<{
         peek: z.ZodOptional<z.ZodString>;
         lastRunFailed: z.ZodOptional<z.ZodLiteral<true>>;
         workflowBlocked: z.ZodOptional<z.ZodLiteral<true>>;
+        answered: z.ZodOptional<z.ZodLiteral<true>>;
         costUsd: z.ZodNumber;
         runLimitUsd: z.ZodOptional<z.ZodNumber>;
         stopAtUsd: z.ZodOptional<z.ZodNumber>;
@@ -261,9 +262,9 @@ export declare const AgentSessionRecordSchema: z.ZodObject<{
         display: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 failed: "failed";
-                merged: "merged";
                 queued: "queued";
                 checking: "checking";
+                merged: "merged";
                 planning: "planning";
                 closed: "closed";
                 needs_you: "needs_you";

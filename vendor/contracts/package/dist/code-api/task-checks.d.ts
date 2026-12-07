@@ -10,6 +10,7 @@ export declare const CheckRowWireSchema: z.ZodObject<{
     state: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     proves: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
     what: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     before: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     after: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     ranOn: z.ZodOptional<z.ZodNullable<z.ZodObject<{
@@ -67,6 +68,7 @@ export declare const TaskChecksReadSchema: z.ZodObject<{
             state: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             proves: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
             what: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             before: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             after: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             ranOn: z.ZodOptional<z.ZodNullable<z.ZodObject<{

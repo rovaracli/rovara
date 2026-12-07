@@ -46,8 +46,8 @@ export declare const SavedEnvPanelSchema: z.ZodObject<{
     }, z.core.$strict>>;
     rebuild: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
-            running: "running";
             queued: "queued";
+            running: "running";
         }>;
         reason: z.ZodEnum<{
             reset: "reset";
@@ -103,7 +103,7 @@ export declare const SavedEnvPanelReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     rebuild?: ({
-        state: "unknown" | "running" | "queued";
+        state: "unknown" | "queued" | "running";
         reason: "unknown" | "reset" | "stale" | "no_image" | "key_changed" | "max_age";
     } & {
         [other: string]: unknown;
@@ -130,7 +130,7 @@ export declare const SavedEnvPanelReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     rebuild?: ({
-        state: "unknown" | "running" | "queued";
+        state: "unknown" | "queued" | "running";
         reason: "unknown" | "reset" | "stale" | "no_image" | "key_changed" | "max_age";
     } & {
         [other: string]: unknown;
@@ -179,8 +179,8 @@ export declare const SavedEnvResetAnswerSchema: z.ZodObject<{
         }, z.core.$strict>>;
         rebuild: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
-                running: "running";
                 queued: "queued";
+                running: "running";
             }>;
             reason: z.ZodEnum<{
                 reset: "reset";
@@ -238,7 +238,7 @@ export declare const SavedEnvResetAnswerReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         rebuild?: ({
-            state: "unknown" | "running" | "queued";
+            state: "unknown" | "queued" | "running";
             reason: "unknown" | "reset" | "stale" | "no_image" | "key_changed" | "max_age";
         } & {
             [other: string]: unknown;
@@ -270,7 +270,7 @@ export declare const SavedEnvResetAnswerReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         rebuild?: ({
-            state: "unknown" | "running" | "queued";
+            state: "unknown" | "queued" | "running";
             reason: "unknown" | "reset" | "stale" | "no_image" | "key_changed" | "max_age";
         } & {
             [other: string]: unknown;

@@ -44,8 +44,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -98,8 +98,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -153,8 +153,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -213,8 +213,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -273,8 +273,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -334,8 +334,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -395,8 +395,8 @@ export declare const E2ERuntimeCapabilityDescriptorSchema: z.ZodDiscriminatedUni
     supportedAssertions: z.ZodArray<z.ZodEnum<{
         file: "file";
         text: "text";
-        state: "state";
         json: "json";
+        state: "state";
         visible: "visible";
         csv: "csv";
         "http-status": "http-status";
@@ -433,8 +433,8 @@ export declare const E2ERuntimeReadinessSchema: z.ZodObject<{
     supportedCapabilities: z.ZodArray<z.ZodString>;
     suggestedAction: z.ZodNullable<z.ZodEnum<{
         install: "install";
-        approve: "approve";
         connect: "connect";
+        approve: "approve";
         renew: "renew";
     }>>;
 }, z.core.$strict>;

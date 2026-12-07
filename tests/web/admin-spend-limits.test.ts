@@ -21,7 +21,7 @@ const features = { localAgents: false, admin: true, usage: false, chains: false,
 const seeded = new Map<string, string>();
 beforeEach(() => { seeded.clear(); taskLimitAnswer = undefined; });
 /** What Cloud answers for the company's default task limit (owner decisions 2026-12-06); a test that is not about it gets this one. */
-const taskLimit = (over: Record<string, unknown> = {}) => ({ companyId: "org_aaaaaaaaaaaaaaaaaaaa", version: 4, canChange: true, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, ownerUpToUsd: 20, hardStopUsd: null, hardStopHoldsRaises: true, ...over });
+const taskLimit = (over: Record<string, unknown> = {}) => ({ companyId: "org_aaaaaaaaaaaaaaaaaaaa", version: 4, canChange: true, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, ownerUpToUsd: 20, hardCapUsd: null, ...over });
 const TASK_LIMIT = "/v1/app/org/task-limit";
 let taskLimitAnswer: ((r: ApiRequest) => ApiResponse) | undefined;
 function mount(path: string, respondRest: (r: ApiRequest) => ApiResponse | Promise<ApiResponse>) {
@@ -271,14 +271,22 @@ describe("Spending limits page", () => {
  });
  // Owner decisions 2026-12-06: the company's default task limit. A company owner changes it, an admin reads it; the hard stop's warning shows when it would refuse a raise.
  it("shows the default task limit with what Keep going adds and how far the task's owner may go, and says when nothing is saved", async () => {
-  taskLimitAnswer = () => ({ status: 200, body: taskLimit({ defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, hardStopUsd: 80 }) });
+  taskLimitAnswer = () => ({ status: 200, body: taskLimit({ defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, hardCapUsd: 80 }) });
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
    expect((await screen.findByTestId("task-limit-ceiling")).textContent).toMatch(/A task starts with \$30/u);
    expect(screen.getByTestId("task-limit-step").textContent).toMatch(/Keep going adds \$15\.00; the task's owner can go up to \$60\.00/u);
-   expect(screen.getByTestId("task-limit-hard-stop").textContent).toMatch(/\$80/u);
-   expect(screen.queryByTestId("task-limit-stop-low")).toBeNull();
+   expect(screen.getByTestId("task-limit-hard-cap").textContent).toMatch(/Hard cap per task: \$80\.00\. No raise goes past the hard cap per task\./u);
    expect(screen.getByLabelText<HTMLInputElement>(/Default task limit \(dollars\)/u).value).toBe("30");
+  } finally { f.close(); }
+ });
+
+ it("an older server (no hardCapUsd in the task-limit answer) shows today's lines and no hard cap line", async () => {
+  taskLimitAnswer = () => { const older: Record<string, unknown> = taskLimit({ defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60 }); delete older["hardCapUsd"]; return { status: 200, body: older }; };
+  const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
+  try {
+   expect((await screen.findByTestId("task-limit-ceiling")).textContent).toMatch(/A task starts with \$30/u);
+   expect(screen.queryByTestId("task-limit-hard-cap")).toBeNull();
   } finally { f.close(); }
  });
 
@@ -299,20 +307,20 @@ describe("Spending limits page", () => {
   } finally { f.close(); }
  });
 
- it("an admin sees the default task limit but has no box to change it, and a hard stop below twice the default is warned about", async () => {
-  taskLimitAnswer = () => ({ status: 200, body: taskLimit({ canChange: false, defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, hardStopUsd: 40, hardStopHoldsRaises: false }) });
+ it("an admin sees the default task limit but has no box to change it, and the hard cap that no raise passes is shown", async () => {
+  taskLimitAnswer = () => ({ status: 200, body: taskLimit({ canChange: false, defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, hardCapUsd: 40 }) });
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
    expect((await screen.findByTestId("task-limit-owner-only")).textContent).toMatch(/Only a company owner can change the default/u);
    expect(screen.queryByLabelText(/Default task limit \(dollars\)/u)).toBeNull();
-   expect(screen.getByTestId("task-limit-stop-low").textContent).toMatch(/below twice this limit/u);
+   expect(screen.getByTestId("task-limit-hard-cap").textContent).toMatch(/\$40\.00/u);
   } finally { f.close(); }
  });
 
  it("reads only the shape it expects for the task limit", async () => {
   const { readTaskLimit, parseTaskLimit } = await import("../../packages/ui/src/api/admin-task-limit.js");
   expect(readTaskLimit(taskLimit()).ceilingUsd).toBe(10);
-  for (const bad of [null, [], taskLimit({ canChange: "yes" }), taskLimit({ ceilingUsd: -1 }), taskLimit({ version: 1.5 }), taskLimit({ hardStopUsd: "5" }), taskLimit({ hardStopHoldsRaises: undefined })]) expect(() => readTaskLimit(bad)).toThrow();
+  for (const bad of [null, [], taskLimit({ canChange: "yes" }), taskLimit({ ceilingUsd: -1 }), taskLimit({ version: 1.5 }), taskLimit({ hardCapUsd: "5" })]) expect(() => readTaskLimit(bad)).toThrow();
   expect(["", "10", " 7.5 ", "1000"].map(parseTaskLimit)).toEqual([null, 10, 7.5, 1000]);
   expect(["0", "-1", "1000.01", "1.234", "abc", "1e3"].map(parseTaskLimit)).toEqual(Array(6).fill(undefined));
  });

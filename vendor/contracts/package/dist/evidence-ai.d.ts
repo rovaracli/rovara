@@ -9,10 +9,10 @@ export declare const RealModelRunSummarySchema: z.ZodDiscriminatedUnion<[z.ZodOb
     status: z.ZodLiteral<"not_run">;
     reason: z.ZodEnum<{
         not_connected: "not_connected";
+        not_available: "not_available";
         provider_error: "provider_error";
         no_product_key: "no_product_key";
         stopped: "stopped";
-        not_available: "not_available";
         invalid_result: "invalid_result";
     }>;
 }, z.core.$strict>], "status">;
@@ -31,14 +31,14 @@ export declare const EvidenceAiSchema: z.ZodObject<{
             id: z.ZodString;
             change: z.ZodEnum<{
                 broke: "broke";
-                newly_pass: "newly_pass";
-                newly_fail: "newly_fail";
                 flaky: "flaky";
+                newly_fail: "newly_fail";
+                newly_pass: "newly_pass";
             }>;
             category: z.ZodOptional<z.ZodEnum<{
-                refusal: "refusal";
                 ordinary: "ordinary";
                 safety: "safety";
+                refusal: "refusal";
             }>>;
             old: z.ZodArray<z.ZodString>;
             new: z.ZodArray<z.ZodString>;
@@ -53,11 +53,11 @@ export declare const EvidenceAiSchema: z.ZodObject<{
             refused: "refused";
             not_connected: "not_connected";
             too_few_questions: "too_few_questions";
+            quota: "quota";
+            rate_limit: "rate_limit";
+            overloaded: "overloaded";
             cap: "cap";
             key_refused: "key_refused";
-            rate_limit: "rate_limit";
-            quota: "quota";
-            overloaded: "overloaded";
             provider_error: "provider_error";
             baseline_measuring: "baseline_measuring";
             baseline_not_confirmed: "baseline_not_confirmed";
@@ -137,10 +137,10 @@ export declare const EvidenceAiSchema: z.ZodObject<{
         status: z.ZodLiteral<"not_run">;
         reason: z.ZodEnum<{
             not_connected: "not_connected";
+            not_available: "not_available";
             provider_error: "provider_error";
             no_product_key: "no_product_key";
             stopped: "stopped";
-            not_available: "not_available";
             invalid_result: "invalid_result";
         }>;
     }, z.core.$strict>], "status">;
@@ -180,7 +180,7 @@ export declare function publicEvidenceAi(input: unknown): {
             phase: "run" | "install";
             tail: string;
         };
-        notRunReason?: "refused" | "not_connected" | "too_few_questions" | "cap" | "key_refused" | "rate_limit" | "quota" | "overloaded" | "provider_error" | "baseline_measuring" | "baseline_not_confirmed" | "too_many_not_run" | "hidden_set_needs_sealed_round" | "hidden_set_unavailable" | "no_base_score" | "partial_run" | "unreadable_score" | "no_measures_file" | "eval_set_changed" | "eval_set_unknown" | "base_round_unattested" | "question_data_missing" | "no_changed_prompt_call" | "judge_changed" | "round_limit" | "invalid_question_data" | "no_product_key" | "no_eval_configured" | "provider_not_connected" | "spend_not_approved" | "needs_fresh_sandbox" | "checks_failed" | "stopped" | "questions_changed" | "eval_run_failed" | "outside_calls_made_up";
+        notRunReason?: "refused" | "not_connected" | "too_few_questions" | "quota" | "rate_limit" | "overloaded" | "cap" | "key_refused" | "provider_error" | "baseline_measuring" | "baseline_not_confirmed" | "too_many_not_run" | "hidden_set_needs_sealed_round" | "hidden_set_unavailable" | "no_base_score" | "partial_run" | "unreadable_score" | "no_measures_file" | "eval_set_changed" | "eval_set_unknown" | "base_round_unattested" | "question_data_missing" | "no_changed_prompt_call" | "judge_changed" | "round_limit" | "invalid_question_data" | "no_product_key" | "no_eval_configured" | "provider_not_connected" | "spend_not_approved" | "needs_fresh_sandbox" | "checks_failed" | "stopped" | "questions_changed" | "eval_run_failed" | "outside_calls_made_up";
         label: "No regression measured (eval)" | "Improved on eval" | "Worse on eval" | "Not run";
         privateSet: boolean;
     };
@@ -192,7 +192,7 @@ export declare function publicEvidenceAi(input: unknown): {
         trust: "real";
     } | {
         status: "not_run";
-        reason: "not_connected" | "provider_error" | "no_product_key" | "stopped" | "not_available" | "invalid_result";
+        reason: "not_connected" | "not_available" | "provider_error" | "no_product_key" | "stopped" | "invalid_result";
     };
     promptWithoutEval: boolean;
 } | undefined;

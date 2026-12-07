@@ -41,8 +41,8 @@ export declare const PlaybookFileSchema: z.ZodObject<{
             always: "always";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         allowSkip: z.ZodBoolean;

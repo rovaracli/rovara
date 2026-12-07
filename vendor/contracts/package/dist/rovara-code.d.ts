@@ -108,14 +108,14 @@ export declare const IntentAssessmentSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         needed: z.ZodBoolean;
         reasons: z.ZodArray<z.ZodEnum<{
             auth: "auth";
+            money: "money";
+            infrastructure: "infrastructure";
             new_api: "new_api";
             api_change: "api_change";
             data_model: "data_model";
             cross_repo_or_service: "cross_repo_or_service";
             new_dependency: "new_dependency";
-            money: "money";
             pii: "pii";
-            infrastructure: "infrastructure";
             small_change: "small_change";
             bug_fix: "bug_fix";
         }>>;
@@ -177,14 +177,14 @@ export declare const WorkflowIntentSchema: z.ZodObject<{
             needed: z.ZodBoolean;
             reasons: z.ZodArray<z.ZodEnum<{
                 auth: "auth";
+                money: "money";
+                infrastructure: "infrastructure";
                 new_api: "new_api";
                 api_change: "api_change";
                 data_model: "data_model";
                 cross_repo_or_service: "cross_repo_or_service";
                 new_dependency: "new_dependency";
-                money: "money";
                 pii: "pii";
-                infrastructure: "infrastructure";
                 small_change: "small_change";
                 bug_fix: "bug_fix";
             }>>;
@@ -289,8 +289,8 @@ export declare const PlanCritiqueSchema: z.ZodObject<{
     points: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         severity: z.ZodEnum<{
-            note: "note";
             blocking: "blocking";
+            note: "note";
         }>;
         text: z.ZodString;
         claimId: z.ZodOptional<z.ZodString>;
@@ -337,8 +337,8 @@ export declare const WorkflowCritiqueSchema: z.ZodObject<{
         points: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             severity: z.ZodEnum<{
-                note: "note";
                 blocking: "blocking";
+                note: "note";
             }>;
             text: z.ZodString;
             claimId: z.ZodOptional<z.ZodString>;
@@ -540,8 +540,8 @@ export declare const MarkedCheckEntrySchema: z.ZodObject<{
     }>;
     reason: z.ZodOptional<z.ZodEnum<{
         skipped: "skipped";
-        neutral: "neutral";
         timed_out: "timed_out";
+        neutral: "neutral";
     }>>;
     until: z.ZodOptional<z.ZodString>;
     expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -606,8 +606,8 @@ export declare const MergeTrackingItemSchema: z.ZodObject<{
     baseBranch: z.ZodString;
     ci: z.ZodEnum<{
         none: "none";
-        pending: "pending";
         unreadable: "unreadable";
+        pending: "pending";
         passing: "passing";
         failing: "failing";
         required_missing: "required_missing";
@@ -631,8 +631,8 @@ export declare const MergeTrackingItemSchema: z.ZodObject<{
         }>;
         reason: z.ZodOptional<z.ZodEnum<{
             skipped: "skipped";
-            neutral: "neutral";
             timed_out: "timed_out";
+            neutral: "neutral";
         }>>;
         until: z.ZodOptional<z.ZodString>;
         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -676,8 +676,8 @@ export declare const MergeTrackingItemSchema: z.ZodObject<{
         }>;
         reason: z.ZodOptional<z.ZodEnum<{
             skipped: "skipped";
-            neutral: "neutral";
             timed_out: "timed_out";
+            neutral: "neutral";
         }>>;
         until: z.ZodOptional<z.ZodString>;
         expectedMs: z.ZodOptional<z.ZodNumber>;
@@ -979,6 +979,15 @@ export declare const MERGE_NOT_READY_MESSAGES: {
     readonly draft: "The pull request is still a draft.";
     /** MARK-READY: a draft that has no CI to wait for. Rovara takes it out of draft itself once its own checks and reviews pass (not at autonomy "suggest", not while a hold applies); until then, or for good, a person may mark it ready on GitHub. */
     readonly draftNoCi: `${string} The pull request is still a draft: Rovara marks it ready once its own checks and reviews pass, or you can mark it ready on GitHub.`;
+    /**
+     * G1204-168: why a draft is a draft, in words that say what is true and what to do next (the pull request always opens as a draft, since a person merges; Rovara marks it ready itself once its own conditions hold). Each says
+     * the person may mark it ready for review yourself (that never merges it). Said instead of "The pull request is still a draft." where the tracking facts tell which of these it is.
+     */
+    readonly draftSettling: "The pull request is a draft while Rovara checks whether this repository has CI to wait for (it looks for a few minutes after its push). Rovara marks it ready itself once that is settled, or you can mark it ready for review yourself.";
+    readonly draftChecksRunning: "The pull request is a draft while the repository's checks run. Rovara marks it ready once they pass, or you can mark it ready for review yourself.";
+    readonly draftChecksFailing: "Checks are failing on the pull request, so it stays a draft while Rovara works on them. Once they pass Rovara marks it ready.";
+    readonly draftOwnChecks: "The pull request is a draft until Rovara has marked it ready: it does so once its own checks and reviews have passed on the latest code. You can mark it ready for review yourself if you have looked at it.";
+    readonly draftProofHeld: (line: string) => string;
     /** MARK-READY: a draft Rovara would take out of draft but a known reason holds (recorded on the tracking item). Said instead of the general words above, which stay for a draft nothing holds yet. */
     readonly readyHeld: (hold: ReadyHold) => string;
     /** MARK-READY: a ready pull request with no CI, where Merge needs a CI pass (the hosted Merge button): say what is true instead of "Checks haven't passed". */
@@ -1217,10 +1226,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         setup: z.ZodArray<z.ZodObject<{
@@ -1253,10 +1262,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         tests: z.ZodArray<z.ZodObject<{
@@ -1289,10 +1298,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         checks: z.ZodArray<z.ZodObject<{
@@ -1325,10 +1334,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         testEnvironment: z.ZodArray<z.ZodObject<{
@@ -1359,10 +1368,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         devcontainer: z.ZodOptional<z.ZodObject<{
@@ -1396,10 +1405,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         knowledge: z.ZodArray<z.ZodObject<{
@@ -1443,10 +1452,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         specTarget: z.ZodOptional<z.ZodObject<{
@@ -1482,10 +1491,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         sources: z.ZodArray<z.ZodObject<{
@@ -1522,10 +1531,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         intake: z.ZodArray<z.ZodObject<{
@@ -1536,8 +1545,8 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                     other: "other";
                     jira: "jira";
                     linear: "linear";
-                    tracker: "tracker";
                     github_issue: "github_issue";
+                    tracker: "tracker";
                 }>;
                 hint: z.ZodString;
                 system: z.ZodOptional<z.ZodString>;
@@ -1567,10 +1576,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         allowedDomains: z.ZodArray<z.ZodObject<{
@@ -1599,10 +1608,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         secretsNeeded: z.ZodArray<z.ZodObject<{
@@ -1634,10 +1643,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         browserEvidence: z.ZodOptional<z.ZodObject<{
@@ -1677,10 +1686,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>;
         promptLocations: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -1720,10 +1729,10 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
                 high: "high";
             }>;
             risk: z.ZodEnum<{
-                flagged: "flagged";
                 safe: "safe";
                 needs_admin: "needs_admin";
                 needs_second_person: "needs_second_person";
+                flagged: "flagged";
             }>;
         }, z.core.$strict>>>;
         flaggedCommands: z.ZodArray<z.ZodObject<{
@@ -1767,8 +1776,8 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
         }>;
         verification: z.ZodEnum<{
             unchecked: "unchecked";
-            verified: "verified";
             unverified: "unverified";
+            verified: "verified";
         }>;
         current: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
@@ -1789,8 +1798,8 @@ export declare const SetupDraftResponseSchema: z.ZodObject<{
             state: z.ZodEnum<{
                 expired: "expired";
                 approved: "approved";
-                declined: "declined";
                 pending: "pending";
+                declined: "declined";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>>>;
@@ -1826,7 +1835,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1851,7 +1860,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1876,7 +1885,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1901,7 +1910,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1924,7 +1933,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1949,7 +1958,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -1974,14 +1983,14 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
         intake: ({
             id: string;
             value: {
-                channel: "slack" | "unknown" | "other" | "jira" | "linear" | "tracker" | "github_issue";
+                channel: "slack" | "unknown" | "other" | "jira" | "linear" | "github_issue" | "tracker";
                 hint: string;
                 system?: string | undefined;
                 connection?: string | undefined;
@@ -2001,7 +2010,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2020,7 +2029,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2044,7 +2053,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2101,7 +2110,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2125,7 +2134,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2157,7 +2166,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2183,7 +2192,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[] | undefined;
@@ -2193,7 +2202,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
     review?: ({
         id: string;
         handling: "unknown" | "approval" | "settings" | "info" | "website_proposal";
-        verification: "unknown" | "unchecked" | "verified" | "unverified";
+        verification: "unknown" | "unchecked" | "unverified" | "verified";
         current?: ({
             state: "unknown" | "empty" | "same" | "differs" | "managed_by_file";
             yours?: string[] | undefined;
@@ -2204,7 +2213,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
         unavailable?: string | undefined;
         approval?: ({
             approvalId: string;
-            state: "unknown" | "expired" | "approved" | "declined" | "pending";
+            state: "unknown" | "expired" | "approved" | "pending" | "declined";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2242,7 +2251,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2267,7 +2276,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2292,7 +2301,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2317,7 +2326,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2340,7 +2349,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2365,7 +2374,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2390,14 +2399,14 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
         intake: ({
             id: string;
             value: {
-                channel: "slack" | "unknown" | "other" | "jira" | "linear" | "tracker" | "github_issue";
+                channel: "slack" | "unknown" | "other" | "jira" | "linear" | "github_issue" | "tracker";
                 hint: string;
                 system?: string | undefined;
                 connection?: string | undefined;
@@ -2417,7 +2426,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2436,7 +2445,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2460,7 +2469,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[];
@@ -2517,7 +2526,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2541,7 +2550,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2573,7 +2582,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2599,7 +2608,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             confidence: "unknown" | "low" | "medium" | "high";
-            risk: "unknown" | "flagged" | "safe" | "needs_admin" | "needs_second_person";
+            risk: "unknown" | "safe" | "needs_admin" | "needs_second_person" | "flagged";
         } & {
             [other: string]: unknown;
         })[] | undefined;
@@ -2609,7 +2618,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
     review?: ({
         id: string;
         handling: "unknown" | "approval" | "settings" | "info" | "website_proposal";
-        verification: "unknown" | "unchecked" | "verified" | "unverified";
+        verification: "unknown" | "unchecked" | "unverified" | "verified";
         current?: ({
             state: "unknown" | "empty" | "same" | "differs" | "managed_by_file";
             yours?: string[] | undefined;
@@ -2620,7 +2629,7 @@ export declare const SetupDraftResponseReaderSchema: z.ZodType<{
         unavailable?: string | undefined;
         approval?: ({
             approvalId: string;
-            state: "unknown" | "expired" | "approved" | "declined" | "pending";
+            state: "unknown" | "expired" | "approved" | "pending" | "declined";
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -2655,8 +2664,8 @@ export declare const CODE_MILESTONE_KINDS: readonly ["questions", "answered", "p
 export declare const CodeMilestoneKindSchema: z.ZodEnum<{
     approved: "approved";
     questions: "questions";
-    started: "started";
     merged: "merged";
+    started: "started";
     closed: "closed";
     answered: "answered";
     plan_ready: "plan_ready";
@@ -2673,8 +2682,8 @@ export declare const CodeMilestoneSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         approved: "approved";
         questions: "questions";
-        started: "started";
         merged: "merged";
+        started: "started";
         closed: "closed";
         answered: "answered";
         plan_ready: "plan_ready";

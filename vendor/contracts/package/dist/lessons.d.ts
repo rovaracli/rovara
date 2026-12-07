@@ -6,12 +6,12 @@ export declare const LESSON_REVIEWER_STAGES: readonly LessonStage[];
 export declare const LESSON_STATUSES: readonly ["candidate", "pending", "active", "stale", "retired", "rejected", "expired", "withdrawn"];
 export declare const LessonStatusSchema: z.ZodEnum<{
     expired: "expired";
-    pending: "pending";
-    rejected: "rejected";
-    retired: "retired";
-    candidate: "candidate";
     stale: "stale";
     active: "active";
+    pending: "pending";
+    rejected: "rejected";
+    candidate: "candidate";
+    retired: "retired";
     withdrawn: "withdrawn";
 }>;
 export type LessonStatus = z.infer<typeof LessonStatusSchema>;
@@ -181,12 +181,12 @@ export declare const LessonSchema: z.ZodObject<{
     tierReasons: z.ZodArray<z.ZodString>;
     status: z.ZodEnum<{
         expired: "expired";
-        pending: "pending";
-        rejected: "rejected";
-        retired: "retired";
-        candidate: "candidate";
         stale: "stale";
         active: "active";
+        pending: "pending";
+        rejected: "rejected";
+        candidate: "candidate";
+        retired: "retired";
         withdrawn: "withdrawn";
     }>;
     counters: z.ZodObject<{
@@ -311,10 +311,10 @@ export declare const LearnedSkillSchema: z.ZodObject<{
     fromLessons: z.ZodArray<z.ZodString>;
     digest: z.ZodString;
     status: z.ZodEnum<{
+        active: "active";
         pending: "pending";
         rejected: "rejected";
         retired: "retired";
-        active: "active";
     }>;
     tier: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
     approvals: z.ZodArray<z.ZodObject<{

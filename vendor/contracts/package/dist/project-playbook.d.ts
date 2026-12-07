@@ -21,8 +21,8 @@ export declare const ProjectPlaybookSchema: z.ZodObject<{
             always: "always";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         allowSkip: z.ZodBoolean;
@@ -57,8 +57,8 @@ export declare const ProjectPlaybookBodySchema: z.ZodObject<{
             always: "always";
         }>;
         tier: z.ZodEnum<{
-            standard: "standard";
             light: "light";
+            standard: "standard";
             thorough: "thorough";
         }>;
         allowSkip: z.ZodBoolean;
@@ -103,8 +103,8 @@ export declare const ProjectPlaybookResponseSchema: z.ZodObject<{
                 always: "always";
             }>;
             tier: z.ZodEnum<{
-                standard: "standard";
                 light: "light";
+                standard: "standard";
                 thorough: "thorough";
             }>;
             allowSkip: z.ZodBoolean;
@@ -147,7 +147,7 @@ export declare const ProjectPlaybookResponseReaderSchema: z.ZodType<{
         });
         designReview?: ({
             mode: "never" | "unknown" | "auto" | "always";
-            tier: "unknown" | "standard" | "light" | "thorough";
+            tier: "unknown" | "light" | "standard" | "thorough";
             allowSkip: boolean;
             capUsdPerTask: number;
             highRiskApprover: ({
@@ -192,7 +192,7 @@ export declare const ProjectPlaybookResponseReaderSchema: z.ZodType<{
         });
         designReview?: ({
             mode: "never" | "unknown" | "auto" | "always";
-            tier: "unknown" | "standard" | "light" | "thorough";
+            tier: "unknown" | "light" | "standard" | "thorough";
             allowSkip: boolean;
             capUsdPerTask: number;
             highRiskApprover: ({

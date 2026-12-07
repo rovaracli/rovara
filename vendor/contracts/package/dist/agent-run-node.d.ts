@@ -13,12 +13,12 @@ export declare const WorkOriginSchema: z.ZodEnum<{
     event: "event";
     schedule: "schedule";
     chain: "chain";
-    tracker: "tracker";
-    nightly: "nightly";
     cli: "cli";
     github_issue: "github_issue";
+    tracker: "tracker";
     offer: "offer";
     app: "app";
+    nightly: "nightly";
     test_run: "test_run";
     automatic: "automatic";
 }>;
@@ -135,10 +135,10 @@ export declare const AgentRunStateSchema: z.ZodObject<{
         id: z.ZodString;
         status: z.ZodEnum<{
             failed: "failed";
-            running: "running";
-            done: "done";
-            waiting: "waiting";
             pending: "pending";
+            waiting: "waiting";
+            done: "done";
+            running: "running";
         }>;
         operationIds: z.ZodArray<z.ZodString>;
         reportKey: z.ZodOptional<z.ZodString>;

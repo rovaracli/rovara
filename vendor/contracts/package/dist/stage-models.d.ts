@@ -167,9 +167,9 @@ export declare const StageModelCandidateSchema: z.ZodObject<{
         other: "other";
     }>;
     status: z.ZodEnum<{
-        verified: "verified";
-        unverified: "unverified";
         stale: "stale";
+        unverified: "unverified";
+        verified: "verified";
         denied: "denied";
     }>;
     checkedAt: z.ZodOptional<z.ZodString>;
@@ -319,9 +319,9 @@ export declare const StageModelRowSchema: z.ZodUnion<readonly [z.ZodObject<{
             other: "other";
         }>;
         status: z.ZodEnum<{
-            verified: "verified";
-            unverified: "unverified";
             stale: "stale";
+            unverified: "unverified";
+            verified: "verified";
             denied: "denied";
         }>;
         checkedAt: z.ZodOptional<z.ZodString>;
@@ -504,9 +504,9 @@ export declare const StageModelRowSchema: z.ZodUnion<readonly [z.ZodObject<{
             other: "other";
         }>;
         status: z.ZodEnum<{
-            verified: "verified";
-            unverified: "unverified";
             stale: "stale";
+            unverified: "unverified";
+            verified: "verified";
             denied: "denied";
         }>;
         checkedAt: z.ZodOptional<z.ZodString>;
@@ -670,9 +670,9 @@ export declare const StageModelRowSchema: z.ZodUnion<readonly [z.ZodObject<{
             other: "other";
         }>;
         status: z.ZodEnum<{
-            verified: "verified";
-            unverified: "unverified";
             stale: "stale";
+            unverified: "unverified";
+            verified: "verified";
             denied: "denied";
         }>;
         checkedAt: z.ZodOptional<z.ZodString>;
@@ -835,9 +835,9 @@ export declare const StageModelsResponseSchema: z.ZodObject<{
                 other: "other";
             }>;
             status: z.ZodEnum<{
-                verified: "verified";
-                unverified: "unverified";
                 stale: "stale";
+                unverified: "unverified";
+                verified: "verified";
                 denied: "denied";
             }>;
             checkedAt: z.ZodOptional<z.ZodString>;
@@ -1020,9 +1020,9 @@ export declare const StageModelsResponseSchema: z.ZodObject<{
                 other: "other";
             }>;
             status: z.ZodEnum<{
-                verified: "verified";
-                unverified: "unverified";
                 stale: "stale";
+                unverified: "unverified";
+                verified: "verified";
                 denied: "denied";
             }>;
             checkedAt: z.ZodOptional<z.ZodString>;
@@ -1186,9 +1186,9 @@ export declare const StageModelsResponseSchema: z.ZodObject<{
                 other: "other";
             }>;
             status: z.ZodEnum<{
-                verified: "verified";
-                unverified: "unverified";
                 stale: "stale";
+                unverified: "unverified";
+                verified: "verified";
                 denied: "denied";
             }>;
             checkedAt: z.ZodOptional<z.ZodString>;
@@ -1318,7 +1318,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1412,7 +1412,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1495,7 +1495,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1590,7 +1590,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1684,7 +1684,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1767,7 +1767,7 @@ export declare const StageModelsResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -1865,9 +1865,9 @@ export declare const ModelSelectionPolicyResponseSchema: z.ZodObject<{
             other: "other";
         }>;
         status: z.ZodEnum<{
-            verified: "verified";
-            unverified: "unverified";
             stale: "stale";
+            unverified: "unverified";
+            verified: "verified";
             denied: "denied";
         }>;
         checkedAt: z.ZodOptional<z.ZodString>;
@@ -2131,7 +2131,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2148,7 +2148,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2165,7 +2165,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2182,7 +2182,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2199,7 +2199,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2216,7 +2216,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2233,7 +2233,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2443,7 +2443,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2460,7 +2460,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2477,7 +2477,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2494,7 +2494,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2511,7 +2511,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2528,7 +2528,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2545,7 +2545,7 @@ export declare const ModelSelectionPolicyResponseReaderSchema: z.ZodType<{
             label: string;
             provider: string;
             company: "amazon" | "unknown" | "anthropic" | "openai" | "google" | "meta" | "mistral" | "deepseek" | "qwen" | "cohere" | "other";
-            status: "unknown" | "verified" | "unverified" | "stale" | "denied";
+            status: "unknown" | "stale" | "unverified" | "verified" | "denied";
             checkedAt?: string | undefined;
             blockedReason?: "unknown" | "POLICY_STALE" | "DRAFT_STALE" | "MODEL_NOT_VERIFIED" | "MODEL_STALE" | "MODEL_FORBIDDEN" | "MODEL_NOT_ALLOWED_IN_PROJECT" | "STAGE_LOCKED" | "DIFFERENT_FROM_UNSATISFIABLE" | "LOCK_UNSATISFIABLE" | "NO_VERIFIED_CANDIDATE" | "NEEDS_CONFIRMATION" | undefined;
             unusableReason?: string | undefined;
@@ -2791,7 +2791,8 @@ export declare const STAGE_OPERATION_MAPPING: {
         readonly stepKind: "pull_request";
     };
 };
-export declare const STAGE_EDIT_GROUPS: readonly [readonly ["understand", "plan"], readonly ["plan_check"], readonly ["build"], readonly ["code_review", "security_review"], readonly ["pull_request"]];
+/** Security review is its own job (owner decision 2026-12-06): a pin on it never moves code review, and the other way round. Only understand and plan still share one setting. */
+export declare const STAGE_EDIT_GROUPS: readonly [readonly ["understand", "plan"], readonly ["plan_check"], readonly ["build"], readonly ["code_review"], readonly ["security_review"], readonly ["pull_request"]];
 /** Metadata only: eligibility, lock state, validation and model decisions remain server-owned. */
 export declare const STAGE_EDIT_RULES: {
     readonly understand: {
@@ -2816,12 +2817,12 @@ export declare const STAGE_EDIT_RULES: {
     };
     readonly code_review: {
         readonly stepKind: "review";
-        readonly editGroup: "review";
+        readonly editGroup: "code_review";
         readonly reviewerSlot: "code";
     };
     readonly security_review: {
         readonly stepKind: "review";
-        readonly editGroup: "review";
+        readonly editGroup: "security_review";
         readonly reviewerSlot: "security";
     };
     readonly pull_request: {
@@ -2830,23 +2831,3 @@ export declare const STAGE_EDIT_RULES: {
         readonly reviewerSlot: null;
     };
 };
-/** Owner decision 2026-11-02: the one-time notice on How we work that reviews now use a model from a different company. `GET` and `POST /v1/app/org/review-default-notice`; the dismissal is the company's, made by an owner or admin and audited. */
-export declare const ReviewDefaultNoticeAnswerSchema: z.ZodObject<{
-    dismissed: z.ZodBoolean;
-    canDismiss: z.ZodBoolean;
-}, z.core.$strict>;
-export declare const ReviewDefaultNoticeBodySchema: z.ZodObject<{
-    action: z.ZodLiteral<"dismiss">;
-}, z.core.$strict>;
-export type ReviewDefaultNoticeAnswer = z.infer<typeof ReviewDefaultNoticeAnswerSchema>;
-export declare const ReviewDefaultNoticeAnswerReaderSchema: z.ZodType<{
-    dismissed: boolean;
-    canDismiss: boolean;
-} & {
-    [other: string]: unknown;
-}, unknown, z.core.$ZodTypeInternals<{
-    dismissed: boolean;
-    canDismiss: boolean;
-} & {
-    [other: string]: unknown;
-}, unknown>>;

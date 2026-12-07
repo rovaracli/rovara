@@ -19,7 +19,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 const PER_TASK_MAX_USD = 1_000_000;
 export const PROJECT_SPEND_WORDS = Object.freeze({
  title: "AI and spend limit",
- about: "A task asks to keep going when it reaches its limit. That adds half the limit (at least $5); the task's owner can go up to twice the limit, a company owner or admin beyond.",
+ about: "A task asks to keep going when it reaches its limit. That adds half the limit (at least $5); the task's owner can go up to twice the limit, a company owner, a company admin or a project admin beyond.",
  same: "Same as company",
  sameText: "Each task starts with the company's default task limit.",
  own: "Set for this project",
@@ -50,7 +50,7 @@ const W = PROJECT_SPEND_WORDS;
 const money = (usd: number) => { const micros = microsOfUsd(usd); return Number.isNaN(micros) ? "an amount that is not available" : limitWords(micros); };
 /** What a task starts with and what Keep going adds, in the one set of words (Code's rule, read from Cloud). Nothing when an older Cloud did not send it. */
 export const ceilingWords = (ceiling: SpendLimitsRead["ceiling"]): string | undefined => ceiling === undefined ? undefined
- : `A task here starts with ${money(ceiling.usd)}${ceiling.source === "bootstrap" ? " (the default, since neither the project nor the company set one)" : ""}. Keep going adds ${money(ceiling.keepGoingStepUsd)}; the task's owner can go up to ${money(ceiling.ownerUpToUsd)}.`;
+ : `A task here starts with ${money(ceiling.usd)}${ceiling.source === "bootstrap" ? " (the default, since neither the project nor the company set one)" : ""}. Keep going adds ${money(ceiling.keepGoingStepUsd)}; the task's owner can go up to ${money(ceiling.ownerUpToUsd)}.${ceiling.hardCapUsd === undefined ? "" : ` No raise goes past the company's hard cap of ${money(ceiling.hardCapUsd)} per task.`}`;
 
 /** Mantine controls need the provider; the project page has it, and a section mounted alone (a test, the setup step) gets its own. */
 export function ProjectSpendLimits(props: { project: string; developerId: string }) { return <MantineAppearance><ProjectSpendLimitsView {...props} /></MantineAppearance>; }

@@ -8,6 +8,7 @@
 // The company is always the caller's LIVE membership, never a body, query, header or claim.
 import { z } from "zod";
 import { AGENT_MODEL_NAME } from "./agent-model-choice.js";
+import { ModelDisplayNameSchema } from "./model-display-name.js";
 import { isCoreLearningModelId } from "./core-engine-infra.js";
 /** A learning model a company may hold: a Claude engine name (the learning route is the company's own Anthropic account). Whether it is OFFERED is the gateway's live answer. */
 export const CompanyLearningModelIdSchema = z.string().regex(AGENT_MODEL_NAME).refine((value) => isCoreLearningModelId(value));
@@ -18,6 +19,7 @@ export const CompanyLearningModelBodySchema = z.object({ model: CompanyLearningM
  *   model      the model the company's lessons learn with now: its own when set, else the install default (null only where the install's setting is broken);
  *   source     "company" when the company chose its own, "install" otherwise;
  *   offered    the CLAUDE model ids the gateway offers THIS company now, in the gateway's order (may be empty: no Claude model offered);
+ *   displayNames  Code API 1.31: the name people read for every id above (`model`, `offered`, `preselect`), by id; the id stays the key;
  *   preselect  what a picker preselects: `model` when it is offered, else the first offered Claude model; null when none is offered.
  */
 export const CompanyLearningModelViewSchema = z.object({
@@ -25,4 +27,5 @@ export const CompanyLearningModelViewSchema = z.object({
     source: z.enum(["company", "install"]),
     offered: z.array(z.string().regex(AGENT_MODEL_NAME)),
     preselect: z.string().regex(AGENT_MODEL_NAME).nullable(),
+    displayNames: z.record(z.string().regex(AGENT_MODEL_NAME), ModelDisplayNameSchema).optional(),
 }).strict();

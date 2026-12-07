@@ -1,8 +1,8 @@
-// Cost controls on Cloud (owner decisions 2026-12-06, Code PR 1923): the month's alerts at 80% and 100% (once each per month), the forecast on the spending read, the company's default task limit (company owner only),
-// and the hard stop per task that must leave room for what "Keep going" may approve. Through the real handler with a fake Code that answers only the access check, as company-routes.test.ts does.
+// Cost controls on Cloud (owner decisions 2026-12-06, Code PR 1923 as merged): the forecast on the spending read, the company's default task limit (company owner only) and the hard cap per task that no raise passes.
+// The 80% and 100% monthly alerts are NOT here: Code did not ship their trigger, so Cloud sends none (pinned below). Through the real handler with a fake Code that answers only the access check, as company-routes.test.ts does.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, taskStopHoldsRaises, type CloudRequest, type CompanyBudgets,
+  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, loosens, validateCompanySettings, type CloudRequest, type CompanyBudgets,
 } from "../../packages/cloud-server/src/index.js";
 
 const ORIGIN = "https://cloud.example.test";
@@ -55,64 +55,19 @@ function world(start = "2026-12-10T12:00:00.000Z", limitUsd: number | null = 100
     const base = defaultCompanySettings();
     await store.putSettings(A, { ...base, budgets: { ...base.budgets, companyMonthlyUsdMicros: limitUsd === null ? null : limitUsd * MICROS, ...budgets } }, 0, "seed", new Date(clock).toISOString());
   };
-  const alerts = async () => (await audit.read(A, { max: 100 })).rows.filter((row) => row.action === "company.budget.alert").map((row) => row.detail).reverse();
-  return { call, signIn, seed, meter, store, audit, alerts, advance: (ms: number) => { clock += ms; } };
+  return { call, signIn, seed, meter, store, audit, advance: (ms: number) => { clock += ms; } };
 }
 
 describe("the month's alerts at 80% and 100%", () => {
-  it("fire once each: nothing below 80%, one at 80%, one more at 100%, and reading again writes nothing", async () => {
+  it("are left out: Code shipped the rule but not the company notice that carries them, so no read writes an alert record and nothing is sent", async () => {
     const w = world(); await w.seed();
-    const ada = await w.signIn("ada");
-    w.meter.spent = 79;
-    await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toEqual([]);
-    w.meter.spent = 80;
-    for (let i = 0; i < 3; i += 1) await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toEqual([`level=80 month=2026-12 spent=${String(80 * MICROS)} limit=${String(100 * MICROS)}`]);
-    w.meter.spent = 90;
-    await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toHaveLength(1);
-    w.meter.spent = 100;
-    for (let i = 0; i < 3; i += 1) await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toEqual([expect.stringContaining("level=80"), `level=100 month=2026-12 spent=${String(100 * MICROS)} limit=${String(100 * MICROS)}`]);
-    w.meter.spent = 150;
-    await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toHaveLength(2);
-  });
-
-  it("a jump past both levels earns both, each once, even when several reads race", async () => {
-    const w = world(); await w.seed();
-    const oz = await w.signIn("oz");
-    w.meter.spent = 60; w.meter.held = 70;
-    await Promise.all([1, 2, 3, 4, 5].map(() => w.call(oz, "GET", "/org/spend")));
-    const rows = (await w.audit.read(A, { max: 100 })).rows.filter((row) => row.action === "company.budget.alert");
-    expect(rows.map((row) => row.detail?.slice(0, 8)).sort()).toEqual(["level=10", "level=80"]);
-    expect(rows.every((row) => row.actor.type === "system" && row.subject === "monthly_limit:2026-12")).toBe(true);
-  });
-
-  it("any member's work-list banner read raises the alert too, so it does not wait for an admin to open the page; a new month alerts again", async () => {
-    const w = world(); await w.seed();
-    const cal = await w.signIn("cal");
-    w.meter.spent = 85;
-    expect(await w.call(cal, "GET", "/org/budget-status")).toMatchObject({ status: 200, body: { usedUp: false } });
-    expect(await w.alerts()).toHaveLength(1);
-    // The member sees no figure and cannot read the audit; the alert lands where only owners and admins read it.
-    expect((await w.call(cal, "GET", "/org/spend")).status).toBe(403);
-    w.advance(25 * 86_400_000);
-    const later = await w.signIn("cal");
-    await w.call(later, "GET", "/org/budget-status");
-    expect(await w.alerts()).toEqual([expect.stringContaining("month=2026-12"), expect.stringContaining("month=2027-01")]);
-  });
-
-  it("a company that saved no monthly limit is alerted against the $500 default", async () => {
-    const w = world("2026-12-10T12:00:00.000Z", null); await w.seed();
-    const ada = await w.signIn("ada");
-    w.meter.spent = 399;
-    await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toEqual([]);
-    w.meter.spent = 400;
-    await w.call(ada, "GET", "/org/spend");
-    expect(await w.alerts()).toEqual([`level=80 month=2026-12 spent=${String(400 * MICROS)} limit=${String(500 * MICROS)}`]);
+    const ada = await w.signIn("ada"), cal = await w.signIn("cal");
+    for (const spent of [80, 100, 150]) {
+      w.meter.spent = spent;
+      await w.call(ada, "GET", "/org/spend");
+      await w.call(cal, "GET", "/org/budget-status");
+    }
+    expect((await w.audit.read(A, { max: 100 })).rows.filter((row) => row.action.includes("alert"))).toEqual([]);
   });
 });
 
@@ -139,7 +94,7 @@ describe("the company's default task limit", () => {
     const oz = await w.signIn("oz"), ada = await w.signIn("ada"), cal = await w.signIn("cal");
     expect((await w.call(cal, "GET", "/org/task-limit")).status).toBe(403);
     const first = await w.call(ada, "GET", "/org/task-limit");
-    expect(first.body).toMatchObject({ canChange: false, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, ownerUpToUsd: 20, hardStopUsd: null, hardStopHoldsRaises: true, version: 1 });
+    expect(first.body).toMatchObject({ canChange: false, defaultUsd: null, ceilingUsd: 10, bootstrapUsd: 10, keepGoingStepUsd: 5, ownerUpToUsd: 20, hardCapUsd: null, version: 1 });
     const saved = await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 30 });
     expect(saved).toMatchObject({ status: 200, body: { canChange: true, defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, ownerUpToUsd: 60, version: 2 } });
     expect((await w.audit.read(A, { max: 50 })).rows.filter((row) => row.action === "company.task_limit.changed").map((row) => [row.subject, row.detail, row.actor.developerId])).toEqual([["task_limit:company", "scope=company beforeUsd=null afterUsd=30", ID("oz")]]);
@@ -173,27 +128,36 @@ describe("the company's default task limit", () => {
   });
 });
 
-describe("the gateway's hard stop per task allows an approved raise", () => {
-  it("holds when there is no stop, or it is at least twice the limit a task starts with; a stop below that is what the page warns about", () => {
-    const stop = (taskUsdMicros: number | null, taskDefaultUsdMicros?: number | null) => taskStopHoldsRaises({ taskUsdMicros, ...(taskDefaultUsdMicros === undefined ? {} : { taskDefaultUsdMicros }) });
-    expect(stop(null)).toBe(true);
-    expect(stop(20 * MICROS)).toBe(true);
-    expect(stop(19.99 * MICROS)).toBe(false);
-    expect(stop(59 * MICROS, 30 * MICROS)).toBe(false);
-    expect(stop(60 * MICROS, 30 * MICROS)).toBe(true);
-  });
-
-  it("the default cannot be set so that the stop would refuse what its owner may approve, and the stop cannot be lowered below it", async () => {
+describe("the company's hard cap per task", () => {
+  it("is read with the limit, and a default is never above it: the cap is the most any raise reaches, so a default over it is refused", async () => {
     const w = world(); await w.seed({ taskUsdMicros: 25 * MICROS });
     const oz = await w.signIn("oz"), ada = await w.signIn("ada");
-    expect((await w.call(ada, "GET", "/org/task-limit")).body).toMatchObject({ hardStopUsd: 25, hardStopHoldsRaises: true });
-    // $13 would let an owner raise a task to $26, past the $25 stop: refused, so the raise would never be stopped at the gateway.
-    const refused = await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 13 });
-    expect(refused).toMatchObject({ status: 409, body: { error: { code: "CONFLICT" } } });
-    expect((await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 12.5 })).status).toBe(200);
+    expect((await w.call(ada, "GET", "/org/task-limit")).body).toMatchObject({ hardCapUsd: 25 });
+    const refused = await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 25.01 });
+    expect(refused).toMatchObject({ status: 409, body: { error: { code: "CONFLICT", message: "The default task limit can't be above the company's hard cap per task. Choose a lower default, or raise the hard cap first." } } });
+    // A default equal to the cap is allowed, and so is one well under it: a raise is not refused at the cap, it is offered only the room left.
+    expect((await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 1, defaultUsd: 25 })).status).toBe(200);
+    expect((await w.call(oz, "PUT", "/org/task-limit", { expectedVersion: 2, defaultUsd: 12.5 })).status).toBe(200);
+  });
+
+  it("cannot be lowered below the default a company saved, and a default is no cap itself (no hard cap at all is fine)", async () => {
+    const w = world(); await w.seed({ taskDefaultUsdMicros: 30 * MICROS });
+    const ada = await w.signIn("ada");
     const settings = (await w.call(ada, "GET", "/org/settings")).body as { version: number; settings: { budgets: Record<string, unknown> } };
-    const lowered = await w.call(ada, "PUT", "/org/settings", { expectedVersion: settings.version, settings: { ...settings.settings, budgets: { ...settings.settings.budgets, taskUsdMicros: 24 * MICROS } } });
-    expect(lowered).toMatchObject({ status: 409, body: { error: { code: "CONFLICT" } } });
-    expect((await w.call(ada, "GET", "/org/task-limit")).body).toMatchObject({ hardStopUsd: 25, hardStopHoldsRaises: true });
+    const lowered = await w.call(ada, "PUT", "/org/settings", { expectedVersion: settings.version, settings: { ...settings.settings, budgets: { ...settings.settings.budgets, taskUsdMicros: 29 * MICROS } } });
+    expect(lowered.status).toBe(400);
+    expect((await w.call(ada, "GET", "/org/task-limit")).body).toMatchObject({ defaultUsd: 30, hardCapUsd: null });
+    const check = validateCompanySettings({ ...defaultCompanySettings(), budgets: { ...settings.settings.budgets, taskUsdMicros: 30 * MICROS } });
+    expect(check.ok).toBe(true);
+  });
+
+  it("a change of the default alone is not a loosening (a company owner decides it and the change is audited), whichever way it goes", () => {
+    const base = defaultCompanySettings();
+    const withDefault = (taskDefaultUsdMicros: number | null) => ({ ...base, budgets: { ...base.budgets, taskDefaultUsdMicros } });
+    expect(loosens(withDefault(10 * MICROS), withDefault(30 * MICROS))).toBe(false);
+    expect(loosens(withDefault(5 * MICROS), withDefault(null))).toBe(false);
+    // The caps beside it still loosen as before.
+    expect(loosens(base, { ...base, budgets: { ...base.budgets, taskUsdMicros: 5 * MICROS } })).toBe(false);
+    expect(loosens({ ...base, budgets: { ...base.budgets, taskUsdMicros: 5 * MICROS } }, base)).toBe(true);
   });
 });

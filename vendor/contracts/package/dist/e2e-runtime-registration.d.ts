@@ -113,8 +113,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -167,8 +167,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -222,8 +222,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -282,8 +282,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -342,8 +342,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -403,8 +403,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";
@@ -464,8 +464,8 @@ export declare const E2ERegisteredRuntimeSchema: z.ZodObject<{
         supportedAssertions: z.ZodArray<z.ZodEnum<{
             file: "file";
             text: "text";
-            state: "state";
             json: "json";
+            state: "state";
             visible: "visible";
             csv: "csv";
             "http-status": "http-status";

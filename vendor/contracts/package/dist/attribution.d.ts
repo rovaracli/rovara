@@ -44,6 +44,13 @@ export declare function attributionBodyLines(attribution: ActingAttribution | un
  * commit message, where a forged trailer could sit beside Rovara's own.
  */
 export declare function commitSubject(title: string, max?: number): string;
+/** The prefix of every commit and pull request title Rovara writes. */
+export declare const ROVARA_TITLE_PREFIX = "Rovara: ";
+/**
+ * The title with Rovara's prefix once: a title that already starts with it (a pull request title is the task's title behind the prefix, and the commit takes that title) keeps it and gets no second one. Idempotent. The text is made
+ * one line first (`commitSubject`), and the whole subject stays within `max` characters.
+ */
+export declare function withRovaraTitlePrefix(title: string, max?: number): string;
 /**
  * A change request's description with the lines that name a person rewritten to "a former member": the line for `role` is replaced whatever name it holds, because the
  * erasure that calls this knows from its link row which task the person was requester or approver of, and a description names nobody else on those lines. Idempotent.

@@ -63,13 +63,13 @@ export function sessionTaskStatus(summary) {
 export const statusNeedsSomeone = (status) => status.state === "needs_you" || status.state === "paused_budget" || status.state === "ready_to_merge" || status.state === "failed";
 /** Who may raise the limit a budget pause reached, by the pause's scope kind: said to the person whose work waits (MoneyBanners, Home, notifications). Fixed words. */
 const BUDGET_RAISERS = {
-    task: "a project maintainer or an org admin", max_per_run: "a project maintainer or an org admin", planning: "a project maintainer or an org admin", test: "a project maintainer or an org admin",
+    task: "a project maintainer or an org admin", max_per_run: "a project maintainer or an org admin", planning: "a project maintainer or an org admin", keep_going: "the task's owner, or an org admin for a larger amount", test: "a project maintainer or an org admin",
     project: "a project maintainer or an org admin", agent: "the agent's owner or an org admin", chain: "the chain's owner or an org admin", org: "an org admin", member: "an org admin", testing: "an org admin",
 };
 export const budgetRaisers = (scopeKind) => (scopeKind === undefined ? undefined : BUDGET_RAISERS[scopeKind]) ?? "an org admin";
 /** What a budget pause's limit is called, by its scope kind (never the raw kind). */
 const BUDGET_SCOPE_NAMES = {
-    task: "this task's run limit", max_per_run: "the per-run limit", planning: "the planning limit", test: "the test run's cap", project: "the project's budget", agent: "the agent's budget",
+    task: "this task's run limit", max_per_run: "the per-run limit", planning: "the planning limit", keep_going: "this task's limit", test: "the test run's cap", project: "the project's budget", agent: "the agent's budget",
     chain: "the chain's budget", org: "the organization's monthly budget", member: "your monthly limit", testing: "your testing budget",
 };
 export const budgetScopeName = (scopeKind) => (scopeKind === undefined ? undefined : BUDGET_SCOPE_NAMES[scopeKind]) ?? "a spending limit";

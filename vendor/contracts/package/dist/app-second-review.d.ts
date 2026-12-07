@@ -592,8 +592,8 @@ export type SecondReviewBody = z.infer<typeof SecondReviewBodySchema>;
 /** 200 `applied` / `cancelled`, or 202 `needs_approval` (a lowering waits for a different admin). Fields the server adds are kept. */
 export declare const SecondReviewAnswerSchema: z.ZodObject<{
     status: z.ZodEnum<{
-        cancelled: "cancelled";
         applied: "applied";
+        cancelled: "cancelled";
         needs_approval: "needs_approval";
     }>;
     changeId: z.ZodOptional<z.ZodString>;
@@ -604,13 +604,13 @@ export declare const SecondReviewAnswerSchema: z.ZodObject<{
     }>>;
 }, z.core.$strict>;
 export declare const SecondReviewAnswerReaderSchema: z.ZodType<{
-    status: "unknown" | "cancelled" | "applied" | "needs_approval";
+    status: "unknown" | "applied" | "cancelled" | "needs_approval";
     changeId?: string | undefined;
     mode?: "unknown" | "off" | "on" | "shadow" | undefined;
 } & {
     [other: string]: unknown;
 }, unknown, z.core.$ZodTypeInternals<{
-    status: "unknown" | "cancelled" | "applied" | "needs_approval";
+    status: "unknown" | "applied" | "cancelled" | "needs_approval";
     changeId?: string | undefined;
     mode?: "unknown" | "off" | "on" | "shadow" | undefined;
 } & {

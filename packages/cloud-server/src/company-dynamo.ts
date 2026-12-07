@@ -16,7 +16,6 @@
 //   HOOKINSTALL#<sha256 hex>    INSTALL                     a Code install the policy hook answers, by a hash of its issuer
 //   COMPANY#<org_…>             KEYTEST#<project>#<provider> the last key test of a provider on a project: `at` (ms) and `result` (accepted or refused); shown on the AI for this app page
 //   COMPANY#<org_…>             TRIAL                       the company's unlocked trial and the GitHub account that unlocked it (written once, never overwritten)
-//   COMPANY#<org_…>             MONTHLY_ALERT#<org_…>#<YYYY-MM>#<80|100> the one alert of a level for a month (owner decision 2026-12-06): written once, with a condition that it is absent; TTL 120 days
 //   GITHUBTRIAL#<GitHub user id> TRIAL                      the company holding that GitHub account's one trial (first writer wins, never overwritten)
 //                                                           (these two are written together, in one transaction, or not at all: L2-8)
 //
@@ -25,10 +24,9 @@ import { createHash } from "node:crypto";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
-  ALERT_MONTH, COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, KEY_TEST_PROJECT, KEY_TEST_PROVIDERS, validKeyTest, type KeyTest, type KeyTestProvider, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
-  monthlyAlertKey, validAlertLevel, type AgentAiChoice, type AgentAiSource, type CompanyProfile, type CompanyStore, type HookInstall, type InviteRecord, type InviteState, type PendingSettingsChange, type SpendLimit, type SpendLimitBasis, type SpendLimitKind, type SpendLimitList, type StoredSettings,
+  COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, KEY_TEST_PROJECT, KEY_TEST_PROVIDERS, validKeyTest, type KeyTest, type KeyTestProvider, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
+  type AgentAiChoice, type AgentAiSource, type CompanyProfile, type CompanyStore, type HookInstall, type InviteRecord, type InviteState, type PendingSettingsChange, type SpendLimit, type SpendLimitBasis, type SpendLimitKind, type SpendLimitList, type StoredSettings,
 } from "./company-store.js";
-import { MONTHLY_ALERT_LEVELS, type MonthlyAlertLevel } from "@agentx/contracts";
 import type { CompanySettings } from "./company-settings.js";
 
 /** The table's shape, which infra/lib (the table) and the tests create from. */
@@ -38,8 +36,6 @@ const PENDING_TTL_GRACE_S = 24 * 60 * 60;
 /** How long an invite stays readable after it closed (accepted, withdrawn) or lapsed, before TTL removes it. */
 export const CLOSED_INVITE_DAYS = 90;
 const CLOSED_INVITE_S = CLOSED_INVITE_DAYS * 24 * 60 * 60;
-/** An alert's row is kept this long (a month and its next, then TTL removes it). */
-const MONTHLY_ALERT_TTL_DAYS = 120;
 /**
  * Every invite row is removed in the end, so a company's list stays short: 90 days after it was accepted or withdrawn, else 90 days after it
  * lapses (an open, unconfirmed or stuck invite past its expiry is already never sent to Code or accepted). Its request and token rows go with it.
@@ -185,34 +181,6 @@ export class DynamoCompanyStore implements CompanyStore {
   async putKeyTest(companyId: string, project: string, provider: KeyTestProvider, test: KeyTest): Promise<void> {
     if (!COMPANY_ID.test(companyId) || !KEY_TEST_PROJECT.test(project) || !(KEY_TEST_PROVIDERS as readonly string[]).includes(provider) || !validKeyTest(test)) throw new Error("invalid key test");
     await this.db.send(new PutCommand({ TableName: this.table, Item: { pk: company(companyId), sk: `KEYTEST#${project}#${provider}`, companyId, project, provider, at: test.at, result: test.result } }));
-  }
-
-  async sentMonthlyAlerts(companyId: string, month: string): Promise<MonthlyAlertLevel[]> {
-    if (!COMPANY_ID.test(companyId) || !ALERT_MONTH.test(month)) throw new Error("invalid monthly alert");
-    const sent: MonthlyAlertLevel[] = [];
-    for (const { level } of MONTHLY_ALERT_LEVELS) {
-      const key = monthlyAlertKey(companyId, month, level);
-      const item = await this.get(company(companyId), key);
-      if (item === undefined) continue;
-      // A row that is not this company's alert is an outage (never "not sent", which would alert again).
-      if (item.companyId !== companyId || item.month !== month || item.level !== level) throw new Error("monthly alert unreadable");
-      sent.push(level);
-    }
-    return sent;
-  }
-
-  async claimMonthlyAlert(companyId: string, month: string, level: MonthlyAlertLevel, at: string): Promise<boolean> {
-    if (!COMPANY_ID.test(companyId) || !ALERT_MONTH.test(month) || !validAlertLevel(level)) throw new Error("invalid monthly alert");
-    try {
-      await this.db.send(new PutCommand({
-        TableName: this.table, ConditionExpression: "attribute_not_exists(pk)",
-        Item: { pk: company(companyId), sk: monthlyAlertKey(companyId, month, level), companyId, month, level, at, expiresAt: seconds(Date.parse(at) + MONTHLY_ALERT_TTL_DAYS * 24 * 60 * 60_000) },
-      }));
-      return true;
-    } catch (error) {
-      if (conflicted(error)) return false;
-      throw error;
-    }
   }
 
   async agentAi(companyId: string): Promise<AgentAiChoice | undefined> {

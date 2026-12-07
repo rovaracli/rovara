@@ -66,14 +66,14 @@ export declare const DESIGN_META_SOURCE_KINDS: readonly ["repo_file", "meta_repo
 declare const DesignMetaSchema: z.ZodObject<{
     touches: z.ZodArray<z.ZodEnum<{
         auth: "auth";
+        money: "money";
+        infrastructure: "infrastructure";
         new_api: "new_api";
         api_change: "api_change";
         data_model: "data_model";
         cross_repo_or_service: "cross_repo_or_service";
         new_dependency: "new_dependency";
-        money: "money";
         pii: "pii";
-        infrastructure: "infrastructure";
         small_change: "small_change";
         bug_fix: "bug_fix";
     }>>;

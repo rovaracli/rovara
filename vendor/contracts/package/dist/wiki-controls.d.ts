@@ -87,9 +87,9 @@ export declare const WIKI_BUILD_ROUTES: {
 export declare const WikiControlsViewSchema: z.ZodIntersection<z.ZodObject<{
     status: z.ZodEnum<{
         none: "none";
-        running: "running";
-        built: "built";
         stopped: "stopped";
+        built: "built";
+        running: "running";
     }>;
     limits: z.ZodObject<{
         pages: z.ZodNumber;
@@ -155,9 +155,9 @@ export declare const WikiDeleteAnswerSchema: z.ZodObject<{
     view: z.ZodIntersection<z.ZodObject<{
         status: z.ZodEnum<{
             none: "none";
-            running: "running";
-            built: "built";
             stopped: "stopped";
+            built: "built";
+            running: "running";
         }>;
         limits: z.ZodObject<{
             pages: z.ZodNumber;

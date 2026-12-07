@@ -24,9 +24,9 @@ export declare const OrgServiceStatusSchema: z.ZodObject<{
         reason: z.ZodEnum<{
             expired: "expired";
             unavailable: "unavailable";
-            not_configured: "not_configured";
             not_ready: "not_ready";
             invalid_evidence: "invalid_evidence";
+            not_configured: "not_configured";
             qualified: "qualified";
             expiring: "expiring";
             not_observed: "not_observed";
@@ -89,9 +89,9 @@ export declare const OrgServiceStatusReaderSchema: z.ZodObject<{
         reason: z.ZodEnum<{
             expired: "expired";
             unavailable: "unavailable";
-            not_configured: "not_configured";
             not_ready: "not_ready";
             invalid_evidence: "invalid_evidence";
+            not_configured: "not_configured";
             qualified: "qualified";
             expiring: "expiring";
             not_observed: "not_observed";

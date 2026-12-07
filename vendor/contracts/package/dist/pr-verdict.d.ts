@@ -9,6 +9,8 @@ export interface VerdictCheckRow {
     passedTests?: number | undefined;
     /** A Rovara-made mock answered this check: it is never counted as a plain pass. */
     madeByRovara?: true | undefined;
+    /** Why a check could not run, in Rovara's own plain words; shown as "couldn't run: <detail>". */
+    detail?: string | undefined;
 }
 export type VerdictRequirementResult = "proven" | "passed" | "failed" | "partly_tested" | "not_tested";
 export interface VerdictRequirement {
@@ -17,6 +19,10 @@ export interface VerdictRequirement {
     text: string;
     result: VerdictRequirementResult;
     notProvenReason?: "made_by_rovara" | "agent_replies_unconfirmed" | "agent_replies_disagreed" | undefined;
+    /** `not_tested` only: every check that names it could not run, so it reads "Not proven (its check couldn't run)", never "not tested". */
+    checkCouldNotRun?: true | undefined;
+    /** `not_tested` only: every check that names it was already failing before this change, so it gives no verdict on the change: "Not proven (already failing before this change)", never failed and never "not tested". */
+    checkAlreadyFailing?: true | undefined;
 }
 export interface VerdictSecondReviewFinding {
     text: string;
@@ -81,6 +87,12 @@ export interface PrVerdictInput {
     rerun?: string | undefined;
     /** Absent: the task has no approved plan with requirements. */
     requirements?: readonly VerdictRequirement[] | undefined;
+    /** The plan's "Not changing" items, counted beside the requirements (the plan card lists them too): how many a passing check covers, and how many a failing check covers. Said on the Proven line only when a check covers at least one. */
+    notChanging?: {
+        total: number;
+        checked: number;
+        failed: number;
+    } | undefined;
     /** The task has an approved plan, but its requirements are not linked to checks (no requirement table): the Proven line then says that, never "no requirements". */
     planRecorded?: true | undefined;
     /** The requirement table could not be rebuilt in time for this code: its results are not known yet (never read as "no requirements"). */
@@ -121,6 +133,11 @@ export interface PrVerdictInput {
         accepted: readonly VerdictAcceptedFinding[];
         partialDiff: boolean;
         sameModel: boolean;
+        /** No silent weak gate: the reviews whose model is not rated "full" for its job, each with its plain sentence (already inert). Their findings were notes and nothing blocked; absent when every review's model may block. */
+        notesOnly?: readonly {
+            role: "code" | "security";
+            line: string;
+        }[] | undefined;
     };
     secondReview?: VerdictSecondReview | undefined;
     evalCheck?: VerdictEval | undefined;
@@ -140,7 +157,7 @@ export interface PrVerdictInput {
         wikiPages: number;
     } | undefined;
 }
-export declare const PR_EXCEPTION_KINDS: readonly ["review_only", "check_failed", "check_blocked", "check_not_run", "check_already_failing", "check_made_by_rovara", "testing_reason", "requirements_pending", "other_not_tested", "requirement_failed", "requirement_partly_tested", "requirement_not_tested", "requirement_not_proven", "code_without_tests", "service_not_available", "service_made_by_rovara", "service_hand_written", "service_made_up_answers", "service_fell_back", "service_emulated", "service_old_fake", "service_spec_check", "tests_weaker", "weakening_not_compared", "flagged_files", "finding_accepted", "second_review_blocking", "second_review_not_run", "reviews_partial", "review_same_model", "flaky_rerun", "browser_problem", "eval_worse", "eval_prompt_without_run", "eval_no_run", "files_incomplete", "files_not_read", "merge_order"];
+export declare const PR_EXCEPTION_KINDS: readonly ["review_only", "check_failed", "check_blocked", "check_not_run", "check_already_failing", "check_made_by_rovara", "testing_reason", "requirements_pending", "other_not_tested", "requirement_failed", "requirement_partly_tested", "requirement_not_tested", "requirement_not_proven", "code_without_tests", "service_not_available", "service_made_by_rovara", "service_hand_written", "service_made_up_answers", "service_fell_back", "service_emulated", "service_old_fake", "service_spec_check", "tests_weaker", "weakening_not_compared", "flagged_files", "finding_accepted", "second_review_blocking", "second_review_not_run", "reviews_partial", "review_same_model", "review_notes_only", "flaky_rerun", "browser_problem", "eval_worse", "eval_prompt_without_run", "eval_no_run", "files_incomplete", "files_not_read", "merge_order"];
 export type PrExceptionKind = (typeof PR_EXCEPTION_KINDS)[number];
 export interface PrVerdictItem {
     kind: PrExceptionKind;
@@ -152,10 +169,10 @@ export interface PrVerdictItem {
     lines: string[];
 }
 export declare const VERDICT_RESULT_WORDS: {
-    readonly checks_passed: "Checks passed";
+    readonly checks_passed: "Rovara's checks passed";
     readonly checks_not_tested: "Not tested: every test was skipped";
     readonly checks_failed: "Checks failed";
-    readonly checks_could_not_run: "Checks could not run";
+    readonly checks_could_not_run: "Checks couldn't run";
     readonly checks_incomplete: "Some checks did not run";
     readonly no_checks: "No checks recorded";
     readonly review_only: "Not verified: no tests ran";
@@ -194,6 +211,35 @@ export interface PrVerdict {
 }
 /** The "Tested against" words for checks that used no outside service (a recorded empty list, or checks that all passed with nothing recorded): a clean run, not a missing record. */
 export declare const NO_SERVICES_WORDS = "No outside services needed.";
+/** The words that say why a check gave no verdict on the change because it failed the same way before it. */
+export declare const ALREADY_FAILING_WORDS = "already failing before this change";
+/**
+ * G1204-100: the one count of "requirements proven": the Proven line's number and the task page's "criteria proven" are both this (the evidence index sends it, so the page never counts again with a looser rule). A requirement is
+ * proven when its result says so and no Rovara-made mock or unconfirmed scripted reply stands behind it (rule V2).
+ */
+export declare function provenRequirementCount(requirements: readonly Pick<VerdictRequirement, "result" | "notProvenReason">[]): {
+    total: number;
+    proven: number;
+};
+/** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
+export declare const CHECKED_NOT_PROVEN_WORDS = "Checked, not proven";
+export declare const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
+export declare function checkedNotProvenRowWords(reason?: keyof typeof NOT_PROVEN_WORDS): string;
+/** The heading's words before G1204-173. No longer said; kept so the contract only grows (an older reader may still import it). */
+export declare const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not every requirement is proven";
+/**
+ * G1204-173: the heading's words when the checks passed but not every requirement is proven. The proof is in the headline, with the same count the "Proven" line gives (`provenRequirementCount`), so a reader never sees
+ * "checks passed" above "Proven 0 of 14" with nothing to tell the two apart: "Rovara's checks passed · 0 of 2 requirements proven".
+ */
+export declare function checksPassedProofWords(counts: {
+    proven: number;
+    total: number;
+}): string;
+declare const NOT_PROVEN_WORDS: {
+    readonly made_by_rovara: "it was tested only against a Rovara-made mock";
+    readonly agent_replies_unconfirmed: "it was tested only with scripted AI replies the real model did not confirm";
+    readonly agent_replies_disagreed: "the real model did not agree with the scripted AI replies it was tested with";
+};
 export declare function prVerdictOf(rawInput: PrVerdictInput): PrVerdict;
 /** At most this many things to check are listed; the rest are counted in a last line. */
 export declare const VERDICT_ITEMS_LISTED = 10;
@@ -211,3 +257,4 @@ export declare function prVerdictForCheck(verdict: PrVerdict): {
     heading: string;
     body: string[];
 };
+export {};

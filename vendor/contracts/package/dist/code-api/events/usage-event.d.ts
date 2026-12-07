@@ -30,8 +30,8 @@ export declare const UsageEventV1Schema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     time: z.ZodString;
     purpose: z.ZodEnum<{
         review: "review";
-        answer: "answer";
         eval: "eval";
+        answer: "answer";
         task: "task";
         getting_ready: "getting_ready";
         learning: "learning";
@@ -60,8 +60,8 @@ export declare const UsageEventV1Schema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     time: z.ZodString;
     purpose: z.ZodEnum<{
         review: "review";
-        answer: "answer";
         eval: "eval";
+        answer: "answer";
         task: "task";
         getting_ready: "getting_ready";
         learning: "learning";

@@ -18,14 +18,14 @@ export type TestProofVerdict = z.infer<typeof TestProofVerdictSchema>;
 /** Fixed codes only: no command output or error text is ever stored here. */
 export declare const TestProofReasonSchema: z.ZodEnum<{
     budget: "budget";
-    infrastructure: "infrastructure";
+    timed_out: "timed_out";
     stopped: "stopped";
     assertion_failed_on_old: "assertion_failed_on_old";
     load_failure_on_old: "load_failure_on_old";
     unrecognized_failure_on_old: "unrecognized_failure_on_old";
     passed_on_old: "passed_on_old";
     test_missing_on_old: "test_missing_on_old";
-    timed_out: "timed_out";
+    infrastructure: "infrastructure";
     not_passed_on_new: "not_passed_on_new";
     not_a_test_check: "not_a_test_check";
 }>;
@@ -47,14 +47,14 @@ export declare const TestProofItemSchema: z.ZodObject<{
     }>;
     reason: z.ZodEnum<{
         budget: "budget";
-        infrastructure: "infrastructure";
+        timed_out: "timed_out";
         stopped: "stopped";
         assertion_failed_on_old: "assertion_failed_on_old";
         load_failure_on_old: "load_failure_on_old";
         unrecognized_failure_on_old: "unrecognized_failure_on_old";
         passed_on_old: "passed_on_old";
         test_missing_on_old: "test_missing_on_old";
-        timed_out: "timed_out";
+        infrastructure: "infrastructure";
         not_passed_on_new: "not_passed_on_new";
         not_a_test_check: "not_a_test_check";
     }>;
@@ -113,8 +113,8 @@ export declare const TestProofWriteSchema: z.ZodObject<{
     }>;
     note: z.ZodEnum<{
         budget: "budget";
-        stopped: "stopped";
         timed_out: "timed_out";
+        stopped: "stopped";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
@@ -144,14 +144,14 @@ export declare const TestProofWriteSchema: z.ZodObject<{
         }>;
         reason: z.ZodEnum<{
             budget: "budget";
-            infrastructure: "infrastructure";
+            timed_out: "timed_out";
             stopped: "stopped";
             assertion_failed_on_old: "assertion_failed_on_old";
             load_failure_on_old: "load_failure_on_old";
             unrecognized_failure_on_old: "unrecognized_failure_on_old";
             passed_on_old: "passed_on_old";
             test_missing_on_old: "test_missing_on_old";
-            timed_out: "timed_out";
+            infrastructure: "infrastructure";
             not_passed_on_new: "not_passed_on_new";
             not_a_test_check: "not_a_test_check";
         }>;
@@ -194,8 +194,8 @@ export declare const TestProofSchema: z.ZodObject<{
     }>;
     note: z.ZodEnum<{
         budget: "budget";
-        stopped: "stopped";
         timed_out: "timed_out";
+        stopped: "stopped";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
@@ -225,14 +225,14 @@ export declare const TestProofSchema: z.ZodObject<{
         }>;
         reason: z.ZodEnum<{
             budget: "budget";
-            infrastructure: "infrastructure";
+            timed_out: "timed_out";
             stopped: "stopped";
             assertion_failed_on_old: "assertion_failed_on_old";
             load_failure_on_old: "load_failure_on_old";
             unrecognized_failure_on_old: "unrecognized_failure_on_old";
             passed_on_old: "passed_on_old";
             test_missing_on_old: "test_missing_on_old";
-            timed_out: "timed_out";
+            infrastructure: "infrastructure";
             not_passed_on_new: "not_passed_on_new";
             not_a_test_check: "not_a_test_check";
         }>;

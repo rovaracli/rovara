@@ -86,8 +86,8 @@ export declare const TestingRowSchema: z.ZodObject<{
         failed: "failed";
         passed: "passed";
         not_run: "not_run";
-        pending: "pending";
         blocked: "blocked";
+        pending: "pending";
         known_failing: "known_failing";
     }>;
     reason: z.ZodOptional<z.ZodEnum<{
@@ -130,6 +130,7 @@ export declare const TestingRowSchema: z.ZodObject<{
     }>>;
     passedTests: z.ZodOptional<z.ZodNumber>;
     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+    detail: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type TestingRow = z.infer<typeof TestingRowSchema>;
 /**
@@ -190,8 +191,8 @@ export declare const TestingViewSchema: z.ZodObject<{
             failed: "failed";
             passed: "passed";
             not_run: "not_run";
-            pending: "pending";
             blocked: "blocked";
+            pending: "pending";
             known_failing: "known_failing";
         }>;
         reason: z.ZodOptional<z.ZodEnum<{
@@ -234,6 +235,7 @@ export declare const TestingViewSchema: z.ZodObject<{
         }>>;
         passedTests: z.ZodOptional<z.ZodNumber>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+        detail: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type TestingView = z.infer<typeof TestingViewSchema>;

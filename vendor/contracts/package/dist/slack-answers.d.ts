@@ -26,8 +26,8 @@ export declare const SlackAnswerResultSchema: z.ZodDiscriminatedUnion<[z.ZodObje
         answerId: z.ZodOptional<z.ZodString>;
         threadId: z.ZodString;
         outcome: z.ZodEnum<{
-            not_found: "not_found";
             answered: "answered";
+            not_found: "not_found";
             partly: "partly";
             not_set_up: "not_set_up";
         }>;

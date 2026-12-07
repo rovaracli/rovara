@@ -7,6 +7,7 @@
 // says what Cloud's side must answer).
 import { z } from "zod";
 import { GatewayModelIdentitySchema } from "./gateway-model-identity.js";
+import { ModelDisplayNameSchema } from "./model-display-name.js";
 import { ModelSelectionStateSchema } from "./app-model-selection.js";
 import { OrgIdSchema } from "./company-scope.js";
 /** A gateway model name: legacy Claude/Bedrock names or an exact OpenRouter vendor/model ID. No URL, spaces or separators. */
@@ -32,12 +33,23 @@ export const OfferedModelPriceSchema = z.object({ inputUsdPerMillion: UsdPerMill
 /** The model's own limits, from the live OpenRouter list: its context window and its longest answer, in tokens. Code prefers them to its built-in guesses for a model it does not know. */
 export const OfferedModelLimitsSchema = z.object({ contextWindow: z.number().int().min(1).max(10_000_000), maxOutputTokens: z.number().int().min(1).max(10_000_000) }).strict();
 /**
+ * A model's retirement, as data from its provider (a list's lifecycle dates, or one dated entry an operator made from the vendor's own page): the first day the provider no longer serves it (`YYYY-MM-DD`, UTC)
+ * and the replacement the provider named, a model name. On an offered model it is a warning (the model still works until the day); in `retired` it is a model already shut down.
+ */
+export const ModelRetirementDaySchema = z.string().regex(/^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u);
+export const OfferedModelRetirementSchema = z.object({ on: ModelRetirementDaySchema, replacement: z.string().regex(AGENT_MODEL_NAME).optional() }).strict();
+export const RetiredAgentModelSchema = z.object({ model: z.string().regex(AGENT_MODEL_NAME), on: ModelRetirementDaySchema, replacement: z.string().regex(AGENT_MODEL_NAME).optional() }).strict();
+/**
  * Optional facts about a live OpenRouter model (all additive; a gateway that sends none answers exactly as before): `priceKnown: false` in place of `price` (OpenRouter lists no price, as for a router),
  * `free` (a `:free` model: rate-limited, and the provider may keep prompts), `tested` (one of the models Rovara proved by hand), `limits`.
  */
 export const OfferedAgentModelSchema = z.object({
+    /** Code API 1.31: the name people read (the provider's own, else a prettified id), beside the id. Display only; `model` stays the key. Absent from a gateway older than 1.31: Code names the model itself (`modelDisplayName`). */
+    displayName: ModelDisplayNameSchema.optional(),
     model: z.string().regex(AGENT_MODEL_NAME), price: OfferedModelPriceSchema.optional(), identity: GatewayModelIdentitySchema.optional(),
     priceKnown: z.literal(false).optional(), free: z.literal(true).optional(), tested: z.literal(true).optional(), limits: OfferedModelLimitsSchema.optional(),
+    /** The provider will stop serving this model on this day (it is offered until then, never as a default). Absent: no date is known. */
+    retiring: OfferedModelRetirementSchema.optional(),
 }).strict().superRefine((entry, context) => {
     if (entry.model.includes("/") ? entry.identity === undefined || entry.identity.modelId !== entry.model : entry.identity !== undefined)
         context.addIssue({ code: "custom", path: ["identity"], message: "a routed model requires its exact connected identity" });
@@ -48,6 +60,8 @@ export const OfferedAgentModelSchema = z.object({
 export const OfferedAgentModelsSchema = z.object({
     version: z.literal(1),
     models: z.array(OfferedAgentModelSchema).min(1).max(OFFERED_AGENT_MODELS_MAX),
+    /** Models of the sources this company can use that their provider shut down lately, newest first, so a company still set to one is told what happened and what to switch to. Absent: none. */
+    retired: z.array(RetiredAgentModelSchema).max(32).optional(),
     /** Gateway attestation from this company's connected providers and existing company budget. Absent: no hosted reviewer authority. */
     reviewerAccess: z.object({
         companyId: OrgIdSchema,

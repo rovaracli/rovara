@@ -13,6 +13,11 @@ export declare const PlanCheckExtras: {
         fail: "fail";
     }>>;
 };
+/**
+ * What a planner is told about the number of checks, in every prompt that asks for checks (the plan quality list and the revision): the cap, and that one run of a test suite proves many claims.
+ * Pinned by a test so the number in the sentence is the real cap.
+ */
+export declare const PROPOSED_CHECKS_LIMIT_ADVICE: string;
 /** The 1-based position a `proves` entry `nc<N>` names in a plan's Not changing list; undefined for anything else. */
 export declare function notChangingReference(id: string): number | undefined;
 /** True when `id` names one of the first `count` Not changing entries (`nc1` ... `nc<count>`). */
@@ -26,6 +31,10 @@ export declare function proposedCheckTextIssues(rawChecks: unknown): string[];
 export declare function lastFencedBlock(text: string, infoString: string): string | null | undefined;
 /** The text with the content of its last fenced block whose info string is `infoString` replaced; unchanged when there is none or it is not closed. */
 export declare function replaceLastFencedBlock(text: string, infoString: string, content: string): string;
+/** `lastFencedBlock`, with the fallback of `chosenFence` when the answer has no block with that info string. */
+export declare function lastFencedBlockOrJson(text: string, infoString: string, accepts: (content: string) => boolean): string | null | undefined;
+/** `replaceLastFencedBlock` for the block `lastFencedBlockOrJson` reads; the fence keeps its own label. */
+export declare function replaceLastFencedBlockOrJson(text: string, infoString: string, accepts: (content: string) => boolean, content: string): string;
 /** What `extractProposedChecks` reads besides the checks: the registered repositories and the project's own checks. */
 export interface ProposedChecksInput {
     repositoryPaths: string[];
@@ -39,17 +48,10 @@ export interface ProposedChecksWithProvesInput extends ProposedChecksInput {
     /** How many Not changing entries the plan has: `proves` may also hold `nc1` ... `nc<notChangingCount>`. */
     notChangingCount?: number;
 }
-/**
- * The checks of an already-parsed `agentx-checks` JSON value (or a plan document's `checks` member), read all or nothing:
- * a malformed or over-limit value proposes nothing and carries a note. Each check must run in a registered repository
- * (or a folder inside one). Proposals identical to a required project check or to an earlier proposal are dropped; the
- * rest are `proposed-1`... At most 8, and no more than the 64 checks a task may run leave room for beside the project's
- * required and optional (`optionalCount`) checks. With `allowProves`, each check also names the claims it proves
- * (`proves`: claim IDs, or `nc<N>` for the N-th Not changing entry); the result then maps every proposed ID to those claim IDs, merged when a duplicate proposal was dropped.
- */
 export declare function extractProposedChecks(json: unknown, input: ProposedChecksWithProvesInput): WorkflowCheckProposal & {
     proves: Record<string, string[]>;
     expectOnBase?: Record<string, WorkflowCheckExpectOnBase>;
+    checksCutFrom?: number;
 };
 export declare function extractProposedChecks(json: unknown, input: ProposedChecksInput): WorkflowCheckProposal;
 /** The checks a coding plan proposes in its last `agentx-checks` block; no block proposes nothing, an unclosed or malformed one is unreadable. */

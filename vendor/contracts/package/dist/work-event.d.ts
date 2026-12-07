@@ -5,6 +5,7 @@ export declare const WORK_EVENT_VERSION = 1;
 export declare const WORK_EVENT_RETENTION_MONTHS = 13;
 export declare const WORK_EVENT_KINDS: readonly ["task_started", "plan_approved", "step_started", "step_ended", "decision_asked", "decision_answered", "pr_opened", "pr_merged", "pr_closed", "review_requested", "review_approved", "task_failed", "task_closed", "waiting_changed", "cost_settled"];
 export declare const WorkEventKindSchema: z.ZodEnum<{
+    pr_opened: "pr_opened";
     task_failed: "task_failed";
     step_started: "step_started";
     step_ended: "step_ended";
@@ -12,7 +13,6 @@ export declare const WorkEventKindSchema: z.ZodEnum<{
     plan_approved: "plan_approved";
     decision_asked: "decision_asked";
     decision_answered: "decision_answered";
-    pr_opened: "pr_opened";
     pr_merged: "pr_merged";
     pr_closed: "pr_closed";
     review_requested: "review_requested";
@@ -67,9 +67,9 @@ export declare const WorkEventFailureCauseSchema: z.ZodEnum<{
 }>;
 export declare const WorkEventBlockCauseSchema: z.ZodEnum<{
     other: "other";
-    cancelled: "cancelled";
-    checks_failed: "checks_failed";
     not_started: "not_started";
+    checks_failed: "checks_failed";
+    cancelled: "cancelled";
     budget_exhausted: "budget_exhausted";
     pr_closed: "pr_closed";
     run_failed: "run_failed";
@@ -152,14 +152,14 @@ export declare const WorkEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     step: z.ZodString;
     outcome: z.ZodEnum<{
         failed: "failed";
-        done: "done";
         stopped: "stopped";
+        done: "done";
     }>;
     cause: z.ZodOptional<z.ZodEnum<{
         other: "other";
-        cancelled: "cancelled";
-        checks_failed: "checks_failed";
         not_started: "not_started";
+        checks_failed: "checks_failed";
+        cancelled: "cancelled";
         budget_exhausted: "budget_exhausted";
         pr_closed: "pr_closed";
         run_failed: "run_failed";

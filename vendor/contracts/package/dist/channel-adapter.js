@@ -632,10 +632,15 @@ export function orgChannelLinkCodeKey(orgId, codeHash) {
         throw new Error("link code hash must be a sha256 hex digest");
     return { pk: orgScoped(orgId, `CHANNEL_LINK_CODE#${codeHash}`), sk: "META" };
 }
-/** FR-031: a channel user ID as the confirmation shows it, such as `+91 ••• 4821`. */
+/**
+ * FR-031: a channel user ID as the confirmation shows it, such as `+91 ••• 4821`. At least three characters are always hidden: an ID too short for the first three AND the last four to leave
+ * three hidden shows only its last four (a 7-character Slack ID was shown whole: `U01 ••• 2345`), and one of six or fewer shows nothing.
+ */
 export function maskChannelUserId(userId) {
     if (userId.length <= 6)
         return "•••";
+    if (userId.length < 10)
+        return `••• ${userId.slice(-4)}`;
     return `${userId.slice(0, 3)} ••• ${userId.slice(-4)}`;
 }
 // ---- Issue #437: a conversation's current state, for an adapter that drives conversations on its own ----

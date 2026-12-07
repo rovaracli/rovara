@@ -17,10 +17,10 @@ export type FeatureId = z.infer<typeof FeatureIdSchema>;
 /** How a task got its feature, highest rule first: a person moved it, chose it, or confirmed the tracker's suggestion at plan review, then the tracker parent, then inheritance. */
 export declare const FEATURE_SOURCES: readonly ["moved", "chosen", "confirmed_at_plan", "tracker", "inherited"];
 export declare const FeatureSourceSchema: z.ZodEnum<{
+    tracker: "tracker";
     moved: "moved";
     chosen: "chosen";
     confirmed_at_plan: "confirmed_at_plan";
-    tracker: "tracker";
     inherited: "inherited";
 }>;
 export type FeatureSource = z.infer<typeof FeatureSourceSchema>;
@@ -125,10 +125,10 @@ export declare const TaskFeatureResponseSchema: z.ZodObject<{
         feature: z.ZodNullable<z.ZodObject<{
             id: z.ZodString;
             source: z.ZodEnum<{
+                tracker: "tracker";
                 moved: "moved";
                 chosen: "chosen";
                 confirmed_at_plan: "confirmed_at_plan";
-                tracker: "tracker";
                 inherited: "inherited";
             }>;
         }, z.core.$strict>>;
@@ -204,10 +204,10 @@ export declare const ReportTaskRowSchema: z.ZodObject<{
     feature: z.ZodOptional<z.ZodObject<{
         id: z.ZodString;
         source: z.ZodEnum<{
+            tracker: "tracker";
             moved: "moved";
             chosen: "chosen";
             confirmed_at_plan: "confirmed_at_plan";
-            tracker: "tracker";
             inherited: "inherited";
         }>;
     }, z.core.$strict>>;
@@ -284,10 +284,10 @@ export declare const ReportTasksResponseSchema: z.ZodObject<{
         feature: z.ZodOptional<z.ZodObject<{
             id: z.ZodString;
             source: z.ZodEnum<{
+                tracker: "tracker";
                 moved: "moved";
                 chosen: "chosen";
                 confirmed_at_plan: "confirmed_at_plan";
-                tracker: "tracker";
                 inherited: "inherited";
             }>;
         }, z.core.$strict>>;

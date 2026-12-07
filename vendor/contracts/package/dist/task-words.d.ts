@@ -219,6 +219,11 @@ export declare const GROWTH_WORDS: {
     readonly noReviewer: (level: string) => string;
     /** The gateway cannot serve the checking model's reviews (its refusal is not the spending limit). */
     readonly unsupported: (level: string) => string;
+    /** The reviewer was asked as many times as it will be for this version (or for this task): a count, not a spending limit, so waiting or raising the limit does not help; a new version is reviewed again. */
+    readonly callLimit: (level: string) => string;
+    /** The whole task was put to the reviewer as many times as Rovara will by itself: a count, not a spending limit. A person decides: Retry lets it ask again (the count starts again once, audited). */
+    readonly taskCallLimit: (level: string) => string;
+    readonly nextTaskCallLimit: "Retry the reviews to let Rovara ask the reviewer again, send the change back to coding, or close the task.";
     readonly nextRunning: "Rovara tells you when the reviews are done.";
     /** Found problems, or could not run on this version: a new version gets new reviews. */
     readonly nextNeedsYou: "Send the change back to coding, or close the task.";

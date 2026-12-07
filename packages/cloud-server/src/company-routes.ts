@@ -19,7 +19,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { MAX_RUN_LIMIT_USD, TASK_CEILING_BOOTSTRAP_USD, ceilingChangeDetails, keepGoingMoreUsd } from "@agentx/contracts";
 import { CodeError } from "./code-client.js";
 import { COMPANY_NAME_FALLBACK, companyCaller, isCompanyAdmin, refused, type CompanyRole } from "./company-caller.js";
-import { type CompanySettings, canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, companyCeilingUsd, ownerRaiseMicros, taskDefaultMicrosOf, taskStopHoldsRaises, validateCompanySettings } from "./company-settings.js";
+import { type CompanySettings, canonical, COMPANY_SETTINGS_LIMITS, gateChange, loosens, plainObject, settingsDecision, companyCeilingUsd, ownerRaiseMicros, taskDefaultMicrosOf, validateCompanySettings } from "./company-settings.js";
 import {
   CompanyStoreConflict, INVITE_DAYS, OPEN_INVITES_MAX, PENDING_CHANGE_DAYS, companySettings,
   type CompanyStore, type InviteRecord, type PendingSettingsChange,
@@ -57,7 +57,7 @@ const WORDS = Object.freeze({
   unreadable: refusal(503, "RUNTIME_UNAVAILABLE", "The company settings couldn't be read. Ask an installation administrator to check them."),
   noChange: refusal(404, "NOT_FOUND", "That change isn't waiting any more."),
   defaultOwnerOnly: refusal(403, "FORBIDDEN", "Only a company owner can change the company's default task limit."),
-  stopBelowRaise: refusal(409, "CONFLICT", "The hard stop per task is below twice the default task limit, so a raise someone approves with Keep going would be refused. Raise or clear the hard stop first."),
+  defaultAboveCap: refusal(409, "CONFLICT", "The default task limit can't be above the company's hard cap per task. Choose a lower default, or raise the hard cap first."),
   noInvite: refusal(404, "NOT_FOUND", "That invite doesn't exist."),
   unusable: refusal(404, "NOT_FOUND", "This invite can't be used. Ask your company admin for a new one."),
   tooMany: refusal(409, "CONFLICT", "Your company has too many open invites. Withdraw some first."),
@@ -151,8 +151,6 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
   if (next.budgets.companyMonthlyUsdMicros === null && current.settings.budgets.companyMonthlyUsdMicros !== null) return LIMIT_REQUIRED;
   // The company's default task limit is a company owner's alone (Code's `company.task_limit_default`); an admin may change every other budget as before.
   if (taskDefaultMicrosOf(next.budgets) !== taskDefaultMicrosOf(current.settings.budgets) && who.companyRole !== "owner") return WORDS.defaultOwnerOnly;
-  // With a default saved, the gateway's hard stop must leave room for the raises that default allows (the stop is only ever the safety net).
-  if (next.budgets.taskDefaultUsdMicros != null && !taskStopHoldsRaises(next.budgets)) return WORDS.stopBelowRaise;
   const loosening = loosens(current.settings, next);
   // The company's current rules decide: a second admin approves (the proposer need not be a decider) or this admin decides now.
   const required = settingsDecision(current.settings, loosening, "requirement", who.developerId);
@@ -194,7 +192,7 @@ async function changeSettings(context: RouteContext): Promise<RouteAnswer> {
 
 // ---- The company's default task limit (owner decisions 2026-12-06, "task ceiling") ----
 //
-//   GET /org/task-limit                                 a company owner or admin reads it: the default, the limit a task starts with, what "Keep going" adds, and whether the gateway's hard stop leaves room for it
+//   GET /org/task-limit                                 a company owner or admin reads it: the default, the limit a task starts with, what "Keep going" adds, and the company's hard cap per task, which no raise passes
 //   PUT /org/task-limit {expectedVersion, defaultUsd}   a company owner alone (Code's `company.task_limit_default`); `defaultUsd` null removes it (Code's $10 bootstrap stands)
 // It is one field of the company's settings (`budgets.taskDefaultUsdMicros`), saved by the same decision as PUT /org/settings (the company's loosening rules, a second admin where they say so, the settings version), so there is one
 // way to change it. A saved change is audited as `company.task_limit.changed` with the figure before and after (Code's `ceilingChangeDetails`).
@@ -204,7 +202,7 @@ function taskLimitView(who: Caller, current: { version: number; settings: Compan
   return {
     companyId: who.companyId, version: current.version, canChange: who.companyRole === "owner", defaultUsd: defaultMicros === null ? null : defaultMicros / 1_000_000, ceilingUsd, bootstrapUsd: TASK_CEILING_BOOTSTRAP_USD,
     keepGoingStepUsd: keepGoingMoreUsd(ceilingUsd), ownerUpToUsd: ownerRaiseMicros(ceilingUsd) / 1_000_000,
-    hardStopUsd: budgets.taskUsdMicros === null ? null : budgets.taskUsdMicros / 1_000_000, hardStopHoldsRaises: taskStopHoldsRaises(budgets),
+    hardCapUsd: budgets.taskUsdMicros === null ? null : budgets.taskUsdMicros / 1_000_000,
   };
 }
 
@@ -234,6 +232,9 @@ async function changeTaskLimit(context: RouteContext): Promise<RouteAnswer> {
   const before = taskDefaultMicrosOf(current.settings.budgets);
   const afterMicros = cents === undefined ? null : cents * 10_000;
   if (before === afterMicros) return ok(taskLimitView(who, current));
+  // A default above the hard cap per task is refused in words that name the cap (the settings check refuses it too).
+  const hardCap = current.settings.budgets.taskUsdMicros;
+  if (afterMicros !== null && hardCap !== null && afterMicros > hardCap) return WORDS.defaultAboveCap;
   const rest: CompanySettings["budgets"] = { ...current.settings.budgets };
   delete rest.taskDefaultUsdMicros;
   const next = { ...current.settings, budgets: { ...rest, ...(afterMicros === null ? {} : { taskDefaultUsdMicros: afterMicros }) } };

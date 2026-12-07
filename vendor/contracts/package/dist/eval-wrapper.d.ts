@@ -77,8 +77,8 @@ export declare const EvalWrapperActionBodySchema: z.ZodObject<{
     action: z.ZodEnum<{
         check: "check";
         reopen: "reopen";
-        dismiss: "dismiss";
         open_pull_request: "open_pull_request";
+        dismiss: "dismiss";
     }>;
     selection: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
@@ -107,13 +107,13 @@ export declare const EvalWrapperCardSchema: z.ZodObject<{
     step: z.ZodEnum<{
         unreadable: "unreadable";
         not_offered: "not_offered";
-        dismissed: "dismissed";
         needs_file: "needs_file";
         pull_request_open: "pull_request_open";
         file_found: "file_found";
         file_outdated: "file_outdated";
         test_approved: "test_approved";
         readable: "readable";
+        dismissed: "dismissed";
     }>;
     line: z.ZodString;
     offered: z.ZodBoolean;
@@ -142,8 +142,8 @@ export declare const EvalWrapperCardSchema: z.ZodObject<{
     }, z.core.$strict>>;
     fileStatus: z.ZodOptional<z.ZodEnum<{
         outdated: "outdated";
-        edited: "edited";
         same: "same";
+        edited: "edited";
     }>>;
     dismissed: z.ZodBoolean;
     checkedAt: z.ZodOptional<z.ZodISODateTime>;

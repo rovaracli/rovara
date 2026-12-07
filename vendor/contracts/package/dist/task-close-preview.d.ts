@@ -117,8 +117,8 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
 }, z.core.$strict>, z.ZodObject<{
     preview: z.ZodNull;
     unavailable: z.ZodEnum<{
-        busy: "busy";
         unsupported: "unsupported";
+        busy: "busy";
         inspection_required: "inspection_required";
     }>;
 }, z.core.$strict>]>;

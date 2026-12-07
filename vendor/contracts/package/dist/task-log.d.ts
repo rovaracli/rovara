@@ -31,8 +31,8 @@ export declare const TaskLogEntryKeySchema: z.ZodString;
 export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"status">;
     moment: z.ZodEnum<{
-        started: "started";
         merged: "merged";
+        started: "started";
         closed: "closed";
         plan_ready: "plan_ready";
         pr_opened: "pr_opened";
@@ -129,8 +129,8 @@ export declare const TaskLogViewSchema: z.ZodObject<{
     entries: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"status">;
         moment: z.ZodEnum<{
-            started: "started";
             merged: "merged";
+            started: "started";
             closed: "closed";
             plan_ready: "plan_ready";
             pr_opened: "pr_opened";

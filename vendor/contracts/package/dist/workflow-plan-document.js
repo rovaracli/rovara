@@ -7,12 +7,14 @@ import { WorkflowCheckSchema, WORKFLOW_PROPOSED_CHECKS_MAX } from "./task-workfl
 import {} from "./task-workflow-node.js";
 import { builtinFileCheckOf } from "./workflow-check-input.js";
 import { readerChecksShapeIssues } from "./workflow-check-shape-issues.js";
-import { WorkflowCheckExpectOnBaseSchema, extractProposedChecks, hasControlCharacter, isNotChangingReference, lastFencedBlock, notChangingReference, proposedCheckProblem, proposedCheckTextIssues, replaceLastFencedBlock } from "./workflow-proposed-checks.js";
+import { WorkflowCheckExpectOnBaseSchema, extractProposedChecks, hasControlCharacter, isNotChangingReference, lastFencedBlockOrJson, notChangingReference, proposedCheckProblem, proposedCheckTextIssues, replaceLastFencedBlockOrJson } from "./workflow-proposed-checks.js";
 import { TaskGraphV1Schema, taskGraphOrder } from "./workflow-dependencies-node.js";
 import { E2EFeaturePlanIntentAnySchema } from "./e2e-application.js";
 import { NoChangeNeededSchema } from "./rovara-code.js";
 import { PlanSetupChangesSchema, SETUP_CHANGE_AGENT_WORDS, SETUP_CHANGE_CARD_WORDS, setupChangeLines } from "./plan-setup-changes.js";
 import { ExpectedTestChangeSchema, EXPECTED_TEST_CHANGES_MAX } from "./test-changes.js";
+import { parsePlanJson, tolerantPlanObject } from "./plan-tolerant-shape.js";
+import { PlanDesignSchema, designIssues, planDesignLines } from "./plan-design.js";
 /** The info string of the fenced block that holds a plan document. */
 export const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export const PLAN_CLAIMS_MAX = 50;
@@ -141,7 +143,8 @@ const DecisionSchema = z.object({
 }).strict();
 /** The most project checks a version 2 plan lists in its Checks section (a task runs at most 64 checks). */
 const PROJECT_CHECKS_LISTED_MAX = 64;
-const StoredChecksSchema = z.object({
+/** A coding plan's stored `checks` member; the broker also keeps the last readable one beside a revision (`PlanSelfCheckState.lastReadable`). */
+export const StoredChecksSchema = z.object({
     proposed: z.array(WorkflowCheckSchema).max(WORKFLOW_PROPOSED_CHECKS_MAX),
     noneReason: z.string().min(1).max(300).optional(),
     proposalNote: z.string().min(1).max(200).optional(),
@@ -171,6 +174,7 @@ const planBodyShape = {
     setupChanges: PlanSetupChangesSchema.optional(),
     notInPlan: z.array(text(200)).min(1).max(PLAN_NOT_IN_PLAN_MAX).optional(),
     expectedTestChanges: z.array(ExpectedTestChangeSchema).min(1).max(EXPECTED_TEST_CHANGES_MAX).optional(),
+    design: PlanDesignSchema.optional(),
 };
 /** The document as the planner writes it: everything but `checks`, which is read separately. */
 const PlanBodySchema = z.object(planBodyShape).strict();
@@ -293,10 +297,12 @@ function checksIssues(plan) {
         return [];
     const claimIds = new Set(planClaimIds(plan));
     const proposedIds = new Set(plan.checks.proposed.map((check) => check.id));
+    // A project check the plan names as proving a claim (the planner proposed it, and it already runs on every task) is credited under its own id.
+    const provingIds = new Set([...proposedIds, ...(plan.checks.alsoRun ?? []).map((check) => check.id)]);
     return [
         ...Object.keys(plan.checks.expectOnBase ?? {}).filter((checkId) => !proposedIds.has(checkId)).map((checkId) => `check ${shortLabel(checkId)}: it has an expected result on the unchanged code but is not one of the proposed checks`),
         ...Object.entries(plan.checks.proves).flatMap(([checkId, proves]) => [
-            ...(proposedIds.has(checkId) ? [] : [`check ${shortLabel(checkId)}: it proves claims but is not one of the proposed checks`]),
+            ...(provingIds.has(checkId) ? [] : [`check ${shortLabel(checkId)}: it proves claims but is not one of the proposed checks`]),
             ...proves.filter((id) => !claimIds.has(id) && !isNotChangingReference(id, plan.notChanging.length)).map((id) => `check ${shortLabel(checkId)}: it proves claim ${shortLabel(id)}, which the plan does not have`),
         ]),
     ];
@@ -332,6 +338,26 @@ function describeIssue(raw, path) {
         }
     }
     return { subject, field: field.join(" "), value: node };
+}
+/**
+ * The words of a problem the e2e readers re-raise as `custom` (they read a scenario or a step in a wrapper that keeps only the message): zod's own default sentences become the same plain words every other problem has, so the planner is
+ * told the field and what is wrong with it (`e2e scenarios 1 assertions is missing`) and not `Invalid input: expected array, received undefined`. A sentence of Rovara's own (a rule it wrote) is kept as it is.
+ */
+function plainCustomMessage(message) {
+    const received = /^Invalid input: expected (\w+), received (\w+)$/u.exec(message);
+    if (received !== null)
+        return received[2] === "undefined" ? "is missing" : `should be ${expectedType(received[1])}`;
+    const unknownKey = /^Unrecognized keys?: "([^"]{1,80})"/u.exec(message);
+    if (unknownKey !== null)
+        return `has an unknown property "${shortLabel(unknownKey[1])}"`;
+    if (/^Invalid option: expected one of\b/u.test(message))
+        return "has a value that is not allowed";
+    const small = /^Too small: expected (\w+) to have >=(\d+)/u.exec(message);
+    if (small !== null)
+        return small[1] === "string" ? "is empty" : `needs at least ${small[2]} items`;
+    if (/^Too big: expected (\w+)/u.test(message))
+        return "is too big";
+    return message === "Invalid input" ? "has a kind Rovara does not know" : message;
 }
 function expectedType(expected) {
     const named = { string: "text", number: "a number", array: "a list", object: "an object", boolean: "true or false" };
@@ -372,7 +398,7 @@ function zodIssueMessages(raw, error) {
                 message = "is not written the way it should be";
                 break;
             case "custom":
-                message = issue.message;
+                message = plainCustomMessage(issue.message);
                 break;
             default:
                 message = "is not valid";
@@ -386,8 +412,31 @@ function capErrors(errors) {
         return clipped;
     return [...clipped.slice(0, PLAN_ERRORS_MAX - 1), `and ${clipped.length - (PLAN_ERRORS_MAX - 1)} more problems`];
 }
+/** The opening line of a plan's fence, written out for a planner that used another label. */
+export const PLAN_DOCUMENT_OPENING_FENCE = `\`\`\`${PLAN_DOCUMENT_INFO_STRING}`;
+const PLAN_KINDS = ["plan", "design", "requirements"];
 /**
- * Reads the planner's answer: prose around the last `agentx-plan` fence is ignored, and the JSON inside must be a plan
+ * Whether fence content is a plan document of some kind, for the fallback when the answer has no `agentx-plan` fence. It is the loosest reading (`readPlanJson` without the caller's checks, folders or retired
+ * claims), the same for every caller, so the plan reader, the checks count, the CI checks and the corrected ranges all pick the same fence. The reader then applies its own rules to that fence in full, so a
+ * plan it would refuse is refused, with the reasons, and never replaced by an earlier fence.
+ */
+function acceptsAsPlan(content) {
+    return PLAN_KINDS.some((kind) => readPlanJson(content, { kind }).ok);
+}
+/**
+ * The content of the answer's plan block: the last `agentx-plan` fence; null when it is not closed; undefined when there is none. With no `agentx-plan` fence at all, the last fence labelled `json`
+ * (or not labelled) whose content is a valid plan document stands in for it, so a plan written under the wrong label is read. That fallback never takes invalid JSON, a snippet or an example that is not a plan.
+ * One reading for every place that reads the plan block (the reader, the checks count, the CI checks and the corrected ranges).
+ */
+export function lastPlanBlock(answer) {
+    return lastFencedBlockOrJson(answer, PLAN_DOCUMENT_INFO_STRING, acceptsAsPlan);
+}
+/** The answer with the plan block `lastPlanBlock` reads replaced by `content`; unchanged when there is none. */
+export function replaceLastPlanBlock(answer, content) {
+    return replaceLastFencedBlockOrJson(answer, PLAN_DOCUMENT_INFO_STRING, acceptsAsPlan, content);
+}
+/**
+ * Reads the planner's answer: prose around the plan block (the last `agentx-plan` fence, or a valid plan in a `json` fence when there is none) is ignored, and the JSON inside must be a plan
  * document. Every problem found is reported (at most 20, in plain English) so the planner can fix them in one go.
  *
  * A coding plan's `checks` member is read only when `input.checks` is given (the proposed-checks way, all or nothing:
@@ -395,28 +444,39 @@ function capErrors(errors) {
  * left out of the result. On a requirements or design document a `checks` member is always an error.
  */
 export function parsePlanDocument(answer, input) {
-    const block = lastFencedBlock(answer, PLAN_DOCUMENT_INFO_STRING);
+    const block = lastPlanBlock(answer);
     if (block === undefined)
-        return { ok: false, errors: [`Your answer has no ${PLAN_DOCUMENT_INFO_STRING} block. End it with a fenced block whose info string is ${PLAN_DOCUMENT_INFO_STRING}.`] };
+        return { ok: false, errors: [`Your answer has no ${PLAN_DOCUMENT_INFO_STRING} block. Start the block with a line holding exactly ${PLAN_DOCUMENT_OPENING_FENCE} (three backticks, then ${PLAN_DOCUMENT_INFO_STRING}, not json) and end it with a line holding only three backticks.`] };
     if (block === null)
         return { ok: false, errors: [`Your ${PLAN_DOCUMENT_INFO_STRING} block is not closed. End it with a line holding only three backticks.`] };
-    let json;
+    return readPlanJson(block, input);
+}
+/** Members that belong to one kind of document alone, and what a planner is told when it writes one in another kind. */
+const KIND_ONLY_MEMBERS = [
+    { member: "workBreakdown", kind: "plan", message: "the plan: work breakdown belongs only in the coding plan" },
+    { member: "e2e", kind: "plan", message: "the plan: E2E intent belongs only in the coding plan" },
+    { member: "setupChanges", kind: "plan", message: "the plan: setup changes belong only in the coding plan" },
+    { member: "design", kind: "design", message: "the plan: the design member belongs only in the design" },
+];
+/** The problems of members written in a document they do not belong in, in the order the members are listed. */
+function misplacedMemberErrors(json, kind) {
+    return KIND_ONLY_MEMBERS.filter((entry) => Object.hasOwn(json, entry.member) && kind !== entry.kind).map((entry) => entry.message);
+}
+function readPlanJson(block, input) {
+    let written;
     try {
-        json = JSON.parse(block);
+        written = parsePlanJson(block);
     }
     catch {
         return { ok: false, errors: [`The ${PLAN_DOCUMENT_INFO_STRING} block is not valid JSON.`] };
     }
-    if (!isRecord(json))
+    if (!isRecord(written))
         return { ok: false, errors: [`The ${PLAN_DOCUMENT_INFO_STRING} block should hold one JSON object.`] };
+    // G1204-104: the harmless, unambiguous shapes (a single object for a list, snake_case names, an empty list left out) are put right first; the strict reading below is unchanged.
+    const json = tolerantPlanObject(written);
     const { checks: rawChecks, ...body } = json;
     const errors = [];
-    if (Object.hasOwn(json, "workBreakdown") && input.kind !== "plan")
-        errors.push("the plan: work breakdown belongs only in the coding plan");
-    if (Object.hasOwn(json, "e2e") && input.kind !== "plan")
-        errors.push("the plan: E2E intent belongs only in the coding plan");
-    if (Object.hasOwn(json, "setupChanges") && input.kind !== "plan")
-        errors.push("the plan: setup changes belong only in the coding plan");
+    errors.push(...misplacedMemberErrors(json, input.kind));
     if (Object.hasOwn(json, "checks")) {
         if (input.kind !== "plan")
             errors.push("the plan: checks belong only in the coding plan");
@@ -435,7 +495,7 @@ export function parsePlanDocument(answer, input) {
     if (!parsed.success)
         return { ok: false, errors: capErrors([...errors, ...zodIssueMessages(body, parsed.error)]) };
     const plan = parsed.data;
-    errors.push(...treeIssues(plan, input.retiredClaimIds));
+    errors.push(...treeIssues(plan, input.retiredClaimIds), ...designIssues(plan, new Set(planClaimIds(plan))));
     // The worker does not read the checks the way the broker does, and the broker drops every proposed check when one is malformed: the shape is held here, so the planner's one format retry fixes it.
     errors.push(...readerChecksShapeIssues({ document: json, kind: input.kind, readsChecks: input.checks !== undefined, claimIds: new Set(planClaimIds(plan)), notChangingCount: plan.notChanging.length, repositoryPaths: input.repositoryPaths }));
     if (Object.hasOwn(json, "scenarioProves") && input.kind !== "plan")
@@ -447,11 +507,14 @@ export function parsePlanDocument(answer, input) {
     if (input.kind !== "plan" || input.checks === undefined)
         return { ok: true, plan };
     const { listRequired, ...proposing } = input.checks;
-    const { proves, expectOnBase, ...proposal } = extractProposedChecks(Object.hasOwn(json, "checks") ? rawChecks : { checks: [] }, {
+    const { proves, expectOnBase, checksCutFrom, ...proposal } = extractProposedChecks(Object.hasOwn(json, "checks") ? rawChecks : { checks: [] }, {
         ...proposing, allowProves: true, claimIds: new Set(planClaimIds(plan)), notChangingCount: plan.notChanging.length,
     });
     const alsoRun = listRequired === true && input.checks.required.length > 0 ? { alsoRun: input.checks.required.slice(0, PROJECT_CHECKS_LISTED_MAX) } : {};
-    return { ok: true, plan: { ...plan, checks: { ...proposal, proves, ...(expectOnBase === undefined ? {} : { expectOnBase }), ...alsoRun } }, proposal };
+    // A project check is credited with the claims only where the plan lists the project's checks (`alsoRun`); elsewhere the plan holds proofs of its proposed checks alone.
+    const creditable = new Set([...proposal.proposed.map((check) => check.id), ...(alsoRun.alsoRun ?? []).map((check) => check.id)]);
+    const provesListed = Object.fromEntries(Object.entries(proves).filter(([checkId]) => creditable.has(checkId)));
+    return { ok: true, plan: { ...plan, checks: { ...proposal, proves: provesListed, ...(expectOnBase === undefined ? {} : { expectOnBase }), ...alsoRun } }, proposal, ...(checksCutFrom === undefined ? {} : { checksCutFrom }) };
 }
 /** Reads a stored plan document back (the JSON `canonicalPlanJson` wrote); undefined when it is not a valid plan document. */
 export function readCanonicalPlan(json) {
@@ -467,7 +530,7 @@ export function readCanonicalPlan(json) {
     const parsed = PlanDocumentSchema.safeParse(raw);
     if (!parsed.success)
         return undefined;
-    return treeIssues(parsed.data, undefined).length === 0 && checksIssues(parsed.data).length === 0 && scenarioProvesIssues(parsed.data).length === 0 ? parsed.data : undefined;
+    return treeIssues(parsed.data, undefined).length === 0 && checksIssues(parsed.data).length === 0 && scenarioProvesIssues(parsed.data).length === 0 && designIssues(parsed.data, new Set(planClaimIds(parsed.data))).length === 0 ? parsed.data : undefined;
 }
 export function planClaimCount(plan) {
     return claimsDepthFirst(plan.claims).length;
@@ -577,12 +640,12 @@ export function planAnswerMissingParts(answer, plan) {
  * know the repositories' check rules), so both it and the broker count a check from the answer as written (`planAnswerMissingParts`).
  */
 export function planAnswerProposesChecks(answer) {
-    const block = lastFencedBlock(answer, PLAN_DOCUMENT_INFO_STRING);
+    const block = lastPlanBlock(answer);
     if (typeof block !== "string")
         return false;
     try {
-        const json = JSON.parse(block);
-        const checks = isRecord(json) ? json["checks"] : undefined;
+        const json = parsePlanJson(block);
+        const checks = isRecord(json) ? tolerantPlanObject(json)["checks"] : undefined;
         return isRecord(checks) && Array.isArray(checks["checks"]) && checks["checks"].length > 0;
     }
     catch {
@@ -597,19 +660,19 @@ export function planAnswerProposesChecks(answer) {
 export function withCiChecks(answer, ci) {
     if (ci.length === 0)
         return answer;
-    const block = lastFencedBlock(answer, PLAN_DOCUMENT_INFO_STRING);
+    const block = lastPlanBlock(answer);
     if (typeof block !== "string")
         return answer;
     let json;
     try {
-        json = JSON.parse(block);
+        json = parsePlanJson(block);
     }
     catch {
         return answer;
     }
     if (!isRecord(json))
         return answer;
-    const raw = json["checks"];
+    const raw = tolerantPlanObject(json)["checks"];
     if (raw !== undefined && !(isRecord(raw) && Array.isArray(raw["checks"])))
         return answer;
     const existing = raw === undefined ? [] : raw.checks;
@@ -627,7 +690,7 @@ export function withCiChecks(answer, ci) {
     if (added.length === 0)
         return answer;
     const merged = { ...json, checks: { ...raw, checks: [...existing, ...added], none_reason: null } };
-    return replaceLastFencedBlock(answer, PLAN_DOCUMENT_INFO_STRING, JSON.stringify(merged, null, 2));
+    return replaceLastPlanBlock(answer, JSON.stringify(merged, null, 2));
 }
 const SUMMARY_LINE_MAX_CHARS = 160;
 const KIND_TITLES = { requirements: "Requirements", design: "Design", plan: "Coding plan" };
@@ -796,6 +859,7 @@ export function planDocumentMarkdown(plan, input) {
         "## Claims",
         ...plan.claims.flatMap((claim) => claimLines(claim, 0, ownerChoice)),
     ];
+    out.push(...planDesignLines(plan.design));
     if (plan.workBreakdown !== undefined) {
         const byId = new Map(plan.workBreakdown.items.map((item) => [item.id, item]));
         out.push("## Work breakdown");

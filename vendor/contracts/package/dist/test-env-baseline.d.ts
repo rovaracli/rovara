@@ -28,10 +28,10 @@ export declare const BaselineRowSchema: z.ZodObject<{
         failed: z.ZodNumber;
         skipped: z.ZodNumber;
     }, z.core.$strict>;
-    finishedAt: z.ZodString;
     flaky: z.ZodArray<z.ZodString>;
-    recordedAt: z.ZodString;
     envRevision: z.ZodNumber;
+    recordedAt: z.ZodString;
+    finishedAt: z.ZodString;
     failedUnlisted: z.ZodOptional<z.ZodNumber>;
     writer: z.ZodEnum<{
         nightly: "nightly";

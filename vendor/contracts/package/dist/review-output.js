@@ -1,8 +1,10 @@
 // A reviewer's answer, read the same way by the hosted worker's reviews and by rovara loop's local ones (#358):
 // moved here from packages/worker/src/verification/review-output.ts so both use one copy.
+import { NOT_FIXED_LEAD, dropRestatements } from "./finding-restatement.js";
 import { Buffer } from "node:buffer";
 import { redactText } from "./redaction.js";
 import { WorkflowReviewFindingSchema, findingBlocks } from "./task-workflow.js";
+import { findingUnderTier, securityKindsAsked, securityTierFocus, withSecurityKinds } from "./security-review-tier.js";
 const REVIEW_RESPONSE_MAX_BYTES = 20_000;
 const REVIEW_RESPONSE_MAX_ENTRIES = 50;
 const REVIEW_RESPONSE_TEXT_MAX = 1000;
@@ -47,15 +49,18 @@ export function unfence(value) {
 function rank(finding, role) {
     return (findingBlocks(finding, role) ? 0 : 10) + (finding.severity === undefined ? 3 : SEVERITY_RANK[finding.severity]);
 }
-/** What a finding the previous round raised and this round did not find fixed reads as in this round's report: a blocking finding of its own. */
 function notFixedFinding(earlier, evidence) {
-    const lead = "Not fixed from the last review round: ";
+    const lead = NOT_FIXED_LEAD;
     const where = safeFindingFile(earlier.file ?? "");
     return {
         text: redactText(`${lead}${earlier.text}${evidence === EARLIER_NO_ANSWER ? "" : ` (${evidence})`}`).slice(0, REVIEW_FINDING_TEXT_MAX),
         origin: "INTRODUCED", blocking: true,
         ...(where === undefined ? {} : { file: where }), ...(earlier.line === undefined || where === undefined ? {} : { line: earlier.line }),
     };
+}
+function pushNotFixed(findings, earlier, evidence) {
+    dropRestatements(findings, earlier);
+    findings.push(notFixedFinding(earlier, evidence));
 }
 /** Reads the round-two part of a reviewer's answer: one verdict per earlier finding (a missing number reads as not fixed); undefined when it is not that shape. */
 function readEarlierVerdicts(value, count) {
@@ -126,10 +131,12 @@ function readAnswerParts(record, options) {
     return { entries: entries, ...(riskGiven ? { risk: record.risk } : {}), ...(verdicts === undefined ? {} : { verdicts }) };
 }
 function withoutBlockingFlag(finding) {
-    if (finding.blocking === undefined)
+    if (finding.blocking === undefined && finding.kind === undefined)
         return finding;
-    const { blocking: _dropped, ...rest } = finding;
+    // The older reader refuses the finding's `kind` as it refuses `blocking`.
+    const { blocking: _dropped, kind: _kind, ...rest } = finding;
     void _dropped;
+    void _kind;
     return rest;
 }
 /** Every entry read as a finding (verdict rows skipped, a security finding's advisory flag dropped); undefined when one cannot be read. */
@@ -143,13 +150,15 @@ function readFindings(entries, options) {
             continue;
         const read = options.notes === false ? withoutBlockingFlag(finding) : finding;
         const classified = options.classify === undefined ? read : options.classify(read);
-        if (options.role === "SECURITY" && classified.advisory !== undefined) {
-            const { advisory: _advisory, ...blocking } = classified;
+        // A security finding read under a tier: a robustness or quality finding, or one the light check does not cover, is a note.
+        const scaled = findingUnderTier(classified, options);
+        if (options.role === "SECURITY" && scaled.advisory !== undefined) {
+            const { advisory: _advisory, ...blocking } = scaled;
             void _advisory;
             findings.push(blocking);
         }
         else
-            findings.push(classified);
+            findings.push(scaled);
     }
     return findings;
 }
@@ -175,10 +184,10 @@ export function parseWorkflowReviewerResponse(value, options = {}) {
     const findings = parts === undefined ? undefined : readFindings(parts.entries, options);
     if (parts === undefined || findings === undefined)
         return invalidShape();
-    // An earlier finding the reviewer did not find fixed stands again as a blocking finding of this round.
+    // An earlier finding the reviewer did not find fixed stands again as a blocking finding of this round (the reviewer's own restatement of it is the same finding, so it is not kept beside it).
     for (const verdict of parts.verdicts ?? [])
         if (verdict.status === "not_fixed")
-            findings.push(notFixedFinding(options.earlier[verdict.n - 1], verdict.evidence));
+            pushNotFixed(findings, options.earlier[verdict.n - 1], verdict.evidence);
     // Array.prototype.sort is stable, so equal-rank findings keep the reviewer's order.
     const kept = findings.sort((a, b) => rank(a, options.role) - rank(b, options.role)).slice(0, REVIEW_REPORT_MAX_FINDINGS);
     return { status: kept.some((finding) => findingBlocks(finding, options.role)) ? "FINDINGS" : "PASS", findings: kept, ...(parts.risk === undefined ? {} : { risk: parts.risk }), ...(parts.verdicts === undefined ? {} : { earlier: parts.verdicts }) };
@@ -207,7 +216,8 @@ export function reviewJsonShape(role, options = {}) {
     // `notes: false` (the report goes to a broker that predates the flag): the answer is asked for without "blocking", exactly as before it.
     const json = options.notes === false ? REVIEW_JSON_BASE.replace(',"blocking":boolean', "") : REVIEW_JSON_BASE;
     const rule = options.notes === false ? "" : ` ${BLOCKING_RULE}`;
-    const base = `${role !== "CRITIC" ? json.replace("%FIELD%", "") : `${json.replace("%FIELD%", ',"advisory":boolean')} ${ADVISORY_RULE}`}${rule}`;
+    // A security review under a tier also asks for the finding's kind (never without the flag it rides on).
+    const base = withSecurityKinds(`${role !== "CRITIC" ? json.replace("%FIELD%", "") : `${json.replace("%FIELD%", ',"advisory":boolean')} ${ADVISORY_RULE}`}${rule}`, securityKindsAsked(role, options.securityTier, options.notes));
     const withRisk = role === "CRITIC" && options.risk === true ? `${base.replace('{"findings":[', '{"risk":"low"|"medium"|"high","findings":[')} ${RISK_RULE}` : base;
     return options.earlier === true ? `${withRisk.replace('{"findings":[', '{"earlier":[{"n":1,"status":"fixed"|"not_fixed","evidence":"file:line or what you saw"}],"findings":[')} ${EARLIER_RULE}` : withRisk;
 }
@@ -216,8 +226,11 @@ export function reviewJsonShape(role, options = {}) {
  */
 export const EARLIER_RULE = 'This is a follow-up round. Your first job: for EACH earlier blocking finding listed above, give one "earlier" entry with its number n, "status" "fixed" or "not_fixed", and "evidence" (the file and line, or the test, that shows it). Include every number exactly once. Do not review the change from scratch: put in "findings" only something new that is serious (it would be blocking under the rule above); anything minor is not worth another round, leave it out or mark it "blocking": false.';
 /** What each reviewer looks at: the code reviewer the change's correctness, the security reviewer its security only. */
-export function reviewerFocus(role) {
-    return role === "CRITIC"
-        ? "Review logic, correctness, edge cases, compatibility, and whether tests cover the change."
-        : "Review security boundaries, authorization, input validation, secret exposure, unsafe operations, and data handling. Report only security issues; omit anything else.";
+export function reviewerFocus(role, securityTier) {
+    if (role === "CRITIC")
+        return "Review logic, correctness, edge cases, compatibility, and whether tests cover the change.";
+    // The security review is scaled by what the change touches (light, normal, full); without a tier (a broker that sends none) it is the one review it always was.
+    if (securityTier !== undefined)
+        return securityTierFocus(securityTier);
+    return "Review security boundaries, authorization, input validation, secret exposure, unsafe operations, and data handling. Report only security issues; omit anything else.";
 }

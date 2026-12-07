@@ -99,8 +99,48 @@ export declare const TaskCommentSchema: z.ZodObject<{
         at: z.ZodString;
     }, z.core.$strict>>;
     replyCount: z.ZodOptional<z.ZodNumber>;
+    kind: z.ZodOptional<z.ZodEnum<{
+        review: "review";
+        note: "note";
+    }>>;
+    resolution: z.ZodOptional<z.ZodObject<{
+        by: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type TaskComment = z.infer<typeof TaskCommentSchema>;
+/**
+ * The kind a comment is read as. A stored kind stands. A comment stored before kinds were (no `kind`) is a review only when its author may review now (`mayReview`: the task's owner or a People member who
+ * may comment, not erased); anyone else's (a stored-share reader, a Slack channel-share member, a removed or erased person) is a note. A kind the schema does not know never parses, so it is never read.
+ */
+export declare function commentKindOf(comment: TaskComment, mayReview: (developerId: string) => boolean): "review" | "note";
+/** Whether a comment is one Rovara is sent on Request changes: a person's, live, a review (`commentKindOf`), and not resolved. */
+export declare function commentIsOpenForRovara(comment: TaskComment, mayReview: (developerId: string) => boolean): boolean;
+/** How Rovara handled one comment in the version it wrote next: changed, not changed (with its reason), or it did not say. */
+export declare const COMMENT_HANDLED_OUTCOMES: readonly ["changed", "not_changed", "not_answered"];
+export type CommentHandledOutcome = (typeof COMMENT_HANDLED_OUTCOMES)[number];
+/** What a version records of the comments it was written from: kept beside the version (`PLANREPLIES#<artifactId>`), never inside the document, so the digest an approval binds does not move. */
+export declare const PlannerAnswersRecordSchema: z.ZodObject<{
+    taskId: z.ZodString;
+    artifactId: z.ZodString;
+    document: z.ZodEnum<{
+        plan: "plan";
+        design: "design";
+        requirements: "requirements";
+    }>;
+    version: z.ZodNumber;
+    answered: z.ZodArray<z.ZodObject<{
+        commentId: z.ZodString;
+        outcome: z.ZodEnum<{
+            changed: "changed";
+            not_changed: "not_changed";
+            not_answered: "not_answered";
+        }>;
+        reason: z.ZodString;
+    }, z.core.$strict>>;
+    at: z.ZodString;
+}, z.core.$strict>;
+export type PlannerAnswersRecord = z.infer<typeof PlannerAnswersRecordSchema>;
 /** One person's suggested option on one decision of one document version. */
 export declare const TaskSuggestionSchema: z.ZodObject<{
     document: z.ZodEnum<{

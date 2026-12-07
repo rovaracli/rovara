@@ -12,8 +12,8 @@ export declare const FAILURE_AFTER_CALLS_MAX = 10000;
 export declare const FAILURE_RETRY_AFTER_SECONDS = "1";
 export declare const FailureSpecSchema: z.ZodObject<{
     mode: z.ZodEnum<{
-        refusal: "refusal";
         rate_limit: "rate_limit";
+        refusal: "refusal";
         cut_off_stream: "cut_off_stream";
         token_limit: "token_limit";
         bad_tool_json: "bad_tool_json";
