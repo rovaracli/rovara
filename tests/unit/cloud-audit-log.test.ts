@@ -263,7 +263,7 @@ describe("recording a Cloud action", () => {
       "product_ai.endpoint.connected", "product_ai.endpoint.removed", "product_ai.endpoint.rotated",
       "product_ai.eval_approval.recorded", "product_ai.eval_approval.withdrawn", "product_ai.eval_approvals.withdrawn_for_member", "product_ai.eval_budget.changed", "product_ai.key.connected", "product_ai.key.removed", "product_ai.key.rotated",
       "product_ai.vertex.connected", "product_ai.vertex.removed", "product_ai.vertex.rotated",
-      // "task.findings.accepted" was added on purpose (G1206): a project admin or an org owner may accept a risk, and the company audit says who and as what.
+      // "task.findings.accepted" was added on purpose (G1206-256): every risk accept is logged, by the task's owner or a People co-owner, and the company audit says who and as what.
       "task.findings.accepted",
     ]);
     const store = new LocalCloudAuditStore();

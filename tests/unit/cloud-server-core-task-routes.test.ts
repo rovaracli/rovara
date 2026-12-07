@@ -7,7 +7,7 @@
 //   4. The test environment's proposal (with its body) and its approval, forwarded with Code's `{ requestId, revision, artifactDigest }`.
 //   5. Home reads Code's detailed list once instead of each session's task (the Work list is in code-answer-shapes.test.ts).
 // Every action has its auth negatives: a member of the company the task is not shared with, and a person of another company.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
@@ -233,7 +233,7 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       const headers = await w.signIn("sam", 30);
       expect(SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session.you).not.toHaveProperty("coOwner");
       const res = await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "ok" }, headers);
-      expect(res).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada, a co-owner, a project admin or an org owner can accept these findings." } } });
+      expect(res).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
       expect(w.asked(/review-findings$/u)).toEqual([]);
     }
     const eve = setUp(P.taskId, coreCode(P.accepted));
@@ -249,56 +249,60 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
     expect(w.asked(/\/people$/u)).toEqual([]);
   });
 
-  describe("G1206: a project admin or an org owner may accept, never send back; who accepted and as what is audited", () => {
+  describe("G1206-256: only the people on the task accept its risks; a company owner or project admin who is not on People may not", () => {
     /** Code answers `/v1/dev/access` as the person: the company, the role in it and the project grant they signed in with. Everything else is the owner-flow's pretend Code. */
-    // Code API 1.39 (#1916) names `findings.accept` on the review block; `older: true` is a Code before it (no `blocked` member), which keeps the owner rule.
-    const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner, a project admin or an org owner, on the task page." };
-    const withAccess = (page: Answer, options: { older?: boolean; tokenRoute?: Answer } = {}) => (call: Call): Answer | undefined => {
+    const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner or a co-owner on its People list, on the task page." };
+    const withAccess = (page: Answer, options: { people?: Answer } = {}) => (call: Call): Answer | undefined => {
       if (call.method === "POST" && call.path === "/v1/dev/access") {
         const role = ROLES[call.who as Role];
         return role === undefined ? undefined : { status: 200, body: { developerId: role.id, displayName: call.who, administrator: false, companyId: role.companyId, companyRole: role.companyRole, projects: [{ name: "payments", access: role.project }], notices: [] } };
       }
-      if (options.older !== true && call.who !== "eve" && call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: { ...blocked, blocked: reviewBlock } } };
-      if (options.tokenRoute !== undefined && call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings`) return options.tokenRoute;
-      return coreCode(page)(call);
+      if (call.who !== "eve" && call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: { ...blocked, blocked: reviewBlock } } };
+      return coreCode(page, options)(call);
     };
     const body = { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Accepted: the risk is understood." };
 
-    it("a project admin and an org owner accept: Code is asked as them, Cloud sends the same accept body, and the audit names the person and the role", async () => {
-      for (const [who, role] of [["pia", "project_admin"], ["olu", "org_owner"]] as const) {
-        const w = setUp(P.taskId, withAccess(P.accepted), true);
-        const headers = await w.signIn(who, 30);
-        const record = (await w.send("GET", web(""), undefined, headers)).body;
-        expect(SessionResponseReaderSchema.parse(record).session.you, who).toMatchObject({ owner: false, acceptRole: role });
-        const res = await w.send("POST", ACCEPT, body, headers);
-        expect(res.status, who).toBe(200);
-        expect(pageCalls(w).map((call) => [call.who, call.body]), who).toEqual([[who, { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
-        // The role is never sent to Code (its schema is strict); Code reads it for the same person from its own records.
-        expect(JSON.stringify(pageCalls(w)[0]!.body)).not.toContain(role);
-        const rows = (await w.audit.read(COMPANY, { max: 5 })).rows;
-        expect(rows.map((row) => [row.action, row.actor.developerId, row.subject, row.project, row.detail, row.outcome]), who).toEqual([["task.findings.accepted", ROLES[who].id, `task:${P.taskId}`, "payments", `role:${role}`, "ok"]]);
-      }
-    });
-
-    it("the owner's accept is audited as the task owner; a refused accept writes no audit row", async () => {
+    it("the task's owner accepts: Code is asked as them with the same accept body, and the audit names the person and role:owner", async () => {
       const w = setUp(P.taskId, withAccess(P.accepted), true);
       expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
-      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.actor.developerId, row.detail])).toEqual([[ADA, "role:task_owner"]]);
-      const refusedBy = setUp(P.taskId, withAccess(P.accepted), true);
-      expect((await refusedBy.send("POST", ACCEPT, body, await refusedBy.signIn("sam", 30))).status).toBe(403);
-      expect((await refusedBy.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
+      expect(pageCalls(w).map((call) => [call.who, call.body])).toEqual([["ada", { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.subject, row.project, row.detail, row.outcome])).toEqual([["task.findings.accepted", ADA, `task:${P.taskId}`, "payments", "role:owner", "ok"]]);
     });
 
-    it("a plain member and a company admin who is not an owner are refused before any finding is sent", async () => {
-      for (const who of ["sam", "adm"] as const) {
+    it("a People co-owner accepts and the audit names them as role:co_owner", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner") }), true);
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("sam", 30))).status).toBe(200);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.detail, row.outcome])).toEqual([["task.findings.accepted", SAM, "role:co_owner", "ok"]]);
+    });
+
+    it("an audit store that fails never fails the accept: Code's accept stands and the answer is 200", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      vi.spyOn(w.audit, "append").mockRejectedValue(new Error("audit store down"));
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
+      expect(pageCalls(w)).toHaveLength(1);
+    });
+
+    it("an org owner who is not on People gets no Accept offer, is refused, and Code is not asked", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      const headers = await w.signIn("olu", 30);
+      const view = SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session;
+      expect(view.you).toMatchObject({ owner: false });
+      expect(view.you).not.toHaveProperty("coOwner");
+      expect(view.you).not.toHaveProperty("acceptRole");
+      expect(await w.send("POST", ACCEPT, body, headers)).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
+      expect(w.asked(/review-findings$/u)).toEqual([]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
+    });
+
+    it("a project admin, a company admin and a plain member who are not on People get no Accept offer and are refused before any finding is sent", async () => {
+      for (const who of ["pia", "adm", "sam"] as const) {
         const w = setUp(P.taskId, withAccess(P.accepted), true);
         const headers = await w.signIn(who, 30);
         const view = SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session;
+        expect(view.you, who).not.toHaveProperty("coOwner");
         expect(view.you, who).not.toHaveProperty("acceptRole");
-        const res = await w.send("POST", ACCEPT, body, headers);
-        expect(res, who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada, a co-owner, a project admin or an org owner can accept these findings." } } });
+        expect(await w.send("POST", ACCEPT, body, headers), who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
         expect(w.asked(/review-findings$/u), who).toEqual([]);
-        expect((await w.audit.read(COMPANY, { max: 5 })).rows, who).toEqual([]);
       }
     });
 
@@ -309,27 +313,12 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       expect(w.asked(/review-findings$/u)).toEqual([]);
     });
 
-    it("an older Code (no `findings.accept` on the block) keeps the owner rule: a project admin and an org owner are not offered Accept and are refused before Code is asked", async () => {
-      for (const who of ["pia", "olu"] as const) {
-        const w = setUp(P.taskId, withAccess(P.accepted, { older: true }), true);
-        const headers = await w.signIn(who, 30);
-        expect(SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session.you, who).not.toHaveProperty("acceptRole");
-        expect(await w.send("POST", ACCEPT, body, headers), who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada, a co-owner, a project admin or an org owner can accept these findings." } } });
-        expect(w.asked(/review-findings$/u), who).toEqual([]);
-      }
-      // The owner's accept on an older Code is unchanged.
-      const w = setUp(P.taskId, withAccess(P.accepted, { older: true }), true);
-      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
-    });
-
-    it("Cloud allows but Code's own rule refuses: never a silent failure. The page route's 'no such task' is fixed words; the token route's stays Code's own (it may follow a commit, so the press is held), and no audit row is written", async () => {
+    it("Code's own refusal is never silent: the page route's 'no such task' is fixed words; the token route's stays Code's own (it may follow a commit, so the press is held)", async () => {
       const page = setUp(P.taskId, withAccess(missingTask(P.taskId)), true);
-      expect(await page.send("POST", ACCEPT, body, await page.signIn("pia", 30))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } });
-      expect((await page.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
-      const token = setUp(P.taskId, withAccess(P.accepted, { tokenRoute: missingTask(P.taskId) }), true);
-      const res = await token.send("POST", ACCEPT, body, await token.signIn("pia", 30));
+      expect(await page.send("POST", ACCEPT, body, await page.signIn("ada", 30))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } });
+      const token = setUp(P.taskId, (call) => call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings` ? missingTask(P.taskId) : withAccess(P.accepted)(call), true);
+      const res = await token.send("POST", ACCEPT, body, await token.signIn("ada", 30));
       expect([res.status, res.body.error?.code]).toEqual([404, "TASK_NOT_FOUND"]);
-      expect((await token.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
     });
 
     it("Send back stays the owner's and a co-owner's: a project admin and an org owner are refused, and Code is not asked", async () => {
@@ -337,7 +326,7 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
         const w = setUp(P.taskId, withAccess(P.accepted), true);
         const headers = await w.signIn(who, 30);
         const res = await w.send("POST", web("/send-back"), { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, note: "Fix it." }, headers);
-        expect(res, who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can send this back to coding. A project admin or an org owner can accept the findings." } } });
+        expect(res, who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can send this back to coding." } } });
         expect(w.asked(/workflow\/send-back$/u), who).toEqual([]);
       }
     });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { isFinalActionRefusal } from "../../packages/ui/src/safe-action.js";
 import CORE_TASK_ROUTES from "../fixtures/code-core-task-routes.json" with { type: "json" };
@@ -25,8 +26,7 @@ for (const action of ["stop", "close", "take-over", "retry", "send-back", "accep
 }
 for (const action of ["retry", "send-back", "accept-findings"]) {
  const path = route(action);
- // G1206: a project admin or an org owner may accept (never send back), and Cloud's refusal says so.
- const message = action === "retry" ? "Only Ada can retry this session." : action === "send-back" ? "Only Ada or a co-owner can send this back to coding. A project admin or an org owner can accept the findings." : "Only Ada, a co-owner, a project admin or an org owner can accept these findings.";
+ const message = action === "retry" ? "Only Ada can retry this session." : action === "send-back" ? "Only Ada or a co-owner can send this back to coding." : "Only Ada or a co-owner can accept these findings.";
  add(path, 403, "FORBIDDEN", "owner", message);
  add(path, 409, "CONFLICT", "nothing", action === "retry" ? "There's nothing to retry on this session right now." : `There are no review findings to ${action === "send-back" ? "send back" : "accept"} right now.`);
 }
@@ -96,4 +96,11 @@ it.each(cases)("$path $status $code ($source): real Cloud answer remains final",
  expect(isFinalActionRefusal(failure, { route: row.path, pullCount: 1 })).toBe(true);
  expect(isFinalActionRefusal(failure, { route: row.path.replace("/v1/web/", "/v1/app/"), pullCount: 1 })).toBe(true);
  if (row.path.endsWith("/merge") && row.code === "CONFIG_INVALID") expect(isFinalActionRefusal(failure, { route: row.path, pullCount: 2 })).toBe(false);
+});
+
+it("accept-findings: a pre-G1206-256 server's own refusal stays final; the page route's post-commit words never are", () => {
+ for (const route of [`/v1/web/sessions/${sid}/accept-findings`, `/v1/app/sessions/${sid}/accept-findings`]) {
+  expect(isFinalActionRefusal(new ApiError(403, "FORBIDDEN", "Only Ada, a co-owner, a project admin or an org owner can accept these findings."), { route })).toBe(true);
+  expect(isFinalActionRefusal(new ApiError(403, "FORBIDDEN", CORE_ACTION_WORDS.acceptNotYours), { route })).toBe(false);
+ }
 });

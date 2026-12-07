@@ -475,6 +475,8 @@ const FINAL_ACTION_REFUSALS: readonly FinalRefusal[] = [
   // Core retry's missing-session projection and page-findings' post-commit
   // access reload are both remapped to FORBIDDEN by Cloud's fallback adapter.
   if (path.endsWith("/retry")) return /^Only [\s\S]+ can retry this session\.$/u.test(failure.message);
+  // Cloud's own pre-write refusal only (the page route's acceptNotYours, which can follow a commit, ends "Nothing was accepted." and stays unknown). The older wording is kept for a page
+  // that meets a server from before G1206-256 during a release: that refusal was also made before any write.
   if (path.endsWith("/accept-findings")) return /^Only [\s\S]+ (?:or a co-owner|a co-owner, a project admin or an org owner) can accept these findings\.$/u.test(failure.message);
   return true;
  }],
