@@ -7,7 +7,7 @@
 //   4. The test environment's proposal (with its body) and its approval, forwarded with Code's `{ requestId, revision, artifactDigest }`.
 //   5. Home reads Code's detailed list once instead of each session's task (the Work list is in code-answer-shapes.test.ts).
 // Every action has its auth negatives: a member of the company the task is not shared with, and a person of another company.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
@@ -273,6 +273,13 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner") }), true);
       expect((await w.send("POST", ACCEPT, body, await w.signIn("sam", 30))).status).toBe(200);
       expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.detail, row.outcome])).toEqual([["task.findings.accepted", SAM, "role:co_owner", "ok"]]);
+    });
+
+    it("an audit store that fails never fails the accept: Code's accept stands and the answer is 200", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      vi.spyOn(w.audit, "append").mockRejectedValue(new Error("audit store down"));
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
+      expect(pageCalls(w)).toHaveLength(1);
     });
 
     it("an org owner who is not on People gets no Accept offer, is refused, and Code is not asked", async () => {
