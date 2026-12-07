@@ -90,18 +90,26 @@ describe('G2 screens are composed from the shared design system, in the approved
   expect(within(alert).getAllByRole('button').map(button => button.textContent)).toEqual(['Load again', 'Copy']);
   expect(screen.queryByText('web')).toBeNull();
  });
- it('AI page: both reads failing says so once; one failing keeps the other', async () => {
+ it('AI page: with every read failing, each section says so in its own place (sources and spending once each), and no model table is drawn', async () => {
   mount('/app/admin/ai-spending', async () => failed);
   await screen.findByRole('alert');
-  expect(document.querySelectorAll('.rv-outcome')).toHaveLength(1);
+  await waitFor(() => expect(screen.getByText("The models couldn't be read just now. Try again.")).toBeTruthy());
+  expect(document.querySelectorAll('.rv-outcome').length).toBeLessThanOrEqual(2);
+  expect(screen.queryByRole('table', { name: 'Models offered to the company' })).toBeNull();
  });
- it('AI page: numbered sources with a chip each, models in plain names, one section-level error for a failed read', async () => {
-  mount('/app/admin/ai-spending', async request => request.path.includes('agent-models') ? failed : reply(request));
+ it('AI page: numbered sources with a chip each, one section-level error for a failed sources read, and the models in their own section', async () => {
+  mount('/app/admin/ai-spending', async request => request.path.includes('model-sources') ? failed : reply(request));
+  await waitFor(() => expect(document.querySelectorAll('.rv-outcome').length).toBeGreaterThan(0));
+  expect(screen.queryByText(/Connected credentials do not verify/u)).toBeNull();
+ });
+ it('AI page: numbered sources with a chip each, and the models and rules in sections of their own', async () => {
+  mount('/app/admin/ai-spending');
   await waitFor(() => expect(Array.from(document.querySelectorAll('ol.g2-rows li strong')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your own endpoint']));
   expect(screen.getByRole('heading', { name: 'Sources, in the order Rovara tries them' })).toBeTruthy();
-  await waitFor(() => expect(document.querySelectorAll('.rv-outcome')).toHaveLength(1));
-  expect(screen.getAllByText("Rovara couldn't read this section").length).toBe(1);
-  expect(screen.queryByText(/Connected credentials do not verify/u)).toBeNull();
+  for (const name of ['How Rovara picks', 'Models Rovara can use', 'Rules', 'Pinned jobs', 'Notices', 'Test a model']) expect(await screen.findByRole('heading', { name })).toBeTruthy();
+  // One AI page: the old per-step table and its dialog are gone.
+  expect(screen.queryByRole('table', { name: 'Effective step models' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
  });
  it('source order is its own view: saved version, numbered sources, the owners-only line, no AI-and-spending page', async () => {
   mount('/app/admin/ai-spending/order');

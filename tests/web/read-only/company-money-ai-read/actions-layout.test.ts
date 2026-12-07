@@ -24,19 +24,16 @@ it('feature page: Rename, Merge into and Mark done are in the selected feature c
  expect(document.querySelector('.g2-feature-actions')).toBeNull();
  expect(within(card).getAllByRole('button', { name: /^Move / })[0]!.textContent).toBe('Move');
 });
-it('AI: Change order and Change a model are in their section headers; no second settings stack, no zone-named time', async () => {
+it('AI: Change order is in its section header; the model sections follow; no second settings stack, no zone-named time', async () => {
  mount('/app/admin/ai-spending', transport);
  const order = await screen.findByRole('button', { name: 'Change order' });
  expect(order.closest('.g2-sec-head')?.querySelector('h2')?.textContent).toBe('Sources, in the order Rovara tries them');
- const change = await screen.findByRole('button', { name: 'Change a model' });
- expect(change.closest('.g2-sec-head')?.querySelector('h2')?.textContent).toBe('The model each step uses now');
+ expect(await screen.findByRole('heading', { name: 'Models Rovara can use' })).toBeTruthy();
+ expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
  expect(screen.queryByText('Company AI connections')).toBeNull();
+ // Nothing is changed yet, so there is no Save on the page apart from the learning model's own.
  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
  expect(document.body.textContent).not.toMatch(/Read at|UTC|stored snapshot/u);
- // One labelled Save for the company model.
- fireEvent.click(change);
- await screen.findByRole('combobox', { name: 'Company model' });
- expect(screen.getAllByRole('button', { name: /^Save/ }).map(button => button.textContent).filter(text => text === 'Save company model')).toHaveLength(1);
 });
 it('product AI: each project row has one action; its panel holds the providers, the spending limit and the approved spend; the Project field is below the rows', async () => {
  mount('/app/admin/product-ai?project=web', transport);
@@ -69,34 +66,11 @@ it('a legacy address hash focuses its section on the rebuilt AI page', async () 
  await screen.findByRole('button', { name: 'Change order' });
  await waitFor(() => expect(document.activeElement).toBe(document.getElementById('ai-connections')));
 });
-it('AI: Change a model is not drawn when the models read does not say the person may change them', async () => {
- mount('/app/admin/ai-spending', async r => r.path.endsWith('/agent-models') ? { status: 200, body: { ...(reply(r).body as object), canChange: false } } : transport(r));
- await screen.findByRole('button', { name: 'Change order' });
- expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
-});
 it('product AI: a row whose status is not read draws no Manage, Fix or Add a provider', async () => {
  mount('/app/admin/product-ai', async r => r.path === '/v1/app/projects/web/product-ai' ? { status: 200, body: { ...(reply(r).body as object), key: {}, vertex: {} } } : transport(r));
  const list = await screen.findByRole('table', { name: 'Projects' });
  await waitFor(() => expect(within(list).queryByText('Reading…')).toBeNull());
  expect(within(list).queryAllByRole('button')).toHaveLength(0);
-});
-it('company model: Save company model waits for a chosen model and writes the model only (no limit, no source)', async () => {
- const writes: string[] = [];
- // No saved monthly limit and no saved source: the live setup Save would write both; the company page's Save must not.
- mount('/app/admin/ai-spending', async r => {
-  if (r.method !== 'GET') { writes.push(`${r.method} ${r.path}`); return { status: 200, body: { model: 'other-model', source: 'company', canChange: true, offered: ['fixture-model', 'other-model'], preselect: 'fixture-model' } }; }
-  if (r.path.endsWith('/org/settings')) return { status: 200, body: { version: 1, settings: {} } };
-  if (r.path.endsWith('/org/agent-ai')) return { status: 200, body: { version: 0, source: null, choices: [{ source: 'rovara', available: true }] } };
-  if (r.path.endsWith('/engine-model')) return { status: 200, body: { model: 'fixture-model', source: 'company', canChange: true, offered: ['fixture-model', 'other-model'], preselect: 'fixture-model' } };
-  return transport(r);
- });
- fireEvent.click(await screen.findByRole('button', { name: 'Change a model' }));
- const save = await screen.findByRole('button', { name: 'Save company model' });
- expect(save).toHaveProperty('disabled', true);
- fireEvent.change(await screen.findByLabelText('Company model'), { target: { value: 'other-model' } });
- expect(save).toHaveProperty('disabled', false);
- fireEvent.click(save);
- await waitFor(() => expect(writes).toEqual(['PUT /v1/app/org/engine-model']));
 });
 it('AI: Change order stays disabled while no source can be used', async () => {
  mount('/app/admin/ai-spending', async r => r.path.endsWith('/model-sources') ? { status: 200, body: { ...(reply(r).body as { sources: Array<object> }), sources: (reply(r).body as { sources: Array<object> }).sources.map(item => ({ ...item, available: false })) } } : transport(r));

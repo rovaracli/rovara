@@ -9,7 +9,7 @@ import { ApiError } from '../../api/errors.js';
 import { readCostReport, readFeatureDetail, REPORT_PATH } from '../../api/admin-report.js';
 import { readProductAi } from '../../api/admin-product-ai.js';
 import { readAgentModels } from '../../api/agent-models.js';
-import { readEngineModel } from '../../api/ai-spend.js';
+import { readModelPolicy } from '../../api/model-policy.js';
 import { readLearningModel } from '../../api/learning-model.js';
 import { readAgentAi } from '../../api/admin-agent-ai.js';
 import { readCompanySettings } from '../../api/admin-company.js';
@@ -60,7 +60,7 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   }
   if (route === '/v1/app/org/model-sources') return sourcesReader(context.orgId, context.developerId).parse(body);
   if (route === '/v1/app/org/agent-models') return readAgentModels(body);
-  if (route === '/v1/app/org/engine-model') return readEngineModel(body);
+  if (route === '/v1/app/org/model-policy') return readModelPolicy(body);
   if (route === '/v1/app/org/learning-model') return readLearningModel(body);
   if (route === '/v1/app/org/agent-ai') return readAgentAi(body);
   if (route === '/v1/app/org/settings') return readCompanySettings(body);
@@ -145,10 +145,11 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
    return typeof feature['id'] === 'string' && /^ft_[a-z0-9]{20}$/u.test(feature['id']) && typeof feature['name'] === 'string' && ['open', 'done'].includes(String(feature['state']));
   }
   if (/\/tasks\/[^/]+\/feature$/u.test(input.path)) return object(data['task'])['taskId'] === input.path.split('/')[4];
-  if (input.path.endsWith('/agent-models')) return data['ok'] === true && data['revision'] === Number(object(input.body)['expectedRevision']) + 1;
+  // The company's AI record: saved when Code answers ok with a newer revision than the one the draft was made against.
+  if (input.path.endsWith('/org/model-policy')) return data['ok'] === true && typeof data['revision'] === 'number' && data['revision'] > Number(object(input.body)['expectedRevision']);
   if (input.path.endsWith('model-sources-order')) return sourceOrderReceipt.safeParse(response.body).success;
   const saved = object(parse(input.path, response.body)), body = object(input.body);
-  if (input.path.endsWith('/engine-model') || input.path.endsWith('/learning-model')) return body['model'] === null ? saved['source'] === 'install' : saved['model'] === body['model'];
+  if (input.path.endsWith('/learning-model')) return body['model'] === null ? saved['source'] === 'install' : saved['model'] === body['model'];
   if (input.path.endsWith('/agent-ai')) return saved['source'] === body['source'];
   return Object.keys(saved).length > 0;
  }
@@ -156,10 +157,13 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   // The project's Bedrock role form asks Cloud for the AWS command that makes the role. That POST changes nothing (it only builds text), so it needs no read to fence and no lock;
   // it is still made only for the signed-in company admin of this page, and the server decides.
   if (input.method === 'POST' && /^\/v1\/app\/projects\/[^/]+\/product-ai\/bedrock\/setup$/u.test(input.path)) { await identity(); return host.transport.request(input); }
+  // The AI page's preview changes nothing (Code only reads the draft), and "Test a model" is single-use on Code's side (a cost is shown first, a confirm is spent once and audited before the one call). Neither needs a fenced read; both are made only
+  // for the signed-in owner or admin of this page, and the server decides.
+  if (input.method === 'POST' && (input.path === '/v1/app/org/model-policy/preview' || input.path === '/v1/app/org/test-model')) { await identity(); return host.transport.request({ ...input, retry: 'never' }); }
   if (input.method === 'GET') {
    // Unknown supplementary live-screen reads retain their own readers and policy.
    const probe = input.path.split('?')[0]!;
-   const tracked = probe.startsWith(REPORT_PATH) || /^\/v1\/app\/projects\/[^/]+\/product-ai$/u.test(probe) || ['/v1/app/org/model-sources', '/v1/app/org/agent-models', '/v1/app/org/engine-model', '/v1/app/org/learning-model', '/v1/app/org/agent-ai', '/v1/app/org/settings'].includes(probe);
+   const tracked = probe.startsWith(REPORT_PATH) || /^\/v1\/app\/projects\/[^/]+\/product-ai$/u.test(probe) || ['/v1/app/org/model-sources', '/v1/app/org/agent-models', '/v1/app/org/model-policy', '/v1/app/org/learning-model', '/v1/app/org/agent-ai', '/v1/app/org/settings'].includes(probe);
    if (!tracked) return host.transport.request(input);
    const result = await read(input.path);
    // The exact live readers consume this wire body; only the parsed projection enters the fence.
@@ -236,8 +240,14 @@ export function moneyAiActionHost(host: AppHost, client: QueryClient, context: A
   // The company settings (the monthly limit) and who pays: observed when the read shows a newer version holding exactly what was sent.
   if (route.endsWith('/org/settings')) { const sent = object(object(body['settings'])['budgets'])['companyMonthlyUsdMicros']; return typeof data['version'] === 'number' && data['version'] > Number(body['expectedVersion']) && typeof data['monthlyCapUsd'] === 'number' && typeof sent === 'number' && Math.round(data['monthlyCapUsd'] * 1_000_000) === sent; }
   if (route.endsWith('/org/agent-ai')) return typeof data['version'] === 'number' && data['version'] > Number(body['expectedVersion']) && data['source'] === body['source'];
-  if (route.endsWith('/engine-model') || route.endsWith('/learning-model')) return body['model'] === null ? data['source'] === 'install' : data['model'] === body['model'];
-  if (route.endsWith('/agent-models')) return typeof data['revision'] === 'number' && data['revision'] > Number(body['expectedRevision']) && (data['steps'] as Array<{ stage: string; setting: string | null }> | undefined)?.some(step => step.stage === body['stage'] && step.setting === (body['action'] === 'clear' ? null : body['model'])) === true;
+  // The company's AI record: a newer revision that holds exactly what was sent (each pin, and the rules when sent).
+  if (route.endsWith('/org/model-policy')) {
+   const pins = object(data['pins']), sent = object(body['pins']), rules = object(data['rules']), sentRules = object(body['rules']);
+   return typeof data['revision'] === 'number' && data['revision'] > Number(body['expectedRevision'])
+    && Object.entries(sent).every(([job, want]) => want === null ? object(pins[job])['model'] == null : object(pins[job])['model'] === object(want)['model'])
+    && (body['rules'] === undefined || ['sources', 'rovaraAi', 'makersAllowed', 'minimumTier'].every(key => JSON.stringify(rules[key]) === JSON.stringify(sentRules[key])));
+  }
+  if (route.endsWith('/learning-model')) return body['model'] === null ? data['source'] === 'install' : data['model'] === body['model'];
   if (route.endsWith('/model-sources-order')) return typeof data['revision'] === 'number' && data['revision'] > Number(body['expectedRevision']) && JSON.stringify(data['order']) === JSON.stringify(body['order']);
   // A move is observed when the task has left this feature's page (only when the page lists every task, so a truncated list proves nothing).
   if (/\/tasks\/[^/]+\/feature$/u.test(route)) { const tasks = data['tasks'] as Array<{ taskId: string }> | undefined; return Array.isArray(tasks) && data['tasksTotal'] === tasks.length && !tasks.some(task => task.taskId === route.split('/')[4]); }

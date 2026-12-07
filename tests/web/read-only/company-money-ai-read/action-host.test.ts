@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { moneyAiActionHost } from '../../../../packages/ui/src/screens/company-money-ai-read/action-host.js';
 import { createQueryClient } from '../../../../packages/ui/src/api/query.js';
-import { fixtureHost, scope, report, detail, FEATURE, product, sources, models } from './fixtures.js';
+import { fixtureHost, scope, report, detail, FEATURE, product, sources, policy } from './fixtures.js';
 import type { ApiRequest, ApiResponse } from '../../../../packages/ui/src/host.js';
 import '../../support/render.js'; // installs the faithful exclusive Web Locks shim
 const F2 = 'ft_bbbbbbbbbbbbbbbbbbbb', taskId = 'task-1';
@@ -18,9 +18,8 @@ const cases: Case[] = [
  { name: 'New feature', read: base, snapshot: report, input: { method: 'POST', path: `${base}/features`, body: { name: 'Refund receipts' } }, answer: { feature } },
  ...(['rename', 'merge', 'state', 'reopen'] as const).map(action => ({ name: action, read: `${base}/features/${FEATURE}`, snapshot: action === 'reopen' ? { ...detail, feature: { ...detail.feature, state: 'done' } } : detail, input: { method: 'POST' as const, path: `${base}/features/${FEATURE}/${action === 'reopen' ? 'state' : action}`, body: action === 'rename' ? { name: 'Refund receipts' } : action === 'merge' ? { into: F2 } : { state: action === 'state' ? 'done' : 'open' } }, answer: { feature } })),
  { name: 'Move to feature', read: `${base}/features/${FEATURE}`, snapshot: detail, input: { method: 'POST', path: `/v1/app/tasks/${taskId}/feature`, body: { feature: F2 } }, answer: { task: { taskId, feature: { id: F2 } } } },
- { name: 'Company model', read: '/v1/app/org/engine-model', snapshot: model, input: { method: 'PUT', path: '/v1/app/org/engine-model', body: { model: 'other-model' } }, answer: { ...model, model: 'other-model' } },
  { name: 'Learning model', read: '/v1/app/org/learning-model', snapshot: model, input: { method: 'PUT', path: '/v1/app/org/learning-model', body: { model: 'other-model' } }, answer: { ...model, model: 'other-model' } },
- { name: 'Step model', read: '/v1/app/org/agent-models', snapshot: models, input: { method: 'POST', path: '/v1/app/org/agent-models', body: { action: 'set', stage: 'build', model: 'fixture-model', expectedRevision: 3 } }, answer: { ok: true, revision: 4 } },
+ { name: 'AI record', read: '/v1/app/org/model-policy', snapshot: policy, input: { method: 'PUT', path: '/v1/app/org/model-policy', body: { expectedRevision: 3, pins: { build: { model: 'fixture-model' } } } }, answer: { ok: true, revision: 4, lessSafe: false, changes: [] } },
  { name: 'Change source order', read: '/v1/app/org/model-sources', snapshot: sources, input: { method: 'PUT', path: '/v1/app/org/model-sources-order', body: { requestId: 'c49e20e8-c9d8-49b2-9a63-01d5a3edea96', expectedOrgId: scope.orgId, expectedDeveloperId: scope.developerId, expectedRevision: 3, order: ['custom_endpoint', 'anthropic_key'] } }, answer: { revision: 4, order: ['custom_endpoint', 'anthropic_key'] } },
  // Approve / Withdraw of the approved eval spend (the live page's section): same path, same body, same observation.
  { name: 'approve eval spend', read: productPath, snapshot: product, input: { method: 'PUT', path: `${productPath}/eval-approval`, body: { requestId: 'c49e20e8-c9d8-49b2-9a63-01d5a3edea96', expectedRevision: 3, approval: APPROVAL } }, answer: { ...product, revision: 4, evalApproval: { ...APPROVAL, approvedAt: 1, approvedByYou: true, state: 'current' } } },
@@ -105,7 +104,7 @@ it('a failed latest read fences an older success even when the transport recover
  await expect(f.host.transport.request(c.input)).rejects.toThrow(); expect(f.sent).toEqual([]);
 });
 it.each(['revision', 'version', 'offered'] as const)('rejects an invalid %s at the unchanged snapshot', async kind => {
- const original = cases.find(c => c.name === (kind === 'offered' ? 'Company model' : 'Step model'))!;
+ const original = cases.find(c => c.name === (kind === 'offered' ? 'Learning model' : kind === 'revision' ? 'AI record' : 'Monthly limit'))!;
  const c = { ...original, input: { ...original.input, body: { ...original.input.body as object, ...(kind === 'offered' ? { model: 'not-offered' } : kind === 'revision' ? { expectedRevision: 99 } : { expectedVersion: 99 }) } } };
  const f = fixture(c); await f.host.transport.request({ method: 'GET', path: c.read });
  await expect(f.host.transport.request(c.input)).rejects.toThrow(); expect(f.sent).toEqual([]);
@@ -210,7 +209,7 @@ describe.each(cases.filter(c => !['merge', 'Move to feature'].includes(c.name)))
    const snapshot = c.snapshot as Record<string, unknown>;
    const result = c.name === 'New feature' ? { ...snapshot, features: [{ id: F2, name: 'Refund receipts' }] }
     : ['rename', 'state', 'reopen'].includes(c.name) ? { ...snapshot, feature: { ...snapshot['feature'] as object, ...feature, ...(c.name === 'rename' ? { name: body['name'] } : { state: body['state'] }) } }
-    : c.name === 'Step model' ? { ...snapshot, revision: 4, steps: [{ stage: 'build', setting: 'fixture-model', effective: { model: 'fixture-model', companyDefault: false }, refused: false }] }
+    : c.name === 'AI record' ? { ...snapshot, revision: 4, pins: { build: { model: 'fixture-model', source: 'owner', by: 'Priya', at: '2026-12-06T10:00:00.000Z' } } }
     : c.name === 'Change source order' ? { ...snapshot, revision: 4, order: body['order'] }
     : c.answer;
    return { status: 200, body: result };
@@ -251,8 +250,8 @@ const REFUSALS = [
  { name: 'Vertex', case: 'connect Vertex', status: 422, code: 'REFUSED', text: 'Google did not accept this Workload identity provider.' },
  { name: 'eval budget', case: 'save eval budget', status: 400, code: 'CONFIG_INVALID', text: 'The eval budget must be a whole number of calls.' },
  { name: 'key', case: 'connect key', status: 403, code: 'FORBIDDEN', text: 'Only a company admin or the project administrator can change this.' },
- { name: 'company model', case: 'Company model', status: 403, code: 'FORBIDDEN', text: 'Only a company owner or admin can change the model.' },
- { name: 'step model needing a second admin', case: 'Step model', status: 403, code: 'SECOND_PERSON_REQUIRED', text: 'Another admin must approve this change.' },
+ { name: 'AI record', case: 'AI record', status: 403, code: 'FORBIDDEN', text: 'Only a company owner or admin can change the company AI settings.' },
+ { name: 'AI record needing a second admin', case: 'AI record', status: 403, code: 'SECOND_PERSON_REQUIRED', text: 'Another admin must approve this change.' },
   { name: 'eval approval', case: 'approve eval spend', status: 403, code: 'FORBIDDEN', text: 'Only the project administrator or a company admin can approve eval spend.' },
 ] as const;
 describe.each(REFUSALS)('a clear refusal of $name', r => {
@@ -285,7 +284,7 @@ describe.each([
  ['a 4xx with no body', () => ({ status: 403, body: {} })],
  ['a network error', () => { throw new Error('network down'); }],
 ] as const)('%s keeps the lock', (_name, answer) => {
- it.each(['connect Vertex', 'save eval budget', 'Company model', 'Step model', 'Change source order'])('%s stays locked', async name => {
+ it.each(['connect Vertex', 'save eval budget', 'AI record', 'Change source order'])('%s stays locked', async name => {
   const c = cases.find(item => item.name === name)!;
   const f = fixture(c, input => input.method !== 'GET' ? answer() : undefined);
   await f.host.transport.request({ method: 'GET', path: c.read });

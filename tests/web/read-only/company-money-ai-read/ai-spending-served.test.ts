@@ -82,39 +82,30 @@ describe('AI and spending: the status chip says served facts', () => {
  });
 });
 const rovaraPays = { version: 0, source: null, effectiveSource: 'rovara', sourceIsDefault: true, choices: [{ source: 'rovara', available: true }] };
-describe('AI and spending: the models section names a source only when the served effective source is that source', () => {
- it('Rovara\'s AI is the served effective source: the title names it', async () => {
-  mount('/app/admin/ai-spending', async r => r.path.endsWith('/org/agent-ai') ? { status: 200, body: rovaraPays } : reply(r));
-  const section = await screen.findByRole('region', { name: 'Models' });
-  await waitFor(() => expect(within(section).getByRole('heading', { name: "Models offered through Rovara's AI" })).toBeTruthy());
+describe('AI and spending: the models section is the whole catalog, whoever pays', () => {
+ const heading = 'Models Rovara can use';
+ it('is titled the same whether Rovara\'s AI, a company source or nothing served pays, and names no per-source claim', async () => {
+  for (const agentAi of [{ status: 200, body: rovaraPays }, failed, undefined]) {
+   const { unmount } = mount('/app/admin/ai-spending', async r => r.path.endsWith('/org/agent-ai') && agentAi !== undefined ? agentAi : reply(r)).view;
+   const section = await screen.findByRole('region', { name: heading });
+   expect(within(section).getByRole('heading', { name: heading })).toBeTruthy();
+   expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull(); expect(screen.queryByText(/Models you can use/u)).toBeNull();
+   unmount();
+  }
  });
- it('a company source pays (the default fixture: Your Anthropic key): the title makes no per-source claim', async () => {
-  mount('/app/admin/ai-spending');
-  expect(await screen.findByText('Your Anthropic key', { selector: 'dd' })).toBeTruthy();
-  const section = await screen.findByRole('region', { name: 'Models' });
-  expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy();
-  expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull();
- });
- it('the who-pays read failed: no source is named in the title', async () => {
-  mount('/app/admin/ai-spending', async r => r.path.endsWith('/org/agent-ai') ? failed : reply(r));
-  const section = await screen.findByRole('region', { name: 'Models' });
-  await waitFor(() => expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy());
-  expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull();
- });
-});
-describe('AI and spending: the models section lists offered[]', () => {
- it('lists offered[] under the served title, with no per-source claim and no literal Unknown', async () => {
+ it('lists every offered model in a table with plain names, no per-source claim and no literal Unknown', async () => {
   mount('/app/admin/ai-spending', async r => r.path.endsWith('agent-models') ? { status: 200, body: { ...models, offered: ['claude-sonnet-4-5', 'claude-haiku-4-5'] } } : reply(r));
-  const section = await screen.findByRole('region', { name: 'Models' });
-  expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy();
-  expect(await within(section).findByText('Claude Sonnet 4.5, Claude Haiku 4.5')).toBeTruthy();
+  const section = await screen.findByRole('region', { name: heading });
+  const table = await within(section).findByRole('table', { name: 'Models offered to the company' });
+  expect(within(table).getByText('Claude Sonnet 4.5')).toBeTruthy(); expect(within(table).getByText('Claude Haiku 4.5')).toBeTruthy();
   expect(screen.queryByText(/Which source offers each model/u)).toBeNull(); expect(screen.queryByText('Models each source offers')).toBeNull();
   noUnknown(section);
  });
- it('a failed models read shows the section-level failure, not the offered title with facts', async () => {
+ it('a failed models read shows a plain line in the section, not the table', async () => {
   mount('/app/admin/ai-spending', async r => r.path.endsWith('agent-models') ? failed : reply(r));
-  const section = await screen.findByRole('region', { name: 'Models' });
-  await waitFor(() => expect(within(section).getByText("Rovara couldn't read this section")).toBeTruthy());
+  const section = await screen.findByRole('region', { name: heading });
+  await waitFor(() => expect(within(section).getByText("The models couldn't be read just now. Try again.")).toBeTruthy());
+  expect(within(section).queryByRole('table')).toBeNull();
   expect(within(section).queryByText('fixture-model')).toBeNull();
  });
 });

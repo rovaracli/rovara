@@ -1,8 +1,6 @@
-// Guided onboarding PR 15 (DEC 254l item 7, DEC 254n item 1): the "AI and spending" step's reads. Cloud answers them from Rovara Code as the
+// Guided onboarding PR 15 (DEC 254l item 7, DEC 254n item 1): the "AI and spending" step's project reads (the company's models moved to api/model-policy.ts). Cloud answers them from Rovara Code as the
 // signed-in person (packages/cloud-server/src/ai-spend-routes.ts). Every reader is total over untrusted data: a body that is not the shape throws
 // ("couldn't be read"), never half drawn.
-import { rememberModelNames } from "./model-names.js";
-export const ENGINE_MODEL_PATH = "/v1/app/org/engine-model";
 export const spendLimitsPath = (project: string) => `/v1/app/projects/${encodeURIComponent(project)}/spend-limits`;
 /**
  * The company monthly limit the step prefills when none is saved yet, in US dollars: the existing placeholder company cap (contracts org-budget.ts
@@ -11,34 +9,6 @@ export const spendLimitsPath = (project: string) => `/v1/app/projects/${encodeUR
 export const COMPANY_MONTHLY_DEFAULT_USD = 500;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const MODEL_ID = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62}(?::[a-z0-9][a-z0-9._-]{0,31})?)$/u;
-
-export interface EngineModelRead {
- /** Friendly names by model id (Code's optional `displayName` next to the company model, passed on by Cloud); an id with none shows as the id. */
- displayNames?: Record<string, string>;
- /** What the company's tasks use now: its own model, else this Rovara's default; null when there is none. */
- model: string | null;
- /** "company" once the company saved its own model; "install" while it follows this Rovara's default. */
- source: "company" | "install";
- /** Only when the company chose no model and its sources cannot run this Rovara's default: that default, which `model` (the best offered) replaces. */
- defaultNotOffered?: string;
- /** The models the company's gateway offers it now, best first. */
- offered: string[];
- /** The model the picker starts on. */
- preselect: string;
- /** Whether this person may change it (a company owner or admin). */
- canChange: boolean;
-}
-export function readEngineModel(body: unknown): EngineModelRead {
- if (!isRecord(body)) throw new Error("not the company's AI model");
- const { model, source, offered, preselect, canChange, defaultNotOffered } = body;
- const displayNames = rememberModelNames(isRecord(body["displayNames"]) ? body["displayNames"] : undefined);
- if (!(model === null || (typeof model === "string" && MODEL_ID.test(model))) || (source !== "company" && source !== "install") || typeof canChange !== "boolean") throw new Error("not the company's AI model");
- if (!Array.isArray(offered) || offered.length === 0 || !offered.every(id => typeof id === "string" && MODEL_ID.test(id)) || typeof preselect !== "string" || !offered.includes(preselect)) throw new Error("not the company's AI model");
- if (defaultNotOffered !== undefined && !(typeof defaultNotOffered === "string" && MODEL_ID.test(defaultNotOffered))) throw new Error("not the company's AI model");
- return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect, canChange, ...(displayNames === undefined ? {} : { displayNames }) };
-}
-
 export interface SpendLimitsRead {
  project: string;
  revision: number;

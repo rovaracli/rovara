@@ -1,15 +1,14 @@
 // Guided onboarding PR 15 (DEC 254l item 7, DEC 254n item 1): the "AI and spending" step's Code-answered routes through Cloud's handler
 // (ai-spend-routes.ts), and the step's whole save through the existing Cloud money routes, with two companies.
 //
-// The pretend Code here keeps two companies and applies Code's rules: the engine model (Code #835: any member reads, an owner or admin sets one
-// from the gateway's live list for THEIR company) and a project's cost settings (Code's M4a: members of the project's company read, the project's
+// The pretend Code here keeps two companies and applies Code's rules: a project's cost settings (Code's M4a: members of the project's company read, the project's
 // administrator changes them (no step-up since owner DEC 254zzz73), revision-checked, never above the company's limit). Cloud must pass the person's own token,
 // never let the browser name a company, refuse first where it can (Code not asked), forward only checked members, check Code's answers, and
 // answer refusals in its fixed words.
 import { world as productAiWorld } from "./product-ai-world.js";
 import { describe, expect, it } from "vitest";
 import {
-  AI_SPEND_ANSWERS, AI_SPEND_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, engineModelView,
+  AI_SPEND_ANSWERS, AI_SPEND_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler,
   projectSettingsOf, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
 
@@ -29,8 +28,6 @@ const PEOPLE: Record<string, Person> = {
   nob: { id: "6".repeat(64), grants: {} },
 };
 const PROJECTS: Record<string, string> = { payments: A, ledger: B };
-const OFFERED: Record<string, string[]> = { [A]: ["zai.glm-4.7", "claude-sonnet-4-5"], [B]: ["zai.glm-4.6"] };
-const INSTALL_MODEL = "zai.glm-4.6";
 /** Company A's per-task limit at Code (a company bound): a project may not set more. */
 const A_TASK_LIMIT_USD = 50;
 
@@ -41,12 +38,7 @@ function setUp(override: Override = () => undefined) {
   const clock = { at: START };
   const calls: CodeCall[] = [];
   const byToken = new Map<string, { person: Person; steppedUp: boolean }>();
-  const models = new Map<string, string>();
   const settings = new Map<string, { overrides: Record<string, unknown>; revision: number }>([["payments", { overrides: { real_check: "their_ci_fix" }, revision: 2 }], ["ledger", { overrides: {}, revision: 0 }]]);
-  const engineView = (company: string) => {
-    const own = models.get(company), model = own ?? INSTALL_MODEL, offered = OFFERED[company]!;
-    return { model, source: own === undefined ? "install" : "company", offered, preselect: offered.includes(model) ? model : offered[0] };
-  };
   const settingsView = (project: string) => {
     const entry = settings.get(project)!;
     const own = entry.overrides["model_budget_usd"];
@@ -66,15 +58,6 @@ function setUp(override: Override = () => undefined) {
     }
     const replaced = override(call, person);
     if (replaced !== undefined) return replaced;
-    if (url.pathname === "/v1/dev/company/engine-model") {
-      if (person.company === undefined) return json(401, { error: { code: "AUTH_REQUIRED", message: LEAK } });
-      if (call.method === "GET") return json(200, engineView(person.company));
-      if (person.role !== "owner" && person.role !== "admin") return json(403, { error: { code: "FORBIDDEN", message: "Only a company owner or admin can change the company's AI model." } });
-      const model = (call.body as { model?: unknown } | undefined)?.model;
-      if (model !== null && (typeof model !== "string" || !OFFERED[person.company]!.includes(model))) return json(400, { error: { code: "CONFIG_INVALID", message: "That model isn't offered to this company now. Pick one from the list." } });
-      if (model === null) models.delete(person.company); else models.set(person.company, model);
-      return json(200, engineView(person.company));
-    }
     const match = /^\/v1\/dev\/projects\/([^/]+)\/settings$/u.exec(url.pathname);
     if (match === null) return json(404, { error: { code: "NOT_FOUND", message: "route not found" } });
     const project = decodeURIComponent(match[1]!);
@@ -117,129 +100,12 @@ function setUp(override: Override = () => undefined) {
     return { status: answered.status, body: JSON.parse(answered.body) as Record<string, unknown> & { error?: { code: string; message: string } }, text: answered.body };
   };
   const codeCalls = (path: string, method?: string) => calls.filter((call) => call.path.startsWith(path) && (method === undefined || call.method === method));
-  return { as, send, calls, codeCalls, models, settings, companies, audit, clock };
+  return { as, send, calls, codeCalls, settings, companies, audit, clock };
 }
-const ENGINE = "/v1/web/org/engine-model";
 const LIMITS = (project: string) => `/v1/web/projects/${project}/spend-limits`;
-const CODE_ENGINE = "/v1/dev/company/engine-model";
 const CODE_SETTINGS = "/v1/dev/projects/";
 
-describe("the company's AI model", () => {
-  it("any member reads it as themselves; only an owner or admin may change it; the company is never the browser's", async () => {
-    const w = setUp();
-    const cal = await w.as("cal");
-    const read = await w.send("GET", `${ENGINE}?company=${B}&orgId=${B}`, cal, undefined, { "x-rovara-company": B });
-    expect(read.status).toBe(200);
-    expect(read.body).toEqual({ model: INSTALL_MODEL, source: "install", offered: OFFERED[A], preselect: "zai.glm-4.7", canChange: false });
-    expect(w.codeCalls(CODE_ENGINE)).toEqual([expect.objectContaining({ method: "GET", search: "", authorization: `Bearer ${cal.token}` })]);
-    for (const call of w.calls) expect(JSON.stringify(call.headers)).not.toContain(B);
-    const ada = await w.as("ada");
-    expect((await w.send("GET", ENGINE, ada)).body).toMatchObject({ canChange: true });
-  });
-
-  it("a plain member's change is refused by Cloud in Code's words, and Code is not asked", async () => {
-    const w = setUp();
-    const cal = await w.as("cal", 10);
-    const refused = await w.send("PUT", ENGINE, cal, { model: "zai.glm-4.7" });
-    expect(refused).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: AI_SPEND_WORDS.notAdmin } } });
-    expect(w.codeCalls(CODE_ENGINE, "PUT")).toEqual([]);
-    expect(w.models.size).toBe(0);
-  });
-
-  it("an owner saves a model from their company's list: Code gets exactly { model } with the owner's token; company B's model and list are untouched", async () => {
-    const w = setUp();
-    const ada = await w.as("ada");
-    const saved = await w.send("PUT", `${ENGINE}?company=${B}`, ada, { model: "claude-sonnet-4-5" }, { "x-rovara-company": B });
-    expect(saved.status).toBe(200);
-    expect(saved.body).toEqual({ model: "claude-sonnet-4-5", source: "company", offered: OFFERED[A], preselect: "claude-sonnet-4-5", canChange: true });
-    expect(w.codeCalls(CODE_ENGINE, "PUT")).toEqual([expect.objectContaining({ body: { model: "claude-sonnet-4-5" }, authorization: `Bearer ${ada.token}`, search: "" })]);
-    expect(w.models.get(A)).toBe("claude-sonnet-4-5");
-    expect(w.models.has(B)).toBe(false);
-    const bea = await w.as("bea");
-    expect((await w.send("GET", ENGINE, bea)).body).toEqual({ model: INSTALL_MODEL, source: "install", offered: OFFERED[B], preselect: INSTALL_MODEL, canChange: true });
-    // B's admin can't pick A's model: B's own list decides at Code.
-    const other = await w.send("PUT", ENGINE, bea, { model: "claude-sonnet-4-5" });
-    expect(other).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: "That model isn't offered to this company now. Pick one from the list." } } });
-    expect(w.models.get(A)).toBe("claude-sonnet-4-5");
-    expect(w.models.has(B)).toBe(false);
-  });
-
-  it("a model that is not one id, or any other body, is refused before Code, without echoing it", async () => {
-    const w = setUp();
-    const ada = await w.as("ada");
-    for (const body of [{ model: "<script>x" }, { model: "" }, { model: 7 }, { model: "zai.glm-4.7", company: B }, {}, null, [], { model: "x".repeat(2000) }, { model: "a".repeat(129) }]) {
-      const r = await w.send("PUT", ENGINE, ada, body);
-      expect(r.status).toBe(400);
-      expect(r.body).toEqual(AI_SPEND_ANSWERS.invalid.body);
-    }
-    expect(w.codeCalls(CODE_ENGINE, "PUT")).toEqual([]);
-    // Clearing is Code's contract too (back to the install default).
-    expect((await w.send("PUT", ENGINE, ada, { model: null })).body).toMatchObject({ source: "install" });
-    expect(w.codeCalls(CODE_ENGINE, "PUT")[0]!.body).toEqual({ model: null });
-  });
-
-  it("Code's 400/403/503 sentences are shown as sent; a 404 and a 5xx stay fixed sentences and nothing of Code's text leaks there", async () => {
-    const said = (code: string, message: string) => ({ error: { code, message } });
-    const cases: Array<[Response, unknown, boolean]> = [
-      [json(404, { error: { code: "NOT_FOUND", message: "route not found" } }), AI_SPEND_ANSWERS.notYet.body, false],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment." } }), said("RUNTIME_UNAVAILABLE", "The AI models this company can use could not be read just now; nothing was changed. Try again in a moment."), true],
-      [json(503, { error: { code: "RUNTIME_UNAVAILABLE", message: LEAK } }), said("RUNTIME_UNAVAILABLE", LEAK), true],
-      [json(400, { error: { code: "CONFIG_INVALID", message: LEAK } }), said("CONFIG_INVALID", LEAK), true],
-      [json(403, { error: { code: "FORBIDDEN", message: LEAK } }), said("FORBIDDEN", LEAK), true],
-      [json(403, { error: { code: "REAUTH_REQUIRED", message: LEAK } }), AI_SPEND_ANSWERS.notAdmin.body, false],
-      [json(403, { error: { code: "FORBIDDEN" } }), AI_SPEND_ANSWERS.notAdmin.body, false],
-      [json(500, { error: { code: "X", message: LEAK } }), AI_SPEND_ANSWERS.unavailable.body, false],
-      [json(200, { model: LEAK, source: "company", offered: ["a"], preselect: LEAK }), AI_SPEND_ANSWERS.unavailable.body, false],
-    ];
-    for (const [response, expected, shown] of cases) {
-      const w = setUp((call) => (call.path === CODE_ENGINE ? response.clone() : undefined));
-      const ada = await w.as("ada");
-      for (const method of ["GET", "PUT"]) {
-        const r = await w.send(method, ENGINE, ada, method === "PUT" ? { model: "zai.glm-4.7" } : undefined);
-        expect(r.body).toEqual(expected);
-        if (!shown) expect(r.text).not.toContain(LEAK);
-      }
-    }
-  });
-
-  it("someone Code names no company for is refused before Code's engine-model route", async () => {
-    const w = setUp();
-    const nob = await w.as("nob");
-    for (const method of ["GET", "PUT"]) expect((await w.send(method, ENGINE, nob, method === "PUT" ? { model: "zai.glm-4.7" } : undefined)).body).toMatchObject({ error: { code: "NO_COMPANY" } });
-    expect(w.codeCalls(CODE_ENGINE)).toEqual([]);
-  });
-});
-
-describe("Code's engine-model answer is checked", () => {
-  const good = { model: "b", source: "company", offered: ["a", "b"], preselect: "b" };
-  it("passes Code's view through and refuses anything else", () => {
-    expect(engineModelView(good)).toEqual(good);
-    expect(engineModelView({ model: null, source: "install", offered: ["a"], preselect: "a" })).toBeDefined();
-    // Code's `defaultNotOffered`: the install default the sources cannot run, only while the company chose no model; accepted and passed on, nothing else is.
-    const replaced = { model: "gpt-5", source: "install", defaultNotOffered: "zai.glm-5", offered: ["gpt-5", "gpt-5-mini"], preselect: "gpt-5" };
-    expect(engineModelView(replaced)).toEqual(replaced);
-    expect(engineModelView({ ...replaced, source: "company" })).toBeUndefined();
-    expect(engineModelView({ ...replaced, defaultNotOffered: "not a model!" })).toBeUndefined();
-    expect(engineModelView({ ...replaced, extra: 1 })).toBeUndefined();
-    // Batch 1205E: Code's optional friendly names (`displayName` for `model`, `displayNames` by id): kept when plain short lines, dropped otherwise, and an older Code's answer is unchanged.
-    expect(engineModelView({ ...good, displayName: "Model B", displayNames: { a: "Model A", c: "Not offered but named" } })).toEqual({ ...good, displayNames: { b: "Model B", a: "Model A", c: "Not offered but named" } });
-    expect(engineModelView({ ...good, displayName: "x".repeat(101), displayNames: { a: "", "<x>": "Bad id", b: 7, c: "bell\u0007" } })).toEqual(good);
-    expect(engineModelView({ ...good, displayNames: "Model A" })).toEqual(good);
-    expect(engineModelView({ ...replaced, displayName: "GPT 5" })).toEqual({ ...replaced, displayNames: { "gpt-5": "GPT 5" } });
-    expect(engineModelView({ ...good, displayName: "Model B", extra: 1 })).toBeUndefined();
-    expect(engineModelView({ model: "z", source: "install", offered: ["a", "b"], preselect: "a" })).toBeDefined();
-    for (const bad of [
-      { ...good, extra: 1 }, { ...good, source: "other" }, { ...good, offered: [] }, { ...good, offered: ["a", "a"] }, { ...good, offered: ["<b>"] },
-      { ...good, preselect: "c" }, { ...good, preselect: "a" }, { model: "z", source: "install", offered: ["a", "b"], preselect: "b" }, { ...good, model: 3 },
-      { ...good, offered: Array.from({ length: 513 }, (_, i) => `m${String(i)}`) }, null, [],
-      // Each passes the preselect rule, so only its own check refuses it.
-      { model: "a", source: "company", offered: ["a", "<x>"], preselect: "a" }, { model: "a", source: "company", offered: ["a", "a"], preselect: "a" },
-      { model: "a", source: "company", offered: ["a", ...Array.from({ length: 512 }, (_, i) => `m${String(i)}`)], preselect: "a" },
-      { model: "<x>", source: "company", offered: ["a"], preselect: "a" }, { model: null, source: "install", offered: [], preselect: "a" },
-      { model: null, source: "install", offered: ["a", 5], preselect: "a" },
-    ]) expect(engineModelView(bad)).toBeUndefined();
-    expect(engineModelView({ model: "a", source: "company", offered: ["a", ...Array.from({ length: 511 }, (_, i) => `m${String(i)}`)], preselect: "a" })).toBeDefined();
-  });
+describe("Code's project settings answer is checked", () => {
   it("leaves out an applied amount that doesn't read", () => {
     for (const value of ["x", -1, Number.POSITIVE_INFINITY]) expect(projectSettingsOf({ revision: 1, overrides: {}, values: { model_budget_usd: { value } } })?.appliedUsd).toBeUndefined();
     expect(projectSettingsOf({ revision: 1, overrides: {}, values: { model_budget_usd: { value: null } } })?.appliedUsd).toBeNull();
@@ -392,47 +258,38 @@ async function capOf(w: ReturnType<typeof setUp>, company: string): Promise<unkn
 }
 
 describe("the whole step's save, two companies", () => {
-  /** What the step's one Save sends (packages/ui screens/setup/AiSpendStep.tsx): the monthly limit, the AI source, then ALWAYS the model. */
-  async function saveStep(w: ReturnType<typeof setUp>, who: { headers: Record<string, string> }, choice: { capMicros: number; source: string; model: string }) {
+  /** What the step's one Save sends (packages/ui screens/setup/AiSpendStep.tsx): the monthly limit, then the AI source (the models are Rovara's picks, set on Admin > AI). */
+  async function saveStep(w: ReturnType<typeof setUp>, who: { headers: Record<string, string> }, choice: { capMicros: number; source: string }) {
     const read = await w.send("GET", "/v1/web/org/settings", who);
     const settings = read.body["settings"] as Record<string, unknown>;
     const budgets = { ...(settings["budgets"] as Record<string, unknown>), companyMonthlyUsdMicros: choice.capMicros, learningMonthlyUsdMicros: Math.min((settings["budgets"] as { learningMonthlyUsdMicros: number }).learningMonthlyUsdMicros, choice.capMicros) };
     const cap = await w.send("PUT", "/v1/web/org/settings", who, { expectedVersion: read.body["version"], settings: { ...settings, budgets } });
     const agentAi = await w.send("GET", "/v1/web/org/agent-ai", who);
     const source = await w.send("PUT", "/v1/web/org/agent-ai", who, { expectedVersion: agentAi.body["version"], source: choice.source });
-    const model = await w.send("PUT", ENGINE, who, { model: choice.model });
-    return { cap, source, model };
+    return { cap, source };
   }
 
-  it("A's save writes A's limit, source and model only; B's stay as they were; members can't save any of it", async () => {
+  it("A's save writes A's limit and source only; B's stay as they were; members can't save any of it", async () => {
     const w = setUp();
     const ada = await w.as("ada", 10);
-    const saved = await saveStep(w, ada, { capMicros: 500_000_000, source: "rovara", model: "zai.glm-4.7" });
-    expect([saved.cap.status, saved.source.status, saved.model.status]).toEqual([200, 200, 200]);
+    const saved = await saveStep(w, ada, { capMicros: 500_000_000, source: "rovara" });
+    expect([saved.cap.status, saved.source.status]).toEqual([200, 200]);
     expect(await capOf(w, A)).toBe(500_000_000);
     expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara" });
-    // The preselected model is written explicitly, so the company no longer depends on the install default.
-    expect(saved.model.body).toMatchObject({ model: "zai.glm-4.7", source: "company" });
-    expect(w.models.get(A)).toBe("zai.glm-4.7");
     expect(await w.companies.settings(B)).toBeUndefined();
     expect(await w.companies.agentAi(B)).toBeUndefined();
-    expect(w.models.has(B)).toBe(false);
     const bea = await w.as("bea", 10);
-    const b = await saveStep(w, bea, { capMicros: 100_000_000, source: "anthropic_key", model: "zai.glm-4.6" });
-    expect([b.cap.status, b.source.status, b.model.status]).toEqual([200, 200, 200]);
+    const b = await saveStep(w, bea, { capMicros: 100_000_000, source: "anthropic_key" });
+    expect([b.cap.status, b.source.status]).toEqual([200, 200]);
     expect(await capOf(w, A)).toBe(500_000_000);
     expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara" });
-    expect(w.models.get(A)).toBe("zai.glm-4.7");
     // Each company's reads are its own.
     expect((await w.send("GET", "/v1/web/org/budget-settings", ada)).body).toMatchObject({ orgId: A, orgMonthly: { microdollars: 500_000_000 } });
     expect((await w.send("GET", "/v1/web/org/budget-settings", bea)).body).toMatchObject({ orgId: B, orgMonthly: { microdollars: 100_000_000 } });
-    // A plain member can read the model but save none of the three.
+    // A plain member can save neither.
     const cal = await w.as("cal", 10);
-    expect((await w.send("GET", ENGINE, cal)).status).toBe(200);
     expect((await w.send("GET", "/v1/web/org/settings", cal)).status).toBe(403);
     expect((await w.send("PUT", "/v1/web/org/agent-ai", cal, { expectedVersion: 1, source: "anthropic_key" })).status).toBe(403);
-    expect((await w.send("PUT", ENGINE, cal, { model: "claude-sonnet-4-5" })).status).toBe(403);
-    expect(w.models.get(A)).toBe("zai.glm-4.7");
     expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara" });
   });
 
@@ -441,11 +298,10 @@ describe("the whole step's save, two companies", () => {
     const cal = await w.as("cal");
     expect((await w.send("PUT", "/v1/web/org/settings", cal, { expectedVersion: 0, settings: {} })).status).toBe(403);
     expect((await w.send("PUT", "/v1/web/org/agent-ai", cal, { expectedVersion: 0, source: "rovara" })).status).toBe(403);
-    expect((await w.send("PUT", ENGINE, cal, { model: "zai.glm-4.7" })).status).toBe(403);
     expect(await w.companies.settings(A)).toBeUndefined();
     expect(await w.companies.agentAi(A)).toBeUndefined();
-    const saved = await saveStep(w, await w.as("ada"), { capMicros: 500_000_000, source: "rovara", model: "zai.glm-4.7" });
-    expect([saved.cap.status, saved.source.status, saved.model.status]).toEqual([200, 200, 200]);
+    const saved = await saveStep(w, await w.as("ada"), { capMicros: 500_000_000, source: "rovara" });
+    expect([saved.cap.status, saved.source.status]).toEqual([200, 200]);
     expect(await capOf(w, A)).toBe(500_000_000);
   });
 });

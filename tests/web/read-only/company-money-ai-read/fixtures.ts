@@ -1,6 +1,7 @@
 import { readCostReport, readFeatureDetail } from '../../../../packages/ui/src/api/admin-report.js';
 import { readProductAi } from '../../../../packages/ui/src/api/admin-product-ai.js';
 import { readAgentModels } from '../../../../packages/ui/src/api/agent-models.js';
+import { readModelPolicy } from '../../../../packages/ui/src/api/model-policy.js';
 import { modelSourcesSnapshot } from '../../../../packages/ui/src/screens/admin/models/source-order.js';
 import type { ApiRequest, ApiResponse, AppHost } from '../../../../packages/ui/src/host.js';
 import type { AdminContext } from '../../../../packages/ui/src/screens/admin/admin-context.js';
@@ -11,6 +12,8 @@ export const report = readCostReport.parse({ range: {}, asOf: '2026-11-21T15:20:
 export const detail = readFeatureDetail.parse({ feature: { id: FEATURE, name: 'Refunds', none: false, state: 'open' }, range: {}, asOf: report.asOf, totals: numbers, sources: [{ source: 'tracker', count: 2 }], tasks: [{ taskId: 'task-1', title: 'Handle duplicate refunds', project: 'web', origin: 'web', state: 'open', startedAt: report.asOf, costCents: 0, costUnavailable: true, unpricedCalls: 0, prsOpened: 0, prsMerged: 0, prLinks: [] }], tasksTotal: 2, unreadableTasks: 1, canChange: true, features: [] });
 export const sources = modelSourcesSnapshot.parse({ orgId: scope.orgId, developerId: scope.developerId, revision: 3, canChange: true, order: ['anthropic_key', 'custom_endpoint'], sources: [{ source: 'anthropic_key', available: true, connected: true, inOrder: true }, { source: 'custom_endpoint', available: false, connected: null, inOrder: true }] });
 export const models = readAgentModels({ revision: 3, canChange: true, offered: ['fixture-model'], steps: [{ stage: 'build', setting: null, effective: { model: 'fixture-model', companyDefault: true }, refused: false }, { stage: 'plan', setting: null, effective: null, refused: true }] });
+/** The company's one AI record (model system slice 7): no pins yet, Rovara's own rules. */
+export const policy = readModelPolicy({ revision: 3, canChange: true, migratesOnSave: false, rules: { sources: 'all', rovaraAi: 'fallback', makersAllowed: 'all', minimumTier: 'small' }, pins: {} });
 // The server always says canChange: true on this read; a body without it is NOT permission (action-host.test.ts proves that).
 export const product = { ...readProductAi({ project: 'web', revision: 3, key: { connected: true }, vertex: { connected: false }, evalBudget: { calls: 400, costMicros: 4000000 } }), canChange: true };
 export const denied: ApiResponse = { status: 403, body: { error: { code: 'FORBIDDEN', message: 'Fixture refusal' } } };
@@ -20,7 +23,8 @@ export function reply(request: ApiRequest): ApiResponse {
  if (request.method !== 'GET') throw new Error('G2 attempted a write');
  if (path === '/v1/app/org/report') return { status: 200, body: report };
  if (path === `/v1/app/org/report/features/${FEATURE}`) return { status: 200, body: detail };
- if (path === '/v1/app/org/engine-model' || path === '/v1/app/org/learning-model') return { status: 200, body: { model: 'fixture-model', source: 'company', offered: ['fixture-model'], preselect: 'fixture-model', canChange: true } };
+ if (path === '/v1/app/org/model-policy') return { status: 200, body: policy };
+ if (path === '/v1/app/org/learning-model') return { status: 200, body: { model: 'fixture-model', source: 'company', offered: ['fixture-model'], preselect: 'fixture-model', canChange: true } };
  if (path === '/v1/app/org/settings') return { status: 200, body: { version: 1, settings: { budgets: { companyMonthlyUsdMicros: 500000000 } } } };
  if (path === '/v1/app/org/agent-ai') return { status: 200, body: { version: 1, source: 'anthropic_key', choices: [{ source: 'anthropic_key', available: true }] } };
  if (path === '/v1/app/org/model-sources') return { status: 200, body: sources };

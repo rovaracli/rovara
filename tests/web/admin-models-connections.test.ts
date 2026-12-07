@@ -35,7 +35,8 @@ function mount(options: { path?: string; role?: "owner" | "admin" | "member"; th
 
 const source = { source: "anthropic_key", available: true, connected: true, inOrder: true, apiKey: "synthetic-private-value", suffix: "private-suffix", roleArn: "private-role" };
 const bodies: Record<string, unknown> = {
- "/v1/app/org/engine-model": { model: "claude-haiku-5-5", source: "install", offered: ["claude-haiku-5-5"], preselect: "claude-haiku-5-5", canChange: true },
+ "/v1/app/org/agent-models": { revision: 1, canChange: true, offered: ["claude-haiku-5-5"], steps: [{ stage: "build", setting: null, effective: { model: "claude-haiku-5-5", companyDefault: true }, refused: false }] },
+ "/v1/app/org/model-policy": { revision: 1, canChange: true, migratesOnSave: false, rules: { sources: "all", rovaraAi: "fallback", makersAllowed: "all", minimumTier: "small" }, pins: {} },
  "/v1/app/org/settings": { version: 1, settings: { budgets: { companyMonthlyUsdMicros: 500000000 } } },
  "/v1/app/org/agent-ai": { version: 1, source: "rovara", choices: [] },
  "/v1/app/models": { models: [{ provider: "openai", modelId: "builtin-model", label: "Builtin", company: "openai", sources: ["rovara", "personal-chatgpt"] }] },
@@ -47,7 +48,7 @@ const bodies: Record<string, unknown> = {
  "/v1/app/spend-requests": { spendRequests: [] },
 };
 function area(path: string) { return mount({ path, respond: async r => ({ status: 200, body: bodies[r.path] ?? (r.path === "/v1/app/me" ? AppMeResponseSchema.parse({ developer: { id: "a".repeat(64), name: "Priya", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] }) : {}) }) }); }
-for (const [path, title, content] of [["models/sources", "AI and spending", "Your Anthropic key"], ["models/available", "AI and spending", "AI models for each step"], ["models/steps", "AI and spending", "AI models for each step"], ["connections", "Connections", "Tracker"], ["waiting", "Waiting for people", "Approval"]] as const) it(`opens ${path} read-only with safe projected data`, async () => {
+for (const [path, title, content] of [["models/sources", "AI and spending", "Your Anthropic key"], ["models/available", "AI and spending", "Monthly limit"], ["models/steps", "AI and spending", "Monthly limit"], ["connections", "Connections", "Tracker"], ["waiting", "Waiting for people", "Approval"]] as const) it(`opens ${path} read-only with safe projected data`, async () => {
  const f = area("/app/admin/" + path);await screen.findByRole("heading", { name: title });await screen.findAllByText(content, { exact: false });
  expect(f.container.textContent).not.toContain("synthetic-private-value");expect(f.container.textContent).not.toContain("private-suffix");expect(f.container.querySelector('a[href*="evil.example"]')).toBeNull();
  expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);expect(JSON.stringify(f.query.getQueriesData({ queryKey: ["admin", "lane-c"] }))).not.toContain("synthetic-private-value");f.close();
@@ -62,7 +63,6 @@ it("removes unsupported Health and Sign-in clients from routes and admin navigat
  expect(screen.queryByRole("link", { name: "Health" })).toBeNull();expect(screen.queryByRole("link", { name: "Sign-in clients" })).toBeNull();expect(screen.queryByRole("link", { name: "Company domains" })).toBeNull();expect(screen.queryByRole("link", { name: "Tracker people" })).toBeNull();expect(screen.queryByRole("link", { name: "Second opinion" })).toBeNull();
  await expectNoAxeViolations(f.container);f.close();
 });
-it("uses the real company model instead of the unserved catalog, without inventing prices or access", async () => { const f = area("/app/admin/models/available");await screen.findByLabelText("Company model");expect(screen.getByText(/Model access is checked when used/)).toBeTruthy();expect(screen.queryByText("builtin-model")).toBeNull();expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/models")).toBe(false);expect(screen.getByRole("region",{name:"Company model setting"}).textContent).toContain("Price unavailable");f.close(); });
 it("keeps successful connection sections when one read fails", async () => { const f = area("/app/admin/connections");await screen.findByText("Tracker");f.request.mockImplementation(async r => r.path === "/v1/app/connections" ? { status: 403, body: {} } : { status: 200, body: bodies[r.path] });await act(async () => { await f.query.invalidateQueries({ queryKey: ["admin", "lane-c"] }); });expect(await screen.findByText(/permission to view/)).toBeTruthy();expect(screen.queryByText("Tracker")).toBeNull();expect(screen.getByText("Example")).toBeTruthy();f.close(); });
 it("states waiting coverage and never mints confirmation tickets", async () => { const f = area("/app/admin/waiting");await screen.findByText("Approval");expect(screen.getByText(/Questions, plan reviews/)).toBeTruthy();expect(f.request.mock.calls.some(([r]) => r.path.includes("confirm-link"))).toBe(false);f.close(); });
 for (const field of ["org", "developer"] as const) it(`evicts old ${field} data and fetches the new identity scope`, async () => {
@@ -141,10 +141,6 @@ it("keeps waiting focus and rows during a successful background recheck", async 
 
 it("shows declared connection account association without exposing an account identity", async () => { const f = area("/app/admin/connections");await screen.findByText("Tracker");expect(screen.getByText("Service account (declared)")).toBeTruthy();f.close(); });
 
-it("reads the company model independently of unavailable company sources", async () => {
- const f=mount({path:"/app/admin/models/available",respond:async r=>r.path.endsWith("/model-sources")?{status:403,body:{}}:{status:200,body:bodies[r.path]??{developer:{id:"a".repeat(64),name:"Priya",orgRole:"owner"},org:{orgId:"org_aaaaaaaaaaaaaaaaaaaa",name:"Acme",plan:"team"},identities:[]}}});
- await screen.findByLabelText("Company model");expect(screen.getByRole("region",{name:"Company model setting"}).textContent).toContain("claude-haiku-5-5");expect(f.request.mock.calls.every(([r])=>r.method==="GET")).toBe(true);f.close();
-});
 
 it("keeps filtered waiting counts consistent with visible rows", async () => {
  const f = area("/app/admin/waiting");await screen.findByText("Approval");const approvals = screen.getByRole("region", { name: "Approvals" });

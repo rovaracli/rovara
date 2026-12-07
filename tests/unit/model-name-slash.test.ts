@@ -1,9 +1,9 @@
 // OpenRouter names its models `vendor/model` (one "/"). Cloud's model-name checks must accept that shape (the same rule as Code's AGENT_MODEL_NAME and the gateway's
 // OFFERED_MODEL_NAME), or "Models you can use" fails as MODELS-FAILED; and a slash name must never be mapped to a provider Rovara bills.
 import { describe, expect, it } from "vitest";
-import { agentModelsChange, agentModelsView, engineModelView, learningModelView, modelIdentityOf, modelNameOf } from "../../packages/cloud-server/src/index.js";
+import { agentModelsView, learningModelView, modelIdentityOf, modelNameOf, policyCurrentOf, policyDraftOf } from "../../packages/cloud-server/src/index.js";
 import { readAgentModels } from "../../packages/ui/src/api/agent-models.js";
-import { readEngineModel } from "../../packages/ui/src/api/ai-spend.js";
+import { readModelPolicy } from "../../packages/ui/src/api/model-policy.js";
 import { readLearningModel } from "../../packages/ui/src/api/learning-model.js";
 
 const SLASH = "openai/gpt-oss-20b";
@@ -68,20 +68,19 @@ describe("a vendor/model name (OpenRouter)", () => {
     }
   });
 
-  it("a step change to a slash model is forwarded as the openrouter identity; bad shapes are refused", () => {
-    expect(agentModelsChange({ action: "set", stage: "build", model: SLASH, expectedRevision: 1 })).toEqual({ action: "set", stage: "build", choice: { model: OR }, expectedRevision: 1 });
-    for (const bad of BAD) expect(agentModelsChange({ action: "set", stage: "build", model: bad, expectedRevision: 1 })).toBeUndefined();
+  it("a pin on a slash model is forwarded as the openrouter identity; bad shapes are refused", () => {
+    expect(policyDraftOf({ expectedRevision: 1, pins: { build: { model: SLASH } } })).toEqual({ expectedRevision: 1, pins: { build: { model: OR } } });
+    for (const bad of BAD) expect(policyDraftOf({ expectedRevision: 1, pins: { build: { model: bad } } })).toBeUndefined();
   });
 
-  it("the company's AI model accepts it on both sides", () => {
-    const answer = { model: SLASH, source: "company", offered: [SLASH, "claude-sonnet-5-5"], preselect: SLASH };
-    expect(engineModelView(answer)).toEqual(answer);
-    expect(readEngineModel({ ...answer, canChange: true }).offered).toContain(SLASH);
+  it("the company's AI record accepts it on both sides", () => {
+    const pin = { model: OR, source: "openrouter_key", by: "ada", at: "2026-12-06T10:00:00.000Z" };
+    const record = { revision: 1, rules: { sources: "all", rovaraAi: "fallback", makersAllowed: "all", minimumTier: "small" }, pins: { build: pin }, migratesOnSave: false };
+    expect(policyCurrentOf({ record })).toMatchObject({ pins: { build: { model: SLASH } } });
+    expect(readModelPolicy({ ...record, pins: { build: { ...pin, model: SLASH } }, canChange: true }).pins["build"]?.model).toBe(SLASH);
     for (const bad of BAD) {
-      expect(engineModelView({ ...answer, model: bad })).toBeUndefined();
-      expect(engineModelView({ ...answer, offered: [bad], preselect: bad })).toBeUndefined();
-      expect(() => readEngineModel({ ...answer, canChange: true, model: bad })).toThrow();
-      expect(() => readEngineModel({ ...answer, canChange: true, offered: [bad], preselect: bad })).toThrow();
+      expect(policyCurrentOf({ record: { ...record, pins: { build: { ...pin, model: { provider: "openrouter", modelId: bad } } } } })).toBeUndefined();
+      expect(() => readModelPolicy({ ...record, pins: { build: { ...pin, model: bad } }, canChange: true })).toThrow();
     }
   });
 

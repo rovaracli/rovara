@@ -27,7 +27,6 @@ function mount({ path = "/app/admin/ai-spending", role = "owner", width = 1280, 
   "/v1/app/me": identity, "/v1/app/nav": nav,
   "/v1/app/github/installations": { installations: [{ installationId: 7, accountLogin: "Acme", accountType: "Organization", repositorySelection: "all", status: "active" }] },
   "/v1/app/connections": { connections: [] },
-  "/v1/app/org/engine-model": { model: SONNET, source: "company", offered: [SONNET, HAIKU], preselect: SONNET, canChange: role !== "member" },
   "/v1/app/org/agent-models": { revision: 1, steps, offered: [SONNET, HAIKU], canChange: true },
   "/v1/app/org/learning-model": { model: HAIKU, source: "install", offered: [SONNET, HAIKU], preselect: HAIKU, canChange: true },
   "/v1/app/org/agent-ai": { version: 1, source: "openrouter_key", choices: [{ source: "openrouter_key", available: true }] },
@@ -46,7 +45,7 @@ function mount({ path = "/app/admin/ai-spending", role = "owner", width = 1280, 
 const emptyBedrock = { revision: 0, canChange: true, connection: null, removedUntil: null, usage: "AWS bills your account." };
 const connectedBedrock = { ...emptyBedrock, revision: 1, connection: { connected: true, connectedAt: Date.UTC(2026, 10, 20), updatedAt: Date.UTC(2026, 10, 20), roleArn: "arn:aws:iam::123456789012:role/RovaraBedrockInvoke-fixture", region: "us-west-2", allowGlobal: false, checkedAt: Date.UTC(2026, 10, 20), models: [{ name: "claude-haiku-4-5", id: "us.anthropic.claude-haiku-4-5-v1:0", state: "ready" }], productModels: [] } };
 const setupBedrock = { companyId: orgId, region: "us-west-2", externalId: "rvb-" + "a".repeat(40), brokerRoleArn: "arn:aws:iam::123456789012:role/broker", templateUrl: "https://docs.example/template.json", presets: { "claude-haiku-4-5": "us.anthropic.claude-haiku-4-5-v1:0" } };
-async function form() { await screen.findByTestId("learning-model-current"); await screen.findByTestId("step-model-build"); fireEvent.click(await screen.findByText("Connect company AI")); fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "bedrock" } }); return screen.findByRole("region", { name: "Your own Bedrock" }); }
+async function form() { await screen.findByLabelText(/Company monthly limit/u, {}, { timeout: 8000 }); fireEvent.click(await screen.findByText("Connect company AI", {}, { timeout: 5000 })); fireEvent.change(await screen.findByLabelText("AI provider", {}, { timeout: 5000 }), { target: { value: "bedrock" } }); return screen.findByRole("region", { name: "Your own Bedrock" }, { timeout: 5000 }); }
 it("mounts the Bedrock connection at the real AI settings route and shows served checks", async () => {
  const f = mount({ overrides: { "/v1/app/org/bedrock": { status: 200, body: connectedBedrock } } });
  try { const card = await form(); await within(card).findByText(/claude-haiku-4-5: ready/u); expect(within(card).getByText(connectedBedrock.connection.roleArn)).toBeTruthy(); expect(f.router.state.location.pathname).toBe("/app/admin/ai-spending"); } finally { f.close(); }

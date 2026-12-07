@@ -29,7 +29,52 @@ export interface StepModelRead {
 /** What an offered live model says about itself (only the facts it carries): no known price, free (rate-limited, provider may keep prompts), tested by Rovara. */
 export interface ModelFacts { priceKnown?: false; free?: true; tested?: true }
 /** `displayNames`: friendly names by model id for the offered models and the step settings (Code's optional `displayName`, passed on by Cloud); an id with none shows as the id. */
-export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string> }
+export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string>; catalog?: Record<string, ModelCatalogFacts> }
+
+/** The jobs a model is rated for (Code's rating jobs). */
+export const RATING_JOBS = ["plan_check", "code_review", "security_review", "build", "quick"] as const;
+export type RatingJob = typeof RATING_JOBS[number];
+export interface ModelJobRating { band: "full" | "light" | "none"; source: "stop-gap" | "gating-test" | "real-tasks" | "operator-removed"; at: string; score?: { caught: number; of: number; wrongBlocks: number; ofCorrect: number } }
+/** What the gateway says about an offered model beyond its name (Code #1927). Every field is optional: an older server sends none, and the page then says "no ratings yet" rather than failing. */
+export interface ModelCatalogFacts {
+ maker?: string; strengthOrder?: number; ratings?: Partial<Record<RatingJob, ModelJobRating>>;
+ lifecycle?: { state: "active" } | { state: "retiring"; legacyAt?: string; endOfLifeAt?: string };
+ status?: { state: "ok" } | { state: "waiting_for_check" } | { state: "failed_check"; reason: string };
+ retiring?: { on: string; replacement?: string }; price?: { input: number; output: number };
+}
+/** The optional catalog facts, read tolerantly: a fact that does not read is dropped (never an error), so a newer server cannot blank the page. */
+function readCatalog(raw: unknown): Record<string, ModelCatalogFacts> | undefined {
+ if (!isRecord(raw)) return undefined;
+ const out: Record<string, ModelCatalogFacts> = {};
+ for (const [model, one] of Object.entries(raw).slice(0, 600)) {
+  if (!MODEL.test(model) || !isRecord(one)) continue;
+  const facts: ModelCatalogFacts = {};
+  if (typeof one["maker"] === "string" && one["maker"].length > 0 && one["maker"].length <= 64) facts.maker = one["maker"];
+  if (typeof one["strengthOrder"] === "number" && Number.isSafeInteger(one["strengthOrder"]) && one["strengthOrder"] >= 1) facts.strengthOrder = one["strengthOrder"];
+  if (isRecord(one["ratings"])) {
+   const ratings: NonNullable<ModelCatalogFacts["ratings"]> = {};
+   for (const job of RATING_JOBS) {
+    const r = one["ratings"][job];
+    if (!isRecord(r) || !["full", "light", "none"].includes(r["band"] as string) || !["stop-gap", "gating-test", "real-tasks", "operator-removed"].includes(r["source"] as string) || typeof r["at"] !== "string") continue;
+    const sc = r["score"], counted = isRecord(sc) && ["caught", "of", "wrongBlocks", "ofCorrect"].every(k => typeof sc[k] === "number" && Number.isSafeInteger(sc[k]) && (sc[k]) >= 0);
+    ratings[job] = { band: r["band"] as ModelJobRating["band"], source: r["source"] as ModelJobRating["source"], at: r["at"], ...(counted ? { score: { caught: sc["caught"] as number, of: sc["of"] as number, wrongBlocks: sc["wrongBlocks"] as number, ofCorrect: sc["ofCorrect"] as number } } : {}) };
+   }
+   if (Object.keys(ratings).length > 0) facts.ratings = ratings;
+  }
+  const life = one["lifecycle"];
+  if (isRecord(life) && life["state"] === "active") facts.lifecycle = { state: "active" };
+  else if (isRecord(life) && life["state"] === "retiring") facts.lifecycle = { state: "retiring", ...(typeof life["legacyAt"] === "string" ? { legacyAt: life["legacyAt"] } : {}), ...(typeof life["endOfLifeAt"] === "string" ? { endOfLifeAt: life["endOfLifeAt"] } : {}) };
+  const status = one["status"];
+  if (isRecord(status) && (status["state"] === "ok" || status["state"] === "waiting_for_check")) facts.status = { state: status["state"] };
+  else if (isRecord(status) && status["state"] === "failed_check" && typeof status["reason"] === "string") facts.status = { state: "failed_check", reason: status["reason"] };
+  const retiring = one["retiring"];
+  if (isRecord(retiring) && typeof retiring["on"] === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(retiring["on"])) facts.retiring = { on: retiring["on"], ...(typeof retiring["replacement"] === "string" && MODEL.test(retiring["replacement"]) ? { replacement: retiring["replacement"] } : {}) };
+  const price = one["price"];
+  if (isRecord(price) && money(price["input"]) && money(price["output"])) facts.price = { input: price["input"], output: price["output"] };
+  if (Object.keys(facts).length > 0) out[model] = facts;
+ }
+ return Object.keys(out).length === 0 ? undefined : out;
+}
 
 function readFacts(raw: unknown): Record<string, ModelFacts> | undefined {
  if (raw === undefined) return undefined;
@@ -65,7 +110,8 @@ export function readAgentModels(body: unknown): AgentModelsRead {
  // Friendly names (all optional): the served map, and each step's own name for the model it runs on. An id's name is remembered for every list of models in the app.
  const served = isRecord(body["displayNames"]) ? body["displayNames"] : {};
  const displayNames = rememberModelNames({ ...served, ...Object.fromEntries(read.flatMap(step => step.effective?.displayName === undefined ? [] : [[step.effective.model, step.effective.displayName] as const])) });
- return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }) };
+ const catalog = readCatalog(body["catalog"]);
+ return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(catalog === undefined ? {} : { catalog }), ...(displayNames === undefined ? {} : { displayNames }) };
 }
 
 /** "$3 in / $15 out per million tokens", or undefined when the price isn't known. */

@@ -55,21 +55,18 @@ it.each(['connect', 'replace', 'remove', 'vertex-connect', 'vertex-remove', 'bud
  expect(JSON.stringify(localStorage)).not.toContain(marker);
  expect(JSON.stringify(f.client.getQueryCache().getAll().map(q => q.state.data))).not.toContain(marker);
 });
-it.each(['company', 'learning', 'step'] as const)('%s model uses the live save once', async action => {
+it('the learning model uses the live save once', async () => {
  let saved = false;
  const model = () => ({ model: saved ? 'other-model' : 'fixture-model', source: 'company', canChange: true, offered: ['fixture-model', 'other-model'], preselect: 'fixture-model' });
  const f = mount('/app/admin/ai-spending', async r => {
   if (r.path === '/v1/app/me') return { status: 200, body: identity };
-  if (r.method !== 'GET') { saved = true; return { status: 200, body: action === 'step' ? { ok: true, revision: 4 } : model() }; }
-  if (r.path.endsWith('/engine-model') || r.path.endsWith('/learning-model')) return { status: 200, body: model() };
-  if (r.path.endsWith('/agent-models')) { const answer = reply(r); return { ...answer, body: { ...answer.body as object, offered: ['fixture-model', 'other-model'] } }; }
+  if (r.method !== 'GET') { saved = true; return { status: 200, body: model() }; }
+  if (r.path.endsWith('/learning-model')) return { status: 200, body: model() };
   return reply(r);
  });
- // LAYOUT-COUPLED: the model choices are in the "Change a model" dialog opened from the section header; the company Save is labelled "Save company model".
- fireEvent.click(await screen.findByRole('button', { name: 'Change a model' }));
- await screen.findByLabelText('Company model');
- fireEvent.change(await screen.findByLabelText(action === 'company' ? 'Company model' : action === 'learning' ? 'Learning model' : 'Build'), { target: { value: 'other-model' } });
- if (action !== 'step') { const button = screen.getByRole('button', { name: action === 'company' ? 'Save company model' : 'Save learning model' }); fireEvent.click(button); fireEvent.click(button); }
+ // The lessons learning model has its own section on the same page; its own Save is labelled "Save learning model".
+ fireEvent.change(await screen.findByLabelText('Learning model'), { target: { value: 'other-model' } });
+ const button = screen.getByRole('button', { name: 'Save learning model' }); fireEvent.click(button); fireEvent.click(button);
  await waitFor(() => expect(writes(f.requests)).toHaveLength(1));
- expect(writes(f.requests)[0]).toMatchObject({ method: action === 'step' ? 'POST' : 'PUT', path: `/v1/app/org/${action === 'step' ? 'agent-models' : action === 'company' ? 'engine-model' : 'learning-model'}`, body: action === 'step' ? { action: 'set', stage: 'build', model: 'other-model', expectedRevision: 3 } : { model: 'other-model' } });
+ expect(writes(f.requests)[0]).toMatchObject({ method: 'PUT', path: '/v1/app/org/learning-model', body: { model: 'other-model' } });
 });

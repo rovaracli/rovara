@@ -63,7 +63,7 @@ function OrderEditor({available,label:triggerText}: Props) {
    // The first source also changes AGENT_AI. Refresh only this identity's dependent reads after verification.
    await Promise.all([
     query.invalidateQueries({queryKey:["ai-spend",context.orgId,context.developerId,context.role,"agent-ai"],exact:true}),
-    query.invalidateQueries({queryKey:["ai-spend",context.orgId,context.developerId,context.role,"engine-model"],exact:true}),
+    query.invalidateQueries({queryKey:["ai-policy",context.orgId,context.developerId,context.role]}),
     query.invalidateQueries({queryKey:["step-models",context.orgId,context.developerId,context.role],exact:true}),
     query.invalidateQueries({queryKey:["admin","lane-c","agent-connection",context.orgId,context.developerId,context.role],exact:true}),
    ]);}

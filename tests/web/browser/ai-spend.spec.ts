@@ -19,13 +19,11 @@ async function mockCompanyDefault(page: Page) {
     : route.fallback());
 }
 
-test("the company step follows Rovara's default and prefills the default limit, with Save there at once", async ({ page }) => {
+test("the company step prefills the default limit, with no model picker, and Save there at once", async ({ page }) => {
   await mockCompanyDefault(page);
   const screen = new AiSpendPage(page);
   await screen.openStep();
-  await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
-  await expect(screen.step.getByRole("region", { name: "Company model setting", exact: true }).locator("p").filter({ hasText: /^Rovara's default \(currently zai\.glm-4\.6\)$/u })).toBeVisible();
-  await expect(screen.model.locator("option")).toHaveText(["Choose", "Rovara's default (currently zai.glm-4.6)", "zai.glm-4.7", "claude-sonnet-4-5", "zai.glm-4.6"]);
+  await expect(screen.model).toHaveCount(0);
   await expect(screen.rovara).toBeChecked();
   await expect(screen.limit).toHaveValue("500");
   await expect(screen.freshSignIn).toHaveCount(0);
@@ -38,7 +36,6 @@ test("the company step follows Rovara's default and prefills the default limit, 
 async function mockCompanyWrites(page: Page) {
   await mockCompanyDefault(page);
   const writes: { path: string; body: unknown }[] = [];
-  let model: string | null = null;
   let settings: unknown = {};
   let settingsVersion = 0;
   page.on("request", (request) => {
@@ -51,10 +48,6 @@ async function mockCompanyWrites(page: Page) {
     }
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ companyId: "org_aaaaaaaaaaaaaaaaaaaa", version: settingsVersion, settings }) });
   });
-  await page.route("**/v1/web/org/engine-model", (route) => {
-    if (route.request().method() === "PUT") model = (route.request().postDataJSON() as { model: string | null }).model;
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ model: model ?? "zai.glm-4.6", source: model === null ? "install" : "company", offered: ["zai.glm-4.7", "claude-sonnet-4-5", "zai.glm-4.6"], preselect: "zai.glm-4.6", canChange: true }) });
-  });
   return writes;
 }
 
@@ -62,41 +55,11 @@ test("Save with the model untouched writes only spending, keeping the served AI 
   const writes = await mockCompanyWrites(page);
   const screen = new AiSpendPage(page);
   await screen.openStep();
-  await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
   await screen.save.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: zai.glm-4.6.");
+  await expect(screen.saved).toContainText("Current AI source: Rovara's AI. Company monthly limit: $500.00.");
   await expect(screen.save).toBeEnabled();
   expect(writes.map(write => write.path)).toEqual(["/v1/web/org/settings"]);
   expect(writes[0]?.body).toMatchObject({ expectedVersion: 0, settings: { budgets: { companyMonthlyUsdMicros: 500_000_000 } } });
-  await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
-  await expect(screen.freshSignIn).toHaveCount(0);
-});
-
-test("an explicit model choice saves after spending and can go back to Rovara's default", async ({ page }) => {
-  const writes = await mockCompanyWrites(page);
-  const screen = new AiSpendPage(page);
-  await screen.openStep();
-  await screen.model.selectOption("claude-sonnet-4-5");
-  expect(writes).toEqual([]);
-  await screen.save.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: claude-sonnet-4-5.");
-  await expect(screen.save).toBeEnabled();
-  expect(writes.map(write => write.path)).toEqual(["/v1/web/org/settings", "/v1/web/org/engine-model"]);
-  expect(writes[1]?.body).toEqual({ model: "claude-sonnet-4-5" });
-  await expect(screen.step.getByText("Your choice: claude-sonnet-4-5", { exact: true })).toBeVisible();
-  const companyModel = screen.step.getByRole("region", { name: "Company model setting", exact: true });
-  const clear = companyModel.getByRole("button", { name: "Go back to Rovara's default", exact: true });
-  await expect(clear).toBeVisible();
-  await expect(screen.freshSignIn).toHaveCount(0);
-  await clear.click();
-  await expect(screen.saved).toHaveText("Current AI source: Rovara's AI. Company monthly limit: $500.00. Company model: zai.glm-4.6.");
-  await expect(screen.model.locator("option:checked")).toHaveText("Rovara's default (currently zai.glm-4.6)");
-  await expect(screen.save).toBeEnabled();
-  expect(writes).toHaveLength(3);
-  expect(writes[2]).toEqual({ path: "/v1/web/org/engine-model", body: { model: null } });
-  await expect(screen.step.getByText("Your choice: claude-sonnet-4-5", { exact: true })).toHaveCount(0);
-  await expect(clear).toHaveCount(0);
-  await expect(companyModel.locator("p").filter({ hasText: /^Rovara's default \(currently zai\.glm-4\.6\)$/u })).toBeVisible();
   await expect(screen.freshSignIn).toHaveCount(0);
 });
 
@@ -113,7 +76,7 @@ test("an unavailable AI source keeps the company model read only and offers no S
   expect(writes).toEqual([]);
 });
 
-// WIRING-1 restore: the same controls on the rebuilt admin AI page, in its dialogs (the pretend Code serves no step-models route, so the model Save is the "not served" case).
+// WIRING-1 restore: the same controls on the rebuilt admin AI page, in its dialogs .
 test("the admin AI page: Change spending saves the limit with one write and the section shows it", async ({ page }) => {
   const writes = await mockCompanyWrites(page);
   await page.goto(ROUTES.admin.aiSpending);
@@ -131,17 +94,13 @@ test("the admin AI page: Change spending saves the limit with one write and the 
   await expect(section).toContainText("$750");
 });
 
-test("the admin AI page: where step models are not served the company model Save is still there, with one write", async ({ page }) => {
+test("the admin AI page: one screen holds the models, rules, pinned jobs and the test button, and opening it writes nothing", async ({ page }) => {
   const writes = await mockCompanyWrites(page);
   await page.goto(ROUTES.admin.aiSpending);
-  await page.getByRole("button", { name: "Change a model" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Company model", { exact: true }).selectOption("claude-sonnet-4-5");
+  await expect(page.getByRole("heading", { name: "Models Rovara can use", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Test a model", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change a model" })).toHaveCount(0);
   expect(writes).toEqual([]);
-  await dialog.getByRole("button", { name: "Save company model" }).click();
-  await expect(dialog.getByTestId("ai-spend-saved")).toBeVisible();
-  expect(writes.map(write => write.path)).toEqual(["/v1/web/org/engine-model"]);
-  expect(writes[0]?.body).toEqual({ model: "claude-sonnet-4-5" });
 });
 
 test("the admin AI page: Connect company AI opens the setup card's connection forms and sends nothing by opening", async ({ page }) => {

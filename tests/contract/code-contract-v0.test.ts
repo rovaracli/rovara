@@ -94,7 +94,8 @@ describe("code contract v0 tables", () => {
     // WHAT-ROVARA-MAY-DO (1203): plus the company's maximum autonomy, read and changed through Code's own route as the person: 2 rows (201 → 203; they were listed as later rows before).
     // LINEAR-ACCOUNT-LINK-1203: plus the person's own Linear account link (read, link, unlink) and the admin's list of who linked and Remove, passed to Code's /v1/dev/me/tracker-accounts/linear and /v1/dev/company/linear/people routes as the person: 5 rows (203 → 208).
     // SLACK-LINKING-1205F: plus the person's own Slack account link (read, the confirm page's preview and confirm, unlink), the admin's list of who linked and Remove, and the People confirm page's read and confirm (the never-built `identities/slack` rows are gone): 8 rows (208 → 216).
-    expect(counts.appCloudServerToday).toBe(216);
+    // MODEL-SYSTEM-SLICE-7-1206: the company's engine-model read and change are gone (the compat adapter stays Code's); plus the company's one AI record (read, preview, save) and "Test this model": +2 (216 -> 218).
+    expect(counts.appCloudServerToday).toBe(218);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

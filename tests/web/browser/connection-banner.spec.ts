@@ -185,19 +185,17 @@ test("the AI and spending page shows friendly model names, with the id kept besi
   await page.route("**/v1/web/org/agent-models", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, offered, displayNames: names, steps: [
     step("understand", "claude-sonnet-4-5"), step("plan", "claude-sonnet-4-5"), step("plan_check", "claude-haiku-4-5"), step("build", "us.amazon.ergo-1.0", "us.amazon.ergo-1.0"),
     step("code_review", "zai.glm-4.7", "zai.glm-4.7"), step("pull_request", "us.amazon.ergo-1.0")] })) : route.fallback());
-  await page.route("**/v1/web/org/engine-model", (route) => route.request().method() === "GET" ? route.fulfill(json({ model: "claude-sonnet-4-5", source: "install", offered, preselect: "claude-sonnet-4-5", canChange: true, displayNames: names })) : route.fallback());
   await page.route("**/v1/web/org/agent-ai", (route) => route.request().method() === "GET" ? route.fulfill(json({ source: null, effectiveSource: "rovara", sourceIsDefault: true, version: 1, canChange: true, anthropicKeyConnected: false, bedrockConnected: false, choices: [{ source: "rovara", available: true }, { source: "anthropic_key", available: true }] })) : route.fallback());
   await page.route("**/v1/web/org/model-sources", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, order: ["rovara", "anthropic_key"], sources: [{ source: "rovara", available: true, connected: true, inOrder: true }, { source: "anthropic_key", available: true, connected: false, inOrder: true }] })) : route.fallback());
   await page.route("**/v1/web/org/settings", (route) => route.request().method() === "GET" ? route.fulfill(json({ version: 1, settings: { budgets: { companyMonthlyUsdMicros: 500000000 } } })) : route.fallback());
   await page.goto("/app/admin/ai-spending");
-  const table = page.getByRole("table", { name: "Effective step models" });
+  const table = page.getByRole("table", { name: "Models offered to the company" });
   await expect(table).toBeVisible();
   await expect(table).toContainText("Ergo 1.0");
   await expect(table).toContainText("GLM 4.7");
   await expect(table).toContainText("Claude Sonnet 4.5");
   await expect(table.locator('[title="us.amazon.ergo-1.0"]').first()).toBeVisible();
   await expect(table.locator("small.g2-model-id").first()).toBeVisible();
-  await expect(page.getByText("Claude Sonnet 4.5, Claude Haiku 4.5, GLM 4.7, Ergo 1.0")).toBeVisible();
   await expect(page.getByText("Rovara couldn't read this section")).toHaveCount(0);
   await keep(page, info, "ai-page-friendly-names");
 });

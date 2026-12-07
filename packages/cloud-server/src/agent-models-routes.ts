@@ -2,7 +2,7 @@
 // chooses each step's model with it (Code core-host/agent-model-routes.ts, core-host/gateway-model-selection.ts); Cloud passes the signed-in person's request on:
 //
 //   GET  /v1/app/org/agent-models    -> Code GET  /v1/app/agent-models (any member)      { revision, steps: [...], offered: [...], canChange }
-//   POST /v1/app/org/agent-models    -> Code POST /v1/app/agent-models (owner or admin)  { action: "set", stage, model, expectedRevision } | { action: "clear", stage, expectedRevision }
+//   (The per-step POST change is gone: a step's model is a pin on the company's one AI record, model-policy-routes.ts.)
 //
 // Rules:
 //   - The browser never names a company: Code takes it from the person's live membership. Only the checked members below reach Code.
@@ -24,7 +24,6 @@ export type AgentModelStage = typeof AGENT_MODEL_STAGES[number];
 const MODEL_NAME = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62}(?::[a-z0-9][a-z0-9._-]{0,31})?)$/u;
 /** The most models one company's list may hold (Code's OFFERED_AGENT_MODELS_MAX): OpenRouter's live list is several hundred. */
 const OFFERED_MAX = 512;
-const BODY_BYTES_MAX = 1_024;
 /** The reasons that mean "the step follows the company's model" (no step setting: the company's engine model, else the install's). */
 const COMPANY_MODEL_REASONS = new Set(["BUILTIN_DEFAULT", "INSTALL_MODEL"]);
 /** The reasons Code gives for a step's model (Code's MODEL_STEP_REASONS); anything else is not Code's answer. */
@@ -77,6 +76,9 @@ export function modelNameOf(value: unknown): string | undefined {
   return modelIdentityOf(value["modelId"]).provider === value["provider"] ? value["modelId"] : undefined;
 }
 
+/** Whether this is a name the gateway gives a model (Code's AGENT_MODEL_NAME): a plain name, or one lower-case vendor/model pair with an optional ":variant" word. */
+export const isModelName = (name: unknown): name is string => typeof name === "string" && MODEL_NAME.test(name);
+
 /** A model's friendly name as Code's newer reads send it next to the model id (`displayName`): one plain line of up to 100 characters (Code's MODEL_DISPLAY_NAME_MAX); anything else is left out and the id shows alone. */
 export function modelDisplayName(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 && Array.from(value).length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
@@ -95,7 +97,56 @@ export interface AgentModelStep {
 /** What the card says about a live model (optional on an offered row; only the facts a row carries are kept). */
 export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true }
 /** `displayNames`: a model id's friendly name, for the offered models and the models the steps are set to (Code's optional `displayName` next to a model id). A model without one is shown by its id. */
-export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string> }
+export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string>; catalog?: Record<string, ModelCatalogFacts> }
+
+/** Slice 7: what the gateway says about an offered model beyond its name and price (Code #1927): the maker, the strength order, a rating per job, the lifecycle and the check's status. All optional: a gateway older than that sends none. */
+export const RATING_JOBS = ["plan_check", "code_review", "security_review", "build", "quick"] as const;
+export interface ModelJobRating { band: "full" | "light" | "none"; source: "stop-gap" | "gating-test" | "real-tasks" | "operator-removed"; at: string; score?: { caught: number; of: number; wrongBlocks: number; ofCorrect: number } }
+export interface ModelCatalogFacts {
+  maker?: string; strengthOrder?: number; ratings?: Partial<Record<typeof RATING_JOBS[number], ModelJobRating>>;
+  lifecycle?: { state: "active" } | { state: "retiring"; legacyAt?: string; endOfLifeAt?: string };
+  status?: { state: "ok" } | { state: "waiting_for_check" } | { state: "failed_check"; reason: string };
+  retiring?: { on: string; replacement?: string }; price?: { input: number; output: number };
+}
+const BANDS = ["full", "light", "none"], SOURCES = ["stop-gap", "gating-test", "real-tasks", "operator-removed"];
+const AT = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z)?$/u;
+const DAY = /^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
+const MAKER = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$/u;
+function ratingOf(value: unknown): ModelJobRating | undefined {
+  if (!plain(value) || !BANDS.includes(value["band"] as string) || !SOURCES.includes(value["source"] as string) || typeof value["at"] !== "string" || !AT.test(value["at"])) return undefined;
+  const score = value["score"];
+  const counted = plain(score) && ["caught", "of", "wrongBlocks", "ofCorrect"].every((key) => whole(score[key], 1_000_000));
+  return { band: value["band"] as ModelJobRating["band"], source: value["source"] as ModelJobRating["source"], at: value["at"], ...(counted ? { score: { caught: score["caught"] as number, of: score["of"] as number, wrongBlocks: score["wrongBlocks"] as number, ofCorrect: score["ofCorrect"] as number } } : {}) };
+}
+/** The optional facts of one offered row, each kept only when it reads; a fact that does not read is left out (the row then says "not rated yet"), never an error. */
+export function catalogFactsOf(entry: Plain): ModelCatalogFacts | undefined {
+  const facts: ModelCatalogFacts = {};
+  if (typeof entry["maker"] === "string" && MAKER.test(entry["maker"])) facts.maker = entry["maker"];
+  if (whole(entry["strengthOrder"], 10_000) && entry["strengthOrder"] >= 1) facts.strengthOrder = entry["strengthOrder"];
+  if (plain(entry["ratings"])) {
+    const ratings: NonNullable<ModelCatalogFacts["ratings"]> = {};
+    for (const job of RATING_JOBS) { const one = ratingOf(entry["ratings"][job]); if (one !== undefined) ratings[job] = one; }
+    if (Object.keys(ratings).length > 0) facts.ratings = ratings;
+  }
+  const life = entry["lifecycle"];
+  if (plain(life) && life["state"] === "active") facts.lifecycle = { state: "active" };
+  else if (plain(life) && life["state"] === "retiring") {
+    const time = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(v) ? v : undefined;
+    const legacyAt = time(life["legacyAt"]), endOfLifeAt = time(life["endOfLifeAt"]);
+    facts.lifecycle = { state: "retiring", ...(legacyAt === undefined ? {} : { legacyAt }), ...(endOfLifeAt === undefined ? {} : { endOfLifeAt }) };
+  }
+  const status = entry["status"];
+  if (plain(status) && (status["state"] === "ok" || status["state"] === "waiting_for_check")) facts.status = { state: status["state"] };
+  else if (plain(status) && status["state"] === "failed_check" && typeof status["reason"] === "string" && /^[a-z][a-z_]{0,31}$/u.test(status["reason"])) facts.status = { state: "failed_check", reason: status["reason"] };
+  const retiring = entry["retiring"];
+  if (plain(retiring) && typeof retiring["on"] === "string" && DAY.test(retiring["on"])) {
+    const replacement = typeof retiring["replacement"] === "string" && MODEL_NAME.test(retiring["replacement"]) ? retiring["replacement"] : undefined;
+    facts.retiring = { on: retiring["on"], ...(replacement === undefined ? {} : { replacement }) };
+  }
+  const price = entry["price"];
+  if (plain(price) && money(price["inputUsdPerMillion"]) && money(price["outputUsdPerMillion"])) facts.price = { input: price["inputUsdPerMillion"], output: price["outputUsdPerMillion"] };
+  return Object.keys(facts).length === 0 ? undefined : facts;
+}
 
 function stepOf(value: unknown, names: Map<string, string>): AgentModelStep | undefined {
   if (!plain(value) || !isStage(value["stage"])) return undefined;
@@ -154,6 +205,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
   const names: string[] = [];
   const displayNames = new Map<string, string>();
   const facts: Record<string, AgentModelFacts> = {};
+  const catalog: Record<string, ModelCatalogFacts> = {};
   // DEC 254zzz96 (2): the gateway's list price of an offered model, when it published one (Code passes it through untouched).
   const listPrices = new Map<string, { input: number; output: number }>();
   for (const entry of offered["models"] as unknown[]) {
@@ -168,6 +220,8 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
       facts[entry["model"]] = { ...(entry["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(entry["free"] === true ? { free: true as const } : {}), ...(entry["tested"] === true ? { tested: true as const } : {}) };
     }
     names.push(entry["model"]);
+    const known = catalogFactsOf(entry);
+    if (known !== undefined) catalog[entry["model"]] = known;
     const shown = modelDisplayName(entry["displayName"]);
     if (shown !== undefined) displayNames.set(entry["model"], shown);
   }
@@ -187,7 +241,7 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
     steps.push(listed === undefined ? step : { ...step, effective: { ...step.effective!, priceUsdPerMillion: listed } });
   }
   steps.sort((a, b) => AGENT_MODEL_STAGES.indexOf(a.stage) - AGENT_MODEL_STAGES.indexOf(b.stage));
-  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }), ...(displayNames.size === 0 || displayNames.size > DISPLAY_NAMES_MAX ? {} : { displayNames: Object.fromEntries(displayNames) }) };
+  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }), ...(Object.keys(catalog).length === 0 ? {} : { catalog }), ...(displayNames.size === 0 || displayNames.size > DISPLAY_NAMES_MAX ? {} : { displayNames: Object.fromEntries(displayNames) }) };
 }
 
 const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);
@@ -227,35 +281,7 @@ async function readAgentModels(context: RouteContext): Promise<RouteAnswer> {
   return view === undefined ? A.unavailable : { status: 200, body: { ...view, canChange: isCompanyAdmin(who.companyRole) } };
 }
 
-/** The browser's change, checked, as Code's ModelSelectionBody; undefined when it is not a change this card makes. */
-export function agentModelsChange(body: unknown): Plain | undefined {
-  if (!plain(body) || Buffer.byteLength(JSON.stringify(body) ?? "", "utf8") > BODY_BYTES_MAX) return undefined;
-  const { action, stage, expectedRevision } = body;
-  if (!isStage(stage) || !whole(expectedRevision, Number.MAX_SAFE_INTEGER - 1)) return undefined;
-  if (action === "clear" && exactly(body, ["action", "stage", "expectedRevision"])) return { action, stage, expectedRevision };
-  const model = body["model"];
-  if (action === "set" && exactly(body, ["action", "stage", "model", "expectedRevision"]) && typeof model === "string" && MODEL_NAME.test(model)) {
-    return { action, stage, choice: { model: modelIdentityOf(model) }, expectedRevision };
-  }
-  return undefined;
-}
-
-async function changeAgentModels(context: RouteContext): Promise<RouteAnswer> {
-  const who = await companyCaller(context);
-  if (refused(who)) return who;
-  // The role first (as Code does): a plain member learns nothing more, and Code is not asked.
-  if (!isCompanyAdmin(who.companyRole)) return A.notAdmin;
-  const change = agentModelsChange(context.body);
-  if (change === undefined) return A.invalid;
-  const got = await askCode(context, { method: "POST", body: change });
-  if ("refusal" in got) return got.refusal;
-  const saved = got.value;
-  if (!plain(saved) || saved["ok"] !== true || !whole(saved["revision"])) return A.unavailable;
-  return { status: 200, body: { ok: true, revision: saved["revision"] } };
-}
-
 /** Added to the route table (routes.ts): Code answers them, so they need no company backend in Cloud. */
 export const AGENT_MODELS_ROUTES: Route[] = [
   { method: "GET", path: /^\/org\/agent-models$/u, answer: readAgentModels },
-  { method: "POST", path: /^\/org\/agent-models$/u, answer: changeAgentModels },
 ];

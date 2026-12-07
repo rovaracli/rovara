@@ -1,0 +1,10 @@
+/* Admin > AI (model system slice 7): the picks, rules, pins and the Save bar. Layout only; colours come from the design tokens. */
+.rv-ai-picks, .rv-ai-pins, .rv-ai-notices, .rv-ai-changes, .rv-ai-ratings { margin: 0; padding-left: 1.1rem; }
+.rv-ai-pins { list-style: none; padding-left: 0; display: grid; gap: var(--rv-space-3, 0.75rem); }
+.rv-ai-pin { display: grid; gap: 0.25rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rv-border, #ddd); }
+.rv-ai-rule { border: 0; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.25rem; }
+.rv-ai-rule legend { font-weight: 600; margin-bottom: 0.25rem; }
+.rv-ai-retiring { display: block; }
+.rv-ai-savebar { position: sticky; bottom: 0; background: var(--rv-surface, #fff); border-top: 1px solid var(--rv-border, #ddd); padding: 0.75rem 0; z-index: 2; }
+.rv-ai-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.rv-ai-notice { margin: 0.5rem 0; }

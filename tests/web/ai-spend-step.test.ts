@@ -14,7 +14,7 @@ import { appRoutes } from "./support/legacy-admin-routes.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
-import { COMPANY_MONTHLY_DEFAULT_USD, dollarsOf, readEngineModel, readSpendLimits } from "../../packages/ui/src/api/ai-spend.js";
+import { COMPANY_MONTHLY_DEFAULT_USD, dollarsOf, readSpendLimits } from "../../packages/ui/src/api/ai-spend.js";
 import { AGENT_AI_SOURCES } from "../../packages/ui/src/api/admin-agent-ai.js";
 import { AiSpendStep } from "../../packages/ui/src/screens/setup/AiSpendStep.js";
 import { sourceLabel } from "../../packages/ui/src/screens/admin/models/source-order.js";
@@ -48,8 +48,6 @@ function mountAlone(element: ReturnType<typeof h>, respond: Respond, path = "/ap
  return { ...f, query, close: () => { view.unmount(); router.dispose(); query.clear(); } };
 }
 
-const OFFERED = ["zai.glm-4.7", "claude-sonnet-4-5"];
-const engine = (model: string | null, source: "company" | "install", canChange = true) => ({ model, source, offered: OFFERED, preselect: model !== null && OFFERED.includes(model) ? model : OFFERED[0], canChange });
 const agentAi = (source: string | null, version: number) => ({ source, version, canChange: true, anthropicKeyConnected: false, bedrockConnected: null, choices: [{ source: "rovara", available: true }, { source: "anthropic_key", available: true }, { source: "bedrock_byo", available: false }] });
 const settings = (capMicros: number | null, version: number) => ({ companyId: "org_aaaaaaaaaaaaaaaaaaaa", version, modelGateway: capMicros === null ? { ready: false, reason: "company_monthly_cap_unset", message: "Set a monthly cap to use the model gateway." } : { ready: true },
  settings: { featureGates: {}, websiteCeiling: { mode: "any" }, instructions: [], evalBudgetUsdMicros: null, freshSignInSeconds: 600, start: { allow: true, maxEstimateUsdMicros: null }, decisions: [{ what: "setting.loosen", secondPerson: true }], locks: {},
@@ -61,10 +59,6 @@ function company(state: { cap: number | null; source: string | null; model: stri
  let settingsVersion = state.cap === null ? 0 : 3, sourceVersion = state.source === null ? 0 : 2;
  const respond: Respond = (r) => {
   if (r.method !== "GET") { writes.push(r); const refused = refuse[r.path]; if (refused !== undefined) return refused; }
-  if (r.path === "/v1/app/org/engine-model") {
-   if (r.method === "PUT") state.model = (r.body as { model: string }).model;
-   return { status: 200, body: state.model === null ? engine(null, "install") : engine(state.model, "company") };
-  }
   if (r.path === "/v1/app/org/agent-ai") {
    if (r.method === "PUT") { state.source = (r.body as { source: string }).source; sourceVersion += 1; }
    return { status: 200, body: agentAi(state.source, sourceVersion) };
@@ -83,8 +77,6 @@ describe("readers", () => {
  // PRICING-CLOUD-A-1202 (owner decision 4): the setup step suggests the same $500 that is saved when a company is created.
  it("suggests the amount a new company is created with ($500)", () => { expect(COMPANY_MONTHLY_DEFAULT_USD).toBe(500); expect(COMPANY_MONTHLY_DEFAULT_USD * 1_000_000).toBe(COMPANY_MONTHLY_DEFAULT_USD_MICROS); });
  it("read only the shapes they expect", () => {
-  expect(readEngineModel(engine("claude-sonnet-4-5", "company"))).toEqual({ model: "claude-sonnet-4-5", source: "company", offered: OFFERED, preselect: "claude-sonnet-4-5", canChange: true });
-  for (const bad of [{ ...engine(null, "install"), preselect: "other" }, { ...engine(null, "install"), offered: [] }, { ...engine(null, "install"), canChange: "yes" }, { ...engine(null, "install"), source: "x" }, null]) expect(() => readEngineModel(bad)).toThrow();
   expect(readSpendLimits({ project: "web", revision: 2, perTask: { sameAsCompany: true, usd: null }, appliedUsd: 50, canChange: true })).toMatchObject({ perTask: { sameAsCompany: true }, appliedUsd: 50 });
   for (const bad of [{ project: "web", revision: 2, perTask: { sameAsCompany: true, usd: 5 }, canChange: true }, { project: "web", revision: -1, perTask: { sameAsCompany: true, usd: null }, canChange: true }, { project: "web", revision: 1, perTask: { sameAsCompany: false, usd: -2 }, canChange: true }]) expect(() => readSpendLimits(bad)).toThrow();
   expect([dollarsOf("500", 1e6), dollarsOf("12.50", 1e6), dollarsOf("1.234", 1e6), dollarsOf("-1", 1e6), dollarsOf("2000000", 1e6), dollarsOf("", 1e6)]).toEqual([500, 12.5, undefined, undefined, undefined, undefined]);
@@ -96,7 +88,8 @@ describe("the company step, AI and spending", () => {
   const c = company({ cap: null, source: null, model: null });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   expect((await screen.findByLabelText<HTMLSelectElement>("Company model")).value).toBe("@default");
+   await screen.findByLabelText(/Company monthly limit/u);
+   expect(screen.queryByLabelText("Company model")).toBeNull();
    expect((screen.getByTestId("ai-spend-rovara").querySelector("input") as HTMLInputElement).checked).toBe(true);
    expect(screen.getByLabelText<HTMLInputElement>(/Company monthly limit/u).value).toBe("500");
    expect(screen.queryByTestId("fresh-sign-in")).toBeNull();
@@ -256,7 +249,7 @@ describe("the company step, AI and spending", () => {
   const c = company({ cap: null, source: null, model: null });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    await screen.findByTestId("ai-spend-saved");
    expect(c.writes).toEqual([
@@ -280,7 +273,7 @@ describe("the company step, AI and spending", () => {
   const c = company({ cap: null, source: "rovara", model: null });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    await screen.findByTestId("ai-spend-saved");
    expect(c.writes.map(w => `${w.method} ${w.path}`)).toEqual(["PUT /v1/app/org/settings"]);
@@ -311,21 +304,21 @@ describe("the company step, AI and spending", () => {
    if (r.path === "/v1/app/org/agent-ai" && r.method === "GET") {
     return { status: 200, body: chosen ? agentAi("anthropic_key", 1) : { ...agentAi(null, 0), effectiveSource: "rovara", sourceIsDefault: true } };
    }
-   if (r.path === "/v1/app/org/engine-model" && r.method === "PUT") chosen = true;
+   if (r.path === "/v1/app/org/settings" && r.method === "PUT") chosen = true;
    return c.respond(r);
   };
   const f = mountRoute("/app/admin/ai-spending", respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    expect((screen.getByTestId("ai-spend-rovara").querySelector("input") as HTMLInputElement).checked).toBe(true);
-   fireEvent.change(screen.getByLabelText("Company model"), { target: { value: "zai.glm-4.7" } });
+   fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "900" } });
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    await screen.findByTestId("ai-spend-saved");
    await waitFor(() => expect(screen.queryByTestId("ai-spend-default")).toBeNull());
-   expect(c.writes.map(w => w.path)).toEqual(["/v1/app/org/engine-model"]);
+   expect(c.writes.map(w => w.path)).toEqual(["/v1/app/org/settings"]);
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(false));
-   expect(c.writes.filter(w => w.path === "/v1/app/org/engine-model")).toHaveLength(1);
+   expect(c.writes.filter(w => w.path === "/v1/app/org/settings")).toHaveLength(1);
    expect(c.writes.some(w => w.path === "/v1/app/org/agent-ai")).toBe(false);
    expect(c.state.source).toBeNull();
   } finally { f.close(); }
@@ -342,50 +335,19 @@ describe("the company step, AI and spending", () => {
    return c.respond(r);
   });
   try {
-   await screen.findByLabelText("Company model");
-   fireEvent.change(screen.getByLabelText("Company model"), { target: { value: "claude-sonnet-4-5" } });
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "600" } });
    fireEvent.click(screen.getByTestId("ai-spend-own").querySelector<HTMLInputElement>("input")!);
    refreshed = true;
    await act(async () => { await f.query.invalidateQueries({ queryKey: ["ai-spend"] }); });
    expect(await screen.findByText(/Task source: Your Bedrock/u)).toBeTruthy();
    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Your own Anthropic key (not connected yet)" }).checked).toBe(true);
-   expect(screen.getByLabelText<HTMLSelectElement>("Company model").value).toBe("claude-sonnet-4-5");
    expect(screen.getByLabelText<HTMLInputElement>(/Company monthly limit/u).value).toBe("600");
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    const saved = await screen.findByTestId("ai-spend-saved");
-   expect(c.writes.map(w => w.path)).toEqual(["/v1/app/org/settings", "/v1/app/org/agent-ai", "/v1/app/org/engine-model"]);
+   expect(c.writes.map(w => w.path)).toEqual(["/v1/app/org/settings", "/v1/app/org/agent-ai"]);
    expect(c.writes[1]).toEqual({ method: "PUT", path: "/v1/app/org/agent-ai", retry: "never", body: { expectedVersion: 4, source: "anthropic_key" } });
    expect(saved.textContent).toContain("Current AI source: Your Anthropic key");
-  } finally { f.close(); }
- });
-
- for (const savedModel of ["claude-retired", "claude-sonnet-4-5"]) it(`a spending-only save preserves untouched company model ${savedModel}, even when preselect differs`, async () => {
-  const c = company({ cap: 500_000_000, source: "rovara", model: savedModel });
-  const f = mountRoute("/app/admin/ai-spending", r => r.path === "/v1/app/org/engine-model" && r.method === "GET" ? { status: 200, body: { ...engine(savedModel, "company"), preselect: "zai.glm-4.7" } } : c.respond(r));
-  try {
-   const picker = await screen.findByLabelText<HTMLSelectElement>("Company model");
-   expect(picker.value).toBe(savedModel);
-   if (savedModel === "claude-retired") expect(within(picker).getByRole<HTMLOptionElement>("option", { name: "claude-retired (no longer offered)" }).disabled).toBe(true);
-   fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "600" } });
-   fireEvent.click(screen.getByRole("button", { name: "Save" })); await screen.findByTestId("ai-spend-saved");
-   expect(c.writes.map(w => w.path)).toEqual(["/v1/app/org/settings"]);
-   expect(c.state.model).toBe(savedModel);
-  } finally { f.close(); }
- });
- it("returning the model draft to its loaded choice makes no model PUT", async () => {
-  const c = company({ cap: 500_000_000, source: "rovara", model: "claude-sonnet-4-5" });
-  const f = mountRoute("/app/admin/ai-spending", c.respond);
-  try {
-   const picker = await screen.findByLabelText("Company model");
-   fireEvent.change(picker, { target: { value: "zai.glm-4.7" } });
-   fireEvent.change(picker, { target: { value: "claude-sonnet-4-5" } });
-   fireEvent.click(screen.getByRole("button", { name: "Save" })); await screen.findByTestId("ai-spend-saved");
-   expect(c.writes).toEqual([]);
-   fireEvent.change(picker, { target: { value: "zai.glm-4.7" } });
-   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-   await waitFor(() => expect(c.writes).toHaveLength(1));
-   expect(c.writes[0]!.body).toEqual({ model: "zai.glm-4.7" });
   } finally { f.close(); }
  });
 
@@ -394,7 +356,7 @@ describe("the company step, AI and spending", () => {
    const c = company({ cap: 800_000_000, source: savedSource, model: null });
    const f = mountRoute("/app/admin/ai-spending", c.respond);
    try {
-    await screen.findByLabelText("Company model");
+    await screen.findByLabelText(/Company monthly limit/u);
     if (savedSource === "rovara") {
      expect((screen.getByTestId("ai-spend-rovara").querySelector("input") as HTMLInputElement).checked).toBe(true);
     } else if (savedSource === "anthropic_key" || savedSource === "bedrock_byo") {
@@ -419,7 +381,7 @@ describe("the company step, AI and spending", () => {
    const c = company(initial);
    const f = mountRoute("/app/admin/ai-spending", c.respond);
    try {
-    await screen.findByLabelText("Company model");
+    await screen.findByLabelText(/Company monthly limit/u);
     if (initial.source === "rovara") {
      fireEvent.click(screen.getByTestId("ai-spend-own").querySelector("input")!);
      fireEvent.click(screen.getByTestId("ai-spend-rovara").querySelector("input")!);
@@ -441,7 +403,7 @@ describe("the company step, AI and spending", () => {
    ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", developerId: me, revision: 1, canChange: true, order: ["openai_key"], sources: [{ source: "openai_key", available: true, connected: true, inOrder: true }] } }
    : c.respond(r));
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.click(screen.getByTestId("ai-spend-source-read-only").querySelector("a")!);
    expect(await screen.findByText("AI source order")).toBeTruthy();
    expect(screen.getByRole("heading", { name: "Company AI connections" })).toBeTruthy();
@@ -460,7 +422,7 @@ describe("the company step, AI and spending", () => {
    };
    const f = mountRoute("/app/admin/ai-spending", listed);
    try {
-    await screen.findByLabelText("Company model");
+    await screen.findByLabelText(/Company monthly limit/u);
     fireEvent.click(screen.getByTestId("ai-spend-own").querySelector("input")!);
     const radio = screen.getByTestId("ai-spend-openai").querySelector("input") as HTMLInputElement;
     expect(radio.disabled).toBe(!connected);
@@ -479,7 +441,7 @@ describe("the company step, AI and spending", () => {
   const c = company({ cap: 800_000_000, source: "openai_key", model: null });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.click(screen.getByTestId("ai-spend-rovara").querySelector("input")!);
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
    await screen.findByTestId("ai-spend-saved");
@@ -488,11 +450,11 @@ describe("the company step, AI and spending", () => {
   } finally { f.close(); }
  });
 
- it("the person's own provider, another model and another limit; a lower limit lowers the learning cap too", async () => {
+ it("the person's own provider and another limit; a lower limit lowers the learning cap too", async () => {
   const c = company({ cap: null, source: null, model: null });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   fireEvent.change(await screen.findByLabelText("Company model"), { target: { value: "claude-sonnet-4-5" } });
+   await screen.findByLabelText(/Company monthly limit/u);
    fireEvent.click(screen.getByTestId("ai-spend-own").querySelector("input")!);
    expect(screen.getByTestId("ai-spend-connect").getAttribute("href")).toBe("/app/admin/ai-spending#ai-connections");
    fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "15.50" } });
@@ -500,7 +462,7 @@ describe("the company step, AI and spending", () => {
    await screen.findByTestId("ai-spend-saved");
    expect((c.writes[0]!.body as { settings: { budgets: Record<string, number> } }).settings.budgets).toMatchObject({ companyMonthlyUsdMicros: 15_500_000, learningMonthlyUsdMicros: 15_500_000 });
    expect(c.writes[1]!.body).toEqual({ expectedVersion: 0, source: "anthropic_key" });
-   expect(c.writes[2]!.body).toEqual({ model: "claude-sonnet-4-5" });
+   expect(c.writes).toHaveLength(2);
   } finally { f.close(); }
  });
 
@@ -517,15 +479,15 @@ describe("the company step, AI and spending", () => {
  });
 
  it("Code's refusal shows the server's fixed sentence; what was saved is read again", async () => {
-  const notOffered = { status: 400, body: { error: { code: "MODEL_NOT_OFFERED", message: "That model isn't offered to this company now. Pick one from the list." } } };
-  const c = company({ cap: null, source: null, model: null }, { "/v1/app/org/engine-model": notOffered });
+  const notUsable = { status: 400, body: { error: { code: "CONFIG_INVALID", message: "That source can't be used now. Pick another." } } };
+  const c = company({ cap: null, source: null, model: null }, { "/v1/app/org/agent-ai": notUsable });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    const reads = f.request.mock.calls.length;
-   fireEvent.change(screen.getByLabelText("Company model"), { target: { value: "zai.glm-4.7" } });
+   fireEvent.click(screen.getByTestId("ai-spend-own").querySelector("input")!);
    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-   expect((await screen.findByTestId("ai-spend-error")).textContent).toBe("That model isn't offered to this company now. Pick one from the list.");
+   expect((await screen.findByTestId("ai-spend-error")).textContent).toBe("That source can't be used now. Pick another.");
    await waitFor(() => { expect(f.request.mock.calls.slice(reads).filter(([r]) => r.method === "GET" && r.path === "/v1/app/org/settings")).not.toHaveLength(0); });
   } finally { f.close(); }
  });
@@ -535,7 +497,7 @@ describe("the company step, AI and spending", () => {
   const c = company({ cap: null, source: null, model: null }, { "/v1/app/org/settings": refused });
   const f = mountRoute("/app/admin/ai-spending", c.respond);
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    // The page also carries the learning-model and per-step model cards (#209, #219): read the company step's own save and alert.
    const step = within(screen.getByTestId("ai-spend-step"));
    fireEvent.click(step.getByRole("button", { name: "Save" }));
@@ -547,22 +509,22 @@ describe("the company step, AI and spending", () => {
  });
 
  it("a read failure says fixed words, never the server's (501: not available yet)", async () => {
-  for (const [status, words] of [[501, "AI and spending isn't available on this Rovara yet."], [403, "Couldn't load AI and spending. Try again."]] as const) {
-   const f = mountAlone(h(AiSpendStep, { role: "owner", developerId: me }), r => (r.path === "/v1/app/org/engine-model" ? { status, body: { error: { code: "X", message: "private canary" } } } : company({ cap: null, source: null, model: null }).respond(r)));
+  for (const [status, words] of [[501, "Task AI source isn't available on this Rovara yet."], [403, "Couldn't load task ai source. Try again."]] as const) {
+   const f = mountAlone(h(AiSpendStep, { role: "owner", developerId: me }), r => (r.path === "/v1/app/org/agent-ai" ? { status, body: { error: { code: "X", message: "private canary" } } } : company({ cap: null, source: null, model: null }).respond(r)));
    try {
-    expect((await screen.findByTestId("ai-spend-read-error")).textContent).toBe(words);
+    expect((await screen.findByTestId("ai-spend-source-read-error")).textContent).toBe(words);
     expect(document.body.textContent).not.toContain("private canary");
    } finally { f.close(); }
   }
  });
- it("a plain member sees the model read only: no money reads, no Save", async () => {
-  const c = company({ cap: null, source: null, model: "claude-sonnet-4-5" });
-  const f = mountAlone(h(AiSpendStep, { role: "member", developerId: me }), r => (r.path === "/v1/app/org/engine-model" ? { status: 200, body: engine("claude-sonnet-4-5", "company", false) } : c.respond(r)));
+ it("a plain member sees the step read only: no money reads, no Save, and nothing is asked of the server", async () => {
+  const c = company({ cap: null, source: null, model: null });
+  const f = mountAlone(h(AiSpendStep, { role: "member", developerId: me }), r => c.respond(r));
   try {
-   expect((await screen.findByTestId("ai-spend-read-only")).textContent).toMatch(/claude-sonnet-4-5.*Only a company owner or admin can change this/u);
+   expect(await screen.findByText(/Only a company owner or admin can change this/u)).toBeTruthy();
    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-   // The member receives only the read-only model and step/learning rows, with no money or source-control reads.
-   expect(f.request.mock.calls.map(([r]) => r.path).sort()).toEqual(["/v1/app/org/agent-models", "/v1/app/org/engine-model", "/v1/app/org/learning-model"]);
+   expect(screen.queryByLabelText("Company model")).toBeNull();
+   expect(f.request.mock.calls.map(([r]) => r.path)).toEqual([]);
   } finally { f.close(); }
  });
 });
@@ -708,19 +670,18 @@ it("does not claim Saved when the confirming source read fails", async () => {
   expect(document.body.textContent).toContain("Rovara didn't confirm this yet");
  } finally { f.close(); }
 });
-it("a served default can continue without saving, but model, cap, gateway and step checks still gate it", async () => {
+it("a served default can continue without saving, but cap, gateway and step checks still gate it", async () => {
  const stages = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
- for (const blocked of ["none", "model", "cap", "gateway", "steps", "source"]) {
+ for (const blocked of ["none", "cap", "gateway", "steps", "source"]) {
   const c = company({ cap: 500_000_000, source: null, model: "zai.glm-4.7" });
   const f = mountAlone(h(AiSpendStep, { role: "owner", developerId: me, onContinue: () => undefined }), r => {
    if (r.path === "/v1/app/org/agent-ai") return { status: 200, body: { ...agentAi(null, 0), ...(blocked === "source" ? {} : { effectiveSource: "rovara", sourceIsDefault: true }) } };
-   if (r.path === "/v1/app/org/agent-models") return { status: 200, body: { revision: 1, offered: OFFERED, canChange: true, steps: stages.map(stage => ({ stage, setting: null, refused: blocked === "steps", effective: blocked === "steps" ? null : { model: "zai.glm-4.7", companyDefault: true } })) } };
-   if (r.path === "/v1/app/org/engine-model" && blocked === "model") return { status: 200, body: engine(null, "install") };
+   if (r.path === "/v1/app/org/agent-models") return { status: 200, body: { revision: 1, offered: ["zai.glm-4.7", "claude-sonnet-4-5"], canChange: true, steps: stages.map(stage => ({ stage, setting: null, refused: blocked === "steps", effective: blocked === "steps" ? null : { model: "zai.glm-4.7", companyDefault: true } })) } };
    if (r.path === "/v1/app/org/settings") return { status: 200, body: { ...settings(blocked === "cap" ? null : 500_000_000, 1), ...(blocked === "gateway" ? { modelGateway: { ready: false, reason: "not_ready", message: "not ready" } } : {}) } };
    return c.respond(r);
   });
   try {
-   await screen.findByLabelText("Company model");
+   await screen.findByLabelText(/Company monthly limit/u);
    await waitFor(() => expect(screen.getByTestId("onboard-continue-repos")).toHaveProperty("disabled", blocked !== "none"));
    expect(c.writes).toEqual([]);
    if (blocked === "source") expect(screen.queryByTestId("ai-spend-default")).toBeNull();
@@ -737,7 +698,7 @@ it("R2 reports the re-read company limit, and retires the status on a newer disa
   return c.respond(r);
  });
  try {
-  await screen.findByLabelText("Company model");
+  await screen.findByLabelText(/Company monthly limit/u);
   fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "600" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const status = await screen.findByTestId("ai-spend-saved");
@@ -755,7 +716,7 @@ it("R2 offers a read-only Check after an unconfirmed default-card save", async (
   return c.respond(r);
  });
  try {
-  await screen.findByLabelText("Company model");
+  await screen.findByLabelText(/Company monthly limit/u);
   fireEvent.change(screen.getByLabelText(/Company monthly limit/u), { target: { value: "600" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   const check = await screen.findByRole("button", { name: "Check" });

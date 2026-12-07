@@ -81,17 +81,15 @@ describe("readers", () => {
 });
 
 describe("Company settings, AI", () => {
- it("the learning row sits inside the company model card", async () => {
+ it("the learning row has its own section on the one AI page, even where the AI record is not served", async () => {
   const c = cloud({ model: null });
   const f = mountPage(c.respond);
   try {
-   // LAYOUT-COUPLED (WIRING-1B): on the rebuilt company page the model card is the "Change a model" dialog opened from the step-models section.
-   fireEvent.click(await screen.findByRole("button", { name: "Change a model" }));
    await screen.findByTestId("learning-model-card");
-   // LAYOUT-COUPLED: the dialog's compact card drops its visible title (G2); the card keeps its name and shows the learning model line.
    expect(screen.getByTestId("learning-model-card").getAttribute("aria-label")).toBe(W.title);
    await waitFor(() => expect(screen.getByTestId("learning-model-card").textContent).toContain("Rovara's default"));
-   expect(screen.getByTestId("step-models").contains(screen.getByTestId("learning-model-card"))).toBe(true);
+   expect(screen.getByRole("heading", { name: "Quick answers, summaries and lessons" }).closest("section")!.contains(screen.getByTestId("learning-model-card"))).toBe(true);
+   expect(screen.queryByTestId("step-models")).toBeNull();
    expect(c.reads.length).toBeGreaterThan(0);
   } finally { f.close(); }
  });

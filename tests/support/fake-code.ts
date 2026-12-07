@@ -818,7 +818,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     const rows = {
       repos: { state: "done" as const, count: entry.repositories.length, items: entry.repositories.map((one) => ({ name: one.name, fullName: one.fullName, defaultBranch: one.defaultBranch })) },
       setupRun: runRow, evalConfirm: evalRow,
-      aiAndSpend: { state: "done" as const, source: companyModel === undefined ? "default" as const : "company" as const, companyModelSaved: companyModel !== undefined, modelBudgetUsd: null },
+      aiAndSpend: { state: "done" as const, source: policy.revision === 0 ? "default" as const : "company" as const, companyModelSaved: policy.revision > 0, modelBudgetUsd: null },
       slackChannel: { state: optional(channels.length > 0, "slackChannel"), channels },
       linear: { state: optional(team !== undefined, "linear"), team: team === undefined ? null : { id: team, name: linearTeams.find((one) => one.id === team)?.name ?? team } },
       invites: { state: optional(false, "invites") },
@@ -1007,12 +1007,26 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   /** Rovara's outbound addresses as the fake Code holds them (documentation-range style public addresses, not real ones). */
   const EGRESS_ADDRESSES = ["198.51.100.10", "198.51.100.20"];
   const OFFERED_MODELS = ["zai.glm-4.7", "claude-sonnet-4-5", "zai.glm-4.6"];
-  let companyModel: string | undefined;
   /** DEC 254zzz63 (Code #1075): the company's lessons learning model; the install default is Claude Haiku 5.5, only Claude models are offered. */
   const LEARNING_OFFERED = ["claude-sonnet-5-5", "claude-haiku-5-5"];
   let learningModel: string | undefined;
   const learningView = () => { const model = learningModel ?? "claude-haiku-5-5"; return { model, source: learningModel === undefined ? "install" as const : "company" as const, offered: [...LEARNING_OFFERED], preselect: LEARNING_OFFERED.includes(model) ? model : LEARNING_OFFERED[0]! }; };
-  const engineView = () => { const model = companyModel ?? "zai.glm-4.6"; return { model, source: companyModel === undefined ? "install" as const : "company" as const, offered: [...OFFERED_MODELS], preselect: OFFERED_MODELS.includes(model) ? model : OFFERED_MODELS[0]! }; };
+  // Model system slice 7 (Code #1925 and #1926): the company's one AI record (rules and pins), a draft's preview, and "Test this model" (a cost first, one confirm).
+  type PolicyDraft = { expectedRevision: number; rules?: Record<string, unknown>; pins: Record<string, null | { model: string; accept?: true }> };
+  const identityOf = (name: string) => ({ provider: name.startsWith("claude-") ? "anthropic" : "amazon-bedrock", modelId: name });
+  let policy: { revision: number; rules: Record<string, unknown>; pins: Record<string, unknown> } = { revision: 0, rules: { sources: "all", rovaraAi: "fallback", makersAllowed: "all", minimumTier: "small" }, pins: {} };
+  const policyRecord = (value: typeof policy) => ({ revision: value.revision, rules: value.rules, pins: value.pins });
+  const policyView = () => ({ record: { ...policyRecord(policy), migratesOnSave: false } });
+  const policyAfter = (draft: PolicyDraft, by: string) => {
+    const pins = { ...policy.pins };
+    for (const [job, pin] of Object.entries(draft.pins)) { if (pin === null) delete pins[job]; else pins[job] = { model: identityOf(pin.model), source: "owner", by, at: "2026-12-06T10:00:00.000Z", ...(pin.accept === true ? { accept: { by, at: "2026-12-06T10:00:00.000Z", wordsVersion: 1 } } : {}) }; }
+    return { revision: policy.revision, rules: draft.rules ?? policy.rules, pins };
+  };
+  const policyChanges = (draft: PolicyDraft) => [
+    ...Object.entries(draft.pins).map(([job, pin]) => ({ what: `${job} job`, before: "Rovara picks", after: pin === null ? "Rovara picks" : `${pin.model} (pinned)`, effects: [] as string[] })),
+    ...(draft.rules === undefined ? [] : [{ what: "Rules", before: "Current rules", after: "Changed rules", effects: [] as string[] }]),
+  ];
+  const TEST_CONFIRM = "0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d";
   const projectSettings = new Map<string, { overrides: Record<string, unknown>; revision: number }>();
   const settingsView = (name: string) => {
     const entry = projectSettings.get(name) ?? { overrides: {}, revision: 0 };
@@ -2215,14 +2229,30 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     }),
     // L4-EGR: Rovara's outbound addresses, the same for every company (the install's); only an owner or admin reads them.
     "company.egressAddresses.get": ({ person }) => (companyless.has(person.developerId) ? failure(401, "AUTH_REQUIRED", "sign in again") : !person.administrator ? failure(403, "FORBIDDEN", "Only a company owner or admin can see Rovara's outbound addresses.") : { body: { addresses: EGRESS_ADDRESSES.slice(), requestId: "JBnQ5hKvIAMEJ-Q=" } }),
-    // Any member reads; an owner or admin sets a model from the offered list.
-    "company.engineModel.get": ({ person }) => (companyless.has(person.developerId) ? failure(401, "AUTH_REQUIRED", "sign in again") : { body: engineView() }),
-    "company.engineModel.put": ({ person, body }) => {
+    // Any member reads the company's one AI record; an owner or admin saves a draft against the revision it was made from.
+    "company.modelPolicy.get": ({ person }) => (companyless.has(person.developerId) ? failure(401, "AUTH_REQUIRED", "sign in again") : { body: policyView() }),
+    "company.modelPolicy.preview": ({ person, query }) => {
       if (companyless.has(person.developerId)) return failure(401, "AUTH_REQUIRED", "sign in again");
-      if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can change the company's AI model.");
-      if (body.model !== null && !OFFERED_MODELS.includes(body.model)) return failure(400, "CONFIG_INVALID", "That model isn't offered to this company now. Pick one from the list.");
-      companyModel = body.model ?? undefined;
-      return { body: engineView() };
+      const draft = { expectedRevision: policy.revision, pins: {}, ...(JSON.parse(query.get("draft") ?? "{}") as Partial<PolicyDraft>) };
+      return { body: { preview: { revision: policy.revision, before: policyRecord(policy), after: policyAfter(draft, "You"), changes: policyChanges(draft) }, lessSafe: false } };
+    },
+    "company.modelPolicy.put": ({ person, body }) => {
+      if (companyless.has(person.developerId)) return failure(401, "AUTH_REQUIRED", "sign in again");
+      if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can change the company's AI settings.");
+      const draft = body as unknown as PolicyDraft;
+      if (draft.expectedRevision !== policy.revision) return failure(409, "CHANGE_STALE", "The AI settings changed since this draft was made.");
+      for (const pin of Object.values(draft.pins)) if (pin !== null && !OFFERED_MODELS.includes(pin.model)) return failure(400, "CONFIG_INVALID", "That model isn't offered to this company now. Pick one from the list.");
+      const next = policyAfter(draft, person.name ?? "You");
+      policy = { ...next, revision: policy.revision + 1 };
+      return { body: { ok: true, revision: policy.revision, lessSafe: false, changes: policyChanges(draft) } };
+    },
+    // Owner or admin only: { provider, model } answers the most it can cost; { confirm } runs the one call.
+    "company.testModel.post": ({ person, body }) => {
+      if (companyless.has(person.developerId)) return failure(401, "AUTH_REQUIRED", "sign in again");
+      if (!person.administrator) return failure(403, "FORBIDDEN", "Only a company owner or admin can test a model.");
+      const asked = body as { provider?: string; model?: string; confirm?: string };
+      if (asked.confirm !== undefined) return asked.confirm === TEST_CONFIRM ? { body: { state: "done", provider: "openai", model: "gpt-5", passed: true, result: "answered_correctly", costMicros: 3000, costUsd: 0.003 } } : { body: { state: "refused", reason: "confirm_used_or_expired" } };
+      return { body: { state: "preview", provider: asked.provider ?? "openai", model: asked.model ?? "gpt-5", maxCostMicros: 12000, maxCostUsd: 0.012, confirmId: TEST_CONFIRM, validUntil: "2099-01-01T00:00:00.000Z", note: "One short question on your own key." } };
     },
     // Any member reads; an owner or admin sets a Claude model from the offered list (null puts the install default back).
     "company.learningModel.get": ({ person }) => (companyless.has(person.developerId) ? failure(401, "AUTH_REQUIRED", "sign in again") : { body: learningView() }),

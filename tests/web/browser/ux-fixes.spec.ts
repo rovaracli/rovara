@@ -49,35 +49,3 @@ test("Task actions is a visible, named button on the task's stream and full page
     }
   }
 });
-
-const STAGES = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
-// Admin pages say "Open this on a larger screen" below tablet width, so they are drawn at desktop width only.
-async function everyView(page: Page, name: string, check: () => Promise<void>, views: readonly (typeof VIEWS)[number][] = VIEWS): Promise<void> {
-  for (const view of views) for (const theme of THEMES) {
-    await page.setViewportSize({ width: view.width, height: view.height });
-    await page.emulateMedia({ colorScheme: theme });
-    await check();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-    await shot(page, `${name}-${view.name}-${theme}`);
-  }
-}
-
-test("AI and spending says once why a step cannot run, beside Change a model", async ({ page }) => {
-  await page.route("**/v1/web/org/model-sources", (route) => route.request().method() === "GET"
-    ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ revision: 3, canChange: true, order: ["openai_key"], sources: [{ source: "openai_key", available: true, connected: true, inOrder: true }] }) })
-    : route.fallback());
-  await page.route("**/v1/web/org/agent-ai", (route) => route.request().method() === "GET"
-    ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "openai_key", effectiveSource: "openai_key", sourceIsDefault: false, version: 1, canChange: true, anthropicKeyConnected: false, bedrockConnected: false, openaiKeyConnected: true, choices: [{ source: "rovara", available: true }, { source: "openai_key", available: true }] }) })
-    : route.fallback());
-  await page.route("**/v1/web/org/agent-models", (route) => route.request().method() === "GET"
-    ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ revision: 3, canChange: true, offered: ["gpt-5", "gpt-5-mini"], steps: STAGES.map((stage) => ({ stage, setting: null, effective: null, refused: true })) }) })
-    : route.fallback());
-  await page.goto("/app/admin/ai-spending");
-  const section = page.getByRole("region", { name: "Effective step models" });
-  const note = page.getByText("Your AI sources can't run the current models. Pick models they can run.");
-  await everyView(page, "3-ai-step-note", async () => {
-    await note.scrollIntoViewIfNeeded();
-    await expect(note).toBeVisible();
-    await expect(section.getByRole("button", { name: "Change a model" })).toBeVisible();
-  }, [VIEWS[0]]);
-});

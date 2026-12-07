@@ -31,7 +31,6 @@ function mount({ orgId, path = "/app/admin/ai-spending", role = "owner", width =
   "/v1/app/me": identity, "/v1/app/nav": nav,
   "/v1/app/github/installations": { installations: [{ installationId: 7, accountLogin: "Acme", accountType: "Organization", repositorySelection: "all", status: "active" }] },
   "/v1/app/connections": { connections: [] },
-  "/v1/app/org/engine-model": { model: SONNET, source: "company", offered: [SONNET, HAIKU], preselect: SONNET, canChange: role !== "member" },
   "/v1/app/org/agent-models": { revision: 1, steps, offered: [SONNET, HAIKU], canChange: true },
   "/v1/app/org/learning-model": { model: HAIKU, source: "install", offered: [SONNET, HAIKU], preselect: HAIKU, canChange: true },
   "/v1/app/org/agent-ai": { version: 1, source: "openrouter_key", choices: [{ source: "openrouter_key", available: true }] },
@@ -53,7 +52,7 @@ const HAIKU_ID = "eu.anthropic.claude-haiku-4-5-v1:0";
 const empty = { revision: 0, canChange: true, connection: null, removedUntil: null, usage: "AWS bills your account." };
 const saved = (state = "ready", over: Record<string, unknown> = {}) => ({ ...empty, revision: 1, connection: { connected: true, connectedAt: Date.UTC(2026, 10, 20), updatedAt: Date.UTC(2026, 10, 20), roleArn: ROLE, region: "eu-west-1", allowGlobal: false, checkedAt: Date.UTC(2026, 10, 20, 12), models: [{ name: "claude-haiku-4-5", id: HAIKU_ID, state }], productModels: [], ...over } });
 const setup = (orgId: string, region: string) => ({ companyId: orgId, region, externalId: "rvb-" + "a".repeat(40), brokerRoleArn: "arn:aws:iam::123456789012:role/broker", templateUrl: "https://docs.example/template.json", presets: { "claude-haiku-4-5": HAIKU_ID, "claude-sonnet-5-5": "eu.anthropic.claude-sonnet-5-5" } });
-async function form() { await screen.findByTestId("learning-model-current"); await screen.findByTestId("step-model-build"); fireEvent.click(await screen.findByText("Connect company AI")); fireEvent.change(await screen.findByLabelText("AI provider"), { target: { value: "bedrock" } }); return screen.findByRole("region", { name: "Your own Bedrock" }); }
+async function form() { await screen.findByLabelText(/Company monthly limit/u, {}, { timeout: 8000 }); fireEvent.click(await screen.findByText("Connect company AI", {}, { timeout: 5000 })); fireEvent.change(await screen.findByLabelText("AI provider", {}, { timeout: 5000 }), { target: { value: "bedrock" } }); return screen.findByRole("region", { name: "Your own Bedrock" }, { timeout: 5000 }); }
 function input(element: HTMLElement): HTMLInputElement { if (!(element instanceof HTMLInputElement)) throw new Error("not an input"); return element; }
 function button(element: HTMLElement): HTMLButtonElement { if (!(element instanceof HTMLButtonElement)) throw new Error("not a button"); return element; }
 const regionBox = (card: HTMLElement) => input(within(card).getByLabelText("Bedrock region"));

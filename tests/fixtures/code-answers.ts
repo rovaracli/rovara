@@ -12,11 +12,11 @@ export function devAnswer<T extends object>(value: T, requestId = "0f6c2a7e-6d1b
 }
 
 /**
- * `GET|PUT /v1/dev/company/engine-model`: Code's CompanyEngineModelView. Copied from Code's tests/contract/company-engine-model-routes.test.ts (the read and the save
- * answers, which that test reads after taking the broker's `requestId` off: `viewOf`).
+ * `GET|PUT /v1/dev/company/model-policy` (Code #1925): the company's AI record as `{ record }` and the save's `{ ok, revision, lessSafe, changes }`, the shapes
+ * Code's model-policy route test reads after taking the broker's `requestId` off.
  */
-export const ENGINE_MODEL_READ = { model: "claude-sonnet-5-5", source: "install", offered: ["claude-sonnet-5-5", "zai.glm-5", "qwen.qwen3-coder-480b-a35b-v1:0"], preselect: "claude-sonnet-5-5" } as const;
-export const ENGINE_MODEL_SAVED = { model: "zai.glm-5", source: "company", offered: ["claude-sonnet-5-5", "zai.glm-5", "qwen.qwen3-coder-480b-a35b-v1:0"], preselect: "zai.glm-5" } as const;
+export const MODEL_POLICY_READ = { record: { revision: 3, rules: { sources: "all", rovaraAi: "fallback", makersAllowed: "all", minimumTier: "small" }, pins: { build: { model: { provider: "amazon-bedrock", modelId: "zai.glm-5" }, source: "owner", by: "Ada Owner", at: "2026-12-01T10:00:00.000Z" } }, migratesOnSave: false } } as const;
+export const MODEL_POLICY_SAVED = { ok: true, revision: 4, lessSafe: false, changes: [{ what: "Build model", before: "Rovara picks", after: "GLM 5", effects: [] }] } as const;
 
 /**
  * `GET|PUT /v1/dev/company/learning-model` (Code #1075, DEC 254zzz63): Code's CompanyLearningModelView and its refusals. REAL answers: produced by Code's own route handler

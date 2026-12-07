@@ -482,9 +482,12 @@ export interface ProjectLifecyclePreview { orgId: string; project: string; statu
 export interface ArchiveProjectResponse { receipt: JsonObject; replayed: boolean; current: ProjectLifecyclePreview; effects: JsonObject }
 
 /**
- * Guided onboarding PR 14/15 (Code #835, DEC 254n item 1): the company's engine model. `model` is what the company's tasks resolve to now (its own, else the
- * install default, null where there is none); `offered` is the gateway's live list for THIS company; `preselect` is `model` when offered, else the first offered.
+ * Model system slice 7 (Code #1925, #1926): the company's one AI record, as the page reads it: a revision, the rules (sources, Rovara's AI as a fallback or never, makers allowed, the lowest tier of checks) and one pin per job.
+ * `POST /v1/dev/company/test-model` shows the most a one-call test can cost, then runs it once on a confirm. Cloud checks both answers before the app sees them (cloud-server model-policy-routes.ts).
  */
+export type CompanyModelPolicyView = JsonObject;
+export type PutCompanyModelPolicyRequest = JsonObject;
+export type TestCompanyModelRequest = { provider: "openai" | "anthropic" | "openrouter"; model: string } | { confirm: string };
 /** `GET /v1/dev/company/egress-addresses` (L4-EGR; Code company-egress-addresses.ts): Rovara's outbound addresses, up to 4 distinct public IPv4 addresses, empty where this install has none yet. */
 export interface CompanyEgressAddressesView { addresses: string[] }
 export interface CompanyEngineModelView { model: string | null; source: "company" | "install"; /** Only when the company chose no model and its sources cannot run the install default: that default, which `model` (the best offered) replaces. */ defaultNotOffered?: string; offered: string[]; preselect: string }
@@ -839,8 +842,10 @@ export interface CodeRouteTypes {
   "company.knowledgeStays.put": { request: { stays: boolean }; response: { stays: boolean } };
   "lessons.localTools.get": { request: void; response: { enabled: boolean; own?: boolean; reason?: "company_stays" | "regulated" | "project_setting"; preset: "standard" | "regulated"; companyStays: boolean; canChange: boolean } };
   "lessons.localTools.put": { request: { enabled: boolean }; response: { enabled: boolean; own?: boolean; reason?: "company_stays" | "regulated" | "project_setting"; preset: "standard" | "regulated"; companyStays: boolean; canChange: boolean } };
-  "company.engineModel.get": { request: void; response: CompanyEngineModelView };
-  "company.engineModel.put": { request: PutCompanyEngineModelRequest; response: CompanyEngineModelView };
+  "company.modelPolicy.get": { request: void; response: CompanyModelPolicyView };
+  "company.modelPolicy.preview": { request: void; response: CompanyModelPolicyView };
+  "company.modelPolicy.put": { request: PutCompanyModelPolicyRequest; response: CompanyModelPolicyView };
+  "company.testModel.post": { request: TestCompanyModelRequest; response: JsonObject };
   "company.learningModel.get": { request: void; response: CompanyLearningModelView };
   "company.learningModel.put": { request: PutCompanyLearningModelRequest; response: CompanyLearningModelView };
   "projects.settings.get": { request: void; response: ProjectSettingsView };
@@ -1059,8 +1064,10 @@ export const CODE_ROUTES: readonly CodeRouteSpec[] = [
   spec("lessons.localTools.get", "GET", `${DP}/lessons/local-tools`, "Whether local coding tools get the project's lessons now, and the first reason they do not (a person on the project)", "full", ["how-we-work"], "no", false, "none", true),
   spec("lessons.localTools.put", "PUT", `${DP}/lessons/local-tools`, "Turn the project's local coding tools setting on or off (a project admin, or a company owner or admin; recorded first)", "full", ["how-we-work"], "no", false, "none", true),
   spec("company.egressAddresses.get", "GET", "/v1/dev/company/egress-addresses", "Rovara's outbound addresses (the same for every company on this Rovara), for a company owner or admin", "full", ["admin"], "no", false, "none", true),
-  spec("company.engineModel.get", "GET", "/v1/dev/company/engine-model", "The company's engine model, the models the gateway offers it now, and the one to preselect (any member)", "full", ["later"], "no", false, "none", true),
-  spec("company.engineModel.put", "PUT", "/v1/dev/company/engine-model", "Set or clear the company's engine model, only from its offered list (owner or admin)", "full", ["later"], "no", false, "none", true),
+  spec("company.modelPolicy.get", "GET", "/v1/dev/company/model-policy", "The company's one AI record: limits, rules and pins, and whether the first Save migrates an older row (any member)", "full", ["admin"], "no", false, "none", true),
+  spec("company.modelPolicy.preview", "GET", "/v1/dev/company/model-policy/preview", "A draft change to the rules and pins, before and after, each change in fixed words; changes nothing (any member; query: draft)", "full", ["admin"], "no", false, "none", true),
+  spec("company.modelPolicy.put", "PUT", "/v1/dev/company/model-policy", "Save the rules and pins against the revision the draft names; audited with before and after (owner or admin; an accept needs an owner)", "full", ["admin"], "no", false, "none", true),
+  spec("company.testModel.post", "POST", "/v1/dev/company/test-model", "Test this model on the company's own key: { provider, model } shows the most it can cost; { confirm } runs the one call (owner or admin)", "full", ["admin"], "no", false, "none", true),
   // Code #1075 (DEC 254zzz63): the model lessons learn with, a company choice beside the install default.
   spec("company.learningModel.get", "GET", "/v1/dev/company/learning-model", "The model lessons learn with, whether it is the company's choice or the install default, and the Claude models the gateway offers it now (any member)", "full", ["later"], "no", false, "none", true),
   spec("company.learningModel.put", "PUT", "/v1/dev/company/learning-model", "Set or clear the company's lessons learning model, only from its offered Claude models (owner or admin)", "full", ["later"], "no", false, "none", true),
@@ -1472,8 +1479,10 @@ POST /v1/app/tasks/{taskId}/feature | c | admin | | admin/report | T
 GET /v1/app/spend-requests | g | budgets | | spending |
 GET /v1/app/org/budget-settings | g | budgets | | spending |
 GET /v1/app/org/egress-addresses | k | admin | company.egressAddresses.get | admin/settings/OutboundAddresses | T
-GET /v1/app/org/engine-model | k | later | company.engineModel.get | setup/AiSpendStep | T
-PUT /v1/app/org/engine-model | k | later | company.engineModel.put | setup/AiSpendStep | T
+GET /v1/app/org/model-policy | k | admin | company.modelPolicy.get | admin/ai | T
+PUT /v1/app/org/model-policy | k | admin | company.modelPolicy.put | admin/ai | T
+POST /v1/app/org/model-policy/preview | k | admin | company.modelPolicy.preview | admin/ai | T
+POST /v1/app/org/test-model | k | admin | company.testModel.post | admin/ai | T
 GET /v1/app/org/learning-model | k | later | company.learningModel.get | admin/ai-spending/LearningModelCard | T
 PUT /v1/app/org/learning-model | k | later | company.learningModel.put | admin/ai-spending/LearningModelCard | T
 GET /v1/app/projects/{p}/spend-limits | k | later | projects.settings.get | setup/ProjectSpendLimits | T
@@ -1488,9 +1497,6 @@ DELETE /v1/app/org/model-sources/{sourceId} | g | admin | | admin/models/Provide
 POST /v1/app/org/model-sources/{sourceId}/check | g | admin | | admin/models/ProviderSetup |
 PUT /v1/app/org/model-sources-order | g | admin | | admin/models/SourceOrderEditor |
 GET /v1/app/models | g | later | | builder |
-GET /v1/app/org/model-selection-policy | g | later | | company-model-policy |
-PUT /v1/app/org/model-selection-policy | g | later | | company-model-policy |
-POST /v1/app/org/model-selection-policy/preview | g | later | | company-model-policy |
 GET /v1/app/me/notifications | c | settings | | notifications |
 PUT /v1/app/me/notifications | c | settings | | notifications | L
 GET /v1/app/script-tokens | k | settings | scriptTokens.list | script-tokens |

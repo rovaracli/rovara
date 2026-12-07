@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CodeClient, CodeError, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession, type RouteAnswer } from "../../packages/cloud-server/src/index.js";
 import { agentModelsRefusal } from "../../packages/cloud-server/src/agent-models-routes.js";
-import { engineModelRefusal, projectSettingsRefusal } from "../../packages/cloud-server/src/ai-spend-routes.js";
+import { projectSettingsRefusal } from "../../packages/cloud-server/src/ai-spend-routes.js";
+import { modelPolicyRefusal, testModelRefusal } from "../../packages/cloud-server/src/model-policy-routes.js";
 import { answersRefusal } from "../../packages/cloud-server/src/answers-routes.js";
 import { evalCheckRefusal } from "../../packages/cloud-server/src/eval-check-routes.js";
 import { knowledgeSwitchRefusal } from "../../packages/cloud-server/src/knowledge-switch-routes.js";
@@ -45,7 +46,7 @@ async function world(options: { withdrawal?: "ok" | "unknown"; refusal?: number;
 
 // These functions used to replace the transport's unknown with a fixed failure/retry sentence.
 const adapters: Array<[string, (error: CodeError) => RouteAnswer]> = [
-  ["agent models", agentModelsRefusal], ["engine models", engineModelRefusal], ["project settings", projectSettingsRefusal],
+  ["agent models", agentModelsRefusal], ["model policy", modelPolicyRefusal], ["test model", testModelRefusal], ["project settings", projectSettingsRefusal],
   ["answers", error => answersRefusal("answer", error)], ["answer suggestions", error => answersRefusal("suggest", error)], ["answer correction", error => answersRefusal("notRight", error)],
   ["eval check", evalCheckRefusal], ["company knowledge", error => knowledgeSwitchRefusal(error, "company")], ["project knowledge", error => knowledgeSwitchRefusal(error, "project")],
   ["learning model", learningModelRefusal], ["member role", roleRefusal], ["member removal", removalRefusal], ["project create", createRefusal], ["project lifecycle", lifecycleRefusal],

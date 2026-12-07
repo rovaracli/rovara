@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { mount } from './harness.js';
 import { FEATURE, failed, reply } from './fixtures.js';
-it.each(['report', 'feature', 'sources', 'models'] as const)('a failed %s refresh removes its action controls while retaining display facts', async area => {
+it.each(['report', 'feature'] as const)('a failed %s refresh removes its action controls while retaining display facts', async area => {
  let bad = false;
  const path = area === 'report' ? '/app/admin/money/report' : area === 'feature' ? `/app/admin/money/report/features/${FEATURE}` : '/app/admin/ai-spending';
- const button = area === 'report' ? 'New feature' : area === 'feature' ? 'Rename' : 'Save learning model';
- const f = mount(path, async r => bad && (area === 'report' ? r.path.includes('/org/report') : area === 'feature' ? r.path.includes('/report/features/') : area === 'sources' ? r.path.includes('/model-sources') : r.path.includes('/agent-models')) ? failed : reply(r));
- // LAYOUT-COUPLED: the model and learning saves are in the "Change a model" dialog opened from the section header.
- if (area === 'models' || area === 'sources') fireEvent.click(await screen.findByRole('button', { name: 'Change a model' }));
+ const button = area === 'report' ? 'New feature' : 'Rename';
+ const f = mount(path, async r => bad && (area === 'report' ? r.path.includes('/org/report') : area === 'feature' ? r.path.includes('/report/features/') : false) ? failed : reply(r));
  await screen.findByRole('button', { name: button }); bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await waitFor(() => expect(screen.queryByRole('button', { name: button })).toBeNull());

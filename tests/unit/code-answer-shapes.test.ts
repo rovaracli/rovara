@@ -12,7 +12,7 @@ import { CORE_TASK_ROUTES, renamed } from "../fixtures/code-core-task-routes.js"
 import { ProjectSetupChecklistSchema } from "../../packages/contracts/src/web.js";
 import { readPlan, readTaskList, workRow } from "../../packages/ui/src/api/work.js";
 import {
-  ENGINE_MODEL_READ, ENGINE_MODEL_SAVED, LEARNING_MODEL_CLEARED, LEARNING_MODEL_NONE_OFFERED, LEARNING_MODEL_READ_INSTALL, LEARNING_MODEL_SAVED, LESSON_MEASURE, SETUP_STATUS_FAILED_WITH_TABS,
+  MODEL_POLICY_READ, MODEL_POLICY_SAVED, LEARNING_MODEL_CLEARED, LEARNING_MODEL_NONE_OFFERED, LEARNING_MODEL_READ_INSTALL, LEARNING_MODEL_SAVED, LESSON_MEASURE, SETUP_STATUS_FAILED_WITH_TABS,
   WIKI_UPKEEP_PAUSED, archiveOutcome, archivePreview, devAnswer, restoreOutcome, restorePreview, takeOwnershipPending, taskListRow, taskPlanAnswer,
 } from "../fixtures/code-answers.js";
 import { wikiSetupBuildView } from "../support/wiki-setup-fixture.js";
@@ -63,7 +63,7 @@ function setUp(code: Code, options: { role?: "owner" | "admin" | "member"; grant
 
 describe("Code's broker trace id is set aside once (audit items 2 and 3)", () => {
   it("only a /v1/dev answer's top-level string requestId goes; nothing else is touched", () => {
-    expect(withoutTraceId("/v1/dev/company/engine-model", devAnswer(ENGINE_MODEL_READ))).toEqual(ENGINE_MODEL_READ);
+    expect(withoutTraceId("/v1/dev/company/model-policy", devAnswer(MODEL_POLICY_READ))).toEqual(MODEL_POLICY_READ);
     const app = { status: "none", requestId: "kept" };
     expect(withoutTraceId("/v1/app/projects/p/setup-agent", app)).toBe(app);
     const nested = { change: { status: "PENDING", requestId: randomUUID() } };
@@ -73,10 +73,11 @@ describe("Code's broker trace id is set aside once (audit items 2 and 3)", () =>
     expect(withoutTraceId("/v1/dev/x", { requestId: 7, a: 1 })).toEqual({ requestId: 7, a: 1 });
   });
 
-  it("the company engine-model card reads Code's real read and save answers", async () => {
-    const w = setUp((call) => call.path === "/v1/dev/company/engine-model" ? json(200, devAnswer(call.method === "GET" ? ENGINE_MODEL_READ : ENGINE_MODEL_SAVED)) : undefined);
-    expect(await w.send("GET", "/v1/web/org/engine-model")).toEqual({ status: 200, body: { ...ENGINE_MODEL_READ, canChange: true } });
-    expect(await w.send("PUT", "/v1/web/org/engine-model", { model: "zai.glm-5" })).toEqual({ status: 200, body: { ...ENGINE_MODEL_SAVED, canChange: true } });
+  it("the company AI record reads Code's real read and save answers", async () => {
+    const w = setUp((call) => call.path === "/v1/dev/company/model-policy" ? json(200, devAnswer(call.method === "GET" ? MODEL_POLICY_READ : MODEL_POLICY_SAVED)) : undefined);
+    const read = await w.send("GET", "/v1/web/org/model-policy");
+    expect(read).toMatchObject({ status: 200, body: { revision: 3, canChange: true, migratesOnSave: false, rules: { sources: "all", rovaraAi: "fallback" }, pins: { build: { model: "zai.glm-5", by: "Ada Owner" } } } });
+    expect(await w.send("PUT", "/v1/web/org/model-policy", { expectedRevision: 3, pins: { build: { model: "zai.glm-5" } } })).toEqual({ status: 200, body: MODEL_POLICY_SAVED });
   });
 
   it("the company lessons learning-model card reads Code's real read, save, clear and no-Claude-model answers (DEC 254zzz63)", async () => {

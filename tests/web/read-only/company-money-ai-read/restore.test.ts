@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// WIRING-1 restore round (controller ruling, no-lost-live-actions): the monthly limit, who pays, Connect company AI, the models save where step models are not served, report paging,
+// WIRING-1 restore round (controller ruling, no-lost-live-actions): the monthly limit, who pays, Connect company AI, report paging,
 // the pull-request links, the Back link and the Project field are on the rebuilt pages. Each action: allowed = exactly one send; refused / stale / no permission = zero sends.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -14,7 +14,7 @@ beforeEach(() => localStorage.clear());
 const agentAi = (source: string | null, version = 1) => ({ version, source, effectiveSource: source ?? 'anthropic_key', sourceIsDefault: source === null, anthropicKeyConnected: true, bedrockConnected: false, choices: [{ source: 'rovara', available: true }, { source: 'anthropic_key', available: true }, { source: 'bedrock_byo', available: false }] });
 const settingsBody = (micros: number, version = 1) => ({ version, modelGateway: { ready: true }, settings: { budgets: { companyMonthlyUsdMicros: micros } } });
 /** The AI page with the spending routes as a small store: reads answer the current value, a PUT saves it. */
-function spendingPage(options: { refuse?: ApiResponse; settingsVersion?: () => number; agentModels?: ApiResponse; me?: () => unknown } = {}) {
+function spendingPage(options: { refuse?: ApiResponse; settingsVersion?: () => number; me?: () => unknown } = {}) {
  let micros = 500_000_000, source: string | null = 'anthropic_key', version = 1;
  const f = mount('/app/admin/ai-spending', async r => {
   if (r.path === '/v1/app/me') return { status: 200, body: options.me?.() ?? identity };
@@ -26,7 +26,6 @@ function spendingPage(options: { refuse?: ApiResponse; settingsVersion?: () => n
   }
   if (r.path === '/v1/app/org/settings') return { status: 200, body: settingsBody(micros, options.settingsVersion?.() ?? version) };
   if (r.path === '/v1/app/org/agent-ai') return { status: 200, body: agentAi(source, version) };
-  if (r.path === '/v1/app/org/agent-models' && options.agentModels !== undefined) return options.agentModels;
   return reply(r);
  });
  return f;
@@ -36,40 +35,18 @@ async function openSpending() {
  const dialog = await screen.findByRole('dialog');
  return { dialog, limit: await within(dialog).findByLabelText<HTMLInputElement>(/Company monthly limit/u) };
 }
-describe('Unavailable steps on the AI and spending page', () => {
- const refusedModels = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'security_review'].map(stage => ({ stage, setting: null, effective: null, refused: true })) } };
- it('says what is wrong in plain words, with How we work step names, and offers a way to choose a model', async () => {
-  spendingPage({ agentModels: refusedModels });
-  const table = await screen.findByRole('table', { name: 'Effective step models' });
-  await waitFor(() => expect(within(table).getAllByText(/Unavailable: no model your AI source offers can run this step/u).length).toBeGreaterThan(0));
-  for (const name of ['Understand', 'Plan', 'Security review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
-  expect(within(table).getAllByRole('button', { name: 'Choose a model' }).length).toBe(3);
- });
- it('says in each row of a group of steps which step shares its model (Understand with Plan, Code review with Security review)', async () => {
-  const served = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'plan_check', 'code_review', 'security_review'].map(stage => ({ stage, setting: null, refused: false, effective: { model: 'fixture-model', companyDefault: true } })) } };
-  spendingPage({ agentModels: served });
-  const table = await screen.findByRole('table', { name: 'Effective step models' });
-  await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(4));
-  const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '').find(text => text.includes('Also used for')) ?? '';
-  expect(rowOf('Understand')).toContain('Also used for Plan');
-  expect(rowOf('Plan')).toContain('Also used for Understand');
-  expect(rowOf('Code review')).toContain('Also used for Security review');
-  expect(rowOf('Security review')).toContain('Also used for Code review');
-  expect(within(table).queryAllByText(/Plan check.*Also used for/u)).toEqual([]);
- });
-});
 describe('Change spending (the monthly limit and who pays)', () => {
  it('shows Loading while the dialog reads its settings', async () => {
   let finish: ((answer: ApiResponse) => void) | undefined;
   const pending = new Promise<ApiResponse>(resolve => { finish = resolve; });
-  mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/engine-model' ? pending : reply(r));
+  mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/settings' ? pending : reply(r));
   fireEvent.click(await screen.findByRole('button', { name: 'Change spending' }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByRole('progressbar', { name: 'Loading AI and spending' })).toBeTruthy();
-  finish?.(reply({ method: 'GET', path: '/v1/app/org/engine-model' }));
+  finish?.({ status: 200, body: settingsBody(500_000_000) });
   await within(dialog).findByLabelText(/Company monthly limit/u);
  });
- it.each(['/v1/app/org/engine-model', '/v1/app/org/agent-ai', '/v1/app/org/settings'])('shows the server sentence when the dialog cannot read %s', async path => {
+ it.each(['/v1/app/org/agent-ai', '/v1/app/org/settings'])('shows the server sentence when the dialog cannot read %s', async path => {
   mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === path ? { status: 501, body: { error: { code: 'NOT_ON_CODE_YET', message: 'This company setting is being restored. Check later.' } } } : reply(r));
   fireEvent.click(await screen.findByRole('button', { name: 'Change spending' }));
   const dialog = await screen.findByRole('dialog');
@@ -200,38 +177,6 @@ describe('Connect company AI', () => {
   expect(document.body.innerHTML).not.toContain(marker);
  });
 });
-describe('company and learning model Save where the step models are not served', () => {
- it('the Change a model button stays, and its company-model Save sends exactly one PUT', async () => {
-  let saved = false;
-  const model = () => ({ model: saved ? 'other-model' : 'fixture-model', source: 'company', canChange: true, offered: ['fixture-model', 'other-model'], preselect: 'fixture-model' });
-  const f = mount('/app/admin/ai-spending', async r => {
-   if (r.path === '/v1/app/me') return { status: 200, body: identity };
-   if (r.path === '/v1/app/org/agent-models') return { status: 501, body: { error: { code: 'NOT_ON_CODE_YET', message: 'Not on Rovara Code yet.' } } };
-   if (r.method !== 'GET' && r.path.endsWith('/engine-model')) { saved = true; return { status: 200, body: model() }; }
-   if (r.path.endsWith('/engine-model') || r.path.endsWith('/learning-model')) return { status: 200, body: model() };
-   return reply(r);
-  });
-  fireEvent.click(await screen.findByRole('button', { name: 'Change a model' }));
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.change(await within(dialog).findByLabelText('Company model'), { target: { value: 'other-model' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save company model' }));
-  await waitFor(() => expect(writes(f.requests)).toHaveLength(1));
-  expect(writes(f.requests)[0]).toMatchObject({ method: 'PUT', path: '/v1/app/org/engine-model', body: { model: 'other-model' } });
- });
- it('step models served with no permission to change (canChange false) draw no Change a model button', async () => {
-  const { models } = await import('./fixtures.js');
-  mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/agent-models' ? { status: 200, body: { ...models, canChange: false } } : reply(r));
-  await screen.findByRole('heading', { name: 'AI and spending', level: 1 });
-  await screen.findByRole('table', { name: 'Effective step models' });
-  expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
- });
- it('a failed (not "not served") step-models read still hides it: no save without a read', async () => {
-  mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/agent-models' ? { status: 503, body: { error: { code: 'UNAVAILABLE', message: 'x' } } } : reply(r));
-  await screen.findByRole('heading', { name: 'AI and spending', level: 1 });
-  await waitFor(() => expect(screen.queryByText(/Reading step models/u)).toBeNull());
-  expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
- });
-});
 describe('the report pages', () => {
  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...numbers, key: `ft_${i.toString(16).padStart(20, '0')}`, name: `Feature ${String(i).padStart(2, '0')}`, state: 'open', costCents: 10_000 - i }));
  const bigReport = (n: number) => readCostReport.parse({ range: {}, asOf: report.asOf, totals: { ...numbers, tasks: n }, projects: ['web'], byFeature: many(n), byProject: [{ ...numbers, key: 'web', name: 'web' }], canChange: true, features: [] });
@@ -290,11 +235,3 @@ describe('Product AI Project field', () => {
  });
 });
 
-// Review test (lead 4 Opus, d960b6ed9): only Code's "not served" 501 (NOT_ON_CODE_YET) keeps the model Save without a step-models read; another 501 hides it.
-it('a 501 step-models read that is not NOT_ON_CODE_YET draws no Change a model button', async () => {
- mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/agent-models' ? { status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'x' } } } : reply(r));
- await screen.findByRole('heading', { name: 'AI and spending', level: 1 });
- await waitFor(() => expect(screen.queryByText(/Reading step models/u)).toBeNull());
- await screen.findByRole('button', { name: 'Change spending' });
- expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
-});

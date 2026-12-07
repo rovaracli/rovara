@@ -55,7 +55,8 @@ describe('G2 R1/R4/R5 read evidence', () => {
   bad = true;
   await act(async () => { await f.client.refetchQueries(); });
   await waitFor(() => expect(screen.getAllByText(/Reconnecting/u)).toHaveLength(1));
-  expect(screen.queryByRole('alert')).toBeNull();
+  // The lessons learning model keeps its own record (until the one AI record covers it), so on the AI page its card says its own read failed; nothing else raises an alert.
+  expect(screen.queryAllByRole('alert').map(alert => alert.textContent)).toEqual(path === '/app/admin/ai-spending' ? ["The lessons learning model couldn't be read just now. Try again in a moment."] : []);
   expect(screen.queryByText(/Read from Rovara/u)).toBeNull();
   const line = document.querySelector('.g2-reconnecting');
   const above = line?.previousElementSibling;
@@ -66,7 +67,7 @@ describe('G2 R1/R4/R5 read evidence', () => {
   }
   else if (path.includes('/money/report')) expect(screen.getByText('Handle duplicate refunds')).toBeTruthy();
   else expect(screen.getAllByText('Your Anthropic key').length).toBeGreaterThan(0);
-  if (path === '/app/admin/ai-spending') expect(screen.getByRole('table', { name: 'Effective step models' })).toBeTruthy();
+  if (path === '/app/admin/ai-spending') expect(screen.getByRole('table', { name: 'Models offered to the company' })).toBeTruthy();
  });
  it('has no stale line on a first-read failure', async () => {
   mount('/app/admin/money/report?range=all', async () => failed);

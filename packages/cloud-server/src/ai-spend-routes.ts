@@ -1,8 +1,6 @@
-// Guided onboarding PR 15 (DEC 254l item 7, DEC 254n item 1): the "AI and spending" step's routes that Rovara Code answers, as the signed-in person
+// Guided onboarding PR 15 (DEC 254l item 7, DEC 254n item 1): the "AI and spending" step's project routes that Rovara Code answers, as the signed-in person
 // with their own token.
 //
-//   GET /v1/app/org/engine-model               -> Code GET /v1/dev/company/engine-model (any member)        {model, source, offered, preselect, canChange}
-//   PUT /v1/app/org/engine-model {model}       -> Code PUT /v1/dev/company/engine-model (owner or admin)    the same answer
 //   GET /v1/app/projects/{p}/spend-limits      -> Code GET /v1/dev/projects/{p}/settings                    {project, revision, perTask, canChange}
 //   PUT /v1/app/projects/{p}/spend-limits      -> Code GET, then PUT /v1/dev/projects/{p}/settings           {expectedRevision, perTaskUsd: number | null}
 //
@@ -22,15 +20,10 @@
 //     revision it read; a revision that moved since the browser read it is refused before anything is written.
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
-import { modelDisplayName } from "./agent-models-routes.js";
 import { companyCaller, isCompanyAdmin, isProjectAdministrator, refused, type CompanyCaller } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const AI_SPEND_WORDS = Object.freeze({
-  notAdmin: "Only a company owner or admin can change the company's AI model.",
-  invalid: "Pick a model from the list.",
-  notYet: "Choosing the company's AI model isn't available on this Rovara yet.",
-  unavailable: "The company's AI model couldn't be read or saved just now. Try again.",
   projectNotFound: "project not found",
   projectNotAllowed: "Only this project's admins can change its spending limits.",
   projectInvalid: "The per-task limit must be an amount in dollars, like 5 or 12.50, up to 1,000,000. Or choose Same as company.",
@@ -40,10 +33,6 @@ export const AI_SPEND_WORDS = Object.freeze({
 const W = AI_SPEND_WORDS;
 const answer = (status: number, code: string, message: string): RouteAnswer => Object.freeze({ status, body: Object.freeze({ error: Object.freeze({ code, message }) }) });
 export const AI_SPEND_ANSWERS = Object.freeze({
-  notAdmin: answer(403, "FORBIDDEN", W.notAdmin),
-  invalid: answer(400, "CONFIG_INVALID", W.invalid),
-  notYet: answer(501, "NOT_ON_CODE_YET", W.notYet),
-  unavailable: answer(503, "RUNTIME_UNAVAILABLE", W.unavailable),
   projectNotFound: answer(404, "NOT_FOUND", W.projectNotFound),
   projectNotAllowed: answer(403, "FORBIDDEN", W.projectNotAllowed),
   projectInvalid: answer(400, "CONFIG_INVALID", W.projectInvalid),
@@ -52,20 +41,15 @@ export const AI_SPEND_ANSWERS = Object.freeze({
 });
 const A = AI_SPEND_ANSWERS;
 
-/** Code's own sentences this module recognises (Code #835 company-engine-model-routes.ts, M4a project-settings.ts). Matched exactly; never shown. */
+/** Code's own sentences this module recognises (M4a project-settings.ts). Matched exactly; never shown. */
 
-export const ENGINE_MODEL_CODE_PATH = "/v1/dev/company/engine-model";
 const settingsPath = (project: string) => `/v1/dev/projects/${encodeURIComponent(project)}/settings`;
 /** The per-task model budget among Code's project cost settings (Code's POLICY_FIELDS `model_budget_usd`, US dollars). */
 export const PER_TASK_FIELD = "model_budget_usd";
 /** The most a per-task limit may be, in US dollars (as the company budgets allow: $1,000,000). */
 export const PER_TASK_USD_MAX = 1_000_000;
-/** The gateway's model ids (Code's AGENT_MODEL_NAME). */
-const MODEL_ID = /^(?:[A-Za-z0-9][A-Za-z0-9._:-]{0,127}|[a-z0-9][a-z0-9._-]{0,62}\/[a-z0-9][a-z0-9._-]{0,62}(?::[a-z0-9][a-z0-9._-]{0,31})?)$/u;
 /** Code's project names (AGENTX_NAME_PATTERN). */
 const PROJECT_NAME = /^[a-z][a-z0-9-]{0,62}$/u;
-/** The longest offered list Cloud passes on; a longer one is not Code's answer. */
-const OFFERED_MAX = 512;
 const BODY_BYTES_MAX = 1_024;
 
 type Plain = Record<string, unknown>;
@@ -75,39 +59,6 @@ const whole = (value: unknown, min: number, max: number): value is number => typ
 const tooLarge = (body: unknown) => Buffer.byteLength(JSON.stringify(body) ?? "", "utf8") > BODY_BYTES_MAX;
 /** A dollar amount the per-task limit may hold: 0 to PER_TASK_USD_MAX, at most two decimals. */
 const dollars = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= PER_TASK_USD_MAX && Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
-
-export interface EngineModelAnswer { model: string | null; /** Batch 1205E: the friendly names Code sends next to model ids (`displayName` for `model`, `displayNames` for any listed id); a model without one shows by its id. */ displayNames?: Record<string, string>; source: "company" | "install"; offered: string[]; preselect: string; /** Code, when the company chose no model and its sources cannot run the install default: that default, which `model` replaces. */ defaultNotOffered?: string }
-/** Code's engine-model view, strictly (Code's CompanyEngineModelViewSchema): undefined when anything is off. */
-export function engineModelView(value: unknown): EngineModelAnswer | undefined {
-  // The friendly-name keys are optional (a newer Code sends them): taken out before the exact-keys check, so an older Code and a newer one both read.
-  if (!plain(value)) return undefined;
-  const { displayName, displayNames: namesOf, ...core } = value;
-  if (!exactly(core, Object.hasOwn(core, "defaultNotOffered") ? ["model", "source", "defaultNotOffered", "offered", "preselect"] : ["model", "source", "offered", "preselect"])) return undefined;
-  const { model, source, offered, preselect, defaultNotOffered } = core;
-  if (defaultNotOffered !== undefined && !(typeof defaultNotOffered === "string" && MODEL_ID.test(defaultNotOffered) && source === "install")) return undefined;
-  if (!(model === null || (typeof model === "string" && MODEL_ID.test(model)))) return undefined;
-  if (source !== "company" && source !== "install") return undefined;
-  if (!Array.isArray(offered) || offered.length === 0 || offered.length > OFFERED_MAX || !offered.every((id) => typeof id === "string" && MODEL_ID.test(id)) || new Set(offered).size !== offered.length) return undefined;
-  if (typeof preselect !== "string" || !offered.includes(preselect)) return undefined;
-  // Code preselects the company's model when it is offered, else the gateway's first.
-  if (preselect !== (model !== null && offered.includes(model) ? model : offered[0])) return undefined;
-  const displayNames: Record<string, string> = {};
-  if (typeof model === "string" && modelDisplayName(displayName) !== undefined) displayNames[model] = displayName as string;
-  if (plain(namesOf)) for (const [id, shown] of Object.entries(namesOf).slice(0, OFFERED_MAX + 2)) if (MODEL_ID.test(id) && modelDisplayName(shown) !== undefined) displayNames[id] = shown as string;
-  return { model, source, ...(defaultNotOffered === undefined ? {} : { defaultNotOffered }), offered: (offered as string[]).slice(), preselect, ...(Object.keys(displayNames).length === 0 ? {} : { displayNames }) };
-}
-
-/** Code's refusal of the engine-model routes, in Cloud's fixed words. Code answers this path's 404 only when it doesn't serve it (no gateway, or not on Code yet): "not available yet". */
-export function engineModelRefusal(error: CodeError): RouteAnswer {
-  if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
-  if (error.status === 404) return A.notYet;
-  // Code's own sentence for its 400/403/503 refusals (a model that is not offered, the model list could not be read) is shown as sent, with Code's status; a 403 stays a 403.
-  const shown = engineRefusal(error);
-  if (shown !== undefined) return shown;
-  if (error.status === 403) return A.notAdmin;
-  if (error.status === 400) return A.invalid;
-  return A.unavailable;
-}
 
 /** Code's refusal of the project settings routes, in Cloud's fixed words. Any 404 is "project not found", whoever asks. */
 export function projectSettingsRefusal(error: CodeError): RouteAnswer {
@@ -137,33 +88,6 @@ async function askCode(context: RouteContext, path: string, init: { method: stri
 const companyAdmin = (who: CompanyCaller) => isCompanyAdmin(who.companyRole);
 /** The project's administrator by Code's access answer made now ("administrator" access). */
 const projectAdmin = isProjectAdministrator;
-
-// ---- The company's AI model ----
-
-async function readEngineModel(context: RouteContext): Promise<RouteAnswer> {
-  const who = await companyCaller(context);
-  if (refused(who)) return who;
-  const got = await askCode(context, ENGINE_MODEL_CODE_PATH, { method: "GET" }, engineModelRefusal);
-  if ("refusal" in got) return got.refusal;
-  const view = engineModelView(got.value);
-  return view === undefined ? A.unavailable : { status: 200, body: { ...view, canChange: companyAdmin(who) } };
-}
-
-async function changeEngineModel(context: RouteContext): Promise<RouteAnswer> {
-  const who = await companyCaller(context);
-  if (refused(who)) return who;
-  // The role first (as Code does): a plain member learns nothing more, and Code is not asked.
-  if (!companyAdmin(who)) return A.notAdmin;
-  const body = context.body;
-  if (tooLarge(body) || !plain(body) || !exactly(body, ["model"])) return A.invalid;
-  const model = body["model"];
-  if (!(model === null || (typeof model === "string" && MODEL_ID.test(model)))) return A.invalid;
-  const got = await askCode(context, ENGINE_MODEL_CODE_PATH, { method: "PUT", body: { model } }, engineModelRefusal);
-  if ("refusal" in got) return got.refusal;
-  const view = engineModelView(got.value);
-  // Saved at Code, but its answer doesn't read: the page reads the model again.
-  return view === undefined ? A.unavailable : { status: 200, body: { ...view, canChange: true } };
-}
 
 // ---- A project's per-task limit ----
 
@@ -237,8 +161,6 @@ async function changeSpendLimits(context: RouteContext): Promise<RouteAnswer> {
 const PROJECT = "([A-Za-z0-9][A-Za-z0-9._-]{0,99})";
 /** Added to the route table (routes.ts): Code answers them, so they need no company backend in Cloud. */
 export const AI_SPEND_ROUTES: Route[] = [
-  { method: "GET", path: /^\/org\/engine-model$/u, answer: readEngineModel },
-  { method: "PUT", path: /^\/org\/engine-model$/u, answer: changeEngineModel },
   { method: "GET", path: new RegExp(`^\\/projects\\/${PROJECT}\\/spend-limits$`, "u"), answer: readSpendLimits },
   { method: "PUT", path: new RegExp(`^\\/projects\\/${PROJECT}\\/spend-limits$`, "u"), answer: changeSpendLimits },
 ];

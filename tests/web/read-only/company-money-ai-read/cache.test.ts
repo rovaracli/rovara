@@ -35,20 +35,20 @@ it('keeps repeated failed refreshes, replaces on success, then wipes on refusal 
  expect(screen.queryByRole('link', { name: 'Updated refunds' })).toBeNull();
  expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).every(([, data]) => data === undefined)).toBe(true);
 });
-it.each(['model-sources', 'agent-models'])('purges both AI projections when only %s returns an access signal', async path => {
+it.each(['model-sources'])('purges the AI projection when only %s returns an access signal', async path => {
  let bad = false;
  const f = mount('/app/admin/ai-spending', async r => bad && r.path.includes(path) ? { status: 200, body: { error: { code: 'SESSION_EXPIRED' } } } : reply(r));
  await screen.findAllByText('fixture-model'); bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await screen.findByRole('alert');
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined]));
  expect(screen.queryByText('fixture-model')).toBeNull();
  expect(screen.queryByText('Your Anthropic key')).toBeNull();
  // A later successful sibling recheck cannot repopulate the refused composition.
  await act(async () => { await f.client.refetchQueries({ predicate: query => !String(query.queryKey[5]).includes(path) }); });
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined]));
 });
-it.each(['model-sources', 'agent-models'])('Load again restores both purged AI projections after %s refuses', async path => {
+it.each(['model-sources'])('Load again restores the purged AI projection after %s refuses', async path => {
  let bad = false;
  const f = mount('/app/admin/ai-spending', async r => bad && r.path.includes(path) ? denied : reply(r));
  await screen.findAllByText('fixture-model');
@@ -56,7 +56,7 @@ it.each(['model-sources', 'agent-models'])('Load again restores both purged AI p
  bad = true;
  await act(async () => { await f.client.refetchQueries(); });
  await screen.findByRole('alert');
- await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined, undefined, undefined]));
+ await waitFor(() => expect(f.client.getQueriesData({ queryKey: ['company-money-ai-read'] }).map(([, data]) => data)).toEqual([undefined]));
  bad = false;
  const before = f.requests.length;
  fireEvent.click(screen.getByRole('button', { name: 'Load again' }));

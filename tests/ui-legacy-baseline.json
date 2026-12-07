@@ -1044,10 +1044,6 @@
       "rvClassNames": 16,
       "cssImports": 1
     },
-    "packages/ui/src/screens/setup/StepModelsCard.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/setup/wiki/CompanyUpkeep.tsx": {
       "rvClassNames": 5,
       "cssImports": 0

@@ -4,7 +4,7 @@
 // Code's answers, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_MODELS_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, agentModelsChange, agentModelsView, createCloudHandler, modelNameOf, type CloudRequest,
+  AGENT_MODELS_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, agentModelsView, createCloudHandler, modelNameOf, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
 
 const CODE = "https://code.example.test";
@@ -115,64 +115,7 @@ describe("the company's per-step AI models", () => {
     expect((await w.send("GET", PATH, await w.as("ada"))).body).toMatchObject({ canChange: true });
   });
 
-  it("a plain member's change is refused by Cloud, and Code is not asked", async () => {
-    const w = setUp();
-    const refused = await w.send("POST", PATH, await w.as("cal"), { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 });
-    expect(refused).toMatchObject({ status: 403, body: { error: { code: "FORBIDDEN", message: AGENT_MODELS_WORDS.notAdmin } } });
-    expect(w.codeCalls("POST")).toEqual([]);
-    expect(w.settings.size).toBe(0);
-  });
-
-  it("an owner sets one step from their list: Code gets the checked change only, as the owner; company B is untouched", async () => {
-    const w = setUp();
-    const ada = await w.as("ada");
-    const saved = await w.send("POST", `${PATH}?company=${B}`, ada, { action: "set", stage: "build", model: "qwen.qwen3-coder-480b-a35b-v1:0", expectedRevision: 0 }, { "x-rovara-company": B });
-    expect(saved).toMatchObject({ status: 200, body: { ok: true, revision: 1 } });
-    expect(w.codeCalls("POST")).toEqual([expect.objectContaining({ authorization: `Bearer ${ada.token}`, search: "", body: { action: "set", stage: "build", choice: { model: { provider: "amazon-bedrock", modelId: "qwen.qwen3-coder-480b-a35b-v1:0" } }, expectedRevision: 0 } })]);
-    const steps = (await w.send("GET", PATH, ada)).body["steps"] as Steps;
-    expect(steps.find((step) => step.stage === "build")).toMatchObject({ setting: "qwen.qwen3-coder-480b-a35b-v1:0", effective: { model: "qwen.qwen3-coder-480b-a35b-v1:0", companyDefault: false } });
-    expect(steps.find((step) => step.stage === "plan")).toMatchObject({ setting: null, effective: { model: DEFAULT, companyDefault: true } });
-    expect(w.settings.has(B)).toBe(false);
-    const bea = await w.as("bea");
-    expect(((await w.send("GET", PATH, bea)).body["steps"] as Steps).every((step) => step.setting === null)).toBe(true);
-    // B's admin can't pick A's model: B's own list decides at Code, and Code's own sentence is shown as sent.
-    const other = await w.send("POST", PATH, bea, { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 });
-    expect(other).toMatchObject({ status: 400, body: { error: { code: "CONFIG_INVALID", message: `zai.glm-5 is not offered ${LEAK}` } } });
-  });
-
-  it("clears a step (back to the company's model)", async () => {
-    const w = setUp();
-    const ada = await w.as("ada");
-    await w.send("POST", PATH, ada, { action: "set", stage: "plan", model: "zai.glm-5", expectedRevision: 0 });
-    const cleared = await w.send("POST", PATH, ada, { action: "clear", stage: "plan", expectedRevision: 1 });
-    expect(cleared).toMatchObject({ status: 200, body: { ok: true, revision: 2 } });
-    expect(w.codeCalls("POST").at(-1)?.body).toEqual({ action: "clear", stage: "plan", expectedRevision: 1 });
-  });
-
-  it("a stale revision is refused in Cloud's words", async () => {
-    const w = setUp();
-    const r = await w.send("POST", PATH, await w.as("ada"), { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 4 });
-    expect(r).toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE", message: AGENT_MODELS_WORDS.stale } } });
-    expect(r.text).not.toContain(LEAK);
-  });
-
-  it("any body that is not one checked change is refused before Code, without echoing it", async () => {
-    const w = setUp();
-    const ada = await w.as("ada");
-    for (const body of [
-      { action: "set", stage: "build", model: "<script>", expectedRevision: 0 }, { action: "set", stage: "deploy", model: "zai.glm-5", expectedRevision: 0 },
-      { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: -1 }, { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0, company: B },
-      { action: "set", stage: "build", expectedRevision: 0 }, { action: "clear", stage: "build", model: "zai.glm-5", expectedRevision: 0 }, { action: "review-default", value: "install-model", expectedRevision: 0 },
-      { action: "set", stage: "build", model: { provider: "openai", modelId: "x" }, expectedRevision: 0 }, null, [], {}, { action: "set", stage: "build", model: "a".repeat(129), expectedRevision: 0 },
-    ]) {
-      const r = await w.send("POST", PATH, ada, body);
-      expect(r).toMatchObject({ status: 400, body: { error: { message: AGENT_MODELS_WORDS.invalid } } });
-      expect(r.text).not.toContain("<script>");
-    }
-    expect(w.codeCalls("POST")).toEqual([]);
-  });
-
-  it("Code's 400/403/503 sentences are shown as sent with Code's status; a 404, a stale 409, a step-up and a 5xx stay Cloud's fixed words", async () => {
+  it("Code's 400/403/503 sentences are shown as sent with Code's status; a 404, a stale 409, a step-up and a 5xx stay Cloud's fixed words (a read)", async () => {
     const SECOND = "This change needs a different person to confirm it, and this install has no second person. It was not made.";
     const SAME = "A checking step must use a different model than the step it checks. Choose another model.";
     const LIST = "The models Rovara's AI offers this company could not be read just now, so no model was chosen.";
@@ -190,7 +133,7 @@ describe("the company's per-step AI models", () => {
     for (const [status, body, words] of cases) {
       const w = setUp((call) => (call.path === "/v1/app/agent-models" ? json(status, body) : undefined));
       const ada = await w.as("ada");
-      for (const r of [await w.send("GET", PATH, ada), await w.send("POST", PATH, ada, { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 })]) {
+      for (const r of [await w.send("GET", PATH, ada)]) {
         if (typeof words === "string") expect(r.body.error?.message).toBe(words);
         else expect(r.body.error).toMatchObject(words as object);
         if (status === 404 || status === 409 || status === 500 || (status === 403 && typeof words === "string")) expect(r.text).not.toContain(LEAK);
@@ -204,8 +147,6 @@ describe("the company's per-step AI models", () => {
       const w = setUp((call) => (call.path === "/v1/app/agent-models" ? json(200, bad) : undefined));
       expect((await w.send("GET", PATH, await w.as("ada"))).body.error?.message).toBe(AGENT_MODELS_WORDS.unavailable);
     }
-    const ok = setUp((call) => (call.path === "/v1/app/agent-models" && call.method === "POST" ? json(200, { ok: false }) : undefined));
-    expect((await ok.send("POST", PATH, await ok.as("ada"), { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 })).body.error?.message).toBe(AGENT_MODELS_WORDS.unavailable);
   });
 
   it("a person with no company is refused before Code", async () => {
@@ -286,7 +227,19 @@ describe("the projection", () => {
     expect(view?.facts).toEqual({ "vendor/a": { tested: true }, "vendor/b:free": { free: true, priceKnown: false } });
     expect(agentModelsView(page([or("vendor/c")]))).not.toHaveProperty("facts");
   });
-  it("a set change becomes Code's model identity", () => {
-    expect(agentModelsChange({ action: "set", stage: "plan", model: "claude-fable-5-2", expectedRevision: 2 })).toEqual({ action: "set", stage: "plan", choice: { model: { provider: "anthropic", modelId: "claude-fable-5-2" } }, expectedRevision: 2 });
+  it("the per-step POST change is gone: a step's model is a pin on the company's AI record", async () => {
+    const w = setUp();
+    const r = await w.send("POST", PATH, await w.as("ada"), { action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 });
+    expect(r.status).not.toBe(200);
+    expect(w.codeCalls("POST")).toEqual([]);
+  });
+  it("keeps the catalog facts Code serves next to the list (maker, order, ratings, lifecycle) and leaves out a fact that does not read", () => {
+    const row = { model: "zai.glm-5", maker: "Zhipu", strengthOrder: 3, lifecycle: { state: "retiring", endOfLifeAt: "2027-01-15T00:00:00.000Z" }, retiring: { on: "2027-01-15" }, ratings: { code_review: { band: "full", source: "gating-test", at: "2026-12-01T00:00:00.000Z" }, plan: "junk" } };
+    const answer = (models: unknown[]) => ({ state: { revision: 1, steps: [] }, offered: { version: 1, models } });
+    const view = agentModelsView(answer([row]));
+    expect(view?.offered).toEqual(["zai.glm-5"]);
+    expect(view?.catalog?.["zai.glm-5"]).toMatchObject({ maker: "Zhipu", strengthOrder: 3, retiring: { on: "2027-01-15" }, lifecycle: { state: "retiring" }, ratings: { code_review: { band: "full" } } });
+    expect(view?.catalog?.["zai.glm-5"]?.ratings).not.toHaveProperty("plan");
+    expect(agentModelsView(answer([{ model: "zai.glm-5", maker: "bad maker!!", strengthOrder: -2 }]))).not.toHaveProperty("catalog");
   });
 });

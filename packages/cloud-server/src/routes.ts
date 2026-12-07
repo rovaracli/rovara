@@ -25,6 +25,7 @@ import { PROJECT_CREATE_ROUTES, createProjects, isCreateProjectsBody } from "./p
 import { AI_SPEND_ROUTES } from "./ai-spend-routes.js";
 import { LEARNING_MODEL_ROUTES } from "./learning-model-routes.js";
 import { AGENT_MODELS_ROUTES } from "./agent-models-routes.js";
+import { MODEL_POLICY_ROUTES } from "./model-policy-routes.js";
 import { EGRESS_ADDRESSES_ROUTES } from "./egress-addresses-routes.js";
 import { SETUP_CHECKLIST_ROUTES, projectSetupStatusOf } from "./setup-checklist-routes.js";
 import { codeOwnerOf, openTaskByCodeId, openTaskByCodeSession } from "./open-task.js";
@@ -1271,12 +1272,14 @@ export const ROUTES: Route[] = [
   // A project's archive and restore, preview first (DEC 254n item 3): Code decides who may; Cloud passes the person's token and fixed words.
   ...PROJECT_LIFECYCLE_ROUTES,
   ...PROJECT_CREATE_ROUTES,
-  // The "AI and spending" step (guided onboarding PR 15): the company's AI model and a project's per-task limit, answered by Code as the person.
+  // The "AI and spending" step (guided onboarding PR 15): a project's per-task limit, answered by Code as the person.
   ...AI_SPEND_ROUTES,
   // The model the company's lessons learn with (DEC 254zzz63): its own choice or the install default, answered by Code as the person.
   ...LEARNING_MODEL_ROUTES,
   // DEC 254zzz84 (1): the company's per-step AI models, answered by Code as the person.
   ...AGENT_MODELS_ROUTES,
+  // Model system slice 7: the company's one AI record (limits, rules and pins), its preview and Save, and "Test this model", answered by Code as the person.
+  ...MODEL_POLICY_ROUTES,
   // Rovara's outbound addresses (L4-EGR): a read for company owners and admins, answered by Code as the person.
   ...EGRESS_ADDRESSES_ROUTES,
   // The in-app inbox (web task channel K5): Code's C7 routes, as the person.
