@@ -14,6 +14,7 @@ export const CLOUD_AUDIT_ACTIONS = Object.freeze([
   "product_ai.vertex.connected", "product_ai.vertex.rotated", "product_ai.vertex.removed", "product_ai.bedrock.connected", "product_ai.bedrock.rotated", "product_ai.bedrock.linked", "product_ai.bedrock.removed", "product_ai.endpoint.connected", "product_ai.endpoint.rotated", "product_ai.endpoint.removed", "product_ai.eval_approvals.withdrawn_for_member",
   "learning_ai.key.connected", "learning_ai.key.rotated", "learning_ai.key.removed", "learning_ai.vertex.connected", "learning_ai.vertex.rotated", "learning_ai.vertex.removed",
   "agent_ai.source.changed", "agent_ai.bedrock.connected", "agent_ai.bedrock.rotated", "agent_ai.bedrock.removed", "agent_ai.bedrock.recovered", "agent_ai.bedrock.checked", "agent_ai.endpoint.connected", "agent_ai.endpoint.rotated", "agent_ai.endpoint.removed",
+  "task.findings.accepted",
   "hook.start.answered", "hook.decide.answered", "hook.values.answered", "hook.start.unanswered", "hook.decide.unanswered", "hook.values.unanswered",
 ] as const);
 export type CloudAuditAction = (typeof CLOUD_AUDIT_ACTIONS)[number];

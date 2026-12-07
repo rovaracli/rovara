@@ -7,8 +7,8 @@
 //   4. The test environment's proposal (with its body) and its approval, forwarded with Code's `{ requestId, revision, artifactDigest }`.
 //   5. Home reads Code's detailed list once instead of each session's task (the Work list is in code-answer-shapes.test.ts).
 // Every action has its auth negatives: a member of the company the task is not shared with, and a person of another company.
-import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { describe, expect, it, vi } from "vitest";
+import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
 import { CORE_TASK_ROUTES as F, renamed, type Answer } from "../fixtures/code-core-task-routes.js";
@@ -18,6 +18,15 @@ const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";
 const NOW = Date.UTC(2026, 10, 18, 12);
 const ADA = "a".repeat(64), SAM = "b".repeat(64), EVE = "e".repeat(64);
+/** G1206: people with a company role or a project grant but no part in the task. `pia` administers the task's project; `olu` owns the company; `adm` is a company admin (not owner); `mia` is another company's owner. */
+const COMPANY = "org_" + "a".repeat(20), OTHER_COMPANY = "org_" + "b".repeat(20);
+const ROLES = {
+  pia: { id: "c".repeat(64), companyId: COMPANY, companyRole: "member", project: "administrator" },
+  olu: { id: "d".repeat(64), companyId: COMPANY, companyRole: "owner", project: "developer" },
+  adm: { id: "f".repeat(64), companyId: COMPANY, companyRole: "admin", project: "developer" },
+  mia: { id: "1".repeat(64), companyId: OTHER_COMPANY, companyRole: "owner", project: "developer" },
+} as const;
+type Role = keyof typeof ROLES;
 const CLOUD_SESSION = "ses_aaaaaaaaaaaaaaaaaaaa";
 const REQUEST_ID = "33333333-3333-4333-8333-333333333333";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -34,7 +43,7 @@ interface Call { method: string; path: string; search: string; who: string; body
 type Code = (call: Call) => Answer | undefined;
 
 /** Cloud's real handler over a pretend Code (`code`), with one Cloud session of `taskId` owned by Ada. */
-function setUp(taskId: string, code: Code) {
+function setUp(taskId: string, code: Code, inCompany = false) {
   const calls: Call[] = [];
   const people = new Map<string, string>();
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -49,15 +58,17 @@ function setUp(taskId: string, code: Code) {
   const store = new LocalSessionStore(undefined, { environment: {} });
   const work = new LocalWorkSessionStore();
   const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "", fetch: fetchImpl });
-  const handler = createCloudHandler({ client, store, work, origin: ORIGIN, org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: true, log: () => undefined, now: () => new Date(NOW) });
-  const record: WorkSession = { sessionId: CLOUD_SESSION, taskId, project: "payments", startedBy: { developerId: ADA, name: "Ada" }, owner: { developerId: ADA, name: "Ada" }, createdAt: "2026-11-18T10:00:00.000Z", revision: 1 };
+  const audit = new LocalCloudAuditStore();
+  const handler = createCloudHandler({ client, store, work, audit, origin: ORIGIN, org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: true, log: () => undefined, now: () => new Date(NOW) });
+  const record: WorkSession = { sessionId: CLOUD_SESSION, taskId, project: "payments", startedBy: { developerId: ADA, name: "Ada" }, owner: { developerId: ADA, name: "Ada" }, createdAt: "2026-11-18T10:00:00.000Z", revision: 1, ...(inCompany ? { companyId: COMPANY } : {}) };
   /** Signs a person in; `stepUpAge`: their token's step-up, this many seconds old. */
-  const signIn = async (who: "ada" | "sam" | "eve", stepUpAge?: number) => {
-    const developerId = who === "ada" ? ADA : who === "sam" ? SAM : EVE;
+  const signIn = async (who: "ada" | "sam" | "eve" | Role, stepUpAge?: number) => {
+    const role = who in ROLES ? ROLES[who as Role] : undefined;
+    const developerId = role !== undefined ? role.id : who === "ada" ? ADA : who === "sam" ? SAM : EVE;
     const token = tokenOf(`${who}-${String(stepUpAge)}`, stepUpAge);
     people.set(token, who);
     if (await work.get(CLOUD_SESSION) === undefined) await work.put({ ...record });
-    const access: CodeSession["access"] = { developerId, displayName: who, administrator: false, projects: who === "eve" ? [] : [{ name: "payments", access: "developer" }], notices: [] };
+    const access: CodeSession["access"] = { developerId, displayName: who, administrator: false, projects: who === "eve" ? [] : [{ name: "payments", access: role?.project ?? "developer" }], notices: [], ...(role !== undefined ? { companyId: role.companyId, companyRole: role.companyRole } : inCompany && who !== "eve" ? { companyId: COMPANY, companyRole: "member" } : {}) };
     await store.create(`cookie-${token}`, { accessToken: token, refreshToken: `r-${who}`, csrf: "csrf", signedInAt: new Date(NOW).toISOString(), access });
     return { cookie: `rovara_cloud_session=cookie-${token}`, "x-rovara-csrf": "csrf", origin: ORIGIN };
   };
@@ -68,7 +79,7 @@ function setUp(taskId: string, code: Code) {
     return { status: answered.status, body: JSON.parse(answered.body) as Obj & { error?: { code: string; message: string } } };
   };
   const asked = (pattern: RegExp) => calls.filter((call) => pattern.test(`${call.method} ${call.path}`));
-  return { send, signIn, calls, asked };
+  return { send, signIn, calls, asked, audit };
 }
 
 const web = (suffix: string) => `/v1/web/sessions/${CLOUD_SESSION}${suffix}`;
@@ -237,6 +248,90 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
     expect(view.you).not.toHaveProperty("coOwner");
     expect(w.asked(/\/people$/u)).toEqual([]);
   });
+
+  describe("G1206-256: only the people on the task accept its risks; a company owner or project admin who is not on People may not", () => {
+    /** Code answers `/v1/dev/access` as the person: the company, the role in it and the project grant they signed in with. Everything else is the owner-flow's pretend Code. */
+    const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner or a co-owner on its People list, on the task page." };
+    const withAccess = (page: Answer, options: { people?: Answer } = {}) => (call: Call): Answer | undefined => {
+      if (call.method === "POST" && call.path === "/v1/dev/access") {
+        const role = ROLES[call.who as Role];
+        return role === undefined ? undefined : { status: 200, body: { developerId: role.id, displayName: call.who, administrator: false, companyId: role.companyId, companyRole: role.companyRole, projects: [{ name: "payments", access: role.project }], notices: [] } };
+      }
+      if (call.who !== "eve" && call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: { ...blocked, blocked: reviewBlock } } };
+      return coreCode(page, options)(call);
+    };
+    const body = { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Accepted: the risk is understood." };
+
+    it("the task's owner accepts: Code is asked as them with the same accept body, and the audit names the person and role:owner", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
+      expect(pageCalls(w).map((call) => [call.who, call.body])).toEqual([["ada", { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.subject, row.project, row.detail, row.outcome])).toEqual([["task.findings.accepted", ADA, `task:${P.taskId}`, "payments", "role:owner", "ok"]]);
+    });
+
+    it("a People co-owner accepts and the audit names them as role:co_owner", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner") }), true);
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("sam", 30))).status).toBe(200);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.detail, row.outcome])).toEqual([["task.findings.accepted", SAM, "role:co_owner", "ok"]]);
+    });
+
+    it("an audit store that fails never fails the accept: Code's accept stands and the answer is 200", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      vi.spyOn(w.audit, "append").mockRejectedValue(new Error("audit store down"));
+      expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
+      expect(pageCalls(w)).toHaveLength(1);
+    });
+
+    it("an org owner who is not on People gets no Accept offer, is refused, and Code is not asked", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      const headers = await w.signIn("olu", 30);
+      const view = SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session;
+      expect(view.you).toMatchObject({ owner: false });
+      expect(view.you).not.toHaveProperty("coOwner");
+      expect(view.you).not.toHaveProperty("acceptRole");
+      expect(await w.send("POST", ACCEPT, body, headers)).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
+      expect(w.asked(/review-findings$/u)).toEqual([]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
+    });
+
+    it("a project admin, a company admin and a plain member who are not on People get no Accept offer and are refused before any finding is sent", async () => {
+      for (const who of ["pia", "adm", "sam"] as const) {
+        const w = setUp(P.taskId, withAccess(P.accepted), true);
+        const headers = await w.signIn(who, 30);
+        const view = SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session;
+        expect(view.you, who).not.toHaveProperty("coOwner");
+        expect(view.you, who).not.toHaveProperty("acceptRole");
+        expect(await w.send("POST", ACCEPT, body, headers), who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can accept these findings." } } });
+        expect(w.asked(/review-findings$/u), who).toEqual([]);
+      }
+    });
+
+    it("an owner of another company reads no such session, so nothing is accepted and nothing is asked", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      const headers = await w.signIn("mia", 30);
+      expect((await w.send("POST", ACCEPT, body, headers)).status).toBe(404);
+      expect(w.asked(/review-findings$/u)).toEqual([]);
+    });
+
+    it("Code's own refusal is never silent: the page route's 'no such task' is fixed words; the token route's stays Code's own (it may follow a commit, so the press is held)", async () => {
+      const page = setUp(P.taskId, withAccess(missingTask(P.taskId)), true);
+      expect(await page.send("POST", ACCEPT, body, await page.signIn("ada", 30))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } });
+      const token = setUp(P.taskId, (call) => call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings` ? missingTask(P.taskId) : withAccess(P.accepted)(call), true);
+      const res = await token.send("POST", ACCEPT, body, await token.signIn("ada", 30));
+      expect([res.status, res.body.error?.code]).toEqual([404, "TASK_NOT_FOUND"]);
+    });
+
+    it("Send back stays the owner's and a co-owner's: a project admin and an org owner are refused, and Code is not asked", async () => {
+      for (const who of ["pia", "olu"] as const) {
+        const w = setUp(P.taskId, withAccess(P.accepted), true);
+        const headers = await w.signIn(who, 30);
+        const res = await w.send("POST", web("/send-back"), { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, note: "Fix it." }, headers);
+        expect(res, who).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only Ada or a co-owner can send this back to coding." } } });
+        expect(w.asked(/workflow\/send-back$/u), who).toEqual([]);
+      }
+    });
+  });
+
 });
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------- 3. The old task routes on a core task

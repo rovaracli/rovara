@@ -40,7 +40,7 @@ export const CORE_ACTION_WORDS = Object.freeze({
   retryRefused: "Rovara Code doesn't let you retry this task's reviews. Nothing was changed.",
   closeRefused: "Rovara Code doesn't let you close this task. Nothing was changed.",
   /** The page route refused: not the task's owner or a co-owner (Code reads it as no such task). */
-  acceptNotYours: "Only the task's owner or a co-owner can accept these findings. Nothing was accepted.",
+  acceptNotYours: "Only the task's owner or a co-owner on its People list can accept these findings. Nothing was accepted.",
   unreadable: "Rovara Code sent an answer Cloud couldn't read.",
   securityNotHere: "Rovara accepts a security finding only on its own task page, and that isn't available for this task in Rovara Cloud yet. Nothing was accepted. Send the work back to coding to fix it.",
   planOnCard: "This plan is decided on its card on the session page.",

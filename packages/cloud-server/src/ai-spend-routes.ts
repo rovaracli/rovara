@@ -27,7 +27,7 @@ import { companySettings } from "./company-store.js";
 import { taskDefaultMicrosOf } from "./company-settings.js";
 import { engineRefusal } from "./engine-text.js";
 import { modelDisplayName } from "./agent-models-routes.js";
-import { companyCaller, isCompanyAdmin, refused, type CompanyCaller } from "./company-caller.js";
+import { companyCaller, isCompanyAdmin, isProjectAdministrator, refused, type CompanyCaller } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 export const AI_SPEND_WORDS = Object.freeze({
@@ -140,7 +140,7 @@ async function askCode(context: RouteContext, path: string, init: { method: stri
 /** A company owner or admin (Code's company role, never its install administrator flag). */
 const companyAdmin = (who: CompanyCaller) => isCompanyAdmin(who.companyRole);
 /** The project's administrator by Code's access answer made now ("administrator" access). */
-const projectAdmin = (who: CompanyCaller, project: string) => who.access.projects.some((entry) => entry.name === project && entry.access === "administrator");
+const projectAdmin = isProjectAdministrator;
 
 // ---- The company's AI model ----
 
