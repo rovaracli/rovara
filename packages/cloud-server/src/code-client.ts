@@ -73,6 +73,11 @@ export function mayResendOnRequestId(method: string, path: string, body: unknown
   return typeof id === "string" && UUID_REQUEST_ID.test(id);
 }
 const isRead = (method: string | undefined): boolean => (method ?? "GET").toUpperCase() === "GET";
+/**
+ * Whether a throttled call is waited out and asked once more, and worded as "busy" when it stays throttled: a read, and Code's access check, which is a POST
+ * that only reads (the one that comes first on every member, project and task read). Beta 2026-12-08: it was left out, so one gateway 429 on it failed the whole page with the gateway's raw text.
+ */
+const asksAgainWhenBusy = (method: string | undefined, path: string): boolean => isRead(method) || mayResendCodeCall((method ?? "GET").toUpperCase(), path);
 /** What a read that stayed throttled says: the same words whatever Code or the gateway said, never "couldn't load". */
 const BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
 /** Whether a 429 body is the gateway's throttle (`{ "message": "Too Many Requests" }`, or nothing) and not a refusal Code worded itself (`error` or `code`): only the first is "busy, ask again". */
@@ -378,7 +383,7 @@ export class CodeClient {
     // successful response into a confirmed action. The write is never replayed.
     if (response.ok && body === undefined && !mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) throw codeOutcomeUnknown();
     if (init.expectedStatus !== undefined && response.status !== init.expectedStatus) throw new CodeError(response.status, body);
-    if (response.status === 429 && isRead(init.method) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
+    if (response.status === 429 && asksAgainWhenBusy(init.method, path) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
     if (!response.ok) throw new CodeError(response.status, body);
     return withoutTraceId(path, body, init.method) as T;
   }
@@ -399,7 +404,7 @@ export class CodeClient {
     if (!mayResend) writesSent.set(session, codeWritesSent(session) + 1);
     const firstWork = send(used);
     let first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
-    if (first.status === 429 && isRead(method) && gatewayThrottle(await first.clone().json().catch(() => undefined))) {
+    if (first.status === 429 && asksAgainWhenBusy(method, path) && gatewayThrottle(await first.clone().json().catch(() => undefined))) {
       // Busy, not broken: API Gateway's throttle in front of Code asked for a moment. A read waits a little and asks once more; a second 429 reaches the caller as "busy". A 429 Code worded itself is its own refusal, shown as sent and not asked again.
       // A Retry-After the gateway sent is honoured: never asked sooner, and not asked again at all when it is longer than BUSY_RETRY_AFTER_MAX_MS.
       const asked = retryAfterMs(first.headers.get("retry-after"), Date.now());
