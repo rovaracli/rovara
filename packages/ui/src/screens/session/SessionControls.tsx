@@ -4,8 +4,9 @@ import { useLegacyRetryRequest, useLegacyTakeOverRequest } from "../../api/sessi
 import { isFinalTaskActionRefusal, isTaskActionInFlight, runTaskAction, useTaskAction } from "../../api/task-action.js";
 import { TaskActionNotice } from "./TaskActionNotice.js";
 import { retryingWords } from "./stop-record.js";
+import type { RetryProgress } from "./task-slots.js";
 import { createPortal } from "react-dom";
-import { Suspense, lazy, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SessionIdSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
@@ -31,6 +32,12 @@ const NO_STEP_RUNNING = ["needs_person", "paused", "waiting", "stopped", "succee
 const AskPanel = lazy(async () => ({ default: (await import("./AskPanel.js")).AskPanel }));
 /** How long "Retrying planning…" stays after a retry was accepted. */
 export const RETRYING_NOTE_MS = 8_000;
+/** After a retry was accepted the task is read again this often until what the page shows has changed, and for at most RETRY_FOLLOW_MS. */
+export const RETRY_FOLLOW_EVERY_MS = 1_500;
+export const RETRY_FOLLOW_MS = 30_000;
+/** What the page shows of the task, in the words that change when a step starts: the run's status, the step and its state (not the revision, which a retry that was only accepted can already raise). */
+const shownOf = (view: ReadSession | undefined): string => view === undefined ? "" : [view.status, view.body.kind === "task" ? view.body.task.workflow?.stage : undefined, view.body.kind === "task" ? view.body.task.workflow?.state : undefined].join("|");
+type RetryRun = { kind: "pending" } | { kind: "asked"; from: string; late: boolean } | { kind: "failed"; words: string };
 export function SessionControls({ id, agent, actions: offeredActions, following, onChanged, onClosedTask, where, status, responsive = false, share, makeAgent = false, ask = false, onPeopleShare, queued = false }: { queued?: boolean; id: string; agent: string; actions: readonly string[]; following: boolean; onChanged: () => Promise<unknown>; /** The task was closed here: the list that holds its card drops it at once, without waiting for its next read. */ onClosedTask?: () => void; /** Where the session runs, as the read says it. Only a Mac keeps the folder on Stop; anything else (cloud, or not told) is treated as hosted. */ where?: { kind: string }; /** The session's status as read. Only a status that positively says no step is running softens the Stop warning. */ status?: string; responsive?: boolean; share?: { orgName: string }; makeAgent?: boolean; ask?: boolean; /** D8: when the page has a People panel, Share asks it to open (add a viewer) if Code serves this task's People list; otherwise Share is what it always was. */ onPeopleShare?: () => void }) {
  const page = useTaskPagePolicy(), stopSlot = useTaskStopSlot(), continueEntry = useTaskContinueEntry();
  const host = useAppHost(), query = useQueryClient(), api = useMemo(() => createSessionActions(host), [host]), sessions = useMemo(() => createTaskSessionApi(host), [host]);
@@ -69,9 +76,30 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
  const takeOverExit = takeOverPending !== undefined && ((takeOverPending.unknownChecks ?? 0) >= 3 || takeOverElapsed);
  const allowed = identity.data !== undefined && !current.isError && saved.failure === undefined && saved.storageError === undefined;
  const disabled = busy || !allowed || saved.request !== undefined;
+ // Retry alone stays pressable while the background re-read of the task is failing (`current.isError`, and the read fence's `saved.failure`): the page keeps the last good read on screen with its Retry, and a press re-reads the task itself
+ // (which clears the fence on success), checks the action and the step against it, and only then sends. If that re-read fails too, nothing is sent and the press says so beside the button.
+ const retryAllowed = identity.data !== undefined && saved.storageError === undefined;
  const takeOverDisabled = disabled || legacyTakeOver.request !== undefined || legacyTakeOver.storageError !== undefined || takeOverBusy || takeOverSaved.request !== undefined || takeOverSaved.storageError !== undefined || takeOverSaved.failure !== undefined;
- const retryDisabled = disabled || legacyRetry.request !== undefined || legacyRetry.storageError !== undefined || retrySaved.request !== undefined || retrySaved.storageError !== undefined || retrySaved.failure !== undefined;
- useRegisterTaskRetry(page === undefined || !actions.includes("retry") ? undefined : { disabled: retryDisabled, onSelect: () => handleMenuSelect("retry") });
+ const [retryRun, setRetryRun] = useState<RetryRun>(), changedRef = useRef(onChanged);
+ useEffect(() => { changedRef.current = onChanged; });
+ // An accepted retry is over once the page shows a different status, step or state: the Now bar then shows the new step, and its own words take over.
+ if (retryRun?.kind === "asked" && shownOf(current.data) !== retryRun.from) setRetryRun(undefined);
+ const retryAsked = retryRun?.kind === "asked" && !retryRun.late;
+ // Read the task again until it has changed, so the page moves without a reload; say so when it has not after a while.
+ useEffect(() => {
+  if (!retryAsked) return;
+  const every = setInterval(() => { void changedRef.current().catch(() => undefined); }, RETRY_FOLLOW_EVERY_MS);
+  const give = setTimeout(() => { setRetryRun(old => old?.kind === "asked" ? { ...old, late: true } : old); }, RETRY_FOLLOW_MS);
+  return () => { clearInterval(every);clearTimeout(give); };
+ }, [retryAsked]);
+ const retryProgress: RetryProgress | undefined = retryRun === undefined ? undefined : retryRun.kind === "failed" ? { phase: "failed", words: retryRun.words } : retryRun.kind === "asked" ? { phase: retryRun.late ? "late" : "asked" } : { phase: "pending" };
+ const retryDisabled = busy || !retryAllowed || saved.request !== undefined || legacyRetry.request !== undefined || legacyRetry.storageError !== undefined || retrySaved.request !== undefined || retrySaved.storageError !== undefined || retrySaved.failure !== undefined;
+ // Why Retry cannot be pressed right now, in one line (never while a press of it is under way: the button says "Retrying…").
+ const retryWhy: string | undefined = !retryDisabled || busy ? undefined
+  : identity.data === undefined ? (identity.isError ? "Rovara couldn't read who you are. Reload the page." : "Rovara is still reading who you are.")
+  : saved.storageError !== undefined || retrySaved.storageError !== undefined ? "this browser can't keep track of actions on this task."
+  : "an earlier action on this task isn't confirmed yet. Check it first.";
+ useRegisterTaskRetry(page === undefined || !actions.includes("retry") ? undefined : { disabled: retryDisabled, why: retryWhy, progress: retryProgress, onCheck: () => { void checkOutcome(); }, onSelect: () => handleMenuSelect("retry") });
 // Why Close task cannot be pressed right now, in one line: a disabled button that says nothing leaves the person guessing.
  const closeBlocked = busy || !allowed || (saved.request !== undefined && saved.request.action !== "close");
  const closeWhy: string | undefined = !closeBlocked ? undefined
@@ -88,22 +116,28 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
   const inFlight = action === "take_over" ? takingOver : sending;
   if (action === "take_over" && (legacyTakeOver.request !== undefined || legacyTakeOver.storageError !== undefined)) return;
   if (action === "retry" && (legacyRetry.request !== undefined || legacyRetry.storageError !== undefined)) return;
-  if (!allowed || !actions.includes(action) || inFlight.current || saved.request !== undefined || target.request !== undefined || target.storageError !== undefined || identity.data === undefined || target.scope === undefined) return;
+  if (!(action === "retry" ? retryAllowed : allowed) || !actions.includes(action) || inFlight.current || saved.request !== undefined || target.request !== undefined || target.storageError !== undefined || identity.data === undefined || target.scope === undefined) {
+   // A press that stops here sent nothing: Retry says so beside its button (a second press while one is still being sent is the only one that stays quiet).
+   if (action === "retry" && !inFlight.current) setRetryRun({ kind: "failed", words: "Nothing was sent. Try again in a moment." });
+   return;
+  }
   // Capture the DISPLAYED task before the authority re-read below can update
   // the cache. A re-read may deny sending; it never supplies consent's pins.
-  if (page !== undefined && action === "retry" && retryPins === undefined) { setError("Cannot tell yet");return; }
+  if (page !== undefined && action === "retry" && retryPins === undefined) { setError("Cannot tell yet");setRetryRun({ kind: "failed", words: "Rovara can't tell yet which step this is. Try again in a moment." });return; }
   if (action === "take_over" && shownPeople === undefined) return;
   const expectedPeopleRevision = shownPeople?.revision;
   inFlight.current = true;if (action === "take_over") setTakeOverBusy(true);else setBusy(true);setError(undefined);setMessage(undefined);
+  const shownBefore = shownOf(current.data), refusedRetry = (words: string) => { if (action === "retry") setRetryRun({ kind: "failed", words }); };
+  if (action === "retry") setRetryRun({ kind: "pending" });
   let frozen: FrozenSessionRequest | undefined;
   try {
    const person = await readSessionIdentity(host);
    if (person.companyId !== identity.data.companyId || person.personId !== identity.data.personId) throw new ApiError(0, "IDENTITY_CHANGED", "Identity changed. Check this page again.");
    const latest = await sessions.read(id);
    query.setQueryData(key, latest);
-   if (!latest.you.actions.includes(action)) { setError("This session action is no longer available. Check the current controls.");return; }
+   if (!latest.you.actions.includes(action)) { setError("This session action is no longer available. Check the current controls.");refusedRetry("This action is no longer available. Check the task.");return; }
    const latestWorkflow = latest.body.kind === "task" ? latest.body.task.workflow : undefined;
-   if (action === "retry" && stepRetry && (latestWorkflow?.revision !== retryPins?.expectedRevision || latestWorkflow?.stage !== retryWorkflow.stage || latestWorkflow?.state !== "BLOCKED")) { setError("This step changed since you read it. Read the task again.");return; }
+   if (action === "retry" && stepRetry && (latestWorkflow?.revision !== retryPins?.expectedRevision || latestWorkflow?.stage !== retryWorkflow.stage || latestWorkflow?.state !== "BLOCKED")) { setError("This step changed since you read it. Read the task again.");refusedRetry("This step changed since you read it. Read the task again.");return; }
    assertSessionIdentity(host, person);
    const body = { requestId: crypto.randomUUID(), ...(action === "take_over" ? { expectedPeopleRevision } : {}), ...(action === "watch" ? { following: !latest.you.following } : {}), ...(action === "retry" ? { priorRevision: current.data?.revision ?? latest.revision, priorStatus: current.data?.status ?? latest.status, ...retryPins } : {}) };
    const result = await runTaskAction(host, target.scope, action, body, async request => {
@@ -131,7 +165,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
     if (action === "take_over") { setTakeOverOpen(false);if (result.value.session.you.owner) setMessage({ text: "You now own this session.", revision: result.value.session.revision }); }
     query.setQueryData(key, result.value.session);
     // Retry accepted: say so at once, in the step's own words ("Retrying planning…"); the activity line and the card take over once the page reads the task again.
-    if (action === "retry") { setMessage({ text: retryingWords(retryWorkflow?.stage), revision: result.value.session.revision });setTimeout(() => { setMessage(undefined); }, RETRYING_NOTE_MS);void onChanged().catch(() => undefined);host.navigate("/s/" + SessionIdSchema.parse(result.value.session.sessionId));return; }
+    if (action === "retry") { setRetryRun({ kind: "asked", from: shownBefore, late: false });setMessage({ text: retryingWords(retryWorkflow?.stage), revision: result.value.session.revision });setTimeout(() => { setMessage(undefined); }, RETRYING_NOTE_MS);void onChanged().catch(() => undefined);host.navigate("/s/" + SessionIdSchema.parse(result.value.session.sessionId));return; }
     if (action === "stop") { setStopOpen(false);setMessage({ text: result.value.stop === "NOTHING_RUNNING" ? result.value.message ?? "Nothing was running to stop." : "Stop requested.", revision: result.value.session.revision }); }
    }
    void onChanged().catch(() => undefined);
@@ -146,6 +180,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
     setError(failure instanceof ApiError ? failure.message : "Couldn't change this session.");
     void sessions.read(id).then(view => { query.setQueryData(key, view); }).catch(() => undefined);
    } else if (frozen === undefined) setError(failure instanceof ApiError ? failure.message : "Couldn't check the current controls.");
+   refusedRetry(isSessionCsrf(failure) ? "Nothing was sent. Rovara is checking who you are." : failure instanceof ApiError ? failure.message : "Couldn't reach Rovara.");
    // A refused revision requires another displayed People read before a new explicit press.
    if (action === "take_over" && failure instanceof ApiError && failure.status === 409) void query.invalidateQueries({ queryKey: [...key, "people"] }).catch(() => undefined);
   } finally { inFlight.current = false;if (action === "take_over") setTakeOverBusy(false);else setBusy(false); }

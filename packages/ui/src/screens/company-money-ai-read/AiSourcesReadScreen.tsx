@@ -29,12 +29,6 @@ function ChangeModel({ orgId, developerId, role, company, label = 'Change a mode
   <ModelNames.Provider value={modelName}><AiSpendStep compact {...{ orgId, developerId, role, company }} /></ModelNames.Provider>
  </Dialog>;
 }
-/**
- * The models on offer to the company (GET /org/agent-models offered[] and, from a gateway that says it, sources[]: which source offers which model). With the groups the models are listed by source in the
- * company's saved order, each under the source that would run and pay for it, with a count per source; the title then makes no per-source claim. Without them (a gateway older than the groups) the one flat list is
- * shown, and the title names Rovara's AI only when the served effective source (the same read as "Who pays", same key) is Rovara's AI; otherwise, and while that read is pending or failed, it makes no per-source
- * claim. Mounted only with the page's facts, so a refused composition leaves no agent-ai read behind.
- */
 /** Said under the flat list when the company saved more than one source and the gateway cannot say which source offers which model: the list is every source in the order, not only the first. */
 export const MODELS_FROM_ALL_SOURCES = "This list includes the models of every source in your order. A call goes to the first source that offers its model, so a model from a later source is used only when the earlier sources cannot run it.";
 const countText = (count: number) => `${String(count)} ${count === 1 ? 'model' : 'models'}`;
@@ -42,9 +36,15 @@ const countText = (count: number) => `${String(count)} ${count === 1 ? 'model' :
 function ModelsBySource({ groups }: { groups: NonNullable<AgentModelsRead['sources']> }) {
  return <RowList label="Models by source">{groups.map(group => <Row key={group.source} title={modelSourceHeading(group.source)} end={countText(group.models.length)} meta={<span title={group.models.join(', ')}>{group.models.map(modelName).join(', ')}</span>} />)}</RowList>;
 }
+/**
+ * The models on offer to the company (GET /org/agent-models offered[] and, from a gateway that says it, sources[]: which source offers which model). With the groups the models are listed by source in the
+ * company's saved order, each under the source that would run and pay for it, with a count per source; the title then makes no per-source claim. Without them (a gateway older than the groups) the one flat list is
+ * shown, and the title names Rovara's AI only when the models have been read and the served effective source (the same read as "Who pays", same key) is Rovara's AI; otherwise, and while either read is pending or
+ * failed, it makes no per-source claim (so the title never says Rovara's AI and then changes when the groups arrive). Mounted only with the page's facts, so a refused composition leaves no agent-ai read behind.
+ */
 function ModelsOffered({ models, sourceCount }: { models: UseQueryResult<AgentModelsRead>; sourceCount: number }) {
- const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi);
- const rovaraTitle = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' && freshFacts(models)?.sources === undefined;
+ const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi), read = freshFacts(models);
+ const rovaraTitle = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' && read !== undefined && read.sources === undefined;
  return <Section title={rovaraTitle ? "Models offered through Rovara's AI" : 'Models you can use'} label="Models">
   <ReadState read={models} label="Models" scope="section">{data => data.sources !== undefined ? <ModelsBySource groups={data.sources} /> : <><RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
  </Section>;
