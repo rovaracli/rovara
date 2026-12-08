@@ -17,7 +17,7 @@ import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
-import { TASK_READ_CONCURRENCY, mapLimit } from "./task-list-cache.js";
+import { TASK_READ_CONCURRENCY, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX, cachedTaskList, mapLimit } from "./task-list-cache.js";
 import { ONBOARDING_ROUTES } from "./onboarding-routes.js";
 import { MEMBER_ROUTES } from "./member-routes.js";
 import { PROJECT_LIFECYCLE_ROUTES } from "./project-lifecycle-routes.js";
@@ -64,7 +64,7 @@ import { TASK_LOG_ROUTES } from "./task-log-routes.js";
 import { SESSION_ACTIVITY_ROUTES } from "./session-activity-routes.js";
 import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
-import { NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
+import { NOT_IN_COMPANY, accessOptionsFor, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
 import { parseAnswersBody } from "./answers.js";
 import { peopleConfirmAddress } from "./people-confirm.js";
 
@@ -72,6 +72,8 @@ import { peopleConfirmAddress } from "./people-confirm.js";
 export interface OrgView { orgId: string; name: string; plan: string }
 
 export interface RouteContext {
+  /** The route's method. Only a GET (a page read) may use Code's access answer kept for a short while; any other, or none, asks Code live (`accessOptionsFor`). */
+  method?: Route["method"];
   client: CodeClient;
   session: CodeSession;
   /** The path's captured parts, decoded. */
@@ -128,8 +130,10 @@ const ROLE_OF_MEMBER: Record<string, "maintainer" | "contributor"> = { administr
 interface CodeProject { name: string; latestRevision: number; access: string; repositories: Array<{ name: string; url: string; defaultBranch: string; fullName?: string }> }
 
 async function codeProject(context: RouteContext, name: string): Promise<CodeProject | undefined> {
+  // Shared per login for a few seconds: the projects list, a project and its overview each read it, together on one tick. A write made through this client clears it. A project Code does not know is never kept past its caller.
+  const path = `/v1/dev/client/projects/${encodeURIComponent(name)}`;
   try {
-    return await context.client.json<CodeProject>(context.session, `/v1/dev/client/projects/${encodeURIComponent(name)}`);
+    return await cachedTaskList(context.client, context.session, path, () => context.client.json<CodeProject>(context.session, path));
   } catch (error) {
     if ((error as { status?: unknown }).status === 404) return undefined;
     throw error;
@@ -138,6 +142,16 @@ async function codeProject(context: RouteContext, name: string): Promise<CodePro
 
 function mine(access: CodeAccess, name: string): { name: string; access: string } | undefined {
   return access.projects.find((project) => project.name === name);
+}
+
+/**
+ * Code's access answer (kept for a short while, code-client.ts `access`) and the person's project of that name in it. A kept answer that does not name the project is not trusted for "not found": a project made or
+ * shared a moment ago (on another instance, or in Code) may be missing from it, so Code is asked again once before the page says the project is not theirs.
+ */
+async function accessWithProject(context: Pick<RouteContext, "client" | "session" | "method">, name: string): Promise<{ access: CodeAccess; project: { name: string; access: string } | undefined }> {
+  let access = await context.client.access(context.session, accessOptionsFor(context)), project = mine(access, name);
+  if (project === undefined && context.method === "GET") { access = await context.client.access(context.session);project = mine(access, name); }
+  return { access, project };
 }
 
 /** A project as the app's lists show it (AppProjectSummarySchema). */
@@ -167,6 +181,34 @@ async function readTask(context: RouteContext, taskId: string): Promise<CodeTask
   const { money: rawMoney, ...legacy } = task;
   const money = parseTaskMoneyV1(rawMoney);
   return { ...legacy, ...(money?.taskId === task.taskId ? { money } : {}) };
+}
+
+/** A whole-task read for Home, Live and a project's overview: shared per login for the client's `screenReadsKeptMs`, a minute by default (every open tab reads these on a timer); a write made through this client clears it. */
+const readTaskShared = (context: RouteContext, taskId: string): Promise<CodeTask> =>
+  cachedTaskList(context.client, context.session, `/v1/dev/tasks/${encodeURIComponent(taskId)}`, () => readTask(context, taskId), context.client.screenReadsKeptMs);
+
+/**
+ * The person's sessions as tasks, for Home, Live and a project's overview. The list read gives each task's row; a task is read whole only where the card needs it (`needsWholeTask`), or where the list has no row because Code does not serve the list
+ * (then every task is read, as before). When the list is served, at most WHOLE_TASK_READS_MAX whole reads of tasks it holds are made for one request (a task past that is shown as its list row says it) and at most UNLISTED_TASK_READS_MAX of tasks it does not hold (older ones; the rest are left out). At most TASK_READ_CONCURRENCY at
+ * once. A task Code no longer lets the person see is left out; one it answered "busy" twice keeps its list row when there is one, else is left out (never an error for the page).
+ */
+async function sessionTasksOf(context: RouteContext, records: readonly WorkSession[], listed: Map<string, CodeTask> | undefined): Promise<Array<{ record: WorkSession; task: CodeTask }>> {
+  const me = context.session.access.developerId;
+  let whole = 0, unlisted = 0;
+  const read = await mapLimit(records, TASK_READ_CONCURRENCY, async (record) => {
+    const row = listed?.get(record.taskId.toLowerCase());
+    if (row !== undefined && (!needsWholeTask(row, record.owner.developerId === me) || whole >= WHOLE_TASK_READS_MAX)) return { record, task: row };
+    if (listed !== undefined && row === undefined && unlisted >= UNLISTED_TASK_READS_MAX) return undefined;
+    if (row === undefined) unlisted += 1; else whole += 1;
+    try {
+      return { record, task: await readTaskShared(context, record.taskId) };
+    } catch (error) {
+      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
+      if (error instanceof CodeError && error.status === 429) return row === undefined ? undefined : { record, task: row };
+      throw error;
+    }
+  });
+  return read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined);
 }
 
 /** The session and its task, or undefined for a session Cloud doesn't have. Code decides whether the person may see the task. */
@@ -308,15 +350,18 @@ interface HomeCard {
 async function projectTasksOf(context: RouteContext, project: string): Promise<Array<{ record: WorkSession; task: CodeTask }>> {
   const me = context.session.access.developerId;
   const records = (await context.work.startedBy(me)).filter((record) => record.project === project).slice(0, HOME_SESSIONS_READ);
-  const read = await mapLimit(records, TASK_READ_CONCURRENCY, async (record) => {
-    try {
-      return { record, task: await readTask(context, record.taskId) };
-    } catch (error) {
-      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
-      throw error;
-    }
-  });
-  return read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined);
+  // One list read gives the rows (the running tiles are made from them, as Live's are); the list has no `setupFailure`, so the newest finished-starting task, the one the Environment tab's result is about, is read whole (one read, not one per task).
+  const tasks = await sessionTasksOf(context, records, records.length === 0 ? undefined : await listedTasks(context));
+  const startedAt = (task: CodeTask): string => (typeof task.createdAt === "string" ? task.createdAt : task.updatedAt);
+  const newest = [...tasks].filter(({ task }) => task.status !== "STARTING").sort((a, b) => startedAt(b.task).localeCompare(startedAt(a.task)))[0];
+  if (newest === undefined) return tasks;
+  try {
+    const whole = await readTaskShared(context, newest.record.taskId);
+    return tasks.map((entry) => (entry === newest ? { record: entry.record, task: whole } : entry));
+  } catch (error) {
+    if (error instanceof CodeError && [403, 404, 429].includes(error.status)) return tasks;
+    throw error;
+  }
 }
 
 /** The project page's running sessions: those of `tasks` that are still going, newest first. */
@@ -347,7 +392,7 @@ function latestSetupOf(tasks: ReadonlyArray<{ record: WorkSession; task: CodeTas
 async function listedTasks(context: RouteContext): Promise<Map<string, CodeTask> | undefined> {
   let found: Awaited<ReturnType<typeof detailedTasks>>;
   try {
-    found = await detailedTasks(context.client, context.session, 1, LIST_PAGE);
+    found = await detailedTasks(context.client, context.session, 1, LIST_PAGE, undefined, context.client.screenReadsKeptMs);
   } catch (error) {
     if (error instanceof CodeError) return undefined;
     throw error;
@@ -388,22 +433,9 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   const origin = context.origin.replace(/\/+$/u, "");
   // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it.
   const listed = sessions.length === 0 ? undefined : await listedTasks(context);
-  // At most TASK_READ_CONCURRENCY task reads at once (20 together tripped API Gateway's throttle on beta). A read Code answered "busy" twice keeps the list's row when there is one, else leaves that card out: never an error for the whole page.
-  const read = await mapLimit(sessions, TASK_READ_CONCURRENCY, async (record) => {
-    const row = listed?.get(record.taskId.toLowerCase());
-    if (row !== undefined && !needsWholeTask(row, record.owner.developerId === me)) return { record, task: row };
-    try {
-      return { record, task: await readTask(context, record.taskId) };
-    } catch (error) {
-      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
-      if (error instanceof CodeError && error.status === 429) return row === undefined ? undefined : { record, task: row };
-      throw error;
-    }
-  });
+  const read = await sessionTasksOf(context, sessions, listed);
   const cards: HomeCard[] = [];
-  for (const entry of read) {
-    if (entry === undefined) continue;
-    const { record, task } = entry;
+  for (const { record, task } of read) {
     const title = (task.title.trim() === "" ? "Task" : task.title).slice(0, 300);
     const open = { label: "Open session", action: "open" as const, href: `${origin}/s/${record.sessionId}`, method: "GET" as const };
     const card = (kind: HomeCard["kind"], reason: string, buttons: HomeCard["buttons"]) =>
@@ -445,17 +477,8 @@ async function liveWall(context: RouteContext, filter: string, project: string |
   if (filter === "team") return { tiles: [] };
   const sessions = (await context.work.startedBy(context.session.access.developerId)).filter((record) => project === undefined || record.project === project).slice(0, LIVE_SESSIONS_READ);
   const listed = sessions.length === 0 ? undefined : await listedTasks(context);
-  const read = await mapLimit(sessions, TASK_READ_CONCURRENCY, async (record) => {
-    const row = listed?.get(record.taskId.toLowerCase());
-    try {
-      return { record, task: row !== undefined && !needsWholeTask(row, record.owner.developerId === context.session.access.developerId) ? row : await readTask(context, record.taskId) };
-    } catch (error) {
-      if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return undefined;
-      if (error instanceof CodeError && error.status === 429) return row === undefined ? undefined : { record, task: row };
-      throw error;
-    }
-  });
-  const open = read.filter((entry): entry is { record: WorkSession; task: CodeTask } => entry !== undefined && sessionStatus(entry.task) !== "stopped")
+  const read = await sessionTasksOf(context, sessions, listed);
+  const open = read.filter((entry) => sessionStatus(entry.task) !== "stopped")
     .filter(({ task }) => filter === "needs_me" ? ["needs_person", "paused"].includes(sessionStatus(task)) : filter === "failed" ? sessionStatus(task) === "failed" : true);
   const tiles = await mapLimit(open, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)));
   return { tiles: tiles.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
@@ -474,7 +497,7 @@ export const ROUTES: Route[] = [
     method: "GET", path: /^\/projects\/([^/]+)\/machine-size$/u,
     answer: async (context) => {
       const project = context.params[0]!;
-      if (mine(await context.client.access(context.session), project) === undefined) return projectNotFound;
+      if ((await accessWithProject(context, project)).project === undefined) return projectNotFound;
       try { return ok(await context.client.json<Record<string, unknown>>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/machine-size`)); }
       catch (error) {
         if (error instanceof CodeError) {
@@ -490,7 +513,7 @@ export const ROUTES: Route[] = [
     method: "POST", path: /^\/projects\/([^/]+)\/machine-size$/u,
     answer: async (context) => {
       const project = context.params[0]!;
-      if (mine(await context.client.access(context.session), project) === undefined) return projectNotFound;
+      if ((await accessWithProject(context, project)).project === undefined) return projectNotFound;
       const rowId = (context.body as { rowId?: unknown } | undefined)?.rowId;
       if (typeof rowId !== "string") return badRequest("Choose one of the listed machine sizes.");
       try { return ok(await context.client.json<Record<string, unknown>>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/machine-size`, { method: "POST", body: { rowId } })); }
@@ -572,8 +595,9 @@ export const ROUTES: Route[] = [
   {
     method: "GET", path: /^\/projects$/u,
     answer: async (context) => {
-      const access = await context.client.access(context.session);
-      return ok({ projects: await Promise.all(access.projects.map((project) => summary(context, project.name, project.access))) });
+      const access = await context.client.access(context.session, accessOptionsFor(context));
+      // At most TASK_READ_CONCURRENCY projects at once: each is two reads of Code, and a person in many projects made them all together.
+      return ok({ projects: await mapLimit(access.projects, TASK_READ_CONCURRENCY, (project) => summary(context, project.name, project.access)) });
     },
   },
   {
@@ -676,8 +700,7 @@ export const ROUTES: Route[] = [
     method: "GET", path: /^\/projects\/([^/]+)\/overview$/u,
     answer: async (context) => {
       const name = context.params[0]!;
-      const access = await context.client.access(context.session);
-      const project = mine(access, name);
+      const { access, project } = await accessWithProject(context, name);
       if (project === undefined) return projectNotFound;
       const role = roleOf(project.access);
       const membership = companyOf(access);
@@ -711,7 +734,7 @@ export const ROUTES: Route[] = [
     method: "GET", path: /^\/projects\/([^/]+)$/u,
     answer: async (context) => {
       const name = context.params[0]!;
-      const project = mine(await context.client.access(context.session), name);
+      const { project } = await accessWithProject(context, name);
       if (project === undefined) return projectNotFound;
       return ok({ ...await summary(context, name, project.access), settings: { setupCommands: [], testCommands: [], devcontainer: null, allowedDomains: [] }, createdAt: "", createdBy: { developerId: "", name: "" } });
     },

@@ -26,6 +26,7 @@ import { engineRefusal } from "./engine-text.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
+import { cachedTaskList } from "./task-list-cache.js";
 
 export const SETUP_CHECKLIST_WORDS = Object.freeze({
   notFound: "project not found",
@@ -197,9 +198,11 @@ export function withEnvironmentFact(answer: Plain, ready: boolean | null): Plain
 }
 
 /** Get ready's saved Environment for this project, read as the signed-in person: ready, not ready, or null (it could not be read: nothing is known). An ended sign-in still reaches the handler. */
-export async function readEnvironmentReady(context: RouteContext, project: string): Promise<boolean | null> {
+export async function readEnvironmentReady(context: RouteContext, project: string, shared = false): Promise<boolean | null> {
   try {
-    const view = await context.client.json<unknown>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/environment`);
+    const path = `/v1/dev/projects/${encodeURIComponent(project)}/environment`;
+    // `shared`: the lists and the overview ask for every project on every tick of every open tab, so those reads share one answer per login for a few seconds (task-list-cache.ts); the checklist page itself reads Code each time.
+    const view = shared ? await cachedTaskList(context.client, context.session, path, () => context.client.json<unknown>(context.session, path)) : await context.client.json<unknown>(context.session, path);
     return EnvironmentViewReaderSchema.safeParse(view).success ? environmentReady(view) : null;
   } catch (error) {
     if (error instanceof SignInEnded) throw error;
@@ -291,8 +294,9 @@ export function setupStatusOf(checklist: Plain): { status: "unchecked" | "checki
 export async function projectSetupStatusOf(context: RouteContext, project: string): Promise<{ status: "unchecked" | "checking" | "ready" | "failed" | "outdated" | "unknown"; failedStep?: string }> {
   if (!PROJECT_NAME.test(project)) return { status: "unknown" };
   try {
-    const checklist = checklistAnswer(await context.client.json<unknown>(context.session, statusPath(project)), project);
-    return setupStatusOf(withEnvironmentFact(checklist, await readEnvironmentReady(context, project)));
+    const path = statusPath(project);
+    const checklist = checklistAnswer(await cachedTaskList(context.client, context.session, path, () => context.client.json<unknown>(context.session, path)), project);
+    return setupStatusOf(withEnvironmentFact(checklist, await readEnvironmentReady(context, project, true)));
   } catch (error) {
     // Only an ended sign-in goes on (the handler signs the person out); any other failure of this extra read (Code's refusal, an answer that does not read, a connection that failed) is "unchecked", never a failed page.
     if (error instanceof SignInEnded) throw error;

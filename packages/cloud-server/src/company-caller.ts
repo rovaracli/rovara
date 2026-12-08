@@ -60,9 +60,12 @@ export const isProjectAdministrator = (who: Pick<CompanyCaller, "access">, proje
 /** The company name to show: Code's, else the fixed fallback. */
 export const companyNameOf = (membership: CompanyMembership): string => membership.companyName ?? COMPANY_NAME_FALLBACK;
 
+/** Only a page read (a GET route) may use Code's access answer kept for 30 seconds; every action asks Code live. A context with no method asks live. */
+export const accessOptionsFor = (context: Pick<RouteContext, "method">): { cache?: true } => (context.method === "GET" ? { cache: true } : {});
+
 /** The person and their company from Code's access check made now; NOT_IN_COMPANY when Code names none. */
-export async function companyCaller(context: Pick<RouteContext, "client" | "session">): Promise<CompanyCaller | RouteAnswer> {
-  const access = await context.client.access(context.session);
+export async function companyCaller(context: Pick<RouteContext, "client" | "session" | "method">): Promise<CompanyCaller | RouteAnswer> {
+  const access = await context.client.access(context.session, accessOptionsFor(context));
   const membership = companyOf(access);
   if (membership === undefined || typeof access.developerId !== "string" || !DEVELOPER_ID.test(access.developerId)) return NOT_IN_COMPANY;
   return { ...membership, developerId: access.developerId, name: access.displayName, access };

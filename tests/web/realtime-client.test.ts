@@ -5,8 +5,9 @@ import { createNoticeInvalidator, queryKeysFor } from "../../packages/ui/src/rea
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost, USER_CHANNEL, PROJECT_CHANNEL, REALTIME_ENDPOINT } from "./support/fake-host.js";
 const SID = "ses_aaaaaaaaaaaaaaaaaaaa", NOW = new Date("2026-10-23T12:00:00Z");
-afterEach(() => { vi.useRealTimers(); });
-function clock() { vi.useFakeTimers();vi.setSystemTime(NOW); }
+afterEach(() => { vi.useRealTimers();vi.restoreAllMocks(); });
+// The tick timer starts after this tab's random offset (0 to 30 s); these tests pin it at 0.
+function clock() { vi.useFakeTimers();vi.setSystemTime(NOW);vi.spyOn(Math, "random").mockReturnValue(0); }
 const settle = () => vi.advanceTimersByTimeAsync(0);
 it("uses authorization subprotocols, subscribes after ack and reads only known notice data", async () => {
  clock();const f = fakeHost(), notices: unknown[] = [], statuses: string[] = [];

@@ -89,7 +89,7 @@ function world() {
     }
     return respond(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   }) as typeof fetch;
-  const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: `${ORIGIN}/callback`, scopes: "", fetch: fetchImpl });
+  const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: `${ORIGIN}/callback`, scopes: "", fetch: fetchImpl, accessKeptMs: 0 });
   const sessions = new LocalSessionStore(undefined, { now: () => clock, environment: {} });
   // Every pending row Cloud writes, to show only hashes are stored.
   const pendingWrites: Array<[string, PendingSignIn]> = [];

@@ -9,6 +9,7 @@ import { ThemeProvider } from "./theme.js";
 import { Announcer } from "./design/Announcer.js";
 import { Skeleton } from "./design/Skeleton.js";
 import { PageError, ErrorBoundary } from "./shell/ErrorBoundary.js";
+import { VersionBanner } from "./shell/VersionBanner.js";
 import { createApiClient } from "./api/client.js";
 import { ApiError } from "./api/errors.js";
 import { createQueryClient } from "./api/query.js";
@@ -44,5 +45,5 @@ function Startup({ createRouter }: { createRouter: AppRouterFactory }) {
 export function App({ host, createRouter }: { host: AppHost; createRouter: AppRouterFactory }) {
  const [query] = useState(createQueryClient);
  useEffect(() => () => query.clear(), [query]);
- return <AppHostProvider host={host}><QueryClientProvider client={query}><ThemeProvider host={host}><Announcer><ErrorBoundary reload={() => host.navigate(host.currentPath())}><Startup createRouter={createRouter} /></ErrorBoundary></Announcer></ThemeProvider></QueryClientProvider></AppHostProvider>;
+ return <AppHostProvider host={host}><QueryClientProvider client={query}><ThemeProvider host={host}><Announcer><ErrorBoundary reload={() => host.navigate(host.currentPath())}><Startup createRouter={createRouter} /><VersionBanner /></ErrorBoundary></Announcer></ThemeProvider></QueryClientProvider></AppHostProvider>;
 }

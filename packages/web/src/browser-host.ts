@@ -107,6 +107,17 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    return current !== undefined && !loadedApp.endsWith(`/app/assets/${current}`);
   } catch { return false; } finally { clearTimeout(timer); }
  }
+ /** The build the server serves now, by its small `/app/version` answer (no page, no Code call); this page's own build is the script it loaded. Any failure is "no newer build". */
+ async function serverHasNewerApp(): Promise<boolean> {
+  if (loadedApp === null || loadedApp === undefined) return false;
+  const controller = new AbortController(), timer = setTimeout(() => { controller.abort(); }, 5000);
+  try {
+   const response = await win.fetch("/app/version", { cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal });
+   if (!response.ok) return false;
+   const version = ((await response.json()) as { version?: unknown } | null)?.version;
+   return typeof version === "string" && /^[A-Za-z0-9._-]+\.js$/u.test(version) && !loadedApp.endsWith(`/app/assets/${version}`);
+  } catch { return false; } finally { clearTimeout(timer); }
+ }
  const transport = { async request(input: ApiRequest): Promise<ApiResponse> {
   const path = apiPath(input.path), write = input.method !== "GET" && input.method !== "HEAD", headers = new Headers({ accept: "application/json" });
   for (const [name, value] of Object.entries(input.headers ?? {})) { if (name.toLowerCase() === "authorization") throw new Error("Browser requests use your sign-in.");headers.set(name, value); }
@@ -133,6 +144,7 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   kind: "web", origin: win.location.origin, transport, currentPath: () => win.location.pathname + win.location.search,
   async realtimeToken() { const result = await api.send("POST", "/v1/app/realtime/token", undefined, RealtimeTokenResponseReaderSchema);if (result.kind !== "done") throw new ApiError(502, "INVALID_RESPONSE", "Live updates are temporarily unavailable.");return result.value; },
   setTitle(title) { win.document.title = title; },
+  newerAppAvailable: serverHasNewerApp,
   openSocket(url, protocols): RealtimeSocket {
    const socket = new win.WebSocket(url, protocols);
    return { onOpen: listener => { socket.addEventListener("open", listener);return () => socket.removeEventListener("open", listener); }, onMessage: listener => { const receive = (event: MessageEvent<unknown>) => listener(event.data);socket.addEventListener("message", receive);return () => socket.removeEventListener("message", receive); }, onClose: listener => { socket.addEventListener("close", listener);return () => socket.removeEventListener("close", listener); }, onError: listener => { socket.addEventListener("error", listener);return () => socket.removeEventListener("error", listener); }, send: data => socket.send(data), close: () => socket.close() };
