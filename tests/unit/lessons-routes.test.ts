@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
-import { lessonItem, lessonsOff, wikiUse } from "../../packages/cloud-server/src/lessons-routes.js";
+import { INBOX_BUSY_RETRIES, INBOX_CONCURRENCY, INBOX_DEADLINE_MS, lessonItem, lessonsOff, readInboxProjects, wikiUse } from "../../packages/cloud-server/src/lessons-routes.js";
 import { PRIYA, SAM, TASK_IDS, startFakeCode, type FakeCode } from "../support/fake-code.js";
 
 interface Answer<T = Record<string, unknown>> { status: number; body: T }
@@ -58,6 +58,94 @@ describe("the lessons inbox", () => {
     expect((await sam.get<{ batches: unknown[] }>("/lessons/inbox")).body.batches).toEqual([]);
     fake.setLessons(false);
     expect((await sam.get("/lessons/inbox")).body).toEqual({ state: "off", batches: [], unavailable: [] });
+  });
+});
+
+// Beta 2026-12-08: Code's API Gateway route caps /v1/dev at 20 requests a second (bursts of 50) across all callers. The inbox asked for every project at once, so a Work page load
+// that landed in a busy second had 3 of 10 projects answered 429 twice and named "Lessons to review couldn't be loaded for ...".
+describe("the inbox read of many projects (readInboxProjects)", () => {
+  const busy = () => new CodeError(429, { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } });
+  const projects = Array.from({ length: 10 }, (_, index) => `p${String(index)}`);
+  const noWait = async () => undefined;
+
+  it("never has more than INBOX_CONCURRENCY projects in flight at once", async () => {
+    let inFlight = 0, peak = 0;
+    const read = await readInboxProjects(projects, async (project) => {
+      inFlight += 1; peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      return { project };
+    }, noWait);
+    expect(peak).toBeLessThanOrEqual(INBOX_CONCURRENCY);
+    expect(read.map((one) => one.kind)).toEqual(projects.map(() => "page"));
+    expect(read.map((one) => (one.kind === "page" ? one.body["project"] : undefined))).toEqual(projects);
+  });
+
+  it("asks a throttled project again, after a wait, and shows it once Code answers", async () => {
+    const asked: Record<string, number> = {};
+    const waits: number[] = [];
+    const read = await readInboxProjects(["web", "api"], async (project) => {
+      asked[project] = (asked[project] ?? 0) + 1;
+      if (project === "api" && asked[project] <= 2) throw busy();
+      return { project };
+    }, async (ms) => { waits.push(ms); });
+    expect(read.map((one) => one.kind)).toEqual(["page", "page"]);
+    expect(asked).toEqual({ web: 1, api: 3 });
+    expect(waits).toHaveLength(2);
+    expect(waits.every((ms) => ms > 0)).toBe(true);
+  });
+
+  it("names a project only when it stayed throttled through every retry", async () => {
+    let asked = 0;
+    const read = await readInboxProjects(["web"], async () => { asked += 1; throw busy(); }, noWait);
+    expect(asked).toBe(1 + INBOX_BUSY_RETRIES);
+    expect(read).toEqual([{ kind: "unavailable" }]);
+  });
+
+  it("waits longer before each further try, within a bound, and spread", async () => {
+    const waits: number[] = [];
+    await readInboxProjects(["web"], async () => { throw busy(); }, async (ms) => { waits.push(ms); });
+    expect(waits).toHaveLength(INBOX_BUSY_RETRIES);
+    waits.forEach((ms, index) => { expect(ms).toBeGreaterThanOrEqual(250 * (index + 1)); expect(ms).toBeLessThan(250 * (index + 2)); });
+  });
+
+  it("does not ask again for a refusal that is not a throttle: gone is skipped, off is off, a fault is named", async () => {
+    const answers: Record<string, unknown> = {
+      gone: new CodeError(404, { error: { code: "NOT_FOUND", message: "No such project." } }),
+      hidden: new CodeError(403, { error: { code: "FORBIDDEN", message: "No." } }),
+      off: new CodeError(404, { error: { code: "LESSONS_SWITCHED_OFF", message: "Lessons are off." } }),
+      broken: new CodeError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "Try again." } }),
+    };
+    const asked: string[] = [];
+    const read = await readInboxProjects(Object.keys(answers), async (project) => { asked.push(project); throw answers[project]; }, noWait);
+    expect(read.map((one) => one.kind)).toEqual(["skip", "skip", "off", "unavailable"]);
+    expect(asked.sort()).toEqual(["broken", "gone", "hidden", "off"]);
+  });
+
+  it("keeps the whole read inside the deadline: a project that hangs, and projects not yet asked, are named unavailable", async () => {
+    const asked: string[] = [];
+    const started = Date.now();
+    const read = await readInboxProjects(projects, async (project) => { asked.push(project); return new Promise<Record<string, unknown>>(() => undefined); }, noWait, 40);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(read).toEqual(projects.map(() => ({ kind: "unavailable" })));
+    expect(asked).toHaveLength(INBOX_CONCURRENCY);
+  });
+
+  it("does not start a wait that would end past the deadline", async () => {
+    const waits: number[] = [];
+    let asked = 0;
+    const read = await readInboxProjects(["web"], async () => { asked += 1; throw busy(); }, async (ms) => { waits.push(ms); }, 100);
+    expect(read).toEqual([{ kind: "unavailable" }]);
+    expect(asked).toBe(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("allows well under the 30 seconds Cloud's server runs for", () => {
+    expect(INBOX_DEADLINE_MS).toBeLessThanOrEqual(20_000);
+  });
+
+  it("lets a failure that is not Code's answer out", async () => {
+    await expect(readInboxProjects(["web"], async () => { throw new TypeError("boom"); }, noWait)).rejects.toThrow("boom");
   });
 });
 
