@@ -173,22 +173,52 @@ export function lessonsOff(error: unknown): boolean {
   return error instanceof CodeError && error.status === 404 && isRecord(error.body) && isRecord(error.body["error"]) && error.body["error"]["code"] === "LESSONS_SWITCHED_OFF";
 }
 
-type Inbox = { kind: "off" } | { kind: "skip" } | { kind: "unavailable" } | { kind: "page"; body: Record<string, unknown> };
+export type Inbox = { kind: "off" } | { kind: "skip" } | { kind: "unavailable" } | { kind: "page"; body: Record<string, unknown> };
 
-/** The inbox (`GET /v1/app/lessons/inbox`): each of the person's projects' proposed lessons that they may decide, one batch per project. */
-async function inbox(context: RouteContext): Promise<RouteAnswer> {
-  const projects = [...new Set(context.session.access.projects.map((one) => one.name))].sort().slice(0, INBOX_PROJECTS_MAX);
-  const read = await Promise.all(projects.map(async (project): Promise<Inbox> => {
+/**
+ * How many projects the inbox asks Code about at once, and how many more times a project that Code's gateway throttled is asked. Beta 2026-12-08: the gateway caps /v1/dev at
+ * 20 requests a second (bursts of 50) across every caller, the Work page asked for all of a person's projects in the same instant, and a project throttled twice (the client's own
+ * one retry) was named "couldn't be loaded". Reading a few at a time, and waiting out a throttle a little longer, shows every project instead.
+ */
+export const INBOX_CONCURRENCY = 3;
+export const INBOX_BUSY_RETRIES = 3;
+/** The wait before a throttled project is asked again, in milliseconds: it grows with each try and is spread, so projects that were throttled together do not return together. */
+const inboxBusyWait = (attempt: number): number => 250 * attempt + Math.floor(Math.random() * 250);
+const pauseFor = (ms: number): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+/** A throttle (Cloud's own "busy" word for a gateway 429, or Code's), the only answer worth asking again. */
+const throttled = (error: unknown): boolean => error instanceof CodeError && error.status === 429;
+
+/** What reading one project's inbox page came to: a page, off, left out (Code no longer lets the person read it), or unavailable (named, never hidden as "nothing to review"). */
+async function inboxRead(project: string, ask: (project: string) => Promise<Record<string, unknown>>, pause: (ms: number) => Promise<void>): Promise<Inbox> {
+  for (let attempt = 1; ; attempt += 1) {
     try {
-      return { kind: "page", body: page(await context.client.json<unknown>(context.session, `${dev(project)}/lessons?list=proposed&limit=${String(INBOX_LESSONS_MAX)}`), project) };
+      return { kind: "page", body: await ask(project) };
     } catch (error) {
+      if (throttled(error) && attempt <= INBOX_BUSY_RETRIES) { await pause(inboxBusyWait(attempt)); continue; }
       if (lessonsOff(error)) return { kind: "off" };
       // A project Code no longer lets the person read (removed, archived) is left out; any other failure is named, never hidden as "nothing to review".
       if (error instanceof CodeError && (error.status === 403 || error.status === 404)) return { kind: "skip" };
       if (error instanceof CodeError) return { kind: "unavailable" };
       throw error;
     }
-  }));
+  }
+}
+
+/** Every project's inbox page, in the order given, at most INBOX_CONCURRENCY in flight at once. */
+export async function readInboxProjects(projects: string[], ask: (project: string) => Promise<Record<string, unknown>>, pause: (ms: number) => Promise<void> = pauseFor): Promise<Inbox[]> {
+  const read: Inbox[] = new Array<Inbox>(projects.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (let index = next++; index < projects.length; index = next++) read[index] = await inboxRead(projects[index]!, ask, pause);
+  };
+  await Promise.all(Array.from({ length: Math.min(INBOX_CONCURRENCY, projects.length) }, worker));
+  return read;
+}
+
+/** The inbox (`GET /v1/app/lessons/inbox`): each of the person's projects' proposed lessons that they may decide, one batch per project. */
+async function inbox(context: RouteContext): Promise<RouteAnswer> {
+  const projects = [...new Set(context.session.access.projects.map((one) => one.name))].sort().slice(0, INBOX_PROJECTS_MAX);
+  const read = await readInboxProjects(projects, async (project) => page(await context.client.json<unknown>(context.session, `${dev(project)}/lessons?list=proposed&limit=${String(INBOX_LESSONS_MAX)}`), project));
   const off = read.filter((one) => one.kind === "off").length;
   if (projects.length > 0 && off === projects.length) return ok({ state: "off", batches: [], unavailable: [] });
   const fromYou = (lesson: Record<string, unknown>) => (lesson["from"] as Array<{ you?: true }>).some((one) => one.you === true);
