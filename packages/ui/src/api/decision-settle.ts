@@ -31,7 +31,8 @@ function moveOf(kind: string, outcome: SettledDecision, stage: string | undefine
  const spec = kind === "approve_plan" || kind === "approve_requirements" || kind === "approve_design";
  if (outcome === "rejected") return spec ? { status: "CLOSED", session: "stopped" } : undefined;
  if (outcome === "changes_requested") return { status: "RUNNING", state: "RUNNING", session: "running", ...(stage === "PLAN_REVIEW" ? { stage: "PLAN" } : {}) };
- return { status: "RUNNING", state: "RUNNING", session: "running", ...(kind === "approve_plan" && stage === "PLAN_REVIEW" ? { stage: "IMPLEMENT" } : {}) };
+ // Code's decision moves the stage in the same write: the plan goes on to the build; approved requirements or design go back to writing the next document (so the line never reads "ready for review" while Rovara works).
+ return { status: "RUNNING", state: "RUNNING", session: "running", ...(stage !== "PLAN_REVIEW" ? {} : kind === "approve_plan" ? { stage: "IMPLEMENT" } : kind === "approve_requirements" || kind === "approve_design" ? { stage: "PLAN" } : {}) };
 }
 function movedTask<T extends TaskFacts>(task: T, kind: string, outcome: SettledDecision): T {
  const move = moveOf(kind, outcome, task.workflow?.stage);

@@ -100,3 +100,20 @@ it("refreshing one task asks for that task's reads only, never the whole list of
  refreshOneTask(query, TASK_ID, undefined);
  expect(stale()).toEqual(["work/tasks", "work/plan/" + TASK_ID]);
 });
+
+it("moves the task as Code's decision does, per kind: approved plan builds, approved requirements or design write the next document, send back writes again, a declined spec closes, a merge moves nothing", () => {
+ const base = readDecisions(DecisionCardsViewReaderSchema.parse(fixture.views["approve_plan"]))[0]!;
+ const moved = (kind: ReadDecision["card"]["kind"], outcome: "approved" | "rejected" | "changes_requested") => {
+  const query = createQueryClient(), decision = { ...base, card: { ...base.card, kind } };
+  query.setQueryData<ReadDecision[]>(["decisions"], [decision]);
+  query.setQueryData(["work", "tasks"], [{ taskId: TASK_ID, status: "WAITING", workflow: { stage: "PLAN_REVIEW", state: "WAITING" } }]);
+  settleDecision(query, decision, outcome, 1_000);
+  return query.getQueryData<Array<{ status: string; workflow: { stage: string; state: string } }>>(["work", "tasks"])![0]!;
+ };
+ expect(moved("approve_plan", "approved")).toMatchObject({ status: "RUNNING", workflow: { stage: "IMPLEMENT", state: "RUNNING" } });
+ expect(moved("approve_requirements", "approved")).toMatchObject({ status: "RUNNING", workflow: { stage: "PLAN", state: "RUNNING" } });
+ expect(moved("approve_design", "approved")).toMatchObject({ status: "RUNNING", workflow: { stage: "PLAN", state: "RUNNING" } });
+ expect(moved("approve_plan", "changes_requested")).toMatchObject({ status: "RUNNING", workflow: { stage: "PLAN", state: "RUNNING" } });
+ expect(moved("approve_plan", "rejected")).toMatchObject({ status: "CLOSED" });
+ expect(moved("merge", "approved")).toMatchObject({ status: "WAITING", workflow: { stage: "PLAN_REVIEW", state: "WAITING" } });
+});
