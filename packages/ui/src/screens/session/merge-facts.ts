@@ -24,7 +24,7 @@ const BRANCH_WORDS: Record<string, Fact> = {
 
 /** Checks: passed, failed, still running and "none to wait for" are four different things; none is never worded as a pass. Where the repository has no CI, Code's words say only Rovara's own checks ran. */
 /** What the card says where the repository has no CI at all (MARK-READY round 2, owner 2026-11-30; the same words Code says in its own surfaces). */
-export const NO_CI_WORDS = "No CI on this repository: only Rovara's own checks ran.";
+export const NO_CI_WORDS = "No checks ran on this pull request: only Rovara's own checks ran.";
 export function checksFact(item: TrackedPull): Fact {
  if (item.ci === "passing") return { tone: "ok", words: "Passed" };
  if (item.ci === "failing") return { tone: "bad", words: item.failingChecks.length === 0 ? "Failed" : "Failed: " + item.failingChecks.join(", ") };
