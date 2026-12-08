@@ -1,7 +1,7 @@
 import { logResponseShapeFailure } from "./response-shape.js";
 import type { ApiRequest, ApiResponse, AppHost } from "../host.js";
 import { RETRY_DELAYS_MS } from "../constants.js";
-import { ApiError, apiError } from "./errors.js";
+import { ApiError, apiError, isServerThrottleAnswer } from "./errors.js";
 import { accessEndedCode } from "./served-read.js";
 import { noteInboxChanged } from "./inbox-changed.js";
 import type { Reader } from "./client.js";
@@ -13,6 +13,7 @@ export function createRequest(host: AppHost) {
  return async function request(input: ApiRequest): Promise<ApiResponse> {
   const readRequest = input.method === "GET" || input.method === "HEAD";
   const retry = input.retry !== "never" && (readRequest || idempotent(input.body));
+  let throttleRetried = false;
   for (let attempt = 0;; attempt++) {
    let response: ApiResponse;
    try { response = await host.transport.request(input); }
@@ -28,7 +29,8 @@ export function createRequest(host: AppHost) {
     const error = apiError(response.status, response.body, host.origin);
     throw error.code === accessCode ? error : new ApiError(response.status, accessCode, "This information is no longer available to you.");
    }
-   if (response.status === 429 && retry && attempt < RETRY_DELAYS_MS.length) { await sleep(retryDelay(attempt));continue; }
+   // Cloud already waited and asked Code again before it answered 429 TOO_MANY_REQUESTS, so that answer is never retried here (the screen shows the busy words and Load again). Only a raw gateway 429 is asked once more.
+   if (response.status === 429 && retry && !throttleRetried && !isServerThrottleAnswer(response.status, response.body, host.origin)) { throttleRetried = true;await sleep(retryDelay(0));continue; }
    // A 501 (NOT_ON_CODE_YET) is Cloud saying the route is not on Rovara Code yet: that does not change in a few seconds, so it is not retried and the screen says so at once.
    if (response.status >= 500 && response.status <= 599 && response.status !== 501 && readRequest && retry && attempt < 2) { await sleep(retryDelay(attempt));continue; }
    if (response.status < 200 || response.status >= 300) {

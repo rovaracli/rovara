@@ -23,3 +23,10 @@ export function apiError(status: number, body: unknown, origin: string): ApiErro
  }
  return new ApiError(status, "REQUEST_FAILED", status === 401 ? "Sign in to continue." : status === 404 ? "This item wasn't found, or you no longer have access." : "Rovara couldn't complete this request. Try again shortly.");
 }
+/**
+ * Whether a 429 is Cloud's own throttle answer (error.code TOO_MANY_REQUESTS: the busy words, or an answers rate limit). Cloud already waited and asked Code again before it said so, so the browser asking
+ * again only multiplies the calls (one members read became about 16 Code calls). A raw gateway 429 (`{"message":"Too Many Requests"}` or no body) carries no such code and is the only throttle worth one more try.
+ */
+export function isServerThrottleAnswer(status: number, body: unknown, origin: string): boolean {
+ return status === 429 && apiError(status, body, origin).code === "TOO_MANY_REQUESTS";
+}

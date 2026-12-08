@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeResponseReaderSchema, ProjectOverviewReaderSchema } from "@agentx/contracts/web";
 import { createApiClient } from "../../packages/ui/src/api/client.js";
+import { createReadClient } from "../../packages/ui/src/api/read-client.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
+import { isBusyThrottle } from "../../packages/ui/src/api/served-read.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { createBrowserHost, type BrowserWindow } from "../../packages/web/src/browser-host.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -71,11 +73,31 @@ describe("browser host and shared API client", () => {
   const result = await createApiClient(without.host).send("PUT", "/v1/app/org/model-selection-policy", {}, HomeResponseReaderSchema);
   expect("soleOwner" in result).toBe(false);
  });
- it("retries a throttled read at one, two and four seconds with one retry owner", async () => {
-  vi.useFakeTimers();let calls = 0;const f = fakeHost(async () => ++calls < 4 ? { status: 429, body: { error: { code: "TOO_MANY_REQUESTS", message: "Try again later." } } } : { status: 200, body: empty });
-  const pending = createApiClient(f.host).get("/v1/app/home", HomeResponseReaderSchema);await vi.advanceTimersByTimeAsync(0);expect(calls).toBe(1);
-  for (const [delay, count] of [[999, 1], [1, 2], [1999, 2], [1, 3], [3999, 3], [1, 4]]) { await vi.advanceTimersByTimeAsync(delay!);expect(calls).toBe(count); }
-  expect(await pending).toEqual(empty);const query = createQueryClient();expect(query.getDefaultOptions().queries?.retry).toBe(false);expect(query.getDefaultOptions().queries?.staleTime).toBe(15000);expect(query.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(true);query.clear();
+ it("asks a raw gateway 429 once more after one second and no more", async () => {
+  vi.useFakeTimers();let calls = 0;const f = fakeHost(async () => ++calls < 3 ? { status: 429, body: { message: "Too Many Requests" } } : { status: 200, body: empty });
+  const pending = createApiClient(f.host).get("/v1/app/home", HomeResponseReaderSchema).catch((error: unknown) => error);await vi.advanceTimersByTimeAsync(0);expect(calls).toBe(1);
+  for (const [delay, count] of [[999, 1], [1, 2], [8000, 2]]) { await vi.advanceTimersByTimeAsync(delay!);expect(calls).toBe(count); }
+  expect(await pending).toMatchObject({ status: 429 });const query = createQueryClient();expect(query.getDefaultOptions().queries?.retry).toBe(false);expect(query.getDefaultOptions().queries?.staleTime).toBe(15000);expect(query.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(true);query.clear();
+  calls = 0;const ok = fakeHost(async () => ++calls < 2 ? { status: 429, body: { message: "Too Many Requests" } } : { status: 200, body: empty });
+  const again = createApiClient(ok.host).get("/v1/app/home", HomeResponseReaderSchema);await vi.advanceTimersByTimeAsync(1000);expect(await again).toEqual(empty);expect(calls).toBe(2);
+ });
+ it("never retries the server's own busy 429: one call, then the busy error reaches the screen", async () => {
+  vi.useFakeTimers();const busy = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
+  const f = fakeHost(async () => ({ status: 429, body: busy }));
+  const result = createApiClient(f.host).get("/v1/app/home", HomeResponseReaderSchema).catch((error: unknown) => error);
+  await vi.advanceTimersByTimeAsync(10_000);expect(f.request).toHaveBeenCalledTimes(1);
+  const error = await result;expect(error).toMatchObject({ status: 429, code: "TOO_MANY_REQUESTS", message: busy.error.message });expect(isBusyThrottle(error)).toBe(true);
+  const write = fakeHost(async () => ({ status: 429, body: busy }));
+  const refused = createApiClient(write.host).send("POST", "/v1/app/agents", { requestId: "same" }, HomeResponseReaderSchema).catch((value: unknown) => value);
+  await vi.advanceTimersByTimeAsync(10_000);expect(write.request).toHaveBeenCalledTimes(1);expect(await refused).toMatchObject({ status: 429, code: "TOO_MANY_REQUESTS" });
+ });
+ it("the view-only read client follows the same rule: busy 429 once, gateway 429 twice", async () => {
+  vi.useFakeTimers();const busy = fakeHost(async () => ({ status: 429, body: { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } } }));
+  const first = createReadClient(busy.host).get("/v1/app/home", HomeResponseReaderSchema).catch((error: unknown) => error);await vi.advanceTimersByTimeAsync(10_000);
+  expect(busy.request).toHaveBeenCalledTimes(1);expect(isBusyThrottle(await first)).toBe(true);
+  const gateway = fakeHost(async () => ({ status: 429, body: { message: "Too Many Requests" } }));
+  const second = createReadClient(gateway.host).get("/v1/app/home", HomeResponseReaderSchema).catch((error: unknown) => error);await vi.advanceTimersByTimeAsync(10_000);
+  expect(gateway.request).toHaveBeenCalledTimes(2);expect(await second).toMatchObject({ status: 429 });
  });
  it("does not retry a write without an id and retries an eligible network write with its original id", async () => {
   const f = fakeHost(async () => ({ status: 429, body: { error: { code: "TOO_MANY_REQUESTS", message: "Try later." } } }));await expect(createApiClient(f.host).send("POST", "/v1/app/agents", {}, HomeResponseReaderSchema)).rejects.toMatchObject({ status: 429 });expect(f.request).toHaveBeenCalledTimes(1);
