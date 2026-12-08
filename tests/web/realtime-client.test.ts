@@ -47,13 +47,13 @@ it("drops old revisions, ignores frames for unknown subscriptions, and detects m
  socket.message({ type: "data", id: "not-subscribed", event: [JSON.stringify({ type: "session.updated", sessionId: SID, revision: 4 })] });expect(notices).toHaveLength(1);
  await vi.advanceTimersByTimeAsync(4000);socket.message({ type: "ka" });await vi.advanceTimersByTimeAsync(4999);expect(socket.closed).toBe(false);await vi.advanceTimersByTimeAsync(1);expect(socket.closed).toBe(true);client.stop();
 });
-it("throttles nav across fifty updates, never on session events, and invalidates everything on reset", async () => {
+it("throttles nav across fifty updates, never on session events, and invalidates every active read but the slow per-project ones on reset", async () => {
  clock();const query = createQueryClient(), invalidate = vi.spyOn(query, "invalidateQueries").mockResolvedValue(undefined), apply = createNoticeInvalidator(query);
  expect(queryKeysFor({ type: "session.event", sessionId: SID, eventId: "evt_" + "a".repeat(24) })).toEqual([["session", SID, "events"], ["session", SID, "messages"]]);
  for (let revision = 1; revision <= 50; revision += 1) apply.notice({ type: "session.updated", sessionId: SID, revision });
  await settle();expect(invalidate.mock.calls.filter(([options]) => JSON.stringify(options?.queryKey) === '["nav"]')).toHaveLength(1);await vi.advanceTimersByTimeAsync(3000);expect(invalidate.mock.calls.filter(([options]) => JSON.stringify(options?.queryKey) === '["nav"]')).toHaveLength(1);
  invalidate.mockClear();for (let index = 0; index < 50; index++) apply.notice({ type: "session.event", sessionId: SID, eventId: "evt_" + "a".repeat(24) });await vi.advanceTimersByTimeAsync(5000);expect(invalidate.mock.calls.some(([options]) => JSON.stringify(options?.queryKey) === '["nav"]')).toBe(false);
- apply.reset();expect(invalidate.mock.lastCall?.[0]).toBeUndefined();apply.stop();query.clear();
+ apply.reset();const last = invalidate.mock.lastCall?.[0];expect(last?.refetchType).toBe("active");expect(typeof last?.predicate).toBe("function");apply.stop();query.clear();
 });
 it("ignores an invalid session unsubscribe without disrupting a live connection", async () => {
  clock();const f = fakeHost(), client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn() });client.start();await settle();
@@ -69,6 +69,31 @@ it("stops asking and says off, not reconnecting, when the server offers no live 
  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(4);
  expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(onStatus).not.toHaveBeenCalledWith("reconnecting");
  client.stop();await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(4);
+});
+it("reads nothing while the page is hidden, and reads once when it comes back into view (a tab left open all day must not read every 30 seconds)", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
+ const listeners = new Set<() => void>(), doc = { visibilityState: "visible", addEventListener: (_: string, run: () => void) => { listeners.add(run); }, removeEventListener: (_: string, run: () => void) => { listeners.delete(run); } };
+ vi.stubGlobal("document", doc);
+ try {
+  const onReset = vi.fn(), client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn(), onReset });client.start();await settle();
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS);expect(onReset).toHaveBeenCalledTimes(1);
+  doc.visibilityState = "hidden";
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 20);expect(onReset).toHaveBeenCalledTimes(1);
+  doc.visibilityState = "visible";for (const run of [...listeners]) run();expect(onReset).toHaveBeenCalledTimes(2);
+  for (const run of [...listeners]) run();expect(onReset).toHaveBeenCalledTimes(2);
+  // The read on return starts a full new period: no second read a moment later from the old timer.
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS - 1);expect(onReset).toHaveBeenCalledTimes(2);await vi.advanceTimersByTimeAsync(1);expect(onReset).toHaveBeenCalledTimes(3);
+  client.stop();expect(listeners.size).toBe(0);
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(3);
+ } finally { vi.unstubAllGlobals(); }
+});
+it("a page that is never hidden before it returns does not read again on a visibility change", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "x"));
+ const listeners = new Set<() => void>();vi.stubGlobal("document", { visibilityState: "visible", addEventListener: (_: string, run: () => void) => { listeners.add(run); }, removeEventListener: (_: string, run: () => void) => { listeners.delete(run); } });
+ try {
+  const onReset = vi.fn(), client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn(), onReset });client.start();await settle();
+  for (const run of [...listeners]) run();expect(onReset).not.toHaveBeenCalled();client.stop();
+ } finally { vi.unstubAllGlobals(); }
 });
 it("asks for a live-updates token only once per page load when the server says there are none (404), so a second screen does not repeat the 404", async () => {
  clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));

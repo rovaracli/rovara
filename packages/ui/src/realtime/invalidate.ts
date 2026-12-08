@@ -10,6 +10,13 @@ export function queryKeysFor(notice: RealtimeNotice): unknown[][] {
  default: return [];
  }
 }
+/**
+ * Reads that fan out one request per project (or per integration) and change over days, not minutes: the "read everything again" of `reset()` leaves them to their own freshness (a visit, a window focus, a save that invalidates them).
+ * Beta 2026-12-08: Home's finish-setup, welcome and inbox cards made 17 `setup-status` reads on every 30-second tick of a server without live updates, a large share of the calls that tripped API Gateway's throttle in front of Code.
+ */
+export const RESET_LEAVES_ALONE: ReadonlySet<unknown> = new Set(["setup-checklist", "slack", "linear", "github", "g5-account-setup"]);
+/** What `reset()` invalidates: every read some screen is showing right now (`refetchType: "active"`, so a read nobody watches is only marked stale, never fetched), except the ones above. */
+const resetFilter = { refetchType: "active" as const, predicate: (entry: { queryKey: readonly unknown[] }) => !RESET_LEAVES_ALONE.has(entry.queryKey[0]) };
 export function createNoticeInvalidator(query: QueryClient) {
  let last = -Infinity, stopped = false;
  let liveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -23,7 +30,7 @@ export function createNoticeInvalidator(query: QueryClient) {
  }
  if ((notice.type === "session.updated" || notice.type === "home.changed") && Date.now() - last >= NAV_REFETCH_MIN_INTERVAL_MS) { last = Date.now();void query.invalidateQueries({ queryKey: ["nav"] }); }
  },
- reset() { if (stopped) return;clearTimeout(liveTimer);liveTimer = undefined;queued.clear();void query.invalidateQueries(); },
+ reset() { if (stopped) return;clearTimeout(liveTimer);liveTimer = undefined;queued.clear();void query.invalidateQueries(resetFilter); },
  stop() { stopped = true;last = Infinity;clearTimeout(liveTimer);liveTimer = undefined;queued.clear(); },
  };
 }

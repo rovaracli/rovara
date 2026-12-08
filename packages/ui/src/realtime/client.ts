@@ -2,8 +2,10 @@ import { ChangesFeedPageReaderSchema, RealtimeNoticeReaderSchema, RealtimeTokenR
 import { REALTIME_BACKOFF_MS, REALTIME_REFRESH_BEFORE_SECONDS } from "../constants.js";
 import type { AppHost, RealtimeSocket } from "../host.js";
 import { ApiError } from "../api/errors.js";
-/** While a server offers no live updates (its token route answers 404), how often the screen reads itself again instead. */
-export const REALTIME_OFF_REFRESH_MS = 30_000;
+/** While a server offers no live updates (its token route answers 404), how often the screen reads itself again instead. Only while the page is in view: see `pageHidden`. */
+export const REALTIME_OFF_REFRESH_MS = 60_000;
+/** A page in a hidden tab makes no reads of its own (beta 2026-12-08: every tab left open all day invalidated every query on this timer, around the clock, and tripped API Gateway's throttle in front of Code). Without a document (tests, a server render) the page counts as in view. */
+const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 /** Hosts whose token route said "not found" (no live updates): later screens of the same page load go straight to reading again now and then, and never ask a second time. A reload asks again. */
 const withoutLiveUpdates = new WeakSet<AppHost>();
 export function createRealtimeClient(host: AppHost, options: { onNotice: (notice: RealtimeNotice) => void; onStatus: (status: string) => void; onReset?: () => void }) {
@@ -15,7 +17,17 @@ export function createRealtimeClient(host: AppHost, options: { onNotice: (notice
  function disconnect() { for (const remove of cleanup) remove();cleanup = [];clearTimeout(refreshTimer);clearTimeout(aliveTimer);socket?.close();socket = undefined;ready = false;subscriptions.clear(); }
  function retry() { if (!running) return;generation++;disconnect();options.onStatus("reconnecting");clearTimeout(retryTimer);retryTimer = setTimeout(() => { void connect(); }, REALTIME_BACKOFF_MS[Math.min(attempt++, REALTIME_BACKOFF_MS.length - 1)]); }
  // No live updates here (the token route is not found): stop asking, say "off" rather than "reconnecting", and keep the screen fresh by reading it again now and then.
- function off() { if (!running) return;generation++;disconnect();clearTimeout(retryTimer);options.onStatus("off");clearInterval(offTimer);offTimer = setInterval(() => { if (running) options.onReset?.(); }, REALTIME_OFF_REFRESH_MS); }
+ // A tick that falls in a hidden tab reads nothing; the one read it skipped is made once, when the page comes back into view (a tab left open reads nothing while nobody looks at it).
+ let skipped = false, watching = false;
+ const tick = () => { if (!running) return;if (pageHidden()) { skipped = true;return; }skipped = false;options.onReset?.(); };
+ // The read made on return starts the next full period: the old timer's next tick could fall a moment later and read the same screen twice.
+ const back = () => { if (!running || !skipped || pageHidden()) return;skipped = false;options.onReset?.();clearInterval(offTimer);offTimer = setInterval(tick, REALTIME_OFF_REFRESH_MS); };
+ function unwatch() { skipped = false;if (!watching) return;watching = false;document.removeEventListener("visibilitychange", back); }
+ function off() {
+ if (!running) return;generation++;disconnect();clearTimeout(retryTimer);options.onStatus("off");clearInterval(offTimer);
+ if (!watching && typeof document !== "undefined") { watching = true;document.addEventListener("visibilitychange", back); }
+ offTimer = setInterval(tick, REALTIME_OFF_REFRESH_MS);
+ }
  function alive() { clearTimeout(aliveTimer);aliveTimer = setTimeout(retry, timeout); }
  function emit(value: unknown) {
  const parsed = RealtimeNoticeReaderSchema.safeParse(value);if (!parsed.success || parsed.data.type === "unknown") return;
@@ -58,7 +70,7 @@ export function createRealtimeClient(host: AppHost, options: { onNotice: (notice
  }
  return {
  start() { if (running) return;running = true;options.onStatus("connecting");void connect(); },
- stop() { running = false;generation++;clearTimeout(retryTimer);clearInterval(offTimer);offTimer = undefined;disconnect();sessions.clear();seen.clear();revisions.clear();token = "";org = undefined; },
+ stop() { running = false;generation++;clearTimeout(retryTimer);clearInterval(offTimer);offTimer = undefined;unwatch();disconnect();sessions.clear();seen.clear();revisions.clear();token = "";org = undefined; },
  /** The page came back to view, or the network came back: a connection that is not up is tried again now instead of after its backoff (a hidden tab's timers run late and its socket may have died unnoticed). */
  wake() { if (!running || ready || withoutLiveUpdates.has(host)) return;attempt = 0;clearTimeout(retryTimer);void connect(); },
  subscribeSession(id: string) { if (!SessionIdSchema.safeParse(id).success) return;sessions.add(id);if (org !== undefined) subscribe(sessionChannel(org, id)); },
