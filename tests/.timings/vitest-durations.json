@@ -297,6 +297,7 @@
     "tests/web/account-setup-write-then-access-loss.test.ts": 0.643,
     "tests/web/account-sign-ins.test.ts": 1.075,
     "tests/web/account-slack-learning.test.ts": 0.644,
+    "tests/web/activity-error-words-1207.test.ts": 0.015,
     "tests/web/admin-agent-ai.test.ts": 0.101,
     "tests/web/admin-audit.test.ts": 0.698,
     "tests/web/admin-budgets.test.ts": 0.643,
