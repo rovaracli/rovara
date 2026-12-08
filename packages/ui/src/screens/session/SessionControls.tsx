@@ -76,6 +76,9 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
  const takeOverExit = takeOverPending !== undefined && ((takeOverPending.unknownChecks ?? 0) >= 3 || takeOverElapsed);
  const allowed = identity.data !== undefined && !current.isError && saved.failure === undefined && saved.storageError === undefined;
  const disabled = busy || !allowed || saved.request !== undefined;
+ // Retry alone stays pressable while the background re-read of the task is failing (`current.isError`, and the read fence's `saved.failure`): the page keeps the last good read on screen with its Retry, and a press re-reads the task itself
+ // (which clears the fence on success), checks the action and the step against it, and only then sends. If that re-read fails too, nothing is sent and the press says so beside the button.
+ const retryAllowed = identity.data !== undefined && saved.storageError === undefined;
  const takeOverDisabled = disabled || legacyTakeOver.request !== undefined || legacyTakeOver.storageError !== undefined || takeOverBusy || takeOverSaved.request !== undefined || takeOverSaved.storageError !== undefined || takeOverSaved.failure !== undefined;
  const [retryRun, setRetryRun] = useState<RetryRun>(), changedRef = useRef(onChanged);
  useEffect(() => { changedRef.current = onChanged; });
@@ -90,7 +93,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
   return () => { clearInterval(every);clearTimeout(give); };
  }, [retryAsked]);
  const retryProgress: RetryProgress | undefined = retryRun === undefined ? undefined : retryRun.kind === "failed" ? { phase: "failed", words: retryRun.words } : retryRun.kind === "asked" ? { phase: retryRun.late ? "late" : "asked" } : { phase: "pending" };
- const retryDisabled = disabled || legacyRetry.request !== undefined || legacyRetry.storageError !== undefined || retrySaved.request !== undefined || retrySaved.storageError !== undefined || retrySaved.failure !== undefined;
+ const retryDisabled = busy || !retryAllowed || saved.request !== undefined || legacyRetry.request !== undefined || legacyRetry.storageError !== undefined || retrySaved.request !== undefined || retrySaved.storageError !== undefined || retrySaved.failure !== undefined;
  // Why Retry cannot be pressed right now, in one line (never while a press of it is under way: the button says "Retrying…").
  const retryWhy: string | undefined = !retryDisabled || busy ? undefined
   : identity.data === undefined ? (identity.isError ? "Rovara couldn't read who you are. Reload the page." : "Rovara is still reading who you are.")
@@ -113,7 +116,7 @@ export function SessionControls({ id, agent, actions: offeredActions, following,
   const inFlight = action === "take_over" ? takingOver : sending;
   if (action === "take_over" && (legacyTakeOver.request !== undefined || legacyTakeOver.storageError !== undefined)) return;
   if (action === "retry" && (legacyRetry.request !== undefined || legacyRetry.storageError !== undefined)) return;
-  if (!allowed || !actions.includes(action) || inFlight.current || saved.request !== undefined || target.request !== undefined || target.storageError !== undefined || identity.data === undefined || target.scope === undefined) {
+  if (!(action === "retry" ? retryAllowed : allowed) || !actions.includes(action) || inFlight.current || saved.request !== undefined || target.request !== undefined || target.storageError !== undefined || identity.data === undefined || target.scope === undefined) {
    // A press that stops here sent nothing: Retry says so beside its button (a second press while one is still being sent is the only one that stays quiet).
    if (action === "retry" && !inFlight.current) setRetryRun({ kind: "failed", words: "Nothing was sent. Try again in a moment." });
    return;

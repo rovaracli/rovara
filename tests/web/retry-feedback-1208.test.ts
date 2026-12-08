@@ -25,8 +25,8 @@ const running = (stage: string, revision: number): Session => workspaceFixture({
 
 /** `post` answers the retry; every read answers the session as `live` now. */
 function mount(first: Session, post: (live: { set: (next: Session) => void; reads: () => number }) => Promise<{ status: number; body: unknown }>) {
- let live = first, reads = 0;
- const control = { set(next: Session) { live = next; }, reads: () => reads };
+ let live = first, reads = 0, failing = false;
+ const control = { set(next: Session) { live = next; }, reads: () => reads, failReads(on: boolean) { failing = on; } };
  const f = fakeHost(async r => {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
@@ -36,11 +36,12 @@ function mount(first: Session, post: (live: { set: (next: Session) => void; read
   if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
   if (r.method === "POST") return post(control);
   reads += 1;
+  if (failing) return { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } };
   return { status: 200, body: { session: live } };
  });
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
- return { ...f, control, posts: () => f.request.mock.calls.filter(([r]) => r.method === "POST").length, close() { ui.unmount();router.dispose();query.clear(); } };
+ return { ...f, query, control, posts: () => f.request.mock.calls.filter(([r]) => r.method === "POST").length, close() { ui.unmount();router.dispose();query.clear(); } };
 }
 const bar = () => screen.getByTestId("now-blocked-actions");
 const press = async (name: string) => { const button = await within(await screen.findByTestId("now-blocked-actions")).findByRole<HTMLButtonElement>("button", { name });await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button); };
@@ -85,3 +86,35 @@ it("a retry Code accepted while the task still reads Blocked says it was asked, 
  expect(f.posts()).toBe(1);
  f.close();
 }, 15_000);
+
+it("a failed background read of the task keeps the blocked card and its Retry, and a press then still sends one retry", async () => {
+ // Beta, 2026-12-08: Code throttled some reads (429); the card and its Retry dropped out while the re-read was failing, and a press in that window was lost.
+ const f = mount(blocked("PLAN", 16), async live => { live.set(running("PLAN", 17));return { status: 200, body: { session: running("PLAN", 17) } }; });
+ await screen.findByTestId("now-blocked-actions");
+ f.control.failReads(true);
+ void f.query.invalidateQueries({ queryKey: ["session", SESSION_FIXTURE_ID], exact: true });
+ await screen.findByTestId("stream-reconnecting", {}, { timeout: 15_000 });
+ // The read is failing now; the last good card is still there, with Retry planning enabled.
+ const retry = await within(await screen.findByTestId("now-blocked-actions")).findByRole<HTMLButtonElement>("button", { name: "Retry planning" });
+ expect(retry.disabled).toBe(false);
+ // Code answers the press's own read again; two quick presses send one retry.
+ f.control.failReads(false);
+ fireEvent.click(retry);
+ fireEvent.click(retry);
+ await waitFor(() => expect(f.posts()).toBe(1), { timeout: 8_000 });
+ await new Promise(resolve => setTimeout(resolve, 300));
+ expect(f.posts()).toBe(1);
+ f.close();
+}, 30_000);
+
+it("a press while the task still cannot be read says so beside the button instead of doing nothing", async () => {
+ const f = mount(blocked("PLAN", 16), async () => ({ status: 200, body: { session: running("PLAN", 17) } }));
+ await screen.findByTestId("now-blocked-actions");
+ f.control.failReads(true);
+ void f.query.invalidateQueries({ queryKey: ["session", SESSION_FIXTURE_ID], exact: true });
+ await screen.findByTestId("stream-reconnecting", {}, { timeout: 15_000 });
+ await press("Retry planning");
+ expect((await screen.findByTestId("retry-failed")).textContent).toContain(RETRY_FAILED_LEAD);
+ expect(f.posts()).toBe(0);
+ f.close();
+}, 30_000);

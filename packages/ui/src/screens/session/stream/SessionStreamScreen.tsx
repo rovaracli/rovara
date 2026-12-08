@@ -166,10 +166,15 @@ function SessionStream({ id }: { id: string }) {
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
- const task = taskRead, actionsOf = withoutRetryWhilePaused(session?.you.actions ?? [], task), nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const task = taskRead, nav = query.getQueryData<ReadAppNav>(["nav"]);
  // What waits on a person comes from the cards (the source of truth), not from the task's status: a task read that is slow or behind must not hide a card that is waiting for this task.
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(view.status, task);
+ // A blocked task whose Retry the last good read offered keeps its card and that one Retry while a background re-read is failing (a throttled or briefly down Code): a press then was lost when the card vanished. Only Retry stays (nothing else is
+ // offered from the kept read), and the press re-reads the task itself before it sends anything.
+ const keptRetry = session === undefined && card === undefined && barOffersRetry(view, task, undefined);
+ const barSession = session ?? (card === undefined && !keptRetry ? undefined : view);
+ const actionsOf = withoutRetryWhilePaused(session?.you.actions ?? (keptRetry ? ["retry"] : []), task);
  // A task that waits in its person's line (Code 1.21) is "waiting" with a place in line; any other waiting status has none.
  const queued = view.status === "waiting" ? task?.queue : undefined;
  const controls = <Group gap="xs">
@@ -184,9 +189,9 @@ function SessionStream({ id }: { id: string }) {
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} retryInBar={barOffersRetry(session ?? (card === undefined ? undefined : view), task, card)} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} retryInBar={barOffersRetry(barSession, task, card)} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
   {setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
-  <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => { followUp.begin();setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
+  <StageNav bar={<NowBar session={barSession} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => { followUp.begin();setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
    <Stack className="rv-stream-main" gap="sm" miw={0}>
     {followUp.state === "waiting" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Sent. Waiting for Rovara to pick it up…</Text>}
     {followUp.state === "moved" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Rovara has your answer and moved on.</Text>}
