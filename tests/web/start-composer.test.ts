@@ -6,6 +6,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
+import { CHECKING_PROJECT_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
 import { NewSessionScreen } from "../../packages/ui/src/screens/session/NewSessionScreen.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
@@ -24,7 +25,7 @@ const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ s
 const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
 const ENTRIES = ["page", "compact"] as const;
 type Entry = (typeof ENTRIES)[number];
-type Options = { rosterStatus?: number; initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
+type Options = { gate?: Promise<void>; rosterStatus?: number; initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
 
 function mount(entry: Entry, options: Options = {}) {
  const overview = options.overview ?? projectFixture();
@@ -37,6 +38,7 @@ function mount(entry: Entry, options: Options = {}) {
    if (path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: "active", latestRevision: 1, repositories: [], myRole: overview.you.canStartWork ? "contributor" : "viewer", setup: { status: "ready" } })) } };
    if (path.endsWith("/machine-size")) return { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } };
    if (path.endsWith("/setup-agent/limits")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+   await options.gate;
    return { status: 200, body: overview };
   }
   if (path.endsWith("/start-preview")) return options.preview?.() ?? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } };
@@ -344,4 +346,21 @@ it("the page shows the Quick or Full choice before a project is chosen, and only
  expect(radio(/^Quick/u).matches(":disabled")).toBe(true);
  expect(radio(/^Full/u).matches(":disabled")).toBe(true);
  page.close();
+});
+
+// UI gaps 1207 (3): Quick and Full show at once while Rovara checks the project, with a line that says what the wait is; Start waits for the check.
+it("page: the Quick or Full choice shows while the project is being checked, and Start waits for it", async () => {
+ let release = () => undefined as void;
+ const gate = new Promise<void>(resolve => { release = resolve; });
+ const f = mount("page", { gate });
+ const start = await screen.findByTestId("start-path");
+ expect(radio(/^Quick/u)).toBeTruthy(); expect(radio(/^Full/u)).toBeTruthy();
+ expect((await screen.findByTestId("start-path-checking")).textContent).toBe(CHECKING_PROJECT_WORDS);
+ fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
+ expect(submit().disabled).toBe(true);
+ release();
+ await waitFor(() => expect(submit().disabled).toBe(false));
+ expect(screen.queryByTestId("start-path-checking")).toBeNull();
+ expect(start.isConnected).toBe(true);
+ f.close();
 });

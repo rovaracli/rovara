@@ -36,11 +36,14 @@ function OverBudget() {
  return <Banner tone="danger" title="This month's budget is used up" action={<Link className="rv-button rv-button-secondary" to="/app/admin/money/budgets">Open Spending</Link>}><p>New tasks wait in the queue. Running tasks finish their current step.</p></Banner>;
 }
 
+/** The company's people could not be read: said plainly, with a next step. The links to Spending and People below still work; the reference below the buttons is for support. */
+export const OVERVIEW_READ_FAILED = { happened: "Rovara couldn't load the people in your company, so the owners and the head count are left out.", next: "Choose Load again. If it keeps failing, send the reference below to Rovara support." } as const;
+
 export function CompanyOverviewReadScreen() {
 // The company pages list does not wait for the member read (like the page it replaces, the money line has its own read); the people count appears only when the member read is confirmed.
  const scope = useCompanyReadScope(), members = useCompanyRead(scope, "members", "/v1/app/org/members", membersReader), readiness = useGatewayReadiness();
  const known = shownFacts(members).data;
- return <ReadState read={members} label="Company overview" refreshLabel="Refresh" code="COMPANY-HOME-READ-FAILED"
+ return <ReadState read={members} label="Company overview" refreshLabel="Refresh" code="COMPANY-HOME-READ-FAILED" failure={OVERVIEW_READ_FAILED}
   header={(data, readAt) => {
    const owners = data?.members.filter(member => member.role === "owner").map(member => visibleText(member.name)) ?? [];
    const meta = data === undefined ? undefined : [owners.length > 0 ? `Owners: ${names(owners)}` : undefined, people(data.members.length), readAt === undefined ? undefined : `Read\u00a0from\u00a0Rovara\u00a0${readAt}`].filter(Boolean).join(" · ");

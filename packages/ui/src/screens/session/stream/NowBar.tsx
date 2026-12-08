@@ -33,6 +33,17 @@ export const NOW_ANSWERED_WORDS = "Answered. No code changed.";
 export const NOW_ANSWER_IN_ACTIVITY_WORDS = "The answer is in Activity.";
 
 /**
+ * Whether the bar draws Retry for this blocked task (the card below says "Retry planning", "Retry coding", ...): the bar's blocked card is what shows, and Code names the step's retry among the task's moves. The notice at the top of
+ * the page then says why and leaves the button to the bar, so the person sees one Retry for one action (never "Retry this step" above and "Retry coding" below). Mirrors the order PromptDock tries the bar's cards in.
+ */
+export function barOffersRetry(session: ReadSession | undefined, task: ReadTask | undefined, card: ReadDecision | undefined): boolean {
+ if (session === undefined || task === undefined || card !== undefined || openQuestionsOf(task) !== undefined || hasPrFeedback(session)) return false;
+ if (hasMergeSection(task) && ["WAIT_FOR_MERGE", "MERGED"].includes(task.workflow?.stage ?? "")) return false;
+ const stop = stopRecordOf(task, session.you.owner || session.you.coOwner === true);
+ return stop !== undefined && !stop.paused && !["succeeded", "cancelled", "stopped"].includes(session.status) && stop.actions.includes("step.retry") && session.you.actions.includes("retry");
+}
+
+/**
  * The Now bar (Batch 1204Y): the one current decision, with its buttons, or what Rovara is doing now. It is the first thing under the header, in a slot with a reserved height that is always there, so it never moves and
  * never hides, and nothing that grows (the story, a document) sits above it. A decision that waits comes from the cards alone (a slow read of the task cannot hide it).
  */

@@ -4,6 +4,7 @@ import type { SessionActivityItem } from "@agentx/contracts/web";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { viewerTime } from "../../../design/viewer-time.js";
+import { activityErrorWords } from "../../../text/failure-words.js";
 import { isTechnicalNote, plainAgentWords, plainNote, promptWords, shownParts, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
@@ -41,7 +42,7 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
   case "tool": return <li className="rv-stream-tool" data-kind="tool" data-status={item.status} title={title}><ToolCallLine item={item} retried={retried} stepFailed={stepFailed} times={times} /></li>;
   default: return item.kind === "note" && isTechnicalNote(item.text)
    ? <li className={FOLD} data-kind="note" title={title}><details><summary>{TECHNICAL_NOTE}</summary><pre><VisibleText text={item.text} /></pre></details></li>
-   : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.text} /></li>;
+   : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.kind === "error" ? activityErrorWords(item.text) : item.text} /></li>;
  }
 }
 

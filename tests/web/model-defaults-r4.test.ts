@@ -83,8 +83,12 @@ for (const group of STEP_GROUPS) it(`${group.label}: follows the actual effectiv
   fireEvent.click(companySave()); await screen.findByTestId("ai-spend-saved");
   expect(writes(f)).toEqual([]);
   fireEvent.change(within(row).getAllByRole("combobox")[0]!, { target: { value: B } });
+  // A pick is a draft until "Save step models" (UI gaps 1207): nothing is written yet.
+  expect(writes(f)).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Save step models" }));
   await waitFor(() => expect(row.textContent).toContain(`Your choice: ${B}`));
   fireEvent.click(within(row).getByRole("button", { name: back }));
+  fireEvent.click(screen.getByRole("button", { name: "Save step models" }));
   await waitFor(() => expect(row.textContent).toContain(`Rovara's default (currently ${A})`));
   expect(writes(f).map(r => r.body)).toEqual([{ action: "set", stage: group.stage, model: B, expectedRevision: 1 }, { action: "clear", stage: group.stage, expectedRevision: 2 }]);
  } finally { f.close(); }
@@ -190,6 +194,7 @@ for (const [path, label, saved] of [["/v1/app/org/learning-model", "Learning mod
  try {
   await ready(); fireEvent.change(screen.getByLabelText(label), { target: { value: B } });
   if (label === "Learning model") fireEvent.click(within(screen.getByTestId("learning-model-card")).getByRole("button", { name: "Save learning model" }));
+  else fireEvent.click(screen.getByRole("button", { name: "Save step models" }));
   await waitFor(() => expect(finish).toBeDefined());
   await f.scope("org_bbbbbbbbbbbbbbbbbbbb", person, "owner"); await ready();
   const before = f.request.mock.calls.length;

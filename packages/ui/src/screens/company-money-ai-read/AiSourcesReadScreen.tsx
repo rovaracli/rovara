@@ -33,11 +33,13 @@ function ChangeModel({ orgId, developerId, role, company, label = 'Change a mode
  * The models on offer to the company (GET /org/agent-models offered[], the list for the source in use). The title names Rovara's AI only when the served effective source (the same read as "Who pays",
  * same key) is Rovara's AI; otherwise, and while that read is pending or failed, it makes no per-source claim. Mounted only with the page's facts, so a refused composition leaves no agent-ai read behind.
  */
-function ModelsOffered({ models }: { models: UseQueryResult<AgentModelsRead> }) {
+/** Said under the list when the company saved more than one source: the list is every source in the order, not only the first. */
+export const MODELS_FROM_ALL_SOURCES = "This list includes the models of every source in your order. A call goes to the first source that offers its model, so a model from a later source is used only when the earlier sources cannot run it.";
+function ModelsOffered({ models, sourceCount }: { models: UseQueryResult<AgentModelsRead>; sourceCount: number }) {
  const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi);
  const title = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' ? "Models offered through Rovara's AI" : 'Models you can use';
  return <Section title={title} label="Models">
-  <ReadState read={models} label="Models" scope="section">{data => <RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>}</ReadState>
+  <ReadState read={models} label="Models" scope="section">{data => <><RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
  </Section>;
 }
 /** The board's "AI": the sources in the order Rovara tries them, the models on offer, and the model each step uses now. */
@@ -89,7 +91,7 @@ export function AiSourcesReadScreen() {
   <Section id="ai-connections" title="Sources, in the order Rovara tries them" label="Source inventory" actions={<><ConnectAi />{loaded === undefined || sources.isError ? undefined : <SourceOrderEditor label="Change order" available={!sources.isFetching && loaded.revision !== undefined && loaded.revision < Number.MAX_SAFE_INTEGER && loaded.sources.some(item => item.available)} />}</>}>
    <ReadState read={sources} label="AI sources" scope="section">{data => data.order.length === 0 ? <EmptyOrderLine status={sourceStatus(data)} sources={data.sources} unservedText="No source order was served." /> : <SourceOrderRows order={data.order} sources={data.sources} />}</ReadState>
   </Section>
-  <ModelsOffered models={models} />
+  <ModelsOffered models={models} sourceCount={freshFacts(sources)?.order.length ?? 0} />
   {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <Section id="ai-models" title="The model each step uses now" label="Effective step models" actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
    {engine?.defaultNotOffered !== undefined && engine.model !== null && <HeldLine role="status">{`Rovara is using ${modelName(engine.model)} because your sources can't run ${modelName(engine.defaultNotOffered)}.`}</HeldLine>}
    <ReadState read={models} label="Step models" scope="section">{data => <>

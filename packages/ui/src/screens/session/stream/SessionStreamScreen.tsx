@@ -36,7 +36,7 @@ import { clockTime } from "../task-time.js";
 import { withoutRetryWhilePaused } from "../stop-record.js";
 import { BEHIND_FAILED_READS, SLOW_LOAD_MS, useAfter, useAskAgain, useDecisionFollowUp, useFailedReadsInARow, useReadsBehind } from "./keep-fresh.js";
 import { useSessionActivity } from "../ActivityPanel.js";
-import { NowBar, WORKING } from "./NowBar.js";
+import { NowBar, WORKING, barOffersRetry } from "./NowBar.js";
 import { StageNav } from "./StageNav.js";
 import { stageOfDetailsHash } from "./stages.js";
 import { StreamActivityItem, StreamBehindGroup, StreamRepeatedLine } from "./StreamActivity.js";
@@ -184,7 +184,7 @@ function SessionStream({ id }: { id: string }) {
   {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
-  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
+  {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} retryInBar={barOffersRetry(session ?? (card === undefined ? undefined : view), task, card)} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
   {setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
   <StageNav bar={<NowBar session={session ?? (card === undefined ? undefined : view)} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => { followUp.begin();setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
    <Stack className="rv-stream-main" gap="sm" miw={0}>

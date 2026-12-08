@@ -10,6 +10,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SESSION_POLL_MS, SessionStreamScreen, workflowIsOpen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { NO_REASON_WORDS, STOP_KINDS, stopRecordOf } from "../../packages/ui/src/screens/session/stop-record.js";
+import { CANCELLED_WORDS, taskEnding } from "../../packages/ui/src/screens/session/TaskEndedNotice.js";
 import { reviewPanelFacts } from "../../packages/ui/src/screens/session/ReviewChoices.js";
 import type { ReadTask } from "../../packages/ui/src/screens/session/workspace-types.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -232,4 +233,35 @@ it("an old stop record naming company_admin as the answerer still reads as a pau
  const old = { status: "FAILED", workflow: { state: "BLOCKED", stage: "PLAN", stop: { limit: "keep_going" } }, blocked: { ...goldens["paused_at_limit"], keepGoing: { answerer: "company_admin" } } };
  expect(stopRecordOf(old)).toMatchObject({ kind: "paused_at_limit", paused: true, answerer: undefined });
  expect(stopRecordOf(old, false)?.next).toBe("The task's owner or a co-owner can choose Keep going or close it.");
+});
+
+// UI gaps 1207 (1 and 2): one state and one Retry. A blocked task offers its retry once (the bar's card, named for the step), and a cancelled task says only that it was cancelled, with no retry.
+it("a blocked task shows one Retry button: the bar's, named for the step; the notice at the top gives no second one", async () => {
+ const f = mount(blockedSession(goldens["plan_format"], { stage: "PLAN" }));
+ await screen.findByTestId("now-blocked");
+ expect(await screen.findByTestId("task-ended-notice")).toBeTruthy();
+ // The Task actions control in the header is the page's own, always there; the two places that said the same thing in the body are the notice and the bar.
+ expect(within(screen.getByTestId("task-ended-notice")).queryAllByRole("button", { name: /Retry|Try again/u })).toHaveLength(0);
+ expect(within(screen.getByTestId("session-dock")).getAllByRole("button", { name: /^Retry/u }).map(button => button.textContent)).toEqual(["Retry planning"]);
+ expect(screen.queryByRole("button", { name: "Retry this step" })).toBeNull();
+ f.close();
+});
+
+it("a cancelled task reads as cancelled in the header and the body, with no blocked words and no retry", async () => {
+ const f = mount(blockedSession(goldens["plan_format"], { stage: "PLAN", sessionStatus: "cancelled", taskStatus: "CANCELLED", actions: ["close"] }));
+ const notice = await screen.findByTestId("task-ended-notice");
+ expect(notice.textContent).toContain("This task was cancelled");
+ expect(notice.textContent).toContain(CANCELLED_WORDS);
+ expect(notice.textContent).not.toMatch(/blocked/iu);
+ expect(screen.queryByTestId("task-blocked-reason")).toBeNull();
+ expect(screen.queryByRole("button", { name: /Retry|Try again/u })).toBeNull();
+ expect(screen.queryByText(/Retry this step/u)).toBeNull();
+ f.close();
+});
+
+it("taskEnding: a cancelled task is cancelled whatever its workflow says, and a task that is only blocked keeps its blocked words", () => {
+ const blockedWorkflow = { state: "BLOCKED", stage: "PLAN" };
+ expect(taskEnding("cancelled", { status: "CANCELLED", workflow: blockedWorkflow, blocked: { reason: "The plan was not usable.", next: "Retry planning.", actions: ["step.retry"] } })).toEqual({ kind: "stopped", cancelled: true, reason: undefined });
+ expect(taskEnding("needs_person", { status: "CANCELLED", workflow: blockedWorkflow })).toMatchObject({ cancelled: true });
+ expect(taskEnding("needs_person", { status: "RUNNING", workflow: blockedWorkflow, blocked: { reason: "The plan was not usable.", next: "Retry planning." } })?.blocked).toBeDefined();
 });

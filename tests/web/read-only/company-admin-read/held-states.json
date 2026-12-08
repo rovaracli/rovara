@@ -61,7 +61,7 @@
     "boardState": "Partly read",
     "classification": "HELD",
     "missingServerSignal": "No complete-record or partial-summary signal; show only returned fields.",
-    "fallback": "Rovara can't tell yet. The latest read failed"
+    "fallback": "Rovara couldn't load the people in your company"
   },
   {
     "id": "company-home-offline",

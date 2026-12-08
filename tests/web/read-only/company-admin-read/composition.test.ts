@@ -13,7 +13,9 @@ it.each(pages)("failed read at %s shows one 4e error block with a retry and a co
  await mount(path, r => r.path === "/v1/app/me" ? reply(r) : refused(503));
  const alert = await screen.findByText("Rovara couldn't read this page");
  const block = alert.closest("section")!;
- expect(block.textContent).toContain("Rovara can't tell yet. The latest read failed");
+ expect(block.textContent).toContain(path === "/app/admin" ? "Rovara couldn't load the people in your company" : "Rovara can't tell yet. The latest read failed");
+ // The overview says what to do next in plain words and points to the reference for support; the page still shows its links to Spending and People.
+ if (path === "/app/admin") { expect(block.textContent).toContain("Choose Load again. If it keeps failing, send the reference below to Rovara support."); expect(block.textContent).not.toContain("Rovara can't tell yet"); }
  expect(within(block).getAllByRole("button").map(button => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Load again", "Copy reference"]);
  expect(block.textContent).toMatch(/Ref [A-Z-]+READ-FAILED/);
  expect(within(here()).queryAllByRole("button").filter(button => writeButtons.test(button.textContent ?? ""))).toHaveLength(0);

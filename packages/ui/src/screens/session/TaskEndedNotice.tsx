@@ -33,7 +33,7 @@ export interface BlockedWhy {
 export const isReviewBlock = (blocked: BlockedWhy | undefined): boolean => blocked?.actions?.some(id => id === "findings.accept" || id === "task.send_back") === true;
 /** A check that failed: its name, and its output summary when Code serves one. */
 export type FailedCheck = { label: string; summary: string | undefined };
-export type TaskEnding = { kind: "failed" | "stopped"; reason: string | undefined; checks?: readonly FailedCheck[]; /** Code's own words for a Blocked task (reason, next step), when it sent them. */ blocked?: BlockedWhy };
+export type TaskEnding = { kind: "failed" | "stopped"; /** The task was cancelled: it says so once, with no block reason or failed check from before (those would say "blocked" over a "Cancelled" header). */ cancelled?: boolean; reason: string | undefined; checks?: readonly FailedCheck[]; /** Code's own words for a Blocked task (reason, next step), when it sent them. */ blocked?: BlockedWhy };
 
 /** The checks Code says failed on this task (the report's failed list first, else the failed rows of the Testing view); empty when none is served. */
 export function failedChecksOf(task: EndingFacts | undefined): FailedCheck[] {
@@ -48,6 +48,8 @@ export function failedChecksOf(task: EndingFacts | undefined): FailedCheck[] {
  */
 export function taskEnding(sessionStatus: string | undefined, task: EndingFacts | undefined): TaskEnding | undefined {
  if (task !== undefined && (task.workflow?.state === "COMPLETE" || task.status === "SUCCEEDED" || task.status === "CLOSED")) return undefined;
+ // A cancelled task is over, whatever step its workflow was held at: one state, "cancelled". Its old block reason and failed checks are not shown (they say "blocked" and offer a Retry that no longer applies).
+ if (sessionStatus === "cancelled" || task?.status === "CANCELLED") return { kind: "stopped", cancelled: true, reason: undefined };
  const reason = task?.workflow?.blockReason?.trim() || undefined, found = failedChecksOf(task), checks = found.length === 0 ? {} : { checks: found };
  const blocked = task?.workflow?.state === "BLOCKED" && task.blocked?.reason !== undefined && task.blocked.reason.trim() !== "" ? { blocked: task.blocked } : {};
  // A task whose workflow is open and BLOCKED is waiting for a person, not failed: its last run ended FAILED (a limit stop does), the workflow did not end. It reads as stopped, with Code's words.
@@ -121,9 +123,9 @@ function LimitStopNotice({ stop }: { stop: LimitStop }) {
 }
 
 /** `decision`: the owner's review decision (the findings, a note, Send back to coding, Accept), drawn inside a review block by a page that has no decision card of its own. */
-export function TaskEndedNotice({ ending, hasThread, actions, limit, decision, mayAnswer = true, onCheck }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined; decision?: ReactNode; /** Whether the viewer is the task's owner or a co-owner: only they may choose Keep going or close a task paused at its limit. */ mayAnswer?: boolean; /** Reads the task again (Code's "check again" for a limit it could not read). */ onCheck?: (() => void) | undefined }) {
+export function TaskEndedNotice({ ending, hasThread, actions, limit, decision, mayAnswer = true, onCheck, retryInBar = false }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; limit?: LimitStop | undefined; decision?: ReactNode; /** Whether the viewer is the task's owner or a co-owner: only they may choose Keep going or close a task paused at its limit. */ mayAnswer?: boolean; /** Reads the task again (Code's "check again" for a limit it could not read). */ onCheck?: (() => void) | undefined; /** The Now bar below already offers Retry (named for the step) for this stop: the notice keeps the words and does not draw a second Retry button. */ retryInBar?: boolean }) {
  if (limit !== undefined && ending.kind === "stopped") return <LimitStopNotice stop={limit} />;
- return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} decision={decision} mayAnswer={mayAnswer} onCheck={onCheck} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} />;
+ return ending.blocked !== undefined ? <BlockedNotice blocked={ending.blocked} actions={actions} decision={decision} mayAnswer={mayAnswer} onCheck={onCheck} retryInBar={retryInBar} /> : <PlainEndedNotice ending={ending} hasThread={hasThread} actions={actions} retryInBar={retryInBar} />;
 }
 
 /** The one primary action of a Blocked task: the first move Code names that this page can make. Retry and Close are the page's own handlers. */
@@ -139,11 +141,11 @@ function blockedAction(blocked: BlockedWhy, actions: readonly string[] | undefin
 }
 
 /** A Blocked task (one Code reports as Blocked, with its own reason), in Code's own words: why (one sentence), what to do next, one primary button, and the failed check's last output behind a disclosure. */
-function BlockedNotice({ blocked, actions, decision, mayAnswer, onCheck }: { blocked: BlockedWhy; actions: readonly string[] | undefined; decision?: ReactNode; mayAnswer: boolean; onCheck: (() => void) | undefined }) {
+function BlockedNotice({ blocked, actions, decision, mayAnswer, onCheck, retryInBar }: { blocked: BlockedWhy; actions: readonly string[] | undefined; decision?: ReactNode; mayAnswer: boolean; onCheck: (() => void) | undefined; retryInBar: boolean }) {
  const retry = useTaskRetryEntry(), close = useTaskCloseEntry();
  // A task its own limit paused is not failed and has nothing to retry: Code's typed kind says so (an older Code that sends no kind still names Keep going among its moves).
  const paused = blocked.kind === "paused_at_limit" || blocked.actions?.includes("keep_going") === true;
- const action = blockedAction(blocked, actions, retry !== undefined && !paused, close !== undefined, onCheck !== undefined);
+ const action = blockedAction(blocked, actions, retry !== undefined && !paused && !retryInBar, close !== undefined, onCheck !== undefined);
  const output = blocked.failedCheck?.output;
  // Only the task's owner or a co-owner may choose Keep going or close it: anyone else is told who can, not "Choose Keep going".
  const next = paused && !mayAnswer ? PAUSED_NOT_YOURS_WORDS : blocked.next;
@@ -173,17 +175,19 @@ function ReviewBlockDetails({ blocked, decided }: { blocked: BlockedWhy; decided
  </>;
 }
 
-function PlainEndedNotice({ ending, hasThread, actions }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined }) {
+/** What a cancelled task says: one sentence, the same state as the page header. */
+export const CANCELLED_WORDS = "This task was cancelled before it finished.";
+function PlainEndedNotice({ ending, hasThread, actions, retryInBar }: { ending: TaskEnding; hasThread: boolean; actions: readonly string[] | undefined; retryInBar: boolean }) {
  const failed = ending.kind === "failed", retry = useTaskRetryEntry(), tryAgain = retry !== undefined && actions?.includes("retry") === true;
  const why = ending.reason === undefined ? undefined : plainFailure(taskWords(ending.reason, hasThread));
- return <Alert color={failed ? "red" : "orange"} role="status" title={failed ? "This task failed" : "This task stopped"} data-testid="task-ended-notice" my="xs">
+ return <Alert color={failed ? "red" : "orange"} role="status" title={failed ? "This task failed" : ending.cancelled === true ? "This task was cancelled" : "This task stopped"} data-testid="task-ended-notice" my="xs">
   {ending.checks !== undefined && <Stack gap={2} mb="xs" data-testid="task-ended-checks">
    <Text size="sm" fw={600}>{ending.checks.length === 1 ? "This check failed:" : "These checks failed:"}</Text>
    {ending.checks.slice(0, 5).map((check, index) => <Text key={index} size="sm"><VisibleText text={check.label} />{check.summary === undefined ? null : <>: <VisibleText text={check.summary} /></>}</Text>)}
    {ending.checks.length > 5 && <Text size="sm" c="dimmed">{"and " + String(ending.checks.length - 5) + " more"}</Text>}
   </Stack>}
-  <Text size="sm">{why === undefined ? (ending.checks === undefined ? "Rovara didn't say why." : "The task stopped after a check failed.") : <VisibleText text={why.words} />} {nextWords(actions, tryAgain, ending.checks !== undefined)}</Text>
-  {tryAgain && <Group mt="xs"><Button variant="primary" disabled={retry.disabled} onClick={retry.onSelect}>Try again</Button></Group>}
+  <Text size="sm">{ending.cancelled === true ? CANCELLED_WORDS : why === undefined ? (ending.checks === undefined ? "Rovara didn't say why." : "The task stopped after a check failed.") : <VisibleText text={why.words} />} {nextWords(actions, tryAgain, ending.checks !== undefined)}</Text>
+  {tryAgain && !retryInBar && <Group mt="xs"><Button variant="primary" disabled={retry.disabled} onClick={retry.onSelect}>Try again</Button></Group>}
   {why?.technical !== undefined && <Text size="xs" c="dimmed" mt="xs" data-testid="task-ended-technical">Technical detail: <Code><VisibleText text={why.technical} /></Code></Text>}
  </Alert>;
 }

@@ -65,6 +65,9 @@ function AnswerPanel({ project, answer, repositories }: { project: string; answe
  </>;
 }
 
+/** What the choice says while Rovara reads the project to see that the person may start work on it. */
+export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this project. You can choose Quick or Full now.";
+
 /**
  * The one "start a task" box. `page` is the whole-screen version on /app/sessions/new (project picker, centered); `compact` sits on a project page, whose project it is fixed to.
  * Both carry the same behaviours: Quick or Full, the spending preview, asking before starting when the text is a question, the person's open tasks to close when the workspace
@@ -292,13 +295,15 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
     {/* The choice is on the page from the start, before a project is picked (then it only waits): a start box with no Quick or Full left people unsure what Start would do. */}
-    {isCode && (projectAllowsStart || (page && projects.isSuccess && project === undefined && !noProject)) && <Fieldset legend="How should Rovara run it?" disabled={locked || !projectAllowsStart} data-testid="start-path" variant="unstyled" p={0} m={0}>
+    {/* Not hidden while Rovara checks the project (about 3 s): the choice shows at once, greyed, and a line says what it waits for. It goes away only for a project the person cannot start work on. */}
+    {isCode && !noProject && !cantStartHere && !projectError && <Fieldset legend="How should Rovara run it?" disabled={locked || project === undefined} data-testid="start-path" variant="unstyled" p={0} m={0}>
      <Radio.Group name={pathName} value={shownPath} onChange={value => { setChosen(value === "full" ? "full" : "quick");setOffer(undefined);setReviewPath(undefined); }}>
       {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks, and the whole page then fails to draw. */}
       <Flex wrap="wrap" gap="xs">
        {(["quick", "full"] as const).map(value => <Radio key={value} value={value} label={PATH_WORDS[value].name} description={PATH_WORDS[value].what} flex="1 1 14rem" />)}
       </Flex>
      </Radio.Group>
+     {!projectAllowsStart && project !== undefined && overview.isPending && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-checking">{CHECKING_PROJECT_WORDS}</Text>}
      {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
     </Fieldset>}
     {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}

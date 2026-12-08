@@ -54,6 +54,20 @@ describe("G1204-02 /app/work", () => {
  });
 });
 
+// ---- UI gaps 1207 (7): /app/settings was a 404 ----
+describe("UI gaps 1207: /app/settings", () => {
+ const settings = (features: object) => {
+  const find = (routes: ReadonlyArray<{ path?: string; children?: ReadonlyArray<never> }>): { path?: string; element?: unknown } | undefined => { for (const route of routes) { if (route.path === "settings") return route; const inner = route.children === undefined ? undefined : find(route.children); if (inner !== undefined) return inner; } return undefined; };
+  const route = find(appRoutes(features as never) as never)!;
+  return route.element as { type: { name: string }; props: { to: string } };
+ };
+ it("goes to the company settings for an admin, and to the person's own account otherwise", () => {
+  expect(settings({ admin: true }).type.name).toBe("PreviewRedirect");
+  expect(settings({ admin: true }).props.to).toBe("/app/admin/settings");
+  expect(settings({}).props.to).toBe("/app/account");
+ });
+});
+
 // ---- G1204-10: the steps panel ----
 const raw = (workflow: Record<string, unknown> | undefined, status = "RUNNING", extra: Record<string, unknown> = {}) => ({ taskId: TASK, title: "Fix refunds", project: "payments", status, updatedAt: "2026-12-04T10:00:00.000Z", createdAt: "2026-12-04T09:00:00.000Z", workflow, ...extra });
 const art = (...types: string[]) => types.map(type => ({ id: type + "-1", type, version: 1 }));

@@ -1,6 +1,6 @@
 // DEC 254zzz84 (1): the "AI models" card, under the company's model in setup's "AI and spending" step and in Company settings (the same component).
 // Owners and admins pick a model for each part of a task (plan, coding, the reviews, ...) from the models the company is offered now, or leave a step on the
-// company's model. Members see it read only. Each change is saved at once, against the revision the card read (Code refuses a stale one). No step-up (DEC 254zzz73).
+// company's model. Members see it read only. A change is a draft until "Save step models" (the same way the company and learning models save); each step saves against the revision the card read (Code refuses a stale one). No step-up (DEC 254zzz73).
 // Every refusal shown is the server's own fixed sentence.
 import { Fragment, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +21,8 @@ export const STEP_MODELS_WORDS = Object.freeze({
  notYet: "Choosing a model for each step isn't available on this Rovara yet.",
  readError: "Couldn't load the step models. Try again.",
  saved: "Saved.",
+ save: "Save step models",
+ unsaved: "Not saved yet. Choose Save step models to apply your changes.",
  noPrice: "Price unavailable.",
  priceUnknown: "Price unknown - not counted against limits until reported",
  free: "Free, rate-limited, and the provider may keep or use your prompts.",
@@ -60,23 +62,39 @@ function DesignReviewRow() { return <section id="design-review-model" aria-label
 
 function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload: () => void; scope: ReturnType<typeof useModelScope>; compact: boolean }) {
  const { api, active } = scope, names = useContext(ModelNames);
- const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
- async function change(stage: string, value: string) {
-  if (!active() || busy || !data.canChange || value === (data.steps.find(step => step.stage === stage)?.setting ?? SAME)) return;
+ // What the person picked but has not saved, by step. A step is changed only when its pick differs from what is saved.
+ const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
+ const savedOf = (stage: string) => data.steps.find(step => step.stage === stage)?.setting ?? SAME;
+ const valueOf = (stage: string) => drafts[stage] ?? savedOf(stage);
+ const pick = (stage: string, value: string) => { setNotice(undefined); setDrafts(old => { const next = { ...old }; if (value === savedOf(stage)) delete next[stage]; else next[stage] = value; return next; }); };
+ const changed = Object.keys(drafts).filter(stage => drafts[stage] !== savedOf(stage));
+ async function save() {
+  if (!active() || busy || !data.canChange || changed.length === 0) return;
   setBusy(true); setNotice(undefined);
+  let revision = data.revision, done = 0;
   try {
-   const body = value === SAME ? { action: "clear", stage, expectedRevision: data.revision } : { action: "set", stage, model: value, expectedRevision: data.revision };
-   await api.sendAnswer("POST", AGENT_MODELS_PATH, body, { parse: (answer: unknown) => answer }, { retry: "never" });
+   for (const stage of changed) {
+    const value = drafts[stage]!;
+    const body = value === SAME ? { action: "clear", stage, expectedRevision: revision } : { action: "set", stage, model: value, expectedRevision: revision };
+    const answer = await api.sendAnswer("POST", AGENT_MODELS_PATH, body, { parse: (reply: unknown) => reply }, { retry: "never" });
+    done += 1;
+    // Each save moves the revision on: the next step is sent against the one Code answered, so a chain of changes never goes stale against itself.
+    const next = typeof answer === "object" && answer !== null ? (answer as { revision?: unknown }).revision : undefined;
+    if (typeof next === "number" && Number.isSafeInteger(next)) revision = next; else revision += 1;
+   }
    if (!active()) return;
-   setNotice({ ok: true, text: W.saved });
+   setDrafts({});
+   setNotice({ ok: true, text: done === 1 ? W.saved : `${W.saved} ${String(done)} steps changed.` });
   } catch (error) {
    if (!active()) return;
-   setNotice({ ok: false, text: error instanceof ApiError ? error.message : "Couldn't save that. Try again." });
+   // The steps saved before the refusal are no longer drafts; the rest stay for another try.
+   setDrafts(old => { const next = { ...old }; for (const stage of changed.slice(0, done)) delete next[stage]; return next; });
+   setNotice({ ok: false, text: (done > 0 ? `${String(done)} saved, then it stopped. ` : "") + (error instanceof ApiError ? error.message : "Couldn't save that. Try again.") });
   } finally { if (active()) { setBusy(false); reload(); } }
  }
  return <>
-  {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid={notice.ok ? "step-models-saved" : "step-models-error"}><VisibleText text={notice.text} /></p>}
   {!data.canChange && <p data-testid="step-models-read-only">{W.readOnly}</p>}
   <ul className="rv-step-models-list">{STEP_GROUPS.map(group => {
    const step = data.steps.find(s => s.stage === group.stage);
@@ -91,17 +109,17 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
    const stale = step.setting !== null && !data.offered.includes(step.setting) ? [{ value: step.setting, label: `${names(step.setting)} (no longer offered)`, disabled: true }] : [];
    return <Fragment key={group.stage}><li data-testid={`step-model-${group.stage}`}>
     {data.canChange
-     ? <Select label={GROUP_PICKER_LABEL[group.stage] ?? group.label} value={step.setting ?? SAME} disabled={busy} onValueChange={value => { void change(group.stage, value); }}
+     ? <Select label={GROUP_PICKER_LABEL[group.stage] ?? group.label} value={valueOf(group.stage)} disabled={busy} onValueChange={value => { pick(group.stage, value); }}
         options={[{ value: SAME, label: defaultModelText(step.setting === null && !step.refused && runs?.model !== undefined ? names(runs.model) : null) }, ...data.offered.map(id => ({ value: id, label: names(id) })), ...stale]} />
      : <p><b>{GROUP_PICKER_LABEL[group.stage] ?? group.label}</b></p>}
     {alsoUsed(group.stage)}
     {!compact && <p><VisibleText text={current} /></p>}
-    {data.canChange && step.setting !== null && <Button disabled={busy} onClick={() => { void change(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
+    {data.canChange && valueOf(group.stage) !== SAME && <Button disabled={busy} onClick={() => { pick(group.stage, SAME); }}>{BACK_TO_DEFAULT}</Button>}
     {(!compact || step.refused || runs === null || facts !== undefined) && <p className="rv-muted">{step.refused || runs === null ? <span role="alert">{W.refused}</span>
      : <>Runs on <span title={runs.model}><VisibleText text={names(runs.model)} />{names(runs.model) !== runs.model && <small data-testid={`step-model-id-${group.stage}`}> {runs.model}</small>}</span>{runs.companyDefault ? " (company model)" : ""}. <span data-testid={`step-model-price-${group.stage}`}>{price ?? W.noPrice}</span>{facts?.tested === true && <> <b>{W.tested}</b></>}{facts?.free === true && <> {W.free}</>}</>}</p>}
     {results.filter(result => result.stage !== group.stage).map(result => <div key={result.stage} data-testid={`step-model-${result.stage}`}>
      {data.canChange
-      ? <Select label={COMPANION_LABEL[result.stage] ?? result.stage} value={result.setting ?? SAME} disabled={busy} onValueChange={value => { void change(result.stage, value); }}
+      ? <Select label={COMPANION_LABEL[result.stage] ?? result.stage} value={valueOf(result.stage)} disabled={busy} onValueChange={value => { pick(result.stage, value); }}
          options={[{ value: SAME, label: defaultModelText(result.setting === null && !result.refused && result.effective !== null ? names(result.effective.model) : null) }, ...data.offered.map(id => ({ value: id, label: names(id) })), ...(result.setting !== null && !data.offered.includes(result.setting) ? [{ value: result.setting, label: `${names(result.setting)} (no longer offered)`, disabled: true }] : [])]} />
       : <p><b>{COMPANION_LABEL[result.stage] ?? result.stage}</b></p>}
      {alsoUsed(result.stage)}
@@ -110,5 +128,8 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
     {!compact && <p className="rv-muted">Serving source is checked when the task runs. Changes apply at the next model selection, not during a call.</p>}
    </li>{automatic}</Fragment>;
   })}</ul>
+  {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid={notice.ok ? "step-models-saved" : "step-models-error"}><VisibleText text={notice.text} /></p>}
+  {data.canChange && changed.length > 0 && notice === undefined && <p role="status" data-testid="step-models-unsaved">{W.unsaved}</p>}
+  {data.canChange && <p className="rv-ai-spend-actions"><Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => { void save(); }}>{W.save}</Button></p>}
  </>;
 }

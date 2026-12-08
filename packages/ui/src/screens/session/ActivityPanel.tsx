@@ -9,6 +9,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { viewerTime } from "../../design/viewer-time.js";
 import { usePageVisible } from "./presence.js";
 import { TaskMark } from "./task-marks.js";
+import { activityErrorWords } from "../../text/failure-words.js";
 import { isTechnicalNote, messageParts, plainNote, promptWords, plainAgentWords, stepWords, withoutRepeatedPlanNotes } from "./stream/rail-words.js";
 import { Stack, Text } from "@mantine/core";
 import { criticOperations, foldedText, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./stream/critic-text.js";
@@ -107,7 +108,7 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
    {item.result !== undefined && <Long label={item.status === "failed" ? "Error" : "Result"} text={item.result} />}
   </div></div>;
   default: return <div className="rv-activity-row" data-kind={item.kind}>{at}{item.kind === "note" && isTechnicalNote(item.text) ? <Long label={TECHNICAL_NOTE} text={item.text} folded preview={false} />
-   : <p className="rv-activity-text"><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.text} /></p>}</div>;
+   : <p className="rv-activity-text"><VisibleText text={item.kind === "note" ? plainNote(item.text) : item.kind === "error" ? activityErrorWords(item.text) : item.text} /></p>}</div>;
  }
 }
 

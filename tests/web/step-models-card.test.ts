@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // DEC 254zzz84 (1): the "AI models for each step" card (setup's AI and spending step and Company settings). An owner or admin picks a model for each step from the
-// company's offered list, or puts it back on the company's model; each change is sent at once with the revision the card read. A member sees it read only. A step's
+// company's offered list, or puts it back on the company's model; a pick is a draft that says so, and "Save step models" sends it with the revision the card read (the same explicit save as the company and learning models). A member sees it read only. A step's
 // price shows when Code knows it. Refusals are the server's fixed sentences.
 import { describe, expect, it } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
@@ -58,11 +58,18 @@ describe("the step models card", () => {
   await expectNoAxeViolations(document.body);
   expect(screen.getByTestId("step-model-price-plan").textContent).toBe(STEP_MODELS_WORDS.noPrice);
   fireEvent.change(coding, { target: { value: "zai.glm-5" } });
-  await screen.findByTestId("step-models-saved");
+  // Picking saves nothing: the card says so and keeps Save step models for the person to press.
+  expect(c.writes).toEqual([]);
+  expect(screen.getByTestId("step-models-unsaved").textContent).toBe(STEP_MODELS_WORDS.unsaved);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: STEP_MODELS_WORDS.save }).disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: STEP_MODELS_WORDS.save }));
+  expect((await screen.findByTestId("step-models-saved")).textContent).toBe("Saved.");
+  expect(screen.queryByTestId("step-models-unsaved")).toBeNull();
   expect(c.writes.map(w => w.body)).toEqual([{ action: "set", stage: "build", model: "zai.glm-5", expectedRevision: 0 }]);
   await waitFor(() => expect((screen.getByLabelText<HTMLSelectElement>("Build")).value).toBe("zai.glm-5"));
   // Back to the company's model: a clear, with the new revision.
   fireEvent.change(screen.getByLabelText("Build"), { target: { value: "@company" } });
+  fireEvent.click(screen.getByRole("button", { name: STEP_MODELS_WORDS.save }));
   await waitFor(() => expect(c.writes).toHaveLength(2));
   expect(c.writes[1]!.body).toEqual({ action: "clear", stage: "build", expectedRevision: 1 });
   m.close();
@@ -80,6 +87,7 @@ describe("the step models card", () => {
   expect(screen.queryByTestId("step-model-also-build")).toBeNull();
   // Both pickers of a group show even when both run on the same model, and a save through either moves both.
   fireEvent.change(screen.getByLabelText("Understand"), { target: { value: "zai.glm-5" } });
+  fireEvent.click(screen.getByRole("button", { name: STEP_MODELS_WORDS.save }));
   await waitFor(() => expect(c.writes).toHaveLength(1));
   expect(c.writes[0]!.body).toEqual({ action: "set", stage: "understand", model: "zai.glm-5", expectedRevision: 0 });
   await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>("Plan").value).toBe("zai.glm-5"));
@@ -101,6 +109,7 @@ describe("the step models card", () => {
   const c = cloud(true, { status: 400, body: { error: { code: "MODEL_NOT_OFFERED", message: "That model isn't offered to this company now, or this change isn't allowed. Reload and pick from the list." } } });
   const m = mount("admin", c.respond);
   fireEvent.change(await screen.findByLabelText("Plan check"), { target: { value: "zai.glm-5" } });
+  fireEvent.click(screen.getByRole("button", { name: STEP_MODELS_WORDS.save }));
   expect((await screen.findByTestId("step-models-error")).textContent).toBe("That model isn't offered to this company now, or this change isn't allowed. Reload and pick from the list.");
   m.close();
  });
@@ -132,11 +141,13 @@ describe("steps that no offered model can run (after switching who pays)", () =>
   const c = refusedAll(true);
   const m = mount("admin", c.respond);
   fireEvent.change(await screen.findByLabelText("Understand"), { target: { value: "zai.glm-5" } });
-  await waitFor(() => expect(c.writes).toHaveLength(1));
-  expect(c.writes[0]!.body).toEqual({ action: "set", stage: "understand", model: "zai.glm-5", expectedRevision: 0 });
   fireEvent.change(await screen.findByLabelText("Security review"), { target: { value: "claude-sonnet-5-5" } });
+  expect(c.writes).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: STEP_MODELS_WORDS.save }));
+  // Two steps in one Save: the second is sent against the revision Code answered for the first.
   await waitFor(() => expect(c.writes).toHaveLength(2));
-  expect(c.writes[1]!.body).toEqual({ action: "set", stage: "security_review", model: "claude-sonnet-5-5", expectedRevision: 0 });
+  expect(c.writes[0]!.body).toEqual({ action: "set", stage: "understand", model: "zai.glm-5", expectedRevision: 0 });
+  expect(c.writes[1]!.body).toEqual({ action: "set", stage: "security_review", model: "claude-sonnet-5-5", expectedRevision: 1 });
   m.close();
  });
  it("a member sees the unavailable steps with no picker", async () => {
