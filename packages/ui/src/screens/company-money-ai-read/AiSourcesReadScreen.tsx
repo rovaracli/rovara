@@ -4,7 +4,7 @@ import { servedReadState } from '../../api/served-read.js';
 import { useLocation } from 'react-router';
 import { PageHeader } from '../../design/PageHeader.js';
 import { DataTable } from '../../design/DataTable.js';
-import { ALSO_USED_FOR, STEP_GROUPS, priceText, type AgentModelsRead } from '../../api/agent-models.js';
+import { ALSO_USED_FOR, STEP_GROUPS, modelSourceHeading, priceText, type AgentModelsRead } from '../../api/agent-models.js';
 import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
 import { FactChip, HeldLine, ModelText, Row, RowList, Section, TitleCell, Unknown, modelName, readTime } from './Parts.js';
@@ -30,16 +30,23 @@ function ChangeModel({ orgId, developerId, role, company, label = 'Change a mode
  </Dialog>;
 }
 /**
- * The models on offer to the company (GET /org/agent-models offered[], the list for the source in use). The title names Rovara's AI only when the served effective source (the same read as "Who pays",
- * same key) is Rovara's AI; otherwise, and while that read is pending or failed, it makes no per-source claim. Mounted only with the page's facts, so a refused composition leaves no agent-ai read behind.
+ * The models on offer to the company (GET /org/agent-models offered[] and, from a gateway that says it, sources[]: which source offers which model). With the groups the models are listed by source in the
+ * company's saved order, each under the source that would run and pay for it, with a count per source; the title then makes no per-source claim. Without them (a gateway older than the groups) the one flat list is
+ * shown, and the title names Rovara's AI only when the served effective source (the same read as "Who pays", same key) is Rovara's AI; otherwise, and while that read is pending or failed, it makes no per-source
+ * claim. Mounted only with the page's facts, so a refused composition leaves no agent-ai read behind.
  */
-/** Said under the list when the company saved more than one source: the list is every source in the order, not only the first. */
+/** Said under the flat list when the company saved more than one source and the gateway cannot say which source offers which model: the list is every source in the order, not only the first. */
 export const MODELS_FROM_ALL_SOURCES = "This list includes the models of every source in your order. A call goes to the first source that offers its model, so a model from a later source is used only when the earlier sources cannot run it.";
+const countText = (count: number) => `${String(count)} ${count === 1 ? 'model' : 'models'}`;
+/** The models by source: a heading and a count for each source in the company's order, then its model names. */
+function ModelsBySource({ groups }: { groups: NonNullable<AgentModelsRead['sources']> }) {
+ return <RowList label="Models by source">{groups.map(group => <Row key={group.source} title={modelSourceHeading(group.source)} end={countText(group.models.length)} meta={<span title={group.models.join(', ')}>{group.models.map(modelName).join(', ')}</span>} />)}</RowList>;
+}
 function ModelsOffered({ models, sourceCount }: { models: UseQueryResult<AgentModelsRead>; sourceCount: number }) {
  const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi);
- const title = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' ? "Models offered through Rovara's AI" : 'Models you can use';
- return <Section title={title} label="Models">
-  <ReadState read={models} label="Models" scope="section">{data => <><RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
+ const rovaraTitle = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' && freshFacts(models)?.sources === undefined;
+ return <Section title={rovaraTitle ? "Models offered through Rovara's AI" : 'Models you can use'} label="Models">
+  <ReadState read={models} label="Models" scope="section">{data => data.sources !== undefined ? <ModelsBySource groups={data.sources} /> : <><RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
  </Section>;
 }
 /** The board's "AI": the sources in the order Rovara tries them, the models on offer, and the model each step uses now. */

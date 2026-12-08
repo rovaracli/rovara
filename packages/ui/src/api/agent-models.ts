@@ -29,7 +29,25 @@ export interface StepModelRead {
 /** What an offered live model says about itself (only the facts it carries): no known price, free (rate-limited, provider may keep prompts), tested by Rovara. */
 export interface ModelFacts { priceKnown?: false; free?: true; tested?: true }
 /** `displayNames`: friendly names by model id for the offered models and the step settings (Code's optional `displayName`, passed on by Cloud); an id with none shows as the id. */
-export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string> }
+export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string>; sources?: ModelSourceGroup[] }
+/** One source's models of the offered list, in the company's saved source order: the source that would run and pay for each (a model is under the first source that offers it). Absent from a gateway older than the groups: the flat list is all there is. */
+export interface ModelSourceGroup { source: ModelSource; models: string[] }
+export type ModelSource = "rovara" | "anthropic_key" | "bedrock_byo" | "openai_key" | "openrouter_key" | "custom_endpoint";
+/** The plain heading of a source's group of models (never raw text: an unknown source has no group, the reader refuses it). */
+const MODEL_SOURCE_HEADINGS: Readonly<Record<ModelSource, string>> = { rovara: "Rovara's AI", anthropic_key: "Your Anthropic key", bedrock_byo: "Your Bedrock", openai_key: "Your OpenAI key", openrouter_key: "Your OpenRouter key", custom_endpoint: "Your endpoint" };
+export const modelSourceHeading = (source: ModelSource): string => MODEL_SOURCE_HEADINGS[source];
+/** The groups, read whole or not at all: exactly the offered list split by source (each name once, none left out, each source once), else none and the page shows the flat list. */
+function readSourceGroups(raw: unknown, offered: readonly string[]): ModelSourceGroup[] | undefined {
+ if (!Array.isArray(raw) || raw.length === 0 || raw.length > Object.keys(MODEL_SOURCE_HEADINGS).length) return undefined;
+ const listed = new Set(offered), placed = new Set<string>(), seen = new Set<string>(), groups: ModelSourceGroup[] = [];
+ for (const one of raw as unknown[]) {
+  if (!isRecord(one) || typeof one["source"] !== "string" || !Object.hasOwn(MODEL_SOURCE_HEADINGS, one["source"]) || seen.has(one["source"]) || !Array.isArray(one["models"]) || one["models"].length === 0) return undefined;
+  for (const name of one["models"] as unknown[]) { if (typeof name !== "string" || !listed.has(name) || placed.has(name)) return undefined; placed.add(name); }
+  seen.add(one["source"]);
+  groups.push({ source: one["source"] as ModelSource, models: (one["models"] as string[]).slice() });
+ }
+ return placed.size === listed.size ? groups : undefined;
+}
 
 function readFacts(raw: unknown): Record<string, ModelFacts> | undefined {
  if (raw === undefined) return undefined;
@@ -65,7 +83,8 @@ export function readAgentModels(body: unknown): AgentModelsRead {
  // Friendly names (all optional): the served map, and each step's own name for the model it runs on. An id's name is remembered for every list of models in the app.
  const served = isRecord(body["displayNames"]) ? body["displayNames"] : {};
  const displayNames = rememberModelNames({ ...served, ...Object.fromEntries(read.flatMap(step => step.effective?.displayName === undefined ? [] : [[step.effective.model, step.effective.displayName] as const])) });
- return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }) };
+ const sources = body["sources"] === undefined ? undefined : readSourceGroups(body["sources"], offered as string[]);
+ return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }), ...(sources === undefined ? {} : { sources }) };
 }
 
 /** "$3 in / $15 out per million tokens", or undefined when the price isn't known. */

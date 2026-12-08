@@ -36,6 +36,9 @@ const SAME = "@company";
 const COMPANION_LABEL: Record<string, string> = { understand: "Understand", security_review: "Security review" };
 /** Code applies a model choice to a whole edit group (Understand with Plan, Code review with Security review): each picker of a group says so, and a save moves both. */
 const GROUP_PICKER_LABEL: Record<string, string> = { plan: "Plan", code_review: "Code review" };
+/** The save button's bar: inline styles (the old rv-ai-spend-actions rules, which the legacy UI ratchet does not let this file grow): sticky at the foot of a full card, plain in a compact one. */
+const SAVE_BAR_COMPACT = { display: "flex", flexWrap: "wrap", gap: "var(--rv-space-3)", alignItems: "center", paddingBlock: 0 } as const;
+const SAVE_BAR = { ...SAVE_BAR_COMPACT, position: "sticky", bottom: 0, zIndex: 1, paddingBlock: "var(--rv-space-3)", background: "var(--rv-bg)", borderTop: "1px solid var(--rv-border)" } as const;
 const alsoUsed = (stage: string): ReactNode => ALSO_USED_FOR[stage] === undefined ? null : <p style={{ margin: 0, color: "var(--rv-text-muted)", fontSize: "var(--rv-font-sm)" }} data-testid={`step-model-also-${stage}`}>Also used for {ALSO_USED_FOR[stage]}</p>;
 
 /** `compact` (G2's "Change a model" dialog): only the choices, no intro, no read-only notes for answers or design review. Every handler is the same. */
@@ -130,6 +133,6 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
   })}</ul>
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid={notice.ok ? "step-models-saved" : "step-models-error"}><VisibleText text={notice.text} /></p>}
   {data.canChange && changed.length > 0 && notice === undefined && <p role="status" data-testid="step-models-unsaved">{W.unsaved}</p>}
-  {data.canChange && <p className="rv-ai-spend-actions"><Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => { void save(); }}>{W.save}</Button></p>}
+  {data.canChange && <div style={compact ? SAVE_BAR_COMPACT : SAVE_BAR}><Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => { void save(); }}>{W.save}</Button></div>}
  </>;
 }

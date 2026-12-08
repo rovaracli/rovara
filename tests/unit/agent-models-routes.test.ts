@@ -216,6 +216,53 @@ describe("the company's per-step AI models", () => {
   });
 });
 
+// MODELS BY SOURCE (2026-12-08): Code's optional `offered.sources` says which source offers which model. It is read whole or not at all.
+describe("which source offers which model", () => {
+  const NAMES = ["claude-opus-5-5", "claude-sonnet-5-5", "zai.glm-5", "gpt-5"];
+  const page = (sources?: unknown) => ({ state: { revision: 1, steps: [] }, offered: { version: 1, models: NAMES.map((model) => ({ model })), ...(sources === undefined ? {} : { sources }) } });
+  const group = (source: string, labelKey: string, models: string[]) => ({ source, labelKey, models });
+  const GOOD = [group("bedrock_byo", "own_bedrock", ["claude-opus-5-5", "claude-sonnet-5-5"]), group("rovara", "rovara_ai", ["zai.glm-5"]), group("openai_key", "own_openai_key", ["gpt-5"])];
+
+  it("passes the groups through in Code's order, each with its models, beside the flat list", () => {
+    const view = agentModelsView(page(GOOD));
+    expect(view?.offered).toEqual(NAMES);
+    expect(view?.sources).toEqual([{ source: "bedrock_byo", models: ["claude-opus-5-5", "claude-sonnet-5-5"] }, { source: "rovara", models: ["zai.glm-5"] }, { source: "openai_key", models: ["gpt-5"] }]);
+  });
+  it("an older Code or gateway sends none: the answer is exactly as before", () => {
+    expect(agentModelsView(page())).toEqual({ revision: 1, steps: [], offered: NAMES });
+  });
+  it("groups that are not exactly the offered list say nothing about who runs what, so none are passed on (the flat list stays)", () => {
+    const bad: unknown[] = [
+      [], "rovara", { rovara: NAMES },
+      [group("mystery", "rovara_ai", NAMES)],
+      [group("rovara", "own_bedrock", NAMES)],
+      [group("rovara", "rovara_ai", [...NAMES, "not-offered"])],
+      [group("rovara", "rovara_ai", NAMES.slice(1))],
+      [group("rovara", "rovara_ai", NAMES), group("bedrock_byo", "own_bedrock", NAMES.slice(0, 1))],
+      [group("rovara", "rovara_ai", NAMES.slice(0, 2)), group("rovara", "rovara_ai", NAMES.slice(2))],
+      [group("rovara", "rovara_ai", NAMES), group("bedrock_byo", "own_bedrock", [])],
+      [{ ...group("rovara", "rovara_ai", NAMES), extra: true }],
+      [{ source: "rovara", models: NAMES }],
+    ];
+    for (const value of bad) {
+      const view = agentModelsView(page(value));
+      expect(view, JSON.stringify(value)).toBeDefined();
+      expect(view?.offered).toEqual(NAMES);
+      expect(Object.keys(view!), JSON.stringify(value)).not.toContain("sources");
+    }
+  });
+  it("reaches the app through the route, and an older Code's answer still reads", async () => {
+    const w = setUp((call) => (call.path === "/v1/app/agent-models" && call.method === "GET" ? json(200, page(GOOD)) : undefined));
+    const read = await w.send("GET", PATH, await w.as("ada"));
+    expect(read.status).toBe(200);
+    expect((read.body as { sources?: unknown }).sources).toEqual([{ source: "bedrock_byo", models: ["claude-opus-5-5", "claude-sonnet-5-5"] }, { source: "rovara", models: ["zai.glm-5"] }, { source: "openai_key", models: ["gpt-5"] }]);
+    const old = setUp((call) => (call.path === "/v1/app/agent-models" && call.method === "GET" ? json(200, page()) : undefined));
+    const oldRead = await old.send("GET", PATH, await old.as("ada"));
+    expect(oldRead.status).toBe(200);
+    expect(Object.keys(oldRead.body as object)).not.toContain("sources");
+  });
+});
+
 describe("the projection", () => {
   it("names a model the way the gateway does, and refuses a provider that does not match the name", () => {
     expect(modelNameOf({ provider: "anthropic", modelId: "claude-opus-5-5" })).toBe("claude-opus-5-5");
