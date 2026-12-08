@@ -24,10 +24,30 @@ const resetFilter = { refetchType: "active" as const, predicate: (entry: { query
 export const TICK_READS: ReadonlyArray<{ queryKey: readonly unknown[]; exact?: true }> = [{ queryKey: ["nav"] }, { queryKey: ["home"] }, { queryKey: ["decisions"] }];
 /** A read made less than this long ago is not made again by a tick (two screens, or a visit and a tick, never double a read). */
 export const TICK_MIN_AGE_MS = 5000;
+/** The ids of the decisions waiting on the person in a `["decisions"]` answer, in one comparable string; undefined when the answer is not a list of cards. */
+export function waitingDecisionIds(data: unknown): string | undefined {
+ if (!Array.isArray(data)) return undefined;
+ const ids: string[] = [];
+ for (const entry of data as Array<{ card?: { id?: unknown; status?: unknown } }>) if (entry?.card?.status === "pending" && typeof entry.card.id === "string") ids.push(entry.card.id);
+ return JSON.stringify(ids.sort());
+}
 export function createNoticeInvalidator(query: QueryClient) {
  let last = -Infinity, stopped = false;
  let liveTimer: ReturnType<typeof setTimeout> | undefined;
  const queued = new Set<string>();
+ // The tick reads `decisions`, not the task list (that one is about 16 Code calls). The person's Needs-you rows and the sidebar badge are made from the task list, so when the decisions waiting on the person
+ // change (a new question, review or plan approval), the task list is read once more; an unchanged tick reads it not at all.
+ let waiting = waitingDecisionIds(query.getQueryData(["decisions"]));
+ const unsubscribe = query.getQueryCache().subscribe(event => {
+  if (stopped || event.type !== "updated" || event.action.type !== "success") return;
+  const changedQuery = query.getQueryCache().find({ queryKey: ["decisions"], exact: true });
+  if (changedQuery === undefined || event.query !== changedQuery) return;
+  const now = waitingDecisionIds(changedQuery.state.data);
+  if (now === undefined) return;
+  const changed = waiting !== undefined && now !== waiting;
+  waiting = now;
+  if (changed) void query.invalidateQueries({ queryKey: ["work", "tasks"], exact: true, refetchType: "active" });
+ });
  return {
  notice(notice: RealtimeNotice) {
  if (stopped) return;
@@ -43,6 +63,6 @@ export function createNoticeInvalidator(query: QueryClient) {
  if (stopped) return;
  for (const { queryKey, exact } of [...TICK_READS, ...extra]) void query.invalidateQueries({ queryKey, ...(exact === true ? { exact: true } : {}), refetchType: "active", predicate: entry => Date.now() - entry.state.dataUpdatedAt >= TICK_MIN_AGE_MS });
  },
- stop() { stopped = true;last = Infinity;clearTimeout(liveTimer);liveTimer = undefined;queued.clear(); },
+ stop() { stopped = true;unsubscribe();last = Infinity;clearTimeout(liveTimer);liveTimer = undefined;queued.clear(); },
  };
 }

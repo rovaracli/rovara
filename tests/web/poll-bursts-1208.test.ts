@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Beta 2026-12-08: one open tab of a server without live updates ticked every minute and re-read every active query at once (about 63 Cloud requests, about 165 Code calls).
 //   (a) a tick re-reads only a short list (nav, home, decisions and the screen's current read), staggered by a random 0 to 30 s per tab, still skipping hidden tabs;
+//   (a2) the task list (Needs-you rows and the badge) is read again by a tick only when the decisions waiting on the person changed;
 //   (b) a session page opens ONE realtime client;
 //   (f) an open page asks `/app/version` every few minutes; when the build differs it stops ticking and says to reload.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,8 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { createNoticeInvalidator, TICK_MIN_AGE_MS } from "../../packages/ui/src/realtime/invalidate.js";
+import { readTask, type ReadTask } from "../../packages/ui/src/api/work-read.js";
+import { needsYouOf } from "../../packages/ui/src/api/needs-you.js";
 import { REALTIME_OFF_JITTER_MS, REALTIME_OFF_REFRESH_MS, appIsStale, createRealtimeClient, markAppStale } from "../../packages/ui/src/realtime/client.js";
 import { VERSION_CHECK_JITTER_MS, VERSION_CHECK_MS, VersionBanner } from "../../packages/ui/src/shell/VersionBanner.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -83,6 +86,49 @@ describe("(a) a tick re-reads only the listed queries", () => {
    await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS + REALTIME_OFF_JITTER_MS);client.stop();
   }
   expect(ticks).toHaveLength(2);expect(ticks[1]! - ticks[0]!).toBeGreaterThan(20_000);
+ });
+});
+
+describe("(a2) a new waiting decision re-reads the task list once; an unchanged tick does not", () => {
+ const now = new Date("2026-12-08T12:00:00Z");
+ const task = (id: string, patch: Record<string, unknown> = {}): ReadTask => readTask({ taskId: id, title: "Task " + id, project: "web", status: "RUNNING", updatedAt: now.toISOString(), createdAt: now.toISOString(), sessionId: "ses_" + id.padEnd(20, "a"), pullRequests: [], ...patch })!;
+ const review = task("pr1", { workflow: { stage: "WAIT_FOR_MERGE", state: "WAITING", path: "STANDARD" }, pullRequests: [{ repository: "acme/web", number: 9, url: "https://github.com/acme/web/pull/9", state: "open" }] });
+ /** A focused Home tab: the frame, Home, the decisions and the task list on screen, each read counted. */
+ async function homeTab() {
+  vi.useFakeTimers();vi.setSystemTime(now);
+  const query = createQueryClient(), state = { decisions: [] as unknown[], tasks: [task("r1")] }, reads = { tasks: 0, decisions: 0 };
+  const read = (queryKey: unknown[]) => () => { if (queryKey[0] === "decisions") { reads.decisions += 1;return Promise.resolve(state.decisions); } if (queryKey[0] === "work") { reads.tasks += 1;return Promise.resolve(state.tasks); } return Promise.resolve({}); };
+  const observers = [["nav"], ["home"], ["decisions"], ["work", "tasks"]].map(queryKey => new QueryObserver(query, { queryKey, queryFn: read(queryKey), retry: false }).subscribe(() => undefined));
+  await vi.advanceTimersByTimeAsync(10);
+  const invalidator = createNoticeInvalidator(query);
+  const badge = () => needsYouOf({ tasks: query.getQueryData<ReadTask[]>(["work", "tasks"]) ?? [], decisions: [], homeCards: [], homeTotal: 0, batches: [], now }).count;
+  const tick = async () => { await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS);invalidator.tick();await vi.advanceTimersByTimeAsync(10); };
+  return { state, reads, badge, tick, stop: () => { invalidator.stop();for (const unsubscribe of observers) unsubscribe();query.clear(); } };
+ }
+ it("a new decision waiting on the person shows in Needs-you and the badge within one tick", async () => {
+  const tab = await homeTab();
+  expect(tab.badge()).toBe(0);
+  await tab.tick();
+  expect(tab.reads.tasks).toBe(1);
+  // A review starts waiting on the person: the decisions list names it, and the task list now holds its row.
+  tab.state.decisions = [{ card: { id: "review_code:pr1", status: "pending" } }];
+  tab.state.tasks = [task("r1"), review];
+  await tab.tick();
+  expect(tab.reads.decisions).toBe(3);
+  expect(tab.reads.tasks).toBe(2);
+  expect(tab.badge()).toBe(1);
+  // The same decision on the next tick: the task list is not read again.
+  await tab.tick();
+  expect(tab.reads.tasks).toBe(2);
+  tab.stop();
+ });
+ it("an unchanged tick does not re-read the task list", async () => {
+  const tab = await homeTab();
+  tab.state.decisions = [];
+  for (let n = 0; n < 3; n += 1) await tab.tick();
+  expect(tab.reads.decisions).toBe(4);
+  expect(tab.reads.tasks).toBe(1);
+  tab.stop();
  });
 });
 
