@@ -13,7 +13,7 @@ import { createApiClient } from "../../api/client.js";
 import { createSessionActions, type BranchLineView, type MergeReadiness } from "../../api/session-actions.js";
 import { ApiError } from "../../api/errors.js";
 import { Group, Loader, Text } from "@mantine/core";
-import { isStillReading, READING_POLL_MS, READING_SLOW_MS, READING_SLOW_WORDS, READING_WORDS } from "../../text/merge-reading.js";
+import { isStillReading, isWaitingOnRovara, READING_POLL_MS, READING_SLOW_MS, READING_SLOW_WORDS, READING_STALLED_MS, READING_WORDS, SETTLING_WORDS, stalledWordsOf } from "../../text/merge-reading.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
 import { HeldState } from "../../design/HeldState.js";
@@ -393,17 +393,32 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
  const approvalWaitAsked = kind === "not_ready" ? approvalWaitOf(view?.message) : kind === "github_not_ready" ? approvalWaitOf(merge?.message) : undefined, approvalWait = blockers.length === 0 ? approvalWaitAsked : undefined;
  useEffect(() => { if (!taskPage || setChip === undefined) return;setChip(kind === "ready" ? "ready_to_merge" : approvalWait === "merger" ? "waiting_for_merger" : approvalWait !== undefined ? "waiting_for_approval" : undefined);return () => { setChip(undefined); }; }, [taskPage, setChip, kind, approvalWait]);
  // A pull request Rovara has not finished reading from GitHub: no "try again" for the person; the page asks again by itself every few seconds, shows that it is reading, and says so when it takes long.
- const reading = (kind === "not_ready" || kind === "github_not_ready") && isStillReading(kind === "not_ready" ? view?.message : merge?.message);
+ const notReadyMessage = kind === "not_ready" ? view?.message : kind === "github_not_ready" ? merge?.message : undefined;
+ const waitingOnRovara = isWaitingOnRovara(notReadyMessage), [stalled, setStalled] = useState(false), [round, setRound] = useState(0);
+ // Reading (not tracked yet) spins; settling (a draft Rovara is still looking at) keeps its sentence and says it updates by itself. Both ask again until READING_STALLED_MS, then stop and say so.
+ const reading = isStillReading(notReadyMessage) && !stalled, settling = waitingOnRovara && !isStillReading(notReadyMessage) && !stalled;
  const [slowReading, setSlowReading] = useState(false);
+ // What is being read: the open pull requests and the head each was read at. A new push is a new read, with its own ten minutes.
+ const waitKey = openRows.map(row => row.key + "@" + (row.tracked?.headSha ?? "")).join(",");
+ // One ask, one read: invalidating the task's queries also reads the merge answer (its key starts with them), so the page never asks for the merge answer twice for one tick or one press of Read again.
+ const askAgain = () => query.invalidateQueries({ queryKey: ["session", sessionId] });
  useEffect(() => {
-  if (!reading) return;
-  const started = Date.now();
+  if (!waitingOnRovara) return;
+  // Only visible time counts as waiting, and a tab nobody looks at asks for nothing (Code's API is rate limited, and a hidden tab left open all day is what filled it): the one read it skipped is made when the tab is shown again.
+  const shown = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+  let waited = 0, last = Date.now(), skipped = false;
   const timer = setInterval(() => {
-   if (Date.now() - started >= READING_SLOW_MS) setSlowReading(true);
-   void Promise.all([readiness.refetch(), query.invalidateQueries({ queryKey: ["session", sessionId] })]);
+   const now = Date.now(), since = now - last;last = now;
+   if (!shown()) { skipped = true;return; }
+   waited += Math.min(since, READING_POLL_MS * 2);
+   if (waited >= READING_STALLED_MS) { clearInterval(timer);setStalled(true);return; }
+   if (waited >= READING_SLOW_MS) setSlowReading(true);
+   skipped = false;void askAgain();
   }, READING_POLL_MS);
-  return () => { clearInterval(timer);setSlowReading(false); };
- }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const back = () => { if (skipped && shown()) { skipped = false;last = Date.now();void askAgain(); } };
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", back);
+  return () => { clearInterval(timer);setSlowReading(false);setStalled(false);if (typeof document !== "undefined") document.removeEventListener("visibilitychange", back); };
+ }, [waitingOnRovara, round, waitKey]); // eslint-disable-line react-hooks/exhaustive-deps
  const headline = ({
   merged: receipt ? "#" + String(mergedRows[0]!.number) + " is merged" + mergedInto : "Merged",
   // The press was answered: Code said these are merged, so the panel says Merged at once, without waiting for the task's tracking to record it.
@@ -443,6 +458,8 @@ function MergeSectionFor({ sessionId, task, subject }: { sessionId: string; task
   <header className="rv-merge-head">{!taskPage && <MergeChip tone={tone}>{chipWords}</MergeChip>}
    {reading ? <Group gap="xs" role="status" data-testid="merge-reading"><Loader size="xs" /><Text size="sm">{slowReading ? READING_SLOW_WORDS : READING_WORDS}</Text></Group>
     : lede !== undefined && <p className="rv-merge-lede"><VisibleText text={lede} /></p>}
+   {settling && <p role="status" data-testid="merge-settling">{slowReading ? READING_SLOW_WORDS : SETTLING_WORDS}</p>}
+   {stalled && waitingOnRovara && <><p role="status" data-testid="merge-stalled">{stalledWordsOf(notReadyMessage)}</p><Button busy={readiness.isFetching} onClick={() => { setRound(count => count + 1);void askAgain(); }}>Read again</Button></>}
    {approvalWait !== undefined && <p>{approvalWait === "merger" ? "You approved it, so a teammate has to press Merge. Send them the pull request." : kind === "not_ready" ? "Ask a teammate to review it on GitHub. Merge unlocks here once it is approved." : "Ask a teammate to review it on GitHub."}{approvalUrl !== undefined && <> <a href={safeExternalUrl(approvalUrl)} target="_blank" rel="noopener noreferrer">Open on GitHub</a></>}</p>}
    {/* MARK-READY round 2: Rovara asked before changing the branch ("This pull request conflicts with develop. Fix it?"): the answer is one button, the existing Retry. */}
    {kind === "not_ready" && <ConflictAsk sessionId={sessionId} workflow={task.workflow} onDone={() => { void readiness.refetch(); }} />}

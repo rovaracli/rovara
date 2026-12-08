@@ -496,6 +496,7 @@
     "tests/web/merge-on-github.test.ts": 0.927,
     "tests/web/merge-pending.test.ts": 5.265,
     "tests/web/merge-read-agree-1204.test.ts": 0.386,
+    "tests/web/merge-settling-1208.test.ts": 1.8,
     "tests/web/model-defaults-r4.test.ts": 0.933,
     "tests/web/model-fallback-sentence.test.ts": 0.001,
     "tests/web/model-settings-consolidation.test.ts": 5.368,

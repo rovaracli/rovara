@@ -273,7 +273,7 @@ it("a pull request GitHub shows merged is an observation: 'Merged on GitHub', ne
 it("missing, failed and still-running checks are three different words, and no CI is not a pass", () => {
   const f = setup({ pullRequests: [PR], mergeTracking: [{ ...tracked("open"), ci: "none", review: "not_requested", branch: "unknown" }] });
   // MARK-READY round 2: no CI at all says so, and that only Rovara's own checks ran.
-  expect(region().textContent).toContain("No CI on this repository: only Rovara's own checks ran.");
+  expect(region().textContent).toContain("No checks ran on this pull request: only Rovara's own checks ran.");
   expect(region().textContent).not.toMatch(/Checks.{0,12}Passed/u);
   expect(region().textContent).toContain("Not reviewed yet");
   f.close();
