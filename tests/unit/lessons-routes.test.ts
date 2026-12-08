@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
-import { INBOX_BUSY_RETRIES, INBOX_CONCURRENCY, lessonItem, lessonsOff, readInboxProjects, wikiUse } from "../../packages/cloud-server/src/lessons-routes.js";
+import { INBOX_BUSY_RETRIES, INBOX_CONCURRENCY, INBOX_DEADLINE_MS, lessonItem, lessonsOff, readInboxProjects, wikiUse } from "../../packages/cloud-server/src/lessons-routes.js";
 import { PRIYA, SAM, TASK_IDS, startFakeCode, type FakeCode } from "../support/fake-code.js";
 
 interface Answer<T = Record<string, unknown>> { status: number; body: T }
@@ -102,6 +102,13 @@ describe("the inbox read of many projects (readInboxProjects)", () => {
     expect(read).toEqual([{ kind: "unavailable" }]);
   });
 
+  it("waits longer before each further try, within a bound, and spread", async () => {
+    const waits: number[] = [];
+    await readInboxProjects(["web"], async () => { throw busy(); }, async (ms) => { waits.push(ms); });
+    expect(waits).toHaveLength(INBOX_BUSY_RETRIES);
+    waits.forEach((ms, index) => { expect(ms).toBeGreaterThanOrEqual(250 * (index + 1)); expect(ms).toBeLessThan(250 * (index + 2)); });
+  });
+
   it("does not ask again for a refusal that is not a throttle: gone is skipped, off is off, a fault is named", async () => {
     const answers: Record<string, unknown> = {
       gone: new CodeError(404, { error: { code: "NOT_FOUND", message: "No such project." } }),
@@ -113,6 +120,28 @@ describe("the inbox read of many projects (readInboxProjects)", () => {
     const read = await readInboxProjects(Object.keys(answers), async (project) => { asked.push(project); throw answers[project]; }, noWait);
     expect(read.map((one) => one.kind)).toEqual(["skip", "skip", "off", "unavailable"]);
     expect(asked.sort()).toEqual(["broken", "gone", "hidden", "off"]);
+  });
+
+  it("keeps the whole read inside the deadline: a project that hangs, and projects not yet asked, are named unavailable", async () => {
+    const asked: string[] = [];
+    const started = Date.now();
+    const read = await readInboxProjects(projects, async (project) => { asked.push(project); return new Promise<Record<string, unknown>>(() => undefined); }, noWait, 40);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(read).toEqual(projects.map(() => ({ kind: "unavailable" })));
+    expect(asked).toHaveLength(INBOX_CONCURRENCY);
+  });
+
+  it("does not start a wait that would end past the deadline", async () => {
+    const waits: number[] = [];
+    let asked = 0;
+    const read = await readInboxProjects(["web"], async () => { asked += 1; throw busy(); }, async (ms) => { waits.push(ms); }, 100);
+    expect(read).toEqual([{ kind: "unavailable" }]);
+    expect(asked).toBe(1);
+    expect(waits).toEqual([]);
+  });
+
+  it("allows well under the 30 seconds Cloud's server runs for", () => {
+    expect(INBOX_DEADLINE_MS).toBeLessThanOrEqual(20_000);
   });
 
   it("lets a failure that is not Code's answer out", async () => {
