@@ -20,4 +20,8 @@ export const isWaitingOnRovara = (message: string | undefined): boolean => isSti
 /** After this long without an answer the page stops asking by itself and says so: a read never sits at "checking" for ever. */
 export const READING_STALLED_MS = 10 * 60_000;
 export const READING_STALLED_WORDS = "Rovara couldn't finish reading this pull request. It has stopped asking by itself. Read it again, or open the pull request on GitHub.";
+/** A no-CI draft waits for Rovara's own checks and for reviews, which can take hours: that is not a read that failed, so it does not say one did. */
+export const WAITING_STALLED_WORDS = "Rovara hasn't marked this pull request ready yet. It has stopped asking by itself. Read it again, or open the pull request on GitHub.";
+const OWN_CHECKS = /\bRovara marks it ready once its own checks and reviews pass\b/iu;
+export const stalledWordsOf = (message: string | undefined): string => message !== undefined && OWN_CHECKS.test(message) && !isStillReading(message) ? WAITING_STALLED_WORDS : READING_STALLED_WORDS;
 export const SETTLING_WORDS = "Rovara is still checking this pull request. This updates by itself.";
