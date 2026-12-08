@@ -9,6 +9,7 @@ import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
 import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
+import { reconcileOneTaskLater, settledInCache, useDecisionReceipt } from "../../../api/decision-settle.js";
 import { IDENTITY_STALE_MS, useSessionIdentity } from "../../../api/session-safety.js";
 import { steerLookup, type SteerLookup } from "./steer-lines.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
@@ -153,9 +154,12 @@ function SessionStream({ id }: { id: string }) {
 
  // After a decision, ask for the task again until it has changed (at most 30 s), then say what happened.
  const signature = view === undefined ? "" : [view.status, taskRead?.workflow?.stage, taskRead?.workflow?.state, taskRead?.workflow?.revision].join("|");
- const askTask = useCallback(() => { askAgain({ queryKey: ["session", id], exact: true });askAgain({ queryKey: ["decisions"] }); }, [askAgain, id]);
+ // Only the task is asked for: the card was decided, so the cards (a whole list, thousands of reads on Code) are not part of what changes here.
+ const askTask = useCallback(() => { askAgain({ queryKey: ["session", id], exact: true }); }, [askAgain, id]);
  const followUp = useDecisionFollowUp(askTask, signature, visible);
 
+ // What this person just decided on the task stays in the card's place (no buttons) while no card waits, so "Approved by you at HH:MM" does not vanish with the card.
+ const receipt = useDecisionReceipt(taskRead?.taskId, taskRead !== undefined && !decisions.isError && decisions.data?.some(entry => entry.card.status === "pending" && entry.card.taskId === taskRead.taskId) === true);
  const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
@@ -191,7 +195,13 @@ function SessionStream({ id }: { id: string }) {
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} retryInBar={barOffersRetry(barSession, task, card)} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}
   {setupFailedOf(task) === true && task?.setupFailure !== undefined && <SetupFailureNotice failure={task.setupFailure} />}{task?.setupRecheck !== undefined && setupFailedOf(task) !== "quiet" && <SetupLine line={task.setupRecheck} failure={task.setupFailure} ended={ending !== undefined || task?.status === "CLOSED"} />}
-  <StageNav bar={<NowBar session={barSession} task={task} card={card} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => { followUp.begin();setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] });void query.invalidateQueries({ queryKey: ["work"] }); }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
+  <StageNav bar={<NowBar session={barSession} task={task} card={card} receipt={receipt} taskHref={taskHref} reading={decisions.isPending} readFailed={read.failureCount > 0} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} onDecided={() => {
+    setDecided(decidedWhile(card?.card.createdAt, timeline.events.length + activity.items.length));
+    // The answer already settled the one card, the task's status and the counts in the cache (api/decision-settle.ts): this task is read again a moment later to check them, and nothing else is. A card the answer could not settle
+    // (a card with tabs: several approvals) keeps the earlier follow-up and reads the cards again.
+    if (settledInCache(query, card?.card.id)) reconcileOneTaskLater(query, task?.taskId, id);
+    else { followUp.begin();void query.invalidateQueries({ queryKey: ["session", id] });void query.invalidateQueries({ queryKey: ["decisions"] }); }
+   }} />} session={view} task={task} card={card} cardsRead={!decisions.isPending} activity={activity} steers={steers} taskHref={taskHref}>
    <Stack className="rv-stream-main" gap="sm" miw={0}>
     {followUp.state === "waiting" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Sent. Waiting for Rovara to pick it up…</Text>}
     {followUp.state === "moved" && <Text size="sm" c="dimmed" role="status" data-testid="stream-after-decision">Rovara has your answer and moved on.</Text>}

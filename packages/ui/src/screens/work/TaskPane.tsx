@@ -20,7 +20,8 @@ import { plainFailure } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
 import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
-import { DecisionCard, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
+import { DecisionCard, DecisionReceipt, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
+import type { DecisionReceipt as DecisionReceiptFacts } from "../../api/decision-settle.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { DecisionFrame } from "../../design/DecisionFrame.js";
@@ -159,6 +160,8 @@ export interface TaskPaneProps {
  compact?: boolean;
  readOnly?: boolean;
  row: WorkRow; decisionsError: unknown; onDecided: (taskId: string) => void;
+ /** What this person just decided on the task: kept in the decision's place while no decision waits. */
+ receipt?: DecisionReceiptFacts | undefined;
  /** The task alone on its own page: two columns (the stage on the left; the decision, cost and history on the right), no title of its own (the page has the heading). */
  wide?: boolean;
  /** Give the conversation room by collapsing the task columns when its tray opens. */
@@ -189,7 +192,7 @@ export interface TaskPaneProps {
  /** The task runs on a person's laptop: the hosted Stop sentence is not drawn (the Mac Stop dialog says its own true words). */
  onMac?: boolean | undefined;
 }
-export function TaskPane({ compact = false, readOnly = false, row, decisionsError, onDecided, wide = false, conversationOpen = false, fullPage, steer, onComment, design, pageProjection, sessionEntry, primary, pageLocked = false, aboutSummary, aboutExtra, planChange, retryOffered = false, railOverride, onMac = false }: TaskPaneProps) {
+export function TaskPane({ compact = false, readOnly = false, row, decisionsError, onDecided, receipt, wide = false, conversationOpen = false, fullPage, steer, onComment, design, pageProjection, sessionEntry, primary, pageLocked = false, aboutSummary, aboutExtra, planChange, retryOffered = false, railOverride, onMac = false }: TaskPaneProps) {
  const desktop = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const split = desktop && !conversationOpen;
  const registerStop = useRegisterTaskStopSlot(), taskChip = useTaskChip(), approvalReceipt = taskChip === "checking";
@@ -289,7 +292,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   return <>{proofPart}{/* The merge section on top (primary) already lists each pull request with its state: the card would show the same pull request a second time. */}
    {primary === undefined && <div className="rv-pane-gap">{pulls.length === 0 ? <p className="rv-muted" data-testid="no-pull-request">No pull request yet. Rovara opens it once the proof passes.</p> : pulls.map((pull, index) => <PullRequestCard key={index} pullRequest={pull} />)}</div>}</>;
  };
- const decisionPart = <div className="rv-pane-decision">{decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan) ? <DecisionCard key={decision.card.id} decision={paneDecision!} actions={actions} pane={pane} /> : decision !== undefined && plan.isError && decisionNeedsPlan ? null : <QuietCard row={row} decisionsError={decisionsError} wide={wide} retryOffered={retryOffered} />}</div>;
+ const decisionPart = <div className="rv-pane-decision">{decision !== undefined && actions !== undefined && !(plan.isError && decisionNeedsPlan) ? <DecisionCard key={decision.card.id} decision={paneDecision!} actions={actions} pane={pane} /> : decision !== undefined && plan.isError && decisionNeedsPlan ? null : decision === undefined && receipt !== undefined && !readOnly && receipt.decision.card.kind !== "merge" ? <DecisionReceipt card={receipt.decision.card} outcome={receipt.outcome} at={receipt.at} inPane /> : <QuietCard row={row} decisionsError={decisionsError} wide={wide} retryOffered={retryOffered} />}</div>;
  const side = <aside className="rv-pane-side" aria-label="Cost, history and lessons"><TaskSideCards task={row.task} plan={currentPlan} events={events.data ?? []} /><LessonsUsedCard project={row.project} taskId={row.id} /></aside>;
  // The step tabs read the same rows as "Where this task is", so the two agree (G1204-147).
  const stepRowList = taskStepRows(row.task, failedSections(row.task, proof.data?.items), currentPlan?.version);

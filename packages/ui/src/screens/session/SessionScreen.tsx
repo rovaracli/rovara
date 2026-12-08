@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
 import { createTaskSessionApi, useSession, useSessionTimeline } from "../../api/sessions.js";
 import { useDecisions } from "../../api/decisions.js";
+import { reconcileOneTaskLater, refreshOneTask, refreshTaskOnTick, settledInCache, useDecisionReceipt } from "../../api/decision-settle.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine, setupFailedOf } from "./SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "./TaskEndedNotice.js";
 import { withoutRetryWhilePaused } from "./stop-record.js";
@@ -142,6 +143,7 @@ function TaskPageContents() {
  const commentRelease = useCommentRecordRelease(planComment, commentsOf ?? "", commentsOf === undefined ? undefined : () => workApi.comments(commentsOf), () => query.invalidateQueries({ queryKey: ["work", "comments", commentsOf] }));
  const pendingCard = task === undefined ? undefined : decisions.isError || decisions.failureCount > 0 ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const row: WorkRow | undefined = useMemo(() => (task === undefined ? undefined : workRow(task, pendingCard, new Date())), [task, pendingCard]);
+ const receipt = useDecisionReceipt(task?.taskId, pendingCard !== undefined);
  const { task: designTask, key: designKey, design } = useTaskDesign(session, row?.id);
  const planPending = pendingCard?.card.kind === "approve_plan", planRead = useTaskPlan(row?.id);
  // A delivered instruction beside a pending plan is the one thing the server tells us about a plan change; what changed from the earlier plan is not served (held).
@@ -161,12 +163,14 @@ function TaskPageContents() {
  void heartbeat();const timer = setInterval(() => { void heartbeat(); }, PRESENCE_HEARTBEAT_SECONDS * 1000);return () => { active = false;clearInterval(timer); };
  }, [api, sessionId, query, visible, ready]);
  // A task with no Cloud session (or whose session could not be read) has no notices: its reads are asked again every so often while the page is in view.
- const hasRow = row !== undefined;
+ const hasRow = row !== undefined, taskKey = listed?.taskId ?? (byTask ? id : undefined);
  useEffect(() => {
   if (!visible || (sessionId !== undefined && ready) || !hasRow) return;
-  const timer = setInterval(() => { void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["decisions"] }); }, WORK_REFRESH_SECONDS * 1000);
+  // Only this task is asked for again (its session, or the task list that is its only source without one, and its own plan, proof and events), never every read under "work". The cards are asked for once a minute: a card the page does not know yet is the one thing this poll is for.
+  let ticks = 0;
+  const timer = setInterval(() => { ticks += 1;refreshTaskOnTick(query, ticks, taskKey, sessionId); }, WORK_REFRESH_SECONDS * 1000);
   return () => { clearInterval(timer); };
- }, [visible, sessionId, ready, hasRow, query]);
+ }, [visible, sessionId, ready, hasRow, query, taskKey]);
  // A task that is not set up yet covers the page until its workspace is ready (or setup fails); the session read is asked again meanwhile.
  const refetchSession = read.refetch, refreshSetup = useCallback(() => { void refetchSession(); }, [refetchSession]);
  const setup = useTaskSetup({ status: (read.data ?? read.retained)?.status, createdAt: (read.data ?? read.retained)?.createdAt, readFailed: read.isError, fetching: read.isFetching, visible, refresh: refreshSetup });
@@ -227,7 +231,8 @@ function TaskPageContents() {
   : !session?.you.actions.includes("steer") ? { kind: "unavailable", why: "This session does not allow steering. Read its current controls before changing the work." }
   : !talkWritable(host, scope, ["session"]) ? { kind: "unavailable", why: "Read the current conversation before sending an instruction." }
   : { kind: "send", send: async text => { await send({ kind: "steer", text }, true); } };
- const onDecided = () => { void query.invalidateQueries({ queryKey: ["work"] });if (sessionId !== undefined) void query.invalidateQueries({ queryKey: ["session", sessionId] }); };
+ // The decision already settled the one card, the task's status and the counts in the cache (api/decision-settle.ts); this task alone is read again a moment later to check them. A card the answer could not settle (a card with tabs) reads the cards again.
+ const onDecided = () => { if (settledInCache(query, row?.decision?.card.id)) reconcileOneTaskLater(query, row?.id, sessionId); else { refreshOneTask(query, row?.id, sessionId);void query.invalidateQueries({ queryKey: ["decisions"] }); } };
  const comment = row === undefined ? undefined : async (anchor: string, text: string, replyTo?: string) => {
   const body = { requestId: crypto.randomUUID(), document: "plan", text, anchor, ...(replyTo === undefined ? {} : { replyTo }) };
   const result = await planComment.run("comment", body, frozen => createApiClient(host).send("POST", "/v1/app/tasks/" + encodeURIComponent(row.id) + "/comments", frozen, { parse: (value: unknown) => value }, { retry: "never", pendingIsUnknown: true }));
@@ -292,7 +297,7 @@ function TaskPageContents() {
   {(row === undefined || hasAnswer) && conversation !== false && <div className="rv-task-bar">{conversation}</div>}
   {designTask !== undefined && <DesignActions task={designTask} sessionKey={designKey} />}
   {session !== undefined && fullTask !== undefined && <AnsweredSection session={session} task={fullTask} />}
-  {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : reviewAtTop && session !== undefined && fullTask !== undefined ? <ReviewChoices onPage session={session} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} planChange={planChange} steer={steer} onComment={comment} design={design} />}
+  {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : reviewAtTop && session !== undefined && fullTask !== undefined ? <ReviewChoices onPage session={session} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} receipt={receipt} planChange={planChange} steer={steer} onComment={comment} design={design} />}
   {(row === undefined || hasAnswer) && <>{sessionHeld}{session !== undefined && <SessionFacts session={session} />}</>}
   {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} steers={steers} onUserMessage={wantSteers} />}
   <details className="rv-task-section" open={shareRequest > 0 || undefined}><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
