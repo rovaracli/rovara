@@ -1,7 +1,8 @@
 // DEC 254zzz84 (1): the company's per-step AI models (the "AI models" card in setup's "AI and spending" step and in Company settings). Rovara Code holds the setting and
 // chooses each step's model with it (Code core-host/agent-model-routes.ts, core-host/gateway-model-selection.ts); Cloud passes the signed-in person's request on:
 //
-//   GET  /v1/app/org/agent-models    -> Code GET  /v1/app/agent-models (any member)      { revision, steps: [...], offered: [...], canChange }
+//   GET  /v1/app/org/agent-models    -> Code GET  /v1/app/agent-models (any member)      { revision, steps: [...], offered: [...], canChange, sources?: [{ source, models }] }
+//                                       `sources` (from Code's optional `offered.sources`): which source offers which model, in the company's saved order; absent from an older Code or gateway.
 //   POST /v1/app/org/agent-models    -> Code POST /v1/app/agent-models (owner or admin)  { action: "set", stage, model, expectedRevision } | { action: "clear", stage, expectedRevision }
 //
 // Rules:
@@ -95,7 +96,33 @@ export interface AgentModelStep {
 /** What the card says about a live model (optional on an offered row; only the facts a row carries are kept). */
 export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true }
 /** `displayNames`: a model id's friendly name, for the offered models and the models the steps are set to (Code's optional `displayName` next to a model id). A model without one is shown by its id. */
-export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string> }
+export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string>; sources?: AgentModelSourceGroup[] }
+
+/** The sources a company's models come from (Code's GATEWAY_AGENT_SOURCES), each with the label word Code's gateway gives its group (OFFERED_SOURCE_LABEL_KEYS). */
+const SOURCE_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze({ rovara: "rovara_ai", anthropic_key: "own_anthropic_key", bedrock_byo: "own_bedrock", openai_key: "own_openai_key", openrouter_key: "own_openrouter_key", custom_endpoint: "own_endpoint" });
+/** One source's models of the offered list (Code's `offered.sources[]`): the source that would run and pay for each, in the company's saved source order. A model is under the first source that offers it. */
+export interface AgentModelSourceGroup { source: string; models: string[] }
+
+/**
+ * Which source offers which model (Code's optional `offered.sources`, from a gateway that sends it). Read whole or not at all: a list of groups that is not exactly the offered list (a name that is not offered, a name twice, a name left out,
+ * a source twice, an unknown source or label) says nothing about who runs what, so the card shows the flat list as it always did. Absent: undefined.
+ */
+function sourceGroupsOf(value: unknown, names: readonly string[]): AgentModelSourceGroup[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > Object.keys(SOURCE_LABEL_KEYS).length) return undefined;
+  const offered = new Set(names), placed = new Set<string>(), seen = new Set<string>(), groups: AgentModelSourceGroup[] = [];
+  for (const raw of value as unknown[]) {
+    if (!plain(raw) || !exactly(raw, ["source", "labelKey", "models"]) || typeof raw["source"] !== "string" || !Object.hasOwn(SOURCE_LABEL_KEYS, raw["source"]) || SOURCE_LABEL_KEYS[raw["source"]] !== raw["labelKey"] || seen.has(raw["source"])) return undefined;
+    const models = raw["models"];
+    if (!Array.isArray(models) || models.length === 0 || models.length > OFFERED_MAX) return undefined;
+    for (const name of models as unknown[]) {
+      if (typeof name !== "string" || !offered.has(name) || placed.has(name)) return undefined;
+      placed.add(name);
+    }
+    seen.add(raw["source"]);
+    groups.push({ source: raw["source"], models: (models as string[]).slice() });
+  }
+  return placed.size === offered.size ? groups : undefined;
+}
 
 function stepOf(value: unknown, names: Map<string, string>): AgentModelStep | undefined {
   if (!plain(value) || !isStage(value["stage"])) return undefined;
@@ -187,7 +214,8 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
     steps.push(listed === undefined ? step : { ...step, effective: { ...step.effective!, priceUsdPerMillion: listed } });
   }
   steps.sort((a, b) => AGENT_MODEL_STAGES.indexOf(a.stage) - AGENT_MODEL_STAGES.indexOf(b.stage));
-  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }), ...(displayNames.size === 0 || displayNames.size > DISPLAY_NAMES_MAX ? {} : { displayNames: Object.fromEntries(displayNames) }) };
+  const sources = offered["sources"] === undefined ? undefined : sourceGroupsOf(offered["sources"], names);
+  return { revision: state["revision"], steps, offered: names, ...(Object.keys(facts).length === 0 ? {} : { facts }), ...(displayNames.size === 0 || displayNames.size > DISPLAY_NAMES_MAX ? {} : { displayNames: Object.fromEntries(displayNames) }), ...(sources === undefined ? {} : { sources }) };
 }
 
 const errorOf = (error: CodeError): Plain | undefined => (plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined);

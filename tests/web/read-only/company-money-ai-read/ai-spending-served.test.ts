@@ -103,6 +103,71 @@ describe('AI and spending: the models section names a source only when the serve
   expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull();
  });
 });
+const BY_SOURCE = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'us.amazon.nova-pro-v1:0', 'gpt-6.2-sol'];
+const bySource = (groups: unknown, offered: string[] = BY_SOURCE) => (r: { path: string }) => r.path.endsWith('agent-models') ? { status: 200, body: { ...models, offered, ...(groups === undefined ? {} : { sources: groups }) } } : undefined;
+const GROUPS = [{ source: 'bedrock_byo', models: ['claude-opus-5-5', 'claude-sonnet-5-5'] }, { source: 'rovara', models: ['claude-haiku-5-5', 'us.amazon.nova-pro-v1:0'] }, { source: 'openai_key', models: ['gpt-6.2-sol'] }];
+const ORDERED = { ...sources, order: ['bedrock_byo', 'rovara', 'openai_key'], sources: [rovara, own('bedrock_byo', true, true), own('openai_key', true, true)] };
+const serveModels = (groups: unknown, offered?: string[]) => async (r: { path: string }) => {
+ const models = bySource(groups, offered)(r);
+ return r.path.includes('model-sources') ? { status: 200, body: ORDERED } : models === undefined ? reply(r as never) : models;
+};
+describe('AI and spending: the models are grouped by the source that would run them', () => {
+ it('lists each source under its plain heading in the saved order, with a count and its model names', async () => {
+  mount('/app/admin/ai-spending', serveModels(GROUPS));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  const list = await within(section).findByRole('list', { name: 'Models by source' });
+  const rows = within(list).getAllByRole('listitem');
+  expect(rows.map(row => row.querySelector('strong')?.textContent)).toEqual(['Your Bedrock', "Rovara's AI", 'Your OpenAI key']);
+  expect(rows.map(row => row.querySelector('.g2-end')?.textContent)).toEqual(['2 models', '2 models', '1 model']);
+  expect(rows[0]!.textContent).toContain('Claude Opus 5.5, Claude Sonnet 5.5');
+  expect(rows[1]!.textContent).toContain('Claude Haiku 5.5');
+  expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy();
+  // Grouped, the old "every source in your order" line is replaced by the groups themselves.
+  expect(within(section).queryByTestId('models-from-all-sources')).toBeNull();
+ });
+ it('follows the served order, not a fixed one, and names every kind of source plainly', async () => {
+  const all = [{ source: 'custom_endpoint', models: ['claude-opus-5-5'] }, { source: 'openrouter_key', models: ['claude-sonnet-5-5'] }, { source: 'anthropic_key', models: ['claude-haiku-5-5'] }, { source: 'openai_key', models: ['gpt-6.2-sol'] }, { source: 'rovara', models: ['us.amazon.nova-pro-v1:0'] }];
+  mount('/app/admin/ai-spending', serveModels(all));
+  const list = await screen.findByRole('list', { name: 'Models by source' });
+  expect(within(list).getAllByRole('listitem').map(row => row.querySelector('strong')?.textContent)).toEqual(['Your endpoint', 'Your OpenRouter key', 'Your Anthropic key', 'Your OpenAI key', "Rovara's AI"]);
+ });
+ it('a model served by the first source that offers it appears once, under that source only', async () => {
+  mount('/app/admin/ai-spending', serveModels(GROUPS));
+  const list = await screen.findByRole('list', { name: 'Models by source' });
+  expect(within(list).getAllByText(/Claude Sonnet 5\.5/u)).toHaveLength(1);
+  expect(list.textContent.match(/Claude Opus 5\.5/gu)).toHaveLength(1);
+ });
+ it('does not name Rovara in the title when the groups show who runs what', async () => {
+  mount('/app/admin/ai-spending', async r => r.path.endsWith('/org/agent-ai') ? { status: 200, body: rovaraPays } : (await serveModels(GROUPS)(r)));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  await within(section).findByRole('list', { name: 'Models by source' });
+  expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy();
+  expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull();
+ });
+ it.each([
+  ['an unknown source', [{ source: 'mystery', models: BY_SOURCE }]],
+  ['a model in two groups', [{ source: 'rovara', models: BY_SOURCE }, { source: 'bedrock_byo', models: ['claude-opus-5-5'] }]],
+  ['a model that is not offered', [{ source: 'rovara', models: [...BY_SOURCE, 'not-offered'] }]],
+  ['a model left out of the groups', [{ source: 'rovara', models: BY_SOURCE.slice(1) }]],
+  ['a source twice', [{ source: 'rovara', models: BY_SOURCE.slice(0, 2) }, { source: 'rovara', models: BY_SOURCE.slice(2) }]],
+  ['an empty group', [{ source: 'rovara', models: BY_SOURCE }, { source: 'bedrock_byo', models: [] }]],
+  ['groups that are not a list', { rovara: BY_SOURCE }],
+ ])('groups that do not add up to the list (%s) show the flat list instead, never half a picture', async (_name, groups) => {
+  mount('/app/admin/ai-spending', serveModels(groups));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  expect(await within(section).findByText(/Claude Opus 5\.5, Claude Sonnet 5\.5, Claude Haiku 5\.5/u)).toBeTruthy();
+  expect(within(section).queryByRole('list', { name: 'Models by source' })).toBeNull();
+ });
+});
+describe('AI and spending: a gateway older than the groups shows the flat list', () => {
+ it('no groups served: one flat list of every offered model, and with more than one source the line that says a later source is used only when the earlier ones cannot', async () => {
+  mount('/app/admin/ai-spending', serveModels(undefined));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  expect(await within(section).findByText(/Claude Opus 5\.5, Claude Sonnet 5\.5, Claude Haiku 5\.5/u)).toBeTruthy();
+  expect(within(section).queryByRole('list', { name: 'Models by source' })).toBeNull();
+  expect(within(section).getByTestId('models-from-all-sources').textContent).toBe(MODELS_FROM_ALL_SOURCES);
+ });
+});
 describe('AI and spending: the models list says it covers every source in the order', () => {
  it('with two sources in the order, one line says a later source is used only when the earlier ones cannot run the model', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['bedrock_byo', 'rovara'], sources: [rovara, own('bedrock_byo', true, true)] }));
