@@ -40,6 +40,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },
  // Work was once /app/work: a saved or typed address lands on the Work page instead of "Not found".
  { path: "work", element: <PreviewRedirect to="/app/live" /> },
+ // /app/settings is not a page of its own: company owners and admins (who have the admin area) land on Company settings, everyone else on their Account.
+ { path: "settings", element: <PreviewRedirect to={features.admin ? "/app/admin/settings" : "/app/account"} /> },
  { path: "sessions/new", lazy: async () => ({ Component: (await import("./screens/session/NewSessionScreen.js")).NewSessionScreen }) },
  { path: "inbox", lazy: async () => ({ Component: (await import("./screens/inbox/InboxPreviewScreen.js")).InboxPreviewScreen }) },
  // The unlinked preview addresses redirect to the real pages and keep the query and the fragment (a saved ?task= or ?item= link still opens the same item).

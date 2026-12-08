@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { mount } from './harness.js';
+import { MODELS_FROM_ALL_SOURCES } from '../../../../packages/ui/src/screens/company-money-ai-read/AiSourcesReadScreen.js';
 import { failed, models, reply, sources } from './fixtures.js';
 const rovara = { source: 'rovara', available: true, connected: true, inOrder: false };
 const own = (source: string, connected: boolean | null, inOrder = false) => ({ source, available: true, connected, inOrder });
@@ -100,6 +101,19 @@ describe('AI and spending: the models section names a source only when the serve
   const section = await screen.findByRole('region', { name: 'Models' });
   await waitFor(() => expect(within(section).getByRole('heading', { name: 'Models you can use' })).toBeTruthy());
   expect(screen.queryByText(/Models offered through Rovara/u)).toBeNull();
+ });
+});
+describe('AI and spending: the models list says it covers every source in the order', () => {
+ it('with two sources in the order, one line says a later source is used only when the earlier ones cannot run the model', async () => {
+  mount('/app/admin/ai-spending', serve({ ...sources, order: ['bedrock_byo', 'rovara'], sources: [rovara, own('bedrock_byo', true, true)] }));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  expect((await within(section).findByTestId('models-from-all-sources')).textContent).toBe(MODELS_FROM_ALL_SOURCES);
+ });
+ it('with one source in the order, there is no such line', async () => {
+  mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key'], sources: [rovara, own('anthropic_key', true, true)] }));
+  const section = await screen.findByRole('region', { name: 'Models' });
+  await within(section).findByText(/fixture-model|Fixture/iu);
+  expect(within(section).queryByTestId('models-from-all-sources')).toBeNull();
  });
 });
 describe('AI and spending: the models section lists offered[]', () => {

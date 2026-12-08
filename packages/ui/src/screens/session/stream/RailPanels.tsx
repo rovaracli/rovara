@@ -14,6 +14,7 @@ import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
+import { activityErrorWords } from "../../../text/failure-words.js";
 import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
@@ -206,7 +207,7 @@ export function RailActivity({ activity, steers }: { activity: ReturnType<typeof
      case "tool": return <ToolCallLine key={key} item={item} retried={retried.has(key)} stepFailed={failedOps.has(item.operationId)} times={once.times.get(key) ?? 1} />;
      case "note": if (isTechnicalNote(item.text)) return <Stack key={key} gap={2}><Text size="sm" c="dimmed">{TECHNICAL_NOTE}</Text><DetailsToggle><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={item.text} /></Text></DetailsToggle></Stack>;
       return <Text key={key} size="sm" c="dimmed"><VisibleText text={plainNote(item.text, reviewed.has(key))} /></Text>;
-     default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.text} /></Text>;
+     default: return <Text key={key} size="sm" c="dimmed"><VisibleText text={item.kind === "error" ? activityErrorWords(item.text) : item.text} /></Text>;
     }
    })}</Stack>}
   {state.trouble === "stopped" && <ReadFailed words="Couldn't load what the agent is doing." error={undefined} retry={retry} />}
