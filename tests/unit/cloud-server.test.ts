@@ -185,7 +185,7 @@ function setUp(shared?: { code: ReturnType<typeof fakeCode>; store: SessionStore
   const code = shared?.code ?? fakeCode();
   const store = shared?.store ?? new LocalSessionStore(undefined, { environment: {} });
   const logged: Array<Record<string, unknown>> = [];
-  const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "projects:members", fetch: code.fetchImpl });
+  const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "projects:members", fetch: code.fetchImpl, accessKeptMs: 0, screenReadsKeptMs: 0 });
   const work = shared?.work ?? new LocalWorkSessionStore();
   const clock = { ms: Date.parse("2026-11-14T12:00:00.000Z") };
   const handler = createCloudHandler({ client, store, work, origin: "https://cloud.example.test", org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: true, log: (event) => { logged.push(event); }, now: () => new Date(clock.ms) });

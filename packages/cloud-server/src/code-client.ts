@@ -7,7 +7,7 @@ import type { CodeSession, RefreshGuard } from "./sessions.js";
 import type { GithubPending } from "./github-connect.js";
 import type { ConnectPending } from "./connect-flow.js";
 import type { LinkPending } from "./sign-in-links.js";
-import { TaskListCache } from "./task-list-cache.js";
+import { ACCESS_TTL_MS, TASK_LIST_LONG_TTL_MS, TaskListCache, taskListKey } from "./task-list-cache.js";
 
 /** L4-SIGNIN: a Slack workspace id as Slack names one (a "T", then 6 to 15 capital letters or digits). The one shape the hint may have, here, in Code and in the browser. */
 const SLACK_WORKSPACE_HINT = /^T[A-Z0-9]{6,15}$/u;
@@ -26,7 +26,17 @@ export interface CodeClientOptions {
   fetch?: typeof fetch;
   /** How long a read waits before its one retry after Code (or the gateway in front of it) answered 429, in milliseconds. Default 300 to 800, so calls made together do not retry together. */
   busyBackoffMs?: () => number;
+  /** The most second tries after a 429 this client (one per Lambda instance) makes together: a bucket of `capacity` that refills `perSecond` each second. Beyond it a throttled read is answered "busy" at once, so a burst does not double. Default: BUSY_RETRY_BUDGET. */
+  busyRetryBudget?: { capacity: number; perSecond: number };
+  /** How long Code's access answer is kept per login, in milliseconds. Default ACCESS_TTL_MS; 0 asks Code every time (tests that change a person's company or role between two calls). */
+  accessKeptMs?: number;
+  /** How long Home's, Live's and the overview's task reads are kept per login, in milliseconds. Default TASK_LIST_LONG_TTL_MS; 0 reads Code every time (tests that change a task between two reads). */
+  screenReadsKeptMs?: number;
 }
+/** The default shared allowance of second tries after a gateway 429, per client: about 8 at once, then 2 a second (a burst of 165 calls with 15% throttled asks again for 8, not 25). */
+export const BUSY_RETRY_BUDGET = { capacity: 8, perSecond: 2 } as const;
+/** The wait before a throttled read's one second try when no wait is injected: 300 ms plus up to 1.2 s at random (calls throttled together do not come back together). */
+const busyWaitMs = (): number => 300 + Math.floor(Math.random() * 1200);
 
 /** Who the person is and what they can use (Code's access check, spec 063 FR-004). */
 export interface CodeAccess {
@@ -237,10 +247,31 @@ export class CodeClient {
   private guard: RefreshGuard | undefined;
   /** The short per-person memory of Code's task list (task-list-cache.ts). Every write made through `json` clears it. */
   readonly taskLists = new TaskListCache();
+  /** The short per-login memory of Code's access answer (`access`). Every write made through `json` clears it, and so does a sign-out. */
+  private readonly accessAnswers: TaskListCache;
+  /** How long Home's, Live's and the overview's task list and whole-task reads are kept (CodeClientOptions.screenReadsKeptMs). */
+  readonly screenReadsKeptMs: number;
+  private retryTokens: number;
+  private retryAt = Date.now();
+  /** Counts each write sent through `json` and each one that ended: a live access check that was out while a write was sent or answered does not keep its (possibly older) answer. */
+  private writeEvents = 0;
 
   constructor(private readonly options: CodeClientOptions) {
     this.base = options.baseUrl.replace(/\/+$/u, "");
     this.fetchImpl = options.fetch ?? fetch;
+    this.retryTokens = (options.busyRetryBudget ?? BUSY_RETRY_BUDGET).capacity;
+    this.accessAnswers = new TaskListCache(undefined, options.accessKeptMs ?? ACCESS_TTL_MS);
+    this.screenReadsKeptMs = options.screenReadsKeptMs ?? TASK_LIST_LONG_TTL_MS;
+  }
+
+  /** Takes one second try from the shared allowance; false when it is spent (the read is then answered busy without being sent again). */
+  private takeRetry(): boolean {
+    const budget = this.options.busyRetryBudget ?? BUSY_RETRY_BUDGET, now = Date.now();
+    this.retryTokens = Math.min(budget.capacity, this.retryTokens + Math.max(0, now - this.retryAt) / 1000 * budget.perSecond);
+    this.retryAt = now;
+    if (this.retryTokens < 1) return false;
+    this.retryTokens -= 1;
+    return true;
   }
 
   /**
@@ -355,9 +386,28 @@ export class CodeClient {
     return { ...tokens, access };
   }
 
-  /** The access check as the person; refreshes the session's token when it has expired. */
-  async access(session: CodeSession): Promise<CodeAccess> {
-    const access = await this.json<CodeAccess>(session, "/v1/dev/access", { method: "POST", body: {} });
+  /**
+   * The access check as the person; refreshes the session's token when it has expired.
+   * Always live (Code is asked now, never a kept answer, and never joins a read already under way) unless `cache: true`, which only a PAGE READ (a GET route: `accessOptionsFor`) passes. Every action (POST, PUT, PATCH, DELETE:
+   * approve, merge, spend, settings, invites, role changes ...) is live, so a person removed a moment ago is refused at once whatever is kept.
+   * A page read may use the answer kept per login (the person, their company and the login itself: task-list-cache.ts `taskListKey`) for ACCESS_TTL_MS at most, and page reads made together share one read: on beta it was a quarter of the calls made to Code, about 600 ms each.
+   * A live check puts its own answer in place of the kept one, and a live check that is denied (a refusal, or no company) or answers a different company or role clears it, so the next page read sees what the action saw.
+   * Never kept: an answer that names no company, a failed read, a session that does not name its company and person. A write made through this client and a sign-out clear it too.
+   */
+  async access(session: CodeSession, options: { cache?: boolean } = {}): Promise<CodeAccess> {
+    const key = taskListKey(session, "/v1/dev/access");
+    const read = () => this.json<CodeAccess>(session, "/v1/dev/access", { method: "POST", body: {} });
+    let access: CodeAccess;
+    if (key === undefined) access = await read();
+    else if (options.cache === true) {
+      access = await this.accessAnswers.read(key, read);
+      if (typeof access?.companyId !== "string" || access.companyId === "") this.accessAnswers.forget(key);
+    } else {
+      const writesBefore = this.writeEvents;
+      try { access = await read(); } catch (error) { this.accessAnswers.forget(key);throw error; }
+      // A write sent while this check was out may have changed the person's membership or role: the answer is used once, never kept.
+      if (typeof access?.companyId === "string" && access.companyId !== "" && writesBefore === this.writeEvents) this.accessAnswers.put(key, structuredClone(access)); else this.accessAnswers.forget(key);
+    }
     const before = session.access as CodeAccess | undefined;
     // The stored sign-in keeps the company Code names now (company-caller.ts reads it for Cloud's own session records), so it is saved when it moved.
     if (before?.companyId !== access.companyId || before?.companyRole !== access.companyRole) session.changed = true;
@@ -365,12 +415,20 @@ export class CodeClient {
     return access;
   }
 
+  /** Forgets this login's kept access answer (sign-out, an ended sign-in). */
+  forgetAccess(session: CodeSession): void {
+    const key = taskListKey(session, "/v1/dev/access");
+    if (key !== undefined) this.accessAnswers.forget(key);
+  }
+
   /** A JSON call to Code as the person. Throws CodeError for Code's refusals and SignInEnded when no refresh is possible. */
   async json<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } } = {}): Promise<T> {
     if (mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) return this.exchange<T>(session, path, init);
     // A write: no list answer taken before it may be shown after it, so the memory is cleared before it is sent and again once it has answered (or failed, its outcome then unknown).
     this.taskLists.invalidate();
-    try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate(); }
+    this.accessAnswers.invalidate();
+    this.writeEvents += 1;
+    try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate();this.accessAnswers.invalidate();this.writeEvents += 1; }
   }
 
   private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }): Promise<T> {
@@ -401,11 +459,13 @@ export class CodeClient {
    * A Retry-After the gateway sent is honoured: never asked sooner, and not asked again at all when it is longer than BUSY_RETRY_AFTER_MAX_MS.
    * The caller decides whether the call may be sent twice (`asksAgainWhenBusy`); this only decides whether to wait.
    */
-  private async askAgainWhenBusy(first: Response, again: () => Promise<Response>, deadline?: number): Promise<Response> {
+  private async askAgainWhenBusy(first: Response, again: () => Promise<Response>, deadline?: number, budgeted = false): Promise<Response> {
     if (first.status !== 429 || !gatewayThrottle(await first.clone().json().catch(() => undefined))) return first;
     const asked = retryAfterMs(first.headers.get("retry-after"), Date.now());
-    const wait = Math.max(this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500), asked ?? 0);
+    const wait = Math.max((this.options.busyBackoffMs ?? busyWaitMs)(), asked ?? 0);
     if ((asked !== undefined && asked > BUSY_RETRY_AFTER_MAX_MS) || (deadline !== undefined && deadline - Date.now() <= wait + 1_000)) return first;
+    // The allowance is shared by every call this instance makes: a burst of throttled reads asks again for a few of them, not all (a sign-in's own checks are not counted).
+    if (budgeted && !this.takeRetry()) return first;
     await first.body?.cancel().catch(() => undefined);
     await new Promise<void>((resolve) => { setTimeout(resolve, wait); });
     const second = again();
@@ -428,7 +488,7 @@ export class CodeClient {
     if (!mayResend) writesSent.set(session, codeWritesSent(session) + 1);
     const firstWork = send(used);
     let first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
-    if (asksAgainWhenBusy(method, path)) first = await this.askAgainWhenBusy(first, () => send(used), deadline);
+    if (asksAgainWhenBusy(method, path)) first = await this.askAgainWhenBusy(first, () => send(used), deadline, true);
     if (!mayResend && first.ok) writesAnswered.set(session, codeWritesAnswered(session) + 1);
     if (first.status !== 401) return first;
     try {

@@ -106,16 +106,16 @@ export function detailedRow(raw: unknown): unknown {
 /**
  * The person's own tasks, newest first, from Code's detailed list (`GET /v1/dev/tasks?detail=1`, Code #1045): each row with its workflow stage, pull requests, cost and run limit,
  * so no task is read one by one. Up to `pages` pages of LIST_PAGE (every caller asks for one), starting after `cursor` when it is given; `next` is Code's cursor when it says there are more.
- * `served` is false when no row carries any detail at all (a Code without the detail list answers its plain rows). Each page read is shared per person for a few seconds (task-list-cache.ts).
+ * `served` is false when no row carries any detail at all (a Code without the detail list answers its plain rows). Each page read is shared per person for a few seconds, or for `ttlMs` when the caller asks for longer (Home, Live and the overview: task-list-cache.ts).
  */
-export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number, from?: string): Promise<{ rows: unknown[]; served: boolean; next?: string }> {
+export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number, from?: string, ttlMs?: number): Promise<{ rows: unknown[]; served: boolean; next?: string }> {
   const rows: unknown[] = [];
   let cursor = from;
   let next: string | undefined;
   for (let page = 0; page < pages && rows.length < max; page += 1) {
     const query = new URLSearchParams({ detail: "1", limit: String(LIST_PAGE), ...(cursor === undefined ? {} : { cursor }) });
     const path = `/v1/dev/tasks?${query.toString()}`;
-    const answer = await cachedTaskList(client, session, path, () => client.json<{ tasks?: unknown[]; nextCursor?: unknown }>(session, path, { headers: TASK_VIEW }));
+    const answer = await cachedTaskList(client, session, path, () => client.json<{ tasks?: unknown[]; nextCursor?: unknown }>(session, path, { headers: TASK_VIEW }), ttlMs);
     rows.push(...list(answer.tasks, max - rows.length));
     cursor = typeof answer.nextCursor === "string" && answer.nextCursor !== "" && answer.nextCursor.length <= CURSOR_MAX ? answer.nextCursor : undefined;
     next = cursor;

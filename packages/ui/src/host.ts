@@ -26,6 +26,8 @@ export interface AppHost {
  openExternal(this: void, url: string): void;navigate(url: string): void;
  saveFile(name: string, data: Blob): void;
  signIn(this: void, returnPath: string, options?: { automatic?: boolean; /** "Sign in to join": the invite the join page looked up (lookUpInvite) picks the company, on Cloud's server. */ join?: boolean; /** L4-SIGNIN: the sign-in page's own button for one method ("Sign in with Slack" / "Sign in with GitHub"). */ method?: "slack" | "github"; /** L4-SIGNIN: "Use a different workspace": sign in with no remembered Slack workspace, and forget it. */ differentWorkspace?: boolean }): void;signOut(this: void): Promise<void>;
+ /** Whether the server now serves a newer build of this app than the page loaded (its small `/app/version` answer, a few minutes apart). Absent on a host with no such server (desktop). Never throws: any failure is "no". */
+ newerAppAvailable?(this: void): Promise<boolean>;
  /** L4-SIGNIN: which sign-in buttons Code offers (Slack, GitHub); undefined when that cannot be read, and the page then shows its one plain Sign in button. Absent on a host with one button. */
  signInOffer?(this: void): Promise<{ slack: boolean; github: boolean } | undefined>;
  /** L4-SIGNIN: the Slack workspace id this browser last signed in with (a non-sensitive id kept only here), or undefined. */

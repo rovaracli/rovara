@@ -303,6 +303,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       const session = id === undefined ? undefined : await options.store.get(id);
       if (id !== undefined && session !== undefined && sameText(request.headers["x-rovara-csrf"] ?? "", session.csrf)) {
         await options.store.delete(id);
+        options.client.forgetAccess(session);
         // The sign-in ends at Code too, so the tokens are no use to anyone who copied them.
         const revoked = await options.client.revoke(session);
         log({ event: revoked ? "cloud.signed_out" : "cloud.revoke_failed", developerId: session.access.developerId });
@@ -331,6 +332,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         if (codeWritesAnswered(session) !== answeredBefore) return unknownApproval();
         if (error instanceof SignInEnded) {
           await options.store.delete(id);
+          options.client.forgetAccess(session);
           return signInPage();
         }
         throw error;
@@ -397,6 +399,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         if (writeAnswered) { const unknown = codeOutcomeUnknown(); return json(unknown.status, unknown.body); }
         if (error instanceof SignInEnded) {
           await options.store.delete(id);
+          options.client.forgetAccess(session);
           return signInAgain();
         }
         if (isCodeOutcomeUnknown(error)) return json(error.status, error.body);
@@ -427,6 +430,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
           const writesBefore = codeWritesSent(using);
           try {
             answer = await afterForward(using, () => route.answer({
+              method: route.method,
               ...(serverReadDeadline === undefined ? {} : { serverReadDeadline }),
               client: options.client, session: using, params: match.slice(1).map((part) => decodeURIComponent(part)), query: request.query, body, org: options.org, now,
               // Cloud's sessions as the person's company sees them, by the company Code named in its latest access check for this sign-in (kept
@@ -461,6 +465,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         if (writeAnswered) { const unknown = codeOutcomeUnknown(); return json(unknown.status, unknown.body); }
         if (error instanceof SignInEnded) {
           await options.store.delete(id);
+          options.client.forgetAccess(session);
           return signInAgain();
         }
         // Code's own refusal (403, 404, 409 …) reaches the app as Code worded it.

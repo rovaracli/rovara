@@ -224,13 +224,13 @@ describe("G1204-75 a project's setup-status asks Code for its checklist and its 
     expect(took).toBeLessThan(DELAY * 2.7);
   });
 
-  it("Home's seven sidebar projects: the same 21 Code reads as before (7 each of access, checklist, Environment), each answer two rounds deep instead of three", async () => {
+  it("Home's seven sidebar projects: 15 Code reads (one shared access check, 7 each of checklist and Environment), each answer two rounds deep instead of three", async () => {
     const w = setUp(setupCode(40));
     const ada = await w.signIn("ada");
     const names = Array.from({ length: 7 }, (_, n) => `p${String(n)}`);
     const answers = await Promise.all(names.map((name) => w.send("GET", `/v1/web/projects/${name}/setup-status`, ada)));
     expect(answers.map((answer) => answer.status)).toEqual(Array(7).fill(200));
-    expect(w.calls.filter((call) => call.path.endsWith("/setup-status") || call.path.endsWith("/environment") || call.path === "/v1/dev/access")).toHaveLength(21);
+    expect(w.calls.filter((call) => call.path.endsWith("/setup-status") || call.path.endsWith("/environment") || call.path === "/v1/dev/access")).toHaveLength(15);
   });
 
   it("an Environment or AI read that fails never breaks the checklist, and a checklist that is read still answers 200", async () => {

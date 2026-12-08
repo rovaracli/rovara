@@ -45,7 +45,7 @@ function HomeContent() {
  const { needs, tasks, lessons } = useNeedsYou(), sent = home.isError ? undefined : home.data?.cards;
  // One count and one list for Home, Inbox and the sidebar (api/needs-you.ts): a task that has its own decision card or question is not drawn twice.
  const cards = sent === undefined ? undefined : needs === undefined ? sent : homeCardsToDraw(sent, needs.rows), total = needs?.count ?? home.data?.total ?? 0, hidden = needs?.hidden ?? 0, ready = cards !== undefined;
- useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
+ useEffect(() => { if (!ready) return;const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => invalidator.notice(notice), onStatus: () => undefined, onReset: () => invalidator.reset(), onTick: () => invalidator.tick() });realtime.start();return () => { realtime.stop();invalidator.stop(); }; }, [host, query, ready]);
  useEffect(() => {
  if (cards === undefined) return;
  for (const card of previous.current ?? []) if (!cards.some(next => next.cardId === card.cardId)) announce(card.title + " no longer needs you");

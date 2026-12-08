@@ -91,7 +91,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => {
    invalidator.notice(notice);
    if (notice.type === "session.updated" && timer === undefined) timer = setTimeout(() => { timer = undefined;void query.invalidateQueries({ queryKey: ["project", project, "overview"] }); }, LIVE_REFETCH_DEBOUNCE_MS);
-  }, onStatus: setConnection, onReset: () => invalidator.reset() });
+  }, onStatus: setConnection, onReset: () => invalidator.reset(), onTick: () => invalidator.tick([{ queryKey: ["project", project, "overview"], exact: true }]) });
   realtime.start();return () => { clearTimeout(timer);realtime.stop();invalidator.stop(); };
  }, [host, project, query, ready]);
  if (project === undefined || read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
