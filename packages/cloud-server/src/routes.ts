@@ -608,7 +608,7 @@ export const ROUTES: Route[] = [
   },
   {
     // POST /v1/app/realtime/token: live updates are not on Code yet. The app reads a 404 here as "live updates are off" and reads its screens again
-    // every 30 seconds, where any other answer would keep it reconnecting.
+    // every minute while the page is in view, where any other answer would keep it reconnecting.
     method: "POST", path: /^\/realtime\/token$/u,
     answer: () => Promise.resolve({ status: 404, body: { error: { code: "NOT_FOUND", message: "Live updates aren't on Rovara Code yet." } } }),
   },

@@ -597,6 +597,7 @@
     "tests/web/read-only/wiki-skills-read/states.test.ts": 0.808,
     "tests/web/read-state-busy-1208.test.ts": 0.6,
     "tests/web/realtime-client.test.ts": 0.018,
+    "tests/web/realtime-reset-cost-1208.test.ts": 0.05,
     "tests/web/removed-member.test.ts": 0.061,
     "tests/web/repo-picker.test.ts": 2.027,
     "tests/web/retry-feedback-1208.test.ts": 2.068,
