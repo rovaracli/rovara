@@ -52,6 +52,14 @@ export function settledWords(kind: ReadDecision["card"]["kind"], outcome: Settle
  return { title: "Changes requested by you" + when, next: "Sent back for changes. Rovara goes on from here." };
 }
 
+/** The card once decided: who, when and what Rovara does next. Also what a page keeps in the card's place after the list stops carrying it, so the receipt does not vanish with the card. */
+export function DecisionReceipt({ card, outcome, at, inPane = false, frameProps }: { card: ReadDecision["card"]; outcome: SettledOutcome; at: number; inPane?: boolean; frameProps?: Record<string, unknown> }) {
+ const words = settledWords(card.kind, outcome, at);
+ return <DecisionFrame as="section" headingLevel={inPane ? 3 : 2} title={words.title} aria-label="Your decision" aria-labelledby={undefined} actions={null} data-risk={card.risk} data-kind={card.kind} data-testid="decision-settled" {...frameProps}>
+  <p role="status">{words.next}</p>
+ </DecisionFrame>;
+}
+
 export interface DecisionCardActions {
  /** Records on the server that the evidence of what was SHOWN (the decision's digest) was opened; resolves when it is recorded. */
  onOpenEvidence(tab?: DecisionTabId): Promise<void>;
@@ -297,10 +305,7 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
  const design = card.kind === "approve_plan" ? actions.design : undefined;
  const designBox = page === undefined && !authorityRefused && design !== undefined && <div className="rv-decision-design">{design.hint && <p className="rv-design-hint" role="status">This may need design review.</p>}<Button busy={busy} pending={pending === "design"} pendingLabel="Asking…" disabled={approvalUnknown} onClick={() => { void run(async () => { await design.onDesignFirst();setNote(<p role="status">Asked for design review first. Rovara reviews the design before it builds.</p>); }, false, "design"); }}>Design first</Button></div>;
  if (settled !== undefined && settled.digest === digest && tabs === undefined) {
-  const words = settledWords(card.kind, settled.outcome, settled.at);
-  return <DecisionFrame as="section" headingLevel={pane === undefined ? 2 : 3} title={words.title} aria-label="Your decision" aria-labelledby={undefined} actions={null} data-risk={card.risk} data-kind={card.kind} data-testid="decision-settled" {...focusProps}>
-   <p role="status">{words.next}</p>
-  </DecisionFrame>;
+  return <DecisionReceipt card={card} outcome={settled.outcome} at={settled.at} inPane={pane !== undefined} frameProps={focusProps} />;
  }
  if (pane !== undefined) {
   const heading = card.kind === "approve_plan" ? (card.actions.find(action => action.kind === "approve")?.label ?? "Approve plan") + "?" : planning ? (card.question.startsWith(PLANNING_MORE_TITLE) ? PLANNING_MORE_TITLE : KEEP_GOING_TITLE) : PANE_HEADINGS[card.kind] ?? "Your decision", facts = [...card.evidence.map(chip => [chipWords(chip).label, chipWords(chip).value + (STATE_WORDS[chip.state] ?? "")] as const), ["Risk", (RISK_WORDS[card.risk] ?? "Risk unknown") + (card.riskReasons.length > 0 ? " · " + card.riskReasons.join(", ") : "")] as const, ["Next", nextWords(card.next.text)] as const];

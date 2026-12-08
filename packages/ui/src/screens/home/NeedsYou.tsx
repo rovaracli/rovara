@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppHost } from "../../host.js";
-import { createDecisionsApi, decisionAuthorityRefused, issueDecisionRead, readDecisions, recordDecisionRead, recordDecisionReadFailure, recordIdentityReadFailure, rememberDecisionIdentity, useDecisions, type DecisionApprovalIdentity, type ReadDecision } from "../../api/decisions.js";
+import { createDecisionsApi, decisionAuthorityRefused, issueDecisionRead, readDecisions, recordDecisionRead, recordDecisionReadFailure, recordIdentityReadFailure, rememberDecisionIdentity, useDecisions, type DecisionApprovalIdentity, type DecisionResult, type ReadDecision } from "../../api/decisions.js";
+import { readDecisionsInBackground, settleDecision, type SettledDecision } from "../../api/decision-settle.js";
 import { AppMeResponseReaderSchema, DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { createApiClient } from "../../api/client.js";
 import { DecisionCard, type DecisionCardActions } from "../../design/DecisionCard.js";
@@ -41,17 +42,21 @@ export function useDecisionActions() {
   }
  };
  const refresh = () => { void Promise.all([query.invalidateQueries({ queryKey: ["decisions"] }), query.invalidateQueries({ queryKey: ["home"] })]).catch(() => undefined); };
+ // A decided answer updates the one card, the task and the counts from the answer itself (no request); a card with tabs is several approvals and still reads the cards again, in the background.
+ const decided = (decision: ReadDecision, result: DecisionResult, outcome: SettledDecision) => { if (result.kind === "decided" && decision.tabs === undefined) settleDecision(query, decision, outcome); else refresh(); };
+ // An outcome nobody can state (the press may or may not have been recorded) is the one case that reads the whole list again, in the background; the button never waits for it.
+ const unknown = (failure: unknown) => { if (failure instanceof ApiError && failure.code === "APPROVAL_UNKNOWN") readDecisionsInBackground(query); };
  return (decision: ReadDecision) => ({
   onOpenEvidence: async (tab?: Parameters<typeof api.evidenceOpened>[1]) => { await api.evidenceOpened(decision, tab); },
-  onApprove: async (tab?: Parameters<typeof api.approve>[1], reason?: string, extras?: Parameters<typeof api.approve>[3]) => { const latest = await freshApproval(decision);try { const result = await api.approve(decision, tab, reason, extras, latest.identity, latest.sequence);refresh();return result; } catch (failure) { if (isCsrfFailure(failure)) { try { await reads.get("/v1/app/me", AppMeResponseReaderSchema); } catch (identityFailure) { recordIdentityReadFailure(host, identityFailure);throw new ApiError(403, "IDENTITY_UNREAD", "Couldn't confirm your identity. Decision controls are unavailable until it can be read."); } }throw failure; } },
+  onApprove: async (tab?: Parameters<typeof api.approve>[1], reason?: string, extras?: Parameters<typeof api.approve>[3]) => { const latest = await freshApproval(decision);try { const result = await api.approve(decision, tab, reason, extras, latest.identity, latest.sequence);decided(decision, result, result.kind === "decided" ? result.outcome : "approved");return result; } catch (failure) { unknown(failure);if (isCsrfFailure(failure)) { try { await reads.get("/v1/app/me", AppMeResponseReaderSchema); } catch (identityFailure) { recordIdentityReadFailure(host, identityFailure);throw new ApiError(403, "IDENTITY_UNREAD", "Couldn't confirm your identity. Decision controls are unavailable until it can be read."); } }throw failure; } },
   onAuthorityRefused: () => decisionAuthorityRefused(host, decision),
   onCheckApproval: async () => { const me = await reads.get("/v1/app/me", AppMeResponseReaderSchema);const result = await api.checkApproval(decision, { orgId: me.org.orgId, developerId: me.developer.id });refresh();return result; },
   onHasUnknownApproval: async () => { const me = await reads.get("/v1/app/me", AppMeResponseReaderSchema);return api.hasUnknownApproval(decision, { orgId: me.org.orgId, developerId: me.developer.id }); },
   onApprovalStorageChange: async (key: string) => { const me = await reads.get("/v1/app/me", AppMeResponseReaderSchema), identity = { orgId: me.org.orgId, developerId: me.developer.id };const expected = `rv:decision-approval:${identity.orgId}:${identity.developerId}:${decision.card.id}`;return key === expected ? api.hasUnknownApproval(decision, identity) : undefined; },
-  onRequestChanges: async (reason: string, includedCommentIds?: readonly string[]) => { await freshApproval(decision);const result = await api.requestChanges(decision, reason, includedCommentIds);refresh();return result; },
+  onRequestChanges: async (reason: string, includedCommentIds?: readonly string[]) => { await freshApproval(decision);try { const result = await api.requestChanges(decision, reason, includedCommentIds);decided(decision, result, "changes_requested");return result; } catch (failure) { unknown(failure);throw failure; } },
   // A choice on a design review's cost card: the card's own action, through the design review route (the broker re-checks who may choose it).
   onChoose: async (action: ReadDecision["card"]["actions"][number]) => { const latest = await freshApproval(decision);await designApi.chooseSpend(latest.decision, action, crypto.randomUUID());refresh(); },
-  onReject: async (reason: Parameters<typeof api.reject>[1]) => { const latest = await freshApproval(decision);const result = await api.reject(latest.decision, reason, latest);refresh();return result; },
+  onReject: async (reason: Parameters<typeof api.reject>[1]) => { const latest = await freshApproval(decision);try { const result = await api.reject(latest.decision, reason, latest);decided(decision, result, "rejected");return result; } catch (failure) { unknown(failure);throw failure; } },
   onStale: () => { void query.invalidateQueries({ queryKey: ["decisions"] }); },
  });
 }
