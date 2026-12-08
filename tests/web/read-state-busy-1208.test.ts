@@ -29,6 +29,9 @@ describe("isBusyThrottle", () => {
   expect(isBusyThrottle(new ApiError(429, "REQUEST_FAILED", "x"))).toBe(true);
   expect(isBusyThrottle(new ApiError(200, "TOO_MANY_REQUESTS", "x"))).toBe(true);
   for (const other of [BROKEN, new ApiError(403, "FORBIDDEN", "x"), new Error("x"), undefined, null]) expect(isBusyThrottle(other)).toBe(false);
+  // An access signal is never read as busy, whatever code rides on it: it must still wipe.
+  for (const status of [401, 403, 404]) expect(isBusyThrottle(new ApiError(status, "TOO_MANY_REQUESTS", "x"))).toBe(false);
+  expect(isBusyThrottle(new ApiError(429, "ACCESS_ENDED", "x"))).toBe(false);
  });
 });
 

@@ -80,6 +80,11 @@ const isRead = (method: string | undefined): boolean => (method ?? "GET").toUppe
 const asksAgainWhenBusy = (method: string | undefined, path: string): boolean => isRead(method) || mayResendCodeCall((method ?? "GET").toUpperCase(), path);
 /** What a read that stayed throttled says: the same words whatever Code or the gateway said, never "couldn't load". */
 const BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
+/** What a new sign-in says when Code's access check stayed throttled: busy, try signing in again; never "refused" (beta 2026-12-08). */
+export const SIGN_IN_BUSY_WORDS = "Rovara is busy for a moment. Try signing in again shortly.";
+const SIGN_IN_BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: SIGN_IN_BUSY_WORDS } };
+/** Whether finishSignIn ended busy (its own answer only, never another 429 met later in the callback). */
+export const isSignInBusy = (error: unknown): boolean => error instanceof CodeError && error.status === 429 && error.body === SIGN_IN_BUSY_BODY;
 /** Whether a 429 body is the gateway's throttle (`{ "message": "Too Many Requests" }`, or nothing) and not a refusal Code worded itself (`error` or `code`): only the first is "busy, ask again". */
 const gatewayThrottle = (body: unknown): boolean => body === undefined || body === null || typeof body !== "object" || (!("error" in body) && !("code" in body));
 /** The longest Retry-After a read's one retry waits out: a longer one is not waited out inside a page load, and the read is answered "busy" at once. */
@@ -344,6 +349,8 @@ export class CodeClient {
     const tokens = await this.token({ grant_type: "authorization_code", code, code_verifier: pending.verifier, redirect_uri: this.options.redirectUri });
     if (tokens === undefined) throw new CodeError(502, { error: { code: "SIGN_IN_FAILED", message: "Rovara Code didn't issue a token." } });
     const access = await this.accessWith(tokens.accessToken);
+    // Still throttled after the one bounded wait: busy, not refused. Nothing about the person is known, so nothing is signed in (handler.ts says so in plain words).
+    if (access === "busy") throw new CodeError(429, SIGN_IN_BUSY_BODY);
     if (access === undefined) throw new CodeError(502, { error: { code: "SIGN_IN_FAILED", message: "Rovara Code's access check refused the new sign-in." } });
     return { ...tokens, access };
   }
@@ -555,8 +562,10 @@ export class CodeClient {
     return response.status >= 500 || response.status === 408 || response.status === 429 ? "unavailable" : "refused";
   }
 
-  private async accessWith(accessToken: string, deadline?: number): Promise<CodeAccess | undefined> {
+  /** The person's access on a new sign-in: their access, "busy" when the gateway's throttle still answered after the one bounded wait (never access), or undefined for any other refusal. */
+  private async accessWith(accessToken: string, deadline?: number): Promise<CodeAccess | "busy" | undefined> {
     const response = await this.accessResponse(accessToken, deadline);
+    if (response.status === 429 && gatewayThrottle(await response.clone().json().catch(() => undefined))) return "busy";
     if (!response.ok) return undefined;
     return deadline === undefined
       ? await response.json() as CodeAccess
