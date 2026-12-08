@@ -70,6 +70,30 @@ it("stops asking and says off, not reconnecting, when the server offers no live 
  expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(onStatus).not.toHaveBeenCalledWith("reconnecting");
  client.stop();await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(4);
 });
+it("reads nothing while the page is hidden, and reads once when it comes back into view (a tab left open all day must not read every 30 seconds)", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
+ const listeners = new Set<() => void>(), doc = { visibilityState: "visible", addEventListener: (_: string, run: () => void) => { listeners.add(run); }, removeEventListener: (_: string, run: () => void) => { listeners.delete(run); } };
+ vi.stubGlobal("document", doc);
+ try {
+  const onReset = vi.fn(), client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn(), onReset });client.start();await settle();
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS);expect(onReset).toHaveBeenCalledTimes(1);
+  doc.visibilityState = "hidden";
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 20);expect(onReset).toHaveBeenCalledTimes(1);
+  doc.visibilityState = "visible";for (const run of [...listeners]) run();expect(onReset).toHaveBeenCalledTimes(2);
+  for (const run of [...listeners]) run();expect(onReset).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS);expect(onReset).toHaveBeenCalledTimes(3);
+  client.stop();expect(listeners.size).toBe(0);
+  await vi.advanceTimersByTimeAsync(REALTIME_OFF_REFRESH_MS * 3);expect(onReset).toHaveBeenCalledTimes(3);
+ } finally { vi.unstubAllGlobals(); }
+});
+it("a page that is never hidden before it returns does not read again on a visibility change", async () => {
+ clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "x"));
+ const listeners = new Set<() => void>();vi.stubGlobal("document", { visibilityState: "visible", addEventListener: (_: string, run: () => void) => { listeners.add(run); }, removeEventListener: (_: string, run: () => void) => { listeners.delete(run); } });
+ try {
+  const onReset = vi.fn(), client = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn(), onReset });client.start();await settle();
+  for (const run of [...listeners]) run();expect(onReset).not.toHaveBeenCalled();client.stop();
+ } finally { vi.unstubAllGlobals(); }
+});
 it("asks for a live-updates token only once per page load when the server says there are none (404), so a second screen does not repeat the 404", async () => {
  clock();const f = fakeHost();f.realtimeToken.mockRejectedValue(new ApiError(404, "NOT_FOUND", "Live updates aren't on Rovara Code yet."));
  const first = createRealtimeClient(f.host, { onNotice: vi.fn(), onStatus: vi.fn() });first.start();await settle();first.stop();
