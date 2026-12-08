@@ -6,7 +6,7 @@
 //   and the calls one tick makes, before (every active query) and after (the listed few). Run on the earlier tree, the "every active query" line prints the "before" number.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CodeClient, CodeError, NOT_IN_COMPANY, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
-import { ACCESS_TTL_MS, TASK_LIST_LONG_TTL_MS, TASK_LIST_TTL_MS, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX } from "../../packages/cloud-server/src/task-list-cache.js";
+import { ACCESS_TTL_MS, TASK_LIST_ENTRIES_MAX, TASK_LIST_LONG_TTL_MS, TASK_LIST_TTL_MS, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX } from "../../packages/cloud-server/src/task-list-cache.js";
 import { BUSY_RETRY_BUDGET } from "../../packages/cloud-server/src/code-client.js";
 
 type Obj = Record<string, unknown>;
@@ -198,6 +198,52 @@ describe("the access check is kept per login (c)", () => {
     expect(w.accessReads()).toBe(2);
     expect((await w.send("GET", "/v1/web/projects/nope", ada)).status).toBe(404);
     expect(w.accessReads()).toBe(3);
+  });
+});
+
+describe("a live access check that was out while a write was sent keeps nothing (review 2026-12-08)", () => {
+  const session = (csrf = "c"): CodeSession => ({ accessToken: "t", refreshToken: "r", csrf, signedInAt: new Date(NOW).toISOString(), access: access() });
+  function client() {
+    let release: (() => void) | undefined;
+    const gate = { hold: false };
+    const sent: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      sent.push(`${init?.method ?? "GET"} ${path}`);
+      if (path === "/v1/dev/access" && gate.hold) await new Promise<void>((resolve) => { release = resolve; });
+      return reply({ status: 200, body: path === "/v1/dev/access" ? access() : { ok: true } });
+    }) as typeof fetch;
+    return { sent, gate, release: () => release?.(), client: new CodeClient({ baseUrl: CODE, clientId: "c", clientSecret: "s", redirectUri: "http://127.0.0.1:1/callback", scopes: "", fetch: fetchImpl, busyBackoffMs: () => 0 }) };
+  }
+  const accessCalls = (sent: string[]) => sent.filter((line) => line.endsWith("/v1/dev/access")).length;
+
+  it("a write sent while a live check is out: the check's answer is not kept, so the next page read asks Code", async () => {
+    const { client: c, sent, gate, release } = client();
+    const s = session();
+    gate.hold = true;
+    const live = c.access(s);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gate.hold = false;
+    await c.json(s, "/v1/dev/client/projects/payments/members/x", { method: "PUT" });
+    release();
+    await live;
+    expect(accessCalls(sent)).toBe(1);
+    await c.access(s, { cache: true });
+    expect(accessCalls(sent)).toBe(2);
+  });
+
+  it("without a write meanwhile, the live check's answer is kept for the next page read", async () => {
+    const { client: c, sent } = client();
+    const s = session();
+    await c.access(s);
+    await c.access(s, { cache: true });
+    expect(accessCalls(sent)).toBe(1);
+  });
+
+  it("live checks of many logins never hold more than TASK_LIST_ENTRIES_MAX answers", async () => {
+    const { client: c } = client();
+    for (let n = 0; n < TASK_LIST_ENTRIES_MAX + 50; n += 1) await c.access(session(`login-${String(n)}`));
+    expect((c as unknown as { accessAnswers: { size: number } }).accessAnswers.size).toBeLessThanOrEqual(TASK_LIST_ENTRIES_MAX);
   });
 });
 

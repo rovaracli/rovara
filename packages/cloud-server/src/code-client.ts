@@ -253,6 +253,8 @@ export class CodeClient {
   readonly screenReadsKeptMs: number;
   private retryTokens: number;
   private retryAt = Date.now();
+  /** Counts each write sent through `json` and each one that ended: a live access check that was out while a write was sent or answered does not keep its (possibly older) answer. */
+  private writeEvents = 0;
 
   constructor(private readonly options: CodeClientOptions) {
     this.base = options.baseUrl.replace(/\/+$/u, "");
@@ -401,8 +403,10 @@ export class CodeClient {
       access = await this.accessAnswers.read(key, read);
       if (typeof access?.companyId !== "string" || access.companyId === "") this.accessAnswers.forget(key);
     } else {
+      const writesBefore = this.writeEvents;
       try { access = await read(); } catch (error) { this.accessAnswers.forget(key);throw error; }
-      if (typeof access?.companyId === "string" && access.companyId !== "") this.accessAnswers.put(key, structuredClone(access)); else this.accessAnswers.forget(key);
+      // A write sent while this check was out may have changed the person's membership or role: the answer is used once, never kept.
+      if (typeof access?.companyId === "string" && access.companyId !== "" && writesBefore === this.writeEvents) this.accessAnswers.put(key, structuredClone(access)); else this.accessAnswers.forget(key);
     }
     const before = session.access as CodeAccess | undefined;
     // The stored sign-in keeps the company Code names now (company-caller.ts reads it for Cloud's own session records), so it is saved when it moved.
@@ -423,7 +427,8 @@ export class CodeClient {
     // A write: no list answer taken before it may be shown after it, so the memory is cleared before it is sent and again once it has answered (or failed, its outcome then unknown).
     this.taskLists.invalidate();
     this.accessAnswers.invalidate();
-    try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate();this.accessAnswers.invalidate(); }
+    this.writeEvents += 1;
+    try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate();this.accessAnswers.invalidate();this.writeEvents += 1; }
   }
 
   private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }): Promise<T> {

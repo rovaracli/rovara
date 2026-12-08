@@ -57,6 +57,8 @@ export class TaskListCache {
 
   /** Keeps `value` as the answer for `key` from now on (a live check's own answer replaces an older kept one). */
   put(key: string, value: unknown): void {
+    this.entries.delete(key);
+    this.prune();
     this.entries.set(key, { filledAt: this.now(), lives: this.ttlMs, answer: Promise.resolve(value) });
   }
 
