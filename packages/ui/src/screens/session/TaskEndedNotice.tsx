@@ -11,6 +11,7 @@ import { useTaskCloseEntry, useTaskRetryEntry } from "./task-slots.js";
 import { taskWords } from "../../text/task-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { PAUSED_NOT_YOURS_WORDS } from "./stop-record.js";
+import { RetryButton, RetryNote } from "./RetryProgress.js";
 
 /** What the ending is read from: the task as the page has it (the Work list's row, or the session's own read), which both carry these fields. */
 export interface EndingFacts {
@@ -155,10 +156,11 @@ function BlockedNotice({ blocked, actions, decision, mayAnswer, onCheck, retryIn
   {isReviewBlock(blocked) && <ReviewBlockDetails blocked={blocked} decided={decision !== undefined} />}
   {decision}
   {action !== undefined && <Group mt="xs" data-testid="task-blocked-action">
-   {action.kind === "retry" && retry !== undefined && <Button variant="primary" disabled={retry.disabled} {...(retry.disabled && retry.why !== undefined ? { lockedReason: retry.why } : {})} onClick={retry.onSelect}>Retry this step</Button>}
+   {action.kind === "retry" && retry !== undefined && <RetryButton entry={retry} label="Retry this step" />}
    {action.kind === "close" && close !== undefined && <Button variant="primary" disabled={close.disabled} onClick={close.onSelect}>Close task</Button>}
    {action.kind === "check" && onCheck !== undefined && <Button variant="primary" onClick={onCheck}>Check again</Button>}
   </Group>}
+  {action?.kind === "retry" && retry !== undefined && <RetryNote entry={retry} />}
   {output !== undefined && output !== "" && <details data-testid="task-blocked-output"><summary>{blocked.failedCheck?.name === undefined ? "Last output of the check" : "Last output of " + blocked.failedCheck.name}</summary><Code block style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}><VisibleText text={output} /></Code></details>}
  </Alert>;
 }
@@ -187,7 +189,8 @@ function PlainEndedNotice({ ending, hasThread, actions, retryInBar }: { ending: 
    {ending.checks.length > 5 && <Text size="sm" c="dimmed">{"and " + String(ending.checks.length - 5) + " more"}</Text>}
   </Stack>}
   <Text size="sm">{ending.cancelled === true ? CANCELLED_WORDS : why === undefined ? (ending.checks === undefined ? "Rovara didn't say why." : "The task stopped after a check failed.") : <VisibleText text={why.words} />} {nextWords(actions, tryAgain, ending.checks !== undefined)}</Text>
-  {tryAgain && !retryInBar && <Group mt="xs"><Button variant="primary" disabled={retry.disabled} onClick={retry.onSelect}>Try again</Button></Group>}
+  {tryAgain && !retryInBar && <Group mt="xs"><RetryButton entry={retry} label="Try again" /></Group>}
+  {tryAgain && !retryInBar && <RetryNote entry={retry} />}
   {why?.technical !== undefined && <Text size="xs" c="dimmed" mt="xs" data-testid="task-ended-technical">Technical detail: <Code><VisibleText text={why.technical} /></Code></Text>}
  </Alert>;
 }

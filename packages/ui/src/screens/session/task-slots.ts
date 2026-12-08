@@ -7,7 +7,9 @@ type TaskChip = "ready_to_merge" | "checking" | "waiting_for_approval" | "waitin
 /** "Continue in my tool" is a task-level action drawn inside "Task actions" (mock 4d). TaskActions owns its guarded handler; this only carries the menu entry to the menu. */
 export type TaskContinueEntry = { disabled: boolean; onSelect: () => void; /** A short visible reason the entry is blocked (DEC 254zzz374: a plan waiting at plan review says "approve the plan first"). */ reason?: string };
 /** "Retry" is a task-level action SessionControls owns (its pins, saved request and lock). This only carries a handle to it, so a notice on the page can offer "Try again" with the same handler. */
-export type TaskRetryEntry = { disabled: boolean; onSelect: () => void; /** Why the action is disabled, in one short line, when it is. */ why?: string | undefined };
+export type TaskRetryEntry = { disabled: boolean; onSelect: () => void; /** Why the action is disabled, in one short line, when it is. */ why?: string | undefined; /** Where a press of Retry is (Retry only): the buttons that offer it show "Retrying…", the answer and the way to try again, beside the button that was pressed. */ progress?: RetryProgress | undefined; /** Reads the task again (Retry only), for "Check again" under a retry that has not shown a change. */ onCheck?: (() => void) | undefined };
+/** Where a press of Retry is: sent and waiting for Code's answer (`pending`), accepted and waiting for the page to show a change (`asked`; `late` when it took too long), or refused or lost (`failed`, with its words). */
+export type RetryProgress = { phase: "idle" | "pending" | "asked" | "late" } | { phase: "failed"; words: string };
 type Slots = { closeEntry: TaskRetryEntry | undefined; setCloseEntry: (entry: TaskRetryEntry | undefined) => void; retryEntry: TaskRetryEntry | undefined; setRetryEntry: (entry: TaskRetryEntry | undefined) => void; continueEntry: TaskContinueEntry | undefined; setContinueEntry: (entry: TaskContinueEntry | undefined) => void; planNote: HTMLElement | null; setPlanNote: (element: HTMLElement | null) => void; stop: HTMLElement | null; setStop: (element: HTMLElement | null) => void; chip: TaskChip; setChip: (chip: TaskChip) => void; feedbackRefused: boolean; setFeedbackRefused: (refused: boolean) => void };
 const TaskSlots = createContext<Slots | undefined>(undefined);
 export function TaskSlotsProvider({ children }: { children: ReactNode }) {
@@ -45,13 +47,15 @@ export function useRegisterTaskContinue(entry: { disabled: boolean; onSelect: ()
 export const useTaskRetryEntry = (): TaskRetryEntry | undefined => useContext(TaskSlots)?.retryEntry;
 /** SessionControls registers its own retry handler; the handle always calls the latest handler and is withdrawn when Retry is not offered. */
 export function useRegisterTaskRetry(entry: TaskRetryEntry | undefined): void {
- const register = useContext(TaskSlots)?.setRetryEntry, latest = useRef(entry?.onSelect), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect;
- useEffect(() => { latest.current = onSelect; });
+ const register = useContext(TaskSlots)?.setRetryEntry, latest = useRef(entry?.onSelect), latestCheck = useRef(entry?.onCheck), offered = entry !== undefined, disabled = entry?.disabled === true, onSelect = entry?.onSelect, onCheck = entry?.onCheck;
+ const why = entry?.why, phase = entry?.progress?.phase, words = entry?.progress?.phase === "failed" ? entry.progress.words : undefined, checks = onCheck !== undefined;
+ useEffect(() => { latest.current = onSelect;latestCheck.current = onCheck; });
  useEffect(() => {
   if (register === undefined || !offered) return;
-  register({ disabled, onSelect: () => { latest.current?.(); } });
+  const progress: RetryProgress | undefined = phase === undefined ? undefined : phase === "failed" ? { phase, words: words ?? "" } : { phase };
+  register({ disabled, why, ...(progress === undefined ? {} : { progress }), ...(checks ? { onCheck: () => { latestCheck.current?.(); } } : {}), onSelect: () => { latest.current?.(); } });
   return () => { register(undefined); };
- }, [register, offered, disabled]);
+ }, [register, offered, disabled, why, phase, words, checks]);
 }
 
 /** The page's close handle, when its controls offer Close task: a notice on the page can offer "Close task" with the same dialog the menu opens. */
