@@ -48,6 +48,8 @@ export const MEMBER_WORDS = Object.freeze({
   badBody: refusal(400, "CONFIG_INVALID", "Choose member, admin or owner."),
   unavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The role couldn't be changed just now. Try again."),
   listUnavailable: refusal(503, "RUNTIME_UNAVAILABLE", "The company's members couldn't be read just now. Try again."),
+  /** Code's gateway was throttling and stayed so after the one retry (code-client.ts): busy, not broken. */
+  listBusy: refusal(429, "TOO_MANY_REQUESTS", "Rovara is busy for a moment. Try again shortly."),
   listTooLong: refusal(503, "RUNTIME_UNAVAILABLE", "Your company has too many members to show here."),
 });
 
@@ -149,6 +151,7 @@ async function listMembers(context: RouteContext): Promise<RouteAnswer> {
       answer = await context.client.json<unknown>(context.session, `${CODE_MEMBERS_PATH}?${query.toString()}`);
     } catch (error) {
       if (!(error instanceof CodeError)) throw error;
+      if (error.status === 429) return MEMBER_WORDS.listBusy;
       return error.status === 404 || error.status === 403 ? MEMBER_WORDS.listNotAdmin : MEMBER_WORDS.listUnavailable;
     }
     if (!plain(answer) || !Array.isArray(answer["members"]) || answer["members"].length > PAGE || typeof answer["more"] !== "boolean") return MEMBER_WORDS.listUnavailable;

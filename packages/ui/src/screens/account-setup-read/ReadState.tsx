@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button } from "../../design/Button.js";
-import { isAccessEnded } from "../../api/served-read.js";
+import { BusyRead } from "../../design/BusyRead.js";
+import { isAccessEnded, isBusyThrottle } from "../../api/served-read.js";
 import { ErrorBlock, Loading, SectionUnknown } from "./parts.js";
 import { servedFacts, useWroteSafe } from "./read-model.js";
 import { useReconnectingLine } from "./reconnecting.js";
@@ -30,6 +31,7 @@ function Outcome<T>({ query, label, children, refresh = false, variant = "sectio
  if (data !== undefined) return <>{line !== null && wrap(line)}{children(data, query.dataUpdatedAt)}{refresh && staleSince === undefined && <div className="g5-refresh"><Button variant="quiet" data-read-retry onClick={retry}>Check again</Button></div>}</>;
  if (query.isError || query.failureCount > 0) {
   const denied = isAccessEnded(query.error) || isAccessEnded(query.failureReason);
+  if (!denied && (isBusyThrottle(query.error) || isBusyThrottle(query.failureReason))) return variant === "page" ? <BusyRead busy={query.isFetching} onRetry={retry} /> : titled(<BusyRead busy={query.isFetching} onRetry={retry} />);
   const sentence = `Can't tell yet: ${denied ? "access to this information could not be confirmed." : `${label} couldn't be read.`}`;
   return variant === "page" ? <ErrorBlock code={code} happened={sentence} busy={query.isFetching} onRetry={retry} {...(wroteSafe === undefined ? {} : { safe: wroteSafe })} /> : titled(<SectionUnknown busy={query.isFetching} onRetry={retry}>{sentence}</SectionUnknown>);
  }

@@ -5,7 +5,7 @@
 import { renameInSessions } from "./rename.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { CloudAuditStore } from "./audit-log.js";
-import { isCodeOutcomeUnknown, SERVER_READ_CALL_MS, CodeError, SignInEnded, codeOutcomeUnknown, codeWritesSent, codeWritesAnswered, slackWorkspaceHint, type CodeClient } from "./code-client.js";
+import { isCodeOutcomeUnknown, isSignInBusy, SIGN_IN_BUSY_WORDS, SERVER_READ_CALL_MS, CodeError, SignInEnded, codeOutcomeUnknown, codeWritesSent, codeWritesAnswered, slackWorkspaceHint, type CodeClient } from "./code-client.js";
 import { APPROVAL_PATH, approvalRoute, page, signInPage } from "./approve.js";
 import { LocalPresenceBoard, type PresenceBoard } from "./presence.js";
 import { POLICY_HOOK_PATH } from "./policy-hook.js";
@@ -286,6 +286,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         const landing = pending.invite === undefined ? pending.returnTo : await finishJoin(pending.invite, signedIn.access, signedIn.access.developerId);
         return text(302, "", { location: landing, "set-cookie": cookie(id) });
       } catch (error) {
+        // Code's access check stayed throttled: busy, not failed. Nothing was signed in.
+        if (isSignInBusy(error)) return text(429, SIGN_IN_BUSY_WORDS);
         if (error instanceof CodeError) return text(502, "Rovara Code didn't complete the sign-in. Go back to the app and try again.");
         throw error;
       }
