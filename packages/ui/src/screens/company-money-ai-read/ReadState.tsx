@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { isAccessEnded, servedReadState } from '../../api/served-read.js';
+import { BusyRead } from '../../design/BusyRead.js';
+import { isAccessEnded, isBusyThrottle, servedReadState } from '../../api/served-read.js';
 import { ApiError } from '../../api/errors.js';
 import { OutcomeNotConfirmed } from '../../design/OutcomeNotConfirmed.js';
 import { freshFacts } from './read-model.js';
@@ -28,6 +29,7 @@ export function ReadState<T>({ read, label, scope = 'page', children }: { read: 
  const notHere = error instanceof ApiError && error.status === 501 && error.code === 'NOT_ON_CODE_YET';
  if (notHere) return <div className="g2-read-state g2-held-row"><Unknown /><HeldLine role="status">Rovara can&apos;t read this here yet.</HeldLine></div>;
  if (!read.isError) return <div className="g2-read-state" aria-busy={read.isFetching}><HeldLine role="status">{`Reading ${label.toLowerCase()}…`}</HeldLine></div>;
+ if (isBusyThrottle(error)) return <div className="g2-read-state" aria-busy={read.isFetching}><BusyRead busy={read.isFetching} onRetry={() => { void read.refetch(); }} /></div>;
  const ref = label.toUpperCase().replace(/[^A-Z0-9]+/gu, '-');
  return <div className="g2-read-state g2-read-error" role="alert" aria-busy={read.isFetching}>
   <OutcomeNotConfirmed

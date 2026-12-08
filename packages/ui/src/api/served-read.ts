@@ -41,6 +41,13 @@ export function routeNotServedWords(error: unknown): string | undefined {
  const message = isRouteNotServed(error) ? (error as { message?: unknown }).message : undefined;
  return typeof message === "string" && message.trim() !== "" ? message : undefined;
 }
+/**
+ * The server's busy answer: 429 / TOO_MANY_REQUESTS ("Rovara is busy for a moment. Try again shortly."). A throttled read is not a failed one: nothing about the page, the person or their access is wrong, so a read screen says so in plain words
+ * (`BusyRead`) and never its own failure text or a support reference. It wipes nothing: it is not an access signal.
+ */
+export function isBusyThrottle(error: unknown): boolean {
+ return object(error) && (error["status"] === 429 || error["code"] === "TOO_MANY_REQUESTS") && accessEndedCode(error) === undefined;
+}
 export function isAccessEnded(error: unknown): boolean {
  return !isPartNotShown(error) && !isRouteNotServed(error) && object(error) && ((typeof error["status"] === "number" && [401, 403, 404].includes(error["status"])) || accessEndedCode(error) !== undefined);
 }

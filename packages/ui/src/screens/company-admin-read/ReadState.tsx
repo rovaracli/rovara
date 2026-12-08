@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button } from "../../design/Button.js";
 import { ApiError } from "../../api/errors.js";
-import { isAccessEnded, servedReadState } from "../../api/served-read.js";
+import { BusyRead } from "../../design/BusyRead.js";
+import { isAccessEnded, isBusyThrottle, servedReadState } from "../../api/served-read.js";
 import { ErrorBlock, Loading, Notice, readClock } from "./parts.js";
 
 /**
@@ -49,6 +50,7 @@ export function ReadState<T>({ read, label, code, wide = false, refreshLabel, re
    : notHere ? <div className="rv-car-notice" role="status" data-testid="not-connected"><b>Not connected yet</b><p>{label} isn&apos;t connected to Rovara Code yet. Nothing is lost; this page fills in when it is.</p></div>
    : read.isError && ended ? <ErrorBlock code={code.replace(/-READ-FAILED$/, "-ACCESS-LOST")} happened="This read is no longer available to you. Earlier details are hidden." next="If you should still have access, ask a company owner or admin." {...(afterWrite ? { safe: "Your change went through." } : {})} busy={read.isFetching} onRetry={retry} />
    : read.isError && afterWrite ? <><Notice role="status">Couldn&apos;t refresh this page; reconnecting. {changeSaid}</Notice>{again}</>
+   : read.isError && isBusyThrottle(read.error) ? <BusyRead busy={read.isFetching} onRetry={retry} />
    : read.isError ? <ErrorBlock code={code} happened={failure?.happened ?? "Rovara can't tell yet. The latest read failed; earlier details are hidden."} {...(failure === undefined ? {} : { next: failure.next })} busy={read.isFetching} onRetry={retry} />
    : read.isPaused ? <Notice role="status">Rovara can&apos;t tell yet. The read is paused; earlier details are hidden.</Notice>
    : read.isPending || read.isFetching ? <Loading>{read.data === undefined ? `Loading ${label.toLowerCase()}` : "Checking current details; earlier details are hidden."}</Loading>
