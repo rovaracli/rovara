@@ -73,8 +73,18 @@ export function mayResendOnRequestId(method: string, path: string, body: unknown
   return typeof id === "string" && UUID_REQUEST_ID.test(id);
 }
 const isRead = (method: string | undefined): boolean => (method ?? "GET").toUpperCase() === "GET";
+/**
+ * Whether a throttled call is waited out and asked once more, and worded as "busy" when it stays throttled: a read, and Code's access check, which is a POST
+ * that only reads (the one that comes first on every member, project and task read). Beta 2026-12-08: it was left out, so one gateway 429 on it failed the whole page with the gateway's raw text.
+ */
+const asksAgainWhenBusy = (method: string | undefined, path: string): boolean => isRead(method) || mayResendCodeCall((method ?? "GET").toUpperCase(), path);
 /** What a read that stayed throttled says: the same words whatever Code or the gateway said, never "couldn't load". */
 const BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: "Rovara is busy for a moment. Try again shortly." } };
+/** What a new sign-in says when Code's access check stayed throttled: busy, try signing in again; never "refused" (beta 2026-12-08). */
+export const SIGN_IN_BUSY_WORDS = "Rovara is busy for a moment. Try signing in again shortly.";
+const SIGN_IN_BUSY_BODY = { error: { code: "TOO_MANY_REQUESTS", message: SIGN_IN_BUSY_WORDS } };
+/** Whether finishSignIn ended busy (its own answer only, never another 429 met later in the callback). */
+export const isSignInBusy = (error: unknown): boolean => error instanceof CodeError && error.status === 429 && error.body === SIGN_IN_BUSY_BODY;
 /** Whether a 429 body is the gateway's throttle (`{ "message": "Too Many Requests" }`, or nothing) and not a refusal Code worded itself (`error` or `code`): only the first is "busy, ask again". */
 const gatewayThrottle = (body: unknown): boolean => body === undefined || body === null || typeof body !== "object" || (!("error" in body) && !("code" in body));
 /** The longest Retry-After a read's one retry waits out: a longer one is not waited out inside a page load, and the read is answered "busy" at once. */
@@ -339,6 +349,8 @@ export class CodeClient {
     const tokens = await this.token({ grant_type: "authorization_code", code, code_verifier: pending.verifier, redirect_uri: this.options.redirectUri });
     if (tokens === undefined) throw new CodeError(502, { error: { code: "SIGN_IN_FAILED", message: "Rovara Code didn't issue a token." } });
     const access = await this.accessWith(tokens.accessToken);
+    // Still throttled after the one bounded wait: busy, not refused. Nothing about the person is known, so nothing is signed in (handler.ts says so in plain words).
+    if (access === "busy") throw new CodeError(429, SIGN_IN_BUSY_BODY);
     if (access === undefined) throw new CodeError(502, { error: { code: "SIGN_IN_FAILED", message: "Rovara Code's access check refused the new sign-in." } });
     return { ...tokens, access };
   }
@@ -378,9 +390,26 @@ export class CodeClient {
     // successful response into a confirmed action. The write is never replayed.
     if (response.ok && body === undefined && !mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) throw codeOutcomeUnknown();
     if (init.expectedStatus !== undefined && response.status !== init.expectedStatus) throw new CodeError(response.status, body);
-    if (response.status === 429 && isRead(init.method) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
+    if (response.status === 429 && asksAgainWhenBusy(init.method, path) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
     if (!response.ok) throw new CodeError(response.status, body);
     return withoutTraceId(path, body, init.method) as T;
+  }
+
+  /**
+   * The one bounded wait for a gateway 429, shared by every call that may be asked again (`call`, the sign-in's access check and the 401 standing check).
+   * Busy, not broken: API Gateway's throttle in front of Code asked for a moment. The call waits a little and is asked once more; a second 429 reaches the caller as it came. A 429 Code worded itself is its own refusal, shown as sent and not asked again.
+   * A Retry-After the gateway sent is honoured: never asked sooner, and not asked again at all when it is longer than BUSY_RETRY_AFTER_MAX_MS.
+   * The caller decides whether the call may be sent twice (`asksAgainWhenBusy`); this only decides whether to wait.
+   */
+  private async askAgainWhenBusy(first: Response, again: () => Promise<Response>, deadline?: number): Promise<Response> {
+    if (first.status !== 429 || !gatewayThrottle(await first.clone().json().catch(() => undefined))) return first;
+    const asked = retryAfterMs(first.headers.get("retry-after"), Date.now());
+    const wait = Math.max(this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500), asked ?? 0);
+    if ((asked !== undefined && asked > BUSY_RETRY_AFTER_MAX_MS) || (deadline !== undefined && deadline - Date.now() <= wait + 1_000)) return first;
+    await first.body?.cancel().catch(() => undefined);
+    await new Promise<void>((resolve) => { setTimeout(resolve, wait); });
+    const second = again();
+    return deadline === undefined ? await second : await beforeDeadline(second, deadline);
   }
 
   private async call(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }, deadline?: number): Promise<Response> {
@@ -399,18 +428,7 @@ export class CodeClient {
     if (!mayResend) writesSent.set(session, codeWritesSent(session) + 1);
     const firstWork = send(used);
     let first = deadline === undefined ? await firstWork : await beforeDeadline(firstWork, deadline);
-    if (first.status === 429 && isRead(method) && gatewayThrottle(await first.clone().json().catch(() => undefined))) {
-      // Busy, not broken: API Gateway's throttle in front of Code asked for a moment. A read waits a little and asks once more; a second 429 reaches the caller as "busy". A 429 Code worded itself is its own refusal, shown as sent and not asked again.
-      // A Retry-After the gateway sent is honoured: never asked sooner, and not asked again at all when it is longer than BUSY_RETRY_AFTER_MAX_MS.
-      const asked = retryAfterMs(first.headers.get("retry-after"), Date.now());
-      const wait = Math.max(this.options.busyBackoffMs?.() ?? 300 + Math.floor(Math.random() * 500), asked ?? 0);
-      if ((asked === undefined || asked <= BUSY_RETRY_AFTER_MAX_MS) && (deadline === undefined || deadline - Date.now() > wait + 1_000)) {
-        await first.body?.cancel().catch(() => undefined);
-        await new Promise<void>((resolve) => { setTimeout(resolve, wait); });
-        const again = send(used);
-        first = deadline === undefined ? await again : await beforeDeadline(again, deadline);
-      }
-    }
+    if (asksAgainWhenBusy(method, path)) first = await this.askAgainWhenBusy(first, () => send(used), deadline);
     if (!mayResend && first.ok) writesAnswered.set(session, codeWritesAnswered(session) + 1);
     if (first.status !== 401) return first;
     try {
@@ -524,26 +542,30 @@ export class CodeClient {
     return response.status === 400 && body.error === "invalid_grant" ? { kind: "refused" } : { kind: "failed" };
   }
 
+  /** Code's access check as a bare token, with the one bounded 429 wait every other call that may be asked again has (beta 2026-12-08: one gateway 429 on it ended a sign-in). */
+  private async accessResponse(accessToken: string, deadline?: number): Promise<Response> {
+    const send = () => this.fetchImpl(`${this.base}/v1/dev/access`, {
+      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" }, body: "{}",
+      ...(deadline === undefined ? {} : { signal: AbortSignal.timeout(remaining(deadline)) }),
+    });
+    const first = send();
+    return await this.askAgainWhenBusy(deadline === undefined ? await first : await beforeDeadline(first, deadline), send, deadline);
+  }
+
   /**
    * Whether Code's access check still lets this token in, for the 401-after-refresh decision: "ok" (it answered 2xx), "unavailable" (it could not answer: a 5xx, 408 or 429, so nothing is
    * known about the person), or "refused" (any other answer, 401 first: the sign-in is over). A transport failure is not caught here (it propagates, as it always did).
    */
   private async accessStanding(accessToken: string, deadline?: number): Promise<"ok" | "unavailable" | "refused"> {
-    const responseWork = this.fetchImpl(`${this.base}/v1/dev/access`, {
-      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" }, body: "{}",
-      ...(deadline === undefined ? {} : { signal: AbortSignal.timeout(remaining(deadline)) }),
-    });
-    const response = deadline === undefined ? await responseWork : await beforeDeadline(responseWork, deadline);
+    const response = await this.accessResponse(accessToken, deadline);
     if (response.ok) return "ok";
     return response.status >= 500 || response.status === 408 || response.status === 429 ? "unavailable" : "refused";
   }
 
-  private async accessWith(accessToken: string, deadline?: number): Promise<CodeAccess | undefined> {
-    const responseWork = this.fetchImpl(`${this.base}/v1/dev/access`, {
-      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" }, body: "{}",
-      ...(deadline === undefined ? {} : { signal: AbortSignal.timeout(remaining(deadline)) }),
-    });
-    const response = deadline === undefined ? await responseWork : await beforeDeadline(responseWork, deadline);
+  /** The person's access on a new sign-in: their access, "busy" when the gateway's throttle still answered after the one bounded wait (never access), or undefined for any other refusal. */
+  private async accessWith(accessToken: string, deadline?: number): Promise<CodeAccess | "busy" | undefined> {
+    const response = await this.accessResponse(accessToken, deadline);
+    if (response.status === 429 && gatewayThrottle(await response.clone().json().catch(() => undefined))) return "busy";
     if (!response.ok) return undefined;
     return deadline === undefined
       ? await response.json() as CodeAccess

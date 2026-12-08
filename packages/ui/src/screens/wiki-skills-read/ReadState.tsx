@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { ApiError } from "../../api/errors.js";
-import { isAccessEnded, isLocalMissing, servedReadState } from "../../api/served-read.js";
+import { BusyRead } from "../../design/BusyRead.js";
+import { isAccessEnded, isBusyThrottle, isLocalMissing, servedReadState } from "../../api/served-read.js";
 import { useHolding } from "./hold.js";
 import { AccessEnded, ErrorBlock, HeldLine, Loading, Notice, StaleLine, readClock } from "./parts.js";
 
@@ -13,6 +14,7 @@ export function ReadState({ read, label = "this page", code = "WIKI-READ-FAILED"
  const gone = isLocalMissing(read.error) || isLocalMissing(read.failureReason);
  const denied = !gone && (isAccessEnded(read.error) || isAccessEnded(read.failureReason));
  const unavailable = read.error instanceof ApiError && read.error.status === 501;
+ const throttled = isBusyThrottle(read.error) || isBusyThrottle(read.failureReason);
  const staleSince = surface === undefined ? shown.staleSince : surface.staleSince;
  const confirmed = shown.data !== undefined && !read.isPending && (!read.isFetching || shown.staleSince !== undefined || holding);
  const top = header?.(confirmed, confirmed && staleSince === undefined ? readClock(read.dataUpdatedAt) : undefined);
@@ -20,6 +22,7 @@ export function ReadState({ read, label = "this page", code = "WIKI-READ-FAILED"
  const retry = () => { void read.refetch(); };
  if (failed && gone && !quiet && notFound !== undefined) return <>{heading}<HeldLine {...(back === undefined ? {} : { back })}>{notFound}</HeldLine></>;
  if (failed && denied) return quiet ? <AccessEnded bare busy={read.isFetching} onRetry={retry} /> : <AccessEnded busy={read.isFetching} onRetry={retry} />;
+ if (failed && throttled) return <>{heading}<BusyRead busy={read.isFetching} onRetry={retry} /></>;
  if (failed && quiet) return <>{heading}{unavailable ? <Notice>Can&apos;t tell yet.</Notice> : <Notice role="alert">Couldn&apos;t read {label} just now. Earlier information is hidden.</Notice>}</>;
  if (failed) return <>{heading}{unavailable ? <HeldLine {...(back === undefined ? {} : { back })}>Can&apos;t tell yet. This read isn&apos;t available here yet.</HeldLine> : <ErrorBlock code={code} happened={`Rovara did not return ${label}. Earlier information is hidden.`} busy={read.isFetching} onRetry={retry} />}</>;
  // Pending refreshes never expose a cached private read as current authority.
