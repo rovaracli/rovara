@@ -41,6 +41,8 @@ function movedTask<T extends TaskFacts>(task: T, kind: string, outcome: SettledD
  const workflow = { ...task.workflow, blockReason: undefined };
  return { ...task, ...(move.status === undefined ? {} : { status: move.status }), ...(task.workflow === undefined ? {} : { workflow: { ...workflow, ...(move.stage === undefined ? {} : { stage: move.stage }), ...(move.state === undefined ? {} : { state: move.state }) } }) };
 }
+/** The card kinds whose effect on the task is known (checked against Code's workflow decision): the three documents (decided, sent back, declined) and the merge (moves nothing the page can state). */
+const MOVES_TASK: ReadonlySet<string> = new Set(["approve_plan", "approve_requirements", "approve_design", "merge"]);
 const same = (a: string | undefined, b: string | undefined): boolean => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase();
 
 /**
@@ -51,7 +53,8 @@ export function settleDecision(client: QueryClient, decision: ReadDecision, outc
  const { card } = decision, taskId = card.taskId;
  client.setQueryData<ReadDecision[]>(["decisions"], old => old?.map(entry => entry.card.id === card.id ? { ...entry, card: { ...entry.card, status: CARD_STATUS[outcome], actions: [] } } : entry));
  client.setQueryData<DecisionReceipt[]>(RECEIPTS, old => [...(old ?? []).filter(receipt => receipt.decision.card.id !== card.id), { decision, outcome, at }]);
- if (taskId === undefined) return;
+ // Only the kinds checked against what Code does move the task here; any other kind marks its card decided and keeps the receipt, and the task is read again for the rest.
+ if (taskId === undefined || !MOVES_TASK.has(card.kind)) return;
  const sessions = new Set<string>();
  client.setQueriesData<TaskFacts[]>({ queryKey: ["work", "tasks"] }, old => old?.map(task => { if (!same(task.taskId, taskId)) return task; if (task.sessionId !== undefined) sessions.add(task.sessionId);return movedTask(task, card.kind, outcome); }));
  client.setQueriesData<SessionFacts>({ predicate: query => query.queryKey[0] === "session" && query.queryKey.length === 2 }, old => {
@@ -78,6 +81,13 @@ export function refreshOneTask(client: QueryClient, taskId: string | undefined, 
  if (sessionId !== undefined) void client.invalidateQueries({ queryKey: ["session", sessionId], exact: true, refetchType: "active" }, { cancelRefetch: false }).catch(() => undefined);
  else void client.invalidateQueries({ predicate: query => query.queryKey[0] === "work" && query.queryKey[1] === "tasks" }, { cancelRefetch: false }).catch(() => undefined);
  if (taskId !== undefined) void client.invalidateQueries({ predicate: query => query.queryKey[0] === "work" && query.queryKey[1] !== "tasks" && query.queryKey.includes(taskId) }, { cancelRefetch: false }).catch(() => undefined);
+}
+/** How many of the task page's refreshes pass between two reads of the cards (the cards are a whole list, thousands of reads on Code): one minute at the page's 15 s pace. */
+export const DECISIONS_EVERY_TICKS = 4;
+/** One tick of the task page's own refresh (a task with no live session): this task's reads every time, the cards only every `DECISIONS_EVERY_TICKS`th. */
+export function refreshTaskOnTick(client: QueryClient, tick: number, taskId: string | undefined, sessionId: string | undefined): void {
+ refreshOneTask(client, taskId, sessionId);
+ if (tick % DECISIONS_EVERY_TICKS === 0) void client.invalidateQueries({ queryKey: ["decisions"] }, { cancelRefetch: false }).catch(() => undefined);
 }
 /** After a decision: the one task is read again once Code has had a moment to move it on, so the optimistic status is checked against the server's and never replaces a newer one. */
 export function reconcileOneTaskLater(client: QueryClient, taskId: string | undefined, sessionId: string | undefined): void { setTimeout(() => { refreshOneTask(client, taskId, sessionId); }, DECISION_RECONCILE_MS); }

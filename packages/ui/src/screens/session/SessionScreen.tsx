@@ -16,7 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReadAppNav, type SessionAnchorRef } from "@agentx/contracts/web";
 import { createTaskSessionApi, useSession, useSessionTimeline } from "../../api/sessions.js";
 import { useDecisions } from "../../api/decisions.js";
-import { reconcileOneTaskLater, refreshOneTask, settledInCache, useDecisionReceipt } from "../../api/decision-settle.js";
+import { reconcileOneTaskLater, refreshOneTask, refreshTaskOnTick, settledInCache, useDecisionReceipt } from "../../api/decision-settle.js";
 import { SetupFailedContext, SetupFailureNotice, SetupLine, setupFailedOf } from "./SetupFailureNotice.js";
 import { TaskEndedNotice, limitStopOf, taskEnding } from "./TaskEndedNotice.js";
 import { withoutRetryWhilePaused } from "./stop-record.js";
@@ -81,8 +81,6 @@ import "./session.css";
 import "./task-page.css";
 /** How often a task with no Cloud session reads its plan, proof and activity again. */
 const WORK_REFRESH_SECONDS = 15;
-/** The cards are read again every this many task refreshes (one minute). */
-const DECISIONS_EVERY_TICKS = 4;
 // The old session Ask route (Code's laptop Ask) is never offered on hosted Cloud (DEC 254z-amend2). "Ask about this task" there is TaskAnswers: the project's answers with the task as context, always drawn. AskPanel and session-ask.ts stay in place for a host that serves that route.
 const ASK_ON_HOSTED = false;
 const TONE_CHIP: Record<WorkRow["tone"], Exclude<StatusChipState, "waiting_for">> = { wait: "needs_you", run: "running", ok: "done", bad: "failed", idle: "queued" };
@@ -170,7 +168,7 @@ function TaskPageContents() {
   if (!visible || (sessionId !== undefined && ready) || !hasRow) return;
   // Only this task is asked for again (its session, or the task list that is its only source without one, and its own plan, proof and events), never every read under "work". The cards are asked for once a minute: a card the page does not know yet is the one thing this poll is for.
   let ticks = 0;
-  const timer = setInterval(() => { ticks += 1;refreshOneTask(query, taskKey, sessionId);if (ticks % DECISIONS_EVERY_TICKS === 0) void query.invalidateQueries({ queryKey: ["decisions"] }, { cancelRefetch: false }).catch(() => undefined); }, WORK_REFRESH_SECONDS * 1000);
+  const timer = setInterval(() => { ticks += 1;refreshTaskOnTick(query, ticks, taskKey, sessionId); }, WORK_REFRESH_SECONDS * 1000);
   return () => { clearInterval(timer); };
  }, [visible, sessionId, ready, hasRow, query, taskKey]);
  // A task that is not set up yet covers the page until its workspace is ready (or setup fails); the session read is asked again meanwhile.
