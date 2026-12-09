@@ -135,7 +135,7 @@ describe("creating a company (DEC 254a)", () => {
 
   it("answers Code's outcomes in Cloud's fixed words, never Code's", async () => {
     const cases: Array<[number, unknown, number, string]> = [
-      [403, { error: { code: "FORBIDDEN", message: "code inv_SECRET used by someone@x" } }, 403, "This invite code can't be used. Ask the Rovara team for a new one."],
+      [403, { error: { code: "FORBIDDEN", message: "code inv_SECRET used by someone@x" } }, 403, "This access code can't be used. Ask the Rovara team for a new one."],
       [409, { error: { code: "CONFLICT", message: "member of org_zzz" } }, 409, "You're already in a company."],
       [429, { error: { code: "RATE_LIMITED", message: "slow down" } }, 429, "Too many tries. Wait an hour and try again."],
       [404, { error: { code: "NOT_FOUND", message: "route not found" } }, 501, "Creating a company isn't available yet."],
@@ -294,6 +294,10 @@ describe("joining from an invite link", () => {
       ["error=access_denied&invite_error=unverified", "/app/join?email=unverified"],
       ["error=access_denied&invite_error=mismatch&invite_error=unverified", "/app/join?unusable=1"],
       ["error=access_denied&invite_error=unknown", "/app/join?unusable=1"],
+      // A newer Code names "already in another company" on its own; today's words it as "not invited" (the generic page).
+      ["error=access_denied&invite_error=elsewhere", "/app/join?problem=elsewhere"],
+      ["error=access_denied&error_description=already%20a%20member%20of%20another%20company", "/app/join?problem=elsewhere"],
+      ["error=access_denied&error_description=not%20invited", "/app/join?unusable=1"],
     ] as const) {
       const w = world();
       const { state } = await joinTo(w, A);
@@ -313,7 +317,8 @@ describe("joining from an invite link", () => {
     const w = world();
     const { token } = await w.invite(A);
     const ticket = w.ticketOf(await w.lookUp(token))!;
-    expect((await w.raw("GET", `/callback?code=c1&state=join.${ticket}`)).status).toBe(400);
+    const answer = await w.raw("GET", `/callback?code=c1&state=join.${ticket}`);
+    expect(answer.status).toBe(302);expect(answer.headers.location).toBe("/app/sign-in?reason=timeout");
     expect(w.calls).toEqual([]);
   });
 });

@@ -36,13 +36,13 @@ export class CompanyOnboardingPage {
     this.create = page.getByTestId("no-company-create");
     this.createForm = page.getByTestId("create-company");
     this.name = page.getByLabel("Company name");
-    this.code = page.getByLabel("Invite code");
+    this.code = page.getByLabel("Access code");
     this.submit = page.getByTestId("create-company-submit");
     this.error = page.getByTestId("create-company-error");
     this.join = page.getByTestId("join");
     this.joinSignIn = page.getByTestId("join-sign-in");
-    this.joinUnusable = page.getByTestId("join-unusable");
-    this.joinEmailRefused = page.getByTestId("join-email-refused");
+    this.joinUnusable = page.getByTestId("join-problem");
+    this.joinEmailRefused = page.getByTestId("join-problem");
   }
 }
 

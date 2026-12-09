@@ -1,6 +1,6 @@
 // Guided onboarding PR 2 in the browser, on the pretend Code: Connect GitHub goes to GitHub with Cloud's cookie, GitHub's return lands on onboarding
 // with the outcome (a request sent, a list to choose from, connected), and a return without Cloud's cookie or with another state does nothing.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { FAKE_GITHUB_CODES, GithubConnectPage, HomePage, ROUTES } from "./pages/index.js";
 
 test.beforeEach(async ({ page }) => {

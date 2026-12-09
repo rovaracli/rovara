@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AdminPage, FAKE_CODE_URL, ROUTES } from "./pages/index.js";
 
 // Cost and time actions (lane L4-CR4) through Cloud on the pretend Code, which follows Code's own rules for the five changes: New feature, Rename, Merge into, Mark done or reopen and Move to feature.

@@ -2,7 +2,7 @@
 // section cards with source chips and links, the corrections, notes and Mark wrong), the empty and edge states, phone width, dark mode and the keyboard. Screenshots go to the test output folder.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ROUTES, WikiPage, setFakePerson, setWiki } from "./pages/index.js";
 
 test.afterEach(async ({ page }) => { await setWiki(page, PROJECT); await setFakePerson(page, "priya"); });

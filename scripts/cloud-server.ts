@@ -24,7 +24,7 @@ import {
   CodeClient, DynamoCloudAuditStore, DynamoSessionStore, EnvelopeSealer, KmsKeyService, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, cloudDocumentClient, createCloudHandler,
   isDeployedEnvironment, secretsManagerSecret, type CloudAuditStore, type CodeSession, type SecretReader, type SessionStore,
 } from "../packages/cloud-server/src/index.js";
-import { createAppHandler } from "../packages/web/src/server/handler.js";
+import { createAppHandler, environmentOf } from "../packages/web/src/server/handler.js";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -93,7 +93,7 @@ const cloud = createCloudHandler({
   ...(process.env.CLOUD_COMPANY_DATA === "memory" ? { company: { store: new LocalCompanyStore() } } : {}),
 });
 const appDirectory = process.env.CLOUD_APP_DIRECTORY ?? join(resolve(process.cwd(), "packages/web/dist"), "app");
-const app = createAppHandler({ appDirectory, assetOrigin: "", realtimeHttpHost: "", realtimeWsHost: "" });
+const app = createAppHandler({ appDirectory, assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];

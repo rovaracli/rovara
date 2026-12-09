@@ -1,7 +1,7 @@
 // "Your Slack account" in the browser, on the pretend Code: a Slack DM's link (a stand-in makes the pending link) opens the confirm page in the app, the person confirms, Account says "Slack linked" and then shows
 // Linked, the admin sees the person under "People linked" on the Slack card and removes the link, and Account is back to "Not linked". Also the refusals a person can meet (a link that ran out, a Slack account
 // someone else already linked) and the member's view of Connections. The pretend Code keeps its Slack state for the run, so these run in order; screens are kept when UX_SHOTS names a folder.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { ConnectPage, HomePage, FAKE_SLACK_CODES, ROUTES, makeSlackLink, setFakePerson, setNoCompany } from "./pages/index.js";
 import { shot } from "./pages/shot.js";
 
@@ -181,7 +181,7 @@ test("signed in through an identity that is in no company: the page says so, nam
   await expect(screen).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`^${baseURL}${CONFIRM}/`, "u"));
   await expect(screen).toContainText("You're not in a company yet, so this Slack account can't be linked. Ask a company owner or admin to invite you, then open the link again.");
-  await expect(page.getByRole("button")).toHaveText(["Sign out"]);
+  await expect(page.getByRole("button")).toHaveText(["Use another sign-in method", "Sign out"]);
   await expect(page.getByText(/sign in with slack|create your company|environment/iu)).toHaveCount(0);
   await shot(page, "confirm-not-in-company");
 });

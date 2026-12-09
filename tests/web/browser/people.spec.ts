@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { FAKE_CODE_URL, PeoplePanel, PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
 // The People panel on a task's page (web task channel K3), on the pretend Code (it serves the planned People shapes, candidates and add included).

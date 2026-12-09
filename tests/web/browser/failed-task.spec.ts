@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { SessionPage, WorkPage } from "./pages/index.js";
 
 // A failed task says one thing everywhere: the header chip, the card, the footer line and the step panel.

@@ -3,7 +3,7 @@
 // cap and deletes the wiki (L4-W6b: nightly upkeep is the company's one choice, with one confirm, before the project switch); Sam (a developer) sees where it stands and no control; a Code without the routes shows no row. Screenshots go to the test output folder.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, WikiSetupPanel, setFakePerson, setSetupRun, setWikiSetup } from "./pages/index.js";
 
 const OTHER_PROJECT = "secret-ledger";

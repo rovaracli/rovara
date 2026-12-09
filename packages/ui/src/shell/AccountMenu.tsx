@@ -15,7 +15,7 @@ export function initialsOf(name: string): string {
  return letters.join("").toUpperCase();
 }
 /**
- * Who is signed in, at the foot of the sidebar. Its menu: Settings (the account page: name, appearance, sign-ins), the company pages this person may open, and Log out.
+ * Who is signed in, at the foot of the sidebar. Its menu: Settings (the account page: name, appearance, sign-ins), the company pages this person may open, and Sign out.
  * DEC 254zzz84 (2): there is no "Leave company" here. People don't leave on their own; a company owner or admin removes them (with a hand-over).
  */
 export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED }: { nav: ReadAppNav; onNavigate?: (() => void) | undefined; agentDirectoryOffered?: boolean }) {
@@ -25,7 +25,7 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
  const largeScreen = useSyncExternalStore(viewport.subscribe, viewport.snapshot, () => false);
  const manager = nav.me.orgRole === "owner" || nav.me.orgRole === "admin";
  const go = (to: string) => () => { onNavigate?.();void navigate(to); };
- async function signOut() { setError(undefined);try { await host.signOut(); } catch (error) { setError(error instanceof ApiError ? error.message : "Couldn't log out. Try again."); } }
+ async function signOut() { setError(undefined);try { await host.signOut(); } catch (error) { setError(error instanceof ApiError ? error.message : "Couldn't sign out. Try again."); } }
  const items: { label: string; onSelect: () => void; separatorBefore?: boolean }[] = [
   { label: "Settings", onSelect: go(paths.account) },
   ...(nav.features.admin && manager ? [{ label: "Admin", onSelect: go(paths.admin.home) }] : []),
@@ -34,7 +34,7 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
   // Lane C: this read-only queue adds no content authority.
   ...(host.kind === "web" && host.features.admin && largeScreen ? [{ label: "Waiting for people", onSelect: go("/app/admin/waiting") }] : []),
   ...(nav.features.usage ? [{ label: "Usage", onSelect: go(paths.usage) }] : []),
-  { label: "Log out", onSelect: () => { void signOut(); }, separatorBefore: true },
+  { label: "Sign out", onSelect: () => { void signOut(); }, separatorBefore: true },
  ];
  return <Stack className="rv-sidebar-account" gap={6} mt="auto">
   <Divider color="var(--rv-border)" />

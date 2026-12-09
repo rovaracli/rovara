@@ -1,6 +1,6 @@
 // The People confirm page, in the app (`/app/people/confirm/<token>`): a role change that waits for a person's confirmation is confirmed on the app's own page, with the app's sign-in and styling, no longer on a
 // bare page of Rovara Code. The token is the task id and the request id; it leaves the address on arrival. The pretend Code serves the pending request the change makes. Screens are kept when UX_SHOTS names a folder.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { PeoplePanel, PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 import { shot } from "./pages/shot.js";
 

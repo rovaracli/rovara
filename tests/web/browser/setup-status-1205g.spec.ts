@@ -2,7 +2,7 @@
 // secrets form with the name filled in); a run that needs a database service says Rovara can't start services and invents no backend; a run that is ready and saved says so once and keeps no stale "Save" step. The cost line
 // names no dollar cap. Screenshots go to $SETUP_SHOTS when it is set (1280 and 390 wide).
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { EnvironmentPage, expectFitsNarrow, setEnvironment, setFakePerson, setProjectSecrets } from "./pages/index.js";
 
 const NOT_SET_UP = "No setup is saved for this repository yet. Run Get ready to save one.";

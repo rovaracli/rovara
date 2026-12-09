@@ -12,7 +12,7 @@ export interface BrowserWindow {
  location: Pick<Location, "origin" | "pathname" | "search" | "assign"> & Partial<Pick<Location, "hash">>;
  /** The join page drops the invite link's token from the address once read (DEC 253z). Optional: a host without it keeps the address. */
  history?: Pick<History, "replaceState">;
- fetch: typeof fetch;localStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;sessionStorage: Pick<Storage, "getItem" | "setItem">;
+ fetch: typeof fetch;localStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;sessionStorage: Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>;
  document: Pick<Document, "createElement" | "body" | "title">;URL: Pick<typeof URL, "createObjectURL" | "revokeObjectURL">;WebSocket: typeof WebSocket;
  open(url: string, target: string, features: string): unknown;
 }
@@ -64,6 +64,10 @@ export const LAST_WORKSPACE_KEY = "rovara.last-slack-workspace";
 const WORKSPACE_ID = /^T[A-Z0-9]{6,15}$/u;
 /** Rovara-cloud#314: where a sign-out ends: Cloud's server sends the browser on through Code's end-session (ending the sign-in provider's own session) to the signed-out page. */
 export const END_SESSION_PATH = "/v1/auth/browser/end-session";
+/** A sign-out that asks for the next step: kept in this tab only, read once by the sign-in page ("Sign in with GitHub instead"). */
+export const SIGN_IN_NEXT_KEY = "rovara.sign-in-next";
+/** Set once this browser has shown a signed-in page: an ended session reads "Your session ended", a first visit reads nothing. Cleared on sign-out. */
+export const SIGNED_IN_BEFORE_KEY = "rovara.signed-in-before";
 export function createBrowserHost(win: BrowserWindow): AppHost {
  let csrf: string | undefined, refreshing: Promise<void> | undefined;
  // A hint that cannot be replaced or cleared could belong to the previous person.
@@ -80,6 +84,7 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   if (!workspaceStorageWritable) return undefined;
   try { const stored = win.localStorage.getItem(LAST_WORKSPACE_KEY);return typeof stored === "string" && WORKSPACE_ID.test(stored) ? stored : undefined; } catch { return undefined; }
  }
+ function clearNext(): void { if (win.sessionStorage.removeItem !== undefined) win.sessionStorage.removeItem(SIGN_IN_NEXT_KEY); else win.sessionStorage.setItem(SIGN_IN_NEXT_KEY, ""); }
  async function fetchJson(path: string, init: RequestInit): Promise<ApiResponse> {
   const method = (init.method ?? "GET").toUpperCase();
   if (method !== "GET" && method !== "HEAD") {
@@ -161,6 +166,7 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    } catch { return undefined; }
   },
   async rememberSignInWorkspace() {
+   try { win.localStorage.setItem(SIGNED_IN_BEFORE_KEY, "1"); } catch { /* The flag only picks a notice. */ }
    try {
     const response = await fetchJson("/v1/web/me/sign-in-workspace", { method: "GET", headers: { accept: "application/json" } });
     const id = (response.body as { slackTeamId?: unknown } | undefined)?.slackTeamId;
@@ -174,9 +180,19 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    // L4-SIGNIN: "Use a different workspace" (and a button for GitHub) sign in with no Slack hint; the remembered workspace is forgotten for the first.
    if (options?.differentWorkspace === true) saveWorkspace("");
    const hint = options?.differentWorkspace === true || options?.method === "github" ? undefined : lastWorkspace();
-   try { const stored = win.sessionStorage.getItem(key);if (options?.automatic === true && stored !== null && Number.isFinite(Number(stored)) && Date.now() - Number(stored) < SIGN_IN_REPEAT_GUARD_MS) { win.location.assign("/app/signed-out?reason=failed");return; }win.sessionStorage.setItem(key, String(Date.now())); } catch { /* Blocked preference storage does not prevent a deliberate sign-in. */ }
+   // The app moving to sign in by itself (a first visit, an ended session) opens the app's own sign-in page, with the way back and the reason: the person picks the method. A deliberate sign-in that
+   // came back signed out (inside the guard window) says it failed, so nothing loops.
+   if (options?.automatic === true) {
+    let recent = false;
+    try { const stored = win.sessionStorage.getItem(key);recent = stored !== null && Number.isFinite(Number(stored)) && Date.now() - Number(stored) < SIGN_IN_REPEAT_GUARD_MS; } catch { /* No storage, no guard. */ }
+    let before = false;
+    try { before = win.localStorage.getItem(SIGNED_IN_BEFORE_KEY) === "1"; } catch { /* A first visit. */ }
+    win.location.assign("/app/sign-in?reason=" + (recent ? "failed" : before ? "expired" : "required") + (destination === "/app" ? "" : "&return_to=" + encodeURIComponent(destination)));
+    return;
+   }
+   try { win.sessionStorage.setItem(key, String(Date.now())); } catch { /* Blocked preference storage does not prevent a deliberate sign-in. */ }
    win.location.assign("/v1/auth/browser/authorize?return_to=" + encodeURIComponent(destination) + (options?.join === true ? "&join=1" : "")
-    + (options?.method === "slack" || options?.method === "github" ? "&method=" + options.method : "") + (hint === undefined ? "" : "&slack_team=" + hint));
+    + (options?.method === "slack" || options?.method === "github" ? "&method=" + options.method : "") + (hint === undefined ? "" : "&slack_team=" + hint) + (options?.method === "github" && options.chooseAccount === true ? "&prompt=select_account" : ""));
   },
   // DEC 253z: the invite link's token stays in the page's fragment (never sent as a URL); Cloud's server looks it up and keeps the join ticket.
   async lookUpInvite() {
@@ -188,16 +204,28 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    const body = response.body as { companyName?: unknown } | undefined;
    return response.status === 200 && typeof body?.companyName === "string" && body.companyName.length > 0 && body.companyName.length <= 200 ? { companyName: body.companyName } : undefined;
   },
-  async signOut() {
+  async signOut(options) {
+   const end = END_SESSION_PATH + (options?.next === undefined ? "" : "?reason=switch");
+   try { win.localStorage.removeItem(SIGNED_IN_BEFORE_KEY); } catch { /* Only a notice depends on it. */ }
    if (csrf === undefined) {
     try { await refresh(); } catch (error) {
      if (!(error instanceof ApiError) || error.status !== 401) throw error;
-     csrf = undefined;win.location.assign(END_SESSION_PATH);return;
+     csrf = undefined;win.location.assign(end);return;
     }
    }
    const response = await fetchJson("/v1/auth/browser/sign-out", { method: "POST", headers: { "x-rovara-csrf": csrf! } });
    if (response.status !== 204) throw new ApiError(response.status, "SIGN_OUT_FAILED", "Couldn't sign out. Try again.");
-   csrf = undefined;win.location.assign(END_SESSION_PATH);
+   csrf = undefined;
+   try { if (options?.next === "github") win.sessionStorage.setItem(SIGN_IN_NEXT_KEY, "github"); else clearNext(); } catch { /* Without storage the sign-in page just offers its buttons. */ }
+   win.location.assign(end);
+  },
+  pendingSignIn() {
+   try { const next = win.sessionStorage.getItem(SIGN_IN_NEXT_KEY);clearNext();return next === "github" ? "github" : undefined; } catch { return undefined; }
+  },
+  environment() {
+   const read = (name: string): string | undefined => { try { const value = (win.document as Partial<Document>).querySelector?.(`meta[name="${name}"]`)?.getAttribute("content");return value === null ? undefined : value; } catch { return undefined; } };
+   const label = read("rovara-environment");
+   return { ...(label !== undefined && /^[A-Za-z][A-Za-z0-9 -]{0,23}$/u.test(label) ? { label } : {}), slackLinkCommand: read("rovara-slack-link-command") === "on" };
   },
   viewport: { width: () => win.innerWidth ?? 0, subscribe(listener) { win.addEventListener?.("resize", listener);return () => win.removeEventListener?.("resize", listener); } },
   storage: { get(key) { try { return win.localStorage.getItem(key) ?? undefined; } catch { return undefined; } }, set(key, value) { try { win.localStorage.setItem(key, value); } catch { /* Preferences are optional. */ } } }, features: { admin: true },

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AdminPage } from "./pages/index.js";
 
 // Lead 4 L4-E: the Spending limits page in a real browser, with the two new tables (nightly upkeep per project, the company's answers limit). Cloud serves no

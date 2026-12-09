@@ -1,7 +1,7 @@
 // "Connect your Linear account" in the browser, on the pretend Code: the company connects Linear (Connections), then the person links their own Linear account from Account (Linear's page,
 // back to the same callback, Account says "Linked as ..."), the admin sees them under "People linked" and removes the link, and the person links again and unlinks it themselves. The pretend Code
 // keeps its Linear state for the run, so these run in order.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { ConnectPage, FAKE_LINEAR_CODES, ROUTES } from "./pages/index.js";
 
 test.describe.configure({ mode: "serial" });

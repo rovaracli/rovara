@@ -1,7 +1,7 @@
 // Guided onboarding PR 17 (DEC 254n item 3) in the browser, on the pretend Code (which applies Code #839's rule): Priya, the company owner, reviews
 // what archiving does, archives a project, then restores it, through Cloud's real routes. A stale review and Code not serving the routes yet say
 // Cloud's fixed sentences. Screenshots go to the test output folder.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { ProjectLifecyclePage } from "./pages/index.js";
 
 const PROJECT = "api";

@@ -1,7 +1,7 @@
 // A model with no AWS quota room (a Bedrock tokens-per-minute quota of 0) shows on the company's own-Bedrock panel as "not usable right now" with what to
 // do, in a real browser at desktop and phone width, light and dark. The served Bedrock view is mocked (the pretend Code has no Bedrock route).
 // Screenshots go to the test output folder.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AiSpendPage } from "./pages/index.js";
 
 const QUOTA_STEPS = "AWS has no room for this model in your account right now: its Bedrock tokens-per-minute quota is probably 0 or used up. Tasks on this model will fail until that is fixed. Choose another model, or ask AWS to raise the quota in Service Quotas, then test the connection again.";

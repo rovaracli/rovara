@@ -1,7 +1,7 @@
 // Guided onboarding PR 11 in the browser, on the pretend Code: Add to Slack in onboarding (optional, "Set up later"), Slack's return bound to Cloud's cookie, the
 // "signed in from A but added to B" question, a project's Slack channel (picker, /invite then Check, change, remove) and its Linear team (Connect Linear, pick,
 // remove) in Project settings. The pretend Code keeps its Slack and Linear state for the run, so these run in order.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { shot } from "./pages/shot.js";
 import { ConnectPage, FAKE_LINEAR_CODES, FAKE_SLACK_CODES, HomePage, ROUTES } from "./pages/index.js";
 

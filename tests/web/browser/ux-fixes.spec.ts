@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage } from "./pages/index.js";
 
 // The first-time admin path, fixed after the beta walk of 2026-11-29: what a person sees on the real pages, in both themes and at desktop and phone width.

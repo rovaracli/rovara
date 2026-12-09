@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";

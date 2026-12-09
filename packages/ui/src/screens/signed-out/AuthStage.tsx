@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Paper } from "@mantine/core";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
+import { EnvironmentPill } from "../../shell/EnvironmentPill.js";
+import { IdentityStrip } from "./IdentityStrip.js";
 import "./signed-out.css";
 
 const WORKFLOW_STEPS = [
@@ -14,9 +16,11 @@ export interface AuthStageProps {
   eyebrow?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** A signed-in person's page: the identity strip (who is signed in, Use another sign-in method, Sign out) closes the card. Always shown; it never depends on a read. */
+  identity?: boolean;
 }
 
-export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer }: AuthStageProps) {
+export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer, identity = false }: AuthStageProps) {
   return (
     <MantineDesktopArea><main className="rv-auth-stage" data-testid={testId}>
       <section className="rv-auth-brand" aria-label="About Rovara">
@@ -29,10 +33,7 @@ export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer }
             </span>
             Rovara
           </span>
-          <span className="rv-auth-env-pill">
-            <span className="rv-auth-env-dot" aria-hidden="true" />
-            Cloud workspace
-          </span>
+          <EnvironmentPill />
         </div>
 
         <div className="rv-auth-brand-body">
@@ -78,7 +79,7 @@ export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer }
         <Paper withBorder className="rv-auth-card">
           <p className="rv-auth-card-eyebrow">{eyebrow}</p>
           {children}
-          {footer !== undefined && <div className="rv-auth-meta">{footer}</div>}
+          {(footer !== undefined || identity) && <div className="rv-auth-meta">{footer}{identity && <IdentityStrip />}</div>}
         </Paper>
       </div>
     </main></MantineDesktopArea>

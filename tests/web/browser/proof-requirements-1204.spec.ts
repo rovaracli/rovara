@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
 // G1204-100/109: the task page's Proof section and the Proof panel show Code's "N of M requirements proven" with ONE row for every requirement Code counted, so the count never disagrees with the rows.

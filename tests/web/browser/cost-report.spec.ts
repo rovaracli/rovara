@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AdminPage, FAKE_CODE_URL, ROUTES } from "./pages/index.js";
 
 // Cost and time (Feature A, slice A3) through Cloud on the pretend Code: Cloud reads Code's one-row-per-task report as the signed-in company owner, groups it and sends whole cents; the page

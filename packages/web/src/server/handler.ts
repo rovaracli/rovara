@@ -4,13 +4,15 @@ import { join, resolve } from "node:path";
 import { SessionIdSchema } from "@agentx/contracts/web";
 import { HSTS, appHeaders, assetOrigin, type AppEnvironment } from "./headers.js";
 import { notFound, serveAsset, type AppResponse } from "./assets.js";
-import { mainBundleOf, renderShell } from "./shell.js";
+import { mainBundleOf, renderShell, type ShellEnvironment } from "./shell.js";
 /** A task opened by its Code id (`/t/<taskId>`, K2): the page asks Cloud for the task's session and goes to it. */
 const TASK_PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 /** Pages whose address carries a one-time token: they send no Referer at all (the token is read once and removed from the address, and nothing may carry it to another page). */
 const TOKEN_PAGE = /^\/app\/(?:account\/slack\/link(?:\/|$)|people\/confirm(?:\/|$))/u;
 export interface AppEvent { rawPath?: string; headers?: Record<string, string | undefined>; requestContext?: { http?: { method?: string } } }
-export interface AppHandlerOptions extends AppEnvironment { appDirectory: string }
+export interface AppHandlerOptions extends AppEnvironment { appDirectory: string; /** Where this runs, for the page (a label on non-production; whether `/rovara link` is installed). Absent: none. */ environment?: ShellEnvironment }
+/** Addresses people type or bookmark, sent to the app's own page (a GET that only moves the browser: nothing here signs anyone out). */
+const MOVED: Readonly<Record<string, string>> = { "/": "/app", "/login": "/app/sign-in", "/signin": "/app/sign-in", "/logout": "/app/sign-out", "/signout": "/app/sign-out" };
 export function createAppHandler(options: AppHandlerOptions): (event: AppEvent) => Promise<AppResponse> {
  const env = { ...options, assetOrigin: assetOrigin(options.assetOrigin) };
  return async event => {
@@ -27,15 +29,21 @@ export function createAppHandler(options: AppHandlerOptions): (event: AppEvent) 
    try { const version = mainBundleOf(await readFile(join(env.appDirectory, "index.html"), "utf8"));return version === undefined ? { statusCode: 503, headers: json, body: "{}" } : { statusCode: 200, headers: json, body: JSON.stringify({ version }) }; }
    catch { return { statusCode: 503, headers: json, body: "{}" }; }
   }
+  const moved = Object.hasOwn(MOVED, path) ? MOVED[path] : undefined;
+  if (moved !== undefined) return { statusCode: 302, headers: { "strict-transport-security": HSTS, location: moved, "cache-control": "no-store" }, body: "" };
   const session = (path.startsWith("/s/") && SessionIdSchema.safeParse(path.slice(3)).success) || (path.startsWith("/t/") && TASK_PAGE_ID.test(path.slice(3)));
   if (!(path === "/app" || path.startsWith("/app/") || session)) return notFound();
   const nonce = randomBytes(18).toString("base64url");
   const headers = { ...appHeaders(env, nonce), "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...(TOKEN_PAGE.test(path) ? { "referrer-policy": "no-referrer" } : {}) };
-  try { return { statusCode: 200, headers, body: renderShell(await readFile(join(env.appDirectory, "index.html"), "utf8"), env.assetOrigin, nonce) }; }
+  try { return { statusCode: 200, headers, body: renderShell(await readFile(join(env.appDirectory, "index.html"), "utf8"), env.assetOrigin, nonce, options.environment) }; }
   catch { return { statusCode: 503, headers, body: "Rovara is temporarily unavailable. Try again shortly." }; }
  };
 }
+/** The page's environment from the deployment's variables: CLOUD_ENVIRONMENT_LABEL (a word such as "Beta"; unset on production) and CLOUD_SLACK_LINK_COMMAND ("on" where the command is installed). */
+export function environmentOf(variables: Record<string, string | undefined>): ShellEnvironment {
+ return { ...(variables.CLOUD_ENVIRONMENT_LABEL === undefined || variables.CLOUD_ENVIRONMENT_LABEL === "" ? {} : { label: variables.CLOUD_ENVIRONMENT_LABEL }), slackLinkCommand: variables.CLOUD_SLACK_LINK_COMMAND === "on" };
+}
 export const handler = createAppHandler({
  appDirectory: join(process.env.LAMBDA_TASK_ROOT ?? resolve(process.cwd(), "packages/web/dist"), "app"),
- assetOrigin: process.env.ASSET_ORIGIN ?? "", realtimeHttpHost: process.env.REALTIME_HTTP_HOST ?? "", realtimeWsHost: process.env.REALTIME_WS_HOST ?? "",
+ assetOrigin: process.env.ASSET_ORIGIN ?? "", environment: environmentOf(process.env), realtimeHttpHost: process.env.REALTIME_HTTP_HOST ?? "", realtimeWsHost: process.env.REALTIME_WS_HOST ?? "",
 });

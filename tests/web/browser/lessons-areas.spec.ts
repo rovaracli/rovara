@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { LessonsPage, PROJECT, WikiPage, setFakePerson, setLessons, setWiki } from "./pages/index.js";
 
 // Lead 4 L4-LP3W in the browser, on the pretend Code (which serves Code's lessons-by-area read, "Where Rovara learns from" with its Pause, and the wiki page's team lessons): Learned by code area, the

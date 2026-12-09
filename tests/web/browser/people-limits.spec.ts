@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AdminPage, ROUTES } from "./pages/index.js";
 
 // People and limits (cost report slice A6, decision D2) in Chromium on the pretend Code. The page's data route (Cloud's GET /v1/web/org/people-limits) needs the gateway's

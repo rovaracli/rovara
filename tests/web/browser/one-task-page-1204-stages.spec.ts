@@ -1,6 +1,6 @@
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
 // Batch 1204Y: the one task page at each point of a task's life, with documents that agree with each other (an earlier document is approved, the one waiting is not) and each its own words.

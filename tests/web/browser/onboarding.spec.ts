@@ -1,7 +1,7 @@
 // DEC 253z onboarding in the browser, on the pretend Code: a person Code names no company for lands on "You're not in a company yet", creates
 // a company with an operator's invite code (Code's fixed words on a wrong one) and lands on the first-day flow after signing in again; an
 // invite link opens "Join <company> on Rovara" and joins through Code's sign-in, and a link that can't be used says the one sentence.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { CompanyOnboardingPage, FAKE_INVITE_CODE, HomePage, ROUTES, setFakePerson, setNoCompany } from "./pages/index.js";
 
 test.afterEach(async ({ page }) => { await setFakePerson(page, "sam"); await setNoCompany(page, false); await setFakePerson(page, "priya"); await setNoCompany(page, false); });
@@ -15,7 +15,7 @@ test("a person with no company is sent to create one, and lands on the first-day
   await page.goto(ROUTES.home);
   await expect(screens.noCompany).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(ROUTES.noCompany);
-  await expect(page.getByRole("heading", { name: "You're not in a company yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Let's find your team" })).toBeVisible();
   await expect(page.getByText("Have an invite? Open the link you were sent.")).toBeVisible();
   await screens.create.click();
   await expect(screens.createForm).toBeVisible();
@@ -23,7 +23,7 @@ test("a person with no company is sent to create one, and lands on the first-day
   await screens.name.fill("Nova Labs");
   await screens.code.fill("inv_wrongcode0001");
   await screens.submit.click();
-  await expect(screens.error).toHaveText("This invite code can't be used. Ask the Rovara team for a new one.");
+  await expect(screens.error).toHaveText("This access code can't be used. Ask the Rovara team for a new one.");
   await screens.code.fill(FAKE_INVITE_CODE);
   await screens.submit.click();
   await page.waitForURL((url) => url.pathname === ROUTES.firstDay);
@@ -58,7 +58,7 @@ test("an invite link carries Code's secret, opens the join page with the company
   await screens.joinSignIn.click();
   await page.waitForURL((url) => url.pathname === ROUTES.join && url.searchParams.get("email") === "mismatch");
   await expect(page.getByRole("heading", { name: "This invite is for another email" })).toBeVisible();
-  await expect(screens.joinEmailRefused).toContainText("Reopen the original invite link and sign in with the invited email.");
+  await expect(screens.joinEmailRefused).toContainText("Open the invite link again and sign in with the account that has the invited email");
   expect(await page.content()).not.toContain("sam@example.test");
   await setFakePerson(page, "sam", null);
   await page.goto(link.pathname + link.hash);
@@ -79,7 +79,7 @@ test("an invite link carries Code's secret, opens the join page with the company
   expect(await page.content()).not.toContain(secret);
   // Used now: the same link can't be used again.
   await page.goto(link.pathname + link.hash);
-  await expect(screens.joinUnusable).toHaveText("This invite can't be used. Ask your company admin for a new one.");
+  await expect(screens.joinUnusable).toContainText("This invite can't be used. Ask your company admin for a new one.");
   await page.goto(`${ROUTES.join}#invite=${"q".repeat(43)}`);
-  await expect(screens.joinUnusable).toHaveText("This invite can't be used. Ask your company admin for a new one.");
+  await expect(screens.joinUnusable).toContainText("This invite can't be used. Ask your company admin for a new one.");
 });

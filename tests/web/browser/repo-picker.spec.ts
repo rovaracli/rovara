@@ -1,7 +1,7 @@
 // Guided onboarding PR 10 in the browser, on the pretend Code: the repository picker (multi-select, search, "In project X" marks, paging), the question "Do these repos
 // work together?", one project from several repos, and the bulk progress table for separate projects, with Code's reasons for the ones it refused.
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { HomePage, RepoPickerPage, expectFitsNarrow, resetCreatedProjects } from "./pages/index.js";
 
 test.beforeEach(async ({ page }) => {

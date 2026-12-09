@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { InboxPage, PROJECT, ProjectPage, SessionPage, seedInbox } from "./pages/index.js";
 
 // The Inbox screen and nav badge (web task channel K5), on the pretend Code (it serves Code's C7 inbox shapes; a spec seeds the rows).

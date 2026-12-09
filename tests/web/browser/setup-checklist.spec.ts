@@ -1,7 +1,7 @@
 // The project checklist and the project's Settings in the browser, on the pretend Code (Code #841's checklist): Priya, the company owner, sees the checklist on the project's page with no setup run row, sets Invite
 // teammates aside, opens Settings ("Also set up", Archive, Slack and Linear, spend), follows the old `?tab=setup` address to Settings, and sees "Finish setting up" on Home.
 // The Setup tab is gone (owner 2026-11-29); tasks run without a setup.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { AlsoSetUpPage, FAKE_CODE_URL, HomePage, PROJECT, ROUTES, SetupChecklistPage, setSetupRun } from "./pages/index.js";
 
 // The checklist goes back to the pretend Code's default, so no spec depends on the order they run in (batch 12 review L3).

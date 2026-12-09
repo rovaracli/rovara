@@ -326,7 +326,7 @@ export class CodeClient {
   /**
    * Step 1 of sign-in: the URL to send the browser to, and what to keep until it comes back.
    */
-  startSignIn(returnTo: string, now: number, options: { company?: string; invite?: string; inviteSecret?: string; slackTeam?: string; method?: string } = {}): { url: string; state: string; pending: PendingSignIn } {
+  startSignIn(returnTo: string, now: number, options: { company?: string; invite?: string; inviteSecret?: string; slackTeam?: string; method?: string; prompt?: string } = {}): { url: string; state: string; pending: PendingSignIn } {
     const verifier = randomBytes(32).toString("base64url");
     const state = randomBytes(24).toString("base64url");
     const url = new URL(`${this.base}/v1/auth/authorize`);
@@ -342,6 +342,8 @@ export class CodeClient {
       // Both are re-checked here (a workspace id, or exactly slack or github), whatever the browser sent; Code checks them again, and the callback never reads either.
       ...(slackWorkspaceHint(options.slackTeam) === undefined ? {} : { slack_team: options.slackTeam! }),
       ...(options.method === "slack" || options.method === "github" ? { method: options.method } : {}),
+      // GitHub's account chooser, after "Use another sign-in method" / "Sign in with GitHub instead": only the one value, and only with GitHub (Code sends it to GitHub alone).
+      ...(options.method === "github" && options.prompt === "select_account" ? { prompt: "select_account" } : {}),
     }).toString();
     return { url: url.toString(), state, pending: { verifier, returnTo, at: now, ...(options.invite === undefined ? {} : { invite: options.invite }) } };
   }

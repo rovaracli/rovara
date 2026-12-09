@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { FAKE_CODE_URL, HowWeWorkPage, PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 const PULL_REQUEST_TASK = "44444444-4444-4444-8444-444444444444"; // the fake Code's task waiting to merge
 

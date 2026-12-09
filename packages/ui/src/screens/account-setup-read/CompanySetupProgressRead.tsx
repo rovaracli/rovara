@@ -2,12 +2,11 @@ import { GithubConnectionsResponseReaderSchema, GithubInstallationsResponseReade
 import { methodName } from "../../api/sign-ins.js";
 import { useDesktopControls } from "../../design/desktop-controls.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { Row, RowBody, Rows, Section, Unknown, VisibleText, localClock } from "./parts.js";
+import { Row, RowBody, Rows, Unknown, VisibleText, localClock } from "./parts.js";
 import { ReadState } from "./ReadState.js";
 import { useReadIdentity, useScopedRead } from "./read-model.js";
 import { ReconnectingLine } from "./reconnecting.js";
 
-const STEPS = ["Connect GitHub", "Connect Slack", "Who pays for AI", "First project: pick repos", "Start setup"] as const;
 const ROLE = { owner: "its owner", admin: "an admin", member: "a member" } as Record<string, string>;
 /** `actions`: the live setup steps stand right below this summary (the onboard page), so it says they make the changes instead of saying nothing can be edited. */
 export function CompanySetupProgressRead({ actions = false }: { actions?: boolean } = {}) {
@@ -22,10 +21,9 @@ export function CompanySetupProgressRead({ actions = false }: { actions?: boolea
  const unreadable = (github.isError || github.failureCount > 0 || github.isPending) || (slack.isError || slack.failureCount > 0 || slack.isPending);
  const via = me.identities[0], who = via?.login ?? via?.email;
  return <>
-  <PageHeader title="Company setup progress" breadcrumbs={[{ label: "Company setup" }]} description="This part happens once. Next is the project checklist for your first project." />
+  <PageHeader title="Company setup progress" breadcrumbs={[{ label: "Company setup" }]} description="This part happens once, for the whole company." />
   <ReconnectingLine />
   <div className="g5-main g5-stack">
-   <div className="g5-checklist-phone"><Section title="Project checklist" note="first project"><Rows label="Project checklist steps">{STEPS.map((step, index) => <Row key={step} lead={<span className="g5-dot" aria-hidden="true">{index + 1}</span>} title={step} />)}</Rows></Section></div>
    <Panel className="g5-card" aria-labelledby="g5-company-setup"><h2 id="g5-company-setup"><VisibleText text={me.org.name} /> setup{unreadable && <> <Unknown /></>}</h2>
     <Rows label="Observed connections">
      <Row mark="ok" title="Your account" detail={<>{me.developer.email === undefined ? "Signed in" : <VisibleText text={me.developer.email} />}{via === undefined ? "" : <>, signed in with {methodName(via.provider)}{who === undefined ? "" : <> as <VisibleText text={who} /></>}</>}. Changed in Account.</>} />
@@ -43,7 +41,6 @@ export function CompanySetupProgressRead({ actions = false }: { actions?: boolea
       : data.workspace === null ? <RowBody mark="idle" title="Slack not added (optional)" aside="Not added" /> : data.workspace.state === "unknown" ? <RowBody mark="idle" title="Slack connection status unavailable" aside="Can't tell yet" /> : <RowBody mark="attention" title="Slack connection needs attention" />}</ReadState>
     </Rows>
     <p className="g5-lede">{actions ? "Read back from Rovara. The steps below make the changes." : "Nothing here can be edited from this page."}</p>
-    <div className="g5-next"><h3>Next: the project checklist</h3><p>Five steps for your first project: connect GitHub, connect Slack (optional), who pays for AI, pick repos, start setup. You can also stop here. The checklist waits in Inbox under Finish setting up.</p></div>
    </Panel>
   </div>
  </>;

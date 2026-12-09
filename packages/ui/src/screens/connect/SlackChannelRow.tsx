@@ -7,6 +7,7 @@ import { Button } from "../../design/Button.js";
 import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { Input, NativeSelect, Stack, TextInput } from "@mantine/core";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { useEnvironment } from "../../environment.js";
 import { useSlackInstall } from "./SlackConnect.js";
 import { readFailure } from "./read-failure.js";
 import { channelLabel, rememberChannelName, useChannelNames } from "./channel-names.js";
@@ -39,7 +40,9 @@ type Channel = { id: string; name: string; isPrivate: boolean; shared?: true | u
 const otherProject = (channel: Channel, project: string) => channel.linked === true && channel.linkedProject !== project;
 const optionOf = (channel: Channel, project: string) => ({ value: channel.id, label: `${channel.isPrivate ? "" : "#"}${channel.name}${channel.isPrivate ? " (private)" : ""}${channel.shared === true ? sharedLabel : ""}${otherProject(channel, project) ? ` (linked to ${channel.linkedProject ?? "another project"})` : ""}`, disabled: otherProject(channel, project) });
 
+/** The `/rovara link` hint is shown only where that Slack command is installed (`host.environment().slackLinkCommand`); never promised where it is not. */
 function ChannelPicker({ project, current, onDone, onCancel }: { project: string; current?: string; onDone: () => void; onCancel?: () => void }) {
+ const slashLink = useEnvironment().slackLinkCommand;
  const api = useIntegrationsApi(), query = useQueryClient(), fieldId = useId();
  const [chosen, setChosen] = useState<string>(), [chosenShared, setChosenShared] = useState(false), [search, setSearch] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [invite, setInvite] = useState<{ id: string; message: string; confirmShared: boolean }>();
  // Pages are appended, never replaced. The list is dropped when the picker closes (gcTime 0) so a reopened picker shows each channel's current link.
@@ -93,7 +96,7 @@ function ChannelPicker({ project, current, onDone, onCancel }: { project: string
    {onCancel !== undefined && <Button onClick={onCancel}>Cancel</Button>}
   </div>
   {chosenShared && chosen !== current && <p role="alert" data-testid="slack-shared-warning"><VisibleText text={SHARED_WARNING} /></p>}
-  <p className="rv-connect-note">Or type <code>/rovara link {project}</code> in the channel.</p>
+  {slashLink && <p className="rv-connect-note">Or type <code>/rovara link {project}</code> in the channel.</p>}
   {invite !== undefined && <div role="status" data-testid="slack-invite-needed"><p><VisibleText text={invite.message} /></p><Button variant="primary" busy={busy} data-testid="slack-channel-check" onClick={() => { void link(invite.id, true, invite.confirmShared); }}>Check</Button></div>}
   {error !== undefined && <p role="alert" data-testid="slack-channel-error"><VisibleText text={error} /></p>}
  </div>;

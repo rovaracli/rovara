@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, SessionPage, WorkPage } from "./pages/index.js";
 
 // The task on its own page (Hybrid 1's full view, DEC 223), on the pretend Code: the Work pane at full width with the steer box, the stop and continue actions,

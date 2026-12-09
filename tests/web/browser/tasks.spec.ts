@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { PROJECT, ProjectPage, ROUTES, SessionPage } from "./pages/index.js";
 
 test("starting a task from a project opens that task's page", async ({ page }) => {

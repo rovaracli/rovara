@@ -62,6 +62,28 @@ function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof
   return t;
 }
 /**
+ * Auth phase 0 (design 2026-12-09, item 10 and 12): a named test environment's server also gets CLOUD_ENVIRONMENT_LABEL (its name as a word) and
+ * CLOUD_SLACK_LINK_COMMAND, and production gets neither. Taken out again (checked to be on every server function of a named environment and on none of production's),
+ * the template hashes to what it was: so nothing else moved.
+ */
+function withoutEnvironmentWords(template: ReturnType<typeof synth>, environmentName: string): ReturnType<typeof synth> {
+  const t = structuredClone(template);
+  let found = 0, servers = 0;
+  for (const resource of Object.values(t.Resources)) {
+    const variables = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
+    if (resource.Type !== "AWS::Lambda::Function" || variables === undefined || !("CLOUD_ORIGIN_PARAMETER" in variables)) continue;
+    servers++;
+    if ("CLOUD_ENVIRONMENT_LABEL" in variables || "CLOUD_SLACK_LINK_COMMAND" in variables) {
+      expect(variables.CLOUD_ENVIRONMENT_LABEL).toBe(environmentName === "staging" ? "Staging" : environmentName);
+      expect(variables.CLOUD_SLACK_LINK_COMMAND).toBe("on");
+      delete variables.CLOUD_ENVIRONMENT_LABEL; delete variables.CLOUD_SLACK_LINK_COMMAND; found++;
+    }
+  }
+  expect(servers).toBeGreaterThan(0);
+  expect(found).toBe(environmentName === "production" ? 0 : servers);
+  return t;
+}
+/**
  * DEC 253z removed exactly two things from the web template: the CompanyId parameter and the server's CLOUD_COMPANY_ID setting. Put back as
  * they were (same place, same words), the template must hash to BEFORE: so nothing else moved.
  */
@@ -133,14 +155,14 @@ function withoutCustomDomain(template: ReturnType<typeof synth>): ReturnType<typ
 describe("Cloud web: product AI settings grants (B7)", () => {
   it("off: only the approved meter reads and own name changed since the pinned templates", () => {
     for (const [env, productAi] of [["production", undefined], ["staging", undefined], ["staging", false]] as const) {
-      const t = synth(env, productAi);
+      const t = withoutEnvironmentWords(synth(env, productAi), env);
       expect(createHash("sha256").update(JSON.stringify(t)).digest("hex")).toBe(METER_READ[env]);
       expect(sha(withOldCompanySetting(withoutMeterRead(withoutCustomDomain(t))))).toBe(BEFORE[env]);
     }
     expect(Object.keys(synth("staging").Parameters)).not.toContain("CompanyId");
   });
   it.each(["production", "staging"] as const)("%s: removing only the approved Companies ConditionCheckItem restores the previous template digest", (env) => {
-    const t = withOldCompanySetting(withoutMeterRead(withoutCustomDomain(synth(env))));
+    const t = withOldCompanySetting(withoutMeterRead(withoutCustomDomain(withoutEnvironmentWords(synth(env), env))));
     let changed = 0;
     for (const resource of Object.values(t.Resources)) {
       if (resource.Type !== "AWS::IAM::Policy") continue;

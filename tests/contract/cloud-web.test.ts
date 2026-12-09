@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CLOUD_TABLE, COMPANY_TABLE } from "../../packages/cloud-server/src/index.js";
-import { CLOUD_WEB_STARTED_BY_INDEX, CLOUD_WEB_TABLE_ACCESS, CloudWebStack, cloudWebStackName } from "../../infra/lib/cloud-web.js";
+import { CLOUD_WEB_STARTED_BY_INDEX, CLOUD_WEB_TABLE_ACCESS, CloudWebStack, cloudWebStackName, environmentLabel } from "../../infra/lib/cloud-web.js";
 import { CLOUD_APP_CLIENT_ID } from "../../infra/lib/cloud-app.js";
 import { buildAgentXApp } from "../../infra/lib/app.js";
 import { TransactWriteCommand, type TransactWriteCommandInput } from "@aws-sdk/lib-dynamodb";
@@ -25,6 +25,17 @@ const built = (() => {
 const synth = (environmentName: string) => Template.fromStack(new CloudWebStack(new App(), "RovaraCloudWeb", {
   environmentName, env: { region: "us-east-1" }, appDirectory: built, code: Code.fromInline("export const handler = async () => ({});"),
 }));
+
+describe("the page's environment label (auth phase 0, item 10)", () => {
+  const variables = (name: string) => (Object.values(synth(name).findResources("AWS::Lambda::Function")).find((each) => JSON.stringify(each.Properties).includes("CLOUD_TABLE"))!.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
+  it("says Beta on beta and nothing on production", () => {
+    expect(variables("beta")).toMatchObject({ CLOUD_ENVIRONMENT_LABEL: "Beta", CLOUD_SLACK_LINK_COMMAND: "on" });
+    for (const name of ["CLOUD_ENVIRONMENT_LABEL", "CLOUD_SLACK_LINK_COMMAND"]) expect(variables("production")).not.toHaveProperty(name);
+  });
+  it("makes the label from letters and digits only", () => {
+    expect([environmentLabel("beta"), environmentLabel("qa-2"), environmentLabel("--"), environmentLabel('x"><b>')]).toEqual(["Beta", "Qa 2", "Test", "X b"]);
+  });
+});
 
 describe("Rovara Cloud on CloudFront, Lambda and DynamoDB (Rovara-cloud#11)", () => {
   const template = synth("production");
