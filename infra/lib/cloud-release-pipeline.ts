@@ -128,6 +128,9 @@ export function cloudReleaseBuildSpec(environment: CloudReleaseEnvironment): cod
  *                  -> Deploy (the previewed change sets, with the release check) -> Proof (web-live; then last-good)
  *   -> Production: the same, with an Approve (a person) between Preflight and Deploy, joining only beta's proof of the same execution.
  *
+ * The pipeline is SUPERSEDED: executions only move forward and a newer one replaces an older one waiting between stages (one run waits in front of a locked stage). A run inside a
+ * stage is never replaced, so the run waiting at Production's Approve action keeps Production locked until it is approved, rejected or times out; a newer release waits in front of Production.
+ *
  * Every step is the stage CLI (`node ops/pipeline/stage.ts <env> <step>`), run from the trunk (the pipeline tree, pinned by beta's preflight), never from the tag it
  * releases, which it builds as the candidate. A hand-started run with PIPELINE_MODE=adopt is the check-only run (every change
  * set must be empty; it records the live release as last good); with PIPELINE_MODE=rollback and an older tag as its source revision it is a rollback, judged against the floors.
@@ -267,8 +270,9 @@ export class CloudReleaseStack extends Stack {
     new codepipeline.Pipeline(this, "Pipeline", {
       pipelineName: CLOUD_RELEASE_PIPELINE_NAME,
       pipelineType: codepipeline.PipelineType.V2,
-      // Each release runs on its own, in order; a waiting release is never replaced by a newer one.
-      executionMode: codepipeline.ExecutionMode.QUEUED,
+      // A newer release replaces an older one that is waiting in front of a locked stage (Code's AgentXProductionRelease does the same). Replacement happens only between stages: a
+      // run inside a stage, including the one waiting at Production's Approve action, is never replaced, and it keeps Production locked until it is approved, rejected or times out.
+      executionMode: codepipeline.ExecutionMode.SUPERSEDED,
       artifactBucket: artifactBucket as s3.IBucket,
       crossAccountKeys: false,
       restartExecutionOnUpdate: false,
