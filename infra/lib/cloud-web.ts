@@ -257,9 +257,9 @@ export class CloudWebStack extends Stack {
       CLOUD_CLIENT_SECRET_ID: clientSecret.secretName,
       CLOUD_APP_DIRECTORY: `/var/task/${CLOUD_WEB_SHELL_DIRECTORY}`,
       // The page's environment (packages/web/src/server/handler.ts environmentOf): a label on every environment but production.
-      // CLOUD_SLACK_LINK_COMMAND is never set here: the `/rovara link` hint stays OFF in every environment, beta included, because the `/rovara`
-      // slash command is not installed in any Slack workspace Rovara uses (2026-12-09: "/rovara is not a valid command"). Turn it on only once it is.
-      ...(env === "production" ? {} : { CLOUD_ENVIRONMENT_LABEL: environmentLabel(env) }),
+      // CLOUD_SLACK_LINK_COMMAND is "on" in production only: the `/rovara` slash command is installed on the production Slack app (checked
+      // 2026-12-09: `/rovara help` and `/rovara status` answer). It is not installed on the beta Slack app, so beta, staging, qa and every other environment stay off.
+      ...(env === "production" ? { CLOUD_SLACK_LINK_COMMAND: "on" } : { CLOUD_ENVIRONMENT_LABEL: environmentLabel(env) }),
       NODE_OPTIONS: "--enable-source-maps",
     };
     const common = {
