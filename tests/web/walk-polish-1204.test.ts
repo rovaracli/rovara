@@ -27,10 +27,11 @@ it("a task whose pull request is open waits for the person: it is in Needs you, 
  expect(workRow(waitingForMerge("pr3", "closed"), undefined, now).group).toBe("others");
 });
 
-it("Failed, Blocked and Stopped are three different words, and the chip says the same word as the line", () => {
+it("Failed and Stopped are the two words: a task still BLOCKED waits for a person and reads Stopped, and the chip says the same word as the line", () => {
  const failed = task("f1", { status: "FAILED", workflow: { stage: "IMPLEMENT", state: "RUNNING" } }), blocked = task("b1", { status: "RUNNING", workflow: { stage: "IMPLEMENT", state: "BLOCKED" } }), stopped = task("s1", { status: "INTERRUPTED", workflow: { stage: "IMPLEMENT", state: "RUNNING" } });
- expect([failed, blocked, stopped].map(item => endedWords(item).word)).toEqual(["Failed", "Blocked", "Stopped"]);
- for (const [item, chip] of [[failed, "Failed"], [blocked, "Blocked"], [stopped, "Stopped"]] as const) {
+ const failedThenBlocked = task("fb1", { status: "FAILED", workflow: { stage: "IMPLEMENT", state: "BLOCKED" } });
+ expect([failed, blocked, stopped, failedThenBlocked].map(item => endedWords(item).word)).toEqual(["Failed", "Stopped", "Stopped", "Stopped"]);
+ for (const [item, chip] of [[failed, "Failed"], [blocked, "Stopped"], [stopped, "Stopped"], [failedThenBlocked, "Stopped"]] as const) {
   const row = workRow(item, undefined, now);
   expect(row.need).toBe(chip);
   const view = render(h(WorkRowStatus, { row }));

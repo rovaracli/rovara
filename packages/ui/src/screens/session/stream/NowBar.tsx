@@ -24,7 +24,7 @@ import { BlockedCard } from "./BlockedCard.js";
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 export const WORKING = new Set(["starting", "running"]);
-export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
+export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task failed.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
 /** What the bar says while the cards (what waits on a person) are still being read: the slot is reserved, so nothing moves when they arrive. */
 export const NOW_READING_WORDS = "Checking what needs you…";
 /** What the bar says when nothing is asked of the person and no other line fits. */
