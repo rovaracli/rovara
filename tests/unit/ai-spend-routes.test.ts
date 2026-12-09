@@ -9,9 +9,10 @@
 import { world as productAiWorld } from "./product-ai-world.js";
 import { describe, expect, it } from "vitest";
 import {
-  AI_SPEND_ANSWERS, AI_SPEND_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, engineModelView,
+  AI_SPEND_ANSWERS, AI_SPEND_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, engineModelView,
   projectSettingsOf, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";

@@ -6,8 +6,9 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, MEMBER_LIST_PAGES_MAX, MEMBER_WORDS, createCloudHandler, type CloudRequest,
+  CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, MEMBER_LIST_PAGES_MAX, MEMBER_WORDS, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { AppOrgMembersResponseSchema, OrgMemberRoleChangeResponseSchema } from "../../packages/contracts/src/developer-web.js";
 
 const CODE = "https://code.example.test";

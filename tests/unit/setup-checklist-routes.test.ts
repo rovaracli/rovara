@@ -5,8 +5,9 @@
 // bodies and queries, rebuild Code's checklist from known fields, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_WORDS, checklistAnswer, createCloudHandler, environmentReady, withEnvironmentFact, withModelCallFact, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_CHECKLIST_ANSWERS, SETUP_CHECKLIST_WORDS, checklistAnswer, environmentReady, withEnvironmentFact, withModelCallFact, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { setupStatusOf } from "../../packages/cloud-server/src/setup-checklist-routes.js";
 import { ProjectSetupChecklistSchema, SETUP_CHECKLIST_WORDS as APP_WORDS } from "../../packages/contracts/src/project-setup-status.js";
 

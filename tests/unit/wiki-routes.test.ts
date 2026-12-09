@@ -6,8 +6,9 @@
 // answers field by field for THIS project and page, refuse an answer that does not read, and answer refusals in fixed words (no echo of input or of Code's text).
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_ANSWERS, WIKI_WORDS, createCloudHandler, indexAnswer, pageAnswer, sourcesAnswer, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_ANSWERS, WIKI_WORDS, indexAnswer, pageAnswer, sourcesAnswer, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import {
   WIKI_COMMIT_PATTERN, WIKI_ID_PATTERN, WIKI_LIMITS, WIKI_PAGE_ID_PATTERN, WIKI_PAGE_NOT_FOUND, WIKI_PROJECT_NOT_FOUND, WIKI_PROJECT_PATTERN, WIKI_TRUST_LINE, WIKI_UNAVAILABLE, WIKI_WORDS as APP_WORDS,
   WikiIndexResponseSchema, WikiPageResponseSchema, WikiSearchResponseSchema, WikiSourcesResponseSchema,

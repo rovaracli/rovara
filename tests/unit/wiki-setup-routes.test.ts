@@ -12,8 +12,9 @@
 // R9 canEnableSystemRuns invented when Code omits it; R10 allowSystemRuns added to a plain switch; R11 the log says what the person chose, not just the action; R12 another company's project forwarded.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, WIKI_SETUP_CODE_WORDS, WIKI_SETUP_WORDS, buildAnswer, createCloudHandler, mapViewAnswer, upkeepAnswer, wikiSetupRefusal, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, WIKI_SETUP_CODE_WORDS, WIKI_SETUP_WORDS, buildAnswer, mapViewAnswer, upkeepAnswer, wikiSetupRefusal, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import {
   WIKI_SETUP_CODE_WORDS as APP_CODE_WORDS, WIKI_SETUP_WORDS as APP_WORDS, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema,

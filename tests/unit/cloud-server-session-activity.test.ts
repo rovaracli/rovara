@@ -3,7 +3,8 @@
 // refusals pass through, the cursor and limit are checked and passed on, and each event reaches the page cut to what the shared formatter reads, which shows the same items it would for Code's own page.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { projectActivity, projectPayload } from "../../packages/cloud-server/src/session-activity-routes.js";
 import { SESSION_ACTIVITY_TEXT_MAX, SessionActivityResponseSchema, sessionActivityView, type ActivityEvent, type ActivityOperation } from "../../packages/contracts/src/app-session-activity.js";
 

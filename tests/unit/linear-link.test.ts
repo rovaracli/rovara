@@ -3,7 +3,8 @@
 // it may finish a link only for the browser and sign-in that started it, once, with the state it was started with, and it never reaches the company's connect. Fixed words only.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LINEAR_CALLBACK_PATH, LINEAR_LINK_WORDS, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LINEAR_CALLBACK_PATH, LINEAR_LINK_WORDS, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

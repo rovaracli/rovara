@@ -3,8 +3,9 @@
 // Code's access check now (never the stored sign-in): a member is refused here without Code being asked. Cloud forwards exactly a request id, the revision and one of the three levels, rebuilds the answer, and never echoes Code's text.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  AGENT_GUARDRAILS_WORDS, CodeClient, LocalSessionStore, LocalWorkSessionStore, agentGuardrailsBody, agentGuardrailsView, createCloudHandler, type CloudRequest, type CodeSession,
+  AGENT_GUARDRAILS_WORDS, CodeClient, LocalSessionStore, LocalWorkSessionStore, agentGuardrailsBody, agentGuardrailsView, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";

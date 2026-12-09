@@ -5,7 +5,8 @@
 //   (e) a throttled read's second try waits a random 300 to 1500 ms and draws on a small allowance shared by the whole client, so a burst does not double;
 //   and the calls one tick makes, before (every active query) and after (the listed few). Run on the earlier tree, the "every active query" line prints the "before" number.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodeClient, CodeError, NOT_IN_COMPANY, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, CodeError, NOT_IN_COMPANY, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { ACCESS_TTL_MS, TASK_LIST_ENTRIES_MAX, TASK_LIST_LONG_TTL_MS, TASK_LIST_TTL_MS, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX } from "../../packages/cloud-server/src/task-list-cache.js";
 import { BUSY_RETRY_BUDGET } from "../../packages/cloud-server/src/code-client.js";
 

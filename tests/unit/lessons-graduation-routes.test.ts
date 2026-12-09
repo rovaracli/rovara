@@ -2,7 +2,8 @@
 // card and the draft tasks, Make permanent, Not now, "Both, in different places", tidy retire and the two draft task writes. Cloud forwards only what Code takes (fixed
 // words, bounded plain paths, ids matched against Code's patterns), keeps Code's answers to the fields the screens draw and passes Code's refusals through in Code's words.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { lessonItem } from "../../packages/cloud-server/src/lessons-routes.js";
 import { graduationView, plainGlob } from "../../packages/cloud-server/src/lessons-graduation-routes.js";
 import { PRIYA, SAM, TASK_IDS, ZED, startFakeCode, type FakeCode } from "../support/fake-code.js";

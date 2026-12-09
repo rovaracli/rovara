@@ -3,7 +3,8 @@
 // signed-out browser with 401 and Code is never asked, names nobody in a request, and shows only its own fixed words.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, PEOPLE_CONFIRM_WORDS, SLACK_LINK_REFUSALS, SLACK_LINK_WORDS, createCloudHandler, peopleConfirmAddress, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, PEOPLE_CONFIRM_WORDS, SLACK_LINK_REFUSALS, SLACK_LINK_WORDS, peopleConfirmAddress, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

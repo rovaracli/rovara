@@ -1,7 +1,8 @@
 // L4-SIGNIN (Cloud side): the browser's remembered Slack workspace and the page's own method button reach Code's authorize link only in their allowed shapes; the sign-in
 // page's offer is two booleans read from Code's configuration; and the workspace of THIS sign-in is read back from Code's access check. Nothing here decides who signed in.
 import { describe, expect, it, vi } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ADA = "a".repeat(64);

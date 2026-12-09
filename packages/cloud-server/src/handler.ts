@@ -46,7 +46,8 @@ export interface CloudRequest {
   body?: string;
 }
 
-export interface CloudResponse { status: number; headers: Record<string, string>; body: string }
+/** `cookies`: further Set-Cookie lines beside `headers["set-cookie"]` (the headers hold one value per name); the servers send every one. */
+export interface CloudResponse { status: number; headers: Record<string, string>; body: string; cookies?: string[] }
 
 export interface CloudHandlerOptions {
   client: CodeClient;
@@ -77,18 +78,33 @@ export interface CloudHandlerOptions {
 
 const COOKIE = "rovara_cloud_session";
 /**
- * The join ticket's cookie (onboarding-routes.ts): opaque, single use, ten minutes, only for Cloud's sign-in paths. `<ticket>.<key>`: the
+ * The join ticket's cookie (onboarding-routes.ts): opaque, single use, ten minutes, HttpOnly, and `__Host-` prefixed where cookies are Secure (see `hostPrefixed`); Path=/ because the prefix requires it. `<ticket>.<key>`: the
  * ticket names the kept join; the key opens the invite secret sealed in it (DEC 254h), so the store alone can't.
  */
 const JOIN_COOKIE = "rovara_cloud_join";
+/**
+ * Cookie names. Where cookies are Secure (every deployed address) they take the `__Host-` prefix: the browser then accepts them only from this exact host, over HTTPS, with
+ * Path=/ and no Domain, so a sibling subdomain can never plant or replace one (cookie tossing). A browser refuses `__Host-` without Secure, so a plain-http loopback address
+ * (the e2e and local runs, `secureCookies: false`) keeps the bare name. Both cookies are therefore Path=/: the prefix does not allow a narrower path.
+ */
+const hostPrefixed = (secure: boolean, name: string) => (secure ? `__Host-${name}` : name);
 const JOIN_TICKET = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/u;
 /**
- * AUTH-P1 review: the browser that started a join sign-in, for the sign-in callback (the join cookie is scoped to /v1/auth/browser and never reaches it). It holds only a digest of the
- * ticket; a refusal is kept on the ticket (and later shown through JOIN_PROBLEM_PATH) only when the callback comes back to this same browser, so a sign-in link carried to another browser
- * can never write that browser's person (their verified email) onto someone else's ticket.
+ * SIGNIN-BIND: the browser that started a sign-in, for the sign-in callback. `GET /v1/auth/browser/authorize` (plain, join, account chooser, sign in again in a window) sets this cookie
+ * holding a digest of the `state` it sends to Code, and the callback completes only when it comes back with the cookie that matches its own `state` (constant-time compare). A callback
+ * link carried to another browser (login CSRF: the attacker finishes the provider step as themselves and sends the victim the address) has no such cookie, so it is refused and never
+ * signs that browser in as someone else. HttpOnly, SameSite=Lax (the provider's redirect back is a top-level GET, which Lax sends), cleared once the callback used it.
+ * One cookie per sign-in (the name ends in a short digest of its state), so a second sign-in in another tab does not undo the first; at most SIGN_IN_BINDS_KEPT at once.
+ * It lives twice the sign-in's ten minutes, so a sign-in left too long still reaches the pending check and reads "timeout", not "failed".
+ * A digest of the state, not a stored nonce: the attacker knows their own nonce as well as their own state, so a nonce adds nothing; the guard is that no one else can set
+ * this cookie in the victim's browser (`__Host-`, HttpOnly, no route that writes a cookie from request input).
  */
-const JOIN_FROM_COOKIE = "rovara_cloud_join_from";
-const joinFromValue = (ticket: string) => createHash("sha256").update(`join-from.${ticket}`).digest("base64url");
+const SIGN_IN_BIND_COOKIE = "rovara_cloud_signin_";
+const signInBindValue = (state: string) => createHash("sha256").update(`signin-bind.${state}`).digest("base64url");
+const signInBindSuffix = (state: string) => createHash("sha256").update(`signin-bind-name.${state}`).digest("base64url").slice(0, 12);
+const SIGN_IN_BIND_MAX_AGE_S = 20 * 60;
+/** Sign-ins under way in one browser at once (tabs); starting one more drops the oldest cookies. */
+const SIGN_IN_BINDS_KEPT = 3;
 /** Where a join that can't go on lands: the join page's one sentence. */
 const JOIN_UNUSABLE_PAGE = "/app/join?unusable=1";
 /** A join Code refused because the person already belongs to another company (one company per person, for now). */
@@ -145,10 +161,26 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
   const sessionId = (request: CloudRequest) =>
     (request.headers.cookie ?? "").split(";").map((part) => part.trim().split("=")).find(([name]) => name === COOKIE)?.[1];
 
+  const joinCookieName = hostPrefixed(options.secureCookies, JOIN_COOKIE), signInBindPrefix = hostPrefixed(options.secureCookies, SIGN_IN_BIND_COOKIE);
+  const signInBindName = (state: string) => `${signInBindPrefix}${signInBindSuffix(state)}`;
   const joinCookie = (value: string, maxAge: number) =>
-    `${JOIN_COOKIE}=${value}; HttpOnly; SameSite=Lax; Path=/v1/auth/browser${options.secureCookies ? "; Secure" : ""}; Max-Age=${String(maxAge)}`;
+    `${joinCookieName}=${value}; HttpOnly; SameSite=Lax; Path=/${options.secureCookies ? "; Secure" : ""}; Max-Age=${String(maxAge)}`;
+  const signInBindCookie = (name: string, value: string, maxAge: number) =>
+    `${name}=${value}; HttpOnly; SameSite=Lax; Path=/${options.secureCookies ? "; Secure" : ""}; Max-Age=${String(maxAge)}`;
   const cookieNamed = (request: CloudRequest, name: string) =>
     (request.headers.cookie ?? "").split(";").map((part) => part.trim().split("=")).find(([key]) => key === name)?.[1];
+  /** True only when this request carries the cookie of the browser that started the sign-in `state` (constant-time compare). */
+  const startedHere = (request: CloudRequest, state: string) => state !== "" && sameText(cookieNamed(request, signInBindName(state)) ?? "", signInBindValue(state));
+  /**
+   * The answer that sends the browser on to Code for the sign-in `state`: its own binding cookie, and (when this browser already holds SIGN_IN_BINDS_KEPT or more) the oldest
+   * others expired. A browser sends cookies of one path oldest first (RFC 6265 5.4), so the last ones in the header are the newest.
+   */
+  const toSignIn = (request: CloudRequest, url: string, state: string): CloudResponse => {
+    const held = [...new Set((request.headers.cookie ?? "").split(";").map((part) => part.trim().split("=")[0] ?? "")
+      .filter((name) => name.startsWith(signInBindPrefix) && /^[A-Za-z0-9_-]{12}$/u.test(name.slice(signInBindPrefix.length)) && name !== signInBindName(state)))];
+    const dropped = held.slice(0, Math.max(0, held.length - (SIGN_IN_BINDS_KEPT - 1))).map((name) => signInBindCookie(name, "", 0));
+    return { ...text(302, "", { location: url, "set-cookie": signInBindCookie(signInBindName(state), signInBindValue(state), SIGN_IN_BIND_MAX_AGE_S) }), ...(dropped.length === 0 ? {} : { cookies: dropped }) };
+  };
   const unusable = (status = 404) => json(status, { error: { code: "INVITE_UNUSABLE", message: JOIN_UNUSABLE } });
   const appOrigin = new URL(options.origin).origin;
   // Guided onboarding PR 2: Connect GitHub (github-connect.ts).
@@ -199,7 +231,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
    * moment the invite is taken. It carries no authority of its own: Code takes a person in only on the invite's secret AND a verified email that equals the invited one, every time.
    */
   async function joinSignIn(request: CloudRequest): Promise<CloudResponse> {
-    const [, ticket, key] = JOIN_TICKET.exec(cookieNamed(request, JOIN_COOKIE) ?? "") ?? [];
+    const [, ticket, key] = JOIN_TICKET.exec(cookieNamed(request, joinCookieName) ?? "") ?? [];
     const clear = joinCookie("", 0);
     const kept = ticket !== undefined ? await options.store.takePending(`join.${ticket}`) : undefined;
     const fresh = kept !== undefined && kept.joinTicket === true && kept.invite !== undefined && now().getTime() - kept.at <= SIGN_IN_TTL_MS && (kept.tries ?? 0) < JOIN_TICKET_TRIES;
@@ -223,7 +255,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
     });
     await options.store.putPending(state, { ...pending, ticket: ticket! });
-    return text(302, "", { location: url, "set-cookie": `${JOIN_FROM_COOKIE}=${joinFromValue(ticket!)}; HttpOnly; SameSite=Lax; Path=${options.callbackPath}${options.secureCookies ? "; Secure" : ""}; Max-Age=${String(SIGN_IN_TTL_MS / 1000)}` });
+    return toSignIn(request, url, state);
   }
 
   /**
@@ -232,7 +264,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
    */
   async function joinProblem(request: CloudRequest): Promise<CloudResponse> {
     const none = () => json(404, { error: { code: "INVITE_UNUSABLE", message: JOIN_UNUSABLE } });
-    const [, ticket] = JOIN_TICKET.exec(cookieNamed(request, JOIN_COOKIE) ?? "") ?? [];
+    const [, ticket] = JOIN_TICKET.exec(cookieNamed(request, joinCookieName) ?? "") ?? [];
     const kept = ticket !== undefined ? await options.store.takePending(`join.${ticket}`) : undefined;
     if (kept === undefined || kept.joinTicket !== true || kept.invite === undefined || now().getTime() - kept.at > SIGN_IN_TTL_MS) return none();
     await options.store.putPending(`join.${ticket!}`, kept);
@@ -284,7 +316,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     }
   }
 
-  return async (request) => {
+  const dispatch = async (request: CloudRequest): Promise<CloudResponse | undefined> => {
     const { method, path } = request;
     if (path === POLICY_HOOK_PATH && options.policyHook !== undefined) return options.policyHook(request);
     if (path === GITHUB_CALLBACK_PATH && method === "GET") {
@@ -313,7 +345,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
       });
       await options.store.putPending(state, pending);
-      return text(302, "", { location: url });
+      return toSignIn(request, url, state);
     }
     if (path === options.callbackPath && method === "GET" && identityLink.isReturn(request.query)) {
       // The link offer's proof coming back: the code in this address is used here and never shown to a page (identity-link.ts). It goes on only for the browser whose sign-in started it.
@@ -326,6 +358,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     }
     if (path === options.callbackPath && method === "GET") {
       const state = request.query.get("state") ?? "";
+      // SIGNIN-BIND: only the browser that started this sign-in may finish it. Checked before the sign-in is taken, so a stray request can't spend it.
+      if (!startedHere(request, state)) return text(302, "", { location: signInProblemPage("failed"), "cache-control": "no-store", "referrer-policy": "no-referrer" });
       // A join ticket is never a sign-in under way.
       const pending = state.startsWith("join.") || state.startsWith("github.") || state.startsWith("connect.") || state.startsWith("link.") || state.startsWith("idlink.") ? undefined : await options.store.takePending(state);
       if (pending === undefined || pending.joinTicket === true || pending.github !== undefined || pending.connect !== undefined || pending.link !== undefined || pending.identityLink !== undefined || now().getTime() - pending.at > SIGN_IN_TTL_MS) return text(302, "", { location: signInProblemPage("timeout"), "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -335,9 +369,9 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       const inviteError = request.query.getAll("invite_error");
       if (refused === "access_denied" && pending.invite !== undefined && inviteError.length === 1 && (inviteError[0] === "mismatch" || inviteError[0] === "unverified" || inviteError[0] === "elsewhere")) {
         // The refusal is kept on the join ticket this sign-in came from (the page reads it through JOIN_PROBLEM_PATH), with the address that signed in (Code names it on a mismatch only); the ticket stays so
-        // "Sign in another way" can try again. Never in the address or the log.
-        const sameBrowser = pending.ticket !== undefined && sameText(cookieNamed(request, JOIN_FROM_COOKIE) ?? "", joinFromValue(pending.ticket));
-        if (sameBrowser) await noteJoinProblem(pending.ticket, inviteError[0], inviteError[0] === "mismatch" ? signedInEmailOf(request.query.get("signed_in_email")) : undefined);
+        // "Sign in another way" can try again. Never in the address or the log. Only the browser that started the sign-in gets here (the callback's cookie check above), so a sign-in link carried to another
+        // browser can never write that browser's person (their verified email) onto someone else's ticket.
+        if (pending.ticket !== undefined) await noteJoinProblem(pending.ticket, inviteError[0], inviteError[0] === "mismatch" ? signedInEmailOf(request.query.get("signed_in_email")) : undefined);
         // "elsewhere": the invited person already belongs to another company (a newer Code says so; today's Code words it as "not invited", the generic page below).
         return text(302, "", { location: inviteError[0] === "elsewhere" ? JOIN_ELSEWHERE_PAGE : `/app/join?email=${inviteError[0]}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
       }
@@ -561,5 +595,14 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     }
     log({ event: "cloud.route_not_on_code", method, path: `/v1/app${apiPath}` });
     return json(501, { error: { code: "NOT_ON_CODE_YET", message: `/v1/app${apiPath} isn't connected to Rovara Code yet.` } });
+  };
+  return async (request) => {
+    const answer = await dispatch(request);
+    // SIGNIN-BIND: the sign-in's cookie is spent by the callback it matched (and only then: a request that didn't match leaves another sign-in's cookie alone).
+    if (answer === undefined || request.method !== "GET" || request.path !== options.callbackPath) return answer;
+    const state = request.query.get("state") ?? "";
+    if (!startedHere(request, state)) return answer;
+    const spent = signInBindCookie(signInBindName(state), "", 0);
+    return answer.headers["set-cookie"] === undefined ? { ...answer, headers: { ...answer.headers, "set-cookie": spent } } : { ...answer, cookies: [...(answer.cookies ?? []), spent] };
   };
 }

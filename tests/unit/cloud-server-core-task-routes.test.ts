@@ -8,7 +8,8 @@
 //   5. Home reads Code's detailed list once instead of each session's task (the Work list is in code-answer-shapes.test.ts).
 // Every action has its auth negatives: a member of the company the task is not shared with, and a person of another company.
 import { describe, expect, it, vi } from "vitest";
-import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
 import { CORE_TASK_ROUTES as F, renamed, type Answer } from "../fixtures/code-core-task-routes.js";

@@ -1,7 +1,8 @@
 // Beta 2026-12-08, second half: Code's API Gateway throttles /v1/dev, and the access check that finishes a sign-in (and the one that decides a 401-after-refresh) called fetch directly,
 // so one gateway 429 on it failed the sign-in ("access check refused the new sign-in"). Both now share the one bounded 429 wait every other call that may be asked again has.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler, signInBindCookieFor } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const THROTTLED = { message: "Too Many Requests" };
@@ -62,12 +63,12 @@ describe("the sign-in access check waits out one gateway 429 (beta 2026-12-08)",
     const sessions = new LocalSessionStore(undefined, { environment: {} });
     const handler = createCloudHandler({ client: w.client, store: sessions, org: { orgId: "rovara", name: "Rovara", plan: "cloud" }, callbackPath: "/callback", secureCookies: true, work: new LocalWorkSessionStore(), origin: "https://cloud.example.test", log: () => undefined });
     await sessions.putPending("state-1", { ...w.pending, at: Date.now() });
-    const request: CloudRequest = { method: "GET", path: "/callback", query: new URLSearchParams("code=code-1&state=state-1"), headers: {} };
+    const request: CloudRequest = { method: "GET", path: "/callback", query: new URLSearchParams("code=code-1&state=state-1"), headers: { cookie: signInBindCookieFor("state-1") } };
     const answer = (await handler(request))!;
     // Auth phase 0: a sign-in that can't finish goes to the app's own sign-in page, with the reason as a fixed code.
     expect(answer.status).toBe(302);
     expect(answer.headers.location).toMatch(/^\/app\/sign-in\?reason=busy/u);
-    expect(answer.headers["set-cookie"]).toBeUndefined();
+    expect(answer.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=; /u); // only the spent sign-in binding, no session
     expect(w.tokenCalls()).toBe(1);
   });
 });

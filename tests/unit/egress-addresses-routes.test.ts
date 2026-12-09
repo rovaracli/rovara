@@ -3,8 +3,9 @@
 // the SAME addresses (they belong to the install).
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, EGRESS_ANSWERS, EGRESS_WORDS, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, egressAddressesView, type CloudRequest,
+  CodeClient, EGRESS_ANSWERS, EGRESS_WORDS, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, egressAddressesView, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";

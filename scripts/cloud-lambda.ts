@@ -124,6 +124,7 @@ export function functionUrlResult(answer: CloudResponse): FunctionUrlResult {
     if (name.toLowerCase() === "set-cookie") cookies = [...(cookies ?? []), value];
     else headers[name] = value;
   }
+  if (answer.cookies !== undefined) cookies = [...(cookies ?? []), ...answer.cookies];
   return { statusCode: answer.status, headers, ...(cookies === undefined ? {} : { cookies }), body: answer.body };
 }
 
