@@ -247,6 +247,8 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
 
 /** The words of a task a spending limit stopped (the header, the Live tile). */
 export const LIMIT_STOPPED_WORDS = "Stopped: spending limit";
+/** The words of an interrupted task (its session status is still `failed`: Code has no word of its own for it). One word for how a task ended: only a task that truly failed reads "Failed"; the page's header and notice say "Stopped" too. */
+const INTERRUPTED_WORDS = "Stopped";
 const STATUS_WORDS: Record<SessionStatus, string> = {
   starting: "Starting", running: "Running", needs_person: "Waiting for you", paused: "Paused at its limit", waiting: "Queued", stopped: "Stopped", succeeded: "Done", failed: "Failed", cancelled: "Cancelled", unknown: "Status unavailable",
 };
@@ -281,7 +283,7 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     owner: view.owner,
     where: view.where,
     status: view.status,
-    statusWords: view.status !== "paused" && blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : STATUS_WORDS[view.status],
+    statusWords: view.status !== "paused" && blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : view.status === "failed" && task.status === "INTERRUPTED" ? INTERRUPTED_WORDS : STATUS_WORDS[view.status],
     ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
     ...((words) => (words === undefined ? {} : { limitLoweredWords: words }))(loweredCardWords(task)),
     ...(step === undefined ? {} : { step }),
