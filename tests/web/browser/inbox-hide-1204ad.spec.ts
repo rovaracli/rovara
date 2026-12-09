@@ -106,8 +106,9 @@ test("a Code from before hiding shows no Dismiss, no Snooze and no Hidden tab", 
   await seedInbox(page, { hideOff: true });
   const asked = page.waitForResponse(response => response.url().includes("/v1/web/inbox?view=hidden"));
   await page.goto("/app/inbox");
-  expect((await asked).status()).toBe(501);
+  // A signed-out visit opens the sign-in page first (auth phase 0); the fixture presses Sign in only while a locator waits, so wait on the screen before the read's answer.
   await expect(page.getByRole("button", { name: /^Needs you · \d+$/u })).toBeVisible();
+  expect((await asked).status()).toBe(501);
   await expect(updateRow(page, DONE_A)).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Dismiss|Snooze)$/u })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Hidden/u })).toHaveCount(0);
