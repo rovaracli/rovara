@@ -13,26 +13,30 @@ test.beforeEach(async ({ page }) => {
   await home.expectLoaded();
 });
 
-test("Add to Slack is optional: 'Set up later', then Add to Slack, Slack, and back: 'Rovara is in Example Slack'", async ({ page, baseURL }) => {
+test("Add to Slack is optional and not a setup step any more: it opens by address, then Add to Slack, Slack, and back: 'Rovara is in Example Slack'", async ({ page, baseURL }) => {
   const connect = new ConnectPage(page);
+  // The guided setup is two steps (Connect GitHub, Pick repos): no Slack step in it.
   await page.goto(ROUTES.firstDay);
+  await expect(page.getByTestId("onboard-step-github")).toBeVisible();
+  await expect(page.getByTestId("onboard-step-repositories")).toBeVisible();
+  await expect(page.getByTestId("onboard-step-slack")).toHaveCount(0);
+  // The old address still opens the step.
+  await page.goto(`${ROUTES.firstDay}?step=slack`);
   await expect(connect.slackStep).toHaveAttribute("data-state", "open");
   await expect(connect.slackStep).toContainText("Optional");
-  await connect.slackSkip.click();
-  await expect(connect.slackSkipped).toContainText("Skipped (optional)");
-  await page.getByRole("button", { name: "Add it now" }).click();
   const { state, redirectUri } = await connect.pressAndStopAt(connect.slackAdd, "slack.com");
   expect(redirectUri).toBe(`${baseURL}/api/connect/slack/callback`);
   await connect.returnFrom("slack", { code: FAKE_SLACK_CODES.connected, state });
   await page.waitForURL((url) => url.pathname === ROUTES.firstDay && url.search === "?slack=result");
   await expect(connect.slackConnected).toHaveText("Rovara is in Example Slack.");
+  await page.goto(`${ROUTES.firstDay}?step=slack`);
   await expect(connect.slackConnectedLine).toHaveText("Rovara is in Example Slack.");
 });
 
 test("a Slack return without Cloud's cookie, with another state, or a replay does nothing but say 'Start again from Rovara.'", async ({ page, context }) => {
   const connect = new ConnectPage(page);
   // Slack is connected by now, so the step shows done; a refused return's "Try again" starts a fresh Add to Slack.
-  await page.goto(`${ROUTES.firstDay}?slack=start_again`);
+  await page.goto(`${ROUTES.firstDay}?slack=start_again&step=slack`);
   const { state } = await connect.pressAndStopAt(connect.slackAdd, "slack.com");
   await connect.returnFrom("slack", { code: FAKE_SLACK_CODES.connected, state: "Q".repeat(43) });
   await expect(connect.slackRefused).toHaveText("Start again from Rovara.");
@@ -44,7 +48,7 @@ test("a Slack return without Cloud's cookie, with another state, or a replay doe
 
 test("added to another workspace than the sign-in's: 'You signed in from … but added Rovara to …. Keep it?'", async ({ page }) => {
   const connect = new ConnectPage(page);
-  await page.goto(`${ROUTES.firstDay}?slack=start_again`);
+  await page.goto(`${ROUTES.firstDay}?slack=start_again&step=slack`);
   const { state } = await connect.pressAndStopAt(connect.slackAdd, "slack.com");
   await connect.returnFrom("slack", { code: FAKE_SLACK_CODES.other, state });
   await expect(connect.slackMismatch).toContainText("You signed in from Example Slack but added Rovara to Side Project Slack. Keep it?");

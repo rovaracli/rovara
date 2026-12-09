@@ -63,6 +63,10 @@ export interface AccessResponse {
   joinedByInvite?: boolean;
   /** L4-SIGNIN: the Slack workspace id of the person's own Slack sign-in (a "T" and 6 to 15 capitals or digits); absent for any other sign-in. */
   slackTeamId?: string;
+  /** AUTH-P1 (Code API 1.42), the person's own token only: how this sign-in signed in ("oidc" is the install's own sign-in, shown as email sign-in), the verified email of the identity that did, and a Slack sign-in's workspace name. All absent on an older Code. */
+  signInMethod?: "slack" | "github" | "oidc";
+  signInEmail?: string;
+  slackTeamName?: string;
   projects: Array<{ name: string; access: string /* known: administrator, developer */ }>;
   notices: string[];
 }

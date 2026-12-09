@@ -7,7 +7,7 @@ const CODE = "https://code.example.test";
 const ADA = "a".repeat(64);
 const HINT = "T0HINT0001";
 
-function setUp(options: { configuration?: () => Response; slackTeamId?: unknown; displayName?: unknown } = {}) {
+function setUp(options: { configuration?: () => Response; slackTeamId?: unknown; displayName?: unknown; extra?: Record<string, unknown> } = {}) {
   const calls: string[] = [];
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request) => {
@@ -15,7 +15,7 @@ function setUp(options: { configuration?: () => Response; slackTeamId?: unknown;
     calls.push(url.pathname);
     if (url.pathname === "/v1/auth/.well-known/agentx-configuration") return options.configuration?.() ?? respond(200, { methods: { slack: true, oidc: null, github: { displayName: "GitHub" } } });
     if (url.pathname === "/v1/auth/token") return respond(200, { access_token: "access-1", refresh_token: "refresh-1" });
-    if (url.pathname === "/v1/dev/access") return respond(200, { developerId: ADA, displayName: "displayName" in options ? options.displayName : "Ada", nameChosen: true, administrator: true, projects: [], notices: [], ...("slackTeamId" in options ? { slackTeamId: options.slackTeamId } : {}) });
+    if (url.pathname === "/v1/dev/access") return respond(200, { developerId: ADA, displayName: "displayName" in options ? options.displayName : "Ada", nameChosen: true, administrator: true, projects: [], notices: [], ...("slackTeamId" in options ? { slackTeamId: options.slackTeamId } : {}), ...options.extra });
     return respond(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   }) as typeof fetch;
   const store = new LocalSessionStore(undefined, { environment: {} });
@@ -158,6 +158,32 @@ describe("the workspace of this sign-in (GET /v1/web/me/sign-in-workspace)", () 
     const { call, signIn } = setUp({ displayName });
     const cookie = await signIn();
     expect(JSON.parse((await call("GET", "/v1/web/me/sign-in-workspace", cookie))!.body)).toEqual({});
+  });
+
+  it("AUTH-P1: also answers how this sign-in signed in, its verified email and its Slack workspace's name, as Code's access check named them, and nothing else of that answer", async () => {
+    const { call, signIn } = setUp({ slackTeamId: HINT, extra: { signInMethod: "slack", signInEmail: "ada@acme.example", slackTeamName: "Acme HQ", companyId: "org_aaaaaaaaaaaaaaaaaaaa", secret: "canary" } });
+    const answer = await call("GET", "/v1/web/me/sign-in-workspace", await signIn());
+    expect(JSON.parse(answer!.body)).toEqual({ name: "Ada", slackTeamId: HINT, method: "slack", email: "ada@acme.example", workspaceName: "Acme HQ" });
+    expect(answer!.body).not.toContain("canary");
+  });
+
+  it.each([
+    ["a method that is not one of the three", { signInMethod: "google" }, {}],
+    ["a method that is not text", { signInMethod: 5 }, {}],
+    ["an email that is not an address", { signInEmail: "not an email" }, {}],
+    ["an email with markup", { signInEmail: "<b>a</b>@x.example" }, {}],
+    ["an email that is not text", { signInEmail: { a: 1 } }, {}],
+    ["a blank workspace name", { slackTeamName: "  " }, {}],
+    ["a workspace name with a control character", { slackTeamName: "Acme\u0000" }, {}],
+    ["a very long workspace name", { slackTeamName: "w".repeat(101) }, {}],
+  ])("leaves out %s", async (_case, extra, expected) => {
+    const { call, signIn } = setUp({ extra });
+    expect(JSON.parse((await call("GET", "/v1/web/me/sign-in-workspace", await signIn()))!.body)).toEqual({ name: "Ada", ...expected });
+  });
+
+  it("answers the install's own sign-in as 'oidc' (the app words it)", async () => {
+    const { call, signIn } = setUp({ extra: { signInMethod: "oidc", signInEmail: "ada@acme.example" } });
+    expect(JSON.parse((await call("GET", "/v1/web/me/sign-in-workspace", await signIn()))!.body)).toEqual({ name: "Ada", method: "oidc", email: "ada@acme.example" });
   });
 
   it("is the sign-in's own: another browser's cookie gets nothing of it", async () => {

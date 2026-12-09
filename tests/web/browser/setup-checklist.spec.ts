@@ -38,10 +38,13 @@ test("Settings holds Also set up, Archive, Slack and Linear; the old Setup addre
   await expect(checklist.homeCard.first()).toContainText("Finish setting up");
 });
 
-test("the company steps: GitHub, Add to Slack (optional), AI and spending, Pick repos", async ({ page }) => {
+test("the company setup is two steps (GitHub, Pick repos); Slack and AI still open by address", async ({ page }) => {
+  await page.goto(ROUTES.firstDay);
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByTestId("onboard-step-slack")).toHaveCount(0);
+  await expect(page.getByTestId("onboard-step-ai")).toHaveCount(0);
   await page.goto(`${ROUTES.firstDay}?step=slack`);
-  await expect(page.getByText("Step 2 of 4")).toBeVisible();
   await expect(page.getByTestId("slack-step")).toBeVisible();
   await page.goto(`${ROUTES.firstDay}?step=ai`);
-  await expect(page.getByText("Step 3 of 4")).toBeVisible();
+  await expect(page.getByTestId("onboard-continue-repos")).toBeVisible();
 });

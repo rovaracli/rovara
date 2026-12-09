@@ -15,7 +15,7 @@ export function SignupScreen() {
       )}
     >
       <PageHeader title="Start with Rovara" description="Turn a useful way of working into something your team can use together." focusOnMount />
-      <SignInChoices returnPath="/app/welcome" label="Sign up or sign in" />
+      <SignInChoices returnPath="/app" label="Sign up or sign in" />
     </AuthStage>
   );
 }

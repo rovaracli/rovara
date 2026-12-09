@@ -7,7 +7,7 @@ export const ROUTES = {
   inbox: "/app/inbox",
   signedOut: "/app/signed-out",
   /** DEC 253z onboarding: no company yet, creating one, and the invite link's join page. */
-  noCompany: "/app/no-company", createCompany: "/app/create-company", join: "/app/join", firstDay: "/app/onboard",
+  start: "/app/start", noCompany: "/app/no-company", createCompany: "/app/create-company", join: "/app/join", firstDay: "/app/onboard",
   /** Your account: name, appearance, connected sign-ins and the GitHub account. */
   account: "/app/account",
   /** Setup's company "AI and spending" step (the full payer / model / monthly-limit form). */

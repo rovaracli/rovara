@@ -91,8 +91,8 @@ it("marks admin routes web-only and does not add them when the server disables a
  const routes = appRoutes({ ...features, admin: true, usage: true });const children = routes.flatMap(route => route.children ?? []);expect(children.find(route => route.path === "admin/*")?.handle).toEqual({ webOnly: true, bleed: true });expect(appRoutes(features).flatMap(route => route.children ?? []).some(route => route.path === "admin/*")).toBe(false);
 });
 
-it("starts signup without navigation reads and welcome with only a me read", async () => {
- for (const path of ["/app/signup", "/app/signup/", "/app/welcome", "/app/welcome/"]) {
+it("starts signup without navigation reads", async () => {
+ for (const path of ["/app/signup", "/app/signup/"]) {
  const f = fakeHost(async () => ({ status: 200, body: { developer: { id: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } }));
  const navigation=vi.fn<(url:string)=>void>();f.host.navigate=navigation;
  f.host.currentPath = () => path;

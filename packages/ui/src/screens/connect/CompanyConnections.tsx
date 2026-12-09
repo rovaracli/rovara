@@ -179,6 +179,7 @@ export function CompanyConnections({ role }: { role: Role }) {
  return <section className="rv-connect-settings" aria-labelledby="rv-company-connections" data-testid="company-connections">
   <h2 id="rv-company-connections">Your company's connections</h2>
   <p>Company owners and admins connect. Only a company owner can disconnect, after confirming it's them.</p>
+  <p data-testid="connections-bridge">These connect the company, for everyone in it. Your own sign-in methods and your Slack link are yours alone: they are in <Link to="/app/account">Account</Link>.</p>
   <GithubConnections role={role} />
   <SlackConnection role={role} />
   <LinearConnection role={role} />

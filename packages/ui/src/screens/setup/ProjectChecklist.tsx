@@ -15,6 +15,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { CompanySetupLine } from "./CompanySetupLine.js";
+import { useSlackRowBody } from "../connect/SlackConnect.js";
 import "./checklist.css";
 
 /** The checklist's own address on the project page (`/app/projects/<p>#setup-checklist`). */
@@ -29,14 +30,20 @@ const ROW_TITLES: Readonly<Record<ShownRow, string>> = Object.freeze({ repos: "R
 /** What the AI row says while no AI can be called (setup review G6). */
 export const AI_NEEDS_YOU = "Needs you: connect an AI key or choose Rovara's AI";
 
-function Row({ name, state, open, children }: { name: ShownRow; state: SetupRowState; open: boolean; children: ReactNode }) {
+function Row({ name, state, open, children }: { name: ShownRow | "slack"; state: SetupRowState; open: boolean; children: ReactNode }) {
  const words = ROW_STATE_WORDS[state];
  return <li className="rv-checklist-row" data-testid={`checklist-row-${name}`} data-state={state}>
   <details open={open}>
-   <summary><span className="rv-checklist-title">{ROW_TITLES[name]}</span> <StatusPill tone={words.tone} label={words.label} /></summary>
+   <summary><span className="rv-checklist-title">{name === "slack" ? "Add Rovara to Slack" : ROW_TITLES[name]}</span> <StatusPill tone={words.tone} label={words.label} /></summary>
    <div className="rv-checklist-body">{children}</div>
   </details>
  </li>;
+}
+
+/** AUTH-P1 (item 19): the optional Slack row. Nothing at all while a workspace is connected or its state can't be read (Company, Connections always has it). */
+export function SlackRow() {
+ const body = useSlackRowBody();
+ return body === null ? null : <Row name="slack" state="optional" open={false}>{body}</Row>;
 }
 
 /** Shown to a person who can't change the project: no admin is named, because the company member list is admin-only on Code (a plain member is answered 404 by design) and is never asked for. */
@@ -89,6 +96,8 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
     <p data-testid="checklist-ai-needs-you"><strong>{AI_NEEDS_YOU}</strong></p>
     {admin ? <p><Link className="rv-button rv-button-primary" to="/app/admin/agent-ai">Connect an AI</Link></p> : <p className="rv-muted">Ask your company's admins to connect an AI key or choose Rovara's AI.</p>}
    </Row>}
+   {/* AUTH-P1 (item 19): Slack is an optional row here, for an owner or admin, until a workspace is connected. It is not one of the rows that count. */}
+   {admin && <SlackRow />}
    <Row name="invites" state={data.invites.state} open={open("invites")}>
     {data.invites.state === "skipped" ? <><p>Skipped. You can invite teammates any time.</p>{canChange && <Button busy={busy === "invites"} onClick={() => { void skip("invites", false); }}>Invite now</Button>}</>
      : <><p>Bring teammates in with an invite link.</p><div className="rv-connect-actions">{admin && <Link className="rv-button" to="/app/admin/invites">Invite teammates</Link>}{canChange && data.invites.state === "optional" && <Button busy={busy === "invites"} data-testid="checklist-skip-invites" onClick={() => { void skip("invites", true); }}>Set up later</Button>}</div></>}

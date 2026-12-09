@@ -74,14 +74,15 @@ function AccountBody() {
     <Appearance />
    </Rows></Section>
    <Section title="How you sign in">
-    <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below." />
+    <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. It is also your one Slack link: it links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below." />
    </Section>
    <Section title="Your accounts in other tools">
     <Rows label="Identities">
     <SlackLinkRow />
     <GithubLinkReadPanel />
     <LinearLinkRow />
-   </Rows></Section>
+   </Rows>
+    <Foot>These are yours alone. The company's Slack app and GitHub App are set up in Company, Connections.</Foot></Section>
    <Section title="Your companies">
     <Rows>
      <Row title={<VisibleText text={me.org.name} />} detail={ROLE[role] ?? role} chip={<Pill tone="info">Current</Pill>} />

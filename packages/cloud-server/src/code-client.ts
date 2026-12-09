@@ -56,6 +56,10 @@ export interface CodeAccess {
   joinedByInvite?: boolean;
   /** L4-SIGNIN: the Slack workspace id of this person's own Slack sign-in (Code's record), for the browser's "last workspace" hint. Absent on a sign-in that was not Slack's, or an older Code. */
   slackTeamId?: string;
+  /** AUTH-P1 (Code API 1.42): how THIS sign-in signed in, the verified email of the identity that did, and (a Slack sign-in) its workspace's name, for the "Signed in as" strip. All optional: an older Code leaves them out. */
+  signInMethod?: "slack" | "github" | "oidc";
+  signInEmail?: string;
+  slackTeamName?: string;
   projects: Array<{ name: string; access: string }>;
   notices: string[];
 }
@@ -159,6 +163,13 @@ export interface PendingSignIn {
    * ticket's cookie holds, so no store ever keeps it readable. Never on a sign-in under way.
    */
   sealedSecret?: string;
+  /**
+   * AUTH-P1 (item 18): on a join ticket, how many sign-ins it has started (`joinSignIn` counts them), and, once Code refused one over the invited email, what the refusal was and which
+   * verified email the person signed in with (never the invited address: the invite record holds it). On the sign-in a join starts: the ticket it belongs to, so a refusal lands on that ticket.
+   */
+  tries?: number;
+  joinProblem?: { kind: "mismatch" | "unverified" | "elsewhere"; signedInEmail?: string };
+  ticket?: string;
   /** Guided onboarding PR 2 (github-connect.ts): a GitHub connect's cookie binding or its result, never a sign-in; the sign-in callback refuses it. */
   github?: GithubPending;
   /** Guided onboarding PR 11 (connect-flow.ts): a Slack or Linear connect's cookie binding or its result, never a sign-in; the sign-in callback refuses it. */
@@ -531,6 +542,20 @@ export class CodeClient {
       throw new SignInEnded();
     }
     return second;
+  }
+
+  /**
+   * Asks Code for new tokens on this sign-in now, the same renewal a 401 starts (one at a time per sign-in, the guard's rules, the new tokens saved before this answers).
+   * Used after a change Code applies at the refresh, such as a company made for a person who signed in with none: "ok" means this session now holds Code's new tokens,
+   * "ended" that Code ended the sign-in (the guard has removed it), "busy" that nothing was decided. A Code that did not answer throws, as a refresh does.
+   */
+  async renew(session: CodeSession): Promise<"ok" | "ended" | "busy"> {
+    let pending = this.refreshing.get(session);
+    if (pending === undefined) {
+      pending = this.refresh(session).finally(() => { this.refreshing.delete(session); });
+      this.refreshing.set(session, pending);
+    }
+    return pending;
   }
 
   /**

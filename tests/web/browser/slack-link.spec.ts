@@ -39,11 +39,11 @@ test("link your Slack account from a Slack DM's link, see Linked in Account, see
   // Account before: no Connect button, a line saying how to link from Slack, and the plain line under Connected sign-ins.
   await page.goto(ROUTES.account);
   const row = page.getByRole("listitem", { name: "Your Slack account" });
-  await expect(row).toContainText("Not linked. Message Rovara in Slack and tap the link it sends you.");
+  await expect(row).toContainText("Not linked. Use Connect Slack under How you sign in: it signs you in with Slack and links it to you.");
   await expect(row.getByRole("button")).toHaveCount(0);
   // The explainer sits inside the "How you sign in" card, under Connected sign-ins; GitHub and Linear rows keep their names.
   const signIn = page.getByRole("region", { name: "How you sign in" });
-  await expect(signIn.getByTestId("signins-explain")).toHaveText("Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.");
+  await expect(signIn.getByTestId("signins-explain")).toHaveText("Connect Slack lets you sign in with Slack. It is also your one Slack link: it links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.");
   await expect(signIn.getByRole("button", { name: "Connect Slack" })).toBeVisible();
   await expect(signIn.getByRole("button", { name: "Connect GitHub" })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "Your GitHub account" })).toContainText("No GitHub account connected");

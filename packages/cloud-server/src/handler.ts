@@ -21,7 +21,7 @@ import { ROUTES, type OrgView, type Route, type RouteAnswer } from "./routes.js"
 import type { CodeSession, SessionStore } from "./sessions.js";
 import { StoreConflict, companyScopedWork, type WorkSessionStore } from "./work-sessions.js";
 import { companyOf } from "./company-caller.js";
-import { JOIN_UNUSABLE, inviteTokenHash, linkToken, openSecret, sealSecret, ticketKey, usableInvite } from "./onboarding-routes.js";
+import { JOIN_UNUSABLE, inviteTokenHash, linkToken, maskedEmail, openSecret, sealSecret, signedInEmailOf, ticketKey, usableInvite } from "./onboarding-routes.js";
 import { refusalProblem, signInProblemPage } from "./sign-in-problems.js";
 import { createGithubLink } from "./github-link.js";
 import { GITHUB_APP_PATHS, GITHUB_CALLBACK_PATH, GITHUB_DISCONNECT_PATH, GITHUB_CONNECT_COOKIE, createGithubConnect, type GithubAnswer } from "./github-connect.js";
@@ -85,6 +85,10 @@ const JOIN_UNUSABLE_PAGE = "/app/join?unusable=1";
 const JOIN_ELSEWHERE_PAGE = "/app/join?problem=elsewhere";
 /** The join page's lookup: the invite link's token in, the company's name and a join ticket out. */
 export const JOIN_PATH = "/v1/auth/browser/join";
+/** AUTH-P1 (item 18): what went wrong with the last sign-in of this browser's join (the join ticket's cookie names it): the company, the invited address masked, the address signed in with. */
+export const JOIN_PROBLEM_PATH = "/v1/auth/browser/join/problem";
+/** A join ticket starts at most this many sign-ins in its ten minutes ("Sign in another way" keeps the ticket, so a wrong try is not the end of the invite; a loop is). */
+export const JOIN_TICKET_TRIES = 6;
 /** L4-SIGNIN: which sign-in buttons to show (Code's own configuration, two booleans). Public: the sign-in page asks before anyone is signed in. */
 export const SIGN_IN_OFFER_PATH = "/v1/auth/browser/methods";
 const SIGN_IN_TTL_MS = 10 * 60_000;
@@ -173,23 +177,64 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     return json(200, { companyName: invite.companyName ?? "your company" }, { "set-cookie": joinCookie(`${ticket}.${key}`, SIGN_IN_TTL_MS / 1000) });
   }
 
-  /** "Sign in to join": the ticket from the cookie, the invite checked again, and Code's sign-in with the invite's company. */
+  /**
+   * "Sign in to join": the ticket from the cookie, the invite checked again, and Code's sign-in with the invite's company.
+   * AUTH-P1 (item 18): the ticket SURVIVES the sign-in it starts, so a refused one (the wrong email, an account with none verified) is not the end of the invite: "Sign in another way" starts
+   * another from the same ticket. It still lives only ten minutes from the link's lookup, only in the browser whose cookie holds its key, for at most JOIN_TICKET_TRIES sign-ins, and it ends the
+   * moment the invite is taken. It carries no authority of its own: Code takes a person in only on the invite's secret AND a verified email that equals the invited one, every time.
+   */
   async function joinSignIn(request: CloudRequest): Promise<CloudResponse> {
     const [, ticket, key] = JOIN_TICKET.exec(cookieNamed(request, JOIN_COOKIE) ?? "") ?? [];
     const clear = joinCookie("", 0);
     const kept = ticket !== undefined ? await options.store.takePending(`join.${ticket}`) : undefined;
-    const fresh = kept !== undefined && kept.joinTicket === true && kept.invite !== undefined && now().getTime() - kept.at <= SIGN_IN_TTL_MS;
+    const fresh = kept !== undefined && kept.joinTicket === true && kept.invite !== undefined && now().getTime() - kept.at <= SIGN_IN_TTL_MS && (kept.tries ?? 0) < JOIN_TICKET_TRIES;
     const invite = fresh ? await usableInvite(options.company?.store, kept.invite!, now().getTime()) : undefined;
     // An invite whose link is Code's secret joins only with that secret, opened from the ticket and matching the invite's hash.
     const secret = invite?.codeSecret === true ? openSecret(kept!.sealedSecret, key!, ticket!) : undefined;
     if (invite === undefined || (invite.codeSecret === true && (secret === undefined || inviteTokenHash(secret) !== invite.tokenHash))) {
       return text(302, "", { location: JOIN_UNUSABLE_PAGE, "set-cookie": clear });
     }
-    // L4-SIGNIN: the browser's remembered Slack workspace is a hint only (Code re-checks it and passes it to Slack alone); the invite is checked as before.
+    // The ticket stays for the next try, counted, and with the last refusal forgotten (a new sign-in is under way).
+    const next = { ...kept!, tries: (kept!.tries ?? 0) + 1 };
+    delete next.joinProblem;
+    await options.store.putPending(`join.${ticket!}`, next);
+    // L4-SIGNIN: the browser's remembered Slack workspace is a hint only (Code re-checks it and passes it to Slack alone), as are the method a button named and GitHub's account chooser (re-checked by
+    // startSignIn); the invite is checked as before.
     const slackTeam = slackWorkspaceHint(request.query.get("slack_team"));
-    const { url, state, pending } = options.client.startSignIn("/app", now().getTime(), { company: invite.companyId, invite: invite.tokenHash, ...(secret === undefined ? {} : { inviteSecret: secret }), ...(slackTeam === undefined ? {} : { slackTeam }) });
-    await options.store.putPending(state, pending);
-    return text(302, "", { location: url, "set-cookie": clear });
+    const method = request.query.get("method");
+    const { url, state, pending } = options.client.startSignIn("/app", now().getTime(), {
+      company: invite.companyId, invite: invite.tokenHash, ...(secret === undefined ? {} : { inviteSecret: secret }), ...(slackTeam === undefined ? {} : { slackTeam }),
+      ...(method === "slack" || method === "github" ? { method } : {}),
+      ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
+    });
+    await options.store.putPending(state, { ...pending, ticket: ticket! });
+    return text(302, "", { location: url });
+  }
+
+  /**
+   * What the join page says after Code refused a sign-in over the invited email: the company, the invited address masked, and the address that signed in. Only for the browser whose cookie
+   * holds the ticket, and only while the ticket and its invite live. Nothing else leaves; never the token or the invited address whole.
+   */
+  async function joinProblem(request: CloudRequest): Promise<CloudResponse> {
+    const none = () => json(404, { error: { code: "INVITE_UNUSABLE", message: JOIN_UNUSABLE } });
+    const [, ticket] = JOIN_TICKET.exec(cookieNamed(request, JOIN_COOKIE) ?? "") ?? [];
+    const kept = ticket !== undefined ? await options.store.takePending(`join.${ticket}`) : undefined;
+    if (kept === undefined || kept.joinTicket !== true || kept.invite === undefined || now().getTime() - kept.at > SIGN_IN_TTL_MS) return none();
+    await options.store.putPending(`join.${ticket!}`, kept);
+    const invite = await usableInvite(options.company?.store, kept.invite, now().getTime());
+    if (invite === undefined || kept.joinProblem === undefined) return none();
+    return json(200, {
+      kind: kept.joinProblem.kind, companyName: invite.companyName ?? "your company", invitedEmail: maskedEmail(invite.email),
+      ...(kept.joinProblem.signedInEmail === undefined ? {} : { signedInEmail: kept.joinProblem.signedInEmail }),
+    });
+  }
+
+  /** Keeps what Code refused (and who signed in) on the join ticket the sign-in came from. A ticket that is gone or spent is left alone: the page then has only the fixed words. */
+  async function noteJoinProblem(ticket: string | undefined, kind: "mismatch" | "unverified" | "elsewhere", signedInEmail: string | undefined): Promise<void> {
+    if (ticket === undefined) return;
+    const kept = await options.store.takePending(`join.${ticket}`);
+    if (kept === undefined || kept.joinTicket !== true) return;
+    await options.store.putPending(`join.${ticket}`, { ...kept, joinProblem: { kind, ...(signedInEmail === undefined ? {} : { signedInEmail }) } });
   }
 
   /**
@@ -240,6 +285,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         `${connectCookieName("linear")}=; HttpOnly; SameSite=Lax; Path=/api/connect/linear${options.secureCookies ? "; Secure" : ""}; Max-Age=0`);
     }
     if (path === JOIN_PATH && method === "POST") return joinLookup(request);
+    if (path === JOIN_PROBLEM_PATH && method === "GET") return joinProblem(request);
     if (path === SIGN_IN_OFFER_PATH && method === "GET") return json(200, await options.client.signInOffer());
     if (path === "/v1/auth/browser/authorize" && method === "GET" && request.query.get("join") === "1") return joinSignIn(request);
     if (path === "/v1/auth/browser/authorize" && method === "GET") {
@@ -269,8 +315,11 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       // It selects explanatory copy only; authorization still requires a fresh lookup and a successful Code join.
       const inviteError = request.query.getAll("invite_error");
       if (refused === "access_denied" && pending.invite !== undefined && inviteError.length === 1 && (inviteError[0] === "mismatch" || inviteError[0] === "unverified" || inviteError[0] === "elsewhere")) {
+        // The refusal is kept on the join ticket this sign-in came from (the page reads it through JOIN_PROBLEM_PATH), with the address that signed in (Code names it on a mismatch only); the ticket stays so
+        // "Sign in another way" can try again. Never in the address or the log.
+        await noteJoinProblem(pending.ticket, inviteError[0], inviteError[0] === "mismatch" ? signedInEmailOf(request.query.get("signed_in_email")) : undefined);
         // "elsewhere": the invited person already belongs to another company (a newer Code says so; today's Code words it as "not invited", the generic page below).
-        return text(302, "", { location: inviteError[0] === "elsewhere" ? JOIN_ELSEWHERE_PAGE : `/app/join?email=${inviteError[0]}` });
+        return text(302, "", { location: inviteError[0] === "elsewhere" ? JOIN_ELSEWHERE_PAGE : `/app/join?email=${inviteError[0]}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
       }
       // Other errors (including duplicate, forged or unknown discriminators) remain generic and never reach page copy.
       // A join Code refused because the person is in another company says so; any other join refusal is the one "can't be used" page.
@@ -293,6 +342,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
           log({ event: "cloud.sessions_rename_failed", developerId: signedIn.access.developerId, error: error instanceof Error ? error.name : "unknown" });
         }
         const landing = pending.invite === undefined ? pending.returnTo : await finishJoin(pending.invite, signedIn.access, signedIn.access.developerId);
+        // The invite is taken (or this sign-in's join failed after Code admitted the person): the join ticket has done its work either way.
+        if (pending.ticket !== undefined && landing === "/app?joined=1") await options.store.takePending(`join.${pending.ticket}`);
         return text(302, "", { location: landing, "set-cookie": cookie(id) });
       } catch (error) {
         // Code's access check stayed throttled: busy, not failed. Nothing was signed in.
@@ -311,7 +362,12 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     if (path === "/v1/auth/browser/sign-out" && method === "POST") {
       const id = sessionId(request);
       const session = id === undefined ? undefined : await options.store.get(id);
-      if (id !== undefined && session !== undefined && sameText(request.headers["x-rovara-csrf"] ?? "", session.csrf)) {
+      // A live sign-in with a wrong or missing CSRF value is refused and kept: the cookie is not cleared, so a page that guessed wrong (or a forged request) neither signs the person out nor
+      // makes their browser forget it. No sign-in at all (no cookie, an unknown or ended one) is already signed out: 204 and the cookie is cleared, as before.
+      if (id !== undefined && session !== undefined && !sameText(request.headers["x-rovara-csrf"] ?? "", session.csrf)) {
+        return json(403, { error: { code: "CSRF_INVALID", message: "Refresh the page and try again." } });
+      }
+      if (id !== undefined && session !== undefined) {
         await options.store.delete(id);
         options.client.forgetAccess(session);
         // The sign-in ends at Code too, so the tokens are no use to anyone who copied them.
