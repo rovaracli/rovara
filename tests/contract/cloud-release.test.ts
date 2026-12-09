@@ -43,9 +43,9 @@ const roleOf = (env: "beta" | "production") => project(env).ServiceRole["Fn::Get
 const casesOf = (env: "beta" | "production") => roleCases([{ stackName: CLOUD_RELEASE_STACK_NAME, template: built.json }], scope).filter((c) => c.role === roleOf(env));
 
 describe("Cloud's own release pipeline: shape", () => {
-  it("is one V2 pipeline, queued, triggered only by vX.Y.Z tags of PrepLabsAI/Rovara-cloud", () => {
+  it("is one V2 pipeline, superseded, triggered only by vX.Y.Z tags of PrepLabsAI/Rovara-cloud", () => {
     const p = pipeline();
-    expect(p).toMatchObject({ Name: CLOUD_RELEASE_PIPELINE_NAME, PipelineType: "V2", ExecutionMode: "QUEUED" });
+    expect(p).toMatchObject({ Name: CLOUD_RELEASE_PIPELINE_NAME, PipelineType: "V2", ExecutionMode: "SUPERSEDED" });
     expect(p.Triggers).toEqual([{ ProviderType: "CodeStarSourceConnection", GitConfiguration: { SourceActionName: CLOUD_RELEASE_SOURCE_ACTION, Push: [{ Tags: { Includes: ["v*.*.*"], Excludes: ["v*-*"] } }] } }]);
     const source = p.Stages[0]!.Actions[0]!;
     expect(source.Configuration).toMatchObject({ FullRepositoryId: "PrepLabsAI/Rovara-cloud", BranchName: "cloud/next", DetectChanges: false, OutputArtifactFormat: "CODEBUILD_CLONE_REF" });
@@ -69,6 +69,15 @@ describe("Cloud's own release pipeline: shape", () => {
     expect(stages[1]!.Actions.filter((a) => a.ActionTypeId.Provider === "Manual")).toEqual([]);
     expect(stages[2]!.Actions.filter((a) => a.ActionTypeId.Provider === "Manual").map((a) => a.Name)).toEqual(["Approve"]);
     expect(stages[2]!.Actions[1]!.Configuration.CustomData).toMatch(/^Deploy #\{ProductionPreflight.SUMMARY_LINE\} to Rovara Cloud production\./u);
+  });
+
+  it("is SUPERSEDED, and the wait for a person stays an Approve action inside the Production stage, with no disabled transition", () => {
+    const props = byType("AWS::CodePipeline::Pipeline")[0]![1].Properties as { ExecutionMode: string; DisableInboundStageTransitions?: unknown };
+    // A newer release replaces an older one waiting between stages; a run inside a stage (waiting at Approve) is never replaced.
+    expect(props.ExecutionMode).toBe("SUPERSEDED");
+    expect(props.DisableInboundStageTransitions).toBeUndefined();
+    const production = pipeline().Stages.find((s) => s.Name === "Production")!;
+    expect(production.Actions.map((a) => `${a.RunOrder}.${a.Name}`)).toEqual(["1.Preflight", "2.Approve", "3.Deploy", "4.Proof"]);
   });
 
   it("hands each step the run's facts: the step, the execution, the source commit, the mode and the previous state", () => {

@@ -68,6 +68,11 @@ install, and it never deploys the model gateway: Code's release deploys that. A 
 Cloud's web and app stacks to beta, then to production. Beta deploys on its own once its preflight passes; production waits
 for a person's approval.
 
+The pipeline is in SUPERSEDED mode (the same as Code's release pipeline). Only one run can wait in front of a locked stage, and a
+newer release replaces an older one waiting there. A run inside a stage is never replaced: the run waiting at Production's Approve
+keeps Production locked until you approve it, reject it, or it times out, and the newest release waits in front of Production.
+To release the newest tag, reject the run waiting at Approve (or approve it) and the newest run then enters Production.
+
 ```mermaid
 flowchart LR
   T[vX.Y.Z tag<br/>on cloud/next] --> S[Source:<br/>PrepLabsAI/Rovara-cloud]
