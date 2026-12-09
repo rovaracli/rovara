@@ -3,7 +3,7 @@
 // Framework-neutral: a local HTTP server
 // and a Lambda both pass a CloudRequest and send back the CloudResponse.
 import { renameInSessions } from "./rename.js";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { CloudAuditStore } from "./audit-log.js";
 import { isCodeOutcomeUnknown, isSignInBusy, SERVER_READ_CALL_MS, CodeError, SignInEnded, codeOutcomeUnknown, codeWritesSent, codeWritesAnswered, slackWorkspaceHint, type CodeClient } from "./code-client.js";
 import { APPROVAL_PATH, approvalRoute, page, signInPage } from "./approve.js";
@@ -79,6 +79,13 @@ const COOKIE = "rovara_cloud_session";
  */
 const JOIN_COOKIE = "rovara_cloud_join";
 const JOIN_TICKET = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/u;
+/**
+ * AUTH-P1 review: the browser that started a join sign-in, for the sign-in callback (the join cookie is scoped to /v1/auth/browser and never reaches it). It holds only a digest of the
+ * ticket; a refusal is kept on the ticket (and later shown through JOIN_PROBLEM_PATH) only when the callback comes back to this same browser, so a sign-in link carried to another browser
+ * can never write that browser's person (their verified email) onto someone else's ticket.
+ */
+const JOIN_FROM_COOKIE = "rovara_cloud_join_from";
+const joinFromValue = (ticket: string) => createHash("sha256").update(`join-from.${ticket}`).digest("base64url");
 /** Where a join that can't go on lands: the join page's one sentence. */
 const JOIN_UNUSABLE_PAGE = "/app/join?unusable=1";
 /** A join Code refused because the person already belongs to another company (one company per person, for now). */
@@ -208,7 +215,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
     });
     await options.store.putPending(state, { ...pending, ticket: ticket! });
-    return text(302, "", { location: url });
+    return text(302, "", { location: url, "set-cookie": `${JOIN_FROM_COOKIE}=${joinFromValue(ticket!)}; HttpOnly; SameSite=Lax; Path=${options.callbackPath}${options.secureCookies ? "; Secure" : ""}; Max-Age=${String(SIGN_IN_TTL_MS / 1000)}` });
   }
 
   /**
@@ -317,7 +324,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       if (refused === "access_denied" && pending.invite !== undefined && inviteError.length === 1 && (inviteError[0] === "mismatch" || inviteError[0] === "unverified" || inviteError[0] === "elsewhere")) {
         // The refusal is kept on the join ticket this sign-in came from (the page reads it through JOIN_PROBLEM_PATH), with the address that signed in (Code names it on a mismatch only); the ticket stays so
         // "Sign in another way" can try again. Never in the address or the log.
-        await noteJoinProblem(pending.ticket, inviteError[0], inviteError[0] === "mismatch" ? signedInEmailOf(request.query.get("signed_in_email")) : undefined);
+        const sameBrowser = pending.ticket !== undefined && sameText(cookieNamed(request, JOIN_FROM_COOKIE) ?? "", joinFromValue(pending.ticket));
+        if (sameBrowser) await noteJoinProblem(pending.ticket, inviteError[0], inviteError[0] === "mismatch" ? signedInEmailOf(request.query.get("signed_in_email")) : undefined);
         // "elsewhere": the invited person already belongs to another company (a newer Code says so; today's Code words it as "not invited", the generic page below).
         return text(302, "", { location: inviteError[0] === "elsewhere" ? JOIN_ELSEWHERE_PAGE : `/app/join?email=${inviteError[0]}`, "cache-control": "no-store", "referrer-policy": "no-referrer" });
       }
