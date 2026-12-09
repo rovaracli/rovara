@@ -18,7 +18,7 @@ import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, pars
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
 import { TASK_READ_CONCURRENCY, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX, cachedTaskList, mapLimit } from "./task-list-cache.js";
-import { ONBOARDING_ROUTES } from "./onboarding-routes.js";
+import { ONBOARDING_ROUTES, signedInEmailOf } from "./onboarding-routes.js";
 import { MEMBER_ROUTES } from "./member-routes.js";
 import { PROJECT_LIFECYCLE_ROUTES } from "./project-lifecycle-routes.js";
 import { PROJECT_CREATE_ROUTES, createProjects, isCreateProjectsBody } from "./project-create-routes.js";
@@ -554,7 +554,13 @@ export const ROUTES: Route[] = [
       // The person's name, for the identity strip on the pages with no company ("Signed in as <name>"). It is the name Code's access check gave at sign-in; a person with none gets none.
       const displayName = (session.access as { displayName?: unknown } | undefined)?.displayName;
       const name = typeof displayName === "string" && displayName.trim() !== "" && displayName.length <= 200 ? { name: displayName } : {};
-      return ok({ ...name, ...(slackTeamId === undefined ? {} : { slackTeamId }) });
+      // AUTH-P1: how this sign-in signed in, its verified email and (Slack) its workspace's name, as Code's access check named them (Code API 1.42). Each is dropped unless it has exactly the expected shape, and
+      // nothing else of the access answer leaves. The identity strip shows them; an older Code names none, and the strip says only "Signed in".
+      const seen = session.access as { signInMethod?: unknown; signInEmail?: unknown; slackTeamName?: unknown } | undefined;
+      const method = seen?.signInMethod === "slack" || seen?.signInMethod === "github" || seen?.signInMethod === "oidc" ? { method: seen.signInMethod } : {};
+      const email = signedInEmailOf(typeof seen?.signInEmail === "string" ? seen.signInEmail : null);
+      const workspaceName = typeof seen?.slackTeamName === "string" && seen.slackTeamName.trim() !== "" && seen.slackTeamName.length <= 100 && !/[\p{Cc}\p{Cf}]/u.test(seen.slackTeamName) ? seen.slackTeamName : undefined;
+      return ok({ ...name, ...(slackTeamId === undefined ? {} : { slackTeamId }), ...method, ...(email === undefined ? {} : { email }), ...(workspaceName === undefined ? {} : { workspaceName }) });
     },
   },
   {

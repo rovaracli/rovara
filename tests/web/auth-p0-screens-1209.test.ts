@@ -137,7 +137,7 @@ describe("the create-company page (S8)", () => {
   expect(REQUEST_ACCESS_HREF).toMatch(/^mailto:[^?]+\?subject=/u);
   expect(screen.getByTestId("create-company-request").textContent).toContain("Is your team already on Rovara? Ask them for an invite instead.");
   fireEvent.click(screen.getByTestId("create-company-back"));
-  expect(m.navigate).toHaveBeenCalledWith("/app/no-company");
+  expect(m.navigate).toHaveBeenCalledWith("/app/start");
   expect((await screen.findByTestId("identity-who")).textContent).toBe("Signed in as Sam Lee");
   fireEvent.click(screen.getByTestId("identity-sign-out"));
   await waitFor(() => expect(m.host.signOut).toHaveBeenCalled());
@@ -176,7 +176,7 @@ describe("the join problem pages (S6)", () => {
  it("a wrong email says the invite is for another email and what to do; an unverified one links GitHub's email settings", async () => {
   const wrong = join("/app/join?email=mismatch");
   expect(await screen.findByRole("heading", { name: "This invite is for another email" })).toBeTruthy();
-  expect(screen.getByTestId("join-problem").textContent).toContain("ask your admin to invite the email you use");
+  expect(screen.getByTestId("join-what-next").textContent).toContain("ask your admin to invite the email you use");
   expect(screen.getByTestId("join-sign-in-other")).toBeTruthy();
   wrong.close();
   const open = join("/app/join?email=unverified");

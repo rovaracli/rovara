@@ -17,9 +17,10 @@ test("a person with no company is sent to create one, and lands on the first-day
   const screens = new CompanyOnboardingPage(page);
   await page.goto(ROUTES.home);
   await expect(screens.noCompany).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(ROUTES.noCompany);
+  expect(new URL(page.url()).pathname).toBe(ROUTES.start);
   await expect(page.getByRole("heading", { name: "Let's find your team" })).toBeVisible();
-  await expect(page.getByText("Have an invite? Open the link you were sent.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Have an invite?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Already use Rovara another way?" })).toBeVisible();
   await screens.create.click();
   await expect(screens.createForm).toBeVisible();
   await expect(screens.submit).toBeDisabled();
@@ -28,8 +29,16 @@ test("a person with no company is sent to create one, and lands on the first-day
   await screens.submit.click();
   await expect(screens.error).toHaveText("This access code can't be used. Ask the Rovara team for a new one.");
   await screens.code.fill(FAKE_INVITE_CODE);
+  // AUTH-P1 (item 17): no second sign-in. Cloud gives the session its company, so the browser goes straight to setup and never visits Code's sign-in again.
+  const signIns: string[] = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname === "/v1/auth/authorize" || new URL(request.url()).pathname === "/v1/auth/browser/authorize") signIns.push(request.url()); });
   await screens.submit.click();
   await page.waitForURL((url) => url.pathname === ROUTES.firstDay);
+  expect(signIns).toEqual([]);
+  // The company is named once (when it was made): no second naming screen, and the old address opens the app.
+  await page.goto("/app/welcome");
+  await page.waitForURL((url) => url.pathname === "/app");
+  await expect(page.getByLabel("Company name")).toHaveCount(0);
 });
 
 test("an invite link carries Code's secret, opens the join page with the company's name, and joins a person with no company through Code's sign-in; a used or broken link says one sentence", async ({ page }) => {
@@ -61,8 +70,11 @@ test("an invite link carries Code's secret, opens the join page with the company
   await screens.joinSignIn.click();
   await page.waitForURL((url) => url.pathname === ROUTES.join && url.searchParams.get("email") === "mismatch");
   await expect(page.getByRole("heading", { name: "This invite is for another email" })).toBeVisible();
-  await expect(screens.joinEmailRefused).toContainText("Open the invite link again and sign in with the account that has the invited email");
+  await expect(screens.joinEmailRefused).toContainText("different email");
+  await expect(page.getByTestId("join-what-next")).toContainText("Sign in another way");
+  // Neither the page nor the address holds the invited address whole (it is masked) or the invite's secret.
   expect(await page.content()).not.toContain("sam@example.test");
+  expect(page.url()).not.toContain("sam@");
   await setFakePerson(page, "sam", null);
   await page.goto(link.pathname + link.hash);
   await screens.joinSignIn.click();
@@ -84,5 +96,35 @@ test("an invite link carries Code's secret, opens the join page with the company
   await page.goto(link.pathname + link.hash);
   await expect(screens.joinUnusable).toContainText("This invite can't be used. Ask your company admin for a new one.");
   await page.goto(`${ROUTES.join}#invite=${"q".repeat(43)}`);
+  await expect(screens.joinUnusable).toContainText("This invite can't be used. Ask your company admin for a new one.");
+});
+
+test("a wrong account does not spend the invite: 'Sign in another way' joins the right account from the same page, with no second look at the link (item 18)", async ({ page }) => {
+  const home = new HomePage(page);
+  await home.open();
+  await home.expectLoaded();
+  const inviteUrl = await page.evaluate(async () => {
+    const me = await (await fetch("/v1/web/me")).json() as { csrf: string };
+    const answer = await fetch("/v1/web/org/invites", { method: "POST", headers: { "content-type": "application/json", "x-rovara-csrf": me.csrf }, body: JSON.stringify({ requestId: crypto.randomUUID(), role: "member", email: "sam@example.test" }) });
+    return (await answer.json() as { inviteUrl: string }).inviteUrl;
+  });
+  const link = new URL(inviteUrl);
+  await page.context().clearCookies();
+  await setFakePerson(page, "priya");
+  await setNoCompany(page, true);
+  const screens = new CompanyOnboardingPage(page);
+  await page.goto(link.pathname + link.hash);
+  await screens.joinSignIn.click();
+  await page.waitForURL((url) => url.pathname === ROUTES.join && url.searchParams.get("email") === "mismatch");
+  await expect(page.getByTestId("join-what-next")).toContainText("Sign in another way");
+  // The wrong person tries once more: still refused, still no company.
+  await page.getByTestId(/^join-another/u).first().click();
+  await page.waitForURL((url) => url.pathname === ROUTES.join && url.searchParams.get("email") === "mismatch");
+  // The invited person signs in another way, from this page (the link is not opened again).
+  await setFakePerson(page, "sam");
+  await page.getByTestId(/^join-another/u).first().click();
+  await page.waitForURL((url) => url.pathname === ROUTES.home && url.searchParams.get("joined") === "1");
+  // The invite is spent now: the same link says the one sentence.
+  await page.goto(link.pathname + link.hash);
   await expect(screens.joinUnusable).toContainText("This invite can't be used. Ask your company admin for a new one.");
 });

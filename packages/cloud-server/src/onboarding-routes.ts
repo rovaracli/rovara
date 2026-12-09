@@ -2,8 +2,9 @@
 // one with an operator's invite code, or joins one from an invite link.
 //
 // Create: `POST /v1/app/companies` { name, inviteCode } goes to Code's `POST /v1/dev/company` as the person (their own token). Code checks the
-// invite code (single use, expiring) and makes the person the company's owner; Cloud answers Code's outcome in fixed words and the app
-// signs the person in again, so the new sign-in carries the company. Until Code serves the route, it answers "not available yet".
+// invite code (single use, expiring) and makes the person the company's owner; Cloud answers Code's outcome in fixed words. Cloud then renews the
+// person's sign-in, which Code moves into the new company (Code API 1.42), so there is no second sign-in; against a Code that does not, the answer
+// says `signInAgain` and the app signs the person in again. Until Code serves the route, it answers "not available yet".
 //
 // Join: the invite link carries only an opaque token, in its fragment. The join page posts it to `POST /v1/auth/browser/join` (same origin
 // only, no sign-in needed): Cloud looks the invite up server-side, answers the company's name and keeps a single-use join ticket in a
@@ -22,6 +23,12 @@ import { COMPANY_ID, saveDefaultCompanyLimit, type CompanyStore, type InviteReco
 import type { Route, RouteAnswer } from "./routes.js";
 
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
+/** The address as the app may show it: the first letter, then stars, then the domain (`a***@acme.example`). The invite record keeps the whole address; the browser never gets it. */
+export const maskedEmail = (email: string): string => { const at = email.lastIndexOf("@"); return `${email.slice(0, 1)}***${email.slice(at)}`.slice(0, 260); };
+/** An email Code names on a join refusal (the verified email of that sign-in): a plain address and nothing else, or it is dropped. */
+export function signedInEmailOf(value: string | null): string | undefined {
+  return value !== null && value.length <= 254 && /^[^\s@<>"'`\\]{1,64}@[A-Za-z0-9.-]{1,190}$/u.test(value) && !/[\p{Cc}\p{Cf}]/u.test(value) ? value : undefined;
+}
 export const COMPANY_CREATE_PATH = "/v1/dev/company";
 const refusal = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
 export const CREATE_WORDS = Object.freeze({
@@ -108,8 +115,21 @@ async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<R
   if (made === undefined || made.companyRole !== "owner") return CREATE_WORDS.failed;
   console.log(JSON.stringify({ event: "cloud.company_created", companyId: made.companyId, developerId: access.developerId }));
   if (context.company !== undefined) await saveDefaultCompanyLimit(context.company.store, made.companyId, access.developerId, context.now());
-  // The sign-in Cloud holds names no company: the app signs the person in again, and the new sign-in carries the company.
+  // The sign-in Cloud holds was made with no company. Code moves such a sign-in into the person's new company when it renews it (Code API 1.42), so renew it now and read the access
+  // check again: the person goes on with no second sign-in. A Code that does not (an older one ends the sign-in at the renewal), a busy or failed renewal, or an answer that still
+  // names no company is the old way: the app signs the person in again, and the new sign-in carries the company.
+  if (await carriesCompany(context, made.companyId)) return { status: 201, body: { companyId: made.companyId } };
   return { status: 201, body: { companyId: made.companyId, signInAgain: true } };
+}
+
+/** Whether this sign-in, once Code renewed it, names the company just made (and nothing else). Any failure is "no": the person signs in again. Never throws. */
+async function carriesCompany(context: Parameters<Route["answer"]>[0], companyId: string): Promise<boolean> {
+  try {
+    if (await context.client.renew(context.session) !== "ok") return false;
+    return companyOf(await context.client.access(context.session, { cache: false }))?.companyId === companyId;
+  } catch {
+    return false;
+  }
 }
 
 export const ONBOARDING_ROUTES: Route[] = [

@@ -8,7 +8,7 @@ export { EnvelopeSealer, KmsKeyService, SealedRecordRefused, localKeyService, ty
 export { ClientSecretUnavailable, secretsManagerSecret, type SecretReader } from "./client-secret.js";
 export { COMPANY_NAME_FALLBACK, COMPANY_ROLES, NOT_IN_COMPANY, companyCaller, companyNameOf, companyOf, isCompanyAdmin, type CompanyCaller, type CompanyMembership, type CompanyRole } from "./company-caller.js";
 export { ROUTES, roleOf, type OrgView, type Route, type RouteAnswer, type RouteContext } from "./routes.js";
-export { CODE_TASK_PAGE, JOIN_PATH, createCloudHandler, returnPath, type CloudHandlerOptions, type CloudRequest, type CloudResponse } from "./handler.js";
+export { CODE_TASK_PAGE, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, createCloudHandler, returnPath, type CloudHandlerOptions, type CloudRequest, type CloudResponse } from "./handler.js";
 export { LocalWorkSessionStore, SessionCompanyMissing, StoreConflict, companyScopedWork, newSessionId, withoutComments, type SessionComment, type WorkSession, type WorkSessionStore } from "./work-sessions.js";
 export { approvalUrl, sessionStatus, sessionView, waitingPlan, type CodeTask } from "./session-view.js";
 export { APPROVAL_PATH, approvalRoute } from "./approve.js";

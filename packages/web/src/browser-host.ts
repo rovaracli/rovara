@@ -66,6 +66,9 @@ const WORKSPACE_ID = /^T[A-Z0-9]{6,15}$/u;
 export const END_SESSION_PATH = "/v1/auth/browser/end-session";
 /** A sign-out that asks for the next step: kept in this tab only, read once by the sign-in page ("Sign in with GitHub instead"). */
 export const SIGN_IN_NEXT_KEY = "rovara.sign-in-next";
+/** The method of the last sign-in this browser showed a page for ("slack" or "github"; the others have no session of their own in the browser to speak of). Read by sign-out, which hands it to the signed-out page once (S10's note). */
+export const SIGNED_IN_METHOD_KEY = "rovara.signed-in-method";
+export const SIGNED_OUT_FROM_KEY = "rovara.signed-out-from";
 /** Set once this browser has shown a signed-in page: an ended session reads "Your session ended", a first visit reads nothing. Cleared on sign-out. */
 export const SIGNED_IN_BEFORE_KEY = "rovara.signed-in-before";
 export function createBrowserHost(win: BrowserWindow): AppHost {
@@ -84,6 +87,8 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   if (!workspaceStorageWritable) return undefined;
   try { const stored = win.localStorage.getItem(LAST_WORKSPACE_KEY);return typeof stored === "string" && WORKSPACE_ID.test(stored) ? stored : undefined; } catch { return undefined; }
  }
+ const readMeta = (name: string): string | undefined => { try { const value = (win.document as Partial<Document>).querySelector?.(`meta[name="${name}"]`)?.getAttribute("content");return value === null ? undefined : value; } catch { return undefined; } };
+ const environmentLabel = (): string | undefined => { const label = readMeta("rovara-environment");return label !== undefined && /^[A-Za-z][A-Za-z0-9 -]{0,23}$/u.test(label) ? label : undefined; };
  function clearNext(): void { if (win.sessionStorage.removeItem !== undefined) win.sessionStorage.removeItem(SIGN_IN_NEXT_KEY); else win.sessionStorage.setItem(SIGN_IN_NEXT_KEY, ""); }
  async function fetchJson(path: string, init: RequestInit): Promise<ApiResponse> {
   const method = (init.method ?? "GET").toUpperCase();
@@ -148,7 +153,8 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   async copyText(text) { try { if (win.navigator?.clipboard === undefined) throw new Error("Unavailable");await win.navigator.clipboard.writeText(text); } catch { throw new Error("Copying is unavailable. Try a browser that supports secure clipboard access."); } },
   kind: "web", origin: win.location.origin, transport, currentPath: () => win.location.pathname + win.location.search,
   async realtimeToken() { const result = await api.send("POST", "/v1/app/realtime/token", undefined, RealtimeTokenResponseReaderSchema);if (result.kind !== "done") throw new ApiError(502, "INVALID_RESPONSE", "Live updates are temporarily unavailable.");return result.value; },
-  setTitle(title) { win.document.title = title; },
+  // A labelled environment (Beta) keeps its name in every tab title: "Rovara" and "<task> · Rovara" read "Rovara (Beta)" and "<task> · Rovara (Beta)".
+  setTitle(title) { const label = environmentLabel(); win.document.title = label === undefined ? title : title.replace(/(^|· )Rovara$/u, `$1Rovara (${label})`); },
   newerAppAvailable: serverHasNewerApp,
   openSocket(url, protocols): RealtimeSocket {
    const socket = new win.WebSocket(url, protocols);
@@ -170,6 +176,8 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    try {
     const response = await fetchJson("/v1/web/me/sign-in-workspace", { method: "GET", headers: { accept: "application/json" } });
     const id = (response.body as { slackTeamId?: unknown } | undefined)?.slackTeamId;
+    // S10: which provider this sign-in used, kept only to say, after sign-out, that the provider's own sign-in stays in this browser.
+    if (response.status === 200) { const method = (response.body as { method?: unknown } | undefined)?.method;try { if (method === "slack" || method === "github") win.localStorage.setItem(SIGNED_IN_METHOD_KEY, method); else win.localStorage.removeItem(SIGNED_IN_METHOD_KEY); } catch { /* The note is optional. */ } }
     if (response.status === 200 && typeof id === "string" && WORKSPACE_ID.test(id) && id !== lastWorkspace()) saveWorkspace(id);
     // An authenticated empty answer belongs to this person, so discard any previous person's hint.
     else if (response.status === 200 && typeof response.body === "object" && response.body !== null && !Array.isArray(response.body) && id === undefined) saveWorkspace("");
@@ -195,6 +203,7 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
     + (options?.method === "slack" || options?.method === "github" ? "&method=" + options.method : "") + (hint === undefined ? "" : "&slack_team=" + hint) + (options?.method === "github" && options.chooseAccount === true ? "&prompt=select_account" : ""));
   },
   // DEC 253z: the invite link's token stays in the page's fragment (never sent as a URL); Cloud's server looks it up and keeps the join ticket.
+  openInviteLink(token) { if (INVITE_LINK_TOKEN.test(token)) win.location.assign(`/app/join#invite=${token}`); },
   async lookUpInvite() {
    const token = /^#invite=(.*)$/su.exec(win.location.hash ?? "")?.[1];
    if (token === undefined || !INVITE_LINK_TOKEN.test(token)) return undefined;
@@ -207,25 +216,41 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   async signOut(options) {
    const end = END_SESSION_PATH + (options?.next === undefined ? "" : "?reason=switch");
    try { win.localStorage.removeItem(SIGNED_IN_BEFORE_KEY); } catch { /* Only a notice depends on it. */ }
+   // S10: once the sign-in has ended, the provider it used goes to the signed-out page once (and is forgotten here, so the next person's page never says it).
+   const noteProvider = () => { try { const from = win.localStorage.getItem(SIGNED_IN_METHOD_KEY);win.localStorage.removeItem(SIGNED_IN_METHOD_KEY);if (from === "slack" || from === "github") win.sessionStorage.setItem(SIGNED_OUT_FROM_KEY, from); } catch { /* No note. */ } };
    if (csrf === undefined) {
     try { await refresh(); } catch (error) {
      if (!(error instanceof ApiError) || error.status !== 401) throw error;
-     csrf = undefined;win.location.assign(end);return;
+     csrf = undefined;noteProvider();win.location.assign(end);return;
     }
    }
-   const response = await fetchJson("/v1/auth/browser/sign-out", { method: "POST", headers: { "x-rovara-csrf": csrf! } });
+   let response = await fetchJson("/v1/auth/browser/sign-out", { method: "POST", headers: { "x-rovara-csrf": csrf! } });
+   // A stale or wrong value is refused with 403 (the sign-in and its cookie are kept): read the sign-in's own value once more and send it again, once.
+   if (response.status === 403) { csrf = undefined; try { await refresh(); } catch { /* the refusal below is the answer */ } if (csrf !== undefined) response = await fetchJson("/v1/auth/browser/sign-out", { method: "POST", headers: { "x-rovara-csrf": csrf } }); }
    if (response.status !== 204) throw new ApiError(response.status, "SIGN_OUT_FAILED", "Couldn't sign out. Try again.");
-   csrf = undefined;
+   csrf = undefined;noteProvider();
    try { if (options?.next === "github") win.sessionStorage.setItem(SIGN_IN_NEXT_KEY, "github"); else clearNext(); } catch { /* Without storage the sign-in page just offers its buttons. */ }
    win.location.assign(end);
+  },
+  signedOutFrom() {
+   try { const from = win.sessionStorage.getItem(SIGNED_OUT_FROM_KEY);win.sessionStorage.removeItem?.(SIGNED_OUT_FROM_KEY);return from === "slack" || from === "github" ? from : undefined; } catch { return undefined; }
+  },
+  async joinProblem() {
+   try {
+    const response = await fetchJson("/v1/auth/browser/join/problem", { method: "GET", headers: { accept: "application/json" } });
+    const body = response.body as { kind?: unknown; companyName?: unknown; invitedEmail?: unknown; signedInEmail?: unknown } | undefined;
+    if (response.status !== 200 || (body?.kind !== "mismatch" && body?.kind !== "unverified" && body?.kind !== "elsewhere") || typeof body.companyName !== "string" || typeof body.invitedEmail !== "string") return undefined;
+    const text = (value: string) => value.length > 0 && value.length <= 260 && !/[\p{Cc}\p{Cf}]/u.test(value);
+    if (!text(body.companyName) || !text(body.invitedEmail)) return undefined;
+    return { kind: body.kind, companyName: body.companyName, invitedEmail: body.invitedEmail, ...(typeof body.signedInEmail === "string" && text(body.signedInEmail) ? { signedInEmail: body.signedInEmail } : {}) };
+   } catch { return undefined; }
   },
   pendingSignIn() {
    try { const next = win.sessionStorage.getItem(SIGN_IN_NEXT_KEY);clearNext();return next === "github" ? "github" : undefined; } catch { return undefined; }
   },
   environment() {
-   const read = (name: string): string | undefined => { try { const value = (win.document as Partial<Document>).querySelector?.(`meta[name="${name}"]`)?.getAttribute("content");return value === null ? undefined : value; } catch { return undefined; } };
-   const label = read("rovara-environment");
-   return { ...(label !== undefined && /^[A-Za-z][A-Za-z0-9 -]{0,23}$/u.test(label) ? { label } : {}), slackLinkCommand: read("rovara-slack-link-command") === "on" };
+   const label = environmentLabel();
+   return { ...(label === undefined ? {} : { label }), slackLinkCommand: readMeta("rovara-slack-link-command") === "on" };
   },
   viewport: { width: () => win.innerWidth ?? 0, subscribe(listener) { win.addEventListener?.("resize", listener);return () => win.removeEventListener?.("resize", listener); } },
   storage: { get(key) { try { return win.localStorage.getItem(key) ?? undefined; } catch { return undefined; } }, set(key, value) { try { win.localStorage.setItem(key, value); } catch { /* Preferences are optional. */ } } }, features: { admin: true },

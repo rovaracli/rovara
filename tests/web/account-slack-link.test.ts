@@ -96,7 +96,7 @@ describe("Account: how you sign in, and your accounts in other tools", () => {
    const tools = screen.getByRole("heading", { name: "Your accounts in other tools" }).closest("section")!;
    expect(screen.queryByRole("heading", { name: "Signing in and identities" })).toBeNull();
    expect(await within(signIn).findByRole("button", { name: "Connect Slack" })).toBeTruthy();
-   expect(within(signIn).getByText("Connect Slack lets you sign in with Slack. It also links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.")).toBeTruthy();
+   expect(within(signIn).getByText("Connect Slack lets you sign in with Slack. It is also your one Slack link: it links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below.")).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your Slack account" })).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your GitHub account" })).toBeTruthy();
    expect(within(tools).getByRole("listitem", { name: "Your Linear account" })).toBeTruthy();
@@ -110,7 +110,7 @@ describe("Account: the Slack row", () => {
   const f = mount("/app/account", r => (r.path === "/v1/app/me/slack-links" ? ok(NONE) : ok({})));
   try {
    const r = await row();
-   expect(await r.findByText(/Not linked\. Message Rovara in Slack and tap the link it sends you\./)).toBeTruthy();
+   expect(await r.findByText(/Not linked\. Use Connect Slack under How you sign in: it signs you in with Slack and links it to you\. Or message Rovara in Slack and tap the link it sends you\. Either way it is the same one link\./)).toBeTruthy();
    expect(r.queryByRole("button")).toBeNull();
    expect(writes(f)).toHaveLength(0);
    await expectNoAxeViolations(document.body);
@@ -143,7 +143,7 @@ describe("Account: the Slack row", () => {
    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink Slack account" }));
    await waitFor(() => expect(writes(f)).toEqual([expect.objectContaining({ method: "DELETE", path: `/v1/app/me/slack-links/${TEAM}/${LINK}` })]));
    expect((await screen.findByTestId("slack-link-notice")).textContent).toBe("Your Slack account is unlinked.");
-   expect(await screen.findByText(/Not linked\. Message Rovara in Slack/)).toBeTruthy();
+   expect(await screen.findByText(/Not linked\. Use Connect Slack under How you sign in/)).toBeTruthy();
   } finally { f.close(); }
  });
  it("Keep it linked closes the dialog and sends nothing", async () => {

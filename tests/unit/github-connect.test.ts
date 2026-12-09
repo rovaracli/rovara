@@ -387,7 +387,8 @@ describe("the GitHub callback (GET /api/connect/github/callback)", () => {
     const key = w.pendingWrites[0]![0];
     expect(key).toMatch(/^github\.state\.[a-f0-9]{64}$/u);
     const answer = await w.raw("GET", `/callback?state=${encodeURIComponent(key)}&code=x`);
-    expect(answer.status).toBe(400);
+    expect(answer.status).toBe(302);
+    expect(answer.headers.location).toMatch(/^\/app\/sign-in\?reason=/u);
   });
 });
 

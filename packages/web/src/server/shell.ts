@@ -11,5 +11,8 @@ export function renderShell(index: string, origin: string, nonce: string, enviro
  if (!/^[A-Za-z0-9_-]+$/.test(nonce)) throw new Error("Invalid response nonce.");
  const main = mainBundleOf(index);
  const extra = (environment.label !== undefined && ENVIRONMENT_LABEL.test(environment.label) ? `<meta name="rovara-environment" content="${environment.label}">` : "") + (environment.slackLinkCommand === true ? '<meta name="rovara-slack-link-command" content="on">' : "");
- return index.replaceAll("./assets/", `${assetOrigin(origin)}/app/assets/`).replace(/<head(?:\s[^>]*)?>/i, head => `${head}<meta name="csp-nonce" content="${nonce}">${main === undefined ? "" : `<meta name="rovara-cloud-app" content="${main}">`}${extra}`);
+ const labelled = environment.label !== undefined && ENVIRONMENT_LABEL.test(environment.label);
+ // The tab says where it is (AUTH-P1): "Rovara (Beta)" in a labelled environment, plain "Rovara" in production. The label matched ENVIRONMENT_LABEL, so it holds nothing that needs escaping.
+ const titled = labelled ? index.replace(/<title>Rovara<\/title>/u, `<title>Rovara (${environment.label!})</title>`) : index;
+ return titled.replaceAll("./assets/", `${assetOrigin(origin)}/app/assets/`).replace(/<head(?:\s[^>]*)?>/i, head => `${head}<meta name="csp-nonce" content="${nonce}">${main === undefined ? "" : `<meta name="rovara-cloud-app" content="${main}">`}${extra}`);
 }

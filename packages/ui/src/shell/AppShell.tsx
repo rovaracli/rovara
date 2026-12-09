@@ -70,6 +70,7 @@ function WorkspaceShell() {
     <ActionIcon ref={toggle} variant="subtle" color="gray" size={32} aria-label={toggleLabel} title={toggleLabel}
      aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
    </Group>
+   {collapsed && <EnvironmentPill compact />}
    {collapsed && <NewSessionLink project={project} />}
    {!collapsed && <Text size="sm" c="var(--rv-text-muted)" truncate px="xs" mb="sm"><VisibleText text={nav.data.org.name} /></Text>}
    <Suspense fallback={null}><Sidebar nav={nav.data} collapsed={collapsed} currentProject={project} /></Suspense>

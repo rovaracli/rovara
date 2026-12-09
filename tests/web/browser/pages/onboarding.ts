@@ -26,19 +26,25 @@ export class CompanyOnboardingPage {
   readonly code: Locator;
   readonly submit: Locator;
   readonly error: Locator;
+  readonly invitePaste: Locator;
+  readonly inviteOpen: Locator;
+  readonly joinAnotherGithub: Locator;
   readonly join: Locator;
   readonly joinSignIn: Locator;
   readonly joinUnusable: Locator;
   readonly joinEmailRefused: Locator;
   constructor(page: Page) {
     this.page = page;
-    this.noCompany = page.getByTestId("no-company");
-    this.create = page.getByTestId("no-company-create");
+    this.noCompany = page.getByTestId("start");
+    this.create = page.getByTestId("start-create");
     this.createForm = page.getByTestId("create-company");
     this.name = page.getByLabel("Company name");
     this.code = page.getByLabel("Access code");
     this.submit = page.getByTestId("create-company-submit");
     this.error = page.getByTestId("create-company-error");
+    this.invitePaste = page.getByTestId("start-invite-paste");
+    this.inviteOpen = page.getByTestId("start-invite-open");
+    this.joinAnotherGithub = page.getByTestId("join-another-github");
     this.join = page.getByTestId("join");
     this.joinSignIn = page.getByTestId("join-sign-in");
     this.joinUnusable = page.getByTestId("join-problem");

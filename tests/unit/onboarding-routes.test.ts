@@ -5,7 +5,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type CloudRequest, type InviteRecord,
+  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type CloudRequest, type InviteRecord,
 } from "../../packages/cloud-server/src/index.js";
 
 const CODE = "https://code.example.test";
@@ -23,14 +23,17 @@ function world() {
   // What Code's access check says of Nova's company (none at first), and what its company route answers.
   let company: Record<string, unknown> | undefined;
   let createAnswer: () => Response = () => respond(200, { companyId: B, companyName: "Nova Co", companyRole: "owner", requestId: "r" });
+  // Code's token endpoint: today's one token, or (a Code that moves a sign-in into the person's new company when it renews it) new tokens, or a refusal.
+  let tokenAnswer: () => Response = () => respond(200, { access_token: "nova-token" });
+  let validToken = "nova-token", validAfterRenewal = "nova-token";
   const calls: Array<{ method: string; path: string; authorization?: string; body?: unknown }> = [];
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const authorization = (init?.headers as Record<string, string> | undefined)?.authorization;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) as unknown : undefined;
     calls.push({ method: init?.method ?? "GET", path: url.pathname, ...(authorization === undefined ? {} : { authorization }), ...(body === undefined ? {} : { body }) });
-    if (url.pathname === "/v1/auth/token") return respond(200, { access_token: "nova-token" });
-    if (authorization !== "Bearer nova-token") return respond(401, { error: { code: "AUTH_REQUIRED" } });
+    if (url.pathname === "/v1/auth/token") { validToken = validAfterRenewal; return tokenAnswer(); }
+    if (authorization !== `Bearer ${validToken}`) return respond(401, { error: { code: "AUTH_REQUIRED" } });
     if (url.pathname === "/v1/dev/access") return respond(200, { developerId: NOVA, displayName: "Nova", administrator: false, projects: [], notices: [], ...company });
     if (url.pathname === "/v1/dev/company" && init?.method === "POST") return createAnswer();
     return respond(404, { error: { code: "NOT_FOUND", message: "route not found" } });
@@ -51,7 +54,7 @@ function world() {
   /** Nova signed in (no company), with her cookie and CSRF. */
   const signIn = async () => {
     const id = `cookie-${randomUUID()}`;
-    await sessions.create(id, { accessToken: "nova-token", access: { developerId: NOVA, displayName: "Nova", administrator: false, projects: [], notices: [], ...company }, csrf: "csrf-nova", signedInAt: new Date(clock).toISOString() });
+    await sessions.create(id, { accessToken: "nova-token", refreshToken: "nova-refresh", access: { developerId: NOVA, displayName: "Nova", administrator: false, projects: [], notices: [], ...company }, csrf: "csrf-nova", signedInAt: new Date(clock).toISOString() });
     return id;
   };
   const api = async (cookie: string, method: string, path: string, body?: unknown, csrf = "csrf-nova") => {
@@ -74,6 +77,7 @@ function world() {
   return {
     raw, api, signIn, invite, lookUp, ticketOf, store, sessions, calls, logs,
     setCompany: (value: Record<string, unknown> | undefined) => { company = value; }, setCreate: (answer: () => Response) => { createAnswer = answer; },
+    setToken: (answer: () => Response, validAfter?: string) => { tokenAnswer = answer; if (validAfter !== undefined) validAfterRenewal = validAfter; },
     advance: (ms: number) => { clock += ms; },
   };
 }
@@ -85,6 +89,74 @@ describe("creating a company (DEC 254a)", () => {
     const made = await w.api(nova, "POST", "/companies", { name: "  Nova \t Co ", inviteCode: "inv_abcdefgh1234" });
     expect(made).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
     expect(w.calls.filter((call) => call.path === "/v1/dev/company")).toEqual([{ method: "POST", path: "/v1/dev/company", authorization: "Bearer nova-token", body: { name: "Nova Co", inviteCode: "inv_abcdefgh1234" } }]);
+  });
+
+  describe("no second sign-in (AUTH-P1 item 17)", () => {
+    const made = () => respond(200, { companyId: B, companyName: "Nova Co", companyRole: "owner", requestId: "r" });
+    const inCompany = { companyId: B, companyRole: "owner", companyName: "Nova Co" };
+    /** A Code that moves the sign-in into the person's new company when it renews it: the new company shows from the creation on, and the renewal hands out new tokens. */
+    const movingCode = (w: ReturnType<typeof world>) => {
+      w.setCreate(() => { w.setCompany(inCompany); return made(); });
+      w.setToken(() => respond(200, { access_token: "nova-token-2", refresh_token: "nova-refresh-2" }), "nova-token-2");
+    };
+    const refreshes = (w: ReturnType<typeof world>) => w.calls.filter((call) => call.path === "/v1/auth/token");
+
+    it("renews the person's sign-in after the company is made, keeps the new tokens and the company, and says nothing about signing in again", async () => {
+      const w = world();
+      movingCode(w);
+      const nova = await w.signIn();
+      const answer = await w.api(nova, "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
+      expect(answer).toEqual({ status: 201, body: { companyId: B } });
+      expect(refreshes(w)).toHaveLength(1);
+      const kept = await w.sessions.get(nova);
+      expect(kept).toMatchObject({ accessToken: "nova-token-2", refreshToken: "nova-refresh-2", access: { companyId: B, companyRole: "owner" } });
+      // The very next call of the same browser is the company's: the same cookie, no sign-in in between.
+      const me = await w.api(nova, "GET", "/me");
+      expect(me.status).toBe(200);
+      expect(me.body).toMatchObject({ org: { orgId: B } });
+    });
+
+    it("asks for the renewal only after Code made the company, and never when the creation was refused", async () => {
+      const w = world();
+      movingCode(w);
+      w.setCreate(() => respond(403, { error: { code: "FORBIDDEN", message: "no" } }));
+      expect((await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(403);
+      expect(refreshes(w)).toEqual([]);
+    });
+
+    it("falls back to signing in again when Code ends the sign-in at the renewal (a Code that does not move it): the answer says so and the sign-in is gone", async () => {
+      const w = world();
+      w.setCreate(() => { w.setCompany(inCompany); return made(); });
+      w.setToken(() => respond(400, { error: "invalid_grant" }));
+      const nova = await w.signIn();
+      expect(await w.api(nova, "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+      expect(await w.sessions.get(nova)).toBeUndefined();
+    });
+
+    it("falls back to signing in again when the renewal cannot be done now (Code down) or still names no company; the sign-in is kept and no company is claimed", async () => {
+      for (const token of [() => respond(503, {}), () => respond(200, { access_token: "nova-token", refresh_token: "nova-refresh-3" })]) {
+        const w = world();
+        w.setToken(token);
+        const nova = await w.signIn();
+        expect(await w.api(nova, "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+        expect((await w.sessions.get(nova))?.access).not.toHaveProperty("companyId");
+      }
+    });
+
+    it("never takes another company from Code's answer than the one just made", async () => {
+      const w = world();
+      w.setCreate(() => { w.setCompany({ companyId: A, companyRole: "member" }); return made(); });
+      w.setToken(() => respond(200, { access_token: "nova-token-2", refresh_token: "nova-refresh-2" }), "nova-token-2");
+      expect(await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+    });
+
+    it("needs the sign-in's CSRF value to create the company at all (a forged page cannot make one and move the sign-in)", async () => {
+      const w = world();
+      movingCode(w);
+      const forged = await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" }, "wrong");
+      expect(forged.status).toBe(403);
+      expect(w.calls).toEqual([]);
+    });
   });
 
   // PRICING-CLOUD-A-1202 (owner decision 4): a new company has its monthly limit ($500) saved at creation, even if nobody opens the setup step.
@@ -228,9 +300,9 @@ describe("joining from an invite link", () => {
     expect(to.origin + to.pathname).toBe(`${CODE}/v1/auth/authorize`);
     expect(to.searchParams.getAll("company")).toEqual([A]);
     expect(to.toString()).not.toContain(token);
-    expect(start.headers["set-cookie"]).toMatch(/^rovara_cloud_join=; .*Max-Age=0$/u);
-    // Single use: the same ticket again goes to the one sentence.
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${ticket}` })).headers.location).toBe("/app/join?unusable=1");
+    // AUTH-P1 (item 18): the ticket survives the sign-in it starts ("Sign in another way" starts another from it); it ends when the invite is taken, or after ten minutes.
+    expect(start.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${ticket}` })).status).toBe(302);
     // The ordinary sign-in never sends a company, whatever the request says.
     expect(new URL((await w.raw("GET", `/v1/auth/browser/authorize?company=${B}`)).headers.location!).searchParams.has("company")).toBe(false);
   });
@@ -323,6 +395,179 @@ describe("joining from an invite link", () => {
   });
 });
 
+describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
+  const authorize = (w: ReturnType<typeof world>, cookie: string, query = "") => w.raw("GET", `/v1/auth/browser/authorize?join=1${query}`, { cookie: `rovara_cloud_join=${cookie}` });
+  const stateOf = (answer: { headers: Record<string, string> }) => new URL(answer.headers.location!).searchParams.get("state")!;
+  /** The browser binding the join sign-in set for the callback (AUTH-P1 review): a refusal is kept on the ticket only when it comes back to that browser. */
+  const fromCookie = (started: { headers: Record<string, string> }) => (started.headers["set-cookie"] ?? "").split(";")[0]!;
+  const refuse = (w: ReturnType<typeof world>, started: { headers: Record<string, string> }, extra = "", cookie = fromCookie(started)) =>
+    w.raw("GET", `/callback?error=access_denied&invite_error=mismatch${extra}&state=${stateOf(started)}`, cookie === "" ? {} : { cookie });
+  const problem = (w: ReturnType<typeof world>, cookie: string | undefined) => w.raw("GET", JOIN_PROBLEM_PATH, cookie === undefined ? {} : { cookie: `rovara_cloud_join=${cookie}` });
+
+  it("a wrong-email refusal keeps the ticket: the page reads both addresses (the invited one masked), and another way of signing in joins with the same ticket", async () => {
+    const w = world();
+    const { made } = { made: await w.invite(A) };
+    const cookie = w.ticketOf(await w.lookUp(made.token))!;
+    const first = await authorize(w, cookie, "&method=slack");
+    const refused = await refuse(w, first, "&signed_in_email=sam%40gmail.example");
+    // Only the fixed word is in the address: no address, no token.
+    expect(refused.headers.location).toBe("/app/join?email=mismatch");
+    expect(refused.headers["set-cookie"]).toBeUndefined();
+    const said = await problem(w, cookie);
+    expect({ status: said.status, body: JSON.parse(said.body) as unknown, cache: said.headers["cache-control"] }).toEqual({
+      status: 200, body: { kind: "mismatch", companyName: "Acme", invitedEmail: "n***@example.com", signedInEmail: "sam@gmail.example" }, cache: "no-store",
+    });
+    expect(said.body).not.toContain("nova@example.com");
+    expect(said.body).not.toContain(made.token);
+    // Another way: the same ticket starts another sign-in (GitHub, with its account chooser), for the same invite and company only.
+    const second = await authorize(w, cookie, "&method=github&prompt=select_account");
+    expect(second.status).toBe(302);
+    const to = new URL(second.headers.location!);
+    expect({ company: to.searchParams.getAll("company"), method: to.searchParams.get("method"), prompt: to.searchParams.get("prompt") }).toEqual({ company: [A], method: "github", prompt: "select_account" });
+    // The refusal belongs to the try that was refused: a new try starts with none.
+    expect((await problem(w, cookie)).status).toBe(404);
+    w.setCompany({ companyId: A, companyRole: "member", companyName: "Acme", joinedByInvite: true });
+    const back = await w.raw("GET", `/callback?code=c1&state=${stateOf(second)}`);
+    expect(back.headers.location).toBe("/app?joined=1");
+    expect(await w.store.invite(A, made.record.inviteId)).toMatchObject({ state: "accepted", acceptedBy: NOVA });
+    // The invite is taken: the ticket is gone with it.
+    expect((await authorize(w, cookie)).headers.location).toBe("/app/join?unusable=1");
+    expect((await problem(w, cookie)).status).toBe(404);
+  });
+
+  it("negative: a wrong person trying again in the same browser never takes the invite, however many other ways they try; the right person still can", async () => {
+    const w = world();
+    const made = await w.invite(A);
+    const cookie = w.ticketOf(await w.lookUp(made.token))!;
+    // Code refuses the wrong identity every time (nothing is spent there), so Code never says the sign-in joined by invite.
+    for (const method of ["slack", "github"]) {
+      const start = await authorize(w, cookie, `&method=${method}`);
+      expect(start.status).toBe(302);
+      const wrong = await refuse(w, start, "&signed_in_email=mallory%40evil.example");
+      expect(wrong.headers.location).toBe("/app/join?email=mismatch");
+      expect(await w.store.invite(A, made.record.inviteId)).toMatchObject({ state: "pending" });
+    }
+    // A sign-in that Code let through WITHOUT an invite join (it names the company by another door, or none) never takes the invite.
+    for (const company of [undefined, { companyId: A, companyRole: "member" }, { companyId: B, companyRole: "member", joinedByInvite: true }]) {
+      const start = await authorize(w, cookie);
+      w.setCompany(company);
+      const back = await w.raw("GET", `/callback?code=c1&state=${stateOf(start)}`);
+      expect(back.headers.location).toBe("/app/join?unusable=1");
+      expect(await w.store.invite(A, made.record.inviteId)).toMatchObject({ state: "pending" });
+    }
+    // The invited person, by another way, joins.
+    const right = await authorize(w, cookie, "&method=github");
+    w.setCompany({ companyId: A, companyRole: "member", companyName: "Acme", joinedByInvite: true });
+    expect((await w.raw("GET", `/callback?code=c1&state=${stateOf(right)}`)).headers.location).toBe("/app?joined=1");
+    expect(await w.store.invite(A, made.record.inviteId)).toMatchObject({ state: "accepted" });
+  });
+
+  it("negative: nothing is redeemable from another browser, or from a ticket of another invite, even after a refusal kept the ticket", async () => {
+    const w = world();
+    const a = await w.invite(A), b = await w.invite(B);
+    const cookieA = w.ticketOf(await w.lookUp(a.token))!, cookieB = w.ticketOf(await w.lookUp(b.token))!;
+    await refuse(w, await authorize(w, cookieA), "&signed_in_email=sam%40gmail.example");
+    // Another browser has no cookie: no retry, no problem details.
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1")).headers.location).toBe("/app/join?unusable=1");
+    expect((await problem(w, undefined)).status).toBe(404);
+    // A cookie naming a ticket that was never kept, or A's ticket with B's key part: no.
+    expect((await authorize(w, `${"z".repeat(43)}.${"k".repeat(43)}`)).headers.location).toBe("/app/join?unusable=1");
+    expect((await problem(w, `${"z".repeat(43)}.${"k".repeat(43)}`)).status).toBe(404);
+    // Each ticket joins only its own invite's company.
+    const toA = new URL((await authorize(w, cookieA)).headers.location!), toB = new URL((await authorize(w, cookieB)).headers.location!);
+    expect([toA.searchParams.getAll("company"), toB.searchParams.getAll("company")]).toEqual([[A], [B]]);
+    // A ticket's refusal is shown only to the cookie that holds the ticket: B's has none.
+    expect((await problem(w, cookieB)).status).toBe(404);
+  });
+
+  it("negative: a kept ticket still ends ten minutes after the link was looked up (a retry does not extend it), and after a few tries", async () => {
+    const w = world();
+    const made = await w.invite(A);
+    const cookie = w.ticketOf(await w.lookUp(made.token))!;
+    w.advance(9 * 60_000);
+    const late = await authorize(w, cookie);
+    expect(late.status).toBe(302);
+    await refuse(w, late);
+    w.advance(61_000);
+    expect((await authorize(w, cookie)).headers.location).toBe("/app/join?unusable=1");
+    expect((await problem(w, cookie)).status).toBe(404);
+    // Tries: JOIN_TICKET_TRIES sign-ins, then the one sentence (the invite is still pending: ask for the link again).
+    const looped = await w.invite(A);
+    const loopCookie = w.ticketOf(await w.lookUp(looped.token))!;
+    for (let i = 0; i < JOIN_TICKET_TRIES; i += 1) expect((await authorize(w, loopCookie)).headers.location).toMatch(/^https:\/\/code\.example\.test\//u);
+    expect((await authorize(w, loopCookie)).headers.location).toBe("/app/join?unusable=1");
+    expect(await w.store.invite(A, looped.record.inviteId)).toMatchObject({ state: "pending" });
+  });
+
+  it("negative: a withdrawn or used invite ends the kept ticket too, and its refusal is no longer shown", async () => {
+    const w = world();
+    const made = await w.invite(A);
+    const cookie = w.ticketOf(await w.lookUp(made.token))!;
+    await refuse(w, await authorize(w, cookie), "&signed_in_email=sam%40gmail.example");
+    expect((await problem(w, cookie)).status).toBe(200);
+    await w.store.updateInvite({ ...made.record, state: "revoked", revision: 2 }, { revision: 1, state: "pending" });
+    expect((await authorize(w, cookie)).headers.location).toBe("/app/join?unusable=1");
+    expect((await problem(w, cookie)).status).toBe(404);
+  });
+
+  it("takes only a plain address as the one that signed in, and only on a mismatch; the refusal's words and the unverified and elsewhere kinds carry none", async () => {
+    for (const [extra, expected] of [
+      ["&signed_in_email=sam%40gmail.example", "sam@gmail.example"], ["&signed_in_email=sam%40gmail.example&signed_in_email=b%40c.example", "sam@gmail.example"],
+      ["&signed_in_email=%3Cscript%3E%40x.example", undefined], ["&signed_in_email=a%20b%40x.example", undefined], ["&signed_in_email=%40x.example", undefined], ["&signed_in_email=" + "a".repeat(300) + "%40x.example", undefined], ["", undefined],
+    ] as const) {
+      const w = world();
+      const cookie = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
+      await refuse(w, await authorize(w, cookie), extra);
+      const said = JSON.parse((await problem(w, cookie)).body) as { signedInEmail?: string };
+      expect({ extra: extra.slice(0, 40), seen: said.signedInEmail }).toEqual({ extra: extra.slice(0, 40), seen: expected });
+    }
+    for (const kind of ["unverified", "elsewhere"]) {
+      const w = world();
+      const cookie = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
+      const started = await authorize(w, cookie);
+      await w.raw("GET", `/callback?error=access_denied&invite_error=${kind}&signed_in_email=sam%40gmail.example&state=${stateOf(started)}`, { cookie: fromCookie(started) });
+      const said = JSON.parse((await problem(w, cookie)).body) as { kind: string; signedInEmail?: string };
+      expect(said).toEqual({ kind, companyName: "Acme", invitedEmail: "n***@example.com" });
+    }
+  });
+
+  it("passes only a known method and GitHub's chooser through a join, and the company still comes only from the ticket", async () => {
+    const w = world();
+    const cookie = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
+    const to = new URL((await authorize(w, cookie, `&method=evil&prompt=login&company=${B}&return_to=/app/admin`)).headers.location!);
+    expect({ method: to.searchParams.has("method"), prompt: to.searchParams.has("prompt"), company: to.searchParams.getAll("company") }).toEqual({ method: false, prompt: false, company: [A] });
+  });
+
+  it("review negative: a join sign-in link finished in ANOTHER browser never writes that browser's person onto the ticket (no email leak to the ticket's holder)", async () => {
+    const w = world();
+    // The attacker looks up their own invite and starts a join sign-in; they send the sign-in address to a victim, whose browser completes it as the victim (Code refuses: wrong email).
+    const attacker = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
+    // The victim's browser has no binding cookie, or a binding for some other join: the refusal shows the fixed words, and nothing about the victim is kept.
+    for (const cookie of ["", `rovara_cloud_join_from=${"x".repeat(43)}`]) {
+      const started = await authorize(w, attacker);
+      expect(started.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/callback; Secure; Max-Age=600$/u);
+      const back = await refuse(w, started, "&signed_in_email=victim%40corp.example", cookie);
+      expect(back.headers.location).toBe("/app/join?email=mismatch");
+      expect((await problem(w, attacker)).status).toBe(404);
+    }
+    // (control) the same refusal arriving in the browser that started the sign-in is kept and shown there.
+    await refuse(w, await authorize(w, attacker), "&signed_in_email=sam%40gmail.example");
+    expect(JSON.parse((await problem(w, attacker)).body)).toMatchObject({ signedInEmail: "sam@gmail.example" });
+  });
+
+  it("logs no address of the person or the invite through a refused try", async () => {
+    const w = world();
+    const printed: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => { printed.push(args.map(String).join(" ")); });
+    try {
+      const cookie = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
+      const refused = await refuse(w, await authorize(w, cookie), "&signed_in_email=sam%40gmail.example");
+      await problem(w, cookie);
+      expect(JSON.stringify({ logs: w.logs, printed, location: refused.headers.location })).not.toMatch(/sam@gmail|nova@example/u);
+    } finally { spy.mockRestore(); }
+  });
+});
+
 describe("joining with Code's invite secret (DEC 254h)", () => {
   /** Code's secret as Code mints it (fixed prefix, URL-safe, 192 bits). */
   const secretOf = () => `rvi_${randomBytes(24).toString("base64url")}`;
@@ -356,12 +601,12 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
     expect(to.origin + to.pathname).toBe(`${CODE}/v1/auth/authorize`);
     expect(to.searchParams.getAll("company")).toEqual([A]);
     expect(to.searchParams.getAll("invite")).toEqual([secret]);
-    // Neither the join ticket nor the sign-in under way holds the secret readable; the sign-in holds only the invite's hash.
-    expect(kept).toHaveLength(2);
+    // Neither the join ticket (kept again, counted, so "Sign in another way" can start another sign-in) nor the sign-in under way holds the secret readable; the sign-in holds only the invite's hash.
+    expect(kept).toHaveLength(3);
     expect(JSON.stringify(kept)).not.toContain(secret);
-    expect((kept[1] as { pending: { invite?: string; sealedSecret?: string } }).pending).toMatchObject({ invite: hash(secret) });
-    expect((kept[1] as { pending: { sealedSecret?: string } }).pending.sealedSecret).toBeUndefined();
-    expect(begun.headers["set-cookie"]).toMatch(/^rovara_cloud_join=; .*Max-Age=0$/u);
+    expect((kept[2] as { pending: { invite?: string; sealedSecret?: string } }).pending).toMatchObject({ invite: hash(secret) });
+    expect((kept[2] as { pending: { sealedSecret?: string } }).pending.sealedSecret).toBeUndefined();
+    expect(begun.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
   });
 
   it("sends no `invite` to Code for an invite whose link is Cloud's own token (an older Code)", async () => {
