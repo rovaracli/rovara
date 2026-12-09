@@ -72,6 +72,9 @@ The pipeline is in SUPERSEDED mode (the same as Code's release pipeline). Only o
 newer release replaces an older one waiting there. A run inside a stage is never replaced: the run waiting at Production's Approve
 keeps Production locked until you approve it, reject it, or it times out, and the newest release waits in front of Production.
 To release the newest tag, reject the run waiting at Approve (or approve it) and the newest run then enters Production.
+A hand-started check-only or rollback run is replaced the same way: while it waits in front of Production, a newer tag's run
+that finishes beta replaces it (and it replaces an older release waiting there). Push no tag until a hand-started run has
+entered Production, and if one is replaced, start it again.
 
 ```mermaid
 flowchart LR
