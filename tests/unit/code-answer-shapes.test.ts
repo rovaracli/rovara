@@ -5,8 +5,9 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, buildAnswer, createCloudHandler, newSessionId, withoutTraceId, type CloudRequest,
+  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, buildAnswer, newSessionId, withoutTraceId, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { workPlan, workTask } from "../../packages/cloud-server/src/work-reads.js";
 import { CORE_TASK_ROUTES, renamed } from "../fixtures/code-core-task-routes.js";
 import { ProjectSetupChecklistSchema } from "../../packages/contracts/src/web.js";

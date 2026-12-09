@@ -4,7 +4,8 @@
 // meet), and the eval budget and approval records Cloud saves for the gateway's eval hold (asserted as Cloud's store reads them back).
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { InMemoryProductKeyTable, ProductKeyStore } from "@preplabsai/rovara-gateway-client/product-keys";
 import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";
 

@@ -1,7 +1,8 @@
 // L4-B5: Cloud's "Decisions and answers" route (`/v1/web/sessions/{ses}/log`), answered from Rovara Code's task log as the signed-in person. A fake Code with two companies stands in: the task id comes from Cloud's own
 // session record, the Code session id comes from Code's own task read (never from the browser), Code's refusals pass through, and only the questions, answers and decisions reach the page, in the fields it reads.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { projectLog } from "../../packages/cloud-server/src/task-log-routes.js";
 import { SessionLogResponseSchema } from "../../packages/contracts/src/app-session-log.js";
 

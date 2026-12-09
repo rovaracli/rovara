@@ -1,7 +1,8 @@
 // Batch 1204AD: dismiss and snooze, Cloud's side. `POST /v1/web/inbox/hide`, `POST /v1/web/inbox/unhide` and `GET /v1/web/inbox?view=hidden` ask Rovara Code as the signed-in person. Cloud checks the
 // shape the page sends, reads a Code without hiding (501, NOT_ON_CODE_YET, or a 404 for the route itself) as one fixed 501 NOT_ON_CODE_YET, a Code NOT_FOUND for an item as a refusal about the item, never mistakes an older Code's ordinary inbox for a hidden list, and leaves every ordinary inbox read alone.
 import { beforeEach, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { codeSessionIdOf, forgetPlacedRows } from "../../packages/cloud-server/src/inbox-routes.js";
 import { InboxHiddenPageSchema, InboxHideResponseSchema, InboxUnhideResponseSchema } from "../../packages/contracts/src/app-inbox-hide.js";
 import { InboxPageSchema } from "../../packages/contracts/src/app-inbox.js";

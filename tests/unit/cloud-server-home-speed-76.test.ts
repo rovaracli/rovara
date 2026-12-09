@@ -4,7 +4,8 @@
 //   2. `/v1/web/projects/<p>/setup-status` (2.5 to 3.7 s, asked once per sidebar project) made its Code reads one after another; the checklist and Get ready's Environment are now asked together.
 // Cloud's real handler over a pretend Code; every number below is a count of what reaches Code.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { TASK_LIST_TTL_MS } from "../../packages/cloud-server/src/task-list-cache.js";
 import { codeSessionIdOf, forgetPlacedRows } from "../../packages/cloud-server/src/inbox-routes.js";
 

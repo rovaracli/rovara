@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SignInEnded, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SignInEnded, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { createWorkflowSnapshot } from "../../packages/contracts/src/task-workflow-node.js";
 const sid = "ses_aaaaaaaaaaaaaaaaaaaa", taskId = "11111111-1111-4111-8111-111111111111", person = "a".repeat(64), companyId = "org_aaaaaaaaaaaaaaaaaaaa", digest = "b".repeat(64);
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });

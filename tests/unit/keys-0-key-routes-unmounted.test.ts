@@ -1,7 +1,8 @@
 // KEYS-0 (owner decision, 2026-11-29): Cloud mounts no API key route, so nobody can make, list or revoke a key from the website until the keys lane ships.
 // Code is never asked: the request ends in Cloud with its standard answer for an address it does not serve (501 NOT_ON_CODE_YET, as for any unmounted route).
 import { expect, it } from "vitest";
-import { CodeClient, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { ROUTES } from "../../packages/cloud-server/src/routes.js";
 
 const STK = "stk_aaaaaaaaaaaaaaaaaaaa";

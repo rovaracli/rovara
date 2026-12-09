@@ -2,7 +2,8 @@
 // signed-in person. A fake Code stands in for C3/C4 (planned contracts): the task id comes from Cloud's own session record, bodies are checked at
 // runtime, Code's refusals pass through unchanged, and every write needs the CSRF header like every other write.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { SessionPeopleChangeResponseSchema, SessionPeopleCandidatesResponseSchema, SessionPeopleResponseSchema } from "../../packages/contracts/src/app-session-people.js";
 
 const CODE = "https://code.example.test";

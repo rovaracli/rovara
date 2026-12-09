@@ -4,8 +4,9 @@
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  LocalCloudAuditStore, LocalCompanyRules, LocalPolicyHookRequestLedger, LocalSessionStore, LocalWorkSessionStore, POLICY_HOOK_PATH, createCloudHandler, createPolicyHookRoute, type CloudRequest, type CompanyRules, type PublicJwk,
+  LocalCloudAuditStore, LocalCompanyRules, LocalPolicyHookRequestLedger, LocalSessionStore, LocalWorkSessionStore, POLICY_HOOK_PATH, createPolicyHookRoute, type CloudRequest, type CompanyRules, type PublicJwk,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 interface Key { privateKey: KeyObject; jwk: PublicJwk }
 const makeKey = (kid: string): Key => {

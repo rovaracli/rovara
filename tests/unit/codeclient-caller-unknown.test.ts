@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CodeClient, CodeError, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession, type RouteAnswer } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, CodeError, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CodeSession, type RouteAnswer } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { agentModelsRefusal } from "../../packages/cloud-server/src/agent-models-routes.js";
 import { engineModelRefusal, projectSettingsRefusal } from "../../packages/cloud-server/src/ai-spend-routes.js";
 import { answersRefusal } from "../../packages/cloud-server/src/answers-routes.js";

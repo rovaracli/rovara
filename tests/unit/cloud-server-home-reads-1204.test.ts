@@ -7,7 +7,8 @@
 // Cloud's real handler over a pretend Code, counting what reaches Code.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { TASK_LIST_ENTRIES_MAX, TASK_LIST_TTL_MS, TASK_READ_CONCURRENCY, TaskListCache, mapLimit, taskListKey } from "../../packages/cloud-server/src/task-list-cache.js";
 import { retryAfterMs } from "../../packages/cloud-server/src/code-client.js";
 

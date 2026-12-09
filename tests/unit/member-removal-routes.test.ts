@@ -6,7 +6,8 @@
 // companies, the app's readers, and leak checks. No step-up anywhere (DEC 254zzz73).
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, REMOVAL_WORDS, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, REMOVAL_WORDS, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { MemberRemovalPreviewReaderSchema, MemberRemovalStartedReaderSchema, PendingHandOversReaderSchema } from "../../packages/contracts/src/member-removal-web.js";
 
 const CODE = "https://code.example.test";

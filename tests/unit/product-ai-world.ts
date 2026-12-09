@@ -1,7 +1,8 @@
 // A Cloud handler over a fake Code (access checks with step-up claims, project member changes) and the gateway's real write-only
 // product key store, for the product AI, Vertex connect, learning AI key and approval-withdrawal route tests.
 import { randomBytes, randomUUID } from "node:crypto";
-import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type BedrockBackend, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, defaultCompanySettings, type BedrockBackend, type CloudRequest, type ProductAiStore } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { InMemoryProductKeyTable, ProductKeyStore, type BedrockCheck, type TableWrite, type VertexCheck } from "@preplabsai/rovara-gateway-client/product-keys";
 import type { ProviderKeyCheck } from "@preplabsai/rovara-gateway-client/provider-key-check";
 import { hmacFingerprinter, localProductKeyService, ProductKeySealer } from "@preplabsai/rovara-gateway-client/product-seal";

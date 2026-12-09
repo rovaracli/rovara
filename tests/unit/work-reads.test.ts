@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 // The Work page's reads on Cloud (packages/cloud-server/src/work-reads.ts), run end to end on the fake Code: sign in, then read the list, one task's plan,
 // proof index, events and comments. Each answer keeps only what the page draws, and a task the person may not read is Code's own 404.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { DEVELOPER_EVENTS_MAX } from "../../packages/contracts/src/developer-tasks.js";
 import { EVENTS_MAX, WORK_READS, WORK_TASKS_MAX, workPlan, workTask } from "../../packages/cloud-server/src/work-reads.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";

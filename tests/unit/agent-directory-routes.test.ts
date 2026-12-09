@@ -4,8 +4,9 @@
 // known fields, refuses an answer that does not read (never a shorter list), and answers Code's refusals in fixed words (no echo of the browser's input or of Code's text).
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_DIRECTORY_ANSWERS, AGENT_DIRECTORY_LIMIT, AGENT_DIRECTORY_WORDS, AGENT_LIMITS, CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, directoryAnswer, type CloudRequest, type CodeSession,
+  AGENT_DIRECTORY_ANSWERS, AGENT_DIRECTORY_LIMIT, AGENT_DIRECTORY_WORDS, AGENT_LIMITS, CodeClient, LocalSessionStore, LocalWorkSessionStore, directoryAnswer, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { AgentDirectoryResponseSchema, AgentViewSchema } from "../../packages/contracts/src/agent-web-views.js";
 
 const CODE = "https://code.example.test";
