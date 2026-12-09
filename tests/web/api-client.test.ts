@@ -44,12 +44,25 @@ describe("browser host and shared API client", () => {
   const host = createBrowserHost(b.win);await host.transport.request({ method: "GET", path: "/v1/app/me" });
   await expect(createApiClient(host).send("POST", "/v1/app/home/cards/fixture/dismiss", { requestId: "same" }, HomeResponseReaderSchema)).rejects.toMatchObject({ code: "CSRF_STALE", status: 403 });expect(b.fetch).toHaveBeenCalledTimes(4);
  });
- it("keeps deliberate sign-in available after the automatic repeat guard", () => {
+ it("sends an automatic sign-in to the app's own sign-in page with the way back and a reason, and never straight to a provider", () => {
   vi.useFakeTimers();vi.setSystemTime(new Date("2026-10-23T12:00:00Z"));const b = browser(async () => json(empty));
-  createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/v1/auth/browser/authorize?return_to=%2Fapp%2Flive");
-  createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/signed-out?reason=failed");
+  // A first visit: no reason to say, the way back kept.
+  createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=required&return_to=%2Fapp%2Flive");
+  createBrowserHost(b.win).signIn("/app", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=required");
+  // A browser that has been signed in before: the session ended.
+  b.local.set("rovara.signed-in-before", "1");
+  createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=expired&return_to=%2Fapp%2Flive");
+  // A way back that is not an app path is dropped, never carried.
+  createBrowserHost(b.win).signIn("https://evil.example/x", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=expired");
+  expect(b.assign.mock.calls.every(([target]) => !String(target).includes("/v1/auth/browser/authorize"))).toBe(true);
+  expect(b.session.size).toBe(0);
+ });
+ it("keeps deliberate sign-in available, and says it failed when an automatic one follows it at once", () => {
+  vi.useFakeTimers();vi.setSystemTime(new Date("2026-10-23T12:00:00Z"));const b = browser(async () => json(empty));
   createBrowserHost(b.win).signIn("/app/live");expect(b.assign.mock.lastCall?.[0]).toBe("/v1/auth/browser/authorize?return_to=%2Fapp%2Flive");
-  vi.advanceTimersByTime(60_000);createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/v1/auth/browser/authorize?return_to=%2Fapp%2Flive");
+  createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=failed&return_to=%2Fapp%2Flive");
+  createBrowserHost(b.win).signIn("/app/live");expect(b.assign.mock.lastCall?.[0]).toBe("/v1/auth/browser/authorize?return_to=%2Fapp%2Flive");
+  vi.advanceTimersByTime(60_000);createBrowserHost(b.win).signIn("/app/live", { automatic: true });expect(b.assign.mock.lastCall?.[0]).toBe("/app/sign-in?reason=required&return_to=%2Fapp%2Flive");
  });
  it("redirects only once for parallel authentication refusals", async () => {
   const f = fakeHost(async () => ({ status: 401, body: { error: { code: "AUTH_REQUIRED", message: "Sign in to continue." } } }));const client = createApiClient(f.host);

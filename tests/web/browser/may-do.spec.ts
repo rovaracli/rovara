@@ -1,6 +1,6 @@
 // "What Rovara may do" in the browser, on the pretend Code (which answers Code's `GET`/`PUT /v1/app/org/agent-guardrails` as the real route does): Admin, Company settings. Priya, the company owner, reads the level now
 // (Prepare, the default), picks Suggest only, saves, and the card and a reload both say Suggest only; she puts it back so the pretend Code starts clean for the next spec.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { AdminPage, ROUTES } from "./pages/index.js";
 
 test("the owner reads the level, changes it, and a reload says the same; the card sends one PUT with the request id, the revision and the level", async ({ page }) => {

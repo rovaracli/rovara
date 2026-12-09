@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { brotliCompressSync, gzipSync, brotliDecompressSync, gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createAppHandler } from "../../packages/web/src/server/handler.js";
+import { createAppHandler, environmentOf } from "../../packages/web/src/server/handler.js";
 import { renderShell } from "../../packages/web/src/server/shell.js";
 import { appHeaders } from "../../packages/web/src/server/headers.js";
 const CDN = "https://assets.example", HTTP = "events.example.test", WS = "socket.example.test";
@@ -92,5 +92,41 @@ describe("the app's style policy", () => {
   expect(policy).not.toContain("unsafe-inline");
   expect(policy.match(/style-src-attr/g)).toHaveLength(1);
   expect(directive("style-src")).toBe("style-src 'self' " + CDN + " 'nonce-nonceFixture'");
+ });
+});
+
+describe("the addresses people type (auth phase 0, item 3)", () => {
+ it("moves /, /login, /signin, /logout and /signout to the app's own pages, with a redirect that changes nothing", async () => {
+  for (const [from, to] of [["/", "/app"], ["/login", "/app/sign-in"], ["/signin", "/app/sign-in"], ["/logout", "/app/sign-out"], ["/signout", "/app/sign-out"]] as const) {
+   const response = await app()(event(from));
+   expect(response.statusCode, from).toBe(302);expect(response.headers.location, from).toBe(to);expect(response.headers["cache-control"]).toBe("no-store");expect(response.headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");expect(response.body).toBe("");
+  }
+ });
+ it("a sign-out address is only a page (GET): a POST to it is refused, and look-alike addresses stay not found", async () => {
+  for (const path of ["/logout", "/signout", "/login", "/"]) expect((await app()(event(path, "POST"))).statusCode, path).toBe(405);
+  for (const path of ["/logout/", "/Logout", "/login/x", "/signin%2f", "//", "/sign-out"]) expect((await app()(event(path))).statusCode, path).toBe(404);
+ });
+ it("serves the sign-in and sign-out pages as the app shell", async () => {
+  for (const path of ["/app/sign-in", "/app/sign-out", "/app/signed-out"]) { const response = await app()(event(path));expect(response.statusCode).toBe(200);expect(response.body).toContain('<meta name="rovara-cloud-app"'); }
+ });
+});
+
+describe("the page's environment (auth phase 0, items 10 and 12)", () => {
+ it("production's page carries no label and no command", async () => {
+  const body = (await app()(event("/app"))).body;
+  expect(body).not.toContain("rovara-environment");expect(body).not.toContain("rovara-slack-link-command");
+ });
+ it("a labelled page carries the label and, where installed, the Slack command, as two meta tags", async () => {
+  const handler = createAppHandler({ appDirectory: directory, assetOrigin: CDN, realtimeHttpHost: HTTP, realtimeWsHost: WS, environment: { label: "Beta", slackLinkCommand: true } });
+  const body = (await handler(event("/app/account"))).body;
+  expect(body).toContain('<meta name="rovara-environment" content="Beta">');expect(body).toContain('<meta name="rovara-slack-link-command" content="on">');
+ });
+ it("drops a label that is not a short plain word, so nothing can break out of the tag", () => {
+  for (const label of ['Beta"><script>alert(1)</script>', "<b>", "", "a".repeat(30), "9Beta", "Be\nta"]) expect(renderShell("<head></head>", CDN, "n1", { label })).not.toContain("rovara-environment");
+ });
+ it("reads the label and command from the deployment's variables, and nothing else", () => {
+  expect(environmentOf({})).toEqual({ slackLinkCommand: false });
+  expect(environmentOf({ CLOUD_ENVIRONMENT_LABEL: "Beta", CLOUD_SLACK_LINK_COMMAND: "on" })).toEqual({ label: "Beta", slackLinkCommand: true });
+  expect(environmentOf({ CLOUD_ENVIRONMENT_LABEL: "", CLOUD_SLACK_LINK_COMMAND: "true" })).toEqual({ slackLinkCommand: false });
  });
 });

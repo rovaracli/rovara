@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test } from "./fixtures.js";
 import { UNSERVED_SCREENS, UnavailablePage } from "./pages/index.js";
 
 // A screen whose route Rovara Code does not serve yet must say so plainly, not spin forever (migration plan v3.2, contract v0).

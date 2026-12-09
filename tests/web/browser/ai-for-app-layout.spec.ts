@@ -1,5 +1,5 @@
 // Layout of "AI your app uses (for testing)": rows with 0, 1, 3 and 7 connected providers, and the Coding AI dialog, light and dark. Not committed.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 const OUT = process.env.SHOTS_OUT ?? "/tmp/shots";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const numbers = { tasks: 2, prsOpened: 2, prsMerged: 1, costCents: 6123, unpricedCalls: 1, costIsFloor: true, pricedTasks: 1, foreignCurrencyTasks: 0, endToEndMs: 7500000, endToEndSoFar: true };

@@ -149,10 +149,6 @@
 /* A button whose words are long (the Slack link's confirm names the Slack user and the company): the words wrap and the button grows, never clipped, never wider than the screen. */
 .rv-button.g5-wrap-button{height:auto;max-width:100%;padding-block:var(--rv-space-2);line-height:1.35;text-align:center}
 .g5-wrap-button .mantine-Button-inner,.g5-wrap-button .mantine-Button-label{height:auto;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:center}
-.g5-next{border-top:1px solid var(--rv-border);margin-top:var(--rv-space-3);padding-top:var(--rv-space-5)}
-.g5-next h3{font-size:var(--rv-font-xl);margin:0 0 10px;font-weight:600}
-.g5-next p{color:var(--rv-text-muted);font-size:var(--rv-font-lg);line-height:1.6;margin:0}
-.g5-checklist-phone{display:none}
 /* Read state: refresh, stale line, unknown section, loading, the 4e error block */
 .g5-refresh{display:flex}
 .g5-refresh .rv-button{padding-inline:0}
@@ -267,7 +263,6 @@
 .g5-fold-body{padding-left:0}
 .g5-ll{grid-template-columns:64px minmax(0,1fr)}
 .g5-steps .rv-task-timeline-title{font-size:var(--rv-font-md)}
-.g5-checklist-phone{display:block}
 /* Tables: one block per row, the name first, then its facts and state on one line */
 .g5-table .rv-table-v2-wrap{overflow-x:visible;background:var(--rv-bg-raised)}
 .g5-table .rv-table-v2,.g5-table .rv-table-v2 tbody{display:block}

@@ -227,31 +227,56 @@ describe("signing in through Rovara Code", () => {
     expect(back!.headers["set-cookie"]).toMatch(/^rovara_cloud_session=[\w-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure$/u);
   });
 
-  it("refuses a state it did not issue, a state used twice, and a code Code refuses", async () => {
+  it("sends a state it did not issue, a state used twice, and a code Code refuses to the sign-in page with a reason, never plain text", async () => {
     const { call } = setUp();
-    expect((await call("GET", "/callback?code=good-code&state=made-up"))!.status).toBe(400);
-    const start = await call("GET", "/v1/auth/browser/authorize");
+    const unknown = await call("GET", "/callback?code=good-code&state=made-up");
+    expect(unknown!.status).toBe(302);expect(unknown!.headers.location).toBe("/app/sign-in?reason=timeout");expect(unknown!.body).toBe("");
+    const start = await call("GET", "/v1/auth/browser/authorize?return_to=/app/projects");
     const state = new URL(start!.headers.location!).searchParams.get("state")!;
-    expect((await call("GET", `/callback?code=bad-code&state=${state}`))!.status).toBe(502);
-    expect((await call("GET", `/callback?code=good-code&state=${state}`))!.status).toBe(400);
+    const refused = await call("GET", `/callback?code=bad-code&state=${state}`);
+    expect(refused!.status).toBe(302);expect(refused!.headers.location).toBe("/app/sign-in?reason=failed&return_to=%2Fapp%2Fprojects");
+    expect(refused!.headers["set-cookie"]).toBeUndefined();
+    const again = await call("GET", `/callback?code=good-code&state=${state}`);
+    expect(again!.status).toBe(302);expect(again!.headers.location).toBe("/app/sign-in?reason=timeout");
   });
 
-  it("shows a fixed removed-member page for access_denied", async () => {
-    const { call } = setUp();
-    const start = await call("GET", "/v1/auth/browser/authorize");
-    const state = new URL(start!.headers.location!).searchParams.get("state")!;
-    const answer = await call("GET", `/callback?error=access_denied&state=${state}`);
-    expect(answer!.status).toBe(400);
-    expect(answer!.body).toContain("You're no longer a member of this company.");
-    expect(answer!.body).toContain("Ask an admin to invite you again.");
-    expect(answer!.headers["content-type"]).toBe("text/html; charset=utf-8");
-    expect(answer!.body).toContain('<a href="/app">Sign in again</a>');
-    for (const privateText of ["access_denied", state, "Acme", ACME, "payments", ADA]) expect(answer!.body).not.toContain(privateText);
+  it("answers a refused sign-in with the sign-in page and the reason in fixed codes, whatever words Code or the provider used (both shapes of 'cancelled')", async () => {
+    const reasonFor = async (query: string, returnTo = "/app/projects") => {
+      const { call } = setUp();
+      const start = await call("GET", `/v1/auth/browser/authorize?return_to=${returnTo}`);
+      const state = new URL(start!.headers.location!).searchParams.get("state")!;
+      const answer = await call("GET", `/callback?${query}&state=${state}`);
+      expect(answer!.status).toBe(302);expect(answer!.headers["set-cookie"]).toBeUndefined();expect(answer!.body).toBe("");
+      return answer!.headers.location!;
+    };
+    const to = (reason: string) => `/app/sign-in?reason=${reason}&return_to=%2Fapp%2Fprojects`;
+    // Today's Code: access_denied with a fixed sentence.
+    expect(await reasonFor("error=access_denied&error_description=" + encodeURIComponent("the sign-in was cancelled at Slack; start signing in again"))).toBe(to("cancelled"));
+    expect(await reasonFor("error=access_denied&error_description=" + encodeURIComponent("the sign-in was cancelled at GitHub; start signing in again"))).toBe(to("cancelled"));
+    // A newer Code: its own detail for "cancelled".
+    for (const extra of ["error=cancelled", "error=access_denied&error_detail=cancelled", "error=access_denied&error_code=cancelled", "error=access_denied&detail=cancelled"]) expect(await reasonFor(extra), extra).toBe(to("cancelled"));
+    expect(await reasonFor("error=access_denied&error_description=" + encodeURIComponent("access ended by a company admin"))).toBe(to("removed"));
+    expect(await reasonFor("error=access_denied&error_description=" + encodeURIComponent("your Rovara sign-in was turned off by an administrator; contact an administrator"))).toBe(to("turned_off"));
+    expect(await reasonFor("error=access_denied&error_description=" + encodeURIComponent("your company signs in with its own sign-in method"))).toBe(to("own_sign_in"));
+    // Never "no longer a member" by guess: a plain or unknown refusal is the generic one, and a provider's own words are not passed on.
+    for (const query of ["error=access_denied", "error=access_denied&error_description=PRIVATE_PROVIDER_TEXT", "error=access_denied&error_description=a&error_description=cancelled"]) expect(await reasonFor(query), query).toBe(to("refused"));
+    expect(await reasonFor("error=server_error&error_description=boom")).toBe(to("failed"));
+    expect(await reasonFor("error=temporarily_unavailable")).toBe(to("failed"));
+    // The way back is only ever an app path, and the plain app is left out.
+    expect(await reasonFor("error=access_denied", "https://evil.example")).toBe("/app/sign-in?reason=refused");
+    for (const hostile of ["//evil.example", "/\\evil.example", "/app/%2e%2e/v1/web/me", "/app/%2f%2fevil.example", "/app/%5cevil.example", "javascript:alert(1)"]) {
+      expect(await reasonFor("error=access_denied", encodeURIComponent(hostile)), hostile).toBe("/app/sign-in?reason=refused");
+    }
+    for (const location of [await reasonFor("error=access_denied&error_description=PRIVATE_PROVIDER_TEXT")]) expect(location).not.toMatch(/PRIVATE|access_denied|state/u);
   });
 
   it("returns only to an app path", () => {
     expect(returnPath("/app/projects/payments")).toBe("/app/projects/payments");
     for (const outside of ["https://evil.example", "//evil.example", "/app/../admin", "/v1/web/me", null]) expect(returnPath(outside)).toBe("/app");
+    // Encoded and look-alike tricks (auth phase 0 review): nothing a browser could decode or normalise into another path or host.
+    for (const trick of ["/\\evil.example", "/app\\evil.example", "/app/\\\\evil.example", "/app/%2e%2e/v1/auth/browser/end-session", "/app/%2E%2E/admin", "/app/%2f%2fevil.example", "/app/%5c%5cevil.example",
+      "/app/./x", "/app/.", "javascript:alert(1)", "/app?x=1#frag", "/app//evil.example", "/app/%0d%0aSet-Cookie:x=1", " /app", "/APP"]) expect(returnPath(trick), trick).toBe("/app");
+    expect(returnPath("/app/projects/web?tab=rules")).toBe("/app/projects/web?tab=rules");
   });
 });
 
@@ -628,6 +653,13 @@ describe("the app's API, answered from Code as the person", () => {
     expect(Object.fromEntries(location.searchParams)).toEqual({ client_id: "rovara-cloud", post_logout_redirect_uri: "https://cloud.example.test/app/signed-out?reason=ended" });
     expect(out!.headers["cache-control"]).toBe("no-store");
     expect(out!.headers["set-cookie"]).toBeUndefined();
+  });
+
+  it("returns from Code's end-session to the sign-in page ready to choose again only for the one word 'switch'; any other word is a plain sign-out", async () => {
+    const { call } = setUp();
+    const back = async (query: string) => new URL(new URL((await call("GET", "/v1/auth/browser/end-session" + query))!.headers.location!).searchParams.get("post_logout_redirect_uri")!);
+    expect((await back("?reason=switch")).search).toBe("?reason=switch");
+    for (const other of ["?reason=removed", "?reason=", "?reason=switch%0d%0a", "?next=https://evil.example", ""]) expect((await back(other)).searchParams.get("reason"), other).toBe("ended");
   });
 
   it("signs out on Cloud even when Code's revoke fails, and says so in the log", async () => {

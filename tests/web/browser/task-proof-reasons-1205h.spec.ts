@@ -2,7 +2,7 @@
 // (G1205-239). The pretend Code serves no 1.36 checks read, so the page's reads are given the shapes Cloud sends. Screens go to $SHOTS_1205H (1280 and 390 wide) when it is set.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures.js";
 import { EnvironmentPage, PROJECT, ProjectPage, SessionPage, savedRow, setEnvironment, setProjectSecrets } from "./pages/index.js";
 
 const REASON = "needs secret E2E_DUMMY_API_TOKEN";

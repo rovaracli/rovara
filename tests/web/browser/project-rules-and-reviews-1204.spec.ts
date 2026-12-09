@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "./fixtures.js";
 import { HowWeWorkPage, NewSessionPage, PROJECT, ROUTES, SessionPage, ShellPage, startsInThisTab } from "./pages/index.js";
 import { howWeWorkView } from "../support/how-we-work-view.js";
 

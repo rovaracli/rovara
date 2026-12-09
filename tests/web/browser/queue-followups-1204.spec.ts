@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, WorkPage } from "./pages/index.js";
 
 // Queue follow-ups, on the pretend Code: a project page with many running tasks shows the first six and "Show all N" (it opens in place, "Show fewer" folds it back, focus stays on the button), and a task that waited in line

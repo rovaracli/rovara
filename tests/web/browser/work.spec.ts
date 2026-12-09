@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { SessionPage, WorkPage } from "./pages/index.js";
 
 // Work (the rebuilt page of boards 2c and 2f, mounted on the real /app/live by WIRING-3), on the pretend Code. The pretend Code keeps its state in memory and the specs run one after another, so the one spec

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { shot } from "./pages/shot.js";
 
 // Walk polish 1204: Home, Inbox and the sidebar badge say one number; screens kept as screenshots (UX_SHOTS=<folder>) in light and dark.

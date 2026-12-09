@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ROUTES } from "./pages/index.js";
 import { shot } from "./pages/shot.js";
 

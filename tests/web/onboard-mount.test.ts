@@ -65,6 +65,12 @@ describe("/app/onboard on the real router", () => {
    expect(screen.getByRole("list", { name: "Observed connections" })).toBeTruthy();
    expect(screen.getByText("Read back from Rovara. The steps below make the changes.")).toBeTruthy();
    expect(screen.queryByText("Nothing here can be edited from this page.")).toBeNull();
+   // One list (auth phase 0, item 13): the frame no longer shows a second, phantom "Project checklist" or the "Next: five steps" text.
+   const text = document.body.textContent ?? "";
+   expect(screen.queryByRole("list", { name: "Project checklist steps" })).toBeNull();
+   expect(text).not.toContain("Project checklist");
+   expect(text).not.toContain("Next: the project checklist");
+   expect(text).not.toContain("Five steps for your first project");
   } finally { f.close(); }
  });
  it("the live steps stay when the read frame cannot read who you are", async () => {

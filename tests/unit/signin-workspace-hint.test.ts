@@ -7,7 +7,7 @@ const CODE = "https://code.example.test";
 const ADA = "a".repeat(64);
 const HINT = "T0HINT0001";
 
-function setUp(options: { configuration?: () => Response; slackTeamId?: unknown } = {}) {
+function setUp(options: { configuration?: () => Response; slackTeamId?: unknown; displayName?: unknown } = {}) {
   const calls: string[] = [];
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const fetchImpl = (async (input: string | URL | Request) => {
@@ -15,7 +15,7 @@ function setUp(options: { configuration?: () => Response; slackTeamId?: unknown 
     calls.push(url.pathname);
     if (url.pathname === "/v1/auth/.well-known/agentx-configuration") return options.configuration?.() ?? respond(200, { methods: { slack: true, oidc: null, github: { displayName: "GitHub" } } });
     if (url.pathname === "/v1/auth/token") return respond(200, { access_token: "access-1", refresh_token: "refresh-1" });
-    if (url.pathname === "/v1/dev/access") return respond(200, { developerId: ADA, displayName: "Ada", nameChosen: true, administrator: true, projects: [], notices: [], ...("slackTeamId" in options ? { slackTeamId: options.slackTeamId } : {}) });
+    if (url.pathname === "/v1/dev/access") return respond(200, { developerId: ADA, displayName: "displayName" in options ? options.displayName : "Ada", nameChosen: true, administrator: true, projects: [], notices: [], ...("slackTeamId" in options ? { slackTeamId: options.slackTeamId } : {}) });
     return respond(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   }) as typeof fetch;
   const store = new LocalSessionStore(undefined, { environment: {} });
@@ -49,6 +49,13 @@ describe("the authorize link to Code", () => {
     expect(url.searchParams.get("slack_team")).toBe(HINT);
     expect(url.searchParams.get("method")).toBe("slack");
     expect(authorizeOf(await call("GET", "/v1/auth/browser/authorize?method=github")).searchParams.get("method")).toBe("github");
+  });
+
+  it("passes GitHub's account chooser on only for GitHub, and only for exactly select_account", async () => {
+    const { call } = setUp();
+    const prompt = async (query: string) => authorizeOf(await call("GET", `/v1/auth/browser/authorize?return_to=/app&${query}`)).searchParams.get("prompt");
+    expect(await prompt("method=github&prompt=select_account")).toBe("select_account");
+    for (const query of ["method=slack&prompt=select_account", "prompt=select_account", "method=github&prompt=login", "method=github&prompt=select_account%20consent", "method=github&prompt=select_account&prompt=none"]) expect(await prompt(query), query).toBeNull();
   });
 
   it.each([
@@ -138,11 +145,17 @@ describe("the workspace of this sign-in (GET /v1/web/me/sign-in-workspace)", () 
     const cookie = await signIn();
     const answer = await call("GET", "/v1/web/me/sign-in-workspace", cookie);
     expect(answer!.status).toBe(200);
-    expect(JSON.parse(answer!.body)).toEqual({ slackTeamId: HINT });
+    expect(JSON.parse(answer!.body)).toEqual({ name: "Ada", slackTeamId: HINT });
   });
 
   it.each([["none", undefined], ["a lowercase id", "t0hint0001"], ["a url", "https://evil.example"], ["a number", 5], ["an object", { id: HINT }]])("answers nothing for %s", async (_case, slackTeamId) => {
     const { call, signIn } = setUp(slackTeamId === undefined ? {} : { slackTeamId });
+    const cookie = await signIn();
+    expect(JSON.parse((await call("GET", "/v1/web/me/sign-in-workspace", cookie))!.body)).toEqual({ name: "Ada" });
+  });
+
+  it.each([["a blank name", "   "], ["no name", undefined], ["a number", 7], ["a very long name", "n".repeat(201)]])("leaves the name out for %s (the identity strip then says only 'Signed in')", async (_case, displayName) => {
+    const { call, signIn } = setUp({ displayName });
     const cookie = await signIn();
     expect(JSON.parse((await call("GET", "/v1/web/me/sign-in-workspace", cookie))!.body)).toEqual({});
   });

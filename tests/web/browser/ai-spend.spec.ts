@@ -3,7 +3,7 @@
 // (no step-up since owner DEC 254zzz73).
 // A project's "AI and spend limit" keeps "Same as company" picked; the project's admin sets its own per-task limit through Cloud's route to Code.
 // Screenshots go to the test output folder.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AiSpendPage, PROJECT, ROUTES } from "./pages/index.js";
 
 // DEC 254zzz263: no saved choice + no connected own provider serves Rovara AI without saving a source row.

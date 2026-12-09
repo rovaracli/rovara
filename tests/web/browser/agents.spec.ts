@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { AGENT_FIXTURE_ID, agentDirectory, agentProfile } from "../support/agent-fixture.js";
 import { AgentsPage } from "./pages/agents.js";
 

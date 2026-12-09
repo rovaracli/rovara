@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { HomePage, WorkPage } from "./pages/index.js";
 import { FAKE_CODE_URL } from "./pages/lessons.js";
 

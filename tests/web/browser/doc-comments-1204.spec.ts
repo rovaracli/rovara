@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage } from "./pages/index.js";
 
 // Fixtures from Batch 1204U: a task waiting at plan approval. Requirements and design are approved (v1); the plan is v2, not approved yet, and v1 is one press away. Each document has DIFFERENT content, so one panel

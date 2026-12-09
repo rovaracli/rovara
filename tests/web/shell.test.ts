@@ -19,10 +19,10 @@ import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 const features = { localAgents: true, usage: false, admin: false, chains: false, notices: false, describe: false };
 const nav: AppNav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { name: "Acme" }, homeCount: 3, projects: [{ name: "payments", agents: [{ agentId: "agt_aaaaaaaaaaaaaaaaaaaa", name: "Payments expert", running: 1, needsYou: 1 }] }], shared: { agents: [], sessions: [] }, features });
-function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav = nav, state?: unknown) {
+function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav = nav, state?: unknown, environment?: () => { label?: string }) {
  // Home's number is shown once the reads behind it have answered (never a made-up 0), so the reads that matter answer: Code's Home counts 3.
  const f = fakeHost(async r => (r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: value.homeCount ?? 0 } } : r.path === "/v1/app/sessions" || r.path === "/v1/app/involved" ? { status: 200, body: { tasks: [] } } : { status: 200, body: value })), query = createQueryClient();query.setQueryData(["nav"], value);
- f.host.storage.set("rovara.theme", theme);
+ f.host.storage.set("rovara.theme", theme);if (environment !== undefined) f.host.environment = environment;
  const router = createMemoryRouter(appRoutes(value.features), { initialEntries: [state === undefined ? path : { pathname: path, state }] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...ui, ...f, query, router, close: () => { ui.unmount();router.dispose();query.clear(); } };
@@ -68,9 +68,15 @@ it("opens the workspace menu and returns focus when it closes", async () => {
   vi.unstubAllGlobals();
  }
 });
-it("logs out from the account menu through the host without beginning another sign in", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
+it("signs out from the account menu through the host without beginning another sign in", async () => {
+ const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
  await waitFor(() => expect(f.host.signOut).toHaveBeenCalledTimes(1));expect(f.host.signIn).not.toHaveBeenCalled();f.close();
+});
+it("shows the environment's label beside the logo on a labelled environment, and nothing on production", async () => {
+ const beta = shell("/app", "light", nav, undefined, () => ({ label: "Beta" }));await screen.findByRole("heading", { name: "Home" });
+ expect(screen.getAllByTestId("environment-pill").map(pill => pill.textContent)).toContain("Beta");beta.close();
+ const production = shell();await screen.findByRole("heading", { name: "Home" });
+ expect(screen.queryByTestId("environment-pill")).toBeNull();production.close();
 });
 it("uses exact trial guidance", () => {
  const f = fakeHost();const { unmount } = renderUi(h(AppHostProvider, { host: f.host, children: h(MemoryRouter, { children: h(TrialBanner, { state: "locked" }) }) }));expect(screen.getByText("Connect GitHub to start your free trial.")).toBeTruthy();expect(screen.getByRole("link", { name: "Connect GitHub" }).getAttribute("href")).toBe("/app/onboard");unmount();

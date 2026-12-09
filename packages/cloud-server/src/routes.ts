@@ -546,12 +546,15 @@ export const ROUTES: Route[] = [
   },
   {
     // GET /v1/app/me/sign-in-workspace (L4-SIGNIN): the Slack workspace id of THIS sign-in, when it was a Slack sign-in, so the browser can remember it as
-    // "the last workspace" (a localStorage hint for the next Sign in with Slack). From the sign-in's own access check (Code's record, kept on the session);
+    // "the last workspace" (a localStorage hint for the next Sign in with Slack), and the person's name for the identity strip. From the sign-in's own access check (Code's record, kept on the session);
     // no call to Code, no company needed. Only a workspace id leaves, and only for the signed-in browser's own sign-in.
     method: "GET", path: /^\/me\/sign-in-workspace$/u,
     answer: async ({ session }) => {
       const slackTeamId = slackWorkspaceHint((session.access as { slackTeamId?: unknown } | undefined)?.slackTeamId);
-      return ok(slackTeamId === undefined ? {} : { slackTeamId });
+      // The person's name, for the identity strip on the pages with no company ("Signed in as <name>"). It is the name Code's access check gave at sign-in; a person with none gets none.
+      const displayName = (session.access as { displayName?: unknown } | undefined)?.displayName;
+      const name = typeof displayName === "string" && displayName.trim() !== "" && displayName.length <= 200 ? { name: displayName } : {};
+      return ok({ ...name, ...(slackTeamId === undefined ? {} : { slackTeamId }) });
     },
   },
   {

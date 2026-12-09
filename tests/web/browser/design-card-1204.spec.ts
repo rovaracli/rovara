@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage } from "./pages/index.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

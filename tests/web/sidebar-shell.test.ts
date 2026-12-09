@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The sidebar: no top bar on a wide screen, projects above the person's active work (newest first) under "Workspace",
-// who is signed in at the foot with a menu of Settings and Log out, and a collapse button whose choice this browser remembers.
+// who is signed in at the foot with a menu of Settings and Sign out, and a collapse button whose choice this browser remembers.
 import { expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -120,11 +120,11 @@ it("keeps Workspace quiet when Code does not serve the task list", async () => {
  await screen.findByRole("navigation", { name: "Workspace" });await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/sessions")).toBe(true));
  expect(runningSessions()).toHaveLength(0);expect(within(section("Workspace")).queryByRole("alert")).toBeNull();f.close();
 });
-it("opens a menu of Settings, the company pages and Log out from the account at the foot", async () => {
+it("opens a menu of Settings, the company pages and Sign out from the account at the foot", async () => {
  const f = shell();const user = userEvent.setup();
  await user.click(await screen.findByRole("button", { name: "Open account menu" }));
  const items = (await screen.findAllByRole("menuitem")).map(item => item.textContent);
- expect(items[0]).toBe("Settings");expect(items.at(-1)).toBe("Log out");expect(items).toEqual(expect.arrayContaining(["Admin", "Usage"]));
+ expect(items[0]).toBe("Settings");expect(items.at(-1)).toBe("Sign out");expect(items).toEqual(expect.arrayContaining(["Admin", "Usage"]));
  await user.click(screen.getByRole("menuitem", { name: "Admin" }));
  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/admin"));f.close();
 });

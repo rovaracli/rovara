@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage } from "./pages/index.js";
 import { plannedQuoteFixture, quoteFixture } from "../support/start-preview-fixture.js";
 

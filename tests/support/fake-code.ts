@@ -1751,7 +1751,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     },
     "company.create": ({ body, person }) => {
       if (!companyless.has(person.developerId)) return failure(409, "CONFLICT", "You're already in a company.");
-      if (body.inviteCode !== FAKE_INVITE_CODE || typeof body.name !== "string") return failure(403, "FORBIDDEN", "This invite code can't be used. Ask the Rovara team for a new one.");
+      if (body.inviteCode !== FAKE_INVITE_CODE || typeof body.name !== "string") return failure(403, "FORBIDDEN", "This access code can't be used. Ask the Rovara team for a new one.");
       companyless.delete(person.developerId);
       return { status: 201, body: { companyId: FAKE_COMPANY_ID, companyName: body.name, companyRole: "owner" } };
     },

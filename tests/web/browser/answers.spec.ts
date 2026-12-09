@@ -3,7 +3,7 @@
 // setting is on for this run (playwright.config.ts); the other specs see the pretend Code with no model set up, where the start box starts Quick as ever. Screenshots go to the test output folder.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AskBox, PROJECT, ProjectPage, SessionPage, WikiPage, setAnswers, startsInThisTab } from "./pages/index.js";
 
 test.afterEach(async ({ page }) => { await setAnswers(page, PROJECT); });

@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { seedInbox } from "./pages/index.js";
 
 // Batch 1204AD: Inbox dismiss and snooze, hidden for the person only, on the pretend Code (it keeps what each person hid). Screens are kept with UX_SHOTS=<folder>: the screen itself, not the whole page.

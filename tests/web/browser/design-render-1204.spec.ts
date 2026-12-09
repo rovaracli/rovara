@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
 // Batch 1204AF: the Design panel of the one task page shows the design a design document carries (approach, changes, trade-offs, risks, the requirements it covers), and the chips of "Covers requirements" open the

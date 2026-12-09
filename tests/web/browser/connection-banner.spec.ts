@@ -2,7 +2,7 @@
 // (Cloud's /v1/web/slack, /v1/web/linear) are answered here with fixtures: a connected Slack workspace that has not approved the new permission, as Code's `reapprove` line
 // reaches the app. Names are made up. Screenshots go to the test output (and to UX_SHOTS when set): the owner sees the banner, a member sees nothing.
 // Batch 1205E: GitHub missing a permission (its line and "Review GitHub permissions"), all three apps at once (one compact line each), the confirmation after coming back from Slack, and friendly model names.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "./fixtures.js";
 import { shot } from "./pages/shot.js";
 import { ROUTES } from "./pages/index.js";
 

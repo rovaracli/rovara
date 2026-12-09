@@ -25,8 +25,8 @@ export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin 
 export const COMPANY_CREATE_PATH = "/v1/dev/company";
 const refusal = (status: number, code: string, message: string): RouteAnswer => ({ status, body: { error: { code, message } } });
 export const CREATE_WORDS = Object.freeze({
-  invalid: refusal(400, "CONFIG_INVALID", "Give a company name of 1 to 80 characters and the invite code you were given."),
-  badCode: refusal(403, "FORBIDDEN", "This invite code can't be used. Ask the Rovara team for a new one."),
+  invalid: refusal(400, "CONFIG_INVALID", "Give a company name of 1 to 80 characters and the access code you were given."),
+  badCode: refusal(403, "FORBIDDEN", "This access code can't be used. Ask the Rovara team for a new one."),
   already: refusal(409, "CONFLICT", "You're already in a company."),
   tooMany: refusal(429, "RATE_LIMITED", "Too many tries. Wait an hour and try again."),
   notYet: refusal(501, "NOT_ON_CODE_YET", "Creating a company isn't available yet."),

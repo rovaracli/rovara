@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { quoteFixture } from "../support/start-preview-fixture.js";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 

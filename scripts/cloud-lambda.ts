@@ -18,7 +18,7 @@ import {
   CodeClient, DynamoCloudAuditStore, DynamoCompanyStore, DynamoGatewayMeterReader, DynamoPresenceBoard, DynamoSessionStore, DynamoWorkSessionStore, EnvelopeSealer, KmsKeyService, cloudConfigReader, cloudDocumentClient, createCloudHandler, parseAiSourceKinds, parseRovaraAiExempt,
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
-import { createAppHandler } from "../packages/web/src/server/handler.js";
+import { createAppHandler, environmentOf } from "../packages/web/src/server/handler.js";
 import { credentialsFromEnvironment } from "@preplabsai/rovara-gateway-client/aws";
 import { awsKms, kmsFingerprinter } from "@preplabsai/rovara-gateway-client/aws-kms";
 import { Dynamo } from "@preplabsai/rovara-gateway-client/dynamo";
@@ -154,7 +154,7 @@ function build() {
   const productAi = productStore === undefined ? undefined : { store: productStore, issuer: `${required("ROVARA_CODE_URL")}/v1/auth`, ...(bedrock === undefined ? {} : { bedrock }), ...(peopleSpend === undefined ? {} : { stops: peopleSpend }),
     // L4-T4: Rovara's Vertex federation role (the gateway stack's VertexFederationRoleArn output), so the Vertex form's guide names Rovara's AWS account and role. Optional; unset: the guide shows placeholders. A name, not a secret.
     ...(process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === undefined || process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === "" ? {} : { vertexFederationRoleArn: process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN }) };
-  const app = createAppHandler({ appDirectory: required("CLOUD_APP_DIRECTORY"), assetOrigin: "", realtimeHttpHost: "", realtimeWsHost: "" });
+  const app = createAppHandler({ appDirectory: required("CLOUD_APP_DIRECTORY"), assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
   // One Cloud handler per address and secret: a new pair (a rotated secret) gets a new client.
   let current: { key: string; handle: ReturnType<typeof createCloudHandler> } | undefined;
   const cloud = async () => {

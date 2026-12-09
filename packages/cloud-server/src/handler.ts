@@ -5,7 +5,7 @@
 import { renameInSessions } from "./rename.js";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { CloudAuditStore } from "./audit-log.js";
-import { isCodeOutcomeUnknown, isSignInBusy, SIGN_IN_BUSY_WORDS, SERVER_READ_CALL_MS, CodeError, SignInEnded, codeOutcomeUnknown, codeWritesSent, codeWritesAnswered, slackWorkspaceHint, type CodeClient } from "./code-client.js";
+import { isCodeOutcomeUnknown, isSignInBusy, SERVER_READ_CALL_MS, CodeError, SignInEnded, codeOutcomeUnknown, codeWritesSent, codeWritesAnswered, slackWorkspaceHint, type CodeClient } from "./code-client.js";
 import { APPROVAL_PATH, approvalRoute, page, signInPage } from "./approve.js";
 import { LocalPresenceBoard, type PresenceBoard } from "./presence.js";
 import { POLICY_HOOK_PATH } from "./policy-hook.js";
@@ -22,6 +22,7 @@ import type { CodeSession, SessionStore } from "./sessions.js";
 import { StoreConflict, companyScopedWork, type WorkSessionStore } from "./work-sessions.js";
 import { companyOf } from "./company-caller.js";
 import { JOIN_UNUSABLE, inviteTokenHash, linkToken, openSecret, sealSecret, ticketKey, usableInvite } from "./onboarding-routes.js";
+import { refusalProblem, signInProblemPage } from "./sign-in-problems.js";
 import { createGithubLink } from "./github-link.js";
 import { GITHUB_APP_PATHS, GITHUB_CALLBACK_PATH, GITHUB_DISCONNECT_PATH, GITHUB_CONNECT_COOKIE, createGithubConnect, type GithubAnswer } from "./github-connect.js";
 import { connectCookieName } from "./connect-flow.js";
@@ -80,6 +81,8 @@ const JOIN_COOKIE = "rovara_cloud_join";
 const JOIN_TICKET = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/u;
 /** Where a join that can't go on lands: the join page's one sentence. */
 const JOIN_UNUSABLE_PAGE = "/app/join?unusable=1";
+/** A join Code refused because the person already belongs to another company (one company per person, for now). */
+const JOIN_ELSEWHERE_PAGE = "/app/join?problem=elsewhere";
 /** The join page's lookup: the invite link's token in, the company's name and a join ticket out. */
 export const JOIN_PATH = "/v1/auth/browser/join";
 /** L4-SIGNIN: which sign-in buttons to show (Code's own configuration, two booleans). Public: the sign-in page asks before anyone is signed in. */
@@ -88,7 +91,10 @@ const SIGN_IN_TTL_MS = 10 * 60_000;
 
 /** Only an app path may be returned to after sign-in, as the app's own returnPath allows. */
 export function returnPath(value: string | null): string {
-  return value !== null && /^\/app(?:\/[A-Za-z0-9._~%/-]*)?(?:\?[A-Za-z0-9._~%=&-]*)?$/u.test(value) && !value.includes("..") && !value.includes("//") ? value : "/app";
+  // The same rule as the browser host's (packages/web/src/browser-host.ts returnPath): an app path only, and no encoded dot, slash or backslash and no "." segment, so a
+  // browser that decodes or normalises the address can never turn it into another path (`/app/%2e%2e/...`) or another host.
+  return value !== null && /^\/app(?:\/[A-Za-z0-9._~%/-]*)?(?:\?[A-Za-z0-9._~%=&-]*)?$/u.test(value) && !value.includes("..") && !value.includes("//") && !/%2e|%2f|%5c/iu.test(value)
+    && !value.split("?", 1)[0]!.split("/").includes(".") ? value : "/app";
 }
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -243,6 +249,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       const slackTeam = slackWorkspaceHint(request.query.get("slack_team"));
       const { url, state, pending } = options.client.startSignIn(returnPath(request.query.get("return_to")), now().getTime(), {
         ...(method === "slack" || method === "github" ? { method } : {}), ...(slackTeam === undefined ? {} : { slackTeam }),
+        ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
       });
       await options.store.putPending(state, pending);
       return text(302, "", { location: url });
@@ -256,18 +263,20 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       const state = request.query.get("state") ?? "";
       // A join ticket is never a sign-in under way.
       const pending = state.startsWith("join.") || state.startsWith("github.") || state.startsWith("connect.") || state.startsWith("link.") ? undefined : await options.store.takePending(state);
-      if (pending === undefined || pending.joinTicket === true || pending.github !== undefined || pending.connect !== undefined || pending.link !== undefined || now().getTime() - pending.at > SIGN_IN_TTL_MS) return text(400, "This sign-in expired. Go back to the app and sign in again.");
+      if (pending === undefined || pending.joinTicket === true || pending.github !== undefined || pending.connect !== undefined || pending.link !== undefined || now().getTime() - pending.at > SIGN_IN_TTL_MS) return text(302, "", { location: signInProblemPage("timeout"), "cache-control": "no-store", "referrer-policy": "no-referrer" });
       const refused = request.query.get("error");
       // The discriminator is accepted only for Code's fixed access_denied response and a live pending invite.
       // It selects explanatory copy only; authorization still requires a fresh lookup and a successful Code join.
       const inviteError = request.query.getAll("invite_error");
-      if (refused === "access_denied" && pending.invite !== undefined && inviteError.length === 1 && (inviteError[0] === "mismatch" || inviteError[0] === "unverified")) {
-        return text(302, "", { location: `/app/join?email=${inviteError[0]}` });
+      if (refused === "access_denied" && pending.invite !== undefined && inviteError.length === 1 && (inviteError[0] === "mismatch" || inviteError[0] === "unverified" || inviteError[0] === "elsewhere")) {
+        // "elsewhere": the invited person already belongs to another company (a newer Code says so; today's Code words it as "not invited", the generic page below).
+        return text(302, "", { location: inviteError[0] === "elsewhere" ? JOIN_ELSEWHERE_PAGE : `/app/join?email=${inviteError[0]}` });
       }
       // Other errors (including duplicate, forged or unknown discriminators) remain generic and never reach page copy.
-      if (refused !== null && pending.invite !== undefined) return text(302, "", { location: JOIN_UNUSABLE_PAGE });
-      if (refused === "access_denied") return text(400, '<!doctype html><html lang="en"><meta charset="utf-8"><title>Sign in to Rovara</title><main><p>You\'re no longer a member of this company. Ask an admin to invite you again.</p><a href="/app">Sign in again</a></main></html>', { "content-type": "text/html; charset=utf-8" });
-      if (refused !== null) return text(400, `Rovara Code refused the sign-in: ${refused}`);
+      // A join Code refused because the person is in another company says so; any other join refusal is the one "can't be used" page.
+      if (refused !== null && pending.invite !== undefined) return text(302, "", { location: /already a member of another company/iu.test(request.query.get("error_description") ?? "") ? JOIN_ELSEWHERE_PAGE : JOIN_UNUSABLE_PAGE });
+      // A refused sign-in is the app's sign-in page, with the reason in the app's words (cancelled is not "no longer a member").
+      if (refused !== null) return text(302, "", { location: signInProblemPage(refusalProblem(request.query), returnPath(pending.returnTo)), "cache-control": "no-store", "referrer-policy": "no-referrer" });
       try {
         const signedIn = await options.client.finishSignIn(request.query.get("code") ?? "", pending);
         const id = randomBytes(32).toString("base64url");
@@ -287,8 +296,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         return text(302, "", { location: landing, "set-cookie": cookie(id) });
       } catch (error) {
         // Code's access check stayed throttled: busy, not failed. Nothing was signed in.
-        if (isSignInBusy(error)) return text(429, SIGN_IN_BUSY_WORDS);
-        if (error instanceof CodeError) return text(502, "Rovara Code didn't complete the sign-in. Go back to the app and try again.");
+        if (isSignInBusy(error)) return text(302, "", { location: signInProblemPage("busy", returnPath(pending.returnTo)), "cache-control": "no-store", "referrer-policy": "no-referrer" });
+        if (error instanceof CodeError) return text(302, "", { location: signInProblemPage("failed", returnPath(pending.returnTo)), "cache-control": "no-store", "referrer-policy": "no-referrer" });
         throw error;
       }
     }
@@ -296,7 +305,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     // session, and back to the signed-out page. Without it, the next Sign in found Cognito's session and signed the same person straight back in.
     // It reads no session and takes no input: the address it sends the browser to is fixed.
     if (path === "/v1/auth/browser/end-session" && method === "GET") {
-      return text(302, "", { location: options.client.endSessionUrl(`${appOrigin}/app/signed-out?reason=ended`), "cache-control": "no-store", "referrer-policy": "no-referrer" });
+      // `reason=switch` (the person chose "Use another sign-in method") is the only other word; anything else is "ended".
+      return text(302, "", { location: options.client.endSessionUrl(`${appOrigin}/app/signed-out?reason=${request.query.get("reason") === "switch" ? "switch" : "ended"}`), "cache-control": "no-store", "referrer-policy": "no-referrer" });
     }
     if (path === "/v1/auth/browser/sign-out" && method === "POST") {
       const id = sessionId(request);

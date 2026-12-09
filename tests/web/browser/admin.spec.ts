@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { AccountPage, AdminPage, ROUTES } from "./pages/index.js";
 
 // The admin area on the pretend Code (Hybrid 1, DEC 223). Priya signs in as an administrator. Cloud serves none of the company routes against the pretend Code, so every

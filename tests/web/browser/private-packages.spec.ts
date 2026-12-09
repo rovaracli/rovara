@@ -2,7 +2,7 @@
 // sees who and when, replaces it, removes it, and reads Code's refusal words as Code gave them. Sam (a plain member) is never offered the card, and the route refuses him. The token is never on the page after it is sent.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PrivatePackagesCard, ROUTES, setFakePerson, setPackageRegistries } from "./pages/index.js";
 
 const TOKEN = "ghp_BrowserSpecFakeTokenOnly0123456789";

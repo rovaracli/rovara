@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { HowWeWorkPage, PROJECT } from "./pages/index.js";
 
 // How we work (lane 2): what Rovara has learned here (Noticed, Proposed, In use, Skills) and History, under the task pipeline, on the pretend Code

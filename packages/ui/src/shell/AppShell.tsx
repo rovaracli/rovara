@@ -16,6 +16,7 @@ const Sidebar = lazy(async () => ({ default: (await import("./Sidebar.js")).Side
 import { NewSessionLink } from "./NewSessionLink.js";
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
+import { EnvironmentPill } from "./EnvironmentPill.js";
 // Guided onboarding PR 13: the admins' "connections need your action" banner, its own chunk, on every page (the admin area too: the owner should not have to find it). Web app only (Connections lives in
 // the web admin area). It reads the same connection state as Company settings, Connections.
 const IntegrationBanner = lazy(async () => ({ default: (await import("../screens/connect/integration-notices.js")).IntegrationBanner }));
@@ -54,7 +55,7 @@ function WorkspaceShell() {
   data-sidebar={collapsed ? "collapsed" : "open"} data-mobile={!desktop}>
   <a className="rv-skip-link" href="#main">Skip to main content</a>
   <Group component="header" className="rv-shell-header" display={desktop ? "none" : undefined} h={52} px="md" justify="space-between" bg="var(--rv-bg-raised)">
-   <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>
+   <Group gap="xs" wrap="nowrap"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><EnvironmentPill /></Group>
    {!desktop && <Group gap="xs" wrap="nowrap">
     <NewSessionLink project={project} />
     <Dialog title="Workspace" className="rv-workspace-menu" open={menu} onOpenChange={setMenu} trigger={<Button aria-label="Open workspace menu">Menu</Button>}>
@@ -65,7 +66,7 @@ function WorkspaceShell() {
   {desktop && <Stack component="aside" className="rv-shell-sidebar" pos="sticky" top={0} h="100dvh" w={collapsed ? 56 : 240}
    gap={collapsed ? "md" : "sm"} px={collapsed ? 0 : "sm"} py="md" flex="0 0 auto" align={collapsed ? "center" : "stretch"} bg="var(--rv-bg-raised)">
    <Group wrap="nowrap" justify={collapsed ? "center" : "space-between"} px={collapsed ? 0 : "xs"}>
-    {!collapsed && <span className="rv-wordmark"><i aria-hidden="true" />Rovara</span>}
+    {!collapsed && <Group gap="xs" wrap="nowrap"><span className="rv-wordmark"><i aria-hidden="true" />Rovara</span><EnvironmentPill /></Group>}
     <ActionIcon ref={toggle} variant="subtle" color="gray" size={32} aria-label={toggleLabel} title={toggleLabel}
      aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}</ActionIcon>
    </Group>

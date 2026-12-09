@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { createWorkflowSnapshot } from "@agentx/contracts";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 

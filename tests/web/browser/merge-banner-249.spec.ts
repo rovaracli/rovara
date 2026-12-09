@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 
 // G1205-249 (website): the task page's Now bar and its Pull request panel say the same thing about merging, and a Merge press is answered at once.

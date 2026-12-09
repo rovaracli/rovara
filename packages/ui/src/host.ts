@@ -25,7 +25,13 @@ export interface AppHost {
  openSocket(url: string, protocols: string[]): RealtimeSocket;
  openExternal(this: void, url: string): void;navigate(url: string): void;
  saveFile(name: string, data: Blob): void;
- signIn(this: void, returnPath: string, options?: { automatic?: boolean; /** "Sign in to join": the invite the join page looked up (lookUpInvite) picks the company, on Cloud's server. */ join?: boolean; /** L4-SIGNIN: the sign-in page's own button for one method ("Sign in with Slack" / "Sign in with GitHub"). */ method?: "slack" | "github"; /** L4-SIGNIN: "Use a different workspace": sign in with no remembered Slack workspace, and forget it. */ differentWorkspace?: boolean }): void;signOut(this: void): Promise<void>;
+ signIn(this: void, returnPath: string, options?: { /** The app moved to sign in by itself (a first visit, an ended session): it opens the app's own sign-in page with the reason, never a provider. */ automatic?: boolean; /** "Sign in to join": the invite the join page looked up (lookUpInvite) picks the company, on Cloud's server. */ join?: boolean; /** L4-SIGNIN: the sign-in page's own button for one method ("Sign in with Slack" / "Sign in with GitHub"). */ method?: "slack" | "github"; /** L4-SIGNIN: "Use a different workspace": sign in with no remembered Slack workspace, and forget it. */ differentWorkspace?: boolean; /** With `method: "github"`: GitHub shows its account chooser (after "Use another sign-in method"). */ chooseAccount?: boolean }): void;
+ /** Ends this sign-in and goes to the sign-in page. `next: "switch"`: the page says to choose another way; `next: "github"`: it then starts Sign in with GitHub. */
+ signOut(this: void, options?: { next?: "switch" | "github" }): Promise<void>;
+ /** The sign-in the last sign-out asked for (read once; "github" after "Sign in with GitHub instead"), or undefined. Absent on a host with one way to sign in. */
+ pendingSignIn?(this: void): "github" | undefined;
+ /** Where this page runs: a label for a non-production environment ("Beta"; none on production), and whether the `/rovara link` Slack command is installed here. Absent: no label, no command. */
+ environment?(this: void): { label?: string; slackLinkCommand?: boolean };
  /** Whether the server now serves a newer build of this app than the page loaded (its small `/app/version` answer, a few minutes apart). Absent on a host with no such server (desktop). Never throws: any failure is "no". */
  newerAppAvailable?(this: void): Promise<boolean>;
  /** L4-SIGNIN: which sign-in buttons Code offers (Slack, GitHub); undefined when that cannot be read, and the page then shows its one plain Sign in button. Absent on a host with one button. */

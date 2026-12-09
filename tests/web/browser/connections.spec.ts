@@ -1,7 +1,7 @@
 // Guided onboarding PR 12b in the browser, on the pretend Code: Company settings, Connections. Priya (company owner) sees GitHub, Slack and Linear with their
 // health; pressing Disconnect confirms first, then goes to Code with no step-up (owner DEC 254zzz73). Screenshots go to the
 // test output folder.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { ROUTES } from "./pages/index.js";
 
 test("the Connections page lists each integration; Disconnect confirms once and shows no sign-in step", async ({ page }) => {

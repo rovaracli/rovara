@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { LessonsPage, PROJECT, SessionPage, setLessons } from "./pages/index.js";
 
 // The lessons screens (DEC 231) on the pretend Code, which serves Code's lessons API (#713) for project "web": three proposed lessons (one from Priya's own correction,

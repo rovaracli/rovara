@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page, type Request } from "./fixtures.js";
 import { AdminPage, ROUTES } from "./pages/index.js";
 
 // The Members page's role changes (guided onboarding PR 12a; design section 4, DEC 254l items 2 and 9) on the pretend Code. Priya signs in as the

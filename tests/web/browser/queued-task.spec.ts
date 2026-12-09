@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, WorkPage } from "./pages/index.js";
 
 // Code 1.21 (queue), on the pretend Code: a start made while every open-task place is taken waits in line. The start box clears and keeps its Queued card (place, who is ahead, Cancel), the project page lists
