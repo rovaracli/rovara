@@ -1,6 +1,10 @@
 /**
- * "Request access" on the create-company page. Rovara has no request form or server route for it yet, so it is a plain mail link: the person's mail program opens with the
- * request already written. NOTE FOR THE OWNER: this address is a placeholder to be confirmed (or replaced by a form address) before it reaches production.
+ * "Request access" on the create-company page opens the Rovara access-request Google Form in a new tab (owner decision 2026-12-09: a Google Form, not an in-app form).
+ * This is the one place the default address lives. A deployment can point it elsewhere with CLOUD_REQUEST_ACCESS_URL (the page server hands it to the page as `host.environment().requestAccessUrl`).
  */
-export const REQUEST_ACCESS_EMAIL = "access@rovara.dev";
-export const REQUEST_ACCESS_HREF = `mailto:${REQUEST_ACCESS_EMAIL}?subject=${encodeURIComponent("Rovara access request")}&body=${encodeURIComponent("Hi, I'd like to try Rovara. Please send me an access code.\n\nMy name and company:\n")}`;
+export const REQUEST_ACCESS_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSc2anHyYHbmvf15wIo6lC0KGByPszDpWSXJwjiEAf6IppWIAA/viewform";
+/** A request-access address is an https link with no spaces, quotes, angle brackets, ampersands or backslashes; anything else is dropped and the default is used. */
+export const REQUEST_ACCESS_URL_PATTERN = /^https:\/\/[^\s"'<>&\\]{1,1000}$/u;
+export function requestAccessHref(configured: string | undefined): string {
+  return configured !== undefined && REQUEST_ACCESS_URL_PATTERN.test(configured) ? configured : REQUEST_ACCESS_FORM_URL;
+}

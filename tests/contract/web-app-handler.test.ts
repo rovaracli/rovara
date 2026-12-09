@@ -112,6 +112,14 @@ describe("the addresses people type (auth phase 0, item 3)", () => {
 });
 
 describe("the page's environment (auth phase 0, items 10 and 12)", () => {
+ it("carries the Request access form address, from CLOUD_REQUEST_ACCESS_URL, only when it is an https link that cannot break out of the tag", async () => {
+  expect(environmentOf({ CLOUD_REQUEST_ACCESS_URL: "https://forms.example.com/x" })).toEqual({ slackLinkCommand: false, requestAccessUrl: "https://forms.example.com/x" });
+  expect(environmentOf({ CLOUD_REQUEST_ACCESS_URL: "" })).toEqual({ slackLinkCommand: false });
+  const handler = createAppHandler({ appDirectory: directory, assetOrigin: CDN, realtimeHttpHost: HTTP, realtimeWsHost: WS, environment: { requestAccessUrl: "https://forms.example.com/x" } });
+  expect((await handler(event("/app/create-company"))).body).toContain('<meta name="rovara-request-access-url" content="https://forms.example.com/x">');
+  expect((await app()(event("/app"))).body).not.toContain("rovara-request-access-url");
+  for (const bad of ['https://x.example/"><script>alert(1)</script>', "javascript:alert(1)", "http://x.example", "https://x.example/a b", "https://x.example/?a=1&b=2", "https://x.example/\n"]) expect(renderShell("<head></head>", CDN, "n1", { requestAccessUrl: bad })).not.toContain("rovara-request-access-url");
+ });
  it("production's page carries no label and no command", async () => {
   const body = (await app()(event("/app"))).body;
   expect(body).not.toContain("rovara-environment");expect(body).not.toContain("rovara-slack-link-command");

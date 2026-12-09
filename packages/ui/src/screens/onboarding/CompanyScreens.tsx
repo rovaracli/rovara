@@ -15,7 +15,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { AuthStage } from "../signed-out/AuthStage.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
 import { FoundForYou } from "../auth-p2/FoundForYou.js";
-import { REQUEST_ACCESS_HREF } from "./request-access.js";
+import { requestAccessHref } from "./request-access.js";
 import { inviteTokenOf } from "./invite-paste.js";
 import "./onboarding.css";
 
@@ -129,7 +129,7 @@ export function CreateCompanyScreen() {
         </AuthActions>
       </form>
       {error !== undefined && <Notice tone="danger" role="alert" data-testid="create-company-error"><VisibleText text={error} /></Notice>}
-      <Message data-testid="create-company-request">No code? <a href={REQUEST_ACCESS_HREF} data-testid="create-company-request-access">Request access</a>. Is your team already on Rovara? Ask them for an invite instead.</Message>
+      <Message data-testid="create-company-request">No code? <a href={requestAccessHref(host.environment?.().requestAccessUrl)} target="_blank" rel="noopener noreferrer" data-testid="create-company-request-access">Request access</a>. Is your team already on Rovara? Ask them for an invite instead.</Message>
     </AuthStage>
   );
 }

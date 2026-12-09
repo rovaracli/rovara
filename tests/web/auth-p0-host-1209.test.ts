@@ -55,6 +55,10 @@ describe("sign-out that names a next step", () => {
 });
 
 describe("the page's environment", () => {
+ it("reads the Request access form address from its meta tag, only when it is an https link", () => {
+  expect(createBrowserHost(browser({ "rovara-request-access-url": "https://forms.example.com/x?id=1" }).win).environment?.()).toEqual({ slackLinkCommand: false, requestAccessUrl: "https://forms.example.com/x?id=1" });
+  for (const bad of ["javascript:alert(1)", "http://forms.example.com/x", 'https://x.example/"><script>', "https://x.example/a b", "https://x.example/?a=1&b=2", ""]) expect(createBrowserHost(browser({ "rovara-request-access-url": bad }).win).environment?.()).toEqual({ slackLinkCommand: false });
+ });
  it("reads the label and the Slack command from the page's two meta tags", () => {
   expect(createBrowserHost(browser({ "rovara-environment": "Beta", "rovara-slack-link-command": "on" }).win).environment?.()).toEqual({ label: "Beta", slackLinkCommand: true });
  });
