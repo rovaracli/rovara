@@ -2,7 +2,8 @@
 // Cloud must pass the person's OWN token, put the project only into Code's path, forward only the checked body, rebuild the answer, say Code's refusal in fixed words (a Code 403 reaches the app as a 403), never
 // replay a write whose outcome is unknown, and add no rule of its own. (b): the project's overview, detail and list say what Code's real checklist says about the setup, so "Setup needs attention" can clear.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_HOST_CODE_WORDS, SETUP_HOST_WORDS, SETUP_CHECKLIST_WORDS, createCloudHandler, hostDecideBody, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, SETUP_HOST_CODE_WORDS, SETUP_HOST_WORDS, SETUP_CHECKLIST_WORDS, hostDecideBody, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { SetupHostDecideReplySchema, SetupJournalReplySchema } from "../../packages/contracts/src/setup-agent-web.js";
 
 const CODE = "https://code.example.test";

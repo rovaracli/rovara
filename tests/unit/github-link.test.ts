@@ -3,7 +3,8 @@
 // it may finish a link only for the browser and sign-in that started it, once, with the state it was started with, and it never reaches the company connect. Fixed words only.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, GITHUB_CALLBACK_PATH, GITHUB_CONNECT_COOKIE, GITHUB_CONNECT_TTL_MS, GITHUB_LINK_WORDS, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, githubStateKey, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, GITHUB_CALLBACK_PATH, GITHUB_CONNECT_COOKIE, GITHUB_CONNECT_TTL_MS, GITHUB_LINK_WORDS, LocalSessionStore, LocalWorkSessionStore, githubStateKey, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

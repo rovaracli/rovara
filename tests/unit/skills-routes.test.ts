@@ -1,7 +1,8 @@
 // L4-JA (journey audit B11): Rovara skills on Cloud (packages/cloud-server/src/skills-routes.ts), end to end on the fake Code: the list, one skill with its text, edit (a new version), approve by two DIFFERENT people and retire.
 // Cloud forwards only what Code takes, keeps Code's answers to the fields the screen draws and passes Code's refusals (who may decide, a stale version, the 32 KB limit) through in Code's words. No step-up anywhere.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { SKILL_LIMITS, SKILL_LONG_NOTE, editBody, skillDetail, skillRow, skillsView } from "../../packages/cloud-server/src/skills-routes.js";
 import { PRIYA, SAM, ZED, startFakeCode, type FakeCode } from "../support/fake-code.js";
 

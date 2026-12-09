@@ -7,8 +7,9 @@
 // S12 log names what the person wrote; S13 company or person in Code's body or path.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, createCloudHandler, systemRunsAnswer, systemRunsBody, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_SETUP_ANSWERS, systemRunsAnswer, systemRunsBody, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { WIKI_SETUP_WORDS as APP_WORDS, SystemRunsBodySchema, SystemRunsViewSchema, SYSTEM_RUNS_PATH } from "../../packages/contracts/src/app-wiki-setup.js";
 import { WIKI_SETUP_WORDS } from "../../packages/cloud-server/src/index.js";
 

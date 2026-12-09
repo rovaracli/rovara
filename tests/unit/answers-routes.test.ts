@@ -5,8 +5,9 @@
 // rebuild Code's answers field by field, refuse an answer that does not read, and answer refusals in fixed words (no echo of input or of Code's text).
 import { describe, expect, it } from "vitest";
 import {
-  ANSWERS_ANSWERS, ANSWERS_WORDS, CodeClient, LocalSessionStore, LocalWorkSessionStore, answerObject, createCloudHandler, suggestObject, type CloudRequest, type CodeSession,
+  ANSWERS_ANSWERS, ANSWERS_WORDS, CodeClient, LocalSessionStore, LocalWorkSessionStore, answerObject, suggestObject, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import {
   ANSWERS_WORDS as APP_WORDS, ANSWER_WORDS, ANSWER_SOURCES_MAX, AnswerResponseSchema, AnswerAskBodySchema, AnswerHistoryResponseSchema, START_SUGGEST_WORDS, START_SMALL_TALK_WORDS, StartSuggestResponseSchema,
 } from "../../packages/contracts/src/app-answers.js";

@@ -4,8 +4,9 @@
 // Code's answers, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_MODELS_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, agentModelsChange, agentModelsView, createCloudHandler, modelNameOf, type CloudRequest,
+  AGENT_MODELS_WORDS, CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, agentModelsChange, agentModelsView, modelNameOf, type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa", B = "org_bbbbbbbbbbbbbbbbbbbb";

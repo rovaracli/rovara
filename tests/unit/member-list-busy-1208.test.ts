@@ -4,7 +4,8 @@
 //   2. a 429 on Code's list itself, after the one retry, was worded as "couldn't be read just now" (503), the same as a broken Code.
 // A throttled read is "busy, try again shortly" (429 TOO_MANY_REQUESTS), and the access check is asked once more first, like any other read.
 import { describe, expect, it } from "vitest";
-import { CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CODE_MEMBERS_PATH, CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

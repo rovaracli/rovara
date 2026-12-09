@@ -2,8 +2,9 @@
 // The 80% and 100% monthly alerts are NOT here: Code did not ship their trigger, so Cloud sends none (pinned below). Through the real handler with a fake Code that answers only the access check, as company-routes.test.ts does.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, loosens, validateCompanySettings, type CloudRequest, type CompanyBudgets,
+  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, defaultCompanySettings, loosens, validateCompanySettings, type CloudRequest, type CompanyBudgets,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const ORIGIN = "https://cloud.example.test";
 const A = "org_aaaaaaaaaaaaaaaaaaaa";

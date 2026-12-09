@@ -111,7 +111,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const headers = Object.fromEntries(Object.entries(req.headers).map(([name, value]) => [name.toLowerCase(), Array.isArray(value) ? value.join(", ") : value]));
   const answer = await cloud({ method, path: url.pathname, query: url.searchParams, headers, ...((method === "GET" && !/^\/v1\/web\/task-start-requests(?:\/|$)/u.test(url.pathname)) || method === "HEAD" ? {} : { body: await readBody(req) }) });
   if (answer !== undefined) {
-    res.writeHead(answer.status, answer.headers).end(answer.body);
+    // One Set-Cookie header per cookie: `cookies` carries those beyond `headers["set-cookie"]` (the sign-in's own, and the spent sign-in binding).
+    const setCookies = [answer.headers["set-cookie"], ...(answer.cookies ?? [])].filter((line): line is string => line !== undefined);
+    res.writeHead(answer.status, setCookies.length > 1 ? { ...answer.headers, "set-cookie": setCookies } : answer.headers).end(answer.body);
     return;
   }
   const page = await app({ rawPath: url.pathname, headers, requestContext: { http: { method } } });

@@ -7,7 +7,8 @@
 // Every action has its auth negatives: a member of the company without access to the task, and a person of another company.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { codeSessionIdOf } from "../../packages/cloud-server/src/inbox-routes.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";

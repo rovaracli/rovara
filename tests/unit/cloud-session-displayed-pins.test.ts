@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 const id = "ses_aaaaaaaaaaaaaaaaaaaa", taskId = "11111111-1111-4111-8111-111111111111", requestId = "33333333-3333-4333-8333-333333333333", developerId = "a".repeat(64), digest = "d".repeat(64);
 async function setup() {
  const calls: Array<{ path: string; body: Record<string, unknown> }> = [];

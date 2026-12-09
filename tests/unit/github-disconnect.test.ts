@@ -4,7 +4,8 @@
 // project names it can read); Code's answer is checked; refusals are fixed words. Also: #832's health on the connections read. Two companies throughout.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, GITHUB_WORDS, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, githubInUseWords, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, GITHUB_WORDS, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, githubInUseWords, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

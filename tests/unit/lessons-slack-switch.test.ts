@@ -3,7 +3,8 @@
 // "not connected yet" (501 NOT_ON_CODE_YET), which the account page hides.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, LESSONS_SLACK_WORDS, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, LESSONS_SLACK_WORDS, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

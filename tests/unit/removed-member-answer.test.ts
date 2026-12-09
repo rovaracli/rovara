@@ -10,7 +10,8 @@
 import { z } from "zod";
 import { QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { createApiClient } from "../../packages/ui/src/api/client.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "../web/support/fake-host.js";

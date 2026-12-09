@@ -2,7 +2,8 @@
 // two companies stands in: Code's own gate and refusals reach the app unchanged, nothing the browser sends picks a company, a task id or a Code path, bodies are rebuilt from the fields the page sends, and Code's answers are
 // rebuilt from the fields the page reads. Making a feature is refused here, in fixed words, for anyone who is not a company owner or admin.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { PLAN_FEATURE_WORDS, projectChoices } from "../../packages/cloud-server/src/plan-feature-routes.js";
 import { PlanFeatureChoicesResponseSchema } from "../../packages/contracts/src/app-plan-feature.js";
 

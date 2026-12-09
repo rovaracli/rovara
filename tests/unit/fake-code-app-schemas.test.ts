@@ -3,7 +3,8 @@
 // starting a task showed "Rovara returned an unreadable response", and `/v1/web/decisions` answered 404, so Home showed "Nothing needs you" over a waiting plan.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { DeveloperTaskViewSchema } from "../../packages/contracts/src/developer-tasks.js";
 import { DecisionCardsViewSchema, DecisionOutcomeSchema, DecisionEvidenceOpenedAnswerSchema } from "../../packages/contracts/src/decision-card-tabs.js";
 import {

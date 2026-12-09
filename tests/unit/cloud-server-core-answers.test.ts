@@ -3,7 +3,8 @@
 // checked at runtime with Code's limits and only requestId, round and the answers are forwarded. The task id comes only from Cloud's own session
 // record, never from the browser. Code decides who may answer (only the task's owners); its refusals reach the app unchanged.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { ANSWERS_MAX, ANSWER_TEXT_MAX, ANSWERS_REFUSED } from "../../packages/cloud-server/src/answers.js";
 import { SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
 

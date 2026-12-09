@@ -5,9 +5,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LINEAR_CALLBACK_PATH, LINEAR_WORDS, LocalSessionStore, LocalWorkSessionStore, SLACK_CALLBACK_PATH, SLACK_WORDS, connectBack, createCloudHandler,
-  type CloudRequest, type PendingSignIn,
+  CodeClient, LINEAR_CALLBACK_PATH, LINEAR_WORDS, LocalSessionStore, LocalWorkSessionStore, SLACK_CALLBACK_PATH, SLACK_WORDS, connectBack, type CloudRequest, type PendingSignIn,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { screen } from "@testing-library/dom";
 import { MemoryRouter } from "react-router";
@@ -10,17 +11,21 @@ import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
+/** The sign-in binding cookie of the browser that started `state` (handler.ts SIGNIN-BIND). */
+const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
+const bindCookie = (state: string) => `__Host-rovara_cloud_signin_${digest(`signin-bind-name.${state}`).slice(0, 12)}=${digest(`signin-bind.${state}`)}`;
+
 it("after a refused sign-in the person lands on the sign-in page, accessible, without revealing company or sign-in details", async () => {
   const store = new LocalSessionStore(undefined, { environment: {} });
   const fetch = vi.fn<typeof globalThis.fetch>();
   const client = new CodeClient({ baseUrl: "https://code.example.test", clientId: "rovara-cloud", clientSecret: "test", redirectUri: "https://cloud.example.test/callback", scopes: "projects:members", fetch });
   const handle = createCloudHandler({ client, store, work: new LocalWorkSessionStore(), origin: "https://cloud.example.test", org: { orgId: "private-company-id", name: "PRIVATE_COMPANY", plan: "test" }, callbackPath: "/callback", secureCookies: true });
   await store.putPending("private-state", { verifier: "private-verifier", returnTo: "/app/projects/private-project", at: Date.now() });
-  const result = await handle({ method: "GET", path: "/callback", query: new URLSearchParams({ state: "private-state", error: "access_denied", error_description: "PRIVATE_PROVIDER_TEXT" }), headers: {} });
+  const result = await handle({ method: "GET", path: "/callback", query: new URLSearchParams({ state: "private-state", error: "access_denied", error_description: "PRIVATE_PROVIDER_TEXT" }), headers: { cookie: bindCookie("private-state") } });
   // A redirect to the app's own sign-in page, not a page of Cloud's own: no body, no cookie, only a fixed reason and the way back.
   expect(result!.status).toBe(302);
   expect(result!.body).toBe("");
-  expect(result!.headers["set-cookie"]).toBeUndefined();
+  expect(result!.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=; .*Max-Age=0$/u); // only the spent sign-in binding, never a session
   const location = result!.headers.location!;
   expect(location).toBe("/app/sign-in?reason=refused&return_to=%2Fapp%2Fprojects%2Fprivate-project");
   for (const value of ["private-company-id", "PRIVATE_COMPANY", "private-state", "private-verifier", "PRIVATE_PROVIDER_TEXT", "access_denied"]) expect(location).not.toContain(value);

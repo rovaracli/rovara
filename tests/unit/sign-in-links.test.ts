@@ -4,7 +4,8 @@
 // a link only for the browser sign-in that started it, once, with the state it was started with. Fixed words only; Code's other words never pass through.
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { CodeClient, LINK_TTL_MS, LocalSessionStore, LocalWorkSessionStore, SIGN_IN_LINK_WORDS, createCloudHandler, linkPendingKey, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LINK_TTL_MS, LocalSessionStore, LocalWorkSessionStore, SIGN_IN_LINK_WORDS, linkPendingKey, type CloudRequest, type PendingSignIn } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

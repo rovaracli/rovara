@@ -6,9 +6,9 @@
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, LIMIT_REQUIRED_WORDS, JOIN_PATH, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PREAPPROVALS_PATH, POLICY_HOOK_PATH, preapprovalEmailHash, StoreCompanyRules, StoreHookInstalls, createCloudHandler,
-  createPolicyHookRoute, defaultCompanySettings, type CloudRequest, type CompanySettings, type CompanyStore,
+  CodeClient, LIMIT_REQUIRED_WORDS, JOIN_PATH, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PREAPPROVALS_PATH, POLICY_HOOK_PATH, preapprovalEmailHash, StoreCompanyRules, StoreHookInstalls, createPolicyHookRoute, defaultCompanySettings, type CloudRequest, type CompanySettings, type CompanyStore,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { AdminBudgetSettingsSchema } from "../../packages/contracts/src/admin-budget.js";
 import { AppOrgInvitesResponseSchema, AppOrgInviteStatusSchema } from "../../packages/contracts/src/developer-web.js";
 import { ReviewedInviteCreateResponseSchema } from "../../packages/contracts/src/invite-creation.js";

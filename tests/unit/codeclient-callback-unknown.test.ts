@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { createConnectFlow, sha256 } from "../../packages/cloud-server/src/connect-flow.js";
 import { githubStateKey, sessionBinding } from "../../packages/cloud-server/src/github-connect.js";
 import { linkPendingKey } from "../../packages/cloud-server/src/sign-in-links.js";

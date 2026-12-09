@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { SessionCloseResponseReaderSchema } from "../../packages/contracts/src/web.js";
 import { CORE_TASK_ROUTES as F } from "../fixtures/code-core-task-routes.js";
 import { CLOSE_TASK_ID as TASK, CLOSE_REQUEST_ID as REQUEST, CLOSE_DIGEST as DIGEST, closePreview, RETAINED_CLOSE_REFUSAL } from "../web/support/task-close-preview.js";

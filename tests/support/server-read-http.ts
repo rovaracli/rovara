@@ -1,4 +1,5 @@
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "./browser-jar.js";
 export const REQUEST = "11111111-1111-4111-8111-111111111111";
 export const TIME = "2026-11-20T00:00:00.000Z";
 export const confirmed = { requestId: REQUEST, operation: "start", checkedAt: TIME, outcome: "confirmed", task: { taskId: "22222222-2222-4222-8222-222222222222", project: "payments", createdAt: TIME } };

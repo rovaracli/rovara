@@ -1,7 +1,8 @@
 // GET /v1/app/company/audit (plan v3.2 7.5) through Cloud's handler: admin only (Code's access check now, not the sign-in's copy), this company's records only, Cloud's records
 // merged with the engine records Code serves as the signed-in person, and a plain marker when Code does not serve them yet.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudAuditRecord, type CloudAuditStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionStore, type CloudAuditRecord, type CloudAuditStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import type { CompanyAuditPage } from "../../packages/contracts/src/code-contract-v0.js";
 
 const CODE = "https://code.example.test";
