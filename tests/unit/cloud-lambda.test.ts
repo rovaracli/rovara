@@ -32,6 +32,12 @@ describe("the function URL's request and answer", () => {
     expect(functionUrlResult({ status: 200, headers: { "content-type": "application/json" }, body: "{}" })).not.toHaveProperty("cookies");
   });
 
+  it("answers the cookies beyond the first (the sign-in's, and the spent sign-in binding) as further entries of `cookies`", () => {
+    const result = functionUrlResult({ status: 302, headers: { location: "/app", "set-cookie": "rovara_cloud_session=abc; HttpOnly" }, cookies: ["__Host-rovara_cloud_signin=; HttpOnly; Max-Age=0"], body: "" });
+    expect(result.cookies).toEqual(["rovara_cloud_session=abc; HttpOnly", "__Host-rovara_cloud_signin=; HttpOnly; Max-Age=0"]);
+    expect(result.headers).toEqual({ location: "/app" });
+  });
+
   it("sends / to the app without reading any configuration", async () => {
     Object.assign(process.env, { CLOUD_TABLE: "t", CLOUD_ORIGIN_PARAMETER: "/p", CLOUD_CLIENT_SECRET_ID: "s", CLOUD_SESSIONS_KEY_ID: "k", CLOUD_APP_DIRECTORY: "/nowhere", ROVARA_CODE_URL: "https://code.example.test" });
     expect(await handler(event({ rawPath: "/" }))).toEqual({ statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" });

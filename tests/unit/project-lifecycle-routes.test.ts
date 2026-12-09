@@ -4,7 +4,8 @@
 // found"). Cloud must: pass the person's own token, put the project only into Code's path, never let the browser name or pin a company, forward
 // only a checked body with its acknowledgement, check Code's answers, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LIFECYCLE_ANSWERS, LIFECYCLE_WORDS, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LIFECYCLE_ANSWERS, LIFECYCLE_WORDS, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { PROJECT_LIFECYCLE_WORDS } from "../../packages/contracts/src/project-lifecycle.js";
 import { ReviewedProjectArchiveOutcomeReaderSchema, ReviewedProjectArchivePreviewReaderSchema } from "../../packages/contracts/src/reviewed-project-archive.js";
 import { ReviewedProjectRestoreOutcomeReaderSchema, ReviewedProjectRestorePreviewReaderSchema } from "../../packages/contracts/src/reviewed-project-restore.js";

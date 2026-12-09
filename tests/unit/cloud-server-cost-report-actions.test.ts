@@ -3,7 +3,8 @@
 // follows Code's own rules (PR #913). Cloud is a pass-through: Code decides who may and which company; Cloud checks the body's shape, passes the person's own token and gives fixed words.
 import { describe, expect, it } from "vitest";
 import { APP_ROUTES } from "../../packages/contracts/src/code-contract-v0.js";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { ACTION_WORDS } from "../../packages/cloud-server/src/report-action-routes.js";
 import { CODE_REPORT_FEATURES_PATH, CODE_REPORT_TASKS_PATH, REPORT_WORDS } from "../../packages/cloud-server/src/report-routes.js";
 

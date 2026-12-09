@@ -5,8 +5,9 @@
 // (Code's own only when they are exactly one of the known list), and never log what the person wrote.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_CORRECTION_ANSWERS, WIKI_CORRECTION_WORDS, createCloudHandler, wikiCorrectionRefusal, type CloudRequest, type CodeSession,
+  CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_CORRECTION_ANSWERS, WIKI_CORRECTION_WORDS, wikiCorrectionRefusal, type CloudRequest, type CodeSession,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import {
   WIKI_CORRECTION_LIMITS, WIKI_CORRECTION_WORDS as APP_WORDS, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema,

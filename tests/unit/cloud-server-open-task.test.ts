@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { DynamoWorkSessionStore } from "../../packages/cloud-server/src/dynamo-stores.js";
 import { openTaskByCodeId } from "../../packages/cloud-server/src/open-task.js";
 import type { RouteContext } from "../../packages/cloud-server/src/routes.js";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, createCloudHandler, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
 import { codeSessionIdOf } from "../../packages/cloud-server/src/inbox-routes.js";
 

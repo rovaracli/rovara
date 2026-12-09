@@ -3,7 +3,8 @@
 // alone, bodies and queries are checked at runtime, Code's refusals pass through, a Code with no inbox answers one fixed sentence, and every write needs
 // the CSRF header like every other write.
 import { beforeEach, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { codeSessionIdOf, forgetPlacedRows } from "../../packages/cloud-server/src/inbox-routes.js";
 import { InboxPageSchema, InboxReadResponseSchema, INBOX_NOT_AVAILABLE_TEXT, ProjectNoticesSchema } from "../../packages/contracts/src/app-inbox.js";
 

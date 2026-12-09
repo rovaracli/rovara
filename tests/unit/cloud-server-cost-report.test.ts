@@ -3,7 +3,8 @@
 // pretend Rovara Code. Company owner or admin only; the company is Code's live access answer; Cloud reads Code's one-row-per-task report, groups it, and sends whole cents.
 import { describe, expect, it } from "vitest";
 import { readCostReport, readFeatureDetail, reportCsv, featureCsv } from "../../packages/ui/src/api/admin-report.js";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CODE_REPORT_FEATURES_PATH, CODE_REPORT_TASKS_PATH, REPORT_PAGES_MAX, REPORT_ROWS_MAX, REPORT_WORDS, allocateCents, plainHttpsLink, readRow } from "../../packages/cloud-server/src/report-routes.js";
 
 const CODE = "https://code.example.test";

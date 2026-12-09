@@ -6,9 +6,10 @@
 // only the checked member, check Code's answers, and answer refusals in its fixed words.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LEARNING_MODEL_ANSWERS, LEARNING_MODEL_WORDS, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, learningModelView,
+  CodeClient, LEARNING_MODEL_ANSWERS, LEARNING_MODEL_WORDS, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, learningModelView,
   type CloudRequest,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import {
   LEARNING_MODEL_CLEARED, LEARNING_MODEL_DEFAULT_NOT_OFFERED, LEARNING_MODEL_INSTALL_BROKEN, LEARNING_MODEL_NONE_OFFERED, LEARNING_MODEL_OTHER_COMPANY_READ, LEARNING_MODEL_OTHER_COMPANY_SAVED,
   LEARNING_MODEL_READ_INSTALL, LEARNING_MODEL_REFUSALS, LEARNING_MODEL_SAVED, devAnswer,

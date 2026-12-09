@@ -3,7 +3,8 @@
 // "Team lessons for this area". Cloud must forward only what Code takes, put the project only into Code's path, rebuild every answer field by field (an answer that does not read is refused whole on the wiki
 // route and trimmed on the lessons routes), use its own words, and never echo input or Code's text. Two companies and two projects never meet (the pretend Code applies Code's rule).
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_ANSWERS, createCloudHandler, lessonsAnswer, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, WIKI_ANSWERS, lessonsAnswer, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { LEARNING_SOURCES, areasAnswer, learningSourcesAnswer } from "../../packages/cloud-server/src/lessons-routes.js";
 import { TEAM_LESSONS_NOTE as SERVER_NOTE } from "../../packages/cloud-server/src/wiki-routes.js";
 import { LEARNING_SOURCE_KEYS, LEARNING_SOURCE_WORDS, LearningSourcesAnswerSchema, TEAM_LESSONS_NOTE, TeamLessonsAnswerSchema } from "../../packages/contracts/src/app-lessons-areas.js";

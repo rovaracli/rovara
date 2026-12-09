@@ -4,7 +4,8 @@
 //   2. `POST /v1/app/tasks/{taskId}/answers` checks the session page's body and sends Code only the request id, round and answers, as the person; Code's refusals pass through.
 // Auth negatives: a member of the company who may neither read nor act on the task, and a person of another company. Cloud decides neither: Code's own answers reach them.
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { roundOf, workTask } from "../../packages/cloud-server/src/work-reads.js";
 import { ANSWERS_REFUSED } from "../../packages/cloud-server/src/answers.js";
 import { INLINE_UNDERSTAND as F, type Answer } from "../fixtures/code-inline-understand.js";

@@ -3,9 +3,10 @@
 // when the default is higher, and no limit is the highest); a write conditional on what was read; every change audited; fixed words that never echo the request; two companies never meet.
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, SPEND_LIMITS_MAX, SPEND_LIMIT_KINDS, createCloudHandler, defaultCompanySettings,
+  CodeClient, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, SPEND_LIMITS_MAX, SPEND_LIMIT_KINDS, defaultCompanySettings,
   type CloudRequest, type SpendLimit, type SpendLimitBasis, type SpendLimitKind,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

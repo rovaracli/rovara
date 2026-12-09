@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { codeWritesAnswered, codeWritesSent } from "../../packages/cloud-server/src/code-client.js";
-import { CodeClient, CodeError, LocalSessionStore, LocalWorkSessionStore, SignInEnded, StoreConflict, createCloudHandler, type CodeSession, type Route } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, CodeError, LocalSessionStore, LocalWorkSessionStore, SignInEnded, StoreConflict, type CodeSession, type Route } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const COMPANY = "org_aaaaaaaaaaaaaaaaaaaa";
 const access: CodeSession["access"] = { developerId: "a".repeat(64), displayName: "Ada", administrator: false, companyId: COMPANY, companyRole: "owner", projects: [], notices: [] };

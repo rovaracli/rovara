@@ -5,8 +5,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, defaultCompanySettings, type CloudRequest, type InviteRecord,
+  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, defaultCompanySettings, type CloudRequest, type InviteRecord,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler, signInBindCookieFor } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";
@@ -51,6 +52,11 @@ function world() {
     const request: CloudRequest = { method, path: url.pathname, query: url.searchParams, headers, ...(body === undefined ? {} : { body }) };
     return (await handler(request))!;
   };
+  /** The same server asked by some other browser: it keeps no cookie and sends only the headers given. */
+  const rawElsewhere = async (method: string, target: string, headers: Record<string, string> = {}) => {
+    const url = new URL(target, ORIGIN);
+    return (await handler.bare({ method, path: url.pathname, query: url.searchParams, headers }))!;
+  };
   /** Nova signed in (no company), with her cookie and CSRF. */
   const signIn = async () => {
     const id = `cookie-${randomUUID()}`;
@@ -73,9 +79,9 @@ function world() {
   };
   const lookUp = (token: unknown, headers: Record<string, string> = { origin: ORIGIN, "content-type": "application/json" }) => raw("POST", JOIN_PATH, headers, JSON.stringify({ invite: token }));
   /** The join cookie's value: `<ticket>.<key>`. */
-  const ticketOf = (answer: { headers: Record<string, string> }) => /^rovara_cloud_join=([A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43});/u.exec(answer.headers["set-cookie"] ?? "")?.[1];
+  const ticketOf = (answer: { headers: Record<string, string> }) => /^__Host-rovara_cloud_join=([A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43});/u.exec(answer.headers["set-cookie"] ?? "")?.[1];
   return {
-    raw, api, signIn, invite, lookUp, ticketOf, store, sessions, calls, logs,
+    raw, rawElsewhere, api, signIn, invite, lookUp, ticketOf, store, sessions, calls, logs,
     setCompany: (value: Record<string, unknown> | undefined) => { company = value; }, setCreate: (answer: () => Response) => { createAnswer = answer; },
     setToken: (answer: () => Response, validAfter?: string) => { tokenAnswer = answer; if (validAfter !== undefined) validAfterRenewal = validAfter; },
     advance: (ms: number) => { clock += ms; },
@@ -232,7 +238,7 @@ describe("joining from an invite link", () => {
     const found = await w.lookUp(token);
     expect(found.status).toBe(200);
     expect(JSON.parse(found.body)).toEqual({ companyName: "Acme" });
-    expect(found.headers["set-cookie"]).toMatch(/^rovara_cloud_join=[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/v1\/auth\/browser; Secure; Max-Age=600$/u);
+    expect(found.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_join=[A-Za-z0-9_-]{43}\.[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=600$/u);
     expect(JSON.stringify(found)).not.toContain(token);
   });
 
@@ -264,11 +270,11 @@ describe("joining from an invite link", () => {
   it("L4-SIGNIN: a join may carry the browser's remembered Slack workspace as a hint (checked), and the company still comes only from the ticket", async () => {
     const w = world();
     const first = await w.lookUp((await w.invite(A)).token);
-    const hinted = new URL((await w.raw("GET", `/v1/auth/browser/authorize?join=1&company=${B}&slack_team=T0HINT0001`, { cookie: `rovara_cloud_join=${w.ticketOf(first)!}` })).headers.location!);
+    const hinted = new URL((await w.raw("GET", `/v1/auth/browser/authorize?join=1&company=${B}&slack_team=T0HINT0001`, { cookie: `__Host-rovara_cloud_join=${w.ticketOf(first)!}` })).headers.location!);
     expect(hinted.searchParams.get("slack_team")).toBe("T0HINT0001");
     expect(hinted.searchParams.getAll("company")).toEqual([A]);
     const second = await w.lookUp((await w.invite(A)).token);
-    const bad = new URL((await w.raw("GET", "/v1/auth/browser/authorize?join=1&slack_team=T0HINT0001%26company%3Dorg_x", { cookie: `rovara_cloud_join=${w.ticketOf(second)!}` })).headers.location!);
+    const bad = new URL((await w.raw("GET", "/v1/auth/browser/authorize?join=1&slack_team=T0HINT0001%26company%3Dorg_x", { cookie: `__Host-rovara_cloud_join=${w.ticketOf(second)!}` })).headers.location!);
     expect(bad.searchParams.has("slack_team")).toBe(false);
     expect(bad.searchParams.getAll("company")).toEqual([A]);
   });
@@ -278,7 +284,7 @@ describe("joining from an invite link", () => {
     const { record } = await w.invite(A);
     const ticket = "t".repeat(43);
     await w.sessions.putPending(`join.${ticket}`, { verifier: "v", returnTo: "/app", at: START, invite: record.tokenHash });
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${ticket}.${"k".repeat(43)}` })).headers.location).toBe("/app/join?unusable=1");
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${ticket}.${"k".repeat(43)}` })).headers.location).toBe("/app/join?unusable=1");
   });
 
   it("takes the lookup only from the app's own page: same origin, JSON", async () => {
@@ -294,15 +300,15 @@ describe("joining from an invite link", () => {
     const w = world();
     const { token } = await w.invite(A);
     const ticket = w.ticketOf(await w.lookUp(token))!;
-    const start = await w.raw("GET", `/v1/auth/browser/authorize?join=1&company=${B}&return_to=/app/admin`, { cookie: `rovara_cloud_join=${ticket}` });
+    const start = await w.raw("GET", `/v1/auth/browser/authorize?join=1&company=${B}&return_to=/app/admin`, { cookie: `__Host-rovara_cloud_join=${ticket}` });
     expect(start.status).toBe(302);
     const to = new URL(start.headers.location!);
     expect(to.origin + to.pathname).toBe(`${CODE}/v1/auth/authorize`);
     expect(to.searchParams.getAll("company")).toEqual([A]);
     expect(to.toString()).not.toContain(token);
     // AUTH-P1 (item 18): the ticket survives the sign-in it starts ("Sign in another way" starts another from it); it ends when the invite is taken, or after ten minutes.
-    expect(start.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${ticket}` })).status).toBe(302);
+    expect(start.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${ticket}` })).status).toBe(302);
     // The ordinary sign-in never sends a company, whatever the request says.
     expect(new URL((await w.raw("GET", `/v1/auth/browser/authorize?company=${B}`)).headers.location!).searchParams.has("company")).toBe(false);
   });
@@ -310,21 +316,21 @@ describe("joining from an invite link", () => {
   it("sends a join to the one sentence with no ticket, a made-up one, an old one, or once the invite stopped being usable", async () => {
     const w = world();
     expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1")).headers.location).toBe("/app/join?unusable=1");
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${"z".repeat(43)}.${"k".repeat(43)}` })).headers.location).toBe("/app/join?unusable=1");
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${"z".repeat(43)}.${"k".repeat(43)}` })).headers.location).toBe("/app/join?unusable=1");
     const old = await w.invite(A);
     const oldTicket = w.ticketOf(await w.lookUp(old.token))!;
     w.advance(10 * 60_000 + 1);
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${oldTicket}` })).headers.location).toBe("/app/join?unusable=1");
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${oldTicket}` })).headers.location).toBe("/app/join?unusable=1");
     const withdrawn = await w.invite(A);
     const ticket = w.ticketOf(await w.lookUp(withdrawn.token))!;
     await w.store.updateInvite({ ...withdrawn.record, state: "revoked", revision: 2 }, { revision: 1, state: "pending" });
-    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${ticket}` })).headers.location).toBe("/app/join?unusable=1");
+    expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${ticket}` })).headers.location).toBe("/app/join?unusable=1");
     expect(w.calls).toEqual([]);
   });
 
   const joinTo = async (w: ReturnType<typeof world>, companyId: string) => {
     const made = await w.invite(companyId);
-    const start = await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${w.ticketOf(await w.lookUp(made.token))!}` });
+    const start = await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${w.ticketOf(await w.lookUp(made.token))!}` });
     return { made, state: new URL(start.headers.location!).searchParams.get("state")! };
   };
 
@@ -389,20 +395,21 @@ describe("joining from an invite link", () => {
     const w = world();
     const { token } = await w.invite(A);
     const ticket = w.ticketOf(await w.lookUp(token))!;
-    const answer = await w.raw("GET", `/callback?code=c1&state=join.${ticket}`);
+    // Even with a binding cookie for that very state (as if authorize had issued it), a join ticket is never a sign-in under way.
+    const answer = await w.raw("GET", `/callback?code=c1&state=join.${ticket}`, { cookie: signInBindCookieFor(`join.${ticket}`) });
     expect(answer.status).toBe(302);expect(answer.headers.location).toBe("/app/sign-in?reason=timeout");
     expect(w.calls).toEqual([]);
   });
 });
 
 describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
-  const authorize = (w: ReturnType<typeof world>, cookie: string, query = "") => w.raw("GET", `/v1/auth/browser/authorize?join=1${query}`, { cookie: `rovara_cloud_join=${cookie}` });
+  const authorize = (w: ReturnType<typeof world>, cookie: string, query = "") => w.raw("GET", `/v1/auth/browser/authorize?join=1${query}`, { cookie: `__Host-rovara_cloud_join=${cookie}` });
   const stateOf = (answer: { headers: Record<string, string> }) => new URL(answer.headers.location!).searchParams.get("state")!;
   /** The browser binding the join sign-in set for the callback (AUTH-P1 review): a refusal is kept on the ticket only when it comes back to that browser. */
   const fromCookie = (started: { headers: Record<string, string> }) => (started.headers["set-cookie"] ?? "").split(";")[0]!;
   const refuse = (w: ReturnType<typeof world>, started: { headers: Record<string, string> }, extra = "", cookie = fromCookie(started)) =>
-    w.raw("GET", `/callback?error=access_denied&invite_error=mismatch${extra}&state=${stateOf(started)}`, cookie === "" ? {} : { cookie });
-  const problem = (w: ReturnType<typeof world>, cookie: string | undefined) => w.raw("GET", JOIN_PROBLEM_PATH, cookie === undefined ? {} : { cookie: `rovara_cloud_join=${cookie}` });
+    w.rawElsewhere("GET", `/callback?error=access_denied&invite_error=mismatch${extra}&state=${stateOf(started)}`, cookie === "" ? {} : { cookie });
+  const problem = (w: ReturnType<typeof world>, cookie: string | undefined) => w.raw("GET", JOIN_PROBLEM_PATH, cookie === undefined ? {} : { cookie: `__Host-rovara_cloud_join=${cookie}` });
 
   it("a wrong-email refusal keeps the ticket: the page reads both addresses (the invited one masked), and another way of signing in joins with the same ticket", async () => {
     const w = world();
@@ -412,7 +419,7 @@ describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
     const refused = await refuse(w, first, "&signed_in_email=sam%40gmail.example");
     // Only the fixed word is in the address: no address, no token.
     expect(refused.headers.location).toBe("/app/join?email=mismatch");
-    expect(refused.headers["set-cookie"]).toBeUndefined();
+    expect(refused.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=; /u); // only the spent sign-in binding
     const said = await problem(w, cookie);
     expect({ status: said.status, body: JSON.parse(said.body) as unknown, cache: said.headers["cache-control"] }).toEqual({
       status: 200, body: { kind: "mismatch", companyName: "Acme", invitedEmail: "n***@example.com", signedInEmail: "sam@gmail.example" }, cache: "no-store",
@@ -542,12 +549,13 @@ describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
     const w = world();
     // The attacker looks up their own invite and starts a join sign-in; they send the sign-in address to a victim, whose browser completes it as the victim (Code refuses: wrong email).
     const attacker = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
-    // The victim's browser has no binding cookie, or a binding for some other join: the refusal shows the fixed words, and nothing about the victim is kept.
-    for (const cookie of ["", `rovara_cloud_join_from=${"x".repeat(43)}`]) {
+    // The victim's browser has no binding cookie, or a binding for some other sign-in: the callback is refused outright (SIGNIN-BIND), nothing about the victim is kept, and the attacker's sign-in is not spent.
+    for (const cookie of ["", `__Host-rovara_cloud_signin=${"x".repeat(43)}`]) {
       const started = await authorize(w, attacker);
-      expect(started.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/callback; Secure; Max-Age=600$/u);
+      expect(started.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=600$/u);
       const back = await refuse(w, started, "&signed_in_email=victim%40corp.example", cookie);
-      expect(back.headers.location).toBe("/app/join?email=mismatch");
+      expect(back.headers.location).toBe("/app/sign-in?reason=failed");
+      expect(back.headers["set-cookie"]).toBeUndefined();
       expect((await problem(w, attacker)).status).toBe(404);
     }
     // (control) the same refusal arriving in the browser that started the sign-in is kept and shown there.
@@ -586,7 +594,7 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
     w.sessions.putPending = async (state, pending) => { kept.push({ state, pending }); return real(state, pending); };
     return kept;
   };
-  const start = async (w: ReturnType<typeof world>, cookie: string) => w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `rovara_cloud_join=${cookie}` });
+  const start = async (w: ReturnType<typeof world>, cookie: string) => w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${cookie}` });
 
   it("sends `company` and Code's secret to Code's authorize, from the ticket; the store keeps the secret only sealed under the cookie's key", async () => {
     const w = world();
@@ -606,7 +614,7 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
     expect(JSON.stringify(kept)).not.toContain(secret);
     expect((kept[2] as { pending: { invite?: string; sealedSecret?: string } }).pending).toMatchObject({ invite: hash(secret) });
     expect((kept[2] as { pending: { sealedSecret?: string } }).pending.sealedSecret).toBeUndefined();
-    expect(begun.headers["set-cookie"]).toMatch(/^rovara_cloud_join_from=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
+    expect(begun.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
   });
 
   it("sends no `invite` to Code for an invite whose link is Cloud's own token (an older Code)", async () => {

@@ -5,9 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { CORE_TASK_ROUTES } from "../fixtures/code-core-task-routes.js";
 import {
-  CodeClient, DynamoGatewayMeterReader, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PEOPLE_LIMITS_WORDS, createCloudHandler, defaultCompanySettings,
+  CodeClient, DynamoGatewayMeterReader, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, PEOPLE_LIMITS_WORDS, defaultCompanySettings,
   type CloudRequest, type PersonSpendReader, type SpendLimitKind,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

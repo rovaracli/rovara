@@ -3,7 +3,8 @@
 // every refusal and for answers that don't read. The browser never names a company: the picker forwards only q, limit and after, and the create forwards only
 // the repositories and a name.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { PICKER_WORDS, REMEMBERED_BULK_MAX, REMEMBERED_CREATES_MAX, readCreateProjectsBody, readPickerQuery } from "../../packages/cloud-server/src/project-create-routes.js";
 import { SETUP_RUNS_AT_ONCE_PER_COMPANY, setupRunsToStart } from "../../packages/contracts/src/onboarding.js";
 import { OTHER_COMPANY_ID, PRIYA, SAM, ZED, startFakeCode, type FakeCode, type Person } from "../support/fake-code.js";

@@ -5,8 +5,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  CodeClient, GITHUB_CALLBACK_PATH, type CompanyStore, GITHUB_WORDS, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type PendingSignIn,
+  CodeClient, GITHUB_CALLBACK_PATH, type CompanyStore, GITHUB_WORDS, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type PendingSignIn,
 } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test";
 const ORIGIN = "https://cloud.example.test";

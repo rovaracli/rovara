@@ -3,7 +3,8 @@
 // admin or the project's administrator may PUT (Cloud refuses the others before Code is asked; Code decides again), Code's fixed unknown-route 404 reads 501 NOT_ON_CODE_YET, and no text of Code's other than two
 // fixed sentences reaches the app. Mutants are listed in the PR body with the test that kills each.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { EVAL_CHECK_LIMITS as SERVER_LIMITS, EVAL_CHECK_WORDS as SERVER_WORDS, evalCheckAnswer, evalCheckBody } from "../../packages/cloud-server/src/eval-check-routes.js";
 import { APP_ROUTES } from "../../packages/contracts/src/code-contract-v0.js";
 import { EVAL_CHECK_LIMITS, EvalCheckSetBodySchema, EvalCheckViewSchema } from "../../packages/contracts/src/eval-check-web.js";

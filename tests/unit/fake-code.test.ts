@@ -2,7 +2,8 @@
 // Cloud's own server runs on it end to end (sign in, Home, a session, the plan approval).
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CODE_ROUTES, pathParamNames, type PlanComment, type ProofIndexResponse } from "../../packages/contracts/src/code-contract-v0.js";
 import { taskPlanAnswer } from "../fixtures/code-answers.js";
 import { PRIYA, SAM, TASK_IDS, startFakeCode, type FakeCode } from "../support/fake-code.js";

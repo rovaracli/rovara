@@ -5,7 +5,8 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { APPROVAL_FORM_SCRIPT } from "../../packages/cloud-server/src/approve.js";
-import { CODE_TASK_PAGE, CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, createCloudHandler, type SessionStore, type WorkSessionStore, returnPath, sessionStatus, type CloudRequest, type CodeTask } from "../../packages/cloud-server/src/index.js";
+import { CODE_TASK_PAGE, CodeClient, LocalSessionStore, LocalWorkSessionStore, StoreConflict, type SessionStore, type WorkSessionStore, returnPath, sessionStatus, type CloudRequest, type CodeTask } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import {
   HomeResponseReaderSchema, LiveResponseReaderSchema, SessionResponseReaderSchema, SessionCloseResponseReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema,
   SessionShareDeleteResponseReaderSchema, SessionSharePutResponseReaderSchema, SessionSharesResponseReaderSchema, SessionEventPageSchema,
@@ -214,6 +215,9 @@ function setUp(shared?: { code: ReturnType<typeof fakeCode>; store: SessionStore
   return { code, store, work, call, signIn, clock, logged };
 }
 
+/** A refused callback signs nobody in: the only cookie it sets is the spent sign-in binding. */
+const SPENT_BINDING = /^__Host-rovara_cloud_signin=; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=0$/u;
+
 describe("signing in through Rovara Code", () => {
   it("sends the browser to Code with PKCE and Cloud's client, and back to the page it came from with a secure, HttpOnly cookie", async () => {
     const { call, signIn } = setUp();
@@ -230,14 +234,14 @@ describe("signing in through Rovara Code", () => {
   it("sends a state it did not issue, a state used twice, and a code Code refuses to the sign-in page with a reason, never plain text", async () => {
     const { call } = setUp();
     const unknown = await call("GET", "/callback?code=good-code&state=made-up");
-    expect(unknown!.status).toBe(302);expect(unknown!.headers.location).toBe("/app/sign-in?reason=timeout");expect(unknown!.body).toBe("");
+    expect(unknown!.status).toBe(302);expect(unknown!.headers.location).toBe("/app/sign-in?reason=failed");expect(unknown!.body).toBe("");
     const start = await call("GET", "/v1/auth/browser/authorize?return_to=/app/projects");
     const state = new URL(start!.headers.location!).searchParams.get("state")!;
     const refused = await call("GET", `/callback?code=bad-code&state=${state}`);
     expect(refused!.status).toBe(302);expect(refused!.headers.location).toBe("/app/sign-in?reason=failed&return_to=%2Fapp%2Fprojects");
-    expect(refused!.headers["set-cookie"]).toBeUndefined();
+    expect(refused!.headers["set-cookie"]).toMatch(SPENT_BINDING); // no session; only the spent sign-in binding
     const again = await call("GET", `/callback?code=good-code&state=${state}`);
-    expect(again!.status).toBe(302);expect(again!.headers.location).toBe("/app/sign-in?reason=timeout");
+    expect(again!.status).toBe(302);expect(again!.headers.location).toBe("/app/sign-in?reason=failed"); // used once: its cookie is gone, and so is the sign-in
   });
 
   it("answers a refused sign-in with the sign-in page and the reason in fixed codes, whatever words Code or the provider used (both shapes of 'cancelled')", async () => {
@@ -246,7 +250,7 @@ describe("signing in through Rovara Code", () => {
       const start = await call("GET", `/v1/auth/browser/authorize?return_to=${returnTo}`);
       const state = new URL(start!.headers.location!).searchParams.get("state")!;
       const answer = await call("GET", `/callback?${query}&state=${state}`);
-      expect(answer!.status).toBe(302);expect(answer!.headers["set-cookie"]).toBeUndefined();expect(answer!.body).toBe("");
+      expect(answer!.status).toBe(302);expect(answer!.headers["set-cookie"]).toMatch(SPENT_BINDING);expect(answer!.body).toBe("");
       return answer!.headers.location!;
     };
     const to = (reason: string) => `/app/sign-in?reason=${reason}&return_to=%2Fapp%2Fprojects`;

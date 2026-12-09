@@ -2,7 +2,8 @@
 // (controller ruling 2026-11-23): each forwards the CALLER'S OWN token, checks the company's sessions FIRST, checks the body against Code's own schema,
 // and adds no authority of its own (Cloud's session + CSRF check only; Code decides who may and answers its own words, which come back unchanged).
 import { describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type WorkSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 
 const CODE = "https://code.example.test", ORIGIN = "https://cloud.example.test";
 const ADA = "a".repeat(64), SAM = "b".repeat(64), EVE = "c".repeat(64);

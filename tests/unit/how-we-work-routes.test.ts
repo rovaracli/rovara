@@ -4,7 +4,8 @@
 // The fake applies Code's canReadProject: the person's own grant on THAT project, in the project's own company, with no company-administrator shortcut.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { HOW_WE_WORK_ANSWERS, HOW_WE_WORK_FIELDS, codeNotYet, howWeWorkView } from "../../packages/cloud-server/src/how-we-work-routes.js";
 import { HowWeWorkViewSchema } from "../../packages/contracts/src/how-we-work.js";
 import { PRIYA, SAM, ZED, startFakeCode, type FakeCode, type Person } from "../support/fake-code.js";

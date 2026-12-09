@@ -3,7 +3,8 @@
 // only a company owner or admin reaches it (the role is Code's access check now); Cloud sends Code exactly what the form sends and nothing else; Code's refusal words reach the page as Code gave them
 // (chosen by the error's code, never by matching a sentence); and the token appears nowhere but the one PUT body to Code: not in an answer, a log line, a URL or an error.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, packageTokensAnswer, packageTokensRefusal, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, packageTokensAnswer, packageTokensRefusal, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { PACKAGE_REGISTRIES_PATH, PACKAGE_TOKEN_WORDS as APP_WORDS, PackageRegistriesViewSchema, PackageRegistryStatusSchema } from "../../packages/contracts/src/app-package-tokens.js";
 import { PACKAGE_TOKEN_WORDS } from "../../packages/cloud-server/src/package-tokens-routes.js";

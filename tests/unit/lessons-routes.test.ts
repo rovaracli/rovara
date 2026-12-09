@@ -2,7 +2,8 @@
 // (one at a time and in a batch, with one result each), retire and retire requests, the mode, "Lessons used" and "not helpful", and Code's "Lessons are off."
 // passed through so the screens can show their calm off state. Cloud forwards only what Code takes (fixed words for every reason).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
 import { CodeError } from "../../packages/cloud-server/src/code-client.js";
 import { INBOX_BUSY_RETRIES, INBOX_CONCURRENCY, INBOX_DEADLINE_MS, lessonItem, lessonsOff, readInboxProjects, wikiUse } from "../../packages/cloud-server/src/lessons-routes.js";
 import { PRIYA, SAM, TASK_IDS, startFakeCode, type FakeCode } from "../support/fake-code.js";
