@@ -33,8 +33,8 @@ describe("the function URL's request and answer", () => {
   });
 
   it("answers the cookies beyond the first (the sign-in's, and the spent sign-in binding) as further entries of `cookies`", () => {
-    const result = functionUrlResult({ status: 302, headers: { location: "/app", "set-cookie": "rovara_cloud_session=abc; HttpOnly" }, cookies: ["__Host-rovara_cloud_signin=; HttpOnly; Max-Age=0"], body: "" });
-    expect(result.cookies).toEqual(["rovara_cloud_session=abc; HttpOnly", "__Host-rovara_cloud_signin=; HttpOnly; Max-Age=0"]);
+    const result = functionUrlResult({ status: 302, headers: { location: "/app", "set-cookie": "rovara_cloud_session=abc; HttpOnly" }, cookies: ["__Host-rovara_cloud_signin_abcdefghijkl=; HttpOnly; Max-Age=0"], body: "" });
+    expect(result.cookies).toEqual(["rovara_cloud_session=abc; HttpOnly", "__Host-rovara_cloud_signin_abcdefghijkl=; HttpOnly; Max-Age=0"]);
     expect(result.headers).toEqual({ location: "/app" });
   });
 

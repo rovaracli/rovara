@@ -3,6 +3,7 @@
 // test says which browser holds which cookie; a test that needs the compare to be real fails if the compare is changed.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { signInBindNameFor } from "../support/browser-jar.js";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, createCloudHandler, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 
 const CODE = "https://code.example.test";
@@ -36,16 +37,16 @@ function setUp(secure = true) {
   return { call, start, tokenCalls, advance: (ms: number) => { clock += ms; } };
 }
 
-const NAME = "__Host-rovara_cloud_signin";
+const NAME = (state: string) => signInBindNameFor(state);
 const FAILED = "/app/sign-in?reason=failed";
 
 describe("the cookie set at authorize", () => {
-  it("is __Host- prefixed, HttpOnly, SameSite=Lax, Secure, Path=/, no Domain, ten minutes, and holds only a digest of the state", async () => {
+  it("is __Host- prefixed, HttpOnly, SameSite=Lax, Secure, Path=/, no Domain, twenty minutes, and holds only a digest of the state", async () => {
     const { start } = setUp();
     const { answer, state, cookie } = await start();
-    expect(answer.headers["set-cookie"]).toBe(`${NAME}=${digestOf(state)}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=600`);
+    expect(answer.headers["set-cookie"]).toBe(`${NAME(state)}=${digestOf(state)}; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=1200`);
     expect(answer.headers["set-cookie"]).not.toContain(state);
-    expect(cookie).toBe(`${NAME}=${digestOf(state)}`);
+    expect(cookie).toBe(`${NAME(state)}=${digestOf(state)}`);
     expect(answer.headers["set-cookie"]).not.toMatch(/domain/iu);
   });
 
@@ -53,14 +54,14 @@ describe("the cookie set at authorize", () => {
     const { start } = setUp();
     for (const query of ["return_to=/app", "return_to=/app&method=slack&slack_team=T0HINT0001", "return_to=/app&method=github&prompt=select_account", "return_to=/app/signed-in"]) {
       const { answer, state } = await start(query);
-      expect(answer.headers["set-cookie"], query).toContain(`${NAME}=${digestOf(state)};`);
+      expect(answer.headers["set-cookie"], query).toContain(`${NAME(state)}=${digestOf(state)};`);
     }
   });
 
-  it("on a plain-http loopback address (no Secure) keeps the bare name, because a browser refuses __Host- without Secure", async () => {
+  it("on a plain-http loopback address (no Secure) keeps the name without the prefix, because a browser refuses __Host- without Secure", async () => {
     const { start } = setUp(false);
     const { answer, state } = await start();
-    expect(answer.headers["set-cookie"]).toBe(`rovara_cloud_signin=${digestOf(state)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`);
+    expect(answer.headers["set-cookie"]).toBe(`${signInBindNameFor(state, false)}=${digestOf(state)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=1200`);
   });
 });
 
@@ -77,7 +78,7 @@ describe("the callback in the browser that started the sign-in", () => {
     expect(back.status).toBe(302);
     expect(back.headers.location).toBe(landing);
     expect(back.headers["set-cookie"]).toMatch(/^rovara_cloud_session=[\w-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure$/u);
-    expect(back.cookies).toEqual([`${NAME}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`]);
+    expect(back.cookies).toEqual([`${NAME(state)}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`]);
     expect(tokenCalls).toHaveLength(1);
   });
 
@@ -86,14 +87,14 @@ describe("the callback in the browser that started the sign-in", () => {
     const { state, cookie } = await start();
     const back = await call(`/callback?error=access_denied&state=${state}`, cookie);
     expect(back.headers.location).toMatch(/^\/app\/sign-in\?reason=/u);
-    expect(back.headers["set-cookie"]).toBe(`${NAME}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`);
+    expect(back.headers["set-cookie"]).toBe(`${NAME(state)}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`);
     expect(tokenCalls).toHaveLength(0);
   });
 
   it("works on a plain-http loopback address with the bare name", async () => {
     const { start, call } = setUp(false);
     const { state, cookie } = await start();
-    expect(cookie.startsWith("rovara_cloud_signin=")).toBe(true);
+    expect(cookie.startsWith(`${signInBindNameFor(state, false)}=`)).toBe(true);
     expect((await call(`/callback?code=good-code&state=${state}`, cookie)).headers.location).toBe("/app/projects");
   });
 });
@@ -116,11 +117,11 @@ describe("login CSRF: the callback in some other browser", () => {
   it("negative: a wrong cookie (right name, other value, same length) is refused", async () => {
     const { start, call, tokenCalls } = setUp();
     const { state, cookie } = await start();
-    const wrong = `${NAME}=${"x".repeat(digestOf(state).length)}`;
+    const wrong = `${NAME(state)}=${"x".repeat(digestOf(state).length)}`;
     expect((await call(`/callback?code=good-code&state=${state}`, wrong)).headers.location).toBe(FAILED);
     // Another length, empty, and the cookie's value with one character changed.
     for (const value of ["", "x", `${digestOf(state)}x`, `${digestOf(state).slice(0, -1)}${digestOf(state).endsWith("A") ? "B" : "A"}`]) {
-      expect((await call(`/callback?code=good-code&state=${state}`, `${NAME}=${value}`)).headers.location, value).toBe(FAILED);
+      expect((await call(`/callback?code=good-code&state=${state}`, `${NAME(state)}=${value}`)).headers.location, value).toBe(FAILED);
     }
     expect(tokenCalls).toHaveLength(0);
     expect((await call(`/callback?code=good-code&state=${state}`, cookie)).headers.location).toBe("/app/projects");
@@ -142,7 +143,7 @@ describe("login CSRF: the callback in some other browser", () => {
   it("negative: a cookie of the bare name does not count where cookies are __Host- prefixed (a sibling subdomain can plant a bare-named one, never a __Host- one)", async () => {
     const { start, call, tokenCalls } = setUp();
     const { state } = await start();
-    const planted = `rovara_cloud_signin=${digestOf(state)}`;
+    const planted = `${signInBindNameFor(state, false)}=${digestOf(state)}`;
     expect((await call(`/callback?code=good-code&state=${state}`, planted)).headers.location).toBe(FAILED);
     expect(tokenCalls).toHaveLength(0);
   });
@@ -156,7 +157,7 @@ describe("login CSRF: the callback in some other browser", () => {
   it("negative: no state, or a state nobody started, is refused (a cookie digest of the empty string matches nothing)", async () => {
     const { call } = setUp();
     expect((await call("/callback?code=good-code")).headers.location).toBe(FAILED);
-    expect((await call("/callback?code=good-code", `${NAME}=${digestOf("")}`)).headers.location).toBe(FAILED);
+    expect((await call("/callback?code=good-code", `${NAME("")}=${digestOf("")}`)).headers.location).toBe(FAILED);
     expect((await call("/callback?code=good-code&state=made-up")).headers.location).toBe(FAILED);
   });
 
@@ -181,10 +182,10 @@ describe("replay and expiry", () => {
     expect(tokenCalls).toHaveLength(1);
   });
 
-  it("negative: an expired cookie (the browser dropped it after ten minutes) is refused", async () => {
+  it("negative: an expired cookie (the browser dropped it after twenty minutes) is refused", async () => {
     const { start, call, advance, tokenCalls } = setUp();
     const { state } = await start();
-    advance(11 * 60_000);
+    advance(21 * 60_000);
     expect((await call(`/callback?code=good-code&state=${state}`)).headers.location).toBe(FAILED);
     expect(tokenCalls).toHaveLength(0);
   });
@@ -195,5 +196,45 @@ describe("replay and expiry", () => {
     advance(11 * 60_000);
     expect((await call(`/callback?code=good-code&state=${state}`, cookie)).headers.location).toBe("/app/sign-in?reason=timeout");
     expect(tokenCalls).toHaveLength(0);
+  });
+});
+
+describe("two tabs, and the cap", () => {
+  it("two sign-ins started in two tabs of one browser both finish (each has its own cookie)", async () => {
+    const { start, call, tokenCalls } = setUp();
+    const first = await start("return_to=/app/projects");
+    const second = await start("return_to=/app/people");
+    expect(NAME(first.state)).not.toBe(NAME(second.state));
+    const jar = `${first.cookie}; ${second.cookie}`;
+    const done = await call(`/callback?code=good-code&state=${first.state}`, jar);
+    expect(done.headers.location).toBe("/app/projects");
+    expect(done.cookies).toEqual([`${NAME(first.state)}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`]);
+    expect((await call(`/callback?code=good-code&state=${second.state}`, second.cookie)).headers.location).toBe("/app/people");
+    expect(tokenCalls).toHaveLength(2);
+  });
+
+  it("negative: the right value under another sign-in's name is refused", async () => {
+    const { start, call, tokenCalls } = setUp();
+    const mine = await start();
+    const attacker = await start();
+    expect((await call(`/callback?code=attacker-code&state=${attacker.state}`, `${NAME(mine.state)}=${digestOf(attacker.state)}`)).headers.location).toBe(FAILED);
+    expect(tokenCalls).toHaveLength(0);
+  });
+
+  it("starting a sign-in while three are held drops the oldest so at most three stay; other cookies are never touched", async () => {
+    const { call } = setUp();
+    const held = ["a", "b", "c"].map((state) => `${NAME(state)}=${digestOf(state)}`);
+    const answer = await call("/v1/auth/browser/authorize?return_to=/app", `rovara_cloud_session=s1; ${held.join("; ")}; rovara_cloud_signin_${"z".repeat(12)}=x`);
+    expect(answer.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=[A-Za-z0-9_-]{43}; /u);
+    expect(answer.cookies).toEqual([`${NAME("a")}=; HttpOnly; SameSite=Lax; Path=/; Secure; Max-Age=0`]);
+    const two = await call("/v1/auth/browser/authorize?return_to=/app", held.slice(1).join("; "));
+    expect(two.cookies).toBeUndefined();
+  });
+
+  it("a sign-in left more than ten minutes, finished in the same browser, reads timeout (not failed)", async () => {
+    const { start, call, advance } = setUp();
+    const { state, cookie } = await start();
+    advance(15 * 60_000);
+    expect((await call(`/callback?code=good-code&state=${state}`, cookie)).headers.location).toBe("/app/sign-in?reason=timeout");
   });
 });

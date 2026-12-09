@@ -307,7 +307,7 @@ describe("joining from an invite link", () => {
     expect(to.searchParams.getAll("company")).toEqual([A]);
     expect(to.toString()).not.toContain(token);
     // AUTH-P1 (item 18): the ticket survives the sign-in it starts ("Sign in another way" starts another from it); it ends when the invite is taken, or after ten minutes.
-    expect(start.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
+    expect(start.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
     expect((await w.raw("GET", "/v1/auth/browser/authorize?join=1", { cookie: `__Host-rovara_cloud_join=${ticket}` })).status).toBe(302);
     // The ordinary sign-in never sends a company, whatever the request says.
     expect(new URL((await w.raw("GET", `/v1/auth/browser/authorize?company=${B}`)).headers.location!).searchParams.has("company")).toBe(false);
@@ -419,7 +419,7 @@ describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
     const refused = await refuse(w, first, "&signed_in_email=sam%40gmail.example");
     // Only the fixed word is in the address: no address, no token.
     expect(refused.headers.location).toBe("/app/join?email=mismatch");
-    expect(refused.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=; /u); // only the spent sign-in binding
+    expect(refused.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=; /u); // only the spent sign-in binding
     const said = await problem(w, cookie);
     expect({ status: said.status, body: JSON.parse(said.body) as unknown, cache: said.headers["cache-control"] }).toEqual({
       status: 200, body: { kind: "mismatch", companyName: "Acme", invitedEmail: "n***@example.com", signedInEmail: "sam@gmail.example" }, cache: "no-store",
@@ -550,9 +550,9 @@ describe("an invite survives \"Sign in another way\" (AUTH-P1 item 18)", () => {
     // The attacker looks up their own invite and starts a join sign-in; they send the sign-in address to a victim, whose browser completes it as the victim (Code refuses: wrong email).
     const attacker = w.ticketOf(await w.lookUp((await w.invite(A)).token))!;
     // The victim's browser has no binding cookie, or a binding for some other sign-in: the callback is refused outright (SIGNIN-BIND), nothing about the victim is kept, and the attacker's sign-in is not spent.
-    for (const cookie of ["", `__Host-rovara_cloud_signin=${"x".repeat(43)}`]) {
+    for (const cookie of ["", `__Host-rovara_cloud_signin_${"x".repeat(12)}=${"x".repeat(43)}`]) {
       const started = await authorize(w, attacker);
-      expect(started.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=600$/u);
+      expect(started.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=1200$/u);
       const back = await refuse(w, started, "&signed_in_email=victim%40corp.example", cookie);
       expect(back.headers.location).toBe("/app/sign-in?reason=failed");
       expect(back.headers["set-cookie"]).toBeUndefined();
@@ -614,7 +614,7 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
     expect(JSON.stringify(kept)).not.toContain(secret);
     expect((kept[2] as { pending: { invite?: string; sealedSecret?: string } }).pending).toMatchObject({ invite: hash(secret) });
     expect((kept[2] as { pending: { sealedSecret?: string } }).pending.sealedSecret).toBeUndefined();
-    expect(begun.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
+    expect(begun.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=[A-Za-z0-9_-]{43}; /u); // only the browser binding for the callback; the join cookie is kept
   });
 
   it("sends no `invite` to Code for an invite whose link is Cloud's own token (an older Code)", async () => {

@@ -68,7 +68,7 @@ describe("the sign-in access check waits out one gateway 429 (beta 2026-12-08)",
     // Auth phase 0: a sign-in that can't finish goes to the app's own sign-in page, with the reason as a fixed code.
     expect(answer.status).toBe(302);
     expect(answer.headers.location).toMatch(/^\/app\/sign-in\?reason=busy/u);
-    expect(answer.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin=; /u); // only the spent sign-in binding, no session
+    expect(answer.headers["set-cookie"]).toMatch(/^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=; /u); // only the spent sign-in binding, no session
     expect(w.tokenCalls()).toBe(1);
   });
 });

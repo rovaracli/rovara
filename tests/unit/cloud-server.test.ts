@@ -216,7 +216,7 @@ function setUp(shared?: { code: ReturnType<typeof fakeCode>; store: SessionStore
 }
 
 /** A refused callback signs nobody in: the only cookie it sets is the spent sign-in binding. */
-const SPENT_BINDING = /^__Host-rovara_cloud_signin=; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=0$/u;
+const SPENT_BINDING = /^__Host-rovara_cloud_signin_[A-Za-z0-9_-]{12}=; HttpOnly; SameSite=Lax; Path=\/; Secure; Max-Age=0$/u;
 
 describe("signing in through Rovara Code", () => {
   it("sends the browser to Code with PKCE and Cloud's client, and back to the page it came from with a secure, HttpOnly cookie", async () => {
