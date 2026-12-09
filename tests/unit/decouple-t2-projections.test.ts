@@ -181,3 +181,24 @@ describe("a task a spending limit stopped", () => {
     for (const status of ["RUNNING", "SUCCEEDED", "FAILED", "CLOSED"]) expect(limitStopped(taskOf(status, stopped("project_task")))).toBe(false);
   });
 });
+
+// One word for how a task ended (owner decision 2026-12-09): the Live tile says "Stopped" for an interrupted task, "Failed" only for a task that truly failed. The session status value stays `failed`.
+describe("a Live tile's words for how a task ended", () => {
+  const tileOf = (t: CodeTask) => liveTile(sessionRecord(t.taskId), t, sessionPerson, "https://cell.example");
+  it("reads Stopped for an interrupted task (no open workflow), keeping the status value failed", () => {
+    const t = taskOf("INTERRUPTED");
+    expect(sessionStatus(t)).toBe("failed");
+    const tile = tileOf(t);
+    expect(tile.status).toBe("failed"); expect(tile.statusWords).toBe("Stopped");
+    expect(LiveTileReaderSchema.parse(tile).statusWords).toBe("Stopped");
+  });
+  it("still reads Failed for a task that truly failed", () => {
+    const tile = tileOf(taskOf("FAILED"));
+    expect(tile.status).toBe("failed"); expect(tile.statusWords).toBe("Failed");
+  });
+  it("keeps the other endings' words: an interrupted task under a blocked workflow waits for a person, a limit stop keeps its reason, a cancel stays Cancelled", () => {
+    expect(tileOf(taskOf("INTERRUPTED", { stage: "BUILD", state: "BLOCKED", revision: 3 })).statusWords).toBe("Waiting for you");
+    expect(tileOf(taskOf("INTERRUPTED", stopped("project_task"))).statusWords).toBe("Paused at its limit");
+    expect(tileOf(taskOf("CANCELLED")).statusWords).toBe("Cancelled");
+  });
+});

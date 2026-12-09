@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { SessionViewReaderSchema } from "@agentx/contracts/web";
-import { sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
+import { liveTile, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { readTask, workRow } from "../../packages/ui/src/api/work.js";
 import { endedWords } from "../../packages/ui/src/api/ended-words.js";
 import { endingWord, taskEnding } from "../../packages/ui/src/api/task-ending.js";
@@ -17,6 +17,13 @@ import { TaskEndedNotice } from "../../packages/ui/src/screens/session/TaskEnded
 import { ENDED_WORDS } from "../../packages/ui/src/screens/session/stream/NowBar.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
+import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { fakeHost } from "./support/fake-host.js";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { LiveTileReaderSchema } from "@agentx/contracts/web";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { workspaceWorkflow } from "./support/workspace-fixture.js";
@@ -71,5 +78,19 @@ describe("a task's ending has one word on every surface", () => {
  it("the Now bar's words for a failed task agree with the notice (a failed task is never 'stopped with an error')", () => {
   expect(ENDED_WORDS["failed"]).toBe("This task failed.");
   expect(ENDED_WORDS["failed"]).not.toMatch(/stopped/u);
+ });
+
+ // The Live tile: the server's words for the task, and the tile's chip, say the same word as the page header and the notice.
+ it.each(CASES)("$name reads $word on the Live tile (its words and its chip)", ({ patch, word }) => {
+  const task = codeTask(patch);
+  const tile = LiveTileReaderSchema.parse(liveTile({ sessionId: SESSION_FIXTURE_ID, taskId: task.taskId, project: task.project, owner: sessionPerson, startedBy: sessionPerson, createdAt: task.createdAt, revision: 1 }, task, sessionPerson, "https://cell.example"));
+  expect(tile.statusWords).toBe(word === "Stopped" && tile.status === "needs_person" ? "Waiting for you" : word);
+  if (tile.status === "needs_person") return;
+  const f = fakeHost(async () => ({ status: 200, body: {} }));
+  const router = createMemoryRouter([{ path: "/", element: h(SessionTile, { tile, onChanged: async () => undefined }) }]);
+  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(RouterProvider, { router }) }) }));
+  const chip = document.querySelector(".rv-live-progress")!;
+  expect(chip.textContent).toContain(word);
+  expect(chip.textContent).not.toContain(OTHER[word]);
  });
 });
