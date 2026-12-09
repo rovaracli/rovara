@@ -23,23 +23,28 @@ const EMPTY_FEATURES: AppNav["features"] = { localAgents: false, usage: false, a
 function Startup({ createRouter }: { createRouter: AppRouterFactory }) {
  const host = useAppHost(), api = useMemo(() => createApiClient(host), [host]);
  const standalone = /^\/app\/(?:signup|signed-out|sign-in|sign-out|start|no-company|create-company|join|link-account|join-request|signed-in)\/?(?:\?|$)/u.test(host.currentPath());
- const nav = useQuery({ queryKey: ["nav"], queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema), enabled: !standalone });
+ // The company pages (Start, Create a company, and the old no-company address) are for a person in no company. The same nav read the shell uses says whether this person has one: a member goes to Home.
+ const companyPage = /^\/app\/(?:start|no-company|create-company)\/?(?:\?|$)/u.test(host.currentPath());
+ const nav = useQuery({ queryKey: ["nav"], queryFn: () => api.get("/v1/app/nav", AppNavReaderSchema, undefined, companyPage ? { retry: "never" } : undefined), enabled: !standalone || companyPage });
+ // A company page waits for that one read, so a member never sees "You're not in a company yet". Any refusal (no company, signed out, unreachable) shows the page as it was.
+ const member = companyPage && nav.data !== undefined, checking = companyPage && nav.isPending;
+ useEffect(() => { if (member) host.navigate("/app"); }, [host, member]);
  // L4-SIGNIN: signed in (the app's nav answered, or this is a page only a signed-in person reaches), the browser keeps this sign-in's Slack workspace as its last workspace (a hint for the next sign-in).
- const signedIn = nav.data !== undefined || /^\/app\/(?:start|no-company|create-company)\/?(?:\?|$)/u.test(host.currentPath());
+ const signedIn = nav.data !== undefined || companyPage;
  useEffect(() => { if (signedIn) void host.rememberSignInWorkspace?.(); }, [host, signedIn]);
  const features = nav.data?.features;
- const router = useMemo(() => standalone || features !== undefined ? createRouter(appRoutes(features ?? EMPTY_FEATURES)) : undefined, [createRouter, features, standalone]);
+ const router = useMemo(() => !(member || checking) && (standalone || features !== undefined) ? createRouter(appRoutes(features ?? EMPTY_FEATURES)) : undefined, [createRouter, features, standalone, member, checking]);
  useEffect(() => () => { router?.dispose(); }, [router]);
  // DEC 253z: Code names no company for the person: the onboarding page, never the app.
  const noCompany = nav.error instanceof ApiError && nav.error.code === "NO_COMPANY";
  // A Slack link opened by someone in no company says so on its own page (who can invite them) instead of moving to "Create your company".
  const onLinkPage = (path: string) => { const at = path.split(/[?#]/u)[0]!; return at === SLACK_LINK_PAGE || at.startsWith(`${SLACK_LINK_PAGE}/`); };
  const slackLink = noCompany && onLinkPage(host.currentPath());
- useEffect(() => { if (noCompany && !slackLink) host.navigate("/app/start"); }, [host, noCompany, slackLink]);
+ useEffect(() => { if (noCompany && !slackLink && !companyPage) host.navigate("/app/start"); }, [host, noCompany, slackLink, companyPage]);
  if (router !== undefined) return <RouterProvider router={router} />;
  const waiting = <main className="rv-entry"><Skeleton label="Loading workspace" /></main>;
  if (slackLink) return <Suspense fallback={waiting}><SlackLinkNoCompanyScreen /></Suspense>;
- if (nav.isPending || noCompany) return waiting;
+ if (nav.isPending || noCompany || member) return waiting;
  return <PageError error={nav.error} reload={() => host.navigate(host.currentPath())} />;
 }
 export function App({ host, createRouter }: { host: AppHost; createRouter: AppRouterFactory }) {
