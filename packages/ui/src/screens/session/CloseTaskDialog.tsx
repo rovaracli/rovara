@@ -14,10 +14,13 @@ import { useSessionIdentity, useSessionRequest, readSessionIdentity, assertSessi
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { Dialog } from "../../design/Dialog.js";
+import { Checkbox } from "../../design/Checkbox.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { TaskCloseProgressStatusView, type TaskCloseProgressStatus } from "./TaskCloseProgressStatusView.js";
 /** Interim data-loss warning: a live Close deletes the task's machine and workspace with no unpublished-work check. Always shown before Close can be pressed. */
 const CLOSE_DATA_LOSS_WARNING = "Closing deletes this task's machine. Changes that aren't pushed to GitHub or in a pull request are lost and can't be recovered.";
+/** The tick box on the Close dialog: the open pull requests Rovara opened for this task, by number. */
+export const PR_CHECK_WORDS = (numbers: readonly number[]): string => numbers.length === 1 ? `Also close its pull request (#${numbers[0]})` : `Also close its pull requests (${numbers.map(number => "#" + number).join(", ")})`;
 type Unpublished = ReadonlyArray<{ repository: string; reasons: readonly string[] }>;
 /** While a close is not confirmed, how often the dialog reads the task again by itself (read-only). */
 export const CLOSE_CHECK_MS = 5_000;
@@ -35,19 +38,23 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [unpublished, setUnpublished] = useState<Unpublished>(), [progress, setProgress] = useState<TaskCloseProgressStatus>("pending"), [finished, setFinished] = useState(false);
  const sending = useRef(false), request = saved.request, locked = request !== undefined || saved.storageError !== undefined;
  const [retained, setRetained] = useState(false), [opening, setOpening] = useState(nextOpening);
+ // "Also close its pull request": ticked by default; it is only shown when Code's preview listed an open pull request Rovara opened for the task.
+ const [alsoClosePr, setAlsoClosePr] = useState(true);
  // DEC 285: an unresolved close is never cleared or resent by a Check; after three unconfirmed Checks or ten minutes the person is offered the task page to look.
  const unknown = useTaskAction(host, id), exit = useUnknownActionExit(unknown.recovery.fence, unknown.recovery.entry, host.currentPath());
  const noteUnconfirmed = () => { if (unknown.recovery.entry !== undefined) recordUnknownActionCheck(unknown.recovery.fence, unknown.recovery.entry); };
  // The task is closed: the lists that show it as running are read again at once, and the window says so for a moment before it goes.
  const closedEverywhere = () => Promise.all([query.invalidateQueries({ queryKey: ["live"] }), query.invalidateQueries({ queryKey: ["project"] }), query.invalidateQueries({ queryKey: ["session", id] })]);
  const [previousOpen, setPreviousOpen] = useState(open);
- if (previousOpen !== open) { setPreviousOpen(open);setUnpublished(undefined);setRetained(false);setOpening(nextOpening()); }
+ if (previousOpen !== open) { setPreviousOpen(open);setUnpublished(undefined);setRetained(false);setAlsoClosePr(true);setOpening(nextOpening()); }
  // The Close preview (DEC 254zzz367): read fresh on every open (a new key per open and per mount), never reused (a digest names one moment), never refetched behind the person's back.
  const person = identity.data === undefined ? undefined : identity.data.companyId + "/" + identity.data.personId;
  const previewReads = { staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
  const previewOn = open && canClose && person !== undefined;
  const closeRead = useQuery({ queryKey: ["close-preview", person, id, opening, "close"], enabled: previewOn, queryFn: () => api.previewClose(id, "close"), ...previewReads });
  const needsDiscard = closeRead.data?.preview != null && closeRead.data.preview.unpublished.length > 0;
+ // The pull requests Code listed (an older Code lists none, so nothing about them is shown or sent).
+ const listedPrs = closeRead.data?.pullRequests ?? [];
  const discardRead = useQuery({ queryKey: ["close-preview", person, id, opening, "discard"], enabled: previewOn && needsDiscard, queryFn: () => api.previewClose(id, "discard"), ...previewReads });
  const view: CloseView = !previewOn ? { kind: "reading" } : chooseCloseView(closeRead, discardRead);
  useEffect(() => { if (!open) query.removeQueries({ queryKey: ["close-preview"] }); }, [open, query]);
@@ -116,7 +123,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
     if (!matchesShown(fresh)) { setError("The unpublished work changed. Check the new list.");return; }
    }
    assertSessionIdentity(host, person);
-   const body = { requestId: crypto.randomUUID(), ...(discard ? { discardUnpublished: true as const } : {}) };
+   const body = { requestId: crypto.randomUUID(), ...(discard ? { discardUnpublished: true as const } : {}), ...(listedPrs.length > 0 && alsoClosePr ? { closePullRequests: true as const } : {}) };
    const result = await runTaskAction(host, saved.scope, "close", body, async request => {
     if (discard) {
      const current = query.getQueryData<typeof latest>(["session", id]), state = query.getQueryState(["session", id]);
@@ -165,7 +172,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
    const latest = await sessions.read(id);query.setQueryData(["session", id], latest);
    if (!latest.you.actions.includes("close")) throw new ApiError(403, "FORBIDDEN", "Close task is no longer available. Check the current task controls.");
    assertSessionIdentity(host, caller);
-   const body = { requestId: crypto.randomUUID(), expectedPreviewDigest: shown.digest, ...(discard ? { discard_unpublished: true as const } : {}) } satisfies SessionBoundCloseBody;
+   const body = { requestId: crypto.randomUUID(), expectedPreviewDigest: shown.digest, ...(discard ? { discard_unpublished: true as const } : {}), ...(listedPrs.length > 0 && alsoClosePr ? { closePullRequests: true as const } : {}) } satisfies SessionBoundCloseBody;
    const result = await runTaskAction(host, saved.scope, "close", body, async sent => {
     frozen = sent;assertSessionIdentity(host, caller);
     // The frozen body is what is sent, byte for byte; the adapter only validates it.
@@ -213,6 +220,7 @@ export function CloseTaskDialog({ id, open, onOpenChange, trigger, onCloseAutoFo
     {reconnectingSince !== undefined && <span className="rv-muted" role="status">Updated {new Date(reconnectingSince).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · Reconnecting</span>}
     <Button variant="quiet" disabled={previewBusy} onClick={rereadPreview}>{view.kind === "unreadable" || reconnectingSince !== undefined ? "Try again" : "Check again"}</Button></p>}
   </>}
+  {listedPrs.length > 0 && !locked && view.kind !== "denied" && <Checkbox label={PR_CHECK_WORDS(listedPrs.map(pr => pr.number))} checked={alsoClosePr} onCheckedChange={checked => setAlsoClosePr(checked === true)} disabled={busy} />}
   {unchecked && legacyList === undefined && !locked && <p className="rv-close-note">{NOT_CHECKED_WORDS}</p>}
   {unpublished !== undefined && legacyList === undefined && <p className="rv-close-note" role="status">{FOUND_WORK}</p>}
   {retained && <p className="rv-close-note" role="alert">{RETAINED_CLOSE_LEAD}<button type="button" className="rv-close-link" disabled={previewBusy} onClick={rereadPreview}>{RETAINED_CLOSE_LINK}</button>{RETAINED_CLOSE_TAIL}</p>}

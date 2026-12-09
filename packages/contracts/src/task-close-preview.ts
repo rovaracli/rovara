@@ -37,12 +37,18 @@ export const TaskClosePreviewSchema = z.object({
   if (preview.inspection !== null && preview.inspection.workspaceFence !== preview.workspace.fence) ctx.addIssue({ code: "custom", path: ["inspection"], message: "inspection must describe this workspace fence" });
 });
 
+/** An open pull request Rovara itself opened for the task (Code lists them only when asked: `?include=pull_requests`). Closing the task may close them. */
+export const TaskClosePullRequestSchema = z.object({ repository: z.string().min(1), number: z.number().int().positive(), url: z.string().min(1) }).strict();
+export const TASK_CLOSE_PULL_REQUESTS_MAX = 32;
+
+// `pullRequests` is optional on both answers: an older Code never sends it, and the preview digest does not cover it.
 export const TaskClosePreviewResponseSchema = z.union([
-  z.object({ preview: TaskClosePreviewSchema }).strict(),
-  z.object({ preview: z.null(), unavailable: z.enum(["inspection_required", "busy", "unsupported"]) }).strict(),
+  z.object({ preview: TaskClosePreviewSchema, pullRequests: z.array(TaskClosePullRequestSchema).max(TASK_CLOSE_PULL_REQUESTS_MAX).optional() }).strict(),
+  z.object({ preview: z.null(), unavailable: z.enum(["inspection_required", "busy", "unsupported"]), pullRequests: z.array(TaskClosePullRequestSchema).max(TASK_CLOSE_PULL_REQUESTS_MAX).optional() }).strict(),
 ]);
 
 export type TaskClosePreview = z.infer<typeof TaskClosePreviewSchema>;
 export type TaskClosePreviewResponse = z.infer<typeof TaskClosePreviewResponseSchema>;
+export type TaskClosePullRequest = z.infer<typeof TaskClosePullRequestSchema>;
 export type TaskCloseAction = z.infer<typeof TaskCloseActionSchema>;
 export type TaskCloseInspection = z.infer<typeof TaskCloseInspectionSchema>;
