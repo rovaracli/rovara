@@ -42,7 +42,7 @@ export function LinkAccountScreen() {
   }
   async function decline() {
     setBusy("decline"); setProblem(undefined);
-    try { await api.sendAnswer("POST", IDENTITY_LINK_DECLINE_PATH, {}, { parse: body => body }, { retry: "never" }); host.navigate("/app/no-company"); }
+    try { await api.sendAnswer("POST", IDENTITY_LINK_DECLINE_PATH, {}, { parse: body => body }, { retry: "never" }); host.navigate("/app/start"); }
     catch (error) { setProblem(failureText(error, "Couldn't save that. Try again.")); setBusy(undefined); }
   }
 

@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { SignupScreen } from "../../packages/ui/src/screens/onboarding/SignupScreen.js";
-import { WelcomeScreen } from "../../packages/ui/src/screens/onboarding/WelcomeScreen.js";
 import { OnboardScreen } from "../../packages/ui/src/screens/onboarding/OnboardScreen.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
@@ -32,11 +31,9 @@ function setup(element: ReactElement, options: { path?:string; member?:boolean; 
  const ui=renderUi(h(AppHostProvider,{host:f.host,children:h(QueryClientProvider,{client:query,children:h(MemoryRouter,{initialEntries:[options.path??"/app/onboard"],children:element})})}),{theme:options.theme??"light"});
  return {...f,navigate,query,close(){ui.unmount();query.clear();}};
 }
-it("signup explains the trial and performs no API read",()=>{const f=setup(h(SignupScreen));expect(screen.getByRole("heading",{name:"Start with Rovara"})).toBeTruthy();expect(screen.getByText("A free trial starts when you connect GitHub.")).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Sign up or sign in"}));expect(f.host.signIn).toHaveBeenCalledWith("/app/welcome");expect(f.request).not.toHaveBeenCalled();f.close();});
-it("joined people go home even with a default name",async()=>{const f=setup(h(WelcomeScreen),{path:"/app/welcome?joined=1",defaultName:true});await waitFor(()=>expect(f.navigate).toHaveBeenCalledWith("/app"));expect(screen.queryByLabelText("Company name")).toBeNull();f.close();});
-it("an owner names the company before onboarding",async()=>{const f=setup(h(WelcomeScreen),{defaultName:true});fireEvent.change(await screen.findByLabelText("Company name"),{target:{value:"Acme"}});fireEvent.click(screen.getByRole("button",{name:"Continue"}));await waitFor(()=>expect(f.navigate).toHaveBeenCalledWith("/app/onboard"));expect(f.request.mock.calls.find(([r])=>r.method==="PATCH")?.[0].body).toMatchObject({name:"Acme"});f.close();});
+it("signup explains the trial and performs no API read",()=>{const f=setup(h(SignupScreen));expect(screen.getByRole("heading",{name:"Start with Rovara"})).toBeTruthy();expect(screen.getByText("A free trial starts when you connect GitHub.")).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Sign up or sign in"}));expect(f.host.signIn).toHaveBeenCalledWith("/app");expect(f.request).not.toHaveBeenCalled();f.close();});
 it("a plain member is told to ask an owner or admin, with no request for the admin-only members list",async()=>{const f=setup(h(OnboardScreen),{member:true});await screen.findByText("Only owners and admins can add projects. Ask your organization owner or an admin to add one.");expect(screen.queryByRole("button",{name:"Connect GitHub"})).toBeNull();expect(screen.queryByRole("alert")).toBeNull();expect(screen.queryByRole("button",{name:"Try again"})).toBeNull();await act(async()=>{await new Promise(resolve=>setTimeout(resolve,50));});expect(f.request.mock.calls.map(([r])=>r.path)).toEqual(["/v1/app/me"]);f.close();});
-it("verifies an installation and resumes repository selection",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=connected&step=repositories"});await screen.findByRole("heading",{name:"Choose repositories"});expect(screen.getByText("Step 4 of 4")).toBeTruthy();await screen.findByRole("checkbox",{name:/^acme\/web/});f.close();});
+it("verifies an installation and resumes repository selection",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=connected&step=repositories"});await screen.findByRole("heading",{name:"Choose repositories"});expect(screen.getByText("Step 2 of 2")).toBeTruthy();await screen.findByRole("checkbox",{name:/^acme\/web/});f.close();});
 it("the old step=setup address shows the project's checklist page, with no commands form",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?project=web&step=setup"});expect(await screen.findByRole("heading",{name:"Set up web"})).toBeTruthy();expect(screen.getByRole("link",{name:"Open the project"})).toBeTruthy();expect(screen.queryByRole("textbox")).toBeNull();expect(screen.queryByText("Make the environment reproducible for everyone who works on this project.")).toBeNull();f.close();});
 it("Code is prechecked but its excluded start is never invented",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?project=web&step=agents"});expect(await screen.findByRole("checkbox",{name:"Rovara Code"})).toHaveProperty("checked",true);expect(f.request.mock.calls.filter(([r])=>r.path.endsWith("/runs"))).toHaveLength(0);f.close();});
 it("shows the exact trial-used explanation",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=trial_used"});await screen.findByText("This GitHub account already started a free trial for another organization. Connect a different GitHub account, or ask us about a plan.");f.close();});

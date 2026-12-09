@@ -348,7 +348,8 @@ describe("connect a sign-in: the link return (the registered callback with link_
     const nova = await w.signIn(NOVA);
     await w.start(nova, "slack");
     const answer = await w.callback("state=nothing-pending&code=abc", nova.cookie);
-    expect(answer.status).toBe(400);
+    expect(answer.status).toBe(302);
+    expect(answer.headers.location).toMatch(/^\/app\/sign-in\?reason=/u);
     expect(w.codeCalls(w.FINISH)).toEqual([]);
   });
 });

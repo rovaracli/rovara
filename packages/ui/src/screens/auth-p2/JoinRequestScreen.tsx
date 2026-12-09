@@ -51,7 +51,7 @@ export function JoinRequestScreen() {
       {problem !== undefined && <Problem testId="join-request-problem">{problem}</Problem>}
       <Group gap="sm">
         <Button data-testid="join-request-refresh" busy={read.isFetching} onClick={() => { void read.refetch(); }}>Check again</Button>
-        <Button data-testid="join-request-back" onClick={() => { host.navigate("/app/no-company"); }}>Back</Button>
+        <Button data-testid="join-request-back" onClick={() => { host.navigate("/app/start"); }}>Back</Button>
       </Group>
     </Stack>
   </AuthStage>;

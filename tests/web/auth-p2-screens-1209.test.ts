@@ -89,10 +89,10 @@ describe("S4 link offer", () => {
     }
   });
 
-  it("declines: 'No, keep these separate' tells Code and goes back to the no-company page", async () => {
+  it("declines: 'No, keep these separate' tells Code and goes back to the Start page", async () => {
     const m = show(h(LinkAccountScreen), request => request.path === "/v1/app/me/identity-link/decline" ? ok({}) : offered(request));
     fireEvent.click(await screen.findByTestId("link-account-decline"));
-    await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));
+    await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/start"));
     expect(m.calls("POST", "/v1/app/me/identity-link/decline")).toHaveLength(1);
     m.close();
   });

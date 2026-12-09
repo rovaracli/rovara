@@ -518,7 +518,9 @@ describe("the Slack callback (GET /api/connect/slack/callback)", () => {
     const nova = await w.signIn(NOVA);
     await w.start("slack", nova);
     const [key] = w.pendingWrites.at(-1)!;
-    expect((await w.raw("GET", `/callback?state=${encodeURIComponent(key)}&code=x`)).status).toBe(400);
+    const refused = await w.raw("GET", `/callback?state=${encodeURIComponent(key)}&code=x`);
+    expect(refused.status).toBe(302);
+    expect(refused.headers.location).toMatch(/^\/app\/sign-in\?reason=/u);
     const linear = await w.start("linear", nova);
     const back = await w.raw("GET", `${SLACK_CALLBACK_PATH}?code=${SLACK_CODES.ok}&state=${linear.state}`, { cookie: `rovara_cloud_session=${nova.cookie}; rovara_cloud_slack=${linear.binder}` });
     expect(back.headers.location).toBe("/app/onboard?slack=start_again");

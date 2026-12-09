@@ -24,6 +24,12 @@ const REASONS: Readonly<Record<string, { message: string; tone: Tone }>> = {
   failed: { message: "We couldn't finish signing you in. Try again.", tone: "danger" },
 };
 
+/** S10: what a sign-out of Rovara does not do. Slack and GitHub keep their own sign-in in this browser, so the next "Sign in with Slack" (or GitHub) can be the same account without asking. */
+export const STILL_SIGNED_IN_WORDS = {
+  slack: "You are still signed in to Slack in this browser. To use a different Slack account, choose \"Use a different workspace\" or sign out of Slack first.",
+  github: "You are still signed in to GitHub in this browser. To use a different GitHub account, sign out of GitHub first, or choose the account on GitHub's own page.",
+} as const;
+
 /** The notice for a reason code. `/app/signed-out` with no reason is a plain sign-out; `/app/sign-in` with none (a first visit) has no notice. */
 export function reasonDetails(reason: string | null, onSignedOutPage = true): { message: string; tone: Tone } | undefined {
   if (reason !== null && Object.hasOwn(REASONS, reason)) return REASONS[reason];
@@ -40,6 +46,8 @@ export function SignedOutRoute() {
   // "Sign in with GitHub instead" signed this person out and asked for GitHub next. Read once, here; the effect below starts it.
   const [asked] = useState(() => host.pendingSignIn?.());
   const starting = asked === "github";
+  // S10: the provider the sign-in that just ended used (read once), to say that provider stays signed in in this browser.
+  const [from] = useState(() => host.signedOutFrom?.());
   const returnTo = params.get("return_to") ?? "/app";
   useEffect(() => {
     if (asked === "github") host.signIn(returnTo, { method: "github", chooseAccount: true });
@@ -55,6 +63,7 @@ export function SignedOutRoute() {
           ? <Notice tone="info" role="status" data-testid="signed-out-message">Taking you to GitHub…</Notice>
           : notice !== undefined && <Notice tone={notice.tone} data-testid="signed-out-message">{notice.message}</Notice>}
       </Head>
+      {(from === "slack" || from === "github") && !starting && <Text size="sm" data-testid="signed-out-still-signed-in">{STILL_SIGNED_IN_WORDS[from]}</Text>}
       <SignInChoices returnPath={returnTo} />
     </AuthStage>
   );

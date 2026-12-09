@@ -28,7 +28,7 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { withdrawForMember } from "./product-ai-routes.js";
 import { SELF_APPROVED_ONLY_ADMIN, isSoleCompanyAdmin } from "./sole-admin.js";
-import { LINK_TOKEN } from "./onboarding-routes.js";
+import { LINK_TOKEN, maskedEmail } from "./onboarding-routes.js";
 import type { PersonSpendReader } from "./people-limits-routes.js";
 
 export interface CompanyBackend {
@@ -370,7 +370,7 @@ function codeInvite(answer: Record<string, unknown> | undefined, nowMs: number):
 }
 const expired = (invite: InviteRecord, nowMs: number) => Date.parse(invite.expiresAt) <= nowMs;
 /** An address as the app may show it: the first character and the domain. */
-const masked = (email: string) => { const at = email.lastIndexOf("@"); return `${email.slice(0, 1)}***${email.slice(at)}`.slice(0, 260); };
+const masked = maskedEmail;
 const receipt = (invite: InviteRecord) => ({ orgId: invite.companyId, requestId: invite.requestId, inviteId: invite.inviteId, role: invite.role, createdAt: invite.createdAt, expiresAt: invite.expiresAt });
 
 /** The email as Code keys a pre-approval: SHA-256 (hex) of the trimmed, lower-case address. */

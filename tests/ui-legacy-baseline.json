@@ -509,19 +509,15 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/onboarding/CompanyScreens.tsx": {
-      "rvClassNames": 7,
+      "rvClassNames": 4,
       "cssImports": 1
     },
     "packages/ui/src/screens/onboarding/OnboardScreen.tsx": {
-      "rvClassNames": 11,
+      "rvClassNames": 9,
       "cssImports": 1
     },
     "packages/ui/src/screens/onboarding/SignupScreen.tsx": {
       "rvClassNames": 0,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/onboarding/WelcomeScreen.tsx": {
-      "rvClassNames": 2,
       "cssImports": 1
     },
     "packages/ui/src/screens/onboarding/steps/AgentsStep.tsx": {
@@ -1061,7 +1057,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/signed-out/AuthStage.tsx": {
-      "rvClassNames": 25,
+      "rvClassNames": 23,
       "cssImports": 1
     },
     "packages/ui/src/screens/signed-out/SignInChoices.tsx": {

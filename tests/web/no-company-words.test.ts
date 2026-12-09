@@ -21,7 +21,7 @@ function mount(options: { slackTeamId?: string; name?: string; github?: boolean;
  const f = fakeHost(async request => request.path === "/v1/app/me/sign-in-workspace" && options.readFails !== true ? { status: 200, body: { ...(options.name === undefined ? {} : { name: options.name }), ...(options.slackTeamId === undefined ? {} : { slackTeamId: options.slackTeamId }) } } : { status: 403, body: { error: { code: "NO_COMPANY", message: "You're not in a company yet." } } });
  f.host.signInOffer = async () => ({ slack: true, github: options.github ?? true });
  const query = createQueryClient();
- const router = createMemoryRouter(appRoutes(features), { initialEntries: ["/app/no-company"] });
+ const router = createMemoryRouter(appRoutes(features), { initialEntries: ["/app/start"] });
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...f, close: () => { view.unmount(); router.dispose(); query.clear(); } };
 }
@@ -30,9 +30,9 @@ describe("the no-company page (SLACK-LINK-L1, auth phase 0 items 1, 2, 7)", () =
  it("keeps the owner's words about connecting this Slack sign-in, promising nothing more", async () => {
   const m = mount();
   expect(await screen.findByRole("heading", { name: "Let's find your team" })).toBeTruthy();
-  expect(screen.getByTestId("no-company-github").textContent).toBe("Already use Rovara with GitHub? Sign in with GitHub, then go to Account → Sign-in methods → Connect Slack.");
-  expect(screen.getByTestId("no-company-invite").textContent).toBe("Have an invite? Open the link you were sent.");
-  expect(screen.getByTestId("no-company-github").textContent ?? "").not.toMatch(/any (Slack )?workspace|same email|automatically|merge/iu);
+  expect(screen.getByTestId("start-github").textContent).toBe("Already use Rovara with GitHub? Sign in with GitHub, then go to Account → Sign-in methods → Connect Slack.");
+  expect(screen.getByTestId("start-invite").textContent).toContain("Open the link from your invite, or paste it here.");
+  expect(screen.getByTestId("start-github").textContent ?? "").not.toMatch(/any (Slack )?workspace|same email|automatically|merge/iu);
   m.close();
  });
 
@@ -44,28 +44,29 @@ describe("the no-company page (SLACK-LINK-L1, auth phase 0 items 1, 2, 7)", () =
   m.close();
  });
 
- it("orders the page: the invite, then 'already use Rovara another way' with a real button, and Create your company last and quiet", async () => {
+ it("orders the page: the invite, then 'already use Rovara another way' with a real button, and Create a company last (the main button only because nothing was found)", async () => {
   const m = mount();
-  const create = await screen.findByTestId("no-company-create");
-  await screen.findByTestId("no-company-github-instead");
-  const order = [screen.getByTestId("no-company-invite"), screen.getByTestId("no-company-github"), screen.getByTestId("no-company-github-instead"), screen.getByTestId("no-company-duplicate"), create, screen.getByTestId("identity-strip")];
+  const create = await screen.findByTestId("start-create");
+  await screen.findByTestId("start-github-instead");
+  const order = [screen.getByTestId("start-invite"), screen.getByTestId("start-github"), screen.getByTestId("start-github-instead"), screen.getByTestId("start-duplicate"), create, screen.getByTestId("identity-strip")];
   order.slice(1).forEach((node, index) => expect(order[index]!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING, String(index)).toBeTruthy());
-  expect(create.textContent).toBe("Create your company");
-  expect(create.className).toContain("rv-button-secondary");
-  expect(screen.getByTestId("no-company-github-instead").className).toContain("rv-button-primary");
-  expect(screen.getByTestId("no-company-duplicate").textContent).toMatch(/already on Rovara\? Ask them for an invite/u);
+  // AUTH-P1 (S3): nothing was found for this person, so Create is the main button and "Sign in with GitHub" is the second.
+  expect(create.textContent).toBe("Create a company");
+  expect(create.className).toContain("rv-button-primary");
+  expect(screen.getByTestId("start-github-instead").className).not.toContain("rv-button-primary");
+  expect(screen.getByTestId("start-duplicate").textContent).toMatch(/already on Rovara\? Ask them for an invite/u);
   m.close();
  });
 
  it("'Sign in with GitHub instead' signs out and asks for GitHub next; it is not offered where GitHub sign-in is off", async () => {
   const m = mount();
-  fireEvent.click(await screen.findByTestId("no-company-github-instead"));
+  fireEvent.click(await screen.findByTestId("start-github-instead"));
   await waitFor(() => expect(m.host.signOut).toHaveBeenCalledWith({ next: "github" }));
   expect(m.host.signIn).not.toHaveBeenCalled();
   m.close();
   const off = mount({ github: false });
-  await screen.findByTestId("no-company-create");
-  expect(screen.queryByTestId("no-company-github-instead")).toBeNull();
+  await screen.findByTestId("start-create");
+  expect(screen.queryByTestId("start-github-instead")).toBeNull();
   off.close();
  });
 
@@ -115,13 +116,13 @@ describe("a Slack link opened by a person in no company (G1205-241)", () => {
  });
  it("a look-alike address (/app/account/slack/linked) still moves to the no-company page", async () => {
   const m = start("/app/account/slack/linked");
-  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));
+  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/start"));
   expect(screen.queryByTestId("slack-link-no-company")).toBeNull();
   m.close();
  });
  it("every other address still moves to the no-company page", async () => {
   const m = start("/app/home");
-  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/no-company"));
+  await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app/start"));
   expect(screen.queryByTestId("slack-link-no-company")).toBeNull();
   m.close();
  });

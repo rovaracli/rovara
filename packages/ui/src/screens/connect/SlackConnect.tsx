@@ -1,6 +1,6 @@
 // Guided onboarding PR 11 (design 3b): "Add to Slack" (optional, "Set up later") and what Slack's return came back with. The landing address carries one fixed
 // word (`slack=`); the outcome itself (the workspace's name, the "signed in from A but added to B" question) is kept by Cloud's server for this sign-in.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIntegrationsApi } from "../../api/integrations.js";
 import { useAppHost } from "../../host.js";
@@ -63,6 +63,21 @@ export function AddToSlackStep({ skipped = false, onSkip, onUndoSkip }: { skippe
   <div className="rv-connect-actions"><AddButton label={ws !== undefined && ws !== null ? "Reconnect Slack" : "Add to Slack"} />{onSkip !== undefined && <Button variant="secondary" data-testid="slack-skip" onClick={onSkip}>Set up later</Button>}</div>
   <p className="rv-connect-note">{SLACK_APPROVAL_NOTE}</p>
  </section>;
+}
+
+/**
+ * The body of the project checklist's optional Slack row (AUTH-P1 item 19: Slack is not a company setup step any more). The row itself (title, "Optional") is the checklist's; this is what is
+ * inside it, and `null` while no row should show: the read is under way or failed, or a workspace is connected. It never counts toward the checklist's progress and never blocks.
+ */
+export function useSlackRowBody(): ReactNode {
+ const workspace = useSlackWorkspace(), ws = workspace.data?.workspace;
+ if (workspace.isPending || workspace.isError || (ws !== undefined && ws !== null && ws.state === "connected")) return null;
+ return <div>
+  <p>Rovara answers in Slack threads and posts updates to your project's channel. Slack asks which workspace to add it to.</p>
+  {ws !== undefined && ws !== null && ws.state === "disconnected" && <p role="status">Rovara was removed from <VisibleText text={workspaceWords(ws.teamName)} />. Add it again to reconnect.</p>}
+  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}><AddButton label={ws !== undefined && ws !== null ? "Reconnect Slack" : "Add to Slack"} /></div>
+  <p style={{ fontSize: "0.85em", opacity: 0.8 }}>{SLACK_APPROVAL_NOTE}</p>
+ </div>;
 }
 
 /** This sign-in's kept outcome of Slack's round trip, read once (the server hands it over once; one key, so every reader of it shares the one answer). A connected answer re-reads the workspace. */

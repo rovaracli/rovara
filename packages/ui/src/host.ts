@@ -32,6 +32,12 @@ export interface AppHost {
  signOut(this: void, options?: { next?: "switch" | "github" }): Promise<void>;
  /** The sign-in the last sign-out asked for (read once; "github" after "Sign in with GitHub instead"), or undefined. Absent on a host with one way to sign in. */
  pendingSignIn?(this: void): "github" | undefined;
+ /** S3 "Have an invite?": opens the join page for an invite token the person pasted (already checked by the page), the same page the invite link opens. Absent on a host without invite links. */
+ openInviteLink?(this: void, token: string): void;
+ /** S10: the provider ("slack" or "github") the sign-in that just ended used, read once, so the signed-out page can say that provider stays signed in in this browser. Absent: no note. */
+ signedOutFrom?(this: void): "slack" | "github" | undefined;
+ /** S6: what Code refused in the last sign-in of this browser's join, kept on its join ticket by Cloud's server: the company, the invited address masked, and the verified address that signed in (named on a wrong-email refusal only). Undefined: nothing kept, so the page has its fixed words. */
+ joinProblem?(this: void): Promise<{ kind: "mismatch" | "unverified" | "elsewhere"; companyName: string; invitedEmail: string; signedInEmail?: string } | undefined>;
  /** Where this page runs: a label for a non-production environment ("Beta"; none on production), and whether the `/rovara link` Slack command is installed here. Absent: no label, no command. */
  environment?(this: void): { label?: string; slackLinkCommand?: boolean };
  /** Whether the server now serves a newer build of this app than the page loaded (its small `/app/version` answer, a few minutes apart). Absent on a host with no such server (desktop). Never throws: any failure is "no". */

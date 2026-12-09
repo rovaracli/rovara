@@ -41,7 +41,7 @@ test.describe("S4 link offer", () => {
     expect(page.url()).not.toMatch(/link_code|link_id|state=|idc_|idl_/u);
     expect((await page.context().cookies()).filter((cookie) => cookie.name === "rovara_cloud_session" && cookie.value !== "")).toEqual([]);
     await page.getByTestId("link-account-sign-in").click();
-    await page.waitForURL((address) => address.pathname === ROUTES.noCompany);
+    await page.waitForURL((address) => address.pathname === ROUTES.start);
   });
 
   test("a return with the wrong state is never used: the person lands back on the offer with one fixed sentence, still signed in", async ({ page }) => {
@@ -57,12 +57,12 @@ test.describe("S4 link offer", () => {
     expect((await page.context().cookies()).some((cookie) => cookie.name === "rovara_cloud_session" && cookie.value !== "")).toBe(true);
   });
 
-  test("'No, keep these separate' tells Code and goes to the no-company page", async ({ page }) => {
+  test("'No, keep these separate' tells Code and goes to the Start page", async ({ page }) => {
     await freshSignIn(page, "sam", { company: false });
     await authP2(page, { person: "sam", offer: { state: "offered", signedInWith: "slack", existingMethods: ["github"] } });
     await page.goto(ROUTES.home);
     await page.getByTestId("link-account-decline").click();
-    await page.waitForURL((address) => address.pathname === ROUTES.noCompany);
+    await page.waitForURL((address) => address.pathname === ROUTES.start);
     await expect(page.getByTestId("found-for-you")).toHaveCount(0);
   });
 });

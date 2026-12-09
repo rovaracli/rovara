@@ -622,15 +622,34 @@ describe("the app's API, answered from Code as the person", () => {
     expect(JSON.parse(decisions!.body)).toEqual({ error: { code: "NOT_FOUND", message: "Decision cards aren't on Rovara Code yet." } });
   });
 
-  it("signs out only with the CSRF token, and clears the cookie either way", async () => {
-    const { call, signIn, store } = setUp();
+  it("signs out only with the CSRF token: a missing or wrong one is a 403 that keeps the sign-in and the cookie (AUTH-P1)", async () => {
+    const { call, signIn, store, code } = setUp();
     const { cookie, csrf } = await signIn();
     const id = cookie.split("=")[1]!;
-    await call("POST", "/v1/auth/browser/sign-out", { cookie });
-    expect(await store.get(id)).toBeDefined();
+    for (const wrong of [undefined, "", "wrong", `${csrf}x`, csrf.slice(1)]) {
+      const refused = await call("POST", "/v1/auth/browser/sign-out", { cookie, ...(wrong === undefined ? {} : { csrf: wrong }) });
+      expect({ wrong, status: refused!.status, cookie: refused!.headers["set-cookie"] }).toEqual({ wrong, status: 403, cookie: undefined });
+      expect(JSON.parse(refused!.body)).toEqual({ error: { code: "CSRF_INVALID", message: "Refresh the page and try again." } });
+      expect(await store.get(id)).toBeDefined();
+    }
+    // Nothing was ended at Code either.
+    expect(code.calls.filter((entry) => entry.path === "/v1/auth/revoke")).toEqual([]);
     const out = await call("POST", "/v1/auth/browser/sign-out", { cookie, csrf });
+    expect(out!.status).toBe(204);
     expect(out!.headers["set-cookie"]).toContain("Max-Age=0");
     expect(await store.get(id)).toBeUndefined();
+  });
+
+  it("signing out with no live sign-in (no cookie, an ended one) is already done: 204 and the cookie is cleared", async () => {
+    const { call, signIn } = setUp();
+    const { cookie, csrf } = await signIn();
+    const bare = await call("POST", "/v1/auth/browser/sign-out", {});
+    expect(bare!.status).toBe(204);
+    expect(bare!.headers["set-cookie"]).toContain("Max-Age=0");
+    expect((await call("POST", "/v1/auth/browser/sign-out", { cookie, csrf }))!.status).toBe(204);
+    const again = await call("POST", "/v1/auth/browser/sign-out", { cookie, csrf });
+    expect(again!.status).toBe(204);
+    expect(again!.headers["set-cookie"]).toContain("Max-Age=0");
   });
 
   it("ends the sign-in at Code on sign-out: Code's revoke with the refresh token and Cloud's client", async () => {

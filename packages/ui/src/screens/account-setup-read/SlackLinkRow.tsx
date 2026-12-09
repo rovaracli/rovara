@@ -15,7 +15,7 @@ import { ReadState } from "./ReadState.js";
 import { COULDNT_REFRESH, STALE_REFUSAL, rereadFailed, useNoteWrite, useScopedRead, useWritable } from "./read-model.js";
 
 const ROW = "Your Slack account";
-const HOW = "Message Rovara in Slack and tap the link it sends you.";
+const HOW = "Use Connect Slack under How you sign in: it signs you in with Slack and links it to you. Or message Rovara in Slack and tap the link it sends you. Either way it is the same one link.";
 
 export function SlackLinkRow() {
  const host = useAppHost(), api = createApiClient(host), query = useQueryClient(), location = useLocation(), navigate = useNavigate();
