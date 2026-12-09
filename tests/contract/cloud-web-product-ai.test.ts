@@ -63,18 +63,19 @@ function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof
 }
 /**
  * Auth phase 0 (design 2026-12-09, item 10 and 12): a named test environment's server also gets CLOUD_ENVIRONMENT_LABEL (its name as a word), production
- * does not, and no environment gets CLOUD_SLACK_LINK_COMMAND (the `/rovara link` hint stays off until the slash command is installed). Taken out again (checked to be on every server function of a named environment and on none of production's),
- * the template hashes to what it was: so nothing else moved.
+ * does not; production alone gets CLOUD_SLACK_LINK_COMMAND "on" (the `/rovara` slash command is installed on the production Slack app only). Taken out again (each label checked to be on every
+ * server function of a named environment and on none of production's; the command setting on production's and on none of any other's), the template hashes to what it was: so nothing else moved.
  */
 function withoutEnvironmentWords(template: ReturnType<typeof synth>, environmentName: string): ReturnType<typeof synth> {
   const t = structuredClone(template);
-  let found = 0, servers = 0;
+  let found = 0, servers = 0, command = 0;
   for (const resource of Object.values(t.Resources)) {
     const variables = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
     if (resource.Type !== "AWS::Lambda::Function" || variables === undefined || !("CLOUD_ORIGIN_PARAMETER" in variables)) continue;
     servers++;
-    // The `/rovara link` hint is off in every environment (the slash command is not installed anywhere): never set.
-    expect(variables).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
+    // The `/rovara link` hint is on in production only (the slash command is installed on the production Slack app, not the beta one).
+    if (environmentName === "production") { expect(variables.CLOUD_SLACK_LINK_COMMAND).toBe("on"); delete variables.CLOUD_SLACK_LINK_COMMAND; command++; }
+    else expect(variables).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
     if ("CLOUD_ENVIRONMENT_LABEL" in variables) {
       expect(variables.CLOUD_ENVIRONMENT_LABEL).toBe(environmentName === "staging" ? "Staging" : environmentName);
       delete variables.CLOUD_ENVIRONMENT_LABEL; found++;
@@ -82,6 +83,7 @@ function withoutEnvironmentWords(template: ReturnType<typeof synth>, environment
   }
   expect(servers).toBeGreaterThan(0);
   expect(found).toBe(environmentName === "production" ? 0 : servers);
+  expect(command).toBe(environmentName === "production" ? servers : 0);
   return t;
 }
 /**

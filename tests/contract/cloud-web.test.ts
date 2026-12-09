@@ -32,8 +32,9 @@ describe("the page's environment label (auth phase 0, item 10)", () => {
     expect(variables("beta")).toMatchObject({ CLOUD_ENVIRONMENT_LABEL: "Beta" });
     expect(variables("production")).not.toHaveProperty("CLOUD_ENVIRONMENT_LABEL");
   });
-  it("leaves the `/rovara link` hint OFF everywhere, beta included: the /rovara slash command is not installed in any Slack workspace (2026-12-09)", () => {
-    for (const name of ["beta", "staging", "production", "qa-2"]) expect(variables(name), name).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
+  it("turns the `/rovara link` hint ON in production only: the /rovara slash command is installed on the production Slack app, not on the beta one (2026-12-09)", () => {
+    expect(variables("production")).toMatchObject({ CLOUD_SLACK_LINK_COMMAND: "on" });
+    for (const name of ["beta", "staging", "qa-2", "dev", "test"]) expect(variables(name), name).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
   });
   it("makes the label from letters and digits only", () => {
     expect([environmentLabel("beta"), environmentLabel("qa-2"), environmentLabel("--"), environmentLabel('x"><b>')]).toEqual(["Beta", "Qa 2", "Test", "X b"]);
