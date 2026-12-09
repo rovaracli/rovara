@@ -44,6 +44,8 @@ const bool = (value: unknown): boolean | undefined => (typeof value === "boolean
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);
 const records = (value: unknown): Array<Record<string, unknown>> => (Array.isArray(value) ? value.filter(isRecord) : []);
 
+/** A task that holds one of the person's places, as Code names it to a task that waits. */
+export interface QueueHolder { taskId: string; sessionId?: string | undefined; title: string; needsPerson: boolean }
 export interface ReadTask {
  /** A failed advisory plan check, kept beside the plan rather than used as the task headline. */
  advisoryPlanFailure?: string | undefined;
@@ -57,6 +59,10 @@ export interface ReadTask {
  queueLine?: string | undefined;
  /** Its place in line (1 starts next), for ordering the waiting tasks. */
  queuePosition?: number | undefined;
+ /** Why it waits, as Code names it (`all_need_you`, `some_running`, `company_full`, `waiting`); absent from an older Code. The page branches on `company_full` alone (an admin can raise the company's limit in Settings). */
+ queueReason?: string | undefined;
+ /** The tasks that hold the person's places (Code's `queue.holders`), those that wait on a person first. Absent from an older Code and for a reader who may not see them. */
+ queueHolders?: readonly QueueHolder[] | undefined;
  /** The task started from the line under a limit lowered while it waited: Code's short line, as the project card shows it ("Limit lowered to $2.50 while it waited"; without the amount for a reader who may not see money). Absent on every other task. */
  limitLoweredWords?: string | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
@@ -139,6 +145,23 @@ function planWrittenOf(workflow: Record<string, unknown>): boolean | undefined {
  if (served !== undefined) return served;
  return Array.isArray(workflow["artifacts"]) ? records(workflow["artifacts"]).some(artifact => artifact["type"] === "plan") : undefined;
 }
+/** Why a waiting task waits: Code's own machine word, from the served row (`queueReason`) or the task read's `queue.reason`. Only its shape is read. */
+function queueReasonOf(raw: Record<string, unknown>): string | undefined {
+ const served = str(raw["queueReason"]) ?? (isRecord(raw["queue"]) ? str(raw["queue"]["reason"]) : undefined);
+ return served !== undefined && /^[a-z][a-z0-9_]{0,39}$/u.test(served) ? served : undefined;
+}
+/** The tasks that hold the person's places: the served row's `queueHolders`, or the task read's `queue.holding`. A holder without an id, a title and whether it waits on a person is left out. */
+function queueHoldersOf(raw: Record<string, unknown>): readonly QueueHolder[] | undefined {
+ const served = Array.isArray(raw["queueHolders"]) ? raw["queueHolders"] : isRecord(raw["queue"]) && Array.isArray(raw["queue"]["holders"]) ? raw["queue"]["holders"] : isRecord(raw["queue"]) && Array.isArray(raw["queue"]["holding"]) ? raw["queue"]["holding"] : undefined;
+ if (served === undefined) return undefined;
+ const holders = served.slice(0, 20).filter(isRecord).flatMap((holder): QueueHolder[] => {
+  const taskId = str(holder["taskId"]), title = str(holder["title"]), sessionId = str(holder["sessionId"]);
+  return taskId === undefined || taskId === "" || title === undefined || typeof holder["needsPerson"] !== "boolean" ? [] : [{ taskId, ...(sessionId !== undefined && /^ses_[0-9a-z]{20}$/u.test(sessionId) ? { sessionId } : {}), title, needsPerson: holder["needsPerson"] }];
+ });
+ return holders.length === 0 ? undefined : holders;
+}
+/** Whether the task waits for a place in its person's line: Code's queue block says so (its place in line), whatever the task's status; an older Code that sends no block says it only through a STARTING task's queue line. */
+export const waitsInLine = (task: Pick<ReadTask, "queueLine" | "queuePosition" | "status">): boolean => task.queuePosition !== undefined || (task.queueLine !== undefined && task.status === "STARTING");
 /** The line a waiting task's row says: the list's own (`queueLine`) or one made from the task view's place in line. Undefined for a task that is not waiting. */
 function queueLineOf(raw: Record<string, unknown>): string | undefined {
  const served = str(raw["queueLine"]);
@@ -165,6 +188,8 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("advisoryPlanFailure", advisoryPlanFailure(raw, workflow?.["state"])),
   startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
   ...opt("queueLine", queueLineOf(raw)),
+  ...opt("queueReason", queueReasonOf(raw)),
+  ...opt("queueHolders", queueHoldersOf(raw)),
  ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   ...(raw["failedChecks"] === true || records(raw["mergeTracking"]).some(trackedCheckFailing) ? { failedChecks: true as const } : {}),
@@ -490,6 +515,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (openRoundOf(task) !== undefined) return { ...base, group: "you", tone: "wait", need: "Answer questions", line: STAGE_WORDS["UNDERSTAND"]!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (taskMerged(task)) return { ...base, ...none, group: "done", tone: "ok", line: "Merged" };
  if (task.status === "CLOSED" || task.status === "CANCELLED") return { ...base, ...none, group: "done", tone: "idle", line: task.status === "CLOSED" ? "Closed" : "Stopped" };
+ // Code's queue block says the task waits for a place (a new start, or a run resumed after a pause): it waits, whatever step its workflow shows. Nothing runs and nothing is spent.
+ if (task.queuePosition !== undefined && task.queueLine !== undefined && task.status !== "FAILED" && task.status !== "INTERRUPTED") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  if ((task.status === "FAILED" && task.advisoryPlanFailure === undefined) || task.status === "INTERRUPTED" || state === "BLOCKED") {
   const waited = now.getTime() - Date.parse(waitingSince), ended = endedWords(task);
   // Stopped for a week with nobody acting on it: it no longer asks for the person's attention. "Ended earlier" says how long, and Close or Continue are on its page.
@@ -504,7 +531,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (task.workflow === undefined && task.status === "SUCCEEDED" && task.detailUnread === true) return { ...base, ...none, group: "run", tone: "idle", line: "Open it to see its step" };
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
  // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
- if (task.queueLine !== undefined && task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
+ if (waitsInLine(task) && task.queueLine !== undefined) return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }

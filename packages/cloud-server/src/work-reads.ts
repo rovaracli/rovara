@@ -1,4 +1,4 @@
-import { engineText } from "./engine-text.js";
+import { ENGINE_WORD, engineText } from "./engine-text.js";
 import { parseTaskMoneyV1 } from "./task-money.js";
 import { DeveloperTaskViewSchema, QUEUED_PLAIN, queuedLine } from "@agentx/contracts/web";
 // The Work page's reads (the split inbox, DEC 223): the person's tasks and, for the one task they select, its plan, proof index, events and plan comments.
@@ -169,19 +169,44 @@ export function roundOf(raw: unknown): Record<string, unknown> | undefined {
   return { round, questions };
 }
 
+/** The most tasks one queue block names (Code's `PLACE_HOLDERS_MAX`). */
+const QUEUE_HOLDERS_MAX = 20;
+const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
+type QueueHolder = { taskId: string; sessionId?: string; title: string; needsPerson: boolean };
+
+/**
+ * The block of a task that waits for a place (Code: the list row's `queue`, `{ position, reason, words, holders }`; the task read's `queue` has the same place and words, and `holding` for `holders`). Read only for a whole-number place in line from 1;
+ * `reason` only when it is one Code names, `words` as sent (plain text, capped), and each holder only with its id, a title and whether it waits on a person. A Code that sends no block (an older one) leaves the row with none, and the readers below fall back
+ * on the status line.
+ */
+function queueBlockOf(raw: Record<string, unknown>): { position: number; reason?: string; words?: string; holders: QueueHolder[] } | undefined {
+  const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined;
+  const position = queue?.["position"];
+  if (queue === undefined || typeof position !== "number" || !Number.isInteger(position) || position < 1) return undefined;
+  // Why it waits is a machine word of Code's (`all_need_you`, `some_running`, `company_full`, `waiting`): only its shape is read, so a cause Code adds later is passed on.
+  const reason = typeof queue["reason"] === "string" && ENGINE_WORD.test(queue["reason"]) ? queue["reason"] : undefined;
+  const served = list(queue["holders"] ?? queue["holding"], QUEUE_HOLDERS_MAX).filter(isRecord);
+  const holders = served.flatMap((holder): QueueHolder[] => {
+    const taskId = text(holder["taskId"], 100), title = text(holder["title"], 320), sessionId = text(holder["sessionId"], 100);
+    // The link is only ever to a session id of the shape Code gives a task (`ses_` and 20 hex digits); anything else leaves the holder without a link.
+    return taskId === undefined || taskId === "" || title === undefined || typeof holder["needsPerson"] !== "boolean" ? [] : [{ taskId, ...(sessionId !== undefined && SESSION_ID.test(sessionId) ? { sessionId } : {}), title, needsPerson: holder["needsPerson"] }];
+  });
+  const words = engineText(queue["words"], 200);
+  return { position, ...(reason === undefined ? {} : { reason }), ...(words === undefined ? {} : { words }), holders };
+}
+
 /** The place in line a row carries (its `queue.position`), for ordering the waiting tasks; absent on every other row. */
 function queuePositionOf(raw: Record<string, unknown>): number | undefined {
-  const position = isRecord(raw["queue"]) ? raw["queue"]["position"] : undefined;
-  return typeof position === "number" && Number.isInteger(position) && position >= 1 ? position : undefined;
+  return queueBlockOf(raw)?.position;
 }
 
 /**
- * What the list says of a task that waits in its person's line (Code 1.21): Code's own sentence for the place in line (`queue.words`, as sent) when the row carries it, else the place in line in Cloud's words, else the reason Code's status line gives. Only a task Code says is queued reads so; every other row has none.
+ * What the list says of a task that waits in its person's line: Code's own sentence (`queue.words`, as sent: the place in line, why, and what to do) when the row carries it, else the place in line in Cloud's words (a block with no sentence), else the
+ * reason Code's status line gives (an older Code, whose list row carries no block). Only a task Code says is queued reads so; every other row has none.
  */
 function queueLineOf(raw: Record<string, unknown>): string | undefined {
-  const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined;
-  const position = queue?.["position"];
-  if (typeof position === "number" && Number.isInteger(position) && position >= 1) return engineText(queue?.["words"], 200) ?? queuedLine(position);
+  const block = queueBlockOf(raw);
+  if (block !== undefined) return block.words ?? queuedLine(block.position);
   const view = isRecord(raw["statusView"]) ? raw["statusView"] : undefined;
   if (view?.["state"] !== "queued") return undefined;
   const reason = text(view["reason"], 200);
@@ -221,6 +246,8 @@ export function workTask(raw: unknown): Record<string, unknown> | undefined {
     startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
     queueLine: queueLineOf(raw),
     queuePosition: queuePositionOf(raw),
+    queueReason: queueBlockOf(raw)?.reason,
+    queueHolders: ((holders) => (holders === undefined || holders.length === 0 ? undefined : holders))(queueBlockOf(raw)?.holders),
     limitLoweredWords: loweredWordsOf(raw, parseTaskMoneyV1(raw["money"])?.taskId === raw["taskId"]),
     // Served pull request tracking that says a check is failing on an open pull request: the page does not count Checks and review as finished.
     failedChecks: list(raw["mergeTracking"], 32).filter(isRecord).some((tracked) => tracked["state"] === "open" && (tracked["ci"] === "failing" || (Array.isArray(tracked["failingChecks"]) && tracked["failingChecks"].length > 0))) ? true : undefined,
