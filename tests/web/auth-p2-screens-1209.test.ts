@@ -141,7 +141,11 @@ describe("S4 link offer", () => {
     expect(isSignInLinkProviderUrl("https://github.com/login/oauth/authorize?client_id=x&state=idl_1&code_challenge=y")).toBe(true);
     expect(isSignInLinkProviderUrl("https://slack.com/openid/connect/authorize?client_id=x&state=idl_1")).toBe(true);
     for (const bad of ["http://github.com/login/oauth/authorize", "https://github.com.evil.example/login/oauth/authorize", "https://github.com/login/oauth/access_token", "https://slack.com/oauth/v2/authorize", "https://github.com:8443/login/oauth/authorize",
-      "https://user:pw@github.com/login/oauth/authorize", "https://github.com/login/oauth/authorize#x", "https://evil.example/x", "javascript:alert(1)", "https://github.com/login/oauth/authorize ", "/app"]) expect(isSignInLinkProviderUrl(bad), bad).toBe(false);
+      "https://user:pw@github.com/login/oauth/authorize", "https://github.com/login/oauth/authorize#x", "https://evil.example/x", "javascript:alert(1)", "https://github.com/login/oauth/authorize ", "/app",
+      // Host confusion: a subdomain, a look-alike suffix, credentials before an @, an encoded dot, a trailing dot, a backslash, upper case.
+      "https://evilgithub.com/login/oauth/authorize", "https://api.github.com/login/oauth/authorize", "https://slack.com.evil.example/openid/connect/authorize", "https://evil.slack.com/openid/connect/authorize",
+      "https://github.com@evil.example/login/oauth/authorize", "https://evil.example@github.com/login/oauth/authorize", "https://github.com%2eevil.example/login/oauth/authorize", "https://github.com./login/oauth/authorize",
+      "https://evil.example\\@github.com/login/oauth/authorize", "https://GITHUB.com/login/oauth/authorize", "//github.com/login/oauth/authorize"]) expect(isSignInLinkProviderUrl(bad), bad).toBe(false);
   });
 
   it("only the landing words are ever read from the address (anything else is nothing)", () => {
@@ -415,6 +419,21 @@ describe("#26 sign in again in place", () => {
     await createApiClient(m.host).get("/v1/app/projects", { parse: value => value }).catch(() => undefined);
     fireEvent.click(await screen.findByTestId("session-ended-sign-in"));
     await waitFor(() => expect(m.navigate).toHaveBeenCalledWith("/app"));
+    m.close();
+  });
+
+  it("a 'signed-in' word with no sign-in behind it (any page of the site can send one) keeps the dialog: only a fresh read of the person closes it", async () => {
+    // The window reports "signed-in" but the session is still ended: the nav read is refused and the cache still holds the old person's nav.
+    let navReads = 0;
+    const m = show(h(SessionEnded), req => req.path === "/v1/app/nav" ? (navReads++ === 0 ? nav(PERSON) : refused(401, "AUTH_REQUIRED", "x")) : req.path === "/v1/app/projects" ? refused(401, "AUTH_REQUIRED", "x") : ok({}), { extra: { signInInPlace: async () => "signed-in" as const } });
+    await m.query.fetchQuery({ queryKey: ["nav"], queryFn: () => createApiClient(m.host).get("/v1/app/nav", { parse: value => value }) });
+    await createApiClient(m.host).get("/v1/app/projects", { parse: value => value }).catch(() => undefined);
+    fireEvent.click(await screen.findByTestId("session-ended-sign-in"));
+    await waitFor(() => expect(navReads).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.getByTestId("session-ended-sign-in").getAttribute("aria-busy")).not.toBe("true"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByTestId("session-ended-sign-in")).toBeTruthy();
+    expect(m.navigate).not.toHaveBeenCalled();
     m.close();
   });
 

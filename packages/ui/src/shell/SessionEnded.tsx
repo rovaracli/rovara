@@ -29,8 +29,13 @@ export function SessionEnded() {
     if (result === "blocked") { setStep("blocked"); return; }
     if (result === "cancelled") { setStep("cancelled"); return; }
     rearmSessionEnd(host);
+    const readBefore = query.getQueryState<AppNav>(["nav"])?.dataUpdatedAt ?? 0;
     await query.refetchQueries({ queryKey: ["nav"] });
-    const after = query.getQueryData<AppNav>(["nav"])?.me.developerId;
+    // Only a fresh, successful read counts: a failed read keeps the old person's data in the cache, and the "signed-in" word can come from any page of this site
+    // (anyone can open /app/signed-in), so the dialog stays until the server itself answers for a signed-in person.
+    const read = query.getQueryState<AppNav>(["nav"]);
+    if (read === undefined || read.status !== "success" || read.dataUpdatedAt <= readBefore) { setStep("ask"); return; }
+    const after = read.data?.me.developerId;
     // Someone else (or nobody we can read) is signed in now: a clean start, never one person's page under another's sign-in.
     if (after === undefined || after !== who.current) { host.navigate("/app"); return; }
     setStep("closed");
