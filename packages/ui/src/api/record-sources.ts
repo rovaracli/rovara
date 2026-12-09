@@ -1,3 +1,4 @@
+import { sessionEnded } from "./session-ended.js";
 // The project's Team record sources, as the Sources tab's editors see and change them (source-row lane T5). The admin view comes only from a live browser session; the writes go to the same route.
 // A write is sent once and never retried. The route answers some refusals with a flat `{code, message}` body (SOURCE_REMOVAL_RUNNING, SOURCE_CLEARING, SOURCE_REMOVAL_BUSY, SOURCE_NOT_ALLOWED, SOURCE_KIND_NOT_YET), which the shared client cannot read,
 // so a write reads its own refusal here. Only the fixed `code` is kept; the server's text is never shown.
@@ -36,10 +37,10 @@ export async function writeSource(host: AppHost, project: string, body: SourceWr
  let response;
  try { response = await host.transport.request({ method: "POST", path: sourcesPath(project), body, retry: "never" }); }
  catch (error) {
-  if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED") host.signIn(host.currentPath(), { automatic: true }); throw error; }
+  if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED") sessionEnded(host); throw error; }
   throw new ApiError(0, "NETWORK_ERROR", "Couldn't reach Rovara. Check your connection and try again.");
  }
- if (response.status === 401) { host.signIn(host.currentPath(), { automatic: true }); throw new ApiError(401, "AUTH_REQUIRED", "Sign in to continue."); }
+ if (response.status === 401) { sessionEnded(host); throw new ApiError(401, "AUTH_REQUIRED", "Sign in to continue."); }
  if (response.status < 200 || response.status >= 300) throw new ApiError(response.status, codeOf(response.body), "Rovara couldn't complete this request.");
  try { return SourceWriteReplyReaderSchema.parse(response.body); } catch { throw new ApiError(502, "INVALID_RESPONSE", "Rovara returned an unreadable response. Reload this page."); }
 }

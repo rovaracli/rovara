@@ -14,6 +14,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { AuthStage } from "../signed-out/AuthStage.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
+import { FoundForYou } from "../auth-p2/FoundForYou.js";
 import { REQUEST_ACCESS_HREF } from "./request-access.js";
 import "./onboarding.css";
 
@@ -50,6 +51,7 @@ export function NoCompanyScreen() {
   return (
     <AuthStage testId="no-company" eyebrow="Rovara" identity>
       <PageHeader title={first === undefined ? "Let's find your team" : `Welcome, ${first}. Let's find your team.`} description={who.slack ? NO_COMPANY_SLACK_WORDS : "You're not in a company yet. Rovara works inside a company: its people, projects and rules."} focusOnMount />
+      <FoundForYou />
       <Message data-testid="no-company-invite">Have an invite? Open the link you were sent.</Message>
       {/* SLACK-LINK-L1: the common reason for landing here is a Slack sign-in by someone who already has a Rovara account that signs in with GitHub (a sign-in is matched by its exact identity, never by email). */}
       <Message data-testid="no-company-github">{NO_COMPANY_GITHUB_WORDS}</Message>

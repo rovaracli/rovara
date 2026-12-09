@@ -1,3 +1,4 @@
+import { sessionEnded } from "./session-ended.js";
 // The Add form's pickers (source-row lane T10): `GET .../record/sources/options?kind=slack|linear|jira&cursor=`, read live, a page at a time, only while the Add form shows that kind. Nothing is kept: the list is
 // read again each time the form picks the kind. The route answers its refusals with a flat `{code, message}` body that the shared client cannot read, so this reads the transport itself and keeps only the fixed
 // `code` (the screen has its own words); the server's text is never shown. Imported only by the lazy editing screen.
@@ -18,10 +19,10 @@ async function readPage(host: AppHost, project: string, kind: SourcePickerKind, 
  let response;
  try { response = await host.transport.request({ method: "GET", path: sourcesPath(project) + "/options" + query, retry: "never" }); }
  catch (error) {
-  if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED") host.signIn(host.currentPath(), { automatic: true }); throw error; }
+  if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED") sessionEnded(host); throw error; }
   throw new ApiError(0, "NETWORK_ERROR", "Couldn't reach Rovara. Check your connection and try again.");
  }
- if (response.status === 401) { host.signIn(host.currentPath(), { automatic: true }); throw new ApiError(401, "AUTH_REQUIRED", "Sign in to continue."); }
+ if (response.status === 401) { sessionEnded(host); throw new ApiError(401, "AUTH_REQUIRED", "Sign in to continue."); }
  if (response.status < 200 || response.status >= 300) throw new ApiError(response.status, codeOf(response.body), "Rovara couldn't complete this request.");
  try { return SourceOptionsViewReaderSchema.parse(response.body); } catch { throw new ApiError(502, "INVALID_RESPONSE", "Rovara returned an unreadable response."); }
 }

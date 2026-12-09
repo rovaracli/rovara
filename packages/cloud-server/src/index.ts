@@ -61,6 +61,9 @@ export { CONNECT_TTL_MS, connectBack, connectCallbackPath, connectCookieName, co
 export { SLACK_CALLBACK_PATH, SLACK_OUTCOMES, SLACK_WORDS } from "./slack-connect.js";
 export { LESSONS_SLACK_WORDS } from "./lessons-slack-switch.js";
 export { LINK_FAILURES, LINK_LANDING, LINK_METHODS, LINK_TTL_MS, SIGN_IN_LINK_WORDS, linkPendingKey, type LinkPending } from "./sign-in-links.js";
+export { IDENTITY_LINK_FAILURES, IDENTITY_LINK_LANDING, IDENTITY_LINK_TTL_MS, IDENTITY_LINK_WORDS, IDENTITY_STATE_PREFIX, identityLinkPendingKey, type IdentityLinkPending } from "./identity-link.js";
+export { SECURITY_WORDS } from "./account-security.js";
+export { JOIN_CLOUD_WORDS, JOIN_POLICIES, JOIN_WORDS } from "./join-requests.js";
 export { LINEAR_CALLBACK_PATH, LINEAR_OUTCOMES, LINEAR_WORDS } from "./linear-connect.js";
 export { LINEAR_LINK_LANDING, LINEAR_LINK_OUTCOMES, LINEAR_LINK_WORDS } from "./linear-link.js";
 export { SLACK_LINK_REFUSALS, SLACK_LINK_WORDS } from "./slack-person-link.js";

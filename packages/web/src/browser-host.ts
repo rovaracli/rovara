@@ -2,7 +2,7 @@ import { logResponseShapeFailure } from "../../ui/src/api/response-shape.js";
 import { AppMeResponseReaderSchema, DECISION_FOCUS_PARAM, INVITE_LINK_TOKEN, RealtimeTokenResponseReaderSchema, SessionIdSchema } from "@agentx/contracts/web";
 import type { ApiRequest, ApiResponse, AppHost, RealtimeSocket } from "@agentx/ui";
 import { ApiError, createApiClient, SIGN_IN_REPEAT_GUARD_MS } from "@agentx/ui";
-import { safeExternalUrl, isGithubAuthorizeUrl, isGithubInstallationUrl, isLinearAuthorizeUrl, isLinearLinkUrl, isSlackAuthorizeUrl } from "../../ui/src/text/links.js";
+import { safeExternalUrl, isGithubAuthorizeUrl, isGithubInstallationUrl, isLinearAuthorizeUrl, isLinearLinkUrl, isSignInLinkProviderUrl, isSlackAuthorizeUrl } from "../../ui/src/text/links.js";
 export interface BrowserWindow {
  // Lane A: optional on hosts without clipboard support; never falls back to storage.
  navigator?: Pick<Navigator, "clipboard">;
@@ -155,7 +155,7 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    return { onOpen: listener => { socket.addEventListener("open", listener);return () => socket.removeEventListener("open", listener); }, onMessage: listener => { const receive = (event: MessageEvent<unknown>) => listener(event.data);socket.addEventListener("message", receive);return () => socket.removeEventListener("message", receive); }, onClose: listener => { socket.addEventListener("close", listener);return () => socket.removeEventListener("close", listener); }, onError: listener => { socket.addEventListener("error", listener);return () => socket.removeEventListener("error", listener); }, send: data => socket.send(data), close: () => socket.close() };
   },
   openExternal(url) { const safe = safeExternalUrl(url);if (safe !== undefined) win.open(safe, "_blank", "noopener,noreferrer"); },
-  navigate(url) { if (isGithubInstallationUrl(url) || isGithubAuthorizeUrl(url) || isSlackAuthorizeUrl(url, win.location.origin) || isLinearAuthorizeUrl(url, win.location.origin) || isLinearLinkUrl(url, win.location.origin)) { win.location.assign(url);return; }const safe = returnPath(url);if (safe !== url) throw new Error("Invalid app destination.");win.location.assign(safe); },
+  navigate(url) { if (isGithubInstallationUrl(url) || isGithubAuthorizeUrl(url) || isSlackAuthorizeUrl(url, win.location.origin) || isLinearAuthorizeUrl(url, win.location.origin) || isLinearLinkUrl(url, win.location.origin) || isSignInLinkProviderUrl(url)) { win.location.assign(url);return; }const safe = returnPath(url);if (safe !== url) throw new Error("Invalid app destination.");win.location.assign(safe); },
   saveFile(name, data) { const url = win.URL.createObjectURL(data), link = win.document.createElement("a");try { link.href = url;link.download = name;win.document.body.appendChild(link);link.click(); } finally { link.remove();win.URL.revokeObjectURL(url); } },
   lastWorkspace: () => lastWorkspace(),
   async signInOffer() {
@@ -193,6 +193,27 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
    try { win.sessionStorage.setItem(key, String(Date.now())); } catch { /* Blocked preference storage does not prevent a deliberate sign-in. */ }
    win.location.assign("/v1/auth/browser/authorize?return_to=" + encodeURIComponent(destination) + (options?.join === true ? "&join=1" : "")
     + (options?.method === "slack" || options?.method === "github" ? "&method=" + options.method : "") + (hint === undefined ? "" : "&slack_team=" + hint) + (options?.method === "github" && options.chooseAccount === true ? "&prompt=select_account" : ""));
+  },
+  // #26: sign in again in a small window while this page stays as it is. The window ends on /app/signed-in, which tells this page (same-origin BroadcastChannel) and closes itself.
+  signInInPlace() {
+   const Channel = (win as unknown as { BroadcastChannel?: typeof BroadcastChannel }).BroadcastChannel;
+   if (Channel === undefined) return Promise.resolve("blocked" as const);
+   const popup = win.open("/app/sign-in?reason=expired&return_to=" + encodeURIComponent("/app/signed-in"), "rovara-sign-in", "popup,width=520,height=760") as { close(): void; closed: boolean } | null | undefined;
+   if (popup === null || popup === undefined) return Promise.resolve("blocked" as const);
+   return new Promise(resolve => {
+    const channel = new Channel("rovara-signed-in");
+    let finished = false;
+    const finish = (result: "signed-in" | "cancelled") => {
+     if (finished) return;
+     finished = true;clearInterval(poll);clearTimeout(limit);channel.close();
+     // A new sign-in has a new CSRF value: the next write reads it again.
+     if (result === "signed-in") csrf = undefined;
+     resolve(result);
+    };
+    channel.onmessage = event => { if (event.data === "signed-in") { finish("signed-in");try { popup.close(); } catch { /* it closes itself */ } } };
+    const poll = setInterval(() => { if (popup.closed) finish("cancelled"); }, 700);
+    const limit = setTimeout(() => { finish("cancelled");try { popup.close(); } catch { /* already closed */ } }, 15 * 60_000);
+   });
   },
   // DEC 253z: the invite link's token stays in the page's fragment (never sent as a URL); Cloud's server looks it up and keeps the join ticket.
   async lookUpInvite() {

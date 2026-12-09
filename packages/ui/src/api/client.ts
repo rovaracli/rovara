@@ -7,6 +7,7 @@ import { isConfirmUrl } from "../text/links.js";
 import { ApiError, apiError, actionErrorRoutes, isServerThrottleAnswer } from "./errors.js";
 import { accessEndedCode } from "./served-read.js";
 import { noteInboxChanged } from "./inbox-changed.js";
+import { sessionEnded } from "./session-ended.js";
 /** The shared confirmation metadata a 202 may carry (the company policy save uses it); absent on ordinary confirmations. */
 export type SoleOwnerConfirmation = z.infer<typeof SoleOwnerConfirmationSchema>;
 export interface Reader<T> { parse(value: unknown): T }
@@ -14,7 +15,6 @@ export type SendResult<T> = { kind: "done"; value: T } | { kind: "needs_confirma
 const idempotent = (body: unknown) => typeof body === "object" && body !== null && "requestId" in body && typeof body.requestId === "string" && body.requestId !== "";
 const retryDelay = (attempt: number) => RETRY_DELAYS_MS[attempt]! * (1 + Math.random() * 0.3);
 const sleep = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
-const redirectedHosts = new WeakSet<AppHost>();
 export function createApiClient(host: AppHost) {
  async function request(input: ApiRequest): Promise<ApiResponse> {
   const readRequest = input.method === "GET" || input.method === "HEAD";
@@ -24,14 +24,14 @@ export function createApiClient(host: AppHost) {
    let response: ApiResponse;
    try { response = await host.transport.request(input); }
    catch (error) {
-    if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED" && !redirectedHosts.has(host)) { redirectedHosts.add(host);host.signIn(host.currentPath(), { automatic: true }); }throw error; }
+    if (error instanceof ApiError) { if (error.code === "AUTH_REQUIRED") sessionEnded(host);throw error; }
     if (retry && attempt < RETRY_DELAYS_MS.length) { await sleep(retryDelay(attempt));continue; }
     throw new ApiError(0, "NETWORK_ERROR", "Couldn't reach Rovara. Check your connection and try again.");
    }
    // Access ends even at 2xx/5xx and even with a malformed error envelope. Preserve that signal before retries or schema parsing.
    const accessCode = readRequest ? accessEndedCode(response.body) : undefined;
    if (accessCode !== undefined) {
-    if ((accessCode === "AUTH_REQUIRED" || accessCode === "SESSION_EXPIRED") && !redirectedHosts.has(host)) { redirectedHosts.add(host);host.signIn(host.currentPath(), { automatic: true }); }
+    if (accessCode === "AUTH_REQUIRED" || accessCode === "SESSION_EXPIRED") sessionEnded(host);
     const error = apiError(response.status, response.body, host.origin);
     throw error.code === accessCode ? error : new ApiError(response.status, accessCode, "This information is no longer available to you.");
    }
@@ -41,7 +41,7 @@ export function createApiClient(host: AppHost) {
    if (response.status >= 500 && response.status <= 599 && response.status !== 501 && readRequest && retry && attempt < 2) { await sleep(retryDelay(attempt));continue; }
    if (response.status < 200 || response.status >= 300) {
     const error = apiError(response.status, response.body, host.origin);
-    if ((error.code === "AUTH_REQUIRED" || response.status === 401) && !redirectedHosts.has(host)) { redirectedHosts.add(host);host.signIn(host.currentPath(), { automatic: true }); }
+    if (error.code === "AUTH_REQUIRED" || response.status === 401) sessionEnded(host);
     throw error;
    }
    // An accepted write may have changed the person's inbox: the nav badge reads again, fresh (inbox-changed.ts).

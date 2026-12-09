@@ -1,5 +1,6 @@
 // Everything the browser specs know about the screens. A redesign changes the files in this folder, not the specs.
 export { AskBox, setAnswers } from "./answers.js";
+export { authP2, cloudCall, standInForProvider } from "./auth-p2.js";
 export { AccountPage, AdminPage, AiSpendPage, ProjectLifecyclePage } from "./admin.js";
 export { HomePage } from "./home.js";
 export { HowWeWorkPage } from "./how-we-work.js";

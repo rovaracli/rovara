@@ -1,3 +1,4 @@
+import { sessionEnded } from "./session-ended.js";
 import { z } from "zod";
 import { OrgIdSchema, ReviewedSlackDecisionBodySchema, ProjectSlackDecisionReaderSchema, ReviewedSlackUnbindBodySchema, ReviewedSlackProposeBodySchema, ReviewedSlackApproveBodySchema, ProjectSlackProposalReaderSchema, ProjectSlackInventoryReaderSchema, ProjectSlackTargetReaderSchema, ProjectSlackReceiptReaderSchema, type ReviewedSlackUnbindBody } from "@agentx/contracts/web";
 import type { AppHost, ApiRequest, ApiResponse } from "../host.js";
@@ -20,7 +21,7 @@ export function createProjectSlackApi(host: AppHost, orgId: string, project: str
   if (response.status < 200 || response.status >= 300) {
    const error = response.body as { error?: { code?: unknown } } | undefined, raw = error?.error?.code;
    const code = typeof raw === "string" && codes.has(raw) ? raw : response.status === 404 ? "NOT_FOUND" : "RUNTIME_UNAVAILABLE";
-   if (response.status === 401 && !redirected) { redirected = true;host.signIn(host.currentPath(), { automatic: true }); }
+   if (response.status === 401 && !redirected) { redirected = true;sessionEnded(host); }
    throw new ApiError(response.status, code, message);
   }
   let value: T;try { value = schema.parse(response.body); } catch { throw invalid(); }
