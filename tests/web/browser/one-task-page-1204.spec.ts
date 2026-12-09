@@ -43,7 +43,7 @@ async function planWaiting(page: Page): Promise<{ sent: string[]; taskId: () => 
   return { sent: state.sent, taskId: () => state.id };
 }
 
-test("the Now bar holds the decision with Approve inline, stays put, and is gone once it is approved", async ({ page }) => {
+test("the Now bar holds the decision with Approve inline, stays put, and shows the receipt once it is approved", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const waiting = await planWaiting(page);
   await new ProjectPage(page).open(PROJECT);
@@ -64,7 +64,10 @@ test("the Now bar holds the decision with Approve inline, stays put, and is gone
   await shot(page, "now-bar-waiting");
   await approve.click();
   await expect.poll(() => waiting.sent).toEqual(["approve"]);
-  await expect(bar.locator("[data-prompt='decision']")).toHaveCount(0);
+  // The decision's buttons are gone; since the one-card settle (415188322) the bar keeps the receipt in the card's place instead of emptying.
+  await expect(bar.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Request changes" })).toHaveCount(0);
+  await expect(bar.getByTestId("decision-settled")).toContainText(/^Approved by you/u);
   // The bar is still there, in the same place, saying what is going on.
   await expect(bar).toBeVisible();
   await toTop();
