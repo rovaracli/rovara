@@ -41,6 +41,18 @@ test("a person with no company is sent to create one, and lands on the first-day
   await expect(page.getByLabel("Company name")).toHaveCount(0);
 });
 
+test("a person who is already in a company is sent Home from the Start, create-company and no-company addresses, never shown 'not in a company yet'", async ({ page }) => {
+  const home = new HomePage(page);
+  await home.open();
+  await home.expectLoaded();
+  for (const path of [ROUTES.start, "/app/create-company", "/app/no-company"]) {
+    await page.goto(path);
+    await page.waitForURL((url) => url.pathname === "/app");
+    await home.expectLoaded();
+    await expect(page.getByText("You're not in a company yet")).toHaveCount(0);
+  }
+});
+
 test("an invite link carries Code's secret, opens the join page with the company's name, and joins a person with no company through Code's sign-in; a used or broken link says one sentence", async ({ page }) => {
   const home = new HomePage(page);
   await home.open();
