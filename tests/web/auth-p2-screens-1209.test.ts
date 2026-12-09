@@ -258,6 +258,19 @@ describe("S14 People, Joining", () => {
     m.close();
   });
 
+  it("approve of someone whose sign-in is gone: the message stays after the list reloads and the closed request's row is gone", async () => {
+    const gone = "This person's Rovara sign-in is no longer active, so they can't be added. The request has been closed.";
+    let closed = false;
+    const m = mount(req => req.path === "/v1/app/company/join" ? ok(closed ? view({ pendingCount: 0, requests: [] }) : view()) : req.path.endsWith("/approve") ? (closed = true, refused(409, "CHANGE_STALE", gone)) : undefined);
+    fireEvent.click(await screen.findByTestId("join-approve"));
+    await waitFor(() => expect(screen.queryByTestId("join-request")).toBeNull());
+    expect(m.calls("GET", "/v1/app/company/join").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId("join-none").textContent).toBe("Nobody is waiting to join.");
+    expect(screen.getByTestId("join-request-problem").textContent).toBe(gone);
+    expect(screen.queryByTestId("joining-done")).toBeNull();
+    m.close();
+  });
+
   it("saves only what changed: the policy, then the Slack discovery", async () => {
     const m = mount(req => req.path === "/v1/app/company/join" ? ok(view()) : req.path === "/v1/app/company/join/policy" ? ok(view({ policy: "auto_join", policyIsDefault: false })) : undefined);
     await screen.findByTestId("join-policy");

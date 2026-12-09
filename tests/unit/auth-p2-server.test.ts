@@ -662,6 +662,20 @@ describe("S14 People: joining (admin) and S3/S7 (a person with no company)", () 
     w.overrides.set(`POST /v1/dev/company/join/requests/${id64("asker")}/approve`, () => respond(409, { error: { code: "CHANGE_STALE", message: JOIN_WORDS.alreadyDecided } }));
     expect(await w.api(owner, "POST", `/company/join/requests/${id64("asker")}/approve`, {})).toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE", message: JOIN_WORDS.alreadyDecided } } });
   });
+
+  it("an owner's approve of someone whose Rovara sign-in is gone shows the requester-gone sentence, not 'already answered'", async () => {
+    const w = world();
+    const owner = await w.signIn(OWNER);
+    const sentence = "This person's Rovara sign-in is no longer active, so they can't be added. The request has been closed.";
+    expect(JOIN_WORDS.requesterGone).toBe(sentence);
+    w.overrides.set(`POST /v1/dev/company/join/requests/${id64("asker")}/approve`, () => respond(409, { error: { code: "CHANGE_STALE", message: sentence } }));
+    const answer = await w.api(owner, "POST", `/company/join/requests/${id64("asker")}/approve`, {});
+    expect(answer).toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE", message: sentence } } });
+    expect(JSON.stringify(answer)).not.toContain(JOIN_WORDS.alreadyDecided);
+    // A sentence that is not one of the fixed ones still falls back to Cloud's own words.
+    w.overrides.set(`POST /v1/dev/company/join/requests/${id64("asker")}/approve`, () => respond(409, { error: { code: "CHANGE_STALE", message: "Their sign-in is gone (internal detail)." } }));
+    expect(await w.api(owner, "POST", `/company/join/requests/${id64("asker")}/approve`, {})).toMatchObject({ status: 409, body: { error: { code: "CHANGE_STALE", message: JOIN_WORDS.alreadyDecided } } });
+  });
 });
 
 describe("a member joined by request or auto-join is still a member Cloud can list", () => {

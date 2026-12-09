@@ -62,6 +62,7 @@ export function JoiningScreen() {
       </Stack>
       <Stack component="section" gap="sm" aria-label="Waiting for you">
         <Title order={2} size="h4">Waiting for you ({String(view.pendingCount)})</Title>
+        {problem !== undefined && problem.on !== "policy" && <Problem testId="join-request-problem">{problem.text}</Problem>}
         {view.requests.length === 0 && <Text c="dimmed" data-testid="join-none">Nobody is waiting to join.</Text>}
         {view.requests.length > 0 && <Table aria-label="Requests to join" data-testid="join-requests">
           <Table.Thead><Table.Tr><Table.Th>Person</Table.Th><Table.Th>How we know</Table.Th><Table.Th>Asked</Table.Th><Table.Th>Waits until</Table.Th><Table.Th><span style={{ position: "absolute", left: -9999 }}>Decide</span></Table.Th></Table.Tr></Table.Thead>
@@ -75,7 +76,6 @@ export function JoiningScreen() {
                 <Button variant="primary" data-testid="join-approve" aria-label={`Approve ${request.name}`} busy={busy !== undefined} pending={busy === `approve:${request.personId}`} onClick={() => { void decide(request, "approve"); }}>Approve</Button>
                 <Button data-testid="join-decline" aria-label={`Decline ${request.name}`} busy={busy !== undefined} pending={busy === `decline:${request.personId}`} onClick={() => { void decide(request, "decline"); }}>Decline</Button>
               </Group>
-              {problem?.on === request.personId && <Problem testId="join-request-problem">{problem.text}</Problem>}
             </Table.Td>
           </Table.Tr>)}</Table.Tbody>
         </Table>}
