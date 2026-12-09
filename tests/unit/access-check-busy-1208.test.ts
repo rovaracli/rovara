@@ -64,8 +64,9 @@ describe("the sign-in access check waits out one gateway 429 (beta 2026-12-08)",
     await sessions.putPending("state-1", { ...w.pending, at: Date.now() });
     const request: CloudRequest = { method: "GET", path: "/callback", query: new URLSearchParams("code=code-1&state=state-1"), headers: {} };
     const answer = (await handler(request))!;
-    expect(answer.status).toBe(429);
-    expect(answer.body).toBe("Rovara is busy for a moment. Try signing in again shortly.");
+    // Auth phase 0: a sign-in that can't finish goes to the app's own sign-in page, with the reason as a fixed code.
+    expect(answer.status).toBe(302);
+    expect(answer.headers.location).toMatch(/^\/app\/sign-in\?reason=busy/u);
     expect(answer.headers["set-cookie"]).toBeUndefined();
     expect(w.tokenCalls()).toBe(1);
   });
