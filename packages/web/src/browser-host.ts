@@ -271,7 +271,8 @@ export function createBrowserHost(win: BrowserWindow): AppHost {
   },
   environment() {
    const label = environmentLabel();
-   return { ...(label === undefined ? {} : { label }), slackLinkCommand: readMeta("rovara-slack-link-command") === "on" };
+   const formUrl = readMeta("rovara-request-access-url");
+   return { ...(label === undefined ? {} : { label }), slackLinkCommand: readMeta("rovara-slack-link-command") === "on", ...(formUrl !== undefined && /^https:\/\/[^\s"'<>&\\]{1,1000}$/u.test(formUrl) ? { requestAccessUrl: formUrl } : {}) };
   },
   viewport: { width: () => win.innerWidth ?? 0, subscribe(listener) { win.addEventListener?.("resize", listener);return () => win.removeEventListener?.("resize", listener); } },
   storage: { get(key) { try { return win.localStorage.getItem(key) ?? undefined; } catch { return undefined; } }, set(key, value) { try { win.localStorage.setItem(key, value); } catch { /* Preferences are optional. */ } } }, features: { admin: true },

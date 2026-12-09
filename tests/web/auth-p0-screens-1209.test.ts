@@ -10,7 +10,7 @@ import { AppHostProvider, type AppHost } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { SignedOutRoute, SignOutRoute, reasonDetails } from "../../packages/ui/src/screens/signed-out/SignedOutRoute.js";
 import { CreateCompanyScreen, JoinScreen, JOIN_ELSEWHERE_WORDS, JOIN_UNUSABLE, JOIN_UNUSABLE_DETAIL } from "../../packages/ui/src/screens/onboarding/CompanyScreens.js";
-import { REQUEST_ACCESS_HREF } from "../../packages/ui/src/screens/onboarding/request-access.js";
+import { REQUEST_ACCESS_FORM_URL, requestAccessHref } from "../../packages/ui/src/screens/onboarding/request-access.js";
 import { SlackChannelRow } from "../../packages/ui/src/screens/connect/SlackChannelRow.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
@@ -124,6 +124,14 @@ describe("the sign-out page (/app/sign-out, also /logout and /signout)", () => {
 });
 
 describe("the create-company page (S8)", () => {
+ it("opens the deployment's own form address when the host has one, and the default for anything that is not an https link", async () => {
+  const own = "https://forms.example.com/request?id=1";
+  const m = show(h(CreateCompanyScreen), "/app/create-company", { environment: () => ({ requestAccessUrl: own }) });
+  expect(screen.getByTestId("create-company-request-access").getAttribute("href")).toBe(own);
+  m.close();
+  for (const bad of ["javascript:alert(1)", "http://forms.example.com/x", "mailto:a@b.c", 'https://x.example/"onclick=1', "https://x.example/a b", ""]) expect(requestAccessHref(bad)).toBe(REQUEST_ACCESS_FORM_URL);
+  expect(requestAccessHref(undefined)).toBe(REQUEST_ACCESS_FORM_URL);
+ });
  const open = () => show(h(CreateCompanyScreen), "/app/create-company", {}, async request => request.path === "/v1/app/me/sign-in-workspace" ? { status: 200, body: { name: "Sam Lee" } } : { status: 403, body: { error: { code: "NO_COMPANY", message: "x" } } });
  it("says it is a private beta with an access code, offers Request access, Back and the identity strip", async () => {
   const m = open();
@@ -133,8 +141,11 @@ describe("the create-company page (S8)", () => {
   expect(screen.queryByLabelText("Invite code")).toBeNull();
   const request = screen.getByTestId("create-company-request-access");
   expect(request.textContent).toBe("Request access");
-  expect(request.getAttribute("href")).toBe(REQUEST_ACCESS_HREF);
-  expect(REQUEST_ACCESS_HREF).toMatch(/^mailto:[^?]+\?subject=/u);
+  expect(request.getAttribute("href")).toBe("https://docs.google.com/forms/d/e/1FAIpQLSc2anHyYHbmvf15wIo6lC0KGByPszDpWSXJwjiEAf6IppWIAA/viewform");
+  expect(request.getAttribute("href")).toBe(REQUEST_ACCESS_FORM_URL);
+  expect(request.getAttribute("target")).toBe("_blank");
+  expect(request.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(request.getAttribute("href")).not.toMatch(/^mailto:/u);
   expect(screen.getByTestId("create-company-request").textContent).toContain("Is your team already on Rovara? Ask them for an invite instead.");
   fireEvent.click(screen.getByTestId("create-company-back"));
   expect(m.navigate).toHaveBeenCalledWith("/app/start");

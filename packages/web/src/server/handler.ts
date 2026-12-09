@@ -39,9 +39,9 @@ export function createAppHandler(options: AppHandlerOptions): (event: AppEvent) 
   catch { return { statusCode: 503, headers, body: "Rovara is temporarily unavailable. Try again shortly." }; }
  };
 }
-/** The page's environment from the deployment's variables: CLOUD_ENVIRONMENT_LABEL (a word such as "Beta"; unset on production) and CLOUD_SLACK_LINK_COMMAND ("on" where the command is installed). */
+/** The page's environment from the deployment's variables: CLOUD_ENVIRONMENT_LABEL (a word such as "Beta"; unset on production) and CLOUD_SLACK_LINK_COMMAND ("on" where the command is installed), and CLOUD_REQUEST_ACCESS_URL (an https address that replaces the default "Request access" form; unset: the default). */
 export function environmentOf(variables: Record<string, string | undefined>): ShellEnvironment {
- return { ...(variables.CLOUD_ENVIRONMENT_LABEL === undefined || variables.CLOUD_ENVIRONMENT_LABEL === "" ? {} : { label: variables.CLOUD_ENVIRONMENT_LABEL }), slackLinkCommand: variables.CLOUD_SLACK_LINK_COMMAND === "on" };
+ return { ...(variables.CLOUD_ENVIRONMENT_LABEL === undefined || variables.CLOUD_ENVIRONMENT_LABEL === "" ? {} : { label: variables.CLOUD_ENVIRONMENT_LABEL }), slackLinkCommand: variables.CLOUD_SLACK_LINK_COMMAND === "on", ...(variables.CLOUD_REQUEST_ACCESS_URL === undefined || variables.CLOUD_REQUEST_ACCESS_URL === "" ? {} : { requestAccessUrl: variables.CLOUD_REQUEST_ACCESS_URL }) };
 }
 export const handler = createAppHandler({
  appDirectory: join(process.env.LAMBDA_TASK_ROOT ?? resolve(process.cwd(), "packages/web/dist"), "app"),
