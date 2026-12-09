@@ -292,7 +292,7 @@ describe("setup in two steps (item 19)", () => {
   m.close();
  });
  it("Slack is an optional row of the checklist: shown until a workspace is connected, never once connected, and nothing while unread", async () => {
-  const row = (answer: { status: number; body: unknown }) => show(h(MantineDesktopArea, null, h("ol", null, h(SlackRow))), "/app/projects/web", {}, async request => request.path === "/v1/app/slack" ? answer : { status: 404, body: { error: { code: "NOT_FOUND", message: "x" } } });
+  const row = (answer: { status: number; body: unknown }) => show(h("ol", null, h(SlackRow)), "/app/projects/web", {}, async request => request.path === "/v1/app/slack" ? answer : { status: 404, body: { error: { code: "NOT_FOUND", message: "x" } } });
   const none = row({ status: 200, body: { workspace: null } });
   const shown = await screen.findByTestId("checklist-row-slack");
   expect(shown.textContent).toContain("Add Rovara to Slack");
