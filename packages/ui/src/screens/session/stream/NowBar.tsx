@@ -24,7 +24,7 @@ import { BlockedCard } from "./BlockedCard.js";
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
 export const WORKING = new Set(["starting", "running"]);
-export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task stopped with an error.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
+export const ENDED_WORDS: Record<string, string> = { succeeded: "This task finished.", failed: "This task failed.", cancelled: "This task was stopped.", stopped: "This task was stopped." };
 /** What the bar says while the cards (what waits on a person) are still being read: the slot is reserved, so nothing moves when they arrive. */
 export const NOW_READING_WORDS = "Checking what needs you…";
 /** What the bar says when nothing is asked of the person and no other line fits. */
@@ -79,7 +79,7 @@ function PromptDock({ session, task, card, receipt, taskHref, onDecided, readFai
  if (stop !== undefined && !["succeeded", "cancelled", "stopped"].includes(session.status)) return <BlockedCard stop={stop} stage={task?.workflow?.stage} you={session.you.actions} onCheck={onCheck} sentenceAbove={taskEnding(session.status, task)?.blocked !== undefined} />;
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
  const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
- const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
+ const ended = noticeSaysSo ? "" : session.status === "failed" && taskEnding(session.status, task)?.kind === "stopped" ? ENDED_WORDS["stopped"] : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
  if (ended === "" && !made) return <>{fallback}</>;
  return <div data-prompt="status" role="status">
   {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>

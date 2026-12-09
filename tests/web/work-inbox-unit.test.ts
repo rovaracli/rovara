@@ -285,7 +285,7 @@ it("Work peek is the short peek: project, title, status, one step and Open task,
  try {
   const peek = await screen.findByRole("region", { name: "Selected task" });
   await waitFor(() => expect(within(peek).getByTestId("pane-title").textContent).toBe("Rate-limit the public API"));
-  expect(within(peek).getByRole("img", { name: "Blocked" })).toBeTruthy();
+  expect(within(peek).getByRole("img", { name: "Stopped" })).toBeTruthy();
   expect(within(peek).getByRole("region", { name: "A check failed twice" }).textContent).toContain("Answer quality is 96.4%");
   expect(within(peek).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/app/sessions/" + ID.checks);
   expect(within(peek).queryByRole("table")).toBeNull();

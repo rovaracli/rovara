@@ -101,7 +101,7 @@ async function mount(t: CodeTask, withoutSession = false) {
 }
 
 it.each([
- ["WAITING", "Needs you"], ["RUNNING", "Running"], ["BLOCKED", "Blocked"],
+ ["WAITING", "Needs you"], ["RUNNING", "Running"], ["BLOCKED", "Stopped"],
 ])("real task route: advisory failure + %s shows %s and a quiet note in the plan step", async (state, label) => {
  const ui = await mount(task({ workflow: { ...workspaceWorkflow(), state } }));
  try {
@@ -139,7 +139,7 @@ it.each([
 });
 
 it.each([
- ["WAITING", "Needs you"], ["RUNNING", "Running"], ["BLOCKED", "Blocked"],
+ ["WAITING", "Needs you"], ["RUNNING", "Running"], ["BLOCKED", "Stopped"],
 ])("task-id route without a session: advisory + %s shows %s", async (state, label) => {
  const ui = await mount(task({ workflow: { ...workspaceWorkflow(), state } }), true);
  try {

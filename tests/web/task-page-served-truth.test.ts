@@ -182,7 +182,7 @@ it.each([
   expect(build.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe(mark);
   expect(rail.textContent?.match(/●/gu) ?? []).toHaveLength(mark === "●" ? 1 : 0);
   expect(rail.textContent?.match(/!/gu) ?? []).toHaveLength(mark === "!" ? 1 : 0);
-  expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Blocked" : status === "STARTING" ? "Setting up" : "");
+  expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Stopped" : status === "STARTING" ? "Setting up" : "");
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   // A step with no served progress says nothing under its name (its "next" state is the claim), rather than repeating "Progress not confirmed" on every row.
   const buildRow = within(timeline).getByText("Build").closest("li")?.textContent ?? "";
@@ -260,7 +260,7 @@ it.each([
  ["STARTING", undefined, "Setting up"],
  ["RUNNING", { stage: "IMPLEMENT", state: "RUNNING" }, "Running"],
  ["RUNNING", { stage: "IMPLEMENT", state: "READY" }, "Running"],
- ["RUNNING", { stage: "VERIFY", state: "BLOCKED" }, "Blocked"],
+ ["RUNNING", { stage: "VERIFY", state: "BLOCKED" }, "Stopped"],
 ] as const)("section marks task-address header: %s / %j", async (status, workflow, words) => {
  const ui = await mount(coreTask({ status, workflow: workflow === undefined ? undefined : { ...workspaceWorkflow(), ...workflow } }), false, false, true);
  try {

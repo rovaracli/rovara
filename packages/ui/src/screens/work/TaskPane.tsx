@@ -1,6 +1,7 @@
 import { reviewWaiting } from "../session/plan-comment.js";
 import { stageLineWords } from "../session/stream/rail-words.js";
 import { failedTaskWords } from "./work-read-cards.js";
+import { taskEnding } from "../../api/task-ending.js";
 import { Box, Flex } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { openQuestionsOf } from "../session/UnderstandQuestions.js";
@@ -335,7 +336,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
   const topShowsStage = primary === undefined && !hasDecision;
   const selectedBelow = shown !== undefined && stage !== "spec" && stage !== "request" && !currentCard && (hasDecision || primary !== undefined);
   const stamp = (at: string) => clockTime(at) ?? "";
-  const log = events.data ?? [], last = log[log.length - 1], endedAs = row.task.status === "CLOSED" || row.task.status === "CANCELLED" || row.task.status === "INTERRUPTED" ? "stopped" as const : row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined ? "failed" as const : undefined;
+  const log = events.data ?? [], last = log[log.length - 1], endedAs = row.task.status === "CLOSED" || row.task.status === "CANCELLED" ? "stopped" as const : taskEnding(undefined, row.task)?.kind;
   // Code's "Now at IMPLEMENT" line reads in How we work's names ("Now at Build"), and as where the task ended once it has ("Failed at Build").
   const lastText = last === undefined ? undefined : stageLineWords(stripTerminalEscapes(last.text ?? last.kind), endedAs);
   const cardTitle = runningAt >= 0 ? tasks[runningAt]!.title : row.need ?? run?.currentStep?.name ?? row.line;
