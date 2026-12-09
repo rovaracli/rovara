@@ -26,6 +26,8 @@ export interface AppHost {
  openExternal(this: void, url: string): void;navigate(url: string): void;
  saveFile(name: string, data: Blob): void;
  signIn(this: void, returnPath: string, options?: { /** The app moved to sign in by itself (a first visit, an ended session): it opens the app's own sign-in page with the reason, never a provider. */ automatic?: boolean; /** "Sign in to join": the invite the join page looked up (lookUpInvite) picks the company, on Cloud's server. */ join?: boolean; /** L4-SIGNIN: the sign-in page's own button for one method ("Sign in with Slack" / "Sign in with GitHub"). */ method?: "slack" | "github"; /** L4-SIGNIN: "Use a different workspace": sign in with no remembered Slack workspace, and forget it. */ differentWorkspace?: boolean; /** With `method: "github"`: GitHub shows its account chooser (after "Use another sign-in method"). */ chooseAccount?: boolean }): void;
+ /** #26: sign in again in a small window, so the page stays as it is. Resolves "signed-in" when the window finished a sign-in, "cancelled" when it was closed first, "blocked" when the browser would not open it. Absent: the app moves to the sign-in page instead. */
+ signInInPlace?(this: void): Promise<"signed-in" | "cancelled" | "blocked">;
  /** Ends this sign-in and goes to the sign-in page. `next: "switch"`: the page says to choose another way; `next: "github"`: it then starts Sign in with GitHub. */
  signOut(this: void, options?: { next?: "switch" | "github" }): Promise<void>;
  /** The sign-in the last sign-out asked for (read once; "github" after "Sign in with GitHub instead"), or undefined. Absent on a host with one way to sign in. */

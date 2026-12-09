@@ -9,10 +9,10 @@ it("account is one page: title, grouped sections of rows, and links to the GitHu
  const f = mount("/app/account");
  expect(await screen.findByRole("heading", { name: "Account", level: 1 })).toBeTruthy();
  await screen.findByText("priya-dev");
- expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["You", "How you sign in", "Your accounts in other tools", "Your companies", "What Rovara tells you, and where", "Learning"]);
- expect(document.querySelectorAll("ul.g5-rows")).toHaveLength(5);
+ expect(screen.getAllByRole("heading", { level: 2 }).map(h => h.textContent)).toEqual(["You", "How you sign in", "Security", "Your accounts in other tools", "Your companies", "What Rovara tells you, and where", "Learning"]);
+ expect(document.querySelectorAll("ul.g5-rows")).toHaveLength(6);
  expect(screen.getByText("Linked").closest(".g5-pill")).not.toBeNull();
- expect(screen.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["/app/account/github"]);
+ expect(screen.getAllByRole("link").map(a => a.getAttribute("href"))).toEqual(["/app/account/security", "/app/account/github"]);
  expect(screen.queryByText("Other companies")).toBeNull();
  f.close();
 });

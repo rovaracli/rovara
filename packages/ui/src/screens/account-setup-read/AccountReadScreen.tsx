@@ -18,7 +18,7 @@ import { NameReadRow } from "./NameReadRow.js";
 import { GithubLinkReadPanel } from "./GithubLinkReadPanel.js";
 import { LinearLinkRow } from "./LinearLinkRow.js";
 import { SlackLinkRow } from "./SlackLinkRow.js";
-import { Foot, GuardedSubmit, Pill, Row, Rows, Section, VisibleText } from "./parts.js";
+import { Foot, GuardedSubmit, LinkBody, Pill, Row, Rows, Section, VisibleText } from "./parts.js";
 import { ReconnectingLine } from "./reconnecting.js";
 import { COULDNT_REFRESH, rereadFailed, useNoteWrite, useReadIdentity, useWritable } from "./read-model.js";
 
@@ -76,6 +76,9 @@ function AccountBody() {
    <Section title="How you sign in">
     <ConnectedSignIns explain="Connect Slack lets you sign in with Slack. It is also your one Slack link: it links that Slack account to you in your company's workspace, so Rovara knows your Slack messages are you. You can see and unlink it under Your Slack account below." />
    </Section>
+   <Section title="Security"><Rows>
+    <li className="g5-row"><LinkBody to="/app/account/security" title="Where you're signed in" detail="End a session, sign out everywhere, and review sign-in alerts." /></li>
+   </Rows></Section>
    <Section title="Your accounts in other tools">
     <Rows label="Identities">
     <SlackLinkRow />

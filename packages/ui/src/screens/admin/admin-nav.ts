@@ -20,6 +20,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
  { id: "people", label: "People and access", blurb: "Who can sign in, how, and what each role can do.", tabs: [
   { id: "members", label: "Members", to: `${A}/people` },
   { id: "invites", label: "Invites", to: `${A}/invites` },
+  { id: "joining", label: "Joining", to: `${A}/people/joining` },
   { id: "teams", label: "Teams", to: `${A}/people/teams` },
   { id: "roles", label: "Roles", to: `${A}/people/roles` },
   { id: "sign-in", label: "Sign-in", to: `${A}/people/sign-in` },

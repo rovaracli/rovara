@@ -14,6 +14,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { AuthStage } from "../signed-out/AuthStage.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
+import { FoundForYou } from "../auth-p2/FoundForYou.js";
 import { REQUEST_ACCESS_HREF } from "./request-access.js";
 import { inviteTokenOf } from "./invite-paste.js";
 import "./onboarding.css";
@@ -64,6 +65,7 @@ export function StartScreen() {
   return (
     <AuthStage testId="start" eyebrow="Rovara" identity>
       <PageHeader title={first === undefined ? "Let's find your team" : `Welcome, ${first}. Let's find your team.`} description={who.slack ? NO_COMPANY_SLACK_WORDS : "You're not in a company yet. Rovara works inside a company: its people, projects and rules."} focusOnMount />
+      <FoundForYou />
       <Way id="start-invite-title" testId="start-invite" title="Have an invite?">
         <Message>Open the link from your invite, or paste it here.</Message>
         {host.openInviteLink !== undefined && (

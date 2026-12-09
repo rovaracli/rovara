@@ -23,6 +23,16 @@ export function isGithubAuthorizeUrl(value: string): boolean {
  const url=new URL(safe),entries=[...url.searchParams];
  return url.origin==="https://github.com"&&url.pathname==="/login/oauth/authorize"&&entries.length===2&&entries[0]![0]==="client_id"&&/^[A-Za-z0-9.]{1,64}$/.test(entries[0]![1])&&entries[1]![0]==="state"&&/^[A-Za-z0-9_-]{1,200}$/.test(entries[1]![1]);
 }
+/**
+ * A sign-in link's provider page (Connect a sign-in, and the link offer): Slack's own OpenID page or GitHub's own authorize page, https on that host, no port, credentials or fragment.
+ * Rovara Code builds the query (client, state, scope and the rest), so only the host and path are fixed here. Same-tab handoff, never arbitrary external navigation.
+ */
+export function isSignInLinkProviderUrl(value: string): boolean {
+ const safe = safeExternalUrl(value);if(safe===undefined||safe!==value)return false;
+ const url=new URL(safe);
+ if(url.protocol!=="https:"||url.username!==""||url.password!==""||url.port!==""||url.hash!=="")return false;
+ return (url.hostname==="github.com"&&url.pathname==="/login/oauth/authorize")||(url.hostname==="slack.com"&&url.pathname==="/openid/connect/authorize");
+}
 /** Same-tab GitHub installation handoff, never arbitrary external app navigation. */
 export function isGithubInstallationUrl(value: string): boolean {
  const safe = safeExternalUrl(value);if(safe===undefined||safe!==value||/[#%]/.test(value))return false;

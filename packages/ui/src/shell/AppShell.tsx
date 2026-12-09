@@ -17,6 +17,7 @@ import { NewSessionLink } from "./NewSessionLink.js";
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
 import { EnvironmentPill } from "./EnvironmentPill.js";
+import { SessionEnded } from "./SessionEnded.js";
 // Guided onboarding PR 13: the admins' "connections need your action" banner, its own chunk, on every page (the admin area too: the owner should not have to find it). Web app only (Connections lives in
 // the web admin area). It reads the same connection state as Company settings, Connections.
 const IntegrationBanner = lazy(async () => ({ default: (await import("../screens/connect/integration-notices.js")).IntegrationBanner }));
@@ -27,7 +28,7 @@ import { PageError } from "./ErrorBoundary.js";
 export const SIDEBAR_STORAGE_KEY = "rovara.sidebar";
 function storedCollapsed(host: AppHost): boolean { try { return host.storage.get(SIDEBAR_STORAGE_KEY) === "collapsed"; } catch { return false; } }
 export function AppShell() {
- return <MantineDesktopArea><WorkspaceShell /></MantineDesktopArea>;
+ return <MantineDesktopArea><WorkspaceShell /><SessionEnded /></MantineDesktopArea>;
 }
 
 function WorkspaceShell() {

@@ -21,7 +21,7 @@ it("no Admin tab or address names API keys, for any role", () => {
 it("People and access shows its tabs without API keys", async () => {
  await go("/app/admin/people");
  const tabs = await screen.findByRole("tablist", { name: "People and access" });
- expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Members", "Invites", "Teams", "Roles", "Sign-in"]);
+ expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Members", "Invites", "Joining", "Teams", "Roles", "Sign-in"]);
  expect(screen.queryByRole("link", { name: KEYS_WORDS })).toBeNull();
 });
 

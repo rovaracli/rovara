@@ -64,10 +64,10 @@ const PROVIDER_HOST: Record<LinkMethod, string> = { slack: "slack.com", github: 
 /** The pending link's key: derived from this sign-in's cookie, so only the same browser sign-in finds it. */
 export const linkPendingKey = (sessionCookie: string) => `link.${sha256(`rovara-sign-in-link:${sessionKey(sessionCookie)}`)}`;
 
-const isLinkMethod = (value: unknown): value is LinkMethod => typeof value === "string" && (LINK_METHODS as readonly string[]).includes(value);
+export const isLinkMethod = (value: unknown): value is LinkMethod => typeof value === "string" && (LINK_METHODS as readonly string[]).includes(value);
 
 /** Code's provider address, checked: https, the method's own host, no credentials, port or fragment. Undefined otherwise. */
-function providerUrl(method: LinkMethod, value: unknown): string | undefined {
+export function providerUrl(method: LinkMethod, value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 4096) return undefined;
   try {
     const url = new URL(value);

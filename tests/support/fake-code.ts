@@ -20,6 +20,7 @@ import { taskPlanAnswer } from "../fixtures/code-answers.js";
 import { wikiIndex, wikiPage, wikiSearch, wikiSources, type WikiFixtureOptions } from "./wiki-fixture.js";
 import { wikiMapOf, wikiSetupBuildView, type FakeWikiSetup } from "./wiki-setup-fixture.js";
 import { WIKI_SETUP_CODE_WORDS } from "../../packages/contracts/src/app-wiki-setup.js";
+import { createAuthP2Fake } from "./fake-code-auth-p2.js";
 import { CreateScriptTokenBodySchema } from "../../packages/contracts/src/script-tokens.js";
 
 export interface Person { key: string; developerId: string; name: string; email: string; administrator: boolean; /** Test-only current provider proof override: omitted uses email, null means no verified email. */ verifiedEmail?: string | null; /** Another company than the pretend Code's own (guided onboarding PR 10: two-company tests). */ company?: { id: string; name: string } }
@@ -559,6 +560,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     { companyId: OTHER_COMPANY_ID, name: "secret-ledger", repositories: [{ name: "secret-ledger", url: "https://github.com/other-co/secret-ledger", defaultBranch: "main", fullName: "other-co/secret-ledger" }], members: new Map([[ZED.developerId, "administrator"]]) },
   ];
   const companyOfPerson = (person: Person) => person.company?.id ?? FAKE_COMPANY_ID;
+  // Auth wave 2 (design 1209): the link offer, joining a company, and the person's sessions and sign-in alerts (tests/support/fake-code-auth-p2.ts).
+  const authP2 = createAuthP2Fake({
+    now: () => now().getTime(),
+    endSessions: (developerId) => { for (const [token, who] of [...access]) if (who.developerId === developerId) access.delete(token); for (const [token, who] of [...refresh]) if (who.developerId === developerId) refresh.delete(token); },
+    joinCompany: (developerId) => { companyless.delete(developerId); },
+    isCompanyless: (developerId) => companyless.has(developerId),
+    isAdmin: (person) => person.administrator,
+    person: (key) => [...PEOPLE, ZED].find((one) => one.key === key),
+    companyId: companyOfPerson,
+    companyName: (person) => person.company?.name ?? FAKE_COMPANY_NAME,
+  });
   const project = (name: string) => projects.find((entry) => entry.name === name);
   const ticketUpdates = new Map<string, { comments: boolean; changeStatus: boolean; statuses: Record<string, string>; level?: "status_only" | "decisions" | "plan_decisions" | "full" }>();
   const ticketUpdatesAnswer = (method: string, path: string, who: Person, body: unknown) => {
@@ -2334,6 +2346,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           slackPendingLinks.set(token, { teamId: wanted.teamId ?? "TFAKEWS01", workspaceName: wanted.workspaceName ?? "Example Slack", slackUserMasked: wanted.masked ?? "U01…K3M", ...(wanted.display === undefined ? {} : { slackDisplayName: wanted.display }), emailMatch: wanted.emailMatch ?? "match", expiresAt: now().getTime() + (wanted.expiresInMs ?? 600_000), ...(wanted.refuse === undefined ? {} : { refuse: wanted.refuse }) });
           return send(200, { token });
         }
+        if (method === "POST" && url.pathname === "/__fake/auth-p2") return send(200, authP2.control(JSON.parse(await readBody(request) || "{}") as Record<string, unknown>, current));
         if (method === "POST" && url.pathname === "/__fake/no-company") {
           const on = (JSON.parse(await readBody(request)) as { on?: unknown }).on;
           if (typeof on !== "boolean") return send(400, { error: { code: "CONFIG_INVALID", message: "on is true or false" } });
@@ -2757,6 +2770,15 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (raw !== "") { try { parsed = JSON.parse(raw); } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = environmentAnswer(method, url.pathname, url.searchParams, who, parsed);
           if (answered !== undefined) return send(answered.status, answered.body);
+        }
+        if (authP2.handles(url.pathname)) {
+          const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          const who = bearer === undefined ? undefined : access.get(bearer);
+          if (bearer === undefined || who === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          let parsed: Record<string, unknown> = {};
+          if (raw !== "") { try { parsed = JSON.parse(raw) as Record<string, unknown>; } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
+          const answered = authP2.answer(method, url.pathname, who, bearer, parsed, request.headers);
+          if (answered !== undefined) return send(answered.status ?? 200, answered.body);
         }
         if (url.pathname === SLACK_ME || url.pathname.startsWith(`${SLACK_ME}/`) || url.pathname === SLACK_PEOPLE || url.pathname.startsWith(`${SLACK_PEOPLE}/`) || url.pathname.startsWith(`${PEOPLE_CONFIRM}/`)) {
           const bearer = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];

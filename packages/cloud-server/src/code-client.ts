@@ -7,6 +7,7 @@ import type { CodeSession, RefreshGuard } from "./sessions.js";
 import type { GithubPending } from "./github-connect.js";
 import type { ConnectPending } from "./connect-flow.js";
 import type { LinkPending } from "./sign-in-links.js";
+import type { IdentityLinkPending } from "./identity-link.js";
 import { ACCESS_TTL_MS, TASK_LIST_LONG_TTL_MS, TaskListCache, taskListKey } from "./task-list-cache.js";
 
 /** L4-SIGNIN: a Slack workspace id as Slack names one (a "T", then 6 to 15 capital letters or digits). The one shape the hint may have, here, in Code and in the browser. */
@@ -176,6 +177,8 @@ export interface PendingSignIn {
   connect?: ConnectPending;
   /** DEC 254w (sign-in-links.ts): a connected sign-in's pending link, kept under a key derived from the browser's sign-in cookie; never a sign-in under way, the callback refuses it. */
   link?: LinkPending;
+  /** AUTH-IDENTITY (identity-link.ts): the "Is this you?" offer's started proof, kept under a key derived from the browser's sign-in cookie; never a sign-in under way, the callback refuses it. */
+  identityLink?: IdentityLinkPending;
 }
 
 /** How long a call to Code's token or revoke endpoint may take: well inside a refresh's hold on the session. */

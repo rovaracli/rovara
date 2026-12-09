@@ -32,6 +32,9 @@ import { createLinearLink } from "./linear-link.js";
 import { createSlackPersonLink } from "./slack-person-link.js";
 import { createPeopleConfirm } from "./people-confirm.js";
 import { createSignInLinks } from "./sign-in-links.js";
+import { createIdentityLink } from "./identity-link.js";
+import { createAccountSecurity } from "./account-security.js";
+import { createJoinRequests } from "./join-requests.js";
 import { createLessonsSlackSwitch } from "./lessons-slack-switch.js";
 
 export interface CloudRequest {
@@ -162,6 +165,11 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
   const peopleConfirm = createPeopleConfirm({ client: options.client, log });
   // DEC 254w: Connected sign-ins (sign-in-links.ts). Its return arrives at the registered sign-in callback, so the callback below asks `isReturn` first.
   const signInLinks = createSignInLinks({ client: options.client, store: options.store, now, log, expiredCookie: cookie("", 0) });
+  // AUTH-IDENTITY / AUTH-SESSIONS / AUTH-JOIN (identity-link.ts, account-security.ts, join-requests.ts): the link offer (its return also arrives at the registered callback), the person's sessions and
+  // sign-in alerts, and who can join a company. Their writes have passed the session CSRF check below before they are routed.
+  const identityLink = createIdentityLink({ client: options.client, store: options.store, now, log, expiredCookie: cookie("", 0) });
+  const accountSecurity = createAccountSecurity({ client: options.client, store: options.store, log, expiredCookie: cookie("", 0) });
+  const joinRequests = createJoinRequests({ client: options.client, store: options.store, log, expiredCookie: cookie("", 0) });
   // L4-SRC-SL: the person's own "Don't learn from my Slack messages" switch (lessons-slack-switch.ts).
   const lessonsSlackSwitch = createLessonsSlackSwitch({ client: options.client, log });
 
@@ -307,6 +315,10 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       await options.store.putPending(state, pending);
       return text(302, "", { location: url });
     }
+    if (path === options.callbackPath && method === "GET" && identityLink.isReturn(request.query)) {
+      // The link offer's proof coming back: the code in this address is used here and never shown to a page (identity-link.ts). It goes on only for the browser whose sign-in started it.
+      return callbackAnswer(() => identityLink.callback(request.query, sessionId(request)));
+    }
     if (path === options.callbackPath && method === "GET" && signInLinks.isReturn(request.query)) {
       // A connected sign-in's return, never a sign-in: it goes on only for the browser whose sign-in started it.
       // The request URL carried link_code: neither a redirect nor an unknown answer may cache or forward it.
@@ -315,8 +327,8 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     if (path === options.callbackPath && method === "GET") {
       const state = request.query.get("state") ?? "";
       // A join ticket is never a sign-in under way.
-      const pending = state.startsWith("join.") || state.startsWith("github.") || state.startsWith("connect.") || state.startsWith("link.") ? undefined : await options.store.takePending(state);
-      if (pending === undefined || pending.joinTicket === true || pending.github !== undefined || pending.connect !== undefined || pending.link !== undefined || now().getTime() - pending.at > SIGN_IN_TTL_MS) return text(302, "", { location: signInProblemPage("timeout"), "cache-control": "no-store", "referrer-policy": "no-referrer" });
+      const pending = state.startsWith("join.") || state.startsWith("github.") || state.startsWith("connect.") || state.startsWith("link.") || state.startsWith("idlink.") ? undefined : await options.store.takePending(state);
+      if (pending === undefined || pending.joinTicket === true || pending.github !== undefined || pending.connect !== undefined || pending.link !== undefined || pending.identityLink !== undefined || now().getTime() - pending.at > SIGN_IN_TTL_MS) return text(302, "", { location: signInProblemPage("timeout"), "cache-control": "no-store", "referrer-policy": "no-referrer" });
       const refused = request.query.get("error");
       // The discriminator is accepted only for Code's fixed access_denied response and a live pending invite.
       // It selects explanatory copy only; authorization still requires a fresh lookup and a successful Code join.
@@ -446,7 +458,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
               // Guided onboarding PR 12b: disconnect one of the company's GitHub accounts (company owner only).
               : method === "DELETE" && GITHUB_DISCONNECT_PATH.test(apiPath) ? () => github.disconnect(session!, GITHUB_DISCONNECT_PATH.exec(apiPath)![1]!, parsedBody(request.body)) : undefined;
     // Guided onboarding PR 11: Slack and Linear (the start and result routes need this sign-in's cookie, as GitHub's).
-    const connectRoute = githubCall === undefined ? slack.route(method, apiPath, request.query) ?? linear.route(method, apiPath) ?? linearLink.route(method, apiPath) ?? slackPersonLink.route(method, apiPath) ?? peopleConfirm.route(method, apiPath) ?? signInLinks.route(method, apiPath) ?? lessonsSlackSwitch.route(method, apiPath) ?? githubLink.route(method, apiPath) : undefined;
+    const connectRoute = githubCall === undefined ? slack.route(method, apiPath, request.query) ?? linear.route(method, apiPath) ?? linearLink.route(method, apiPath) ?? slackPersonLink.route(method, apiPath) ?? peopleConfirm.route(method, apiPath) ?? signInLinks.route(method, apiPath) ?? identityLink.route(method, apiPath) ?? accountSecurity.route(method, apiPath) ?? joinRequests.route(method, apiPath) ?? lessonsSlackSwitch.route(method, apiPath) ?? githubLink.route(method, apiPath) : undefined;
     const connectCall = githubCall ?? (connectRoute === undefined ? undefined : () => connectRoute(session!, id, parsedBody(request.body)));
     if (connectCall !== undefined) {
       try {
