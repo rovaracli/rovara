@@ -29,6 +29,8 @@ const OTHER: Record<Word, Word> = { Failed: "Stopped", Stopped: "Failed" };
 const CASES: ReadonlyArray<{ name: string; patch: Record<string, unknown>; word: Word }> = [
  { name: "failed, workflow gone (truly failed)", patch: { status: "FAILED", workflow: undefined }, word: "Failed" },
  { name: "failed, workflow still BLOCKED (waits for a person)", patch: { status: "FAILED", workflow: { ...workspaceWorkflow(), state: "BLOCKED" } }, word: "Stopped" },
+ // The server serves an interrupted task's session status as `failed`; the page still reads the task's own INTERRUPTED status, as the Work list does.
+ { name: "interrupted (the server serves session status failed)", patch: { status: "INTERRUPTED", workflow: undefined }, word: "Stopped" },
  { name: "run still going, workflow BLOCKED (waits for a person)", patch: { status: "RUNNING", workflow: { ...workspaceWorkflow(), state: "BLOCKED" } }, word: "Stopped" },
 ];
 const inPage = (...children: unknown[]) => renderUi(h(MemoryRouter, { initialEntries: ["/here"] }, h(MantineDesktopArea, null, h(TaskSlotsProvider, null, ...(children as []))))) ;

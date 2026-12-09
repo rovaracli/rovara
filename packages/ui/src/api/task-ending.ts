@@ -42,7 +42,9 @@ export function taskEnding(sessionStatus: string | undefined, task: EndingFacts 
  const blocked = task?.workflow?.state === "BLOCKED" && task.blocked?.reason !== undefined && task.blocked.reason.trim() !== "" ? { blocked: task.blocked } : {};
  // A task whose workflow is open and BLOCKED is waiting for a person, not failed: its last run ended FAILED (a limit stop does), the workflow did not end. It reads as stopped, with Code's words.
  const waitsForPerson = task?.workflow?.state === "BLOCKED";
- if (!waitsForPerson && (sessionStatus === "failed" || (task?.status === "FAILED" && task.advisoryPlanFailure === undefined))) return { kind: "failed", reason, ...checks };
+ // An interrupted task is "stopped" too, though the server serves its session status as `failed` (it has no word of its own for it): the task's own status tells them apart, as the Work list does.
+ const interrupted = task?.status === "INTERRUPTED";
+ if (!waitsForPerson && !interrupted && (sessionStatus === "failed" || (task?.status === "FAILED" && task.advisoryPlanFailure === undefined))) return { kind: "failed", reason, ...checks };
  if (sessionStatus === "stopped" || sessionStatus === "cancelled" || task?.status === "INTERRUPTED" || task?.status === "CANCELLED" || task?.workflow?.state === "BLOCKED") return { kind: "stopped", reason, ...checks, ...blocked };
  return undefined;
 }

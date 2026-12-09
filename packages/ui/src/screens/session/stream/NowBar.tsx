@@ -79,7 +79,7 @@ function PromptDock({ session, task, card, receipt, taskHref, onDecided, readFai
  if (stop !== undefined && !["succeeded", "cancelled", "stopped"].includes(session.status)) return <BlockedCard stop={stop} stage={task?.workflow?.stage} you={session.you.actions} onCheck={onCheck} sentenceAbove={taskEnding(session.status, task)?.blocked !== undefined} />;
  // A stopped task already says so in the notice at the top of the page: the bar does not say it a second time (it keeps the link to what the task made, when it made anything).
  const noticeSaysSo = (session.status === "stopped" || session.status === "cancelled") && taskEnding(session.status, task) !== undefined;
- const ended = noticeSaysSo ? "" : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
+ const ended = noticeSaysSo ? "" : session.status === "failed" && taskEnding(session.status, task)?.kind === "stopped" ? ENDED_WORDS["stopped"] : ENDED_WORDS[session.status], made = madeChangesProofOrPullRequest(task);
  if (ended === "" && !made) return <>{fallback}</>;
  return <div data-prompt="status" role="status">
   {task?.queueStopped !== undefined ? <p>Nothing was made, so there are no changes, proof or pull request.</p>
