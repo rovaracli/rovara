@@ -29,8 +29,11 @@ const synth = (environmentName: string) => Template.fromStack(new CloudWebStack(
 describe("the page's environment label (auth phase 0, item 10)", () => {
   const variables = (name: string) => (Object.values(synth(name).findResources("AWS::Lambda::Function")).find((each) => JSON.stringify(each.Properties).includes("CLOUD_TABLE"))!.Properties as { Environment: { Variables: Record<string, unknown> } }).Environment.Variables;
   it("says Beta on beta and nothing on production", () => {
-    expect(variables("beta")).toMatchObject({ CLOUD_ENVIRONMENT_LABEL: "Beta", CLOUD_SLACK_LINK_COMMAND: "on" });
-    for (const name of ["CLOUD_ENVIRONMENT_LABEL", "CLOUD_SLACK_LINK_COMMAND"]) expect(variables("production")).not.toHaveProperty(name);
+    expect(variables("beta")).toMatchObject({ CLOUD_ENVIRONMENT_LABEL: "Beta" });
+    expect(variables("production")).not.toHaveProperty("CLOUD_ENVIRONMENT_LABEL");
+  });
+  it("leaves the `/rovara link` hint OFF everywhere, beta included: the /rovara slash command is not installed in any Slack workspace (2026-12-09)", () => {
+    for (const name of ["beta", "staging", "production", "qa-2"]) expect(variables(name), name).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
   });
   it("makes the label from letters and digits only", () => {
     expect([environmentLabel("beta"), environmentLabel("qa-2"), environmentLabel("--"), environmentLabel('x"><b>')]).toEqual(["Beta", "Qa 2", "Test", "X b"]);

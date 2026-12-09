@@ -11,6 +11,9 @@ test("a person with no company is sent to create one, and lands on the first-day
   await home.open();
   await home.expectLoaded();
   await setNoCompany(page, true);
+  // Cloud keeps Code's access answer per login for a short while (Rovara-cloud 7c58fa0de, the access cache), so a change made at the pretend Code mid-login is not
+  // seen at once. A real person reaches this page from a fresh sign-in; so does the test: the session cookie goes, and the app signs in again (fixtures.ts presses Sign in).
+  await page.context().clearCookies();
   const screens = new CompanyOnboardingPage(page);
   await page.goto(ROUTES.home);
   await expect(screens.noCompany).toBeVisible();

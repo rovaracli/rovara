@@ -80,3 +80,16 @@ describe("Sign in with GitHub, asking for GitHub's account chooser", () => {
   ]);
  });
 });
+
+describe("the sign-in page's way back (return_to), checked by the host before it is used", () => {
+ it("sends any hostile return_to to the plain app, for a deliberate sign-in and for the app's own move to the sign-in page", () => {
+  for (const hostile of ["https://evil.example/x", "//evil.example", "/\\evil.example", "\\\\evil.example", "/app\\evil.example", "/app//evil.example", "/app/../v1/web/me", "/app/%2e%2e/v1/web/me", "/app/%2F%2Fevil.example", "/app/%5Cevil.example", "/app/./x", "javascript:alert(1)", "/v1/auth/browser/end-session", "/APP"]) {
+   const deliberate = browser();createBrowserHost(deliberate.win).signIn(hostile, { method: "github" });
+   expect(deliberate.assign.mock.lastCall?.[0], hostile).toBe("/v1/auth/browser/authorize?return_to=%2Fapp&method=github");
+   const automatic = browser();createBrowserHost(automatic.win).signIn(hostile, { automatic: true });
+   expect(automatic.assign.mock.lastCall?.[0], hostile).toBe("/app/sign-in?reason=required");
+  }
+  const ok = browser();createBrowserHost(ok.win).signIn("/app/projects/web", { method: "github" });
+  expect(ok.assign.mock.lastCall?.[0]).toBe("/v1/auth/browser/authorize?return_to=%2Fapp%2Fprojects%2Fweb&method=github");
+ });
+});

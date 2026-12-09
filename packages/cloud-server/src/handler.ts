@@ -91,7 +91,10 @@ const SIGN_IN_TTL_MS = 10 * 60_000;
 
 /** Only an app path may be returned to after sign-in, as the app's own returnPath allows. */
 export function returnPath(value: string | null): string {
-  return value !== null && /^\/app(?:\/[A-Za-z0-9._~%/-]*)?(?:\?[A-Za-z0-9._~%=&-]*)?$/u.test(value) && !value.includes("..") && !value.includes("//") ? value : "/app";
+  // The same rule as the browser host's (packages/web/src/browser-host.ts returnPath): an app path only, and no encoded dot, slash or backslash and no "." segment, so a
+  // browser that decodes or normalises the address can never turn it into another path (`/app/%2e%2e/...`) or another host.
+  return value !== null && /^\/app(?:\/[A-Za-z0-9._~%/-]*)?(?:\?[A-Za-z0-9._~%=&-]*)?$/u.test(value) && !value.includes("..") && !value.includes("//") && !/%2e|%2f|%5c/iu.test(value)
+    && !value.split("?", 1)[0]!.split("/").includes(".") ? value : "/app";
 }
 
 const sameText = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));

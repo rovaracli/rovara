@@ -176,6 +176,8 @@ test("signed in through an identity that is in no company: the page says so, nam
   await new HomePage(page).open();
   await new HomePage(page).expectLoaded();
   await setNoCompany(page, true);
+  // A fresh login, as a real person has: Cloud keeps Code's access answer per login for a short while (the access cache, 7c58fa0de), so the change above shows only on a new sign-in.
+  await page.context().clearCookies();
   await page.goto(`${CONFIRM}/${token}`);
   const screen = page.getByTestId("slack-link-no-company");
   await expect(screen).toBeVisible();
@@ -202,6 +204,7 @@ test("at phone width (390) the confirm page and the no-company page do not scrol
   await new HomePage(page).open();
   await new HomePage(page).expectLoaded();
   await setNoCompany(page, true);
+  await page.context().clearCookies(); // a fresh login, so the change shows (the access cache, as above)
   await page.goto(`${CONFIRM}/${await makeSlackLink(page, { display: "Priya R" })}`);
   await expect(page.getByTestId("slack-link-no-company")).toBeVisible();
   expect(await noSideScroll()).toBe(true);

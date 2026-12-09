@@ -62,8 +62,8 @@ function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof
   return t;
 }
 /**
- * Auth phase 0 (design 2026-12-09, item 10 and 12): a named test environment's server also gets CLOUD_ENVIRONMENT_LABEL (its name as a word) and
- * CLOUD_SLACK_LINK_COMMAND, and production gets neither. Taken out again (checked to be on every server function of a named environment and on none of production's),
+ * Auth phase 0 (design 2026-12-09, item 10 and 12): a named test environment's server also gets CLOUD_ENVIRONMENT_LABEL (its name as a word), production
+ * does not, and no environment gets CLOUD_SLACK_LINK_COMMAND (the `/rovara link` hint stays off until the slash command is installed). Taken out again (checked to be on every server function of a named environment and on none of production's),
  * the template hashes to what it was: so nothing else moved.
  */
 function withoutEnvironmentWords(template: ReturnType<typeof synth>, environmentName: string): ReturnType<typeof synth> {
@@ -73,10 +73,11 @@ function withoutEnvironmentWords(template: ReturnType<typeof synth>, environment
     const variables = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
     if (resource.Type !== "AWS::Lambda::Function" || variables === undefined || !("CLOUD_ORIGIN_PARAMETER" in variables)) continue;
     servers++;
-    if ("CLOUD_ENVIRONMENT_LABEL" in variables || "CLOUD_SLACK_LINK_COMMAND" in variables) {
+    // The `/rovara link` hint is off in every environment (the slash command is not installed anywhere): never set.
+    expect(variables).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
+    if ("CLOUD_ENVIRONMENT_LABEL" in variables) {
       expect(variables.CLOUD_ENVIRONMENT_LABEL).toBe(environmentName === "staging" ? "Staging" : environmentName);
-      expect(variables.CLOUD_SLACK_LINK_COMMAND).toBe("on");
-      delete variables.CLOUD_ENVIRONMENT_LABEL; delete variables.CLOUD_SLACK_LINK_COMMAND; found++;
+      delete variables.CLOUD_ENVIRONMENT_LABEL; found++;
     }
   }
   expect(servers).toBeGreaterThan(0);

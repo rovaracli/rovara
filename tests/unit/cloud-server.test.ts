@@ -264,12 +264,19 @@ describe("signing in through Rovara Code", () => {
     expect(await reasonFor("error=temporarily_unavailable")).toBe(to("failed"));
     // The way back is only ever an app path, and the plain app is left out.
     expect(await reasonFor("error=access_denied", "https://evil.example")).toBe("/app/sign-in?reason=refused");
+    for (const hostile of ["//evil.example", "/\\evil.example", "/app/%2e%2e/v1/web/me", "/app/%2f%2fevil.example", "/app/%5cevil.example", "javascript:alert(1)"]) {
+      expect(await reasonFor("error=access_denied", encodeURIComponent(hostile)), hostile).toBe("/app/sign-in?reason=refused");
+    }
     for (const location of [await reasonFor("error=access_denied&error_description=PRIVATE_PROVIDER_TEXT")]) expect(location).not.toMatch(/PRIVATE|access_denied|state/u);
   });
 
   it("returns only to an app path", () => {
     expect(returnPath("/app/projects/payments")).toBe("/app/projects/payments");
     for (const outside of ["https://evil.example", "//evil.example", "/app/../admin", "/v1/web/me", null]) expect(returnPath(outside)).toBe("/app");
+    // Encoded and look-alike tricks (auth phase 0 review): nothing a browser could decode or normalise into another path or host.
+    for (const trick of ["/\\evil.example", "/app\\evil.example", "/app/\\\\evil.example", "/app/%2e%2e/v1/auth/browser/end-session", "/app/%2E%2E/admin", "/app/%2f%2fevil.example", "/app/%5c%5cevil.example",
+      "/app/./x", "/app/.", "javascript:alert(1)", "/app?x=1#frag", "/app//evil.example", "/app/%0d%0aSet-Cookie:x=1", " /app", "/APP"]) expect(returnPath(trick), trick).toBe("/app");
+    expect(returnPath("/app/projects/web?tab=rules")).toBe("/app/projects/web?tab=rules");
   });
 });
 
