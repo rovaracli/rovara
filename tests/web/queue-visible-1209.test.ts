@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { workTask } from "../../packages/cloud-server/src/work-reads.js";
-import { DeveloperTaskViewSchema } from "@agentx/contracts/web";
+import { DeveloperTaskViewReaderSchema, DeveloperTaskViewSchema } from "@agentx/contracts/web";
 import { readTask, waitsInLine, workRow } from "../../packages/ui/src/api/work.js";
 import { readTask as readTaskLite, waitsInLine as waitsInLineLite, workRow as workRowLite } from "../../packages/ui/src/api/work-read.js";
 import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { QuietCard as PeekCard } from "../../packages/ui/src/screens/work/work-read-cards.js";
-import { QueuedTaskNotice } from "../../packages/ui/src/screens/session/QueuedTask.js";
+import { QueueHolders, QueuedTaskNotice } from "../../packages/ui/src/screens/session/QueuedTask.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -82,6 +82,18 @@ describe("the server reads the queue block on a list row", () => {
     expect(workTask(row({ queue: block({ words: "a‮b" }) }))!["queueLine"]).toBe("ab");
   });
 
+  it("reads a task read's shape too: `queue` as released Codes send it, the cause and the holders as top-level fields", () => {
+    const read = workTask(row({ queue: { position: 2, words: ALL, aheadOf: ["Add a retry"], holding: HOLDERS.map((holder) => ({ taskId: holder.taskId, title: holder.title, needsPerson: holder.needsPerson })) }, queueReason: "all_need_you", queueHolders: HOLDERS }))!;
+    expect(read["queueLine"]).toBe(ALL);
+    expect(read["queuePosition"]).toBe(2);
+    expect(read["queueReason"]).toBe("all_need_you");
+    expect(read["queueHolders"]).toEqual(HOLDERS);
+    // A Code that sends only its older `queue.holding` still names the holders, without a link.
+    const older = workTask(row({ queue: { position: 2, words: "Waiting for a free run slot (2nd in line). Starts automatically.", aheadOf: [], holding: [{ taskId: "t1", title: "Fix duplicate refunds", needsPerson: true }] } }))!;
+    expect(older["queueHolders"]).toEqual([{ taskId: "t1", title: "Fix duplicate refunds", needsPerson: true }]);
+    expect(older).not.toHaveProperty("queueReason");
+  });
+
   it("keeps the old behaviour when an older Code sends no block: the status line reads as it did, and nothing new appears", () => {
     const old = workTask(row({ statusView: { state: "queued", reason: "starts when one of your tasks finishes (2nd in line)" } }))!;
     expect(old["queueLine"]).toBe("Queued: starts when one of your tasks finishes (2nd in line)");
@@ -93,11 +105,18 @@ describe("the server reads the queue block on a list row", () => {
     expect(plain).not.toHaveProperty("queueReason");
   });
 
-  it("is in Cloud's task read contract: the reason and a holder's session parse, a field it does not know does not", () => {
-    const parsed = DeveloperTaskViewSchema.parse({ ...taskFixture({ status: "STARTING", workflow: undefined }), queue: { position: 2, words: ALL, reason: "all_need_you", aheadOf: [], holding: HOLDERS } });
-    expect(parsed.queue?.reason).toBe("all_need_you");
-    expect(parsed.queue?.holding?.[0]?.sessionId).toBe(HOLD_A);
-    expect(DeveloperTaskViewSchema.safeParse({ ...taskFixture({ status: "STARTING", workflow: undefined }), queue: { position: 2, aheadOf: [], other: 1 } }).success).toBe(false);
+  it("is in Cloud's task read contract: `queue` keeps the shape older Codes send, and the cause and the holders are fields of their own", () => {
+    const queue = { position: 2, words: ALL, aheadOf: [], holding: [{ taskId: "t1", title: "Fix duplicate refunds", needsPerson: true }] };
+    const parsed = DeveloperTaskViewSchema.parse({ ...taskFixture({ status: "STARTING", workflow: undefined }), queue, queueReason: "all_need_you", queueHolders: HOLDERS });
+    expect(parsed.queue).toEqual(queue);
+    expect(parsed.queueReason).toBe("all_need_you");
+    expect(parsed.queueHolders?.[0]?.sessionId).toBe(HOLD_A);
+    // The strict `queue` is as it was: a field it does not know is refused, so the new data is never put in it.
+    expect(DeveloperTaskViewSchema.safeParse({ ...taskFixture({ status: "STARTING", workflow: undefined }), queue: { ...queue, reason: "all_need_you" } }).success).toBe(false);
+    // The task page's readers (the forward reader) take it, and a cause Code adds later.
+    const answer = { ...taskFixture({ status: "STARTING", workflow: undefined }), queue, queueReason: "new_cause", queueHolders: HOLDERS };
+    expect(DeveloperTaskViewReaderSchema.safeParse(answer).success).toBe(true);
+    expect(DeveloperTaskViewReaderSchema.parse(answer).queueHolders).toEqual(HOLDERS);
   });
 });
 
@@ -109,9 +128,13 @@ describe.each([["work.ts", readTask, waitsInLine, workRow], ["work-read.ts", rea
     expect(fromRow.queuePosition).toBe(2);
     expect(fromRow.queueReason).toBe("all_need_you");
     expect(fromRow.queueHolders).toEqual(HOLDERS);
-    const fromTask = read({ ...task(ID, "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, words: ALL, reason: "company_full", aheadOf: [], holding: HOLDERS } })!;
+    const fromTask = read({ ...task(ID, "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, words: ALL, aheadOf: [] }, queueReason: "company_full", queueHolders: HOLDERS })!;
     expect(fromTask.queueReason).toBe("company_full");
     expect(fromTask.queueHolders).toEqual(HOLDERS);
+    // An older Code's task read names the holders in `queue.holding`, with no cause and no session.
+    const older = read({ ...task(ID, "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queue: { position: 2, aheadOf: [], holding: [{ taskId: "t1", title: "Fix duplicate refunds", needsPerson: true }] } })!;
+    expect(older.queueReason).toBeUndefined();
+    expect(older.queueHolders).toEqual([{ taskId: "t1", title: "Fix duplicate refunds", needsPerson: true }]);
     expect(fromTask.queueLine).toBe(ALL);
   });
 
@@ -161,6 +184,16 @@ describe("the card and the page", () => {
     expect(screen.getByTestId("decision-quiet").textContent).toContain(old);
     expect(screen.queryByTestId("queued-holders")).toBeNull();
     view.unmount();
+  });
+
+  it.each([["the task pane", QuietCard], ["the peek", PeekCard]] as const)("the Work card (%s) never lists holders to someone who is only involved in the task", (_name, Card) => {
+    const row = { ...workRow(waiting(), undefined, now), group: "involved" as const };
+    const view = inPage(h(Card, { row, decisionsError: undefined }));
+    expect(screen.queryByTestId("queued-holders")).toBeNull();
+    view.unmount();
+    const bare = inPage(h(QueueHolders, { holders: HOLDERS, mine: false }));
+    expect(screen.queryByTestId("queued-holders")).toBeNull();
+    bare.unmount();
   });
 
   it("the task page shows Code's words, the holders as links, and points an admin to Settings when the company limit is why", () => {

@@ -71,7 +71,8 @@ export function QueuedStartNotice({ sessionId, position, aheadOf, onCancelled }:
 export const QUEUE_HOLDERS_SHOWN = 5;
 
 /** The tasks that hold the person's places and wait on them (Code's `queue.holders`, `queue.holding` on the task read), each with a link to its page: what to open to free a place. Nothing when none waits on them or Code sent none (an older Code). */
-export function QueueHolders({ holders }: { holders: readonly QueueHolder[] | undefined }) {
+export function QueueHolders({ holders, mine }: { holders: readonly QueueHolder[] | undefined; /** Whether the reader is the person whose line it is: the holders are theirs alone. */ mine: boolean }) {
+ if (!mine) return null;
  const waiting = (holders ?? []).filter(holder => holder.needsPerson), shown = waiting.slice(0, QUEUE_HOLDERS_SHOWN);
  if (shown.length === 0) return null;
  return <Stack gap={4} data-testid="queued-holders">
@@ -90,7 +91,7 @@ export function QueuedTaskNotice({ sessionId, position, words, reason, holders, 
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task is queued" data-testid="task-queued">
   <Stack gap="xs">
    <Text fw={600} data-testid="task-queued-line"><VisibleText text={words !== undefined && words.trim() !== "" ? words : mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
-   {mine && <QueueHolders holders={holders} />}
+   <QueueHolders holders={holders} mine={mine} />
    {reason === "company_full" && admin && <Text size="sm"><Link to={paths.admin.home + "/settings"} data-testid="queued-company-settings">Open Settings</Link> to raise the company's limit.</Text>}
    {ahead !== undefined && <Text size="sm" c="dimmed" data-testid="task-queued-ahead"><VisibleText text={ahead} /></Text>}
    <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit shown when it was queued are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>

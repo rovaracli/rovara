@@ -20,7 +20,7 @@ import type { ReadDecision } from "../../api/decisions.js";
 import { ApiError } from "../../api/errors.js";
 import { plainFailure } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
-import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, waitsInLine, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
+import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, isOwnRow, waitsInLine, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { DecisionCard, DecisionReceipt, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
 import type { DecisionReceipt as DecisionReceiptFacts } from "../../api/decision-settle.js";
@@ -143,7 +143,7 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  else if (row.group === "done") { title = row.line; body = <>Nothing more to do here.</>; }
  else if (row.group === "stopped") { title = row.line; body = failedRow ? <>Rovara could not finish this task. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or start a new task, from the actions above." : "Open the full page to close it, or start a new task."}</> : <>Rovara stopped before it finished and nobody has picked it up since. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or continue it in your tool, from the actions above." : "Open the full page to close it, or continue it in your tool."}</>; }
  // A task Code says waits for a place: its own sentence (the place in line, why, what to do) and the tasks that hold the person's places, linked. An older Code sends no block, and the line below keeps its old words.
- else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits.</>; extra = <QueueHolders holders={row.task.queueHolders} />; }
+ else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits.</>; extra = <QueueHolders holders={row.task.queueHolders} mine={isOwnRow(row)} />; }
  else if (row.task.status === "STARTING") { title = row.line; body = <>Nothing needed from you.</>; }
  else { title = "Nothing needed from you"; body = <>Last recorded status: working. Rovara hasn't confirmed current activity. You get a card here when a decision is needed.</>; }
  if (retryOffered && row.task.workflow?.state === "BLOCKED" && row.task.workflow.stage !== "REVIEW" && !(failedWords !== undefined && row.group === "you")) {

@@ -175,17 +175,17 @@ const SESSION_ID = /^ses_[0-9a-z]{20}$/u;
 type QueueHolder = { taskId: string; sessionId?: string; title: string; needsPerson: boolean };
 
 /**
- * The block of a task that waits for a place (Code: the list row's `queue`, `{ position, reason, words, holders }`; the task read's `queue` has the same place and words, and `holding` for `holders`). Read only for a whole-number place in line from 1;
- * `reason` only when it is one Code names, `words` as sent (plain text, capped), and each holder only with its id, a title and whether it waits on a person. A Code that sends no block (an older one) leaves the row with none, and the readers below fall back
- * on the status line.
+ * The block of a task that waits for a place. Code's list row carries `queue` as `{ position, reason, words, holders }`; its task read carries `queue` as `{ position, words, aheadOf, holding }` with the cause and the holders as the
+ * top-level `queueReason` and `queueHolders`. Read only for a whole-number place in line from 1; `reason` only when it has the shape of Code's cause words (a cause Code adds later is passed on), `words` as sent (plain text, capped),
+ * and each holder only with its id, a title and whether it waits on a person. A Code that sends no cause or holders (an older one) leaves them out, and the readers below fall back on the words or the status line.
  */
 function queueBlockOf(raw: Record<string, unknown>): { position: number; reason?: string; words?: string; holders: QueueHolder[] } | undefined {
   const queue = isRecord(raw["queue"]) ? raw["queue"] : undefined;
   const position = queue?.["position"];
   if (queue === undefined || typeof position !== "number" || !Number.isInteger(position) || position < 1) return undefined;
-  // Why it waits is a machine word of Code's (`all_need_you`, `some_running`, `company_full`, `waiting`): only its shape is read, so a cause Code adds later is passed on.
-  const reason = typeof queue["reason"] === "string" && ENGINE_WORD.test(queue["reason"]) ? queue["reason"] : undefined;
-  const served = list(queue["holders"] ?? queue["holding"], QUEUE_HOLDERS_MAX).filter(isRecord);
+  const cause = queue["reason"] ?? raw["queueReason"];
+  const reason = typeof cause === "string" && ENGINE_WORD.test(cause) ? cause : undefined;
+  const served = list(queue["holders"] ?? raw["queueHolders"] ?? queue["holding"], QUEUE_HOLDERS_MAX).filter(isRecord);
   const holders = served.flatMap((holder): QueueHolder[] => {
     const taskId = text(holder["taskId"], 100), title = text(holder["title"], 320), sessionId = text(holder["sessionId"], 100);
     // The link is only ever to a session id of the shape Code gives a task (`ses_` and 20 hex digits); anything else leaves the holder without a link.

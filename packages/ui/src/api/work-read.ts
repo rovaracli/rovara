@@ -126,6 +126,8 @@ function queueHoldersOf(raw: Record<string, unknown>): readonly QueueHolder[] | 
  });
  return holders.length === 0 ? undefined : holders;
 }
+/** Whether the row is one of the person's own tasks: a task they are only involved in is another person's, and a queued task's holders are its owner's alone. */
+export const isOwnRow = (row: { group: Group }): boolean => row.group !== "involved";
 /** Whether the task waits for a place in its person's line: Code's queue block says so (its place in line), whatever the task's status; an older Code that sends no block says it only through a STARTING task's queue line. */
 export const waitsInLine = (task: Pick<ReadTask, "queueLine" | "queuePosition" | "status">): boolean => task.queuePosition !== undefined || (task.queueLine !== undefined && task.status === "STARTING");
 /** The line a waiting task's row says: the list's own (`queueLine`) or one made from the task view's place in line. Undefined for a task that is not waiting. */

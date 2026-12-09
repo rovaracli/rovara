@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../../api/errors.js";
-import { endedWords, waitsInLine, type WorkRow } from "../../api/work-read.js";
+import { endedWords, isOwnRow, waitsInLine, type WorkRow } from "../../api/work-read.js";
 import { QueueHolders } from "../session/QueuedTask.js";
 import type { ReadTask } from "../../api/work.js";
 import { stageLineWords } from "../session/stream/rail-words.js";
@@ -38,7 +38,7 @@ export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsErro
  else if (row.group === "done") { title = row.line; body = <>The latest task read reports this outcome.</>; }
  else if (row.group === "stopped") { title = "Stopped"; body = <>The latest task read reports that it stopped. Open the task to close it, or continue it in your tool.</>; }
  // A task Code's queue block says waits for a place: Code's own sentence (the place in line, why, what to do) and the tasks that hold the person's places. An older Code sends no block: the old fixed line.
- else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits. Open the task to cancel it.</>; extra = <QueueHolders holders={row.task.queueHolders} />; }
+ else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits. Open the task to cancel it.</>; extra = <QueueHolders holders={row.task.queueHolders} mine={isOwnRow(row)} />; }
  else if (row.task.queueLine !== undefined && row.line === row.task.queueLine) { title = "Queued"; body = <>Rovara starts it by itself when one of your tasks finishes. Nothing is spent while it waits. Open the task to cancel it.</>; }
  else if (row.line === "Getting ready") { title = "Getting ready"; body = <>Rovara is starting the machine for this task. It shows its first step once it is up.</>; }
  else if (row.line === "In the queue") { title = "In the queue"; body = <>The task read shows it is queued. Rovara can't tell yet when it will start.</>; }
