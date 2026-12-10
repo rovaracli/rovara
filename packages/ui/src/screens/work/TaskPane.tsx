@@ -59,6 +59,7 @@ import { PlanDecisionView, PLAN_NONE_WRITTEN_LINE, PLAN_NOT_YET_LINE, PLAN_WRITI
 import { useDecisionActions } from "../home/NeedsYou.js";
 import { STOP_KEEPS_FILES_NOTE } from "../session/stop-note.js";
 import { TaskDocumentSection, documentAnchor } from "./TaskDocumentSection.js";
+import { startedFromLine } from "../../api/started-from.js";
 import "./work.css";
 import "../session/task-page.css";
 
@@ -366,7 +367,7 @@ export function TaskPane({ compact = false, readOnly = false, row, decisionsErro
     {section("Plan and changes", plan.isError ? (planPending ? (taskEndedWithoutPlan(row.task) ? "No plan" : "Plan not written yet") : "Plan unavailable") : currentPlan === undefined ? "Loading plan" : (planVersion === undefined ? "Plan" : "Plan v" + String(planVersion)) + (tasks.length === 0 ? "" : " · " + String(tasks.length) + (tasks.length === 1 ? " item" : " items")), <>{row.task.advisoryPlanFailure !== undefined && <p className="rv-muted rv-task-step-note"><VisibleText text={"The plan review didn't run: " + row.task.advisoryPlanFailure} /></p>}{(hasDecision || primary !== undefined && shown !== undefined) && (stage === "spec" || stage === "request") && stageBody()}{(stage !== "spec" && stage !== "request" || currentCard) && (planNote ?? (currentPlan === undefined ? null : <SpecStep plan={currentPlan} comments={comments.data ?? []} onAnswer={openAnswers} onComment={onComment} />))}{!topShowsStage && sections}{selectedBelow && <div className="rv-task-selected-section" data-testid="selected-stage">{stageBody()}</div>}</>, hasDecision && !approvalReceipt && (stage === "spec" || stage === "request") || selectedBelow)}
     {section("Checks and reviews", proof.isError ? "Proof unavailable" : proof.data === undefined ? "Loading proof" : proof.data.items.length === 0 ? "Recorded results appear here" : recordedResultsWords(proof.data.items), ((topShowsStage && !currentCard) || selectedBelow) && (stage === "build" || stage === "proof" || stage === "pull_request") ? <p className="rv-muted">Recorded proof is shown above.</p> : proofBody ?? <ProofStep project={row.project} rows={rows} items={proof.data?.items ?? []} failures={proof.data?.failures} failuresNotListed={proof.data?.failuresNotListed} requirements={proof.data?.requirements} plan={currentPlan?.requirements} />)}
     {section("Activity", events.isError ? "Activity unavailable" : events.data === undefined ? "Loading activity" : activitySummary(events.data), <>{events.isError && !currentCard && <SectionError error={events.error} label="the activity" retry={() => { void events.refetch(); }} />}<TaskSideCards task={row.task} plan={currentPlan} events={events.data ?? []} /></>)}
-    {section("About this task", aboutSummary ?? row.project, <>{aboutExtra}<LessonsUsedCard project={row.project} taskId={row.id} /></>)}
+    {section("About this task", aboutSummary ?? [row.project, startedFromLine(row.task)].filter((part): part is string => part !== undefined).join(" · "), <>{aboutExtra}<LessonsUsedCard project={row.project} taskId={row.id} /></>)}
     </>)}
    </Box>
     <Box miw={0} w={split ? "clamp(220px, 29%, 340px)" : "100%"} flex="0 0 auto"

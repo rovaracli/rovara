@@ -140,6 +140,8 @@ export const DeveloperTaskViewSchema = z.object({
   queueReason: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/u).optional(),
   /** The tasks that hold a queued task's person's places (at most 20, those that wait on a person first), each with its session id, for the person whose line it is. Absent from an older Code, whose `queue.holding` names them without the session. */
   queueHolders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().min(1).max(100).optional(), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20).optional(),
+  /** Where the task came from, in Code's words ("Slack", "the web app", "the CLI", "Linear", "Jira", "GitHub", or an MCP tool's name): plain text, shown as "Started from ...". OPTIONAL and read tolerantly: absent from an older Code, and anything but a short string reads as absent. */
+  startedFrom: z.string().max(2_000).optional().catch(undefined),
   /** The task started from the queue (the notice "Your queued task started"): when it queued. Absent on a task that never queued. */
   queuedStart: z.object({ queuedAt: z.string().max(40) }).strict().optional(),
   /** A queued task that was stopped instead of started: the reason in plain words (a limit or a setting changed while it waited). */
