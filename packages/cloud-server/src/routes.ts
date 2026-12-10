@@ -16,6 +16,7 @@ import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
 import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
+import { EVIDENCE_FILE_ROUTES } from "./evidence-file-route.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
 import { TASK_READ_CONCURRENCY, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX, cachedTaskList, mapLimit } from "./task-list-cache.js";
 import { ONBOARDING_ROUTES, signedInEmailOf } from "./onboarding-routes.js";
@@ -100,7 +101,8 @@ export interface RouteContext {
   log?: (event: Record<string, unknown>) => void;
 }
 
-export interface RouteAnswer { status: number; body: unknown }
+/** `file`: the answer is one file's bytes (an evidence picture) with the route's own fixed headers; `body` is then unused. */
+export interface RouteAnswer { status: number; body: unknown; file?: { contentType: string; bytes: Uint8Array; headers: Record<string, string> } }
 
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -1324,6 +1326,8 @@ export const ROUTES: Route[] = [
   },
   // The Work page's reads (the split inbox): the task list and, for one task, its plan, proof index, events and plan comments.
   ...WORK_READS,
+  // The file behind an evidence link (a before or after picture): its bytes from Code, as the person (evidence-file-route.ts).
+  ...EVIDENCE_FILE_ROUTES,
   // Comments on a task's requirements, design and plan: list, post and resolve, as the person (comment-routes.ts); Code decides who may and which comments Rovara reads.
   ...COMMENT_ROUTES,
   // Graduation and tidy first: `…/lessons/tidy/retire` must be tried before `…/lessons/{id}/retire`.

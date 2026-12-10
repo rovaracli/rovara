@@ -113,7 +113,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (answer !== undefined) {
     // One Set-Cookie header per cookie: `cookies` carries those beyond `headers["set-cookie"]` (the sign-in's own, and the spent sign-in binding).
     const setCookies = [answer.headers["set-cookie"], ...(answer.cookies ?? [])].filter((line): line is string => line !== undefined);
-    res.writeHead(answer.status, setCookies.length > 1 ? { ...answer.headers, "set-cookie": setCookies } : answer.headers).end(answer.body);
+    res.writeHead(answer.status, setCookies.length > 1 ? { ...answer.headers, "set-cookie": setCookies } : answer.headers).end(answer.isBase64Encoded === true ? Buffer.from(answer.body, "base64") : answer.body);
     return;
   }
   const page = await app({ rawPath: url.pathname, headers, requestContext: { http: { method } } });

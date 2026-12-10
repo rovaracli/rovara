@@ -196,7 +196,7 @@ export class CodeResponseTooLarge extends Error {
   constructor() { super("Rovara Code's response exceeded the receipt limit"); }
 }
 
-class CodeResponseDeadline extends Error {
+export class CodeResponseDeadline extends Error {
   constructor() { super("Rovara Code's response exceeded the receipt deadline"); }
 }
 
@@ -220,8 +220,8 @@ async function beforeDeadline<T>(work: Promise<T>, deadline: number): Promise<T>
   }
 }
 
-async function boundedJson(response: Response, deadline: number, maxBytes: number): Promise<unknown> {
-  if (response.body === null) throw new SyntaxError("Missing JSON response body");
+async function boundedBytes(response: Response, deadline: number, maxBytes: number): Promise<Uint8Array> {
+  if (response.body === null) throw new SyntaxError("Missing response body");
   const declared = response.headers.get("content-length");
   if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > maxBytes) {
     void response.body.cancel().catch(() => undefined);
@@ -250,7 +250,11 @@ async function boundedJson(response: Response, deadline: number, maxBytes: numbe
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+  return bytes;
+}
+
+async function boundedJson(response: Response, deadline: number, maxBytes: number): Promise<unknown> {
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await boundedBytes(response, deadline, maxBytes))) as unknown;
 }
 
 export class CodeClient {
@@ -445,6 +449,21 @@ export class CodeClient {
     this.accessAnswers.invalidate();
     this.writeEvents += 1;
     try { return await this.exchange<T>(session, path, init); } finally { this.taskLists.invalidate();this.accessAnswers.invalidate();this.writeEvents += 1; }
+  }
+
+  /**
+   * A read of one file from Code as the person (an evidence picture): the bytes, bounded in size and in time, with the content type Code named. Code's refusal (a JSON body, any non-2xx status) throws CodeError as `json` does.
+   * Only for reads: it never sends a body and never asks again after a 429 beyond what `call` already does for a GET.
+   */
+  async bytes(session: CodeSession, path: string, init: { maxBytes: number; deadlineMs: number; headers?: Record<string, string> }): Promise<{ bytes: Uint8Array; contentType: string | undefined }> {
+    const deadline = Date.now() + init.deadlineMs;
+    const response = await this.call(session, path, { ...(init.headers === undefined ? {} : { headers: init.headers }) }, deadline);
+    if (!response.ok) {
+      let body: unknown;
+      try { body = await boundedJson(response, deadline, SERVER_READ_MAX_BYTES); } catch { body = undefined; }
+      throw new CodeError(response.status, body);
+    }
+    return { bytes: await boundedBytes(response, deadline, init.maxBytes), contentType: response.headers.get("content-type") ?? undefined };
   }
 
   private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }): Promise<T> {
