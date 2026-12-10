@@ -1,5 +1,6 @@
 import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
 import { nextWords } from "../text/task-words.js";
+import { startedFromText } from "./started-from.js";
 import type { SessionIdentity } from "./session-safety.js";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
@@ -63,6 +64,8 @@ export interface ReadTask {
  queueReason?: string | undefined;
  /** The tasks that hold the person's places (Code's `queue.holders`), those that wait on a person first. Absent from an older Code and for a reader who may not see them. */
  queueHolders?: readonly QueueHolder[] | undefined;
+ /** Where the task came from, in Code's words (`startedFrom`: "Slack", "the web app", "the CLI"); plain text, capped. Absent when Code does not say. The page says "Started from ...". */
+ startedFrom?: string | undefined;
  /** The task started from the line under a limit lowered while it waited: Code's short line, as the project card shows it ("Limit lowered to $2.50 while it waited"; without the amount for a reader who may not see money). Absent on every other task. */
  limitLoweredWords?: string | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
@@ -192,6 +195,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("queueLine", queueLineOf(raw)),
   ...opt("queueReason", queueReasonOf(raw)),
   ...opt("queueHolders", queueHoldersOf(raw)),
+  ...opt("startedFrom", startedFromText(raw["startedFrom"])),
  ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
   ...(raw["failedChecks"] === true || records(raw["mergeTracking"]).some(trackedCheckFailing) ? { failedChecks: true as const } : {}),
