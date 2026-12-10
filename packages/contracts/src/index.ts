@@ -217,3 +217,12 @@ export * from "./task-money.js";
 export * from "./task-money-schema.js";
 
 export * from "./start-estimates.js";
+
+// ONE-PLAN 1210 contracts (Code PLAN.md Appendix A), imported from Code: the task view, the typed stop and wait, the proof record, the project profile and the model register.
+export * from "./tolerant-read.js";
+export * from "./task-view-action.js";
+export * from "./typed-stop.js";
+export * from "./proof-record.js";
+export * from "./task-view.js";
+export * from "./project-profile.js";
+export * from "./model-register.js";

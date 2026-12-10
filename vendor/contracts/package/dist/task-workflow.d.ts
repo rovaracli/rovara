@@ -1446,8 +1446,9 @@ export declare function withoutCheckMarks<T extends Pick<WorkflowCheckPolicy, "d
 export declare function untrustedDoubtedCheckIds(policy: Pick<WorkflowCheckPolicy, "doubted" | "trustedDoubtedIds"> | undefined): string[];
 /**
  * The words every surface says of a doubted check (web, Slack, Linear read this one sentence). Fixed frame; the check's label and the plan check's point are cut and on one line.
+ * `maxChars` bounds the WHOLE sentence (a plan card's point holds 300 characters): the plan check's point gives up its own characters first, so the frame always reads in full. Without it the sentence is as it always was.
  */
-export declare function doubtedCheckSentence(entry: Pick<WorkflowDoubtedCheck, "label" | "text">, trusted: boolean): string;
+export declare function doubtedCheckSentence(entry: Pick<WorkflowDoubtedCheck, "label" | "text">, trusted: boolean, maxChars?: number): string;
 /**
  * Whether a task may be verified as review only: it has a stored check policy and that policy selects no check. A task
  * with no stored policy runs the project's checks, so it is never review only.

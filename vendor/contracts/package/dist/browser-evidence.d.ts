@@ -152,6 +152,8 @@ export type BrowserEvidenceIsolation = (typeof BROWSER_EVIDENCE_ISOLATIONS)[numb
 export declare const BROWSER_EVIDENCE_RUN_BY_WORDS: Record<BrowserEvidenceIsolation, string>;
 export declare const BROWSER_EVIDENCE_NOT_PROOF_WORDS = "Visual evidence only: it does not count as change proof.";
 export declare const BROWSER_EVIDENCE_CHECK_ID = "browser_evidence";
+/** The unit of the console error count a browser-evidence page carries in the check's `measures` (base: before, head: after). */
+export declare const BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT = "console errors";
 export type BrowserEvidenceNotShown = {
     route: string;
     reason: BrowserEvidenceNotShownReason;
