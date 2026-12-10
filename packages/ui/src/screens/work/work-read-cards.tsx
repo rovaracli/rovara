@@ -6,6 +6,7 @@ import type { ReadTask } from "../../api/work.js";
 import { stageLineWords } from "../session/stream/rail-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { taskWords } from "../../text/task-words.js";
+import { MachineStartText } from "../task-view/MachineStartNote.js";
 
 /** The engine's own line for an operation that ended badly: "implementation operation ended failed", "the prepare operation ended CANCELLED". */
 const ENGINE_LINE = /\boperation ended\b/iu;
@@ -40,7 +41,7 @@ export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsErro
  // A task Code's queue block says waits for a place: Code's own sentence (the place in line, why, what to do) and the tasks that hold the person's places. An older Code sends no block: the old fixed line.
  else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits. Open the task to cancel it.</>; extra = <QueueHolders holders={row.task.queueHolders} mine={isOwnRow(row)} />; }
  else if (row.task.queueLine !== undefined && row.line === row.task.queueLine) { title = "Queued"; body = <>Rovara starts it by itself when one of your tasks finishes. Nothing is spent while it waits. Open the task to cancel it.</>; }
- else if (row.line === "Getting ready") { title = "Getting ready"; body = <>Rovara is starting the machine for this task. It shows its first step once it is up.</>; }
+ else if (row.line === "Getting ready") { title = "Getting ready"; body = <MachineStartText startedAt={row.task.createdAt} />; }
  else if (row.line === "In the queue") { title = "In the queue"; body = <>The task read shows it is queued. Rovara can't tell yet when it will start.</>; }
  else { title = "Rovara is working"; body = <>{row.line}. Rovara shows no decision waiting on you for this task.</>; }
  return <section className="rv-qp-step" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p>{body}</p>{extra}</section>;

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Text } from "@mantine/core";
+import { MACHINE_SLOW_WORDS, MACHINE_START_WORDS, machineStartWords } from "../../../text/machine-start.js";
 
 /** A new worker machine takes about three minutes to start; after five the page says this is taking longer than usual. */
 export const MACHINE_START_MS = 180_000;
 export const MACHINE_LATE_MS = 300_000;
-export const FIRST_UPDATE_WORDS = "A new machine is starting for this task. That usually takes about 3 minutes, and the agent's first update appears here when it is ready.";
-export const FIRST_UPDATE_LATE_WORDS = "Still waiting for the agent's first update. A new machine usually takes about 3 minutes to start, so this is taking longer than usual.";
+/** The empty stream of a task whose machine is starting says the one machine-start line (text/machine-start.ts); after 10 minutes, that it is taking longer than usual. */
+export const FIRST_UPDATE_WORDS = MACHINE_START_WORDS;
+export const FIRST_UPDATE_LATE_WORDS = MACHINE_SLOW_WORDS;
 export const RESTART_WORDS = "Your decision is in. The task's machine may have stopped while it waited for you, so a new one may need to start to carry on. That usually takes about 3 minutes.";
 /** A task that waited this long for a person may have lost its machine meanwhile (the worker stops after about 8 minutes idle). */
 export const RESTART_AFTER_WAIT_MS = 300_000;
@@ -18,8 +20,8 @@ function useNow(everyMs = 10_000): number {
 
 /** Said while a task that has just started shows no line yet: a machine is starting, and about how long that takes. */
 export function FirstUpdateNote({ startedAt }: { startedAt: string }) {
- const now = useNow(), since = now - Date.parse(startedAt);
- return <Text size="sm" c="dimmed" role="status" mt="sm" data-testid="session-stream-empty">{Number.isFinite(since) && since >= MACHINE_LATE_MS ? FIRST_UPDATE_LATE_WORDS : FIRST_UPDATE_WORDS}</Text>;
+ const now = useNow();
+ return <Text size="sm" c="dimmed" role="status" mt="sm" data-testid="session-stream-empty">{machineStartWords(startedAt, now).slow ? FIRST_UPDATE_LATE_WORDS : FIRST_UPDATE_WORDS}</Text>;
 }
 
 /** What the person decided a task's plan, and when: the page then says a worker may be starting while no new line has come in. */

@@ -5,7 +5,7 @@ const at = "2026-12-10T19:35:00.000Z";
 const dana = { id: "d-dana", name: "Dana" };
 const evidenceLink = (sha: string) => `/v1/app/tasks/${VIEW_TASK_ID}/evidence/${sha.repeat(64).slice(0, 64)}`;
 
-const PICTURE = { page: "/orders", before: evidenceLink("a"), after: evidenceLink("a"), consoleErrors: { before: 0, after: 0 }, failedRequests: { before: 0, after: 0 } };
+const PICTURE = { page: "/orders", before: evidenceLink("a"), after: evidenceLink("b"), consoleErrors: { before: 0, after: 0 }, failedRequests: { before: 0, after: 0 } };
 const REQUIREMENTS = [
  { id: "r1", text: "An admin sees an Export button on /orders", status: "proven", evidence: [{ kind: "picture", label: "picture (after)", link: evidenceLink("a") }] },
  { id: "r2", text: "The file has the table's columns", status: "proven", evidence: [{ kind: "check", label: "test csv.test.ts", link: "https://github.com/acme/orders-web/blob/rovara/csv/web/src/lib/csv.test.ts" }] },
@@ -38,6 +38,8 @@ export const baseView = {
 /** Every state the page draws, by name. The names are the screen captures' file names (taskpage-<name>.png). */
 export const VIEWS: Record<string, Record<string, unknown>> = {
  queued: { ...baseView, stage: "plan", status: "queued", headline: "Queued: 2 tasks are ahead of this one. It starts by itself.", wait: { code: "QUEUED_CAPACITY" }, cost: { spentUsd: 0, limitUsd: 5 } },
+ // Beta 1210: asked a minute ago, its machine still starting (queued, not in a line, no step begun).
+ starting: { ...baseView, stage: "plan", status: "queued", headline: "Getting ready. Nothing needs you.", updatedAt: "2026-12-10T19:59:00.000Z", cost: { spentUsd: 0, limitUsd: 5 } },
  working: { ...baseView },
  "plan-approval": {
   ...baseView, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "PLAN_APPROVAL" },

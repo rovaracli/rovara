@@ -109,3 +109,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .rv-tv-pill { transition: none; } }
 .rv-tv-pill-small { padding: 1px 8px; font-size: var(--rv-font-xs, 12px); font-weight: 500; gap: 6px; }
+
+/* The machine-start line (a task or setup waiting for its first step). Calm: muted text, a slow pulse that stops for reduced motion. */
+.rv-machine-start { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; color: var(--rv-muted, #5b6778); font-size: var(--rv-font-sm, 14px); }
+.rv-machine-start-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rv-accent, #244fc2); opacity: .6; animation: rv-machine-pulse 2s ease-in-out infinite; }
+@keyframes rv-machine-pulse { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .rv-machine-start-dot { animation: none; } }

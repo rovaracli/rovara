@@ -37,9 +37,13 @@ describe("a task that has no line yet, or whose worker restarts after an approva
     vi.useFakeTimers({ now: NOW });
     const first = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(30_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
-    expect(FIRST_UPDATE_WORDS).toMatch(/new machine is starting.*about 3 minutes/u);
+    // Beta 1210: a fresh machine takes about 5 minutes, so the line says so and turns "longer than usual" only after 10.
+    expect(FIRST_UPDATE_WORDS).toMatch(/Starting a machine for this work.*about 5 minutes/u);
     first.unmount();
-    renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(6 * 60_000) }) }));
+    const six = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(6 * 60_000) }) }));
+    expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
+    six.unmount();
+    renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(11 * 60_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_LATE_WORDS);
   });
 

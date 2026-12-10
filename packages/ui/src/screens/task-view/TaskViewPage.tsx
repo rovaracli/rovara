@@ -1,5 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 7.6 and 7.7): the task page, as one piece, from Code's task view. It answers three questions in order: what to do now (the action box: verdict, one primary action, the proof
 // in one line), what was asked and what changed, and is it proven (the Proof tab). Activity comes last. The page computes no status, stage or action of its own (P1); it renders the view.
+import { MachineStartNote } from "./MachineStartNote.js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
 import { Tabs } from "../../design/Tabs.js";
@@ -22,6 +23,10 @@ function openOnly(action: TaskViewAction, view: OneTaskView): string | undefined
  const pr = view.prs.find(entry => entry.state === "open" || entry.state === "draft") ?? view.prs[0];
  return pr === undefined ? undefined : safeExternalUrl(pr.url);
 }
+
+/** Queued with no step started and not waiting in a line (Code's own wait says that): a machine is starting. Code sends no booting phase, so this is the page's one inference, and it only adds a line. */
+const IN_LINE = new Set(["QUEUED_CAPACITY", "TASK_LIMIT_REACHED"]);
+export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boolean => view.status === "queued" && !(view.wait !== undefined && IN_LINE.has(view.wait.code));
 
 export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink();
@@ -59,6 +64,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   </p>
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
   <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} />
+  {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
   <div ref={tabsRef} className="rv-tv-tabs">
    <Tabs label="Task details" value={tab} onValueChange={value => { setTab(value as Tab); }} items={[
