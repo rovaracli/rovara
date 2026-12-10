@@ -8,7 +8,7 @@ import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { artifactUrl } from "../session/artifact-url.js";
-import type { PressAnswer } from "../../api/task-view.js";
+import type { PressAnswer, PressPending } from "../../api/task-view.js";
 import { STAGES, STAGE_MARK_WORDS, attemptsLine, fixerWords, notCheckedLine, proofLine, showsProof, stageMarks, statusLine, statusTone } from "./words.js";
 
 const EVIDENCE = /^evidence:([0-9a-f]{64})$/u;
@@ -47,9 +47,14 @@ export function StageTrack({ view }: { view: OneTaskView }) {
  </ol>;
 }
 
+/** Who must approve a held press, and who can, in one sentence: "An admin needs to approve this. Who can approve: Ada, Lin." */
+export const approvalWords = (held: Extract<PressPending, { kind: "approval" }>): string =>
+ `${held.approver === "owner" ? "The task's owner needs" : "An admin needs"} to approve this.${held.approvers.length > 0 ? ` Who can approve: ${held.approvers.join(", ")}.` : ""}`;
+
 /** The press of one action: what the door is told, and what the page does for the few presses that need the person's own words (they go to the message box) or only open an address. */
 export interface Presser {
- press(action: TaskViewAction): Promise<PressAnswer | undefined>;
+ /** `confirmed`: the person confirmed in the page's confirm step after Code held the press for it. */
+ press(action: TaskViewAction, confirmed?: boolean): Promise<PressAnswer | undefined>;
 }
 const WRITES_IN_THE_BOX = /(?:^|[._-])(?:request-changes|answer|send-back|message)$/u;
 export const needsWords = (action: TaskViewAction): boolean => WRITES_IN_THE_BOX.test(action.id);
@@ -57,26 +62,39 @@ export const needsWords = (action: TaskViewAction): boolean => WRITES_IN_THE_BOX
 /** One button of the view. A press that needs a confirm sentence asks once, in place; the press shows at once ("Merging…"); a refusal is said beside the button and the button stays. */
 export function ActionButton({ action, presser, primary, onWords }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void }) {
  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), confirmRef = useRef<HTMLButtonElement>(null), errorId = useId();
+ // Code held the last press: for the person's confirmation (its sentence, then the confirm step sends `confirmed`), or for an approval (who can approve; the button stays to press again).
+ const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>();
  useEffect(() => { if (asking) confirmRef.current?.focus(); }, [asking]);
- async function go() {
+ useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
+ async function go(confirmed = false) {
   if (needsWords(action)) { onWords();return; }
-  setBusy(true);setError(undefined);setAsking(false);
-  try { await presser.press(action); }
+  setBusy(true);setError(undefined);setAsking(false);setNote(undefined);
+  try {
+   const answer = await presser.press(action, confirmed);
+   setHeld(answer?.pending);
+   if (answer?.pending?.kind === "confirm") setAsking(true);
+   // Accepted with no new view in the answer: the page reads the view again; say so instead of nothing.
+   else if (answer?.pending === undefined && answer?.done === true && answer.view === undefined && answer.href === undefined) setNote("Done. Refreshing…");
+  }
   catch (failure) { setError(failure instanceof ApiError && failure.status === 501 ? "This button isn't available on this Rovara yet. Reload the page in a moment." : failure instanceof ApiError && failure.message !== "" ? failure.message : "That didn't go through. Try again."); }
   finally { setBusy(false); }
  }
+ const confirmWords = held?.kind === "confirm" ? (held.words ?? action.confirm ?? "Confirm to go ahead.") : action.confirm ?? "";
+ const confirmedPress = held?.kind === "confirm";
  const variant = primary ? "primary" : "quiet";
  if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action">{action.label}</Button>;
  return <span className="rv-tv-action" data-primary={primary || undefined}>
   {asking
    ? <span className="rv-tv-confirm" role="group" aria-label={"Confirm " + action.label}>
-    <span className="rv-tv-confirm-text"><VisibleText text={action.confirm ?? ""} /></span>
-    <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(); }} data-testid="task-view-confirm">{action.label}</Button>
-    <Button variant="quiet" onClick={() => { setAsking(false); }}>Cancel</Button>
+    <span className="rv-tv-confirm-text"><VisibleText text={confirmWords} /></span>
+    <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm">{action.label}</Button>
+    <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined); }}>Cancel</Button>
    </span>
    : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id}
     onClick={() => { if (action.confirm !== undefined && !needsWords(action)) setAsking(true);else void go(); }}>{action.label}</Button>}
   {error !== undefined && <span id={errorId} role="alert" className="rv-tv-error"><VisibleText text={error} /></span>}
+  {held?.kind === "approval" && <span role="status" className="rv-tv-held" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</span>}
+  {note !== undefined && <span role="status" className="rv-tv-muted" data-testid="task-view-done">{note}</span>}
  </span>;
 }
 

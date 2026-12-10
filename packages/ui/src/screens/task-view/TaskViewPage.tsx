@@ -26,18 +26,31 @@ function openOnly(action: TaskViewAction, view: OneTaskView): string | undefined
 
 /** Queued with no step started and not waiting in a line (Code's own wait says that): a machine is starting. Code sends no booting phase, so this is the page's one inference, and it only adds a line. */
 const IN_LINE = new Set(["QUEUED_CAPACITY", "TASK_LIMIT_REACHED"]);
-export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boolean => view.status === "queued" && !(view.wait !== undefined && IN_LINE.has(view.wait.code));
+/** Members a newer Code adds to the view (Code #2061), read tolerantly: absent means this Code does not say. */
+const flag = (view: object, key: "firstStepStarted" | "canMessage"): boolean | undefined => { const value = (view as Record<string, unknown>)[key]; return typeof value === "boolean" ? value : undefined; };
+/**
+ * A machine is starting: Code says no step has started yet (`firstStepStarted: false`) on a task that has not ended. An older Code that does not say: queued, and not waiting in a line
+ * (Code's own wait says that), is the one inference, and it only adds a line.
+ */
+export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boolean => {
+ const started = flag(view, "firstStepStarted");
+ if (started !== undefined) return !started && view.status !== "done" && view.status !== "stopped" && !(view.wait !== undefined && IN_LINE.has(view.wait.code));
+ return view.status === "queued" && !(view.wait !== undefined && IN_LINE.has(view.wait.code));
+};
+/** Whether this reader may message Rovara: Code's `canMessage` when it says, else the earlier rule (working or needs you). */
+export const offersMessage = (view: Pick<OneTaskView, "status">): boolean => flag(view, "canMessage") ?? (view.status === "working" || view.status === "needs_you");
 
 export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink();
- const [tab, setTab] = useState<Tab>(view.stage === "plan" ? "plan" : "change");
+ // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
+ const [tab, setTab] = useState<Tab>(view.stage === "plan" && !startingMachine(view) ? "plan" : "change");
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
-  press: async action => {
+  press: async (action, confirmed) => {
    const href = openOnly(action, view);
    if (href !== undefined) { host.openExternal(href);return undefined; }
-   const answer = await door(action.id, view.version, crypto.randomUUID());
+   const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true);
    const next = answer.href === undefined ? undefined : link(answer.href);
    if (next !== undefined) host.openExternal(next);
    return answer;
@@ -48,7 +61,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
- const writes = view.status === "working" || view.status === "needs_you" || asks;
+ const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
   <header className="rv-tv-head">
    <div className="rv-tv-titles">
