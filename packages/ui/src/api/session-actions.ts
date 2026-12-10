@@ -52,7 +52,7 @@ export function createSessionActions(host: AppHost) {
   previewClose: (id: string, action: TaskCloseAction) => api.get(path(id) + "/close?action=" + TaskCloseActionSchema.parse(action), TaskClosePreviewResponseSchema, undefined, { retry: "never" }),
   closeBound: (id: string, body: SessionBoundCloseBody) => api.send("POST", path(id) + "/close", SessionBoundCloseBodySchema.parse(body), SessionCloseResponseReaderSchema, { retry: "never" }),
   // The task's own close. The first ask never discards unpublished work; `discardUnpublished` is the person's answer to the list the first answer gave.
-  close: (id: string, body: { requestId: string; discardUnpublished?: true }) => api.send("POST", path(id) + "/close", body, SessionCloseResponseReaderSchema, { retry: "never" }),
+  close: (id: string, body: { requestId: string; discardUnpublished?: true; closePullRequests?: true }) => api.send("POST", path(id) + "/close", body, SessionCloseResponseReaderSchema, { retry: "never" }),
   follow: (id: string) => api.send("POST", path(id) + "/follow", undefined, SessionFollowResponseReaderSchema, { retry: "never" }),
   unfollow: (id: string) => api.send("DELETE", path(id) + "/follow", undefined, SessionFollowResponseReaderSchema, { retry: "never" }),
   // Rovara-cloud#25: a task stopped by review findings. Send it back to coding with the owner's note, or accept the findings (with a reason) so the pull request opens.

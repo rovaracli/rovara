@@ -64,7 +64,8 @@ describe("Cloud Close preview", () => {
    expect(res).toEqual({ status: 200, body: closePreview(action) });
    expect(w.calls).toEqual([
     { method: "GET", path: `/v1/dev/tasks/${TASK}`, search: "?events=0", token: "Bearer reader", body: undefined },
-    { method: "GET", path: `/v1/dev/tasks/${TASK}/close`, search: `?action=${action}`, token: "Bearer reader", body: undefined },
+    // The pull requests Rovara opened for the task are always asked for (an older Code ignores the word).
+    { method: "GET", path: `/v1/dev/tasks/${TASK}/close`, search: `?action=${action}&include=pull_requests`, token: "Bearer reader", body: undefined },
    ]);
  });
  it.each(["inspection_required", "busy", "unsupported"])("keeps unavailable: %s as a refusal to offer a bound action", async unavailable => {
@@ -140,5 +141,44 @@ describe("Cloud bound Close", () => {
   const w = setup();
   expect((await w.send("POST", path, await w.signIn(), { requestId: REQUEST, ...(discard ? { discardUnpublished: true } : {}) })).status).toBe(200);
   expect(w.calls[0]?.body).toEqual({ requestId: REQUEST, ...(discard ? { discard_unpublished: true } : {}) });
+ });
+});
+
+const PULL_REQUESTS = [{ repository: "demo", number: 7, url: "https://examplehost/example/demo/pull/7" }];
+describe("Cloud Close and the task's pull request", () => {
+ it("passes the listed pull requests through on the preview, and an older Code's answer (no list) reads the same as before", async () => {
+  const withList = { ...closePreview("close"), pullRequests: PULL_REQUESTS }, listed = setup({ preview: withList });
+  expect(await listed.send("GET", path + "?action=close", await listed.signIn())).toEqual({ status: 200, body: withList });
+  const older = setup();
+  expect(await older.send("GET", path + "?action=close", await older.signIn())).toEqual({ status: 200, body: closePreview("close") });
+ });
+ it("keeps the list on a preview that is not ready yet, so the box can still be shown", async () => {
+  const body = { preview: null, unavailable: "inspection_required", pullRequests: PULL_REQUESTS }, w = setup({ preview: body });
+  expect(await w.send("GET", path + "?action=close", await w.signIn())).toEqual({ status: 200, body });
+ });
+ it("refuses a list that is not a list of pull requests (the app never sees it)", async () => {
+  const w = setup({ preview: { preview: null, unavailable: "busy", pullRequests: [{ repository: "demo", number: "7", url: "u" }] } });
+  expect((await w.send("GET", path + "?action=close", await w.signIn())).status).toBe(502);
+ });
+ it("forwards closePullRequests: true on the bound close and on the plain close, only when it is true", async () => {
+  const bound = setup(), bodyBound = { requestId: REQUEST, expectedPreviewDigest: DIGEST, closePullRequests: true };
+  expect((await bound.send("POST", path, await bound.signIn(), bodyBound)).status).toBe(200);
+  expect(bound.calls.filter(c => c.method === "POST")[0]?.body).toEqual(bodyBound);
+  const plain = setup();
+  expect((await plain.send("POST", path, await plain.signIn(), { requestId: REQUEST, closePullRequests: true })).status).toBe(200);
+  expect(plain.calls.filter(c => c.method === "POST")[0]?.body).toEqual({ requestId: REQUEST, closePullRequests: true });
+  const off = setup();
+  expect((await off.send("POST", path, await off.signIn(), { requestId: REQUEST, closePullRequests: false })).status).toBe(200);
+  expect(off.calls.filter(c => c.method === "POST")[0]?.body).toEqual({ requestId: REQUEST });
+ });
+ it("an app that does not know the field sends exactly what it sent before", async () => {
+  const w = setup();
+  expect((await w.send("POST", path, await w.signIn(), { requestId: REQUEST, discardUnpublished: true })).status).toBe(200);
+  expect(w.calls.filter(c => c.method === "POST")[0]?.body).toEqual({ requestId: REQUEST, discard_unpublished: true });
+ });
+ it.each(["yes", 1, null])("refuses closePullRequests: %j before Code is asked", async value => {
+  const w = setup();
+  expect((await w.send("POST", path, await w.signIn(), { requestId: REQUEST, closePullRequests: value })).status).toBe(400);
+  expect(w.calls).toEqual([]);
  });
 });

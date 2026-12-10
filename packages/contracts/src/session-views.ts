@@ -143,6 +143,8 @@ export const SessionCloseResponseReaderSchema = forwardReader(SessionCloseRespon
 /** D-CORE's CloseIntentSchema: consent is bound to the preview shown, with the exact wire field names. */
 export const SessionBoundCloseBodySchema = z.object({
   requestId: z.string().uuid(), expectedPreviewDigest: TaskCloseDigestSchema, discard_unpublished: z.boolean().optional(),
+  /** Also close the pull requests Rovara opened for the task, after the task closes. Sent only when the preview listed some (so only to a Code that knows the field). */
+  closePullRequests: z.boolean().optional(),
 }).strict();
 export type SessionBoundCloseBody = z.infer<typeof SessionBoundCloseBodySchema>;
 

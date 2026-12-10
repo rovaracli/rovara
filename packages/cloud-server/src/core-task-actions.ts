@@ -96,7 +96,7 @@ export function codeSessionOf(task: { taskId: string; [field: string]: unknown }
  * `{ task }` when done; otherwise the answer to give: fixed words for a session Code has not got, fixed words for an answer that does not read. Code's other refusals (the
  * session level, nothing to retry, a closed session) throw as CodeError and reach the app unchanged.
  */
-export async function actOnCoreSession(client: CodeClient, session: CodeSession, task: CodeTask, action: "retry" | "close", requestId: string): Promise<{ task: CodeTask } | { answer: RouteAnswer }> {
+export async function actOnCoreSession(client: CodeClient, session: CodeSession, task: CodeTask, action: "retry" | "close", requestId: string, options: { closePullRequests?: true } = {}): Promise<{ task: CodeTask } | { answer: RouteAnswer }> {
   const lowered = requestId.toLowerCase();
   if (!REQUEST_ID.test(lowered)) return { answer: fail(400, "CONFIG_INVALID", "requestId must be a UUID.") };
   // A task started before Code wrote a session for every start: nothing to act through, and Code is not asked.
@@ -104,8 +104,8 @@ export async function actOnCoreSession(client: CodeClient, session: CodeSession,
   if (codeSession === undefined) return { answer: noSession(action) };
   let raw: unknown;
   try {
-    // Close takes the request id and nothing else on the core: it has no unpublished-work check to agree to.
-    raw = await client.json<unknown>(session, `/v1/app/sessions/${codeSession}/${action}`, { method: "POST", body: { requestId: lowered } });
+    // Close takes the request id and nothing else on the core (it has no unpublished-work check to agree to), and, when the person ticked it, the one word that also closes the task's pull requests.
+    raw = await client.json<unknown>(session, `/v1/app/sessions/${codeSession}/${action}`, { method: "POST", body: { requestId: lowered, ...(action === "close" && options.closePullRequests === true ? { closePullRequests: true } : {}) } });
   } catch (error) {
     const refusal = refusalOf(error);
     // A Code whose core does not serve sessions on this install: fixed words, never Code's own.

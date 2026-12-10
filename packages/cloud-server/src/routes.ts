@@ -1139,7 +1139,8 @@ export const ROUTES: Route[] = [
       const action = TaskCloseActionSchema.safeParse(context.query.get("action"));
       if (context.query.size !== 1 || !action.success) return badRequest("Choose close or discard to preview this task.");
       let raw: unknown;
-      try { raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/close?action=${action.data}`); }
+      try { raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/close?action=${action.data}&include=pull_requests`); }
+      // The pull requests Rovara opened for the task are asked for here (the app's own path is unchanged); an older Code ignores the word and sends none, and the answer reads the same.
       // An older Code has no preview route: said once, as 501 NOT_ON_CODE_YET, so the app's legacy close is used only on this served answer.
       catch (error) { if (isCodeRouteMissing(error)) return { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: CLOSE_PREVIEW_NOT_SERVED } } }; throw error; }
       const preview = TaskClosePreviewResponseSchema.safeParse(raw);
@@ -1153,8 +1154,11 @@ export const ROUTES: Route[] = [
     answer: async (context) => {
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
-      const input = (context.body ?? {}) as { requestId?: unknown; discardUnpublished?: unknown };
+      const input = (context.body ?? {}) as { requestId?: unknown; discardUnpublished?: unknown; closePullRequests?: unknown };
       if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
+      if (input.closePullRequests !== undefined && typeof input.closePullRequests !== "boolean") return badRequest("closePullRequests must be true or false.");
+      // Only an asked-for `true` reaches Code (the person ticked it, and the preview had listed a pull request, so this Code knows the field).
+      const closePullRequests = input.closePullRequests === true ? { closePullRequests: true as const } : {};
       let closed: { task: CodeTask; closed: boolean; discardedUnpublished?: boolean; unpublished?: unknown; message?: string };
       // A supplied binding (even malformed) must never become a legacy close or use its fallback.
       if (Object.hasOwn(input, "expectedPreviewDigest") || Object.hasOwn(input, "discard_unpublished")) {
@@ -1165,7 +1169,7 @@ export const ROUTES: Route[] = [
       } else try {
         closed = await context.client.json<{ task: CodeTask; closed: boolean; discardedUnpublished?: boolean; unpublished?: unknown; message?: string }>(
           context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/close`,
-          { method: "POST", headers: TASK_VIEW, body: { requestId: input.requestId, ...(input.discardUnpublished === true ? { discard_unpublished: true } : {}) } },
+          { method: "POST", headers: TASK_VIEW, body: { requestId: input.requestId, ...(input.discardUnpublished === true ? { discard_unpublished: true } : {}), ...closePullRequests } },
         );
       } catch (error) {
         // A core task (audit 2026-11-18 item 6): the core closes it through the task's session (its owner, at the `edit` level). Code's 404 said the person may read the task.
@@ -1178,7 +1182,7 @@ export const ROUTES: Route[] = [
         if (input.discardUnpublished !== true) {
           return ok({ session: await viewOf(context, record, current), closed: false, unpublished: [{ repository: "This task's workspace", reasons: [CORE_ACTION_WORDS.closeFirstAsk] }] });
         }
-        const done = await actOnCoreSession(context.client, context.session, current, "close", input.requestId);
+        const done = await actOnCoreSession(context.client, context.session, current, "close", input.requestId, closePullRequests);
         if ("answer" in done) return done.answer;
         closed = { task: done.task, closed: true };
       }
