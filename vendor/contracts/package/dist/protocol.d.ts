@@ -45,7 +45,7 @@ export type EvalRequest = z.infer<typeof EvalRequestSchema>;
  * The same rule as the broker's `readGatewayUrl`; the worker checks it again (`evalGatewayOriginFrom`) before it binds anything.
  */
 export declare const EvalGatewayOriginSchema: z.ZodString;
-export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
+export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.browserEvidenceCoding.v1", "task.reviewBrowserEvidence.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
 export type WorkerInvocationFeature = (typeof WORKER_INVOCATION_FEATURES)[number] | "project.setupSmoke";
 /** An agent step's payload (`agentStep`) goes only to a worker that lists this; the agent kind also needs AGENT_RUN_FEATURE. */
 export declare const AGENT_STEP_FEATURE: "task.agentStep";
@@ -686,6 +686,29 @@ export declare const WorkflowReviewContextSchema: z.ZodObject<{
             full: "full";
         }>;
         reason: z.ZodString;
+    }, z.core.$strict>>;
+    browserEvidence: z.ZodOptional<z.ZodObject<{
+        notRun: z.ZodOptional<z.ZodString>;
+        pages: z.ZodArray<z.ZodObject<{
+            route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+            status: z.ZodEnum<{
+                not_run: "not_run";
+                shown: "shown";
+            }>;
+            note: z.ZodOptional<z.ZodString>;
+            consoleErrors: z.ZodOptional<z.ZodObject<{
+                before: z.ZodNumber;
+                after: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        images: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+            side: z.ZodEnum<{
+                before: "before";
+                after: "after";
+            }>;
+            jpegBase64: z.ZodString;
+        }, z.core.$strict>>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WorkflowReviewContext = z.infer<typeof WorkflowReviewContextSchema>;
@@ -4259,6 +4282,29 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     full: "full";
                 }>;
                 reason: z.ZodString;
+            }, z.core.$strict>>;
+            browserEvidence: z.ZodOptional<z.ZodObject<{
+                notRun: z.ZodOptional<z.ZodString>;
+                pages: z.ZodArray<z.ZodObject<{
+                    route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+                    status: z.ZodEnum<{
+                        not_run: "not_run";
+                        shown: "shown";
+                    }>;
+                    note: z.ZodOptional<z.ZodString>;
+                    consoleErrors: z.ZodOptional<z.ZodObject<{
+                        before: z.ZodNumber;
+                        after: z.ZodNumber;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                images: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+                    side: z.ZodEnum<{
+                        before: "before";
+                        after: "after";
+                    }>;
+                    jpegBase64: z.ZodString;
+                }, z.core.$strict>>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         workflowReviewNote: z.ZodOptional<z.ZodString>;

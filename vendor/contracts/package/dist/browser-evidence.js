@@ -206,6 +206,8 @@ export const BROWSER_EVIDENCE_RUN_BY_WORDS = {
 };
 export const BROWSER_EVIDENCE_NOT_PROOF_WORDS = "Visual evidence only: it does not count as change proof.";
 export const BROWSER_EVIDENCE_CHECK_ID = "browser_evidence";
+/** The unit of the console error count a browser-evidence page carries in the check's `measures` (base: before, head: after). */
+export const BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT = "console errors";
 const CHECK_LABEL = "Browser evidence";
 const NEXT_PAGE_EXTENSION = /\.(?:tsx|ts|jsx|js|mdx)$/u;
 /** The route a Next.js page file serves, `dynamic` for a `[segment]`, or undefined for a file that is not a page (an API route, `_app`, a layout, a private folder). */
@@ -476,6 +478,8 @@ export function browserEvidenceCheck(outcome) {
         id: BROWSER_EVIDENCE_CHECK_ID, kind: "visual", label: CHECK_LABEL, ...(checked.isolation === "sandbox" ? { stage: "sandbox" } : {}), runBy: "rovara",
         before: any ? "passed" : "not_run", after: any ? "passed" : "not_run", class: "not_rerun", durationMs: checked.durationMs,
         ...(any ? { pairs: shown.map((row) => ({ id: row.route, before: row.before, after: row.after })) } : {}),
+        // Stage 3: the console errors each page printed before and after (name: the page; base: before, head: after), so a review can be told them. A count is a fact about the page, not a result: the check's class stays neutral.
+        ...(any ? { measures: shown.map((row) => ({ name: row.route, unit: BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT, base: row.consoleErrors.before, head: row.consoleErrors.after, direction: "down_good" })) } : {}),
     };
     // Slice 4: the videos of failed pages are a check of their own (the same `visual` kind, so never proof): one pair per kept video, the video as its `after`. Neither outcome is claimed (`unknown`): a recording is not a result.
     const videos = checked.routes.flatMap((row) => (row.video === undefined ? [] : [{ id: row.route, after: row.video }]));
