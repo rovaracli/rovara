@@ -67,6 +67,13 @@ describe("the task page from Code's view", () => {
   draw(parseTaskView({ ...VIEWS["working"], updatedAt: ago(1), firstStepStarted: false })!);
   expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
  });
+ it("an older Code without firstStepStarted: queued and not in a line still says a machine is starting", () => {
+  const older = parseTaskView({ ...VIEWS["starting"], firstStepStarted: undefined })!;
+  expect((older as unknown as Record<string, unknown>)["firstStepStarted"]).toBeUndefined();
+  expect(startingMachine(older)).toBe(true);
+  draw(older);
+  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+ });
  it("a starting task opens on what was asked, never on an earlier plan beside the machine line", () => {
   draw(view("starting"));
   expect(screen.getByRole("tab", { name: "Change" }).getAttribute("aria-selected")).toBe("true");

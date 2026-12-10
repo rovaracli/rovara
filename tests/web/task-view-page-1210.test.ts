@@ -130,6 +130,15 @@ describe("the action box", () => {
   expect(enabled(within(box()).getByRole("button", { name: "Approve" }))).toBe(true);
   expect(screen.queryByRole("alert")).toBeNull();
  });
+ it("an answer that reads as neither done nor held is said as unconfirmed, never as done", async () => {
+  for (const body of [{ pending: { kind: "?" } }, { status: "NEEDS_X" }, {}, { done: true, view: { id: "garbled" } }]) {
+   draw(view("plan-approval"), async request => (request.method === "POST" ? { status: 200, body } : { status: 200, body: {} }));
+   fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+   expect(text(await screen.findByRole("alert")), JSON.stringify(body)).toBe("Rovara couldn't confirm that. Refresh to check.");
+   expect(screen.queryByTestId("task-view-done")).toBeNull();
+   cleanup();
+  }
+ });
  it("an accepted press with no new view says it is done and reads the view again, never that the outcome is unknown", async () => {
   const fake = fakeHost(async request => (request.method === "POST" ? { status: 200, body: { done: true } } : request.path.includes("/view") ? { status: 200, body: { view: VIEWS["plan-approval"] } } : { status: 200, body: {} }));
   renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));

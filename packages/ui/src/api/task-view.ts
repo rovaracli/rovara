@@ -45,6 +45,9 @@ export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
  return read.isError ? { state: "absent" } : { state: "loading" };
 }
 
+/** Said when a press's answer reads as neither done nor held. */
+export const UNCONFIRMED_WORDS = "Rovara couldn't confirm that. Refresh to check.";
+
 /** A press Code holds: until the person confirms (Code's sentence), or until an admin or the owner approves (who can, when Code names them). The press stays available. */
 export type PressPending = { kind: "confirm"; words?: string | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
 /** What a press of the action door answered: a newer view to show at once, an address to open, a held press, or done (the view is read again). */
@@ -68,14 +71,20 @@ export function useActionDoor(sessionId: string) {
   const api = createApiClient(sessionWriteHost(host));
   return async (actionId: string, version: number, requestId: string, confirmed = false): Promise<PressAnswer> => {
    const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version, ...(confirmed ? { confirmed: true } : {}) }, {
-    parse: (body: unknown): PressAnswer => {
-     const record = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
-     const pending = pressPendingOf(record["pending"]);
-     return { view: parseTaskView(record["view"]), href: typeof record["href"] === "string" ? record["href"] : undefined, ...(pending === undefined ? { done: true } : { pending }) };
+    parse: (body: unknown): PressAnswer | undefined => {
+     if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
+     const record = body as Record<string, unknown>;
+     // A held press: only a pending Cloud's reader knows. A pending member that does not read is not done.
+     if (record["pending"] !== undefined) { const pending = pressPendingOf(record["pending"]);return pending === undefined ? undefined : { pending }; }
+     // Done: Cloud's `done: true`, with a view of the task and an address only when they read.
+     if (record["done"] !== true) return undefined;
+     const view = record["view"] === undefined ? undefined : parseTaskView(record["view"]), href = typeof record["href"] === "string" ? record["href"] : undefined;
+     if ((record["view"] !== undefined && view === undefined) || (record["href"] !== undefined && href === undefined)) return undefined;
+     return { done: true, view, href };
     },
    }, { retry: "never" });
-   // Cloud's door answers a held press as 200 `{ pending }` (it reads Code's confirmation and approval shapes itself), so a 202 never reaches here as a held press.
-   if (sent.kind !== "done") return {};
+   // Cloud's door answers a held press as 200 `{ pending }`; any other answer that is not a readable done (a 202, an unknown or garbled shape) is said as unconfirmed, never as done.
+   if (sent.kind !== "done" || sent.value === undefined) throw new ApiError(502, "INVALID_RESPONSE", UNCONFIRMED_WORDS);
    if (sent.value.pending !== undefined) return sent.value;
    if (sent.value.view !== undefined) client.setQueryData(taskViewKey(sessionId), sent.value.view);
    void client.invalidateQueries({ queryKey: taskViewKey(sessionId), exact: true });

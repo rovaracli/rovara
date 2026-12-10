@@ -80,15 +80,23 @@ export const TASK_VIEW_ROUTES: Route[] = [
         if (held !== undefined) return { status: 200, body: { pending: held } };
         throw error;
       }
-      // Code's answer as sent (a new view, an address to open, a press waiting for a confirmation or an approval, or nothing); a view of another task is not passed on.
-      if (!isObj(answer)) return { status: 200, body: { done: true } };
+      // Code's answer: a press waiting for a confirmation or an approval, a new view of THIS task, an address to open, or an empty object. Only those count as done; any other
+      // shape (an unknown status, a view of another task, a garbled href) is not taken as done: the page says it couldn't confirm and the person refreshes.
+      if (!isObj(answer)) return unconfirmed;
       const pending = pendingOf(answer);
       if (pending !== undefined) return { status: 200, body: { pending } };
       const next = answer["view"] === undefined ? undefined : viewOf(answer["view"], record.taskId);
-      return { status: 200, body: { done: true, ...(next === undefined ? {} : { view: next }), ...(typeof answer["href"] === "string" && answer["href"].length <= 2048 ? { href: answer["href"] } : {}) } };
+      const href = typeof answer["href"] === "string" && answer["href"].length > 0 && answer["href"].length <= 2048 ? answer["href"] : undefined;
+      if (answer["view"] !== undefined && next === undefined) return unconfirmed;
+      if (answer["href"] !== undefined && href === undefined) return unconfirmed;
+      if (next === undefined && href === undefined && Object.keys(answer).length > 0) return unconfirmed;
+      return { status: 200, body: { done: true, ...(next === undefined ? {} : { view: next }), ...(href === undefined ? {} : { href }) } };
     },
   },
 ];
+
+/** A press answer Cloud cannot read as done or held: never shown as done. */
+const unconfirmed: RouteAnswer = { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara couldn't confirm that. Refresh to check." } } };
 
 /** A press Code holds: until the person confirms (with Code's sentence), or until someone approves (who, when Code names them). */
 export type PressPending = { kind: "confirm"; words?: string } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
