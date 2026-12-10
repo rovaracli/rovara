@@ -1,9 +1,9 @@
 {
   "name": "@preplabsai/rovara-contracts",
   "version": "0.1.0",
-  "rovaraCodeSha": "2d8e4950e9adec266acdac1af6b3034c7583d256",
+  "rovaraCodeSha": "e20e7a2c30b6cc467d0c9db240f753698130939a",
   "tarball": "preplabsai-rovara-contracts-0.1.0.tgz",
-  "tarballSha256": "6a58bed53a61d4ea444904425d47de159a49eee28862a974653b4a3e8b98d83f",
+  "tarballSha256": "87dc1e76a316f5e6c4ea696277f268b9bd2f2c01de8dc9acfe3d52f26f92cf9f",
   "tarballBytes": 3554136,
   "node": "v22.23.2",
   "typescript": "5.9.3"
