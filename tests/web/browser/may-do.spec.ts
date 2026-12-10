@@ -11,7 +11,7 @@ test("the owner reads the level, changes it, and a reload says the same; the car
   const card = page.getByTestId("what-rovara-may-do");
   await expect(card.getByRole("heading", { name: "What Rovara may do" })).toBeVisible();
   await expect(card.getByTestId("may-do-now")).toHaveText("Prepare");
-  await expect(card.getByText("Rovara opens draft pull requests and a person marks them ready.")).toBeVisible();
+  await expect(card.getByText("Rovara opens pull requests as drafts and marks them ready once their checks pass. Where a repository has no checks of its own, a person marks the pull request ready.")).toBeVisible();
   await expect(card.getByText("Rovara marks its pull request ready for review when its checks pass.")).toBeVisible();
   await expect(card.getByRole("button", { name: "Save" })).toBeDisabled();
   await card.getByRole("radio", { name: /Suggest only/u }).click();

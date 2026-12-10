@@ -1,8 +1,9 @@
-import { ActionIcon, Box, Group, TextInput } from "@mantine/core";
+import { ActionIcon, Box, Group } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Search } from "lucide-react";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { QueueActions } from "./QueueActions.js";
+import { WorkSearchField } from "./WorkSearchField.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useWorkAdvance } from "./useWorkAdvance.js";
@@ -94,9 +95,7 @@ function WorkPreviewContent() {
   : keptTasks.data !== undefined && selected !== undefined ? <WorkPeek key={selected.id} row={selected} now={now} back={back} current={tasksFresh && decisionsFresh} onDecided={onDecided} decisionsError={decisions.isError ? decisions.error : undefined} />
   : wanted !== null && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
  const searchExpanded = searching || search !== "";
- const searchField = <TextInput w={narrow ? "100%" : 220} mt={narrow ? "sm" : 0} type="search" label="Search work"
-  labelProps={{ className: "rv-visually-hidden" }} placeholder="Search work" leftSection={<Search size={15} aria-hidden="true" />}
-  value={search} onChange={event => updateFilter("q", event.currentTarget.value)} />;
+ const searchField = <WorkSearchField value={search} narrow={narrow} labelProps={{ className: "rv-visually-hidden" }} onCommit={value => updateFilter("q", value)} />;
  const headingContent = <div ref={heading} tabIndex={-1} className="rv-qp-heading">
   <Group justify="space-between" align="flex-start" wrap="nowrap">
    <Box miw={0} flex={1}><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})} /></Box>

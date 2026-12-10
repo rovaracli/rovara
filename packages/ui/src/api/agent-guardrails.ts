@@ -30,7 +30,7 @@ export function readMayDo(body: unknown): MayDoRead {
 
 /** Each level in plain words, from what Rovara Code does at it today. `run` is accepted and kept, but nothing in pull requests tells it from `prepare` yet, and the words say so. */
 export const MAY_DO_LEVELS: readonly { value: AutonomyLevel; label: string; words: string; more: string }[] = [
- { value: "suggest", label: "Suggest only", words: "Rovara opens draft pull requests and a person marks them ready.",
+ { value: "suggest", label: "Suggest only", words: "Rovara opens pull requests as drafts and marks them ready once their checks pass. Where a repository has no checks of its own, a person marks the pull request ready.",
   more: "It also asks a person first before it fixes failing checks, brings a branch up to date, or checks newer code again, until someone says go." },
  { value: "prepare", label: "Prepare", words: "Rovara marks its pull request ready for review when its checks pass.",
   more: "It also fixes failing checks and keeps its branch up to date on its own, within its limits. A person still decides when to merge. This is what a company has until it chooses." },

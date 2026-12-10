@@ -97,7 +97,8 @@ it("Work filters loaded tasks, searches without changing unrelated parameters, a
  expect(document.querySelectorAll("button[data-task-id]")).toHaveLength(1);
  expect(document.querySelector("button[data-task-id]")?.textContent).toContain("Speed up");
  fireEvent.change(screen.getByRole("searchbox", { name: "Search work" }), { target: { value: "absent" } });
- expect(screen.getByText("No tasks match this filter")).toBeTruthy();expect(f.where.current).toContain("keep=yes");
+ // The address follows the box after a short pause (WorkSearchField), so the list narrows then.
+ expect(await screen.findByText("No tasks match this filter")).toBeTruthy();expect(f.where.current).toContain("keep=yes");expect(f.where.current).toContain("q=absent");
  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));expect(document.querySelectorAll("button[data-task-id]").length).toBeGreaterThan(1);f.close();
 });
 it("Work Needs someone includes waiting tasks and Finished includes served completion only", async () => {
