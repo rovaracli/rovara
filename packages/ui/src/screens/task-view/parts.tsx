@@ -1,0 +1,118 @@
+// ONE-PLAN 1210 (PLAN.md 7.6, 7.7, Appendix C.4 and C.5): the pieces at the top of the task page, drawn from Code's task view only. The status pill, the four-stage row, and the ACTION BOX: the verdict
+// (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
+import { useEffect, useId, useRef, useState } from "react";
+import type { OneTaskView, ProofSummary, TaskViewAction, TypedStop } from "@agentx/contracts/web";
+import { Button } from "../../design/Button.js";
+import { VisibleText } from "../../design/VisibleText.js";
+import { ApiError } from "../../api/errors.js";
+import { useAppHost } from "../../host.js";
+import { safeExternalUrl } from "../../text/links.js";
+import { artifactUrl } from "../session/artifact-url.js";
+import type { PressAnswer } from "../../api/task-view.js";
+import { STAGES, STAGE_MARK_WORDS, attemptsLine, fixerWords, notCheckedLine, proofLine, showsProof, stageMarks, statusLine, statusTone } from "./words.js";
+
+const EVIDENCE = /^evidence:([0-9a-f]{64})$/u;
+/**
+ * A link the page may follow: a Rovara app route on this origin (evidence files, pictures), Code's `evidence:<sha256>` address of a file the task's evidence route serves (sign-in on every request), or an https
+ * address (GitHub, a log). Anything else is not a link.
+ */
+export function useSafeLink(taskId?: string): (href: string | undefined) => string | undefined {
+ const host = useAppHost();
+ return href => {
+  if (href === undefined || href === "") return undefined;
+  const sha = EVIDENCE.exec(href)?.[1];
+  if (sha !== undefined) return taskId === undefined ? undefined : artifactUrl(`/v1/app/tasks/${encodeURIComponent(taskId)}/evidence/${sha}`, host.origin);
+  return href.startsWith("/") ? artifactUrl(href, host.origin) : safeExternalUrl(href);
+ };
+}
+
+/** The status: a dot and the word, never colour alone (7.11). A change is announced once, politely. */
+export function StatusPill({ view }: { view: OneTaskView }) {
+ const line = statusLine(view), first = useRef(true), [said, setSaid] = useState("");
+ useEffect(() => { if (first.current) { first.current = false;return; } setSaid("Status: " + line); }, [line]);
+ return <>
+  <span className="rv-tv-pill" data-tone={statusTone(view)} data-status={view.status} data-testid="task-view-status"><span className="rv-tv-dot" aria-hidden="true" />{line}</span>
+  <span className="rv-tv-sr" role="status" aria-live="polite">{said}</span>
+ </>;
+}
+
+/** Plan ✓ ── Build ✓ ── Proof ✕ ── Pull request ○, with each mark said in words for a screen reader. */
+export function StageTrack({ view }: { view: OneTaskView }) {
+ const marks = stageMarks(view);
+ return <ol className="rv-tv-stages" aria-label="Where this task is">
+  {STAGES.map((entry, index) => <li key={entry.stage} data-mark={marks[index]} aria-current={marks[index] === "current" || marks[index] === "stopped" ? "step" : undefined}>
+   <span className="rv-tv-stage-mark" aria-hidden="true">{({ done: "✓", current: "●", stopped: "✕", next: "○" } as const)[marks[index]!]}</span>
+   <span>{entry.label}</span><span className="rv-tv-sr">, {STAGE_MARK_WORDS[marks[index]!]}</span>
+  </li>)}
+ </ol>;
+}
+
+/** The press of one action: what the door is told, and what the page does for the few presses that need the person's own words (they go to the message box) or only open an address. */
+export interface Presser {
+ press(action: TaskViewAction): Promise<PressAnswer | undefined>;
+}
+const WRITES_IN_THE_BOX = /(?:^|[._-])(?:request-changes|answer|send-back|message)$/u;
+export const needsWords = (action: TaskViewAction): boolean => WRITES_IN_THE_BOX.test(action.id);
+
+/** One button of the view. A press that needs a confirm sentence asks once, in place; the press shows at once ("Merging…"); a refusal is said beside the button and the button stays. */
+export function ActionButton({ action, presser, primary, onWords }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void }) {
+ const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), confirmRef = useRef<HTMLButtonElement>(null), errorId = useId();
+ useEffect(() => { if (asking) confirmRef.current?.focus(); }, [asking]);
+ async function go() {
+  if (needsWords(action)) { onWords();return; }
+  setBusy(true);setError(undefined);setAsking(false);
+  try { await presser.press(action); }
+  catch (failure) { setError(failure instanceof ApiError && failure.status === 501 ? "This button isn't available on this Rovara yet. Reload the page in a moment." : failure instanceof ApiError && failure.message !== "" ? failure.message : "That didn't go through. Try again."); }
+  finally { setBusy(false); }
+ }
+ const variant = primary ? "primary" : "quiet";
+ if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action">{action.label}</Button>;
+ return <span className="rv-tv-action" data-primary={primary || undefined}>
+  {asking
+   ? <span className="rv-tv-confirm" role="group" aria-label={"Confirm " + action.label}>
+    <span className="rv-tv-confirm-text"><VisibleText text={action.confirm ?? ""} /></span>
+    <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(); }} data-testid="task-view-confirm">{action.label}</Button>
+    <Button variant="quiet" onClick={() => { setAsking(false); }}>Cancel</Button>
+   </span>
+   : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id}
+    onClick={() => { if (action.confirm !== undefined && !needsWords(action)) setAsking(true);else void go(); }}>{action.label}</Button>}
+  {error !== undefined && <span id={errorId} role="alert" className="rv-tv-error"><VisibleText text={error} /></span>}
+ </span>;
+}
+
+/** The proof in one line beside the action, with "Not checked" one click away (P5). */
+function ProofLine({ proof, onProof }: { proof: ProofSummary; onProof: () => void }) {
+ const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId();
+ return <div className="rv-tv-proofline" data-level={proof.level}>
+  <button type="button" className="rv-tv-link" onClick={onProof}>{proofLine(proof)}</button>
+  {gaps !== undefined && <> · <button type="button" className="rv-tv-link" aria-expanded={open} aria-controls={listId} onClick={() => { setOpen(!open); }}>{gaps} {open ? "▾" : "▸"}</button></>}
+  {open && <ul id={listId} className="rv-tv-gaps">{proof.notChecked.map((gap, index) => <li key={index}><VisibleText text={gap.what} /> <span className="rv-tv-muted">(<VisibleText text={gap.why} />)</span></li>)}</ul>}
+ </div>;
+}
+
+/** The stop's own lines: the cause, how many tries, who can fix it, and the evidence. */
+function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
+ const link = useSafeLink(view.id), evidence = link(stop.evidence), tries = attemptsLine(stop.attempts);
+ return <div className="rv-tv-stop" data-testid="task-view-stop" data-code={stop.code}>
+  <p className="rv-tv-cause"><VisibleText text={stop.cause} /></p>
+  <p className="rv-tv-muted">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move)}.{stop.incidentRef !== undefined && <> Reference <span className="rv-tv-mono"><VisibleText text={stop.incidentRef} /></span>.</>}
+   {evidence !== undefined && <> <a href={evidence} target="_blank" rel="noopener noreferrer">What happened ↗</a></>}</p>
+ </div>;
+}
+
+/** The action box: first on the page (7.6). Verdict, one primary button, up to two quiet ones; for a stop, the stop's lines and its own action, which is always there. */
+export function ActionBox({ view, presser, onProof, onWords }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void }) {
+ const primary = view.stop?.action ?? view.action;
+ // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones (at most two, as the view sends them).
+ const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id).slice(0, 2);
+ return <section className="rv-tv-box" data-tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box">
+  <h2 id="task-view-headline" className="rv-tv-headline"><VisibleText text={view.headline} /></h2>
+  {view.stop !== undefined && <StopLines stop={view.stop} view={view} />}
+  {showsProof(view) && <ProofLine proof={view.proof} onProof={onProof} />}
+  {primary?.confirm !== undefined && view.stop === undefined && <p className="rv-tv-muted rv-tv-confirm-note"><VisibleText text={primary.confirm} /></p>}
+  {(primary !== undefined || quiet.length > 0) && <div className="rv-tv-actions">
+   {primary !== undefined && <ActionButton action={primary} presser={presser} primary onWords={onWords} />}
+   {quiet.map(action => <ActionButton key={action.id} action={action} presser={presser} primary={false} onWords={onWords} />)}
+  </div>}
+ </section>;
+}

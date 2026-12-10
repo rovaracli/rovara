@@ -1,4 +1,4 @@
-import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, parseTaskView, queuedLine, type OneTaskView, type TaskMoneyV1 } from "@agentx/contracts/web";
 import { nextWords } from "../text/task-words.js";
 import { startedFromText } from "./started-from.js";
 import type { SessionIdentity } from "./session-safety.js";
@@ -70,6 +70,8 @@ export interface ReadTask {
  limitLoweredWords?: string | undefined;
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
  failedChecks?: true | undefined;
+ /** ONE-PLAN 1210: Code's task view for this row, when Code sends one (read tolerantly). While it is here the list says its status word, headline and action and works out none of its own. */
+ view?: OneTaskView | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
  workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number; /** Whether Code's workflow holds a plan document: from `workflow.artifacts` (the task view) or Cloud's `planWritten`. Absent when the answer says nothing (a list row, an older Code). */ planWritten?: boolean; /** The approval phase of a Full task's planning (Code's `reviewPhase`): Requirements, then Design, then the plan itself. */ reviewPhase?: string; /** The kinds of documents the workflow holds (Code's `artifacts[].type`), so the steps panel names Requirements and Design only when they were made. Absent when the answer lists none. */ artifactTypes?: string[]; /** Code's workflow definition version: only "1.1.0" has the Understand and Plan check stages. */ definitionVersion?: string; /** A custom program or summary without definition/program evidence cannot confirm the built-in stage order. */ programmed?: true } | undefined;
  pullRequests: Array<{ repository?: string; number?: number; url?: string; state?: string }>;
@@ -189,6 +191,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("setupRecheck", ((line) => (line !== undefined && line.length > 0 && line.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(line) ? line : undefined))(str(raw["setupRecheck"]))),
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),
+  ...opt("view", parseTaskView(raw["view"])),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   ...opt("advisoryPlanFailure", advisoryPlanFailure(raw, workflow?.["state"])),
   startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,

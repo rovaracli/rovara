@@ -209,3 +209,10 @@ export * from "./start-estimates.js";
 
 export * from "./task-close-preview.js";
 export { SESSION_ACTIVITY_CURSOR, SESSION_ACTIVITY_OPERATIONS_MAX, SESSION_ACTIVITY_PAGE_MAX, SESSION_ACTIVITY_POLL_MAX_MS, SESSION_ACTIVITY_POLL_MIN_MS, SESSION_ACTIVITY_TEXT_MAX, ActivityEventReadSchema, ActivityEventSchema, ActivityOperationReadSchema, ActivityOperationSchema, ActivityPayloadSchema, SessionActivityResponseReaderSchema, SessionActivityResponseSchema, clipActivityText, sessionActivityView, type ActivityEvent, type ActivityOperation, type SessionActivityItem, type SessionActivityResponse } from "./app-session-activity.js";
+
+// ONE-PLAN 1210 (PLAN.md 5.2 to 5.5, Appendix A): the task view Code computes once per task and reader, its typed stop and wait, and its proof record. The web app renders these and works out no
+// status, action or "needs you" of its own (P1); every read is tolerant (P4): `parseTaskView` keeps the action when a decoration is malformed and is undefined only when the core does not read.
+export { TASK_VIEW_STAGES, TASK_VIEW_STATUSES, TASK_VIEW_OUTCOMES, TASK_SOURCE_KINDS, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_TITLE_MAX, TASK_VIEW_SECONDARY_MAX, TaskViewSchema, parseTaskView, type TaskView as OneTaskView, type TaskViewStage, type TaskViewStatus, type TaskViewOutcome, type TaskSourceKind, type TaskViewPullRequest, type TaskViewCost } from "./task-view.js";
+export { TaskViewActionSchema, PersonRefSchema, type TaskViewAction, type PersonRef } from "./task-view-action.js";
+export { STOP_CODES, STOP_CODE_GROUPS, STOP_FIXERS, WAIT_CODES, stopGroupOf, TypedStopSchema, TaskWaitSchema, type StopCode, type StopFixer, type StopGroup, type TypedStop, type TaskWait, type WaitCode } from "./typed-stop.js";
+export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
