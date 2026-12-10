@@ -108,6 +108,47 @@ describe("the action box", () => {
   expect(text(await screen.findByRole("alert"))).toMatch("The plan changed. Read it again before you approve it.");
   expect(enabled(within(box()).getByRole("button", { name: "Approve" }))).toBe(true);
  });
+ it("a press Code holds for a confirmation shows Code's sentence in a confirm step, and the confirm sends the press again with confirmed", async () => {
+  const fake = draw(view("plan-approval"), async request => {
+   if (request.method !== "POST") return { status: 200, body: {} };
+   const confirmed = (request.body as { confirmed?: boolean }).confirmed === true;
+   return { status: 200, body: confirmed ? { done: true } : { pending: { kind: "confirm", words: "Approving starts the build. It may cost up to $0.90." } } };
+  });
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByRole("group", { name: "Confirm Approve" }))).toMatch("Approving starts the build. It may cost up to $0.90.");
+  fireEvent.click(screen.getByTestId("task-view-confirm"));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
+  const [first, second] = pressed(fake);
+  expect((first!.body as { confirmed?: boolean }).confirmed).toBeUndefined();
+  expect(second!.body).toMatchObject({ confirmed: true, version: 7 });
+  expect((second!.body as { requestId: string }).requestId).not.toBe((first!.body as { requestId: string }).requestId);
+ });
+ it("a press Code holds for an admin's approval says so and who can approve, and the button stays to press again", async () => {
+  draw(view("plan-approval"), async request => (request.method === "POST" ? { status: 200, body: { pending: { kind: "approval", approver: "admin", approvers: ["Ada Admin", "Lin Lead"] } } } : { status: 200, body: {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByTestId("task-view-approval"))).toBe("An admin needs to approve this. Who can approve: Ada Admin, Lin Lead.");
+  expect(enabled(within(box()).getByRole("button", { name: "Approve" }))).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+ });
+ it("an accepted press with no new view says it is done and reads the view again, never that the outcome is unknown", async () => {
+  const fake = fakeHost(async request => (request.method === "POST" ? { status: 200, body: { done: true } } : request.path.includes("/view") ? { status: 200, body: { view: VIEWS["plan-approval"] } } : { status: 200, body: {} }));
+  renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
+  fireEvent.click(within(await screen.findByTestId("task-view-box")).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByTestId("task-view-done"))).toBe("Done. Refreshing…");
+  expect(document.body.textContent).not.toMatch(/unknown/iu);
+  const reads = () => fake.request.mock.calls.filter(([request]) => request.method === "GET" && request.path.includes("/view")).length;
+  await waitFor(() => { expect(reads()).toBeGreaterThanOrEqual(2); });
+ });
+ it("offers the message box by Code's canMessage when it says (Code #2061), and by the status word when it does not", () => {
+  draw(view("working", { canMessage: false }));
+  expect(document.querySelector(".rv-tv-message")).toBeNull();
+  cleanup();
+  draw(view("done-merged", { canMessage: true }));
+  expect(document.querySelector(".rv-tv-message")).not.toBeNull();
+  cleanup();
+  draw(view("working"));
+  expect(document.querySelector(".rv-tv-message")).not.toBeNull();
+ });
  it("an action this reader may not press is locked with Code's reason, never hidden", () => {
   draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));
   expect(text(box())).toMatch("Locked: Only people who can merge to main can merge.");
@@ -130,7 +171,7 @@ describe("a stopped task (7.7, C.5)", () => {
   expect(text(stop)).toMatch("The code review could not start: files changed while it started.");
   expect(text(stop)).toMatch("Rovara tried twice. Who can fix it: you.");
   expect(within(stop).getByRole("link", { name: /What happened/u }).getAttribute("href")).toEqual("https://github.com/acme/auth-api/actions/runs/9");
-  expect(actionLabels()).toEqual(["Retry review", "Continue without review"]);
+  expect(actionLabels()).toEqual(["Retry review", "Stop"]);
   fireEvent.click(within(box()).getByRole("button", { name: "Retry review" }));
   await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
  });

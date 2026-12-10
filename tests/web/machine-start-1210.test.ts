@@ -60,6 +60,17 @@ describe("the task page from Code's view", () => {
   expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_SLOW_WORDS);
   expect(screen.getAllByRole("button", { name: /Stop/u }).length).toBeGreaterThan(0);
  });
+ it("Code's firstStepStarted decides when it says (Code #2061): false shows the line even while working, true hides it even while queued", () => {
+  expect(startingMachine({ ...view("working"), firstStepStarted: false } as OneTaskView)).toBe(true);
+  expect(startingMachine({ ...view("starting"), firstStepStarted: true } as OneTaskView)).toBe(false);
+  expect(startingMachine({ ...view("done-merged"), firstStepStarted: false } as OneTaskView)).toBe(false);
+  draw(parseTaskView({ ...VIEWS["working"], updatedAt: ago(1), firstStepStarted: false })!);
+  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+ });
+ it("a starting task opens on what was asked, never on an earlier plan beside the machine line", () => {
+  draw(view("starting"));
+  expect(screen.getByRole("tab", { name: "Change" }).getAttribute("aria-selected")).toBe("true");
+ });
  it("a task waiting in a line, or already working, does not say a machine is starting", () => {
   expect(startingMachine(view("queued"))).toBe(false);
   draw(view("queued"));

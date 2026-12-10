@@ -8,7 +8,7 @@
 //   - a Code without the view (or the door) answers its "route not found": that is 501 NOT_ON_CODE_YET, and the app keeps its earlier task page until Code serves the view.
 // Code decides who may read the task and who may press what; its refusal passes through unchanged.
 import type { Route, RouteAnswer } from "./routes.js";
-import { CodeError } from "./code-client.js";
+import { CodeError, isCodeAnsweredWithoutBody } from "./code-client.js";
 import { isCodeRouteMissing } from "./core-task-actions.js";
 
 const SESSION = "(ses_[0-9a-z]{20})";
@@ -60,24 +60,55 @@ export const TASK_VIEW_ROUTES: Route[] = [
     method: "POST", path: new RegExp(`^/sessions/${SESSION}/actions/${ACTION}$`, "u"),
     answer: async (context) => {
       const input = isObj(context.body) ? context.body : {};
-      const requestId = input["requestId"], version = input["version"];
+      const requestId = input["requestId"], version = input["version"], confirmed = input["confirmed"];
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
       if (version !== undefined && (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0)) return badRequest("version must be a version number.");
+      if (confirmed !== undefined && confirmed !== true) return badRequest("confirmed must be true when sent.");
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
       let answer: unknown;
       try {
         answer = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/actions/${encodeURIComponent(context.params[1]!)}`, {
-          method: "POST", body: { requestId: requestId.toLowerCase(), ...(version === undefined ? {} : { version }) },
+          method: "POST", body: { requestId: requestId.toLowerCase(), ...(version === undefined ? {} : { version }), ...(confirmed === true ? { confirmed: true } : {}) },
         });
       } catch (error) {
         if (isCodeRouteMissing(error)) return notServed("action door");
+        // Code took the press and said nothing more: done; the page reads the view again (never "outcome unknown" for an accepted press).
+        if (isCodeAnsweredWithoutBody(error)) return { status: 200, body: { done: true } };
+        // Code refused until the person confirms, or until an admin approves: said to the page (a confirm step, or who can approve), never dropped.
+        const held = error instanceof CodeError ? pendingOf(error.body) : undefined;
+        if (held !== undefined) return { status: 200, body: { pending: held } };
         throw error;
       }
-      // Code's answer as sent (a new view, an address to open, or nothing); a view of another task is not passed on.
-      if (!isObj(answer)) return { status: 200, body: {} };
+      // Code's answer as sent (a new view, an address to open, a press waiting for a confirmation or an approval, or nothing); a view of another task is not passed on.
+      if (!isObj(answer)) return { status: 200, body: { done: true } };
+      const pending = pendingOf(answer);
+      if (pending !== undefined) return { status: 200, body: { pending } };
       const next = answer["view"] === undefined ? undefined : viewOf(answer["view"], record.taskId);
-      return { status: 200, body: { ...(next === undefined ? {} : { view: next }), ...(typeof answer["href"] === "string" && answer["href"].length <= 2048 ? { href: answer["href"] } : {}) } };
+      return { status: 200, body: { done: true, ...(next === undefined ? {} : { view: next }), ...(typeof answer["href"] === "string" && answer["href"].length <= 2048 ? { href: answer["href"] } : {}) } };
     },
   },
 ];
+
+/** A press Code holds: until the person confirms (with Code's sentence), or until someone approves (who, when Code names them). */
+export type PressPending = { kind: "confirm"; words?: string } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
+const CONFIRM_CODES = new Set(["NEEDS_CONFIRMATION", "CONFIRMATION_REQUIRED", "CONFIRM_REQUIRED"]), ADMIN_CODES = new Set(["NEEDS_ADMIN_APPROVAL", "APPROVAL_REQUIRED", "ADMIN_APPROVAL_REQUIRED"]);
+const words = (value: unknown, max = 300): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
+/**
+ * Code's answer (or refusal body) read as a held press, tolerantly: `status` / `outcome` / `error.code` naming a confirmation or an approval (the shapes Code's other actions use:
+ * NEEDS_CONFIRMATION, NEEDS_OWNER_APPROVAL, NEEDS_ADMIN_APPROVAL), or a bare `confirm` sentence. Names of who can approve come from `approvers` (names or `{ name }`), at most five.
+ */
+export function pendingOf(raw: unknown): PressPending | undefined {
+  if (!isObj(raw)) return undefined;
+  const error = isObj(raw["error"]) ? raw["error"] : undefined;
+  const key = [raw["status"], raw["outcome"], error?.["code"]].find((one): one is string => typeof one === "string")?.toUpperCase();
+  const said = words(raw["confirm"]) ?? words(raw["message"], 600) ?? words(error?.["message"], 600);
+  if (key === "NEEDS_OWNER_APPROVAL" || (key !== undefined && ADMIN_CODES.has(key))) {
+    const list = Array.isArray(raw["approvers"]) ? raw["approvers"] : [];
+    const approvers = list.flatMap(one => { const name = typeof one === "string" ? words(one, 120) : isObj(one) ? words(one["name"], 120) : undefined; return name === undefined ? [] : [name]; }).slice(0, 5);
+    return { kind: "approval", approver: key === "NEEDS_OWNER_APPROVAL" ? "owner" : "admin", ...(said === undefined ? {} : { words: said }), approvers };
+  }
+  if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"]) !== undefined) return { kind: "confirm", ...(said === undefined ? {} : { words: said }) };
+  return undefined;
+}
+

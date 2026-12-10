@@ -33,7 +33,7 @@ function fakeCode() {
     "orders-web:8:2": { repository: "orders-web", number: 8, page: 2, more: false, files: [file({ path: "src/gone.ts", patch: "@@ -1,2 +0,0 @@\n-x\n-y" })] },
     "ledger:3:1": { repository: "ledger", number: 3, page: 1, more: false, files: [file({ path: "secret-of-b.ts" })] },
   };
-  const flags = { view: "ok" as "ok" | "missing" | "other", calCanRead: true, noUrl: false };
+  const flags = { view: "ok" as "ok" | "missing" | "other", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval", calCanRead: true, noUrl: false };
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const refuse = (status: number, code: string, message: string) => respond(status, { error: { code, message } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -71,6 +71,10 @@ function fakeCode() {
       if (flags.view === "missing") return refuse(404, "NOT_FOUND", "route not found");
       if (!readable(pressed[1]!)) return refuse(404, "TASK_NOT_FOUND", `no task ${pressed[1]!} of yours`);
       calls.at(-1)!.body = JSON.parse(bodyText) as unknown;
+      if (flags.door === "bodiless") return new Response(null, { status: 204 });
+      if (flags.door === "confirm") return respond(202, { status: "NEEDS_CONFIRMATION", confirm: "Approving starts the build.", changes: ["Start the build"] });
+      if (flags.door === "approval") return respond(202, { status: "NEEDS_ADMIN_APPROVAL", message: "This goes over the project's limit.", approvers: [{ id: "u1", name: "Ada Admin" }, "Lin Lead", 7], spendRequestId: "s-1" });
+      if (flags.door === "refused-approval") return refuse(403, "APPROVAL_REQUIRED", "An admin has to approve merges here.");
       return respond(200, { view: { ...VIEWS["working"], id: pressed[1]!, version: 8 }, href: "https://github.com/acme/orders-web/pull/8", secret: "dropped" });
     }
     return refuse(404, "NOT_FOUND", "route not found");
@@ -160,10 +164,33 @@ describe("the one action door (ONE-PLAN 1210)", () => {
     const answer = await press(w, { requestId: REQUEST.toUpperCase(), version: 7 });
     expect(answer.status).toBe(200);
     const body = json(answer);
-    expect(Object.keys(body).sort()).toEqual(["href", "view"]);
+    expect(Object.keys(body).sort()).toEqual(["done", "href", "view"]);
     expect((body["view"] as { version: number }).version).toBe(8);
     expect(w.code.calls.map((call) => call.path)).toEqual([`/v1/dev/tasks/${TASK_A}/actions/step.retry`]);
     expect(w.code.calls[0]!.body).toEqual({ requestId: REQUEST, version: 7 });
+  });
+  it("a confirmed press tells Code it was confirmed; anything but true is refused before asking Code", async () => {
+    const w = await base();
+    expect((await press(w, { requestId: REQUEST, version: 7, confirmed: "yes" })).status).toBe(400);
+    expect(w.code.calls).toEqual([]);
+    expect((await press(w, { requestId: REQUEST, version: 7, confirmed: true })).status).toBe(200);
+    expect(w.code.calls[0]!.body).toEqual({ requestId: REQUEST, version: 7, confirmed: true });
+  });
+  it("a press Code took without a body is done (the page reads again), never an unknown outcome", async () => {
+    const w = await base();
+    w.code.flags.door = "bodiless";
+    const answer = await press(w, { requestId: REQUEST, version: 7 });
+    expect(answer.status).toBe(200);
+    expect(json(answer)).toEqual({ done: true });
+  });
+  it("a press Code holds for a confirmation or an approval is said, with Code's sentence and who can approve, never a silent {}", async () => {
+    const w = await base();
+    w.code.flags.door = "confirm";
+    expect(json(await press(w, { requestId: REQUEST, version: 7 }))).toEqual({ pending: { kind: "confirm", words: "Approving starts the build." } });
+    w.code.flags.door = "approval";
+    expect(json(await press(w, { requestId: REQUEST, version: 7 }))).toEqual({ pending: { kind: "approval", approver: "admin", words: "This goes over the project's limit.", approvers: ["Ada Admin", "Lin Lead"] } });
+    w.code.flags.door = "refused-approval";
+    expect(json(await press(w, { requestId: REQUEST, version: 7 }))).toEqual({ pending: { kind: "approval", approver: "admin", words: "An admin has to approve merges here.", approvers: [] } });
   });
   it("refuses a press without a request id, or with a bad version or action id, before asking Code", async () => {
     const w = await base();
