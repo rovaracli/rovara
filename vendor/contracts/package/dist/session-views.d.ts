@@ -2624,7 +2624,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                 }, z.core.$strict>>;
                 testProofLines: z.ZodArray<z.ZodString>;
             }, z.core.$strict>>;
-            evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+            evidence: z.ZodOptional<z.ZodObject<{
                 schemaVersion: z.ZodLiteral<1>;
                 candidateDigest: z.ZodString;
                 environment: z.ZodObject<{
@@ -3052,7 +3052,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                     text: z.ZodString;
                     reason: z.ZodString;
                 }, z.core.$strict>>;
-            }, z.core.$strict>>>;
+            }, z.core.$strict>>;
             testing: z.ZodOptional<z.ZodObject<{
                 schemaVersion: z.ZodLiteral<1>;
                 result: z.ZodEnum<{
@@ -12633,7 +12633,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                     testProofLines: z.ZodArray<z.ZodString>;
                 }, z.core.$strict>>;
-                evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                evidence: z.ZodOptional<z.ZodObject<{
                     schemaVersion: z.ZodLiteral<1>;
                     candidateDigest: z.ZodString;
                     environment: z.ZodObject<{
@@ -13061,7 +13061,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         text: z.ZodString;
                         reason: z.ZodString;
                     }, z.core.$strict>>;
-                }, z.core.$strict>>>;
+                }, z.core.$strict>>;
                 testing: z.ZodOptional<z.ZodObject<{
                     schemaVersion: z.ZodLiteral<1>;
                     result: z.ZodEnum<{
@@ -22671,7 +22671,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                     testProofLines: z.ZodArray<z.ZodString>;
                 }, z.core.$strict>>;
-                evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                evidence: z.ZodOptional<z.ZodObject<{
                     schemaVersion: z.ZodLiteral<1>;
                     candidateDigest: z.ZodString;
                     environment: z.ZodObject<{
@@ -23099,7 +23099,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         text: z.ZodString;
                         reason: z.ZodString;
                     }, z.core.$strict>>;
-                }, z.core.$strict>>>;
+                }, z.core.$strict>>;
                 testing: z.ZodOptional<z.ZodObject<{
                     schemaVersion: z.ZodLiteral<1>;
                     result: z.ZodEnum<{
@@ -32493,7 +32493,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             }, z.core.$strict>>;
             testProofLines: z.ZodArray<z.ZodString>;
         }, z.core.$strict>>;
-        evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        evidence: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
             candidateDigest: z.ZodString;
             environment: z.ZodObject<{
@@ -32921,7 +32921,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 text: z.ZodString;
                 reason: z.ZodString;
             }, z.core.$strict>>;
-        }, z.core.$strict>>>;
+        }, z.core.$strict>>;
         testing: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
             result: z.ZodEnum<{

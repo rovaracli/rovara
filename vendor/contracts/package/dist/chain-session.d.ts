@@ -2631,7 +2631,7 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             }, z.core.$strict>>;
             testProofLines: z.ZodArray<z.ZodString>;
         }, z.core.$strict>>;
-        evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        evidence: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
             candidateDigest: z.ZodString;
             environment: z.ZodObject<{
@@ -3059,7 +3059,7 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 text: z.ZodString;
                 reason: z.ZodString;
             }, z.core.$strict>>;
-        }, z.core.$strict>>>;
+        }, z.core.$strict>>;
         testing: z.ZodOptional<z.ZodObject<{
             schemaVersion: z.ZodLiteral<1>;
             result: z.ZodEnum<{

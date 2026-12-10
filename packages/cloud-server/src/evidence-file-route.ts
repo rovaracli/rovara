@@ -45,6 +45,8 @@ export const EVIDENCE_FILE_ROUTES: Route[] = [
       }
       const served = SERVED.find((kind) => file.contentType !== undefined && kind.type.test(file.contentType.trim()));
       if (served === undefined || file.bytes.byteLength === 0) return refused(502, "RUNTIME_UNAVAILABLE", EVIDENCE_FILE_WORDS.notShown);
+      // A picture is a JPEG by its first bytes too (FF D8 FF): a body that says image/jpeg and is something else is never passed on.
+      if (served.extension === "jpg" && !(file.bytes[0] === 0xff && file.bytes[1] === 0xd8 && file.bytes[2] === 0xff)) return refused(502, "RUNTIME_UNAVAILABLE", EVIDENCE_FILE_WORDS.notShown);
       return {
         status: 200, body: undefined,
         file: {

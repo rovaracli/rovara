@@ -9,7 +9,7 @@ import { PRIYA, TASK_IDS, startFakeCode, type FakeCode } from "../support/fake-c
 let fake: FakeCode;
 let cookie: string;
 let send: (method: string, target: string, cookie?: string) => Promise<{ status: number; headers: Record<string, string>; body: string; isBase64Encoded?: true }>;
-const jpeg = "a".repeat(64), text = "b".repeat(64), unknown = "c".repeat(64), huge = "d".repeat(64), html = "e".repeat(64);
+const notJpeg = "f".repeat(64), jpeg = "a".repeat(64), text = "b".repeat(64), unknown = "c".repeat(64), huge = "d".repeat(64), html = "e".repeat(64);
 const file = (task: string, sha: string) => `/v1/web/tasks/${task}/evidence/${sha}`;
 const codeCalls = () => fake.log.filter((entry) => entry.path.includes("/evidence/"));
 
@@ -83,6 +83,13 @@ describe("the evidence file through Cloud", () => {
     expect(page.status).toBe(502);
     expect(page.headers["content-type"]).toBe("application/json");
     expect(page.body).not.toContain("script");
+  });
+
+  it("refuses a body that says image/jpeg and does not start like a JPEG", async () => {
+    const answer = await send("GET", file(TASK_IDS.pullRequest, notJpeg), cookie);
+    expect(answer.status).toBe(502);
+    expect(answer.headers["content-type"]).toBe("application/json");
+    expect(answer.isBase64Encoded).toBeUndefined();
   });
 
   it("is not an open proxy: other path shapes never reach Code", async () => {

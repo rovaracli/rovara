@@ -31,9 +31,9 @@ it("draws a before and an after picture for each page, from Code's file path on 
  ]);
  const pricing = screen.getByRole("region", { name: "Browser check /pricing" }), checkout = screen.getByRole("region", { name: "Browser check /checkout" });
  // The after picture shows first; the before one is one press away.
- expect(within(pricing).getByRole("img", { name: "/pricing, after screenshot" }).getAttribute("src")).toContain(`/v1/app/tasks/${taskId}/evidence/${"2".repeat(64)}`);
+ expect(within(pricing).getByRole("img", { name: "/pricing, after screenshot" }).getAttribute("src")).toContain(`/v1/web/tasks/${taskId}/evidence/${"2".repeat(64)}`);
  fireEvent.click(within(pricing).getByRole("button", { name: "/pricing · before" }));
- expect(within(pricing).getByRole("img", { name: "/pricing, before screenshot" }).getAttribute("src")).toContain(`/v1/app/tasks/${taskId}/evidence/${"1".repeat(64)}`);
+ expect(within(pricing).getByRole("img", { name: "/pricing, before screenshot" }).getAttribute("src")).toContain(`/v1/web/tasks/${taskId}/evidence/${"1".repeat(64)}`);
  expect(within(checkout).getByRole("img", { name: "/checkout, after screenshot" }).getAttribute("src")).toContain("4".repeat(64));
  expect(within(checkout).getByText("2 console errors")).toBeTruthy();
 });

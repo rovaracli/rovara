@@ -36,7 +36,7 @@ export const BROWSER_EVIDENCE_ANSWERS = Object.freeze({
 });
 const A = BROWSER_EVIDENCE_ANSWERS;
 
-/** The members of a recipe the app may send or read (Code's strict schema decides the rest). */
+/** The members of a recipe the app may send or read (Code's strict schema decides the rest). Keep in step with Code's recipe schema (`BrowserEvidenceRecipeSchema`, contracts browser-evidence.ts): a member Code adds is refused here until it is listed, and tests/web/browser-evidence-recipe-wire.test.ts reads a recipe through Code's vendored schemas. */
 export const RECIPE_MEMBERS = Object.freeze(["startCommand", "port", "readyPath", "framework", "repository", "routes", "mask", "signIn", "video"] as const);
 /** A recipe is small (50 pages of 20 globs): this keeps a body from being anything else. */
 export const RECIPE_BYTES_MAX = 65_536;

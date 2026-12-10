@@ -50,7 +50,7 @@ it("F3 opens the exact Before capture, returns selection/focus and retains it ac
  fireEvent.click(screen.getByRole("button", { name: "checkout · before" }));
  const opener = screen.getByRole("button", { name: "Open selected screenshot" });opener.focus();fireEvent.click(opener);
  const viewer = screen.getByRole("region", { name: "Screenshot viewer" });
- expect(within(viewer).getByRole("img", { name: /before screenshot/u }).getAttribute("src")).toContain("/v1/app/evidence/a.jpg");
+ expect(within(viewer).getByRole("img", { name: /before screenshot/u }).getAttribute("src")).toContain("/v1/web/evidence/a.jpg");
  expect(viewer.textContent).toContain(proofCandidate.digest);
  fireEvent.click(within(viewer).getByRole("button", { name: /Back to the screenshots/u }));
  await waitFor(() => expect(document.activeElement).toBe(opener));
@@ -58,7 +58,7 @@ it("F3 opens the exact Before capture, returns selection/focus and retains it ac
  await screen.findByRole("heading", { name: "Refund investigation" });
  fireEvent.mouseDown(screen.getByRole("tab", { name: "Evidence" }), { button: 0, ctrlKey: false });
  expect((await screen.findByRole("button", { name: "checkout · before" })).getAttribute("aria-pressed")).toBe("true");
- expect(screen.getByRole("img", { name: "checkout, before screenshot" }).getAttribute("src")).toContain("/v1/app/evidence/a.jpg");f.close();
+ expect(screen.getByRole("img", { name: "checkout, before screenshot" }).getAttribute("src")).toContain("/v1/web/evidence/a.jpg");f.close();
 });
 it("F4 keeps screenshot, sample, recording and trace expiry beside the exact artifact", () => {
  const expired = proofArtifact("expired");

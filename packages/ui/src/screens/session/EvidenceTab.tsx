@@ -16,6 +16,7 @@ import { TaskEvidenceDependencyAccessView } from "./TaskEvidenceDependencyAccess
 import { EvidenceArtifactExpiryView } from "./EvidenceArtifactExpiryView.js";
 import { EvidenceArtifactWithheldView } from "./EvidenceArtifactWithheldView.js";
 import type { ReadTask } from "./workspace-types.js";
+import { artifactUrl } from "./artifact-url.js";
 import { EvidenceCaptureSelection, taskCaptureViewItems } from "./task-capture-evidence.js";
 const resultWords: Record<string, string> = { PASS: "Passed", FAILED: "Failed", UNKNOWN: "Not verified" };
 type ProofTable = NonNullable<ReadTask["proofTable"]>;
@@ -65,10 +66,7 @@ const isLink = (value: unknown): value is Link => typeof value === "object" && v
 /** An artifact's route as a link of this origin, or nothing: only a Rovara route that stays on this origin is ever followed. */
 function useArtifactUrl() {
  const host = useAppHost();
- return (link: Link): string | undefined => {
-  if (link.state !== "available" || typeof link.href !== "string") return undefined;
-  try { const url = new URL(link.href, host.origin);return url.origin === new URL(host.origin).origin && url.pathname.startsWith("/v1/app/") ? url.href : undefined; } catch { return undefined; }
- };
+ return (link: Link): string | undefined => link.state === "available" && typeof link.href === "string" ? artifactUrl(link.href, host.origin) : undefined;
 }
 const sizeWords = (bytes: number): string => bytes >= 1_048_576 ? (bytes / 1_048_576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
 

@@ -74,7 +74,8 @@ export function BrowserEvidenceForm({ project, repositories, view }: { project: 
   // One request id per action until it succeeds: a retry after a failure repeats the same id, which Code answers with the state and never does twice. Made on a click, never on a render.
   const ids = useRef(new Map<string, string>());
   const sending = useRef(false);
-  const set = (patch: Partial<Draft>) => { setDraft({ ...draft, ...patch });setDone(undefined); };
+  // An edit ends the request ids made so far: a save after a failed one carries different content, so it must not reuse the old id (Code answers a repeated id with what the first did).
+  const set = (patch: Partial<Draft>) => { ids.current.clear();setDraft({ ...draft, ...patch });setDone(undefined); };
   const setPage = (key: number, patch: Partial<Page>) => { set({ pages: draft.pages.map((one) => (one.key === key ? { ...one, ...patch } : one)) }); };
 
   async function send(action: "save" | "remove") {

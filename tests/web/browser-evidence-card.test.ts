@@ -147,6 +147,27 @@ describe("Settings: Browser evidence", () => {
     f.close();
   });
 
+  it("repeats a request id for the same save after a failure, and makes a new one once the form is edited", async () => {
+    let attempts = 0;
+    const f = mount({ save: () => { attempts += 1; return attempts < 3 ? err(503, "RUNTIME_UNAVAILABLE", "Try again in a moment.") : { status: 200, body: { version: 1, recipe: saved } }; } });
+    const form = await open();
+    type(form.getByLabelText("Start command"), "npm run dev");
+    type(form.getByLabelText("Page path 1"), "/");
+    type(form.getByLabelText("Files 1"), "app/**");
+    fireEvent.click(form.getByTestId("browser-evidence-save"));
+    await waitFor(() => expect(screen.getByTestId("browser-evidence-problem").textContent).toBe("Try again in a moment."));
+    fireEvent.click(form.getByTestId("browser-evidence-save"));
+    await waitFor(() => expect(f.calls().filter((r) => r.method === "PUT")).toHaveLength(2));
+    const [first, second] = f.calls().filter((r) => r.method === "PUT").map((r) => (r.body as { requestId: string }).requestId);
+    expect(second).toBe(first);
+    await waitFor(() => expect(screen.getByTestId("browser-evidence-problem")).toBeTruthy());
+    type(form.getByLabelText("Port"), "3001");
+    fireEvent.click(form.getByTestId("browser-evidence-save"));
+    await waitFor(() => expect(f.calls().filter((r) => r.method === "PUT")).toHaveLength(3));
+    expect((f.calls().filter((r) => r.method === "PUT")[2]!.body as { requestId: string }).requestId).not.toBe(first);
+    f.close();
+  });
+
   it("removes the saved recipe with the version it opened, and says it is off", async () => {
     const f = mount({ start: { version: 4, recipe: saved } });
     const form = await open();

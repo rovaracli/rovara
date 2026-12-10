@@ -2818,17 +2818,17 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (answered !== undefined) return send(answered.status ?? 200, answered.body);
         }
         // Code's file behind an evidence link (`GET /v1/app/tasks/{t}/evidence/{sha}`, core-host/task-evidence-file-routes.ts): the bytes, not JSON. The digest picks the case: a..a a JPEG, b..b text, c..c an unknown
-        // digest (404), d..d a body past Cloud's cap, e..e a type Cloud must not pass on (HTML). A task the fake does not hold is the same 404.
+        // digest (404), d..d a body past Cloud's cap, e..e a type Cloud must not pass on (HTML), f..f image/jpeg that is not a JPEG. A task the fake does not hold is the same 404.
         const evidenceFile = method === "GET" ? /^\/v1\/app\/tasks\/([0-9a-f-]{36})\/evidence\/([0-9a-f]{64})$/u.exec(url.pathname) : null;
         if (evidenceFile !== null) {
           const token = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
           if (token === undefined || access.get(token) === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
           const known = (Object.values(TASK_IDS) as string[]).includes(evidenceFile[1]!);
           const digit = evidenceFile[2]![0]!;
-          if (!known || !["a", "b", "d", "e"].includes(digit)) return send(404, { error: { code: "NOT_FOUND", message: "task not found" } });
-          const bytes = digit === "a" ? Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]) : digit === "b" ? Buffer.from("12 passed, 0 failed\n") : digit === "d" ? Buffer.alloc(1_048_577, 1) : Buffer.from("<script>alert(1)</script>");
+          if (!known || !["a", "b", "d", "e", "f"].includes(digit)) return send(404, { error: { code: "NOT_FOUND", message: "task not found" } });
+          const bytes = digit === "a" ? Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]) : digit === "b" ? Buffer.from("12 passed, 0 failed\n") : digit === "d" ? Buffer.alloc(1_048_577, 1) : digit === "f" ? Buffer.from("not a picture") : Buffer.from("<script>alert(1)</script>");
           log.push({ method, path: url.pathname, query: url.search, status: 200 });
-          response.writeHead(200, { "content-type": digit === "a" || digit === "d" ? "image/jpeg" : digit === "b" ? "text/plain; charset=utf-8" : "text/html", "set-cookie": "code=1; Path=/", "cache-control": "max-age=3600" });
+          response.writeHead(200, { "content-type": digit === "a" || digit === "d" || digit === "f" ? "image/jpeg" : digit === "b" ? "text/plain; charset=utf-8" : "text/html", "set-cookie": "code=1; Path=/", "cache-control": "max-age=3600" });
           response.end(bytes);
           return;
         }
