@@ -213,7 +213,7 @@ for (const theme of ["light", "dark"] as const) it("has an accessible inbox in "
 
 it("asks nothing of Code's inbox in a desktop host", async () => {
  const f = mount({ path: "/app", beforeMount: host => { host.kind = "desktop"; } });
- await screen.findByRole("link", { name: "Work" });await new Promise(resolve => setTimeout(resolve, 30));
+ await screen.findByRole("link", { name: "Tasks" });await new Promise(resolve => setTimeout(resolve, 30));
  expect(f.inboxCalls()).toEqual([]);expect(screen.queryByRole("link", { name: /^Inbox/u })).toBeNull();f.close();
 });
 

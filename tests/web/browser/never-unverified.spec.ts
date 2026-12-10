@@ -23,7 +23,7 @@ test("the start box warns, before Start, when the project has no tests or checks
   const note = page.getByTestId("start-no-checks");
   await expect(note).toBeVisible();
   await expect(note).toContainText(WORDS);
-  await expect(page.getByTestId("start-set-up-checks")).toHaveAttribute("href", /tab=environment/);
+  await expect(page.getByTestId("start-set-up-checks")).toHaveAttribute("href", /tab=setup/);
   // Above the Start button, inside the box.
   const noteBox = await note.boundingBox(), startBox = await project.start.boundingBox();
   expect(noteBox !== null && startBox !== null && noteBox.y + noteBox.height <= startBox.y).toBe(true);
@@ -55,7 +55,7 @@ test("How we work's Check step says the same, and lists the CI steps Rovara coul
   const panel = hww.panel("5 · Check");
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId("check-no-checks")).toContainText(WORDS);
-  await expect(panel.getByTestId("check-set-up-checks")).toHaveAttribute("href", /tab=environment/);
+  await expect(panel.getByTestId("check-set-up-checks")).toHaveAttribute("href", /tab=setup/);
   await expect(panel.getByTestId("check-unread").getByRole("listitem")).toHaveText([UNREAD, GITLAB]);
   const dir = process.env["NEVER_UNVERIFIED_SHOT"];
   if (dir !== undefined) { await page.setViewportSize({ width: 1200, height: 1100 }); await panel.screenshot({ path: `${dir}/never-unverified-check-step.png` }); }

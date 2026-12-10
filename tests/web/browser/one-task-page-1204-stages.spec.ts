@@ -130,9 +130,8 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   await expect(task.nowBar.locator("[data-decision-facts]")).toHaveText("Proof 4/4 \u00b7 Review no concerns \u00b7 CI passing \u00b7 Low risk");
   await expect(task.panel.getByRole("region", { name: "Pull request", exact: true })).toContainText("acme/payments #42");
   // The side navigation is whole on this screen (fix 5).
-  await expect(page.getByRole("link", { name: "Inbox" }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Work", exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Home/u }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tasks", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Today/u }).first()).toBeVisible();
   await shot(page, "full-pull-request-ready");
 });
 

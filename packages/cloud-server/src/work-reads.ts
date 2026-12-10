@@ -451,7 +451,10 @@ const WORK_READS: Route[] = [
       const views = rows.flatMap((task) => { const view = workTask(task); return view === undefined ? [] : [NO_DETAIL.has(String(view["status"])) || (served && !bare(view)) ? view : { ...view, detail: "unread" }]; });
       // The detailed list does not promise a run. Reuse Code's existing authenticated task reader for running rows only; it re-checks this same person's access.
       // At most TASK_READ_CONCURRENCY reads are out at once; results keep the list's order.
-      const withRuns = await mapLimit(views, TASK_READ_CONCURRENCY, async (view) => {
+      // A Code that sends the task view (any row carries one) says what each task is doing in the list itself: then no row is read a second time, with or without a view (Today's
+      // speed, PLAN.md 7.4). Only an older Code, whose rows carry no view at all, gets the run read below, as before.
+      const viewing = views.some((view) => view["view"] !== undefined);
+      const withRuns = viewing ? views : await mapLimit(views, TASK_READ_CONCURRENCY, async (view) => {
         if (view["status"] !== "RUNNING" || view["run"] !== undefined) return view;
         const run = await runningTaskRun(client, session, String(view["taskId"]));
         return run === undefined ? view : { ...view, run };

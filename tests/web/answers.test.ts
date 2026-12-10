@@ -21,6 +21,8 @@ import { taskFixture } from "./support/session-fixture.js";
 import { renderUi } from "./support/render.js";
 import { wikiIndex, wikiPage } from "./support/wiki-fixture.js";
 import { h } from "./support/h.js";
+import { pickPath } from "./support/pick.js";
+import { PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
 
 const SHA = "a".repeat(40), SESSION = "ses_bbbbbbbbbbbbbbbbbbbb", LEAK = "SENSITIVE-SERVER-DETAIL";
 const json = (status: number, body: unknown): ApiResponse => ({ status, body });
@@ -259,56 +261,39 @@ describe("the start box with answers on (DEC 173)", () => {
     f.close();
   });
 
-  it("a larger change shows one suggestion with Full preselected; choosing Full starts Full, and nothing starts before the click", async () => {
+  it("a larger change starts with a plan first, as Rovara's pick line says, and no card stands between Start and the work (one-plan D5)", async () => {
     const f = await startBox(mount({ suggest: () => json(200, { kind: "large_change", classifier: "ok", pick: "full" }) }, "project"), "Rewrite the billing module");
-    const card = await screen.findByTestId("start-choice-card");
-    expect(f.posts("/code")).toEqual([]);
-    expect(within(card).getByTestId("start-choice-full").textContent).toContain("suggested");
-    expect(within(card).getByTestId("start-choice-quick").textContent).not.toContain("suggested");
-    fireEvent.click(within(card).getByTestId("start-choice-full"));
     await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
     expect((f.posts("/code")[0]!.body as any).path).toBe("full");
+    expect(screen.queryByTestId("start-choice-card")).toBeNull();
     f.close();
   });
 
-  it("the person can choose Quick instead, or Just answer", async () => {
-    const f = await startBox(mount({ suggest: () => json(200, { kind: "large_change", classifier: "ok", pick: "full" }) }, "project"), "Rewrite the billing module");
-    fireEvent.click(await screen.findByTestId("start-choice-answer"));
-    await screen.findByTestId("answer");
+  it("the person sees the pick and why before Start, and can switch to Just do it", async () => {
+    const f = mount({ suggest: () => json(200, { kind: "large_change", classifier: "ok", pick: "full" }) }, "project");
+    fireEvent.change(await screen.findByTestId("start-work-text"), { target: { value: "Rewrite the billing module" } });
+    await waitFor(() => expect(screen.getByTestId("start-path-line").textContent).toBe(PICK_WORDS.full.line + " " + PICK_WORDS.full.why), { timeout: 4_000 });
     expect(f.posts("/code")).toEqual([]);
+    pickPath("quick");
+    fireEvent.click(screen.getByTestId("start-work-submit"));
+    await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
+    expect((f.posts("/code")[0]!.body as any).path).toBe("quick");
     f.close();
   });
 
-  // INTAKE-WORDING-1207: a check that could not run says so, suggests nothing, and keeps the three paths equal (it never said "I couldn't tell what this needs", and Just answer was never preselected).
-  const CHECK_FAILED_WORDS = "Rovara couldn't check this request just now. Choose how to handle it.";
-  const expectEqualChoices = (card: HTMLElement) => {
-    expect(card.textContent).toContain(CHECK_FAILED_WORDS);
-    expect(card.textContent).not.toMatch(/couldn't tell|suggested/iu);
-    expect(within(card).getAllByRole("button").map((button) => button.textContent)).toEqual(["Just answer", "Start a Quick task", "Start a Full task"]);
-    for (const pick of ["answer", "quick", "full"]) expect(within(card).getByTestId("start-choice-" + pick).getAttribute("data-variant")).toBe("default");
-  };
-
-  it("a classifier that failed says the check could not run and suggests nothing; nothing is guessed or started", async () => {
+  // One-plan 7.5: Start always starts. A check that could not run guesses no path for the person to weigh: the work starts small (a short plan to approve), and nothing waits on a card.
+  it("a classifier that failed starts the work small; no card, no guess shown as a suggestion", async () => {
     const f = await startBox(mount({ suggest: () => json(200, { kind: "unknown", classifier: "failed", pick: "answer" }) }, "project"), "Do the thing");
-    expectEqualChoices(await screen.findByTestId("start-choice-card"));
-    expect(f.posts("/code")).toEqual([]);
-    f.close();
-  });
-
-  it("a failed classifier suggests nothing even when the words name a file or a change", async () => {
-    const f = await startBox(mount({ suggest: () => json(200, { kind: "unknown", classifier: "failed", pick: "answer" }) }, "project"), "Add one line to the end of README.md");
-    expectEqualChoices(await screen.findByTestId("start-choice-card"));
-    expect(f.posts("/code")).toEqual([]);
-    f.close();
-  });
-
-  it("a suggestion that could not be read at all says the same, suggests nothing, and each choice still works", async () => {
-    const f = await startBox(mount({ suggest: () => refusal(503, "RUNTIME_UNAVAILABLE", "Couldn't suggest a path just now.") }, "project"), "Update README.md");
-    const card = await screen.findByTestId("start-choice-card");
-    expectEqualChoices(card);
-    fireEvent.click(within(card).getByTestId("start-choice-full"));
     await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
-    expect((f.posts("/code")[0]!.body as any).path).toBe("full");
+    expect((f.posts("/code")[0]!.body as any).path).toBe("quick");
+    expect(screen.queryByTestId("start-choice-card")).toBeNull();
+    f.close();
+  });
+
+  it("a suggestion that could not be read at all starts the work small too", async () => {
+    const f = await startBox(mount({ suggest: () => refusal(503, "RUNTIME_UNAVAILABLE", "Couldn't suggest a path just now.") }, "project"), "Update README.md");
+    await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
+    expect((f.posts("/code")[0]!.body as any).path).toBe("quick");
     f.close();
   });
 
@@ -328,18 +313,17 @@ describe("the start box with answers on (DEC 173)", () => {
     f.close();
   });
 
-  it("a suggestion that cannot be had offers the choice and starts nothing; its rate refusal is shown in its fixed words", async () => {
+  it("a suggestion that cannot be had never shows its own words; a rate refusal is shown in its fixed words and the next Start starts", async () => {
     const down = await startBox(mount({ suggest: () => refusal(503, "X", LEAK) }, "project"), "Fix the typo");
-    await screen.findByTestId("start-choice-card");
-    expect(down.posts("/code")).toEqual([]);
+    await waitFor(() => expect(down.posts("/code")).toHaveLength(1));
     expect(document.body.textContent).not.toContain(LEAK);
     down.close();
     const rate = await startBox(mount({ suggest: () => refusal(429, "TOO_MANY_REQUESTS", ANSWERS_WORDS.suggestRate) }, "project"), "Fix the typo");
     expect((await screen.findByTestId("start-work-error")).textContent).toBe(ANSWERS_WORDS.suggestRate);
-    // The work is not blocked: the choice is offered, and nothing starts until a click.
-    const card = await screen.findByTestId("start-choice-card");
     expect(rate.posts("/code")).toEqual([]);
-    fireEvent.click(within(card).getByTestId("start-choice-quick"));
+    // The work is not blocked: the person picks the way and Start starts it.
+    pickPath("quick");pickPath("full");pickPath("quick");
+    fireEvent.click(screen.getByTestId("start-work-submit"));
     await waitFor(() => expect(rate.posts("/code")).toHaveLength(1));
     rate.close();
   });
@@ -462,26 +446,27 @@ describe("Not right on an answer (lead 4 J5)", () => {
   });
 });
 
-describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the request path is Cloud's existing `path`)", () => {
-  const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+describe("Rovara's pick and the switch next to Start (one-plan D5; the request path is Cloud's existing `path`)", () => {
   const press = () => fireEvent.click(screen.getByTestId("start-work-submit"));
   const typeWork = async (value: string) => { fireEvent.change(await screen.findByTestId("start-work-text"), { target: { value } }); };
 
-  it("shows a plain Quick / Full choice with what each does, Quick selected by default", async () => {
+  it("shows one line saying what Start will do, with one switch, and never the words Quick or Full", async () => {
     const f = mount({}, "project");
     const group = await screen.findByTestId("start-path");
-    expect(within(group).getByText("How should Rovara run it?")).toBeTruthy();
-    expect(radio(/^Quick/u).checked).toBe(true);
-    expect(radio(/^Full/u).checked).toBe(false);
-    expect(group.textContent).toContain("Rovara goes from your request to a short plan, with no separate spec, and waits for your approval before it builds. Best for small, clear changes.");
-    expect(group.textContent).toContain("Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work.");
+    expect(within(group).getByTestId("start-path-line").textContent).toBe(PICK_UNSIZED_WORDS);
+    expect(within(group).getByTestId("start-path-switch").textContent).toBe(PICK_WORDS.quick.switchTo);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(group.textContent).not.toMatch(/\b(Quick|Full)\b/u);
+    pickPath("full");
+    expect(within(group).getByTestId("start-path-line").textContent).toBe(PICK_WORDS.full.line + " " + PICK_CHOSEN_WORDS);
     f.close();
   });
 
-  it("a Full the person picked is what is SENT (path \"full\"), even with the classifier on: no suggestion is asked", async () => {
+  it("a Plan first the person switched to is what is SENT (path \"full\"), even with the classifier on: no suggestion is asked", async () => {
     const f = mount({ suggest: () => json(200, { kind: "question", classifier: "ok", pick: "answer" }) }, "project");
     await typeWork("Rebuild the billing module");
-    fireEvent.click(radio(/^Full/u));
+    await screen.findByTestId("start-path-switch");
+    pickPath("full");
     press();
     await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
     expect((f.posts("/code")[0]!.body as any).path).toBe("full");
@@ -490,11 +475,12 @@ describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the req
     f.close();
   });
 
-  it("a Quick the person picked is SENT as \"quick\", whatever the classifier would have said", async () => {
+  it("a Just do it the person switched to is SENT as \"quick\", whatever the classifier would have said", async () => {
     const f = mount({ suggest: () => json(200, { kind: "large_change", classifier: "ok", pick: "full" }) }, "project");
     await typeWork("Rebuild the billing module");
-    fireEvent.click(radio(/^Full/u));
-    fireEvent.click(radio(/^Quick/u));
+    await screen.findByTestId("start-path-switch");
+    pickPath("full");
+    pickPath("quick");
     press();
     await waitFor(() => expect(f.posts("/code")).toHaveLength(1));
     expect((f.posts("/code")[0]!.body as any).path).toBe("quick");
@@ -502,10 +488,11 @@ describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the req
     f.close();
   });
 
-  it("with no classifier set up the choice still works: Full is sent as \"full\"; untouched stays the legacy body (no path)", async () => {
+  it("with no classifier set up the switch still works: Plan first is sent as \"full\"; untouched stays the legacy body (no path)", async () => {
     const full = mount({ suggest: () => json(200, { kind: "unknown", classifier: "unavailable", pick: "answer" }) }, "project");
     await typeWork("Rebuild the billing module");
-    fireEvent.click(radio(/^Full/u));
+    await screen.findByTestId("start-path-switch");
+    pickPath("full");
     press();
     await waitFor(() => expect(full.posts("/code")).toHaveLength(1));
     expect((full.posts("/code")[0]!.body as any).path).toBe("full");
@@ -518,16 +505,15 @@ describe("Quick or Full, chosen next to Start (SETUP-WIKI-CLOUD-FIXES d; the req
     plain.close();
   });
 
-  it("untouched, the classifier's pick becomes the default shown here: Full pre-selected beside its card; Quick selected as it starts", async () => {
+  it("untouched, the classifier's pick is what the line shows and what Start uses: Plan first for a larger change, Just do it for a small one", async () => {
     const large = await startBox(mount({ suggest: () => json(200, { kind: "large_change", classifier: "ok", pick: "full" }) }, "project"), "Rebuild the billing module");
-    await screen.findByTestId("start-choice-card");
-    expect(radio(/^Full/u).checked).toBe(true);
-    expect(screen.getByTestId("start-path-suggested").textContent).toContain("Rovara suggests Full for this request.");
-    expect(large.posts("/code")).toEqual([]);
+    await waitFor(() => expect(large.posts("/code")).toHaveLength(1));
+    expect((large.posts("/code")[0]!.body as any).path).toBe("full");
     large.close(); cleanup();
     const small = await startBox(mount({ suggest: () => json(200, { kind: "small_change", classifier: "ok", pick: "quick" }) }, "project"), "Fix the typo in the README");
     await waitFor(() => expect(small.posts("/code")).toHaveLength(1));
-    expect(radio(/^Quick/u).checked).toBe(true);
+    expect((small.posts("/code")[0]!.body as any).path).toBe("quick");
     small.close();
   });
+
 });

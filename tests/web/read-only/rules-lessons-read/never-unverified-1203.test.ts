@@ -28,7 +28,7 @@ describe("the Check step's coverage", () => {
  it("offers a Set up checks link to the Environment page only to a person who may edit the project", async () => {
   mount(CHECK, responder(withCoverage({ runnable: false, unread: [] })), undefined, { canEdit: true });
   const link = within(await screen.findByTestId("check-no-checks")).getByRole("link", { name: "Set up checks" });
-  expect(link.getAttribute("href")).toContain("tab=environment");
+  expect(link.getAttribute("href")).toContain("tab=setup");
  });
  it("lists the unread steps without the warning when Rovara can run a check", async () => {
   mount(CHECK, responder(withCoverage({ runnable: true, unread: [UNREAD] })));

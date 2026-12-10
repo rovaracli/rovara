@@ -476,9 +476,9 @@ export function acceptWorkTasks(previous: readonly ReadTask[] | undefined, next:
 const NEXT_KEY = ["work", "tasks-next"] as const;
 /** Where each page "Show more" loaded is kept, by the cursor that asked for it: a queue action on one of its tasks (queue-action-reads.ts) checks and re-reads that page, as it does the first page under ["work", "tasks"]. */
 export const workTasksPageKey = (cursor: string) => ["work", "tasks-page", cursor] as const;
-export function useWorkTasks(enabled = true) {
+export function useWorkTasks(enabled = true, /** Today reads the list again on this interval while visible (react-query does not read a hidden tab). */ refetchInterval?: number) {
  const api = useWorkReads(), query = useQueryClient();
- return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
+ return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, ...(refetchInterval === undefined ? {} : { refetchInterval }), queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
 }
 /**
  * The Work list's "Show more": the first page (`useWorkTasks`) plus the pages the person asked for, each added after the ones before it and never twice (a task on two pages shows once).

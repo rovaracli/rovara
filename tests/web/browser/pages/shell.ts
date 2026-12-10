@@ -15,10 +15,10 @@ export class ShellPage {
     this.accountMenu = page.getByTestId("account-menu");
     this.accountSettings = page.getByRole("menuitem", { name: "Settings", exact: true });
     this.collapseSidebar = page.getByRole("button", { name: "Collapse sidebar" });
-    this.newSession = page.getByRole("link", { name: "New session", exact: true });
-    this.workspaceNewSession = page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: "New session", exact: true });
+    this.newSession = page.getByRole("link", { name: "Give work", exact: true });
+    this.workspaceNewSession = page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: "Give work", exact: true });
     this.expandSidebar = page.getByRole("button", { name: "Expand sidebar" });
-    this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Work", exact: true });
+    this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Tasks", exact: true });
   }
   /** Signed in as this person: their name is on the account menu. */
   async expectSignedInAs(name: string): Promise<void> {

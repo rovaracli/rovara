@@ -44,7 +44,7 @@ test("j and k move the selection while the list has focus, and the address follo
   await expect(work.paneTitle).toHaveText(before ?? "");
   expect(after).not.toBe(before);
   // Keys typed anywhere else leave the selection alone.
-  await page.getByRole("link", { name: "Home" }).first().focus();
+  await page.getByRole("link", { name: /^Today/u }).first().focus();
   await page.keyboard.press("j");
   await expect(page).toHaveURL(/\/app\/live/u);
 });

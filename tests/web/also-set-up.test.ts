@@ -84,12 +84,12 @@ describe("Settings: Also set up", () => {
 });
 
 
-describe("the removed Setup tab", () => {
-  it("has no Setup tab, and the old ?tab=setup address lands on the Environment tab, which replaced it", async () => {
+describe("the Setup tab (one-plan C.3: Environment, Wiki and Sources folded into it)", () => {
+  it("?tab=setup opens the Setup tab, with each repository's setup on it", async () => {
     const f = mount({ path: "/app/projects/payments?tab=setup", route: request => request.path.split("?")[0] === `${BASE}/environment` ? { status: 200, body: { repos: [] } } : undefined });
     expect(await screen.findByTestId("environment-tab")).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Setup" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab", { name: "Environment" })).toBeNull();
     f.close();
   });
   it("the project header no longer links to a setup page, and no setup route is read", async () => {

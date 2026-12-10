@@ -1,4 +1,4 @@
-import { LIVE_FILTERS, ProjectOverviewReaderSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
+import { LIVE_FILTERS, ProjectOverviewReaderSchema, ProjectProfileSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
 import { WorkflowFeedbackFindingsDecisionRequestSchema, WorkflowFeedbackReviewRetryRequestSchema } from "@agentx/contracts";
 import { parseTaskMoneyV1 } from "./task-money.js";
 // The web app's API routes (/v1/app/*, which the browser calls as /v1/web/*) that Cloud answers from Rovara Code, as
@@ -497,6 +497,22 @@ function queuedAnswerOf(started: { queued?: unknown; position?: unknown; aheadOf
 }
 
 export const ROUTES: Route[] = [
+  {
+    // One-plan 6.2: the project's profile (what Rovara can read, build, test, run and see of CI, per repo), for the Setup tab. Code owns it (`GET /v1/dev/projects/<p>/profile`) and decides who
+    // may read it. Read tolerantly: a capability that does not read is left out (the page says "Not checked yet"). A Code that does not serve it yet answers 501 NOT_ON_CODE_YET, a designed absence.
+    method: "GET", path: /^\/projects\/([^/]+)\/profile$/u,
+    answer: async (context) => {
+      const project = context.params[0]!;
+      if ((await accessWithProject(context, project)).project === undefined) return projectNotFound;
+      try {
+        const read = ProjectProfileSchema.safeParse(await context.client.json<unknown>(context.session, `/v1/dev/projects/${encodeURIComponent(project)}/profile`));
+        return read.success ? ok(read.data) : { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Rovara has not checked this project yet." } } };
+      } catch (error) {
+        if (error instanceof CodeError && (error.status === 404 || error.status === 501)) return { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Rovara has not checked this project yet." } } };
+        throw error;
+      }
+    },
+  },
   {
     // Project machine size: member reads; SET is a stored choice; Code decides who may make it.
     method: "GET", path: /^\/projects\/([^/]+)\/machine-size$/u,

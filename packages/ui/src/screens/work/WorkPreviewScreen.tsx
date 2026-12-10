@@ -98,7 +98,7 @@ function WorkPreviewContent() {
  const searchField = <WorkSearchField value={search} narrow={narrow} labelProps={{ className: "rv-visually-hidden" }} onCommit={value => updateFilter("q", value)} />;
  const headingContent = <div ref={heading} tabIndex={-1} className="rv-qp-heading">
   <Group justify="space-between" align="flex-start" wrap="nowrap">
-   <Box miw={0} flex={1}><PageHeader title="Work" {...(summary !== "" ? { description: summary + "." } : {})} /></Box>
+   <Box miw={0} flex={1}><PageHeader title="Tasks" {...(summary !== "" ? { description: summary + "." } : {})} /></Box>
    {narrow ? <ActionIcon variant="subtle" size={42} aria-label="Show search" aria-expanded={searchExpanded}
     onClick={() => setSearching(open => !open)}><Search size={19} aria-hidden="true" /></ActionIcon> : searchField}
   </Group>

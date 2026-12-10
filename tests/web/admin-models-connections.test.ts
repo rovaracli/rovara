@@ -112,7 +112,7 @@ it("preserves the exact Bedrock warning and strips setup identities", async () =
 
 it("keeps waiting reachable with a member's real navigation projection", async () => {
  const f = mount({ path: "/app/admin/waiting", role: "member", enabled: false, respond: async r => ({ status: 200, body: r.path === "/v1/app/me" ? { developer: { id: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } : bodies[r.path] ?? {} }) });
- await screen.findByRole("heading", { name: "Waiting for people" });expect(screen.getByRole("link", { name: "Spending" })).toBeTruthy();expect(screen.queryByRole("link", { name: "AI models" })).toBeNull();f.close();
+ await screen.findByRole("heading", { name: "Waiting for people" });expect(screen.getByRole("link", { name: "Models and spending" })).toBeTruthy();expect(screen.queryByRole("link", { name: "AI models" })).toBeNull();f.close();
 });
 
 it("rechecks waiting permissions on same-person admin demotion without retaining admin rows", async () => {
@@ -152,7 +152,7 @@ it("keeps filtered waiting counts consistent with visible rows", async () => {
  expect(within(approvals).getByText("Approvals: 0 of 1 shown in this list.")).toBeTruthy();expect(within(approvals).queryByText("Approval")).toBeNull();fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "all" } });expect(within(approvals).getByText("Approvals: 1 of 1 shown in this list.")).toBeTruthy();f.close();
 });
 it("hides the waiting navigation link below the supported viewport", async () => {
- const f = mount({ path: "/app", role: "member", enabled: false, width: 390 });await screen.findByRole("heading", { name: "Home" });expect(screen.queryByRole("link", { name: "Waiting for people" })).toBeNull();f.close();
+ const f = mount({ path: "/app", role: "member", enabled: false, width: 390 });await screen.findByRole("heading", { name: "Today" });expect(screen.queryByRole("link", { name: "Waiting for people" })).toBeNull();f.close();
 });
 it("normalizes serving Bedrock providers at the cache boundary", () => {
  expect(modelProvider.parse("amazon-bedrock")).toBe("bedrock");

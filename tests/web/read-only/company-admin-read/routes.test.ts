@@ -6,7 +6,6 @@ import { mount } from "./mount.js";
 const here = () => screen.getByRole("region", { name: "Company administration" });
 // Catches a missing/misrouted G1 leaf and loss of canonical selection, through the REAL router.
 it.each([
- ["/app/admin", "Acme", "3 people"],
  ["/app/admin/settings?tab=pending#pending-change", "Company settings", "Review every change"],
  ["/app/admin/audit", "Audit", "Updated company rules"],
  ["/app/admin/projects/payments?tab=working-branches#working-branches", "Working branches", "acme/payments-api"],
@@ -18,20 +17,7 @@ it.each([
  app.close();
 });
 
-// The rebuilt layouts follow the owner-approved v2 boards; the structure that must hold is asserted directly.
-it("keeps the overview short: two facts, each a link to the page that owns it (the rest is in the side menu)", async () => {
- await mount("/app/admin");
- await screen.findByText(/Owners: Ana/);
- const directory = await screen.findByRole("list", { name: "Company destinations" });
- expect(within(here()).getAllByRole("heading", { level: 2 }).map(node => node.textContent)).toEqual(["At a glance"]);
- const entries = within(directory).getAllByRole("listitem");
- expect(entries.map(entry => within(entry).getByRole("heading", { level: 3 }).textContent)).toEqual(["People and access", "Spending"]);
- expect(within(here()).getByRole("heading", { level: 1 }).textContent).toBe("Acme");
- expect(entries[0]!.textContent).toMatch(/3 people · 2 owners and admins/);
- expect(screen.getByText(/Owners: Ana · 3 people/)).toBeTruthy();
- expect(entries.map(entry => within(entry).getByRole("link").getAttribute("href"))).toEqual(["/app/admin/people", "/app/admin/money/budgets"]);
-});
-
+// The rebuilt layouts follow the owner-approved v2 boards; the structure that must hold is asserted directly. (The overview is retired by one-plan C.9.)
 it("keeps the settings blocks, with every 'edited elsewhere' row a link", async () => {
  await mount("/app/admin/settings");
  await screen.findByText("Review every change");

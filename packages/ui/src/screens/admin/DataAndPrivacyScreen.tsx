@@ -1,10 +1,8 @@
-import { Text } from "@mantine/core";
 import { PageHeader } from "../../design/PageHeader.js";
 import { KnowledgeStays } from "./settings/KnowledgeStays.js";
 import { OutboundAddresses } from "./settings/OutboundAddresses.js";
-/** Data and privacy: the two data settings that were inside Company settings. Retention, staff access, export and deletion controls are not built yet and are not drawn. */
+/** Data and privacy (a tab of Policy, one-plan C.9): the data settings that apply today. Controls that are not built are not mentioned (C.2 rule 8). */
 export function DataAndPrivacyScreen() {
- return <section><PageHeader focusOnMount title="Data and privacy" description="What Rovara keeps, for how long, and who at Rovara can see it." />
-  <KnowledgeStays /><OutboundAddresses />
-  <Text c="dimmed" mt="md">Retention, Rovara staff access, export and deletion controls are coming in a later update.</Text></section>;
+ return <section><PageHeader focusOnMount title="Data and privacy" description="Where your team's knowledge may be read, and the addresses Rovara's work may reach." />
+  <KnowledgeStays /><OutboundAddresses /></section>;
 }

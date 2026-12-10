@@ -1,13 +1,12 @@
-// The project page's one address scheme (batch 1203 project frame). `tab` picks the top tab, `view` picks the pill inside it, `page` is only for a wiki page. Nothing else is read by the frame.
+// The project page's one address scheme (batch 1203 project frame; one-plan C.3: three tabs). `tab` picks the top tab, `view` picks the wiki pill, `page` is only for a wiki page.
 //   Tasks         /app/projects/<p>                    (no tab)
-//   Environment   ?tab=environment
-//   Wiki          ?tab=wiki            &view=ask|setup|disputed|gaps   &page=<id>
-//   How we work   ?tab=how-we-work     &step=understand|plan|plan_check|build|check|review|pull_request   #learned | #skills | #history | #how-a-task-runs
-//                 (one page; the old `&view=rules|learned|models|history|skills` and `?tab=lessons|skills` are rewritten to the step or section they became)
-//   Settings      ?tab=settings        #people   (a Slack or Linear connect comes back as /app/projects/<p>?slack=<word> or ?linear=<word>, which opens Settings: that is where its outcome is shown)
-// Old addresses are rewritten (with `replace`) to the new ones, and an unknown value is dropped, so the address bar always says what the page shows.
+//   Setup         ?tab=setup           what Rovara can check here, each repository's setup, and the wiki (&view=ask|setup|disputed|gaps &page=<id>) and sources
+//   Settings      ?tab=settings        the project's settings, then How we work (&step=understand|...|pull_request  #learned | #skills | #history | #how-a-task-runs), #people
+//                 (a Slack or Linear connect comes back as /app/projects/<p>?slack=<word> or ?linear=<word>, which opens Settings: that is where its outcome is shown)
+// Old addresses are rewritten (with `replace`) to the tab they folded into: Environment, Wiki and Sources are Setup; How we work, Lessons and Skills are Settings. An unknown value is dropped,
+// so the address bar always says what the page shows.
 
-export type ProjectTabId = "tasks" | "environment" | "wiki" | "how-we-work" | "sources" | "settings";
+export type ProjectTabId = "tasks" | "setup" | "settings";
 export const HOW_WE_WORK_STEPS = ["understand", "plan", "plan_check", "build", "check", "review", "pull_request"] as const;
 export type HowWeWorkStep = (typeof HOW_WE_WORK_STEPS)[number];
 /** The section of the How we work page each old `view` became. Rules is the top of the page itself. */
@@ -20,24 +19,24 @@ export type ProjectAddress = { tab: ProjectTabId; step: HowWeWorkStep | undefine
 /** Which tab and view an address opens, and the one canonical address for it (`search` as `?a=b` or empty, `hash` as `#x` or empty). Query values the frame does not own are kept after its own. */
 export function resolveAddress(params: URLSearchParams, hash: string, offered: Offered): ProjectAddress {
  const raw = params.get("tab"), asked = params.get("view");
- let tab: ProjectTabId = "tasks", step: HowWeWorkStep | undefined, nextHash = "";
+ let tab: ProjectTabId = "tasks", step: HowWeWorkStep | undefined, nextHash = "", wiki = false;
  if (raw === null && (params.has("slack") || params.has("linear"))) tab = "settings";
- else if (raw === "environment" || raw === "setup") tab = "environment";
+ else if (raw === "setup" || raw === "environment") tab = "setup";
+ else if (raw === "wiki") { tab = "setup"; wiki = offered.wiki; }
+ else if (raw === "sources" && offered.sources) tab = "setup";
  else if (raw === "settings") tab = "settings";
  else if (raw === "people") { tab = "settings"; nextHash = "#people"; }
- else if (raw === "wiki") tab = offered.wiki ? "wiki" : "tasks";
- else if (raw === "sources") tab = offered.sources ? "sources" : "tasks";
  else if (raw === "how-we-work" || raw === "lessons" || raw === "skills") {
-  tab = "how-we-work";
+  tab = "settings";
   const wanted = raw === "lessons" ? "learned" : raw === "skills" ? "skills" : asked, section = wanted === null ? undefined : VIEW_SECTION[wanted];
   if (section !== undefined && (wanted !== "skills" || offered.skills)) nextHash = section;
-  const asking = params.get("step");
-  step = HOW_WE_WORK_STEPS.find(value => value === asking);
  }
+ if (tab === "settings") { const asking = params.get("step");step = HOW_WE_WORK_STEPS.find(value => value === asking); }
+ if (tab === "setup" && (raw === "setup" || raw === "environment") && (asked !== null && WIKI_VIEWS.has(asked) || raw === "setup" && params.has("page"))) wiki = offered.wiki;
  const next = new URLSearchParams();
  if (tab !== "tasks") next.set("tab", tab);
  if (step !== undefined) next.set("step", step);
- if (tab === "wiki") {
+ if (wiki) {
   const wikiView = asked !== null && WIKI_VIEWS.has(asked) ? asked : undefined, page = params.get("page");
   if (wikiView !== undefined) next.set("view", wikiView);
   if (page !== null && page !== "") next.set("page", page);

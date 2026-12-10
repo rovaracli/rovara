@@ -2,7 +2,7 @@
 // owners and admins AND the project's admins (the admin area is company admins only). "Also set up" (for those who may change the project), Archive and Restore (preview first), Slack and Linear, and
 // the AI and spend limit. Code decides who may do each; every control shows only what Code offers this person.
 import { useEffect } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { Stack, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -72,7 +72,7 @@ export function ProjectSettingsTab({ project, canEdit, repositories = [] }: { pr
    <LocalToolsSetting key={`local-tools:${scope.orgId}:${scope.developerId}:${project}`} project={project} />
   </Section>
   <Section title="Money">
-   <p><Link to="/app/admin/ai-spending#ai-models">AI models for each step</Link> are managed for the company.</p><ProjectSpendLimits key={`spend:${scope.orgId}:${scope.developerId}:${project}`} project={project} developerId={scope.developerId} />
+   {/* The company's "AI models for each step" link is in How we work, further down this same tab (one-plan C.3), for owners and admins only. */}<ProjectSpendLimits key={`spend:${scope.orgId}:${scope.developerId}:${project}`} project={project} developerId={scope.developerId} />
   </Section>
   <Section title="Where tasks can start">
    <ProjectIntegrations project={project} canEdit={canEdit} />

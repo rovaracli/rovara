@@ -78,6 +78,8 @@ function mount(options: Options = {}) {
    return options.skillRead?.(name) ?? (row === undefined ? refuse(404, "NOT_FOUND", "That skill is no longer there.") : json(200, { project: "payments", canDecide: decide, skill: { ...row, content: TEXT, form: FORM } }));
   }
   if (path === "/v1/app/projects/payments/skills") return options.listRead?.() ?? json(200, { project: "payments", canDecide: decide, skills });
+  // The Setup tab also draws each repository's setup beside the wiki (one-plan C.3): none is set up here.
+  if (request.path.split("?")[0] === "/v1/app/projects/payments/environment") return json(200, { repos: [] });
   return refuse(404, "NOT_FOUND", "route not found");
  });
  f.storage.set("rovara.theme", "light");
@@ -101,7 +103,7 @@ describe("mounted on the real routes", () => {
    expect(screen.queryByTestId("wiki")).toBeNull();
    expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();
    fireEvent.click(await screen.findByRole("link", { name: "billing" }));
-   await waitFor(() => expect(f.router.state.location.search).toBe(`?tab=wiki&page=${BILLING}`));
+   await waitFor(() => expect(f.router.state.location.search).toBe(`?tab=setup&page=${BILLING}`));
    expect(await screen.findByRole("heading", { name: "billing" })).toBeTruthy();
   } finally { f.close(); }
  });
@@ -130,41 +132,41 @@ describe("mounted on the real routes", () => {
    expect(document.body.textContent).not.toContain("tasks keep reading");
   } finally { g.close(); }
  });
- it("the Wiki and Skills tabs of the project page still open them (the tabs are the way in)", async () => {
+ it("the Setup tab of the project page opens the Wiki, a section of it (one-plan C.3)", async () => {
   const f = mount({ initial: "/app/projects/payments" });
   try {
-   const tab = await screen.findByRole("tab", { name: "Wiki" });
+   const tab = await screen.findByRole("tab", { name: "Setup" });
    fireEvent.mouseDown(tab); fireEvent.click(tab);
    expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
   } finally { f.close(); }
  });
  it("Wiki and Skills sit inside the project page's one frame: the same name, the same tab row, no breadcrumb and no second tab row", async () => {
-  const names = ["Tasks", "Environment", "Wiki", "How we work", "Settings"];
+  const names = ["Tasks", "Setup", "Settings"];
   for (const address of ["/app/projects/payments?tab=wiki", "/app/projects/payments?tab=how-we-work&view=skills", "/app/projects/payments"]) {
    const f = mount({ initial: address });
    try {
     await screen.findByRole("heading", { level: 1, name: "payments" });
     expect(within(await screen.findByRole("tablist", { name: "Project" })).getAllByRole("tab").map(tab => tab.textContent), address).toEqual(names);
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { level: 1 }).map(x => x.textContent), address).toHaveLength(1);
     expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
    } finally { f.close(); }
   }
  });
- it("Skills is a section of the How we work page, with no pill, and the old ?view=skills address is rewritten to its #skills section", async () => {
+ it("Skills is a section of How we work on the Settings tab, with no pill, and the old ?view=skills address is rewritten to its #skills section", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=how-we-work" });
   try {
    // The Skills column of the learning band: a card per skill that opens the skill's own page below.
    expect(await screen.findAllByRole("link", { name: "Read and approve add-queue" })).not.toHaveLength(0);
    expect(screen.getAllByRole("link", { name: "Open log-ids" })).toHaveLength(1);
-   expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
+   expect(screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected")).toBe("true");
    expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
-   expect(f.router.state.location.search).toBe("?tab=how-we-work");
+   await waitFor(() => expect(f.router.state.location.search).toBe("?tab=settings"));
   } finally { f.close(); }
   const old = mount({ initial: "/app/projects/payments?tab=how-we-work&view=skills" });
   try {
    expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
-   await waitFor(() => expect(old.router.state.location.search + old.router.state.location.hash).toBe("?tab=how-we-work#skills"));
+   await waitFor(() => expect(old.router.state.location.search + old.router.state.location.hash).toBe("?tab=settings#skills"));
   } finally { old.close(); }
  });
 });

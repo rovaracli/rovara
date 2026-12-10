@@ -18,10 +18,10 @@ it("no Admin tab or address names API keys, for any role", () => {
  expect(ADMIN_SECTIONS.flatMap(section => section.tabs).filter(tab => KEYS_WORDS.test(`${tab.id} ${tab.label} ${tab.to}`))).toEqual([]);
 });
 
-it("People and access shows its tabs without API keys", async () => {
+it("People shows its tabs without API keys", async () => {
  await go("/app/admin/people");
- const tabs = await screen.findByRole("tablist", { name: "People and access" });
- expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Members", "Invites", "Joining", "Teams", "Roles", "Sign-in"]);
+ const tabs = await screen.findByRole("tablist", { name: "People" });
+ expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Members", "Invites", "Joining", "Roles"]);
  expect(screen.queryByRole("link", { name: KEYS_WORDS })).toBeNull();
 });
 

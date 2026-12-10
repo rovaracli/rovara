@@ -3,7 +3,7 @@
 // to a raise. The company monthly limit is edited in AI and spending; a project's per-task limit lives on its own page.
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { MEMBERS_PATH, SCOPE_ID, SPEND_LIMITS_PATH, SPEND_LIMIT_TABLES, limitPath, parseUsd, readPeopleNames, readSpendLimits, type PersonName, type SpendLimitRow, type SpendLimitScope, type SpendLimitTable, type SpendLimitsRead } from "../../../api/admin-spend-limits.js";
 import { isNotConnected } from "../../../api/admin-company.js";
 import { createApiClient } from "../../../api/client.js";
@@ -20,6 +20,9 @@ import { VisuallyHidden } from "../../../design/VisuallyHidden.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
 import { AdminSection, NotConnected } from "../parts.js";
 import { TaskLimitSection } from "./TaskLimitSection.js";
+import { LimitTree } from "./LimitTree.js";
+import { TASK_LIMIT_PATH, readTaskLimit } from "../../../api/admin-task-limit.js";
+const taskReader = { parse: readTaskLimit };
 
 const reader = { parse: readSpendLimits };
 const namesReader = { parse: readPeopleNames };
@@ -31,14 +34,12 @@ const WORDS: Record<SpendLimitScope, { one: string; noun: string; idLabel: strin
 };
 const AMOUNT_HELP = "Use an amount from 0 to 1,000,000, with at most two decimals.";
 const problem = (when: boolean, text: string) => (when ? { error: text } : {});
-const usdOrNone = (value: number | null) => (value === null ? "No limit" : <Money usd={value} />);
 /** The company monthly limit is required for AI work: an unset one is said as what it does, never as "No limit". */
-const companyLimit = (value: number | null) => (value === null ? "Not saved yet, so AI work waits until one is set" : <Money usd={value} />);
 const shortId = (scope: SpendLimitScope, id: string) => (scope === "person" ? `${id.slice(0, 12)}…` : id);
 
 export function SpendLimitsScreen() {
  const read = useAdminRead("spend-limits", SPEND_LIMITS_PATH, reader, { stable: true });
- return <section><PageHeader focusOnMount title="Spending limits" description="A monthly limit on the agents' AI spending for one project or one person, over the company's default. The company's monthly limit always stays the outer bound. These limits do not apply to a project's product AI or to lessons' learning." />
+ return <section><PageHeader focusOnMount title="Limits" description="Every limit on the agents' AI spending, from the company down. The company limit is always the outer bound. These limits do not apply to a project's product AI or to lessons' learning." />
   {read.isError && isNotConnected(read.error) && read.error instanceof ApiError && read.error.status === 501 ? <AdminSection title="Spending limits"><NotConnected what="Spending limits" /></AdminSection>
    : <ReadSection read={read} label="Spending limits">{limits => <Limits limits={limits} reload={() => { void read.refetch(); }} />}</ReadSection>}
  </section>;
@@ -64,26 +65,17 @@ function Limits({ limits, reload }: { limits: SpendLimitsRead; reload: () => voi
    return false;
   } finally { setBusy(false); }
  }
- const d = limits.defaults;
+ const task = useAdminRead("task-limit", TASK_LIMIT_PATH, taskReader, { stable: true });
  return <>
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"}><VisibleText text={notice.text} /></p>}
-  <AdminSection title="Company defaults" note={<>Change the company monthly limit in <Link to="/app/admin/ai-spending">Connections › AI and spending</Link>. Other defaults apply unless overridden below.</>}>
-   <ul data-testid="spend-defaults">
-    <li>Company, each month: {companyLimit(d.companyMonthlyUsd)}</li>
-    <li>Each person, each month: {usdOrNone(d.memberMonthlyUsd)}</li>
-    <li>Each project, each month: {usdOrNone(d.projectMonthlyUsd)}</li>
-    <li data-testid="spend-upkeep-default">Nightly upkeep, each project, each month: {usdOrNone(d.upkeepMonthlyUsd)}</li>
-    <li data-testid="spend-answers-default">Answers, the company, each month: {usdOrNone(d.answersMonthlyUsd)}</li>
-    <li data-testid="spend-task-default">Hard stop per task on the model gateway: {usdOrNone(d.taskUsd)}. The limit a task starts with is below, and a project's own is set on <a href="/app/admin/projects">that project's page</a>.</li>
-   </ul>
-  </AdminSection>
+  <LimitTree limits={limits} task={task.data} />
   <TaskLimitSection />
-  {SPEND_LIMIT_TABLES.map(table => <LimitTable key={table.listKey} table={table} companyId={limits.companyId} initialId={table.scope === "person" ? pick : ""} people={people} rows={limits.lists[table.listKey] ?? []} fallback={d[table.defaultKey]} max={limits.max[table.listKey] ?? 0} partial={limits.partial} busy={busy} send={send} />)}
+  {SPEND_LIMIT_TABLES.map(table => <LimitTable key={table.listKey} table={table} companyId={limits.companyId} initialId={table.scope === "person" ? pick : ""} people={people} rows={limits.lists[table.listKey] ?? []} max={limits.max[table.listKey] ?? 0} partial={limits.partial} busy={busy} send={send} />)}
  </>;
 }
 
-interface TableProps { table: SpendLimitTable; companyId: string; /** The id the add form starts on (from the address). */ initialId: string; people?: PersonName[] | undefined; rows: SpendLimitRow[]; fallback: number | null; max: number; partial: boolean; busy: boolean; send: (table: SpendLimitTable, id: string, version: number, usd: number | null, done: string) => Promise<boolean> }
-function LimitTable({ table, companyId, initialId, people, rows, fallback, max, partial, busy, send }: TableProps) {
+interface TableProps { table: SpendLimitTable; companyId: string; /** The id the add form starts on (from the address). */ initialId: string; people?: PersonName[] | undefined; rows: SpendLimitRow[]; max: number; partial: boolean; busy: boolean; send: (table: SpendLimitTable, id: string, version: number, usd: number | null, done: string) => Promise<boolean> }
+function LimitTable({ table, companyId, initialId, people, rows, max, partial, busy, send }: TableProps) {
  const { Table } = useDesktopControls();
  const kind = table.scope, key = table.listKey, words = WORDS[kind];
  const names = new Map((people ?? []).map(person => [person.developerId, person.name]));
@@ -99,7 +91,7 @@ function LimitTable({ table, companyId, initialId, people, rows, fallback, max, 
  return <AdminSection title={table.title} {...(kind === "company" ? {} : { note: `${String(rows.length)} of ${String(max)}` })}>
   {table.about !== undefined && <p className="rv-muted" data-testid={`spend-${key}-about`}>{table.about}</p>}
   <div className="rv-table-wrap"><Table className="rv-table" data-testid={`spend-${key}-table`}>
-   <caption>{kind === "company" ? <>The company's own monthly limit. Without one, the default applies ({usdOrNone(fallback)}).</> : <>{words.noun} with their own monthly limit. Everyone else keeps the default ({usdOrNone(fallback)}).</>}</caption>
+   <caption>{kind === "company" ? <>The company's own monthly limit. Without one, the amount in Limits above applies.</> : <>{words.noun} with their own monthly limit. Everyone else keeps the amount in Limits above.</>}</caption>
    <thead><tr><th scope="col">{words.idLabel}</th><th scope="col">Monthly limit</th><th scope="col"><VisuallyHidden>Actions</VisuallyHidden></th></tr></thead>
    <tbody>
     {rows.length === 0 && <tr><td colSpan={3}>{kind === "company" ? "None. The default applies." : <>None. Every {words.one} uses the default.</>}</td></tr>}

@@ -400,3 +400,19 @@ describe("Code calls per tick, before and after", () => {
     expect(again.calls).toBeLessThan(first.calls / 2);
   });
 });
+
+describe("one-plan 1210: the task list of a Code that sends the task view makes no second read of a running row", () => {
+  it("rows carrying a view: one list call, no per-task read; an older Code (no view on any row) still reads its running rows, as before", async () => {
+    const { VIEWS } = await import("../web/support/task-view-fixtures.js");
+    const running = Array.from({ length: 6 }, (_, n) => row(n + 1, { status: "RUNNING" }));
+    // A view on every row, and one row whose view is missing: neither is read again.
+    const viewing = setUp(codeOf(running.map((task, n) => (n === 5 ? task : { ...task, view: { ...VIEWS["working"], id: task.taskId } }))));
+    const ada = await viewing.signIn();
+    expect((await viewing.send("GET", "/v1/web/sessions", ada)).status).toBe(200);
+    expect(viewing.lists()).toBe(1);
+    expect(viewing.taskReads()).toBe(0);
+    const older = setUp(codeOf(running));
+    expect((await older.send("GET", "/v1/web/sessions", await older.signIn())).status).toBe(200);
+    expect(older.taskReads()).toBeGreaterThan(0);
+  });
+});

@@ -144,7 +144,7 @@ describe("checks grouped by repo", () => {
   expect([...rows[1]!.querySelectorAll("td:nth-child(2) .hww-tag")].map(tag => tag.textContent)).toEqual(["Unit tests (pytest)"]);
   expect(within(rows[0]!).getByText(".github/workflows/ci.yml")).toBeTruthy();
   expect(within(rows[2]!).getByText("Not set up yet.")).toBeTruthy();
-  expect(within(rows[2]!).getByRole("link", { name: "Open Environment" }).getAttribute("href")).toContain("tab=environment");
+  expect(within(rows[2]!).getByRole("link", { name: "Open Setup" }).getAttribute("href")).toContain("tab=setup");
   const check = (await screen.findByRole("heading", { name: "5 · Check" })).closest("section")!;
   expect(within(check).getByText("3 required", { exact: false })).toBeTruthy();
   expect(view.container.textContent).not.toMatch(/Required: /);

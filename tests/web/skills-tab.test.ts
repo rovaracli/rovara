@@ -341,7 +341,7 @@ it("the project page shows Skills as a section of How we work when Code serves s
   // The rebuilt Skills page (G3) opens from the address as the #skills section of the How we work page (there is no Skills pill).
   expect(await screen.findByRole("heading", { name: "Skills in payments" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
-  expect(screen.getByRole("tab", { name: "How we work" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected")).toBe("true");
   f.close();
 });
 it("the project page shows no Skills tab, and ?tab=skills opens the overview, when Code does not serve skills (501) or lessons are off (404)", async () => {

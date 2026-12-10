@@ -18,41 +18,45 @@ afterEach(() => { vi.restoreAllMocks(); });
 const none = { sources: false, wiki: false, skills: false }, all = { sources: false, wiki: true, skills: true };
 const at = (search: string, offered = all, hash = "") => { const result = resolveAddress(new URLSearchParams(search), hash, offered); return result.search + result.hash; };
 
+// One-plan C.3: three tabs. Environment, Wiki and Sources folded into Setup; How we work, Lessons and Skills into Settings.
 it("old addresses are rewritten to the new tab and section", () => {
  expect(at("?tab=overview")).toBe("");
  expect(at("?tab=tasks")).toBe("");
- expect(at("?tab=setup")).toBe("?tab=environment");
- expect(at("?tab=skills")).toBe("?tab=how-we-work#skills");
- expect(at("?tab=lessons")).toBe("?tab=how-we-work#learned");
+ expect(at("?tab=environment")).toBe("?tab=setup");
+ expect(at("?tab=skills")).toBe("?tab=settings#skills");
+ expect(at("?tab=lessons")).toBe("?tab=settings#learned");
  expect(at("?tab=people")).toBe("?tab=settings#people");
  expect(at("?linear=result")).toBe("?tab=settings&linear=result");
  expect(at("?slack=cancelled")).toBe("?tab=settings&slack=cancelled");
- expect(at("?view=models&tab=how-we-work")).toBe("?tab=how-we-work#how-a-task-runs");
- expect(at("?tab=how-we-work&view=learned")).toBe("?tab=how-we-work#learned");
- expect(at("?tab=how-we-work&view=skills")).toBe("?tab=how-we-work#skills");
- expect(at("?tab=how-we-work&view=rules")).toBe("?tab=how-we-work");
+ expect(at("?view=models&tab=how-we-work")).toBe("?tab=settings#how-a-task-runs");
+ expect(at("?tab=how-we-work&view=learned")).toBe("?tab=settings#learned");
+ expect(at("?tab=how-we-work&view=skills")).toBe("?tab=settings#skills");
+ expect(at("?tab=how-we-work&view=rules")).toBe("?tab=settings");
+ expect(at("?tab=wiki&view=ask")).toBe("?tab=setup&view=ask");
+ expect(at("?tab=wiki&page=billing")).toBe("?tab=setup&page=billing");
+ expect(at("?tab=how-we-work&view=history")).toBe("?tab=settings#history");
+ expect(at("?tab=how-we-work&step=build")).toBe("?tab=settings&step=build");
+ expect(at("?tab=sources")).toBe("");
+ expect(resolveAddress(new URLSearchParams("?tab=sources"), "", { ...all, sources: true }).search).toBe("?tab=setup");
 });
 it("a valid address is kept as it is, with its own values", () => {
- expect(at("?tab=environment")).toBe("?tab=environment");
+ expect(at("?tab=setup")).toBe("?tab=setup");
+ expect(at("?tab=setup&view=ask")).toBe("?tab=setup&view=ask");
  expect(at("?tab=settings", all, "#limits")).toBe("?tab=settings#limits");
- expect(at("?tab=wiki&view=ask")).toBe("?tab=wiki&view=ask");
- expect(at("?tab=wiki&page=billing")).toBe("?tab=wiki&page=billing");
- expect(at("?tab=how-we-work&view=history")).toBe("?tab=how-we-work#history");
- expect(at("?tab=how-we-work&step=build")).toBe("?tab=how-we-work&step=build");
- expect(at("?tab=how-we-work&step=check", all, "#learned")).toBe("?tab=how-we-work&step=check#learned");
+ expect(at("?tab=settings&step=check", all, "#learned")).toBe("?tab=settings&step=check#learned");
  expect(at("", all, "#start-work")).toBe("#start-work");
 });
-it("an unknown value, or a tab or pill this install does not offer, is dropped", () => {
+it("an unknown value, or a pill this install does not offer, is dropped", () => {
  expect(at("?tab=bogus")).toBe("");
- expect(at("?tab=sources")).toBe("");
- expect(at("?tab=wiki", none)).toBe("");
- expect(at("?tab=skills", none)).toBe("?tab=how-we-work");
- expect(at("?tab=how-we-work&view=bogus")).toBe("?tab=how-we-work");
- expect(at("?tab=how-we-work&step=bogus")).toBe("?tab=how-we-work");
- expect(at("?tab=how-we-work&view=skills", none)).toBe("?tab=how-we-work");
- expect(at("?tab=wiki&step=build")).toBe("?tab=wiki");
- expect(at("?tab=wiki&view=bogus")).toBe("?tab=wiki");
- expect(at("?tab=environment&view=learned&page=x")).toBe("?tab=environment");
+ expect(at("?tab=wiki", none)).toBe("?tab=setup");
+ expect(at("?tab=wiki&view=ask", none)).toBe("?tab=setup");
+ expect(at("?tab=skills", none)).toBe("?tab=settings");
+ expect(at("?tab=how-we-work&view=bogus")).toBe("?tab=settings");
+ expect(at("?tab=how-we-work&step=bogus")).toBe("?tab=settings");
+ expect(at("?tab=how-we-work&view=skills", none)).toBe("?tab=settings");
+ expect(at("?tab=wiki&step=build")).toBe("?tab=setup");
+ expect(at("?tab=wiki&view=bogus")).toBe("?tab=setup");
+ expect(at("?tab=environment&view=learned&page=x")).toBe("?tab=setup");
 });
 
 function Where() { const location = useLocation(); return h("output", { "data-testid": "where" }, location.pathname + location.search + location.hash); }
@@ -64,7 +68,7 @@ function mount(path: string, tabs: Array<{ path: RegExp; status: number }> = [{ 
 const where = () => screen.getByTestId("where").textContent;
 
 it("the page rewrites an old or unknown address in the address bar", async () => {
- for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=sources", ""], ["?tab=wiki", ""], ["?tab=setup", "?tab=environment"], ["?tab=lessons", "?tab=how-we-work#learned"], ["?tab=people", "?tab=settings#people"], ["?tab=skills", "?tab=how-we-work"], ["?tab=how-we-work&view=history", "?tab=how-we-work#history"], ["?tab=how-we-work&view=models", "?tab=how-we-work#how-a-task-runs"]] as const) {
+ for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=wiki", "?tab=setup"], ["?tab=environment", "?tab=setup"], ["?tab=lessons", "?tab=settings#learned"], ["?tab=people", "?tab=settings#people"], ["?tab=skills", "?tab=settings"], ["?tab=how-we-work&view=history", "?tab=settings#history"], ["?tab=how-we-work&view=models", "?tab=settings#how-a-task-runs"]] as const) {
   const f = mount("/app/projects/payments" + from);
   try {
    await screen.findByRole("heading", { level: 1, name: "payments" });
@@ -72,12 +76,12 @@ it("the page rewrites an old or unknown address in the address bar", async () =>
   } finally { f.close(); }
  }
 });
-it("every tab shows the same name and the same tab row: Tasks, Environment, How we work, Settings (Wiki and Skills only when offered)", async () => {
- for (const address of ["", "?tab=environment", "?tab=how-we-work", "?tab=how-we-work&view=learned", "?tab=settings"]) {
+it("every tab shows the same name and the same tab row: Tasks, Setup, Settings", async () => {
+ for (const address of ["", "?tab=setup", "?tab=environment", "?tab=how-we-work", "?tab=how-we-work&view=learned", "?tab=settings"]) {
   const f = mount("/app/projects/payments" + address);
   try {
    await screen.findByRole("heading", { level: 1, name: "payments" });
-   expect(within(screen.getByRole("tablist", { name: "Project" })).getAllByRole("tab").map(tab => tab.textContent), address).toEqual(["Tasks", "Environment", "How we work", "Settings"]);
+   expect(within(screen.getByRole("tablist", { name: "Project" })).getAllByRole("tab").map(tab => tab.textContent), address).toEqual(["Tasks", "Setup", "Settings"]);
    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
    expect((await screen.findByTestId("project-role")).textContent).toBe("You: Maintainer");
@@ -89,8 +93,8 @@ it("pressing a tab changes the address to its own address", async () => {
  const f = mount("/app/projects/payments");
  try {
   await screen.findByRole("heading", { level: 1, name: "payments" });
-  screen.getByRole("tab", { name: "Environment" }).click();
-  await waitFor(() => expect(where()).toBe("/app/projects/payments?tab=environment"));
+  screen.getByRole("tab", { name: "Setup" }).click();
+  await waitFor(() => expect(where()).toBe("/app/projects/payments?tab=setup"));
   screen.getByRole("tab", { name: "Tasks" }).click();
   await waitFor(() => expect(where()).toBe("/app/projects/payments"));
  } finally { f.close(); }

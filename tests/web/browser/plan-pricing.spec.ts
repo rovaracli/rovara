@@ -4,7 +4,7 @@ import { plannedQuoteFixture, quoteFixture } from "../support/start-preview-fixt
 
 // Per-plan pricing (Code PR 1832) in the browser. The pretend Code serves no start estimates, so the quote Cloud answers the start box with is set here (the browser's own start-preview call is answered), once in the new shape
 // (a Full task that prices only planning) and once in the old one (every stage included). Code's task and plan words are set the same way where the pretend Code has none.
-const REGION = { name: "Quick and Full cost estimates" };
+const REGION = { name: "Cost estimates" };
 type Raw = ReturnType<typeof quoteFixture>;
 const fresh = (raw: Raw, project: string) => ({ ...raw, project, asOf: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() });
 
@@ -29,8 +29,8 @@ test("the start box prices a Full task's planning only, says the rest is priced 
   const region = page.getByRole("region", REGION);
   await expect(region).toContainText("Planning: up to about $0.60");
   await expect(region).toContainText("The rest is priced from the plan, before any code changes.");
-  await expect(region).toContainText("Quick: usually about $1.00, up to $3.00");
-  await expect(region).not.toContainText(/Full: usually about/u);
+  await expect(region).toContainText("Just do it: usually about $1.00, up to $3.00");
+  await expect(region).not.toContainText(/Plan first: usually about/u);
 });
 
 test("the start box reads an older Code's quote as before: a whole-task range for Full, no planning words", async ({ page }) => {
@@ -39,7 +39,7 @@ test("the start box reads an older Code's quote as before: a whole-task range fo
   await project.open(PROJECT);
   await project.text.fill("Rewrite the billing module");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Full: usually about $4.00, up to $10.00");
+  await expect(region).toContainText("Plan first: usually about $4.00, up to $10.00");
   await expect(region).not.toContainText("Planning: up to");
   await expect(region).not.toContainText("priced from the plan");
 });
@@ -50,9 +50,9 @@ test("the Quick quote follows the request text: a longer text naming files asks 
   await project.open(PROJECT);
   await project.text.fill("Fix the typo");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Quick: usually about $1.00, up to $3.00");
+  await expect(region).toContainText("Just do it: usually about $1.00, up to $3.00");
   await project.text.fill("Fix the typo in src/a.ts");
-  await expect(region).toContainText("Quick: usually about $2.00, up to $6.00");
+  await expect(region).toContainText("Just do it: usually about $2.00, up to $6.00");
   expect(asked).toEqual(["Fix the typo", "Fix the typo in src/a.ts"]);
   await expect(page.getByText(/Cost estimate changed/u)).toHaveCount(0);
 });

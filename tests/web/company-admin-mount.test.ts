@@ -15,7 +15,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
-import { identity, members, pendingSettings, project, reply, settings } from "./read-only/company-admin-read/fixtures.js";
+import { identity, pendingSettings, project, reply, settings } from "./read-only/company-admin-read/fixtures.js";
 import { mount } from "./read-only/company-admin-read/mount.js";
 
 const ME = identity.developer.id;
@@ -30,20 +30,20 @@ type Respond = (r: ApiRequest) => ApiResponse | Promise<ApiResponse>;
 const serve = (write: Respond, body: unknown = pendingSettings): Respond => r => (r.method !== "GET" ? write(r) : r.path.split("?")[0] === SETTINGS ? ok(body) : reply(r));
 
 // ---------- the mount ----------
-it.each([["/app/admin", "Acme"], ["/app/admin/settings", "Company settings"], ["/app/admin/audit", "Audit"]])("renders %s inside the admin area (side menu + the page)", async (path, title) => {
+it.each([["/app/admin/settings", "Company settings"], ["/app/admin/audit", "Audit"]])("renders %s inside the admin area (side menu + the page)", async (path, title) => {
  const app = await mount(path);
  await screen.findByRole("heading", { level: 1, name: title });
  expect(screen.getByRole("navigation", { name: "Administration" })).toBeTruthy();
  expect(here()).toBeTruthy();
  app.close();
 });
-it("the three pages are lazy routes: no static import of a screen in routes.tsx, no element, and the old screens are gone", () => {
+it("the pages are lazy routes: no static import of a screen in routes.tsx, no element, and the old screens are gone", () => {
  const routes = readFileSync("packages/ui/src/routes.tsx", "utf8"), module = readFileSync("packages/ui/src/routes/company-admin-read-routes.tsx", "utf8");
  expect(routes).not.toMatch(/company-admin-read\/|AdminOverview|settings\/SettingsScreen|audit\/AuditScreen/);
  expect(module.split("\n").filter(line => /^import /.test(line) && !/^import type /.test(line)).join("\n")).not.toMatch(/screens\//);
  for (const route of companyAdminReadRoutes()) { expect(route.lazy).toBeTypeOf("function"); expect(route.element).toBeUndefined(); expect(route.Component).toBeUndefined(); }
  expect(() => companyAdminReadRoute("nope" as never)).toThrow();
- for (const old of ["admin/AdminOverview.tsx", "admin/settings/SettingsScreen.tsx", "admin/audit/AuditScreen.tsx", "admin/audit/audit.css", "company-admin-read/upkeep-held.ts"]) expect(existsSync(`packages/ui/src/screens/${old}`), old).toBe(false);
+ for (const old of ["company-admin-read/CompanyOverviewReadScreen.tsx", "admin/AdminOverview.tsx", "admin/settings/SettingsScreen.tsx", "admin/audit/AuditScreen.tsx", "admin/audit/audit.css", "company-admin-read/upkeep-held.ts"]) expect(existsSync(`packages/ui/src/screens/${old}`), old).toBe(false);
  expect(readFileSync("scripts/ui-copy-assets.mjs", "utf8")).toContain("screens/company-admin-read/company-admin-read.css");
 });
 it("ReadEntry refuses a member even if something mounts it for one (second line behind AdminLayout)", async () => {
@@ -277,28 +277,11 @@ it("Knowledge stays: one press = exactly ONE PUT of the switch", async () => {
  expect(sent(app)[0]).toMatchObject({ method: "PUT", path: "/v1/app/company/lessons/local-tools", body: { stays: true } });
  app.close();
 });
-it("Overview: the Money row reads the spending read and links to it; People shows the count", async () => {
- const app = await mount("/app/admin", r => r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, month: "2026-11" }) : reply(r));
- const row = await screen.findByTestId("overview-spend");
- expect(row.textContent).toContain("spent this month");
- expect((await screen.findByTestId("overview-people")).textContent).toBe("3 people");
- expect(members.members).toHaveLength(3);
- app.close();
-});
-// PRICING-CLOUD-A-1202 (D8): no saved limit is said as what it does (AI work waits), never as "no limit is set".
-it("Overview: a company with no saved monthly limit says its AI work waits until one is set", async () => {
- const app = await mount("/app/admin", r => r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, month: "2026-11" }) : reply(r));
- const row = await screen.findByTestId("overview-spend");
- expect(row.textContent).toContain("no company limit is saved yet, so AI work waits until one is set");
- expect(row.textContent).not.toContain("no company limit is set");
- app.close();
-});
-it("Overview: a refused member read hides the people count but not the company pages list or the Money row (the live page's money line has its own read)", async () => {
- const app = await mount("/app/admin", r => r.path === "/v1/app/org/members" ? err(403, "FORBIDDEN", "no") : r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, month: "2026-11" }) : reply(r));
- await screen.findByText("Rovara couldn't read this page");
- expect((await screen.findByTestId("overview-spend")).textContent).toContain("spent this month");
- expect(screen.queryByTestId("overview-people")).toBeNull();
- expect(screen.getByRole("link", { name: "Open People and access" }).getAttribute("href")).toBe("/app/admin/people");
+// One-plan C.9 retired the Overview (its money row repeated Spending, where the same line and the "no saved limit" words are said once).
+it("/app/admin opens Models and spending, not an overview", async () => {
+ const app = await mount("/app/admin");
+ await waitFor(() => expect(app.router.state.location.pathname).toBe("/app/admin/money/budgets"));
+ expect(screen.queryByTestId("overview-spend")).toBeNull();
  app.close();
 });
 it("the project page keeps the live working-branches controls INSIDE the panel for a maintainer, and unusable for a viewer (the full action set is proved by admin-working-branches.test.ts)", async () => {

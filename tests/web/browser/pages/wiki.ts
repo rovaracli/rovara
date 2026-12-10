@@ -13,6 +13,8 @@ export class WikiPage {
   readonly page: Page;
   /** The Wiki entry in the project page's own tab list (the way in from the overview). */
   readonly tab: Locator;
+  /** The Wiki section's heading on the Setup tab: there only when Code serves the wiki. */
+  readonly sectionHeading: Locator;
   readonly root: Locator;
   /** Kept for the specs that wait for "the page is shown": the whole rebuilt Wiki / Skills surface. */
   readonly article: Locator;
@@ -21,7 +23,9 @@ export class WikiPage {
   readonly rows: Locator;
   constructor(page: Page) {
     this.page = page;
-    this.tab = page.getByRole("tab", { name: "Wiki" });
+    // One-plan C.3: the wiki is a section of the project's Setup tab (it was a tab of its own).
+    this.tab = page.getByRole("tab", { name: "Setup" });
+    this.sectionHeading = page.getByRole("heading", { name: "Wiki", level: 2, exact: true });
     this.root = page.locator(".rv-wiki-skills-read");
     this.article = this.root;
     this.empty = this.root.locator(".rv-wsr-line, .rv-wsr-held");

@@ -18,10 +18,10 @@ export class NewSessionPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole("heading", { name: "New session", exact: true });
+    this.heading = page.getByRole("heading", { name: "Give work", exact: true });
     this.project = page.getByRole("combobox", { name: /^Project: /u });
     this.machine = page.getByRole("combobox", { name: /^Machine: /u });
-    this.request = page.getByRole("textbox", { name: "What should Rovara Code do?" });
+    this.request = page.getByRole("textbox", { name: "What should Rovara do?" });
     this.start = page.getByRole("button", { name: /^Start(?: session|,)/u });
   }
 

@@ -41,18 +41,10 @@ it("the audit table shows the sentence, and the raw name and id only behind Deta
  // Nothing outside Details names the raw event.
  expect((table.textContent ?? "").replace(details.textContent ?? "", "")).not.toContain("company.engine_model_set");
 });
-it("the overview has no 'Open items: Unknown' box, no copy of the side menu, and one plain refresh button", async () => {
- await mountAdmin("/app/admin");
- await screen.findByText(/Owners: Ana/);
- expect(screen.queryByText("Open items for this company")).toBeNull();
- expect(screen.queryByText("Company pages")).toBeNull();
- expect(screen.queryByRole("img", { name: "Unknown" })).toBeNull();
- expect(screen.queryByRole("button", { name: /Read company overview again/ })).toBeNull();
- expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
-});
-it("Company settings has its own entry in the admin menu, and Rules no longer repeats it", () => {
- expect(ADMIN_SECTIONS.find(section => section.id === "settings")?.tabs.map(tab => tab.to)).toEqual(["/app/admin/settings"]);
- expect(ADMIN_SECTIONS.find(section => section.id === "rules")?.tabs.map(tab => tab.id)).not.toContain("settings");
+// One-plan C.9: the admin overview is gone (/app/admin opens Models and spending), and Company policy is the first page of Policy, listed once.
+it("Company policy has one entry in the admin menu, under Policy, and no other section repeats it", () => {
+ expect(ADMIN_SECTIONS.find(section => section.id === "policy")?.tabs[0]?.to).toBe("/app/admin/settings");
+ expect(ADMIN_SECTIONS.flatMap(section => section.tabs).filter(tab => tab.to === "/app/admin/settings")).toHaveLength(1);
 });
 it("the Account page shows the email of a linked sign-in when the account read has none, and has no 'Unknown' rows", async () => {
  const withoutEmail = { ...identity, identities: [{ provider: "github", email: "priya@example.com", login: "priya-dev", linkedAt: "2026-11-01T00:00:00Z", lastSignInAt: "2026-11-02T00:00:00Z" }] };

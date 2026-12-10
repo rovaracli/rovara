@@ -45,10 +45,10 @@ test("How we work has a Learned section with the mode, the approved lessons and 
   await expect(page.getByRole("tab", { name: "Lessons", exact: true })).toHaveCount(0);
   await page.goto(`/app/projects/${PROJECT}?tab=lessons`);
   await expect(lessons.learned).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work#learned$/u);
+  await expect(page).toHaveURL(/\?tab=settings#learned$/u);
   await page.goto(`/app/projects/${PROJECT}?tab=how-we-work&view=learned`);
   await expect(lessons.learned).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work#learned$/u);
+  await expect(page).toHaveURL(/\?tab=settings#learned$/u);
 });
 
 test("the task page lists the lessons used, with why, the citation and the marks", async ({ page }) => {

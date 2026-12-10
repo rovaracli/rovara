@@ -1,37 +1,20 @@
 import { expect, test, type Page } from "./fixtures.js";
 import { shot } from "./pages/shot.js";
 
-// Walk polish 1204: Home, Inbox and the sidebar badge say one number; screens kept as screenshots (UX_SHOTS=<folder>) in light and dark.
+// Walk polish 1204: Today and the sidebar badge say one number (Home's decision cards moved to the task page with one-plan 7.4); screens kept as screenshots (UX_SHOTS=<folder>) in light and dark.
 async function open(page: Page, path: string, theme: "light" | "dark" = "light") {
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(path);
 }
 const numberIn = (text: string | null) => Number(/(\d+)/.exec(text ?? "")?.[1] ?? Number.NaN);
 
-test("Home, Inbox and the sidebar badge count the same things that need the person", async ({ page }) => {
+test("Today and the sidebar badge say one number: the tasks that need the person", async ({ page }) => {
   await open(page, "/app");
-  const header = page.getByTestId("home-count-label");
-  await expect(header).toBeVisible();
-  await expect(header).toHaveText(/^\d+ things? needs? you$/);
-  const homeCount = numberIn(await header.textContent());
-  const badge = page.getByRole("link", { name: /^Home, \d+ waiting/ });
-  await expect(badge).toBeVisible();
-  expect(numberIn(await badge.getAttribute("aria-label"))).toBe(homeCount);
-  await expect(badge.locator(".mantine-Badge-label")).toHaveText(String(homeCount));
-  await page.goto("/app/inbox");
-  const summary = page.getByTestId("inbox").getByText(/items? needs? you/).first();
-  await expect(summary).toBeVisible();
-  expect(numberIn(await summary.textContent())).toBe(homeCount);
-});
-
-test("Home: a locked Approve and Not now share a row, and Open the evidence reads as a link", async ({ page }) => {
-  await open(page, "/app");
-  const card = page.locator("li, article, section").filter({ hasText: "Merge pull request 42?" }).filter({ has: page.getByRole("button", { name: /Approve/ }) }).last();
-  const approve = await card.getByRole("button", { name: /Approve/ }).first().boundingBox(), notNow = await card.getByText("Not now", { exact: true }).first().boundingBox();
-  expect(Math.abs(approve!.y - notNow!.y)).toBeLessThan(12);
-  expect(notNow!.x - (approve!.x + approve!.width)).toBeLessThan(40);
-  const evidence = card.getByText("Open the evidence", { exact: false }).first();
-  expect(await evidence.evaluate(node => getComputedStyle(node).textDecorationLine)).toContain("underline");
+  const count = page.getByTestId("today-needs-you-count");
+  await expect(count).toBeVisible();
+  const todayCount = numberIn(await count.textContent());
+  const badge = page.getByRole("complementary").getByRole("link", { name: /^Today/u });
+  await expect(badge).toHaveAccessibleName(new RegExp(`^Today, ${String(todayCount)} needs? you$`, "u"));
 });
 
 test("Inbox: one lesson is not '1 lessons', and the row says where it opens", async ({ page }) => {
@@ -47,10 +30,10 @@ test("Inbox: one lesson is not '1 lessons', and the row says where it opens", as
 });
 
 
-test("Home, Inbox, Work, How we work, Environment and Wiki, light and dark", async ({ page }) => {
+test("Today, Inbox, Tasks, Setup and Settings, light and dark", async ({ page }) => {
   test.setTimeout(120_000);
   for (const theme of ["light", "dark"] as const) {
-    for (const [name, path] of [["home", "/app"], ["inbox", "/app/inbox"], ["work", "/app/live"], ["how-we-work", "/app/projects/web?tab=how-we-work"], ["environment", "/app/projects/web?tab=environment"], ["wiki", "/app/projects/web?tab=wiki"]] as const) {
+    for (const [name, path] of [["today", "/app"], ["inbox", "/app/inbox"], ["work", "/app/live"], ["settings", "/app/projects/web?tab=settings"], ["setup", "/app/projects/web?tab=setup"]] as const) {
       await open(page, path, theme);
       await page.waitForTimeout(1500);
       await shot(page, `${name}-${theme}`);

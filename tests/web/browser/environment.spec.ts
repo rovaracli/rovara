@@ -119,11 +119,11 @@ test("a developer reads the same table and the script, with no way to save or su
   for (const colorScheme of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme }); await expect(page.locator("html")).toHaveAttribute("data-mantine-color-scheme", colorScheme); await page.waitForTimeout(400); expect(await violations(page)).toEqual([]); await shot(page, `environment-member-${colorScheme}`); }
 });
 
-test("a read that fails says so with Try again, and an old ?tab=setup address opens the Environment tab", async ({ page }) => {
+test("a read that fails says so with Try again, and the ?tab=setup address opens the Setup tab", async ({ page }) => {
   await setEnvironment(page, { failRead: { status: 500, code: "RUNTIME_UNAVAILABLE", message: "x" } });
   await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
   await expect(page.getByTestId("environment-failed")).toContainText("Couldn't read the environment. Try again.");
-  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
   await setEnvironment(page, { repos: [{ repo: "web", state: "not_set_up", words: NOT_SET_UP }] });
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(new EnvironmentPage(page).headline).toHaveText("No setup is saved yet.");

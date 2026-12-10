@@ -37,7 +37,7 @@ test("an owner sees the banner on Home, with the Slack line and its button, and 
   await expect(banner).toContainText("Slack needs a new permission so Rovara can read direct messages.");
   await expect(banner.getByRole("button", { name: "Re-approve Slack" })).toBeVisible();
   // Owner 2026-12-05: said once. Home's "Connection needs attention" card does not repeat what the banner shows.
-  await expect(page.getByTestId("home")).toBeVisible();
+  await expect(page.getByTestId("today")).toBeVisible();
   await page.waitForTimeout(1000);
   await expect(page.getByTestId("integration-notice")).toHaveCount(0);
   await expect(page.getByText("Slack needs a new permission so Rovara can read direct messages.")).toHaveCount(1);
@@ -80,7 +80,7 @@ test("it clears once Slack has approved the permission", async ({ page }) => {
   await page.unroute("**/v1/web/slack");
   await page.route("**/v1/web/slack", (route) => route.request().method() === "GET" ? route.fulfill(json(APPROVED_SLACK)) : route.fallback());
   await page.reload();
-  await expect(page.getByTestId("home")).toBeVisible();
+  await expect(page.getByTestId("today")).toBeVisible();
   await expect(page.getByTestId("integration-banner")).toHaveCount(0);
 });
 
@@ -89,7 +89,7 @@ test("a member sees no banner and the page never asks about connections", async 
   page.on("request", (request) => { if (/\/v1\/web\/(slack|linear|github\/connections)$/u.test(new URL(request.url()).pathname)) asked.push(request.url()); });
   await asRole(page, "member", STALE_SLACK);
   await page.goto(ROUTES.home);
-  await expect(page.getByTestId("home")).toBeVisible();
+  await expect(page.getByTestId("today")).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByTestId("integration-banner")).toHaveCount(0);
   expect(asked).toEqual([]);
@@ -207,7 +207,7 @@ test("a member sees no banner and no return notice, even with the facts in Code'
   page.on("request", (request) => { if (/\/v1\/web\/(slack|linear|github\/connections)$/u.test(new URL(request.url()).pathname)) asked.push(request.url()); });
   await serve(page, "member", { github: GITHUB_STALE, slack: STALE_SLACK, linear: LINEAR_STALE });
   await page.goto(`${ROUTES.home}?slack=result`);
-  await expect(page.getByTestId("home")).toBeVisible();
+  await expect(page.getByTestId("today")).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByTestId("integration-banner")).toHaveCount(0);
   await expect(page.getByTestId("connect-return-notices")).toHaveCount(0);

@@ -34,7 +34,7 @@ test("People and limits is a tab in Spending, says it is not connected yet while
   await admin.open(ROUTES.admin.peopleLimits);
   await expect(admin.heading("People and limits")).toBeVisible();
   await admin.expectNotConnected("People and limits");
-  await expect(admin.tab("People and limits")).toHaveAttribute("aria-selected", "true");
+  await expect(admin.tab("Limits by person")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test("People and limits draws the people in name order with spend against their 
   await expect.poll(() => asked.some(search => search === "?project=web")).toBe(true);
   await page.getByRole("link", { name: "Change the limit for Bo Tanaka" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/admin/money/limits\\?person=${BO}$`, "u"));
-  await expect(admin.heading("Spending limits")).toBeVisible();
+  await expect(admin.heading("Limits")).toBeVisible();
 });
 
 test("a refused or failed read draws no amount, in words that echo nothing", async ({ page }) => {

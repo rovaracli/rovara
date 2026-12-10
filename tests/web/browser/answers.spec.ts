@@ -77,16 +77,19 @@ test("the start box: a question shows its instant answer as a side hint, and Sta
   expect(posts.filter((path) => path.endsWith("/code"))).toHaveLength(1);
 });
 
-test("the start box: a small change starts Quick at once; a larger change offers Full", async ({ page }) => {
+test("the start box: Rovara picks plan first for a larger change and says why, and the person can switch; a small change just starts", async ({ page }) => {
   const project = new ProjectPage(page);
   await setAnswers(page, PROJECT, { answers: "answered", suggest: { kind: "large_change", classifier: "ok", pick: "full" } });
   await project.open(PROJECT);
   await project.text.fill("Rewrite the billing module");
-  await project.start.click();
-  const card = new AskBox(page).card;
-  await expect(card).toBeVisible();
-  await expect(card.getByTestId("start-choice-full")).toContainText("suggested");
-  await startsInThisTab(page, () => card.getByTestId("start-choice-full").click());
+  const line = page.getByTestId("start-path-line");
+  await expect(line).toContainText("Rovara will plan first");
+  await expect(line).toContainText("It looks larger or riskier.");
+  await expect(page.getByText(/\b(Quick|Full)\b/u)).toHaveCount(0);
+  await page.getByTestId("start-path-switch").click();
+  await expect(line).toContainText("Rovara will just do it");
+  await page.getByTestId("start-path-switch").click();
+  await startsInThisTab(page, () => project.start.click());
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
 
   await setAnswers(page, PROJECT, { suggest: { kind: "small_change", classifier: "ok", pick: "quick" } });

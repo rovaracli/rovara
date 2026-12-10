@@ -216,3 +216,5 @@ export { TASK_VIEW_STAGES, TASK_VIEW_STATUSES, TASK_VIEW_OUTCOMES, TASK_SOURCE_K
 export { TaskViewActionSchema, PersonRefSchema, type TaskViewAction, type PersonRef } from "./task-view-action.js";
 export { STOP_CODES, STOP_CODE_GROUPS, STOP_FIXERS, WAIT_CODES, stopGroupOf, TypedStopSchema, TaskWaitSchema, type StopCode, type StopFixer, type StopGroup, type TypedStop, type TaskWait, type WaitCode } from "./typed-stop.js";
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
+// One-plan shell: the project profile (the Setup tab's capabilities).
+export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";

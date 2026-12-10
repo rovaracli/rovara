@@ -23,6 +23,7 @@ import { liveFixture } from "./support/live-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { pressWhenEnabled } from "./support/close-dialog.js";
 import { TOO_MANY_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { pickPath, shownPath } from "./support/pick.js";
 import { CANCEL_FAILED_WORDS } from "../../packages/ui/src/screens/session/QueuedTask.js";
 const id = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/code";
 const started = () => ({ status: 202, body: { task: taskFixture({ sessionId: id }), sessionId: id, sessionUrl: "https://cell.example/s/" + id } });
@@ -43,7 +44,7 @@ function setup(value = projectFixture(), options: { theme?: "light" | "dark"; se
  return { ...f, ...ui, query, close() { ui.unmount();query.clear(); } };
 }
 const posts = (f: ReturnType<typeof setup>) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && !request.path.endsWith("/start-preview") && !request.path.endsWith("/code/suggest"));
-const box = () => screen.findByRole("textbox", { name: "What should Rovara Code do?" });
+const box = () => screen.findByRole("textbox", { name: "What should Rovara do?" });
 it("posts the text to the project's code route and opens the returned session", async () => {
  const f = setup(), navigate = vi.spyOn(f.host, "navigate");
  fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
@@ -82,7 +83,7 @@ it("counts characters and cannot submit text over 4,000 characters or blank text
 });
 it("shows no box to a viewer", async () => {
  const f = setup(projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }));await screen.findByRole("heading", { name: "payments" });
- expect(screen.queryByRole("textbox", { name: "What should Rovara Code do?" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
+ expect(screen.queryByRole("textbox", { name: "What should Rovara do?" })).toBeNull();expect(screen.queryByRole("button", { name: /^Start(,|$)/ })).toBeNull();expect(screen.queryByText(/^Runs:/u)).toBeNull();f.close();
 });
 it("shows PROCESS_UNAVAILABLE's message and does not navigate", async () => {
  const f = setup(undefined, { send: async () => ({ status: 400, body: { error: { code: "PROCESS_UNAVAILABLE", message: PROCESS_START_REFUSED_MESSAGE } } }) }), navigate = vi.spyOn(f.host, "navigate");
@@ -112,14 +113,15 @@ it("says which process runs when How we work is loaded, and says nothing of it w
  // Never quietly unverified: the box reads How we work once (the page's own read, shared) for the Check step's coverage; a read that gives nothing leaves no "Runs:" line.
  const bare = setup();await box();expect(screen.queryByText(/^Runs: /u)).toBeNull();expect(bare.request.mock.calls.filter(([request]) => request.path.includes("how-we-work")).length).toBeLessThanOrEqual(1);bare.close();
  const layer = projectFixture();layer.agents.push({ agentId: LAYER, name: "Payments process", description: "How payments work", running: 0 });
- const named = setup(layer, { seed: howWeWorkView() });expect(await screen.findByText("Runs: Payments process (Rovara Code)")).toBeTruthy();named.close();
- const builtin = setup(undefined, { seed: howWeWorkView({ process: { kind: "builtin", agentId: "rovara-code" } }) });expect(await screen.findByText("Runs: the built-in process (Rovara Code)")).toBeTruthy();builtin.close();
+ const named = setup(layer, { seed: howWeWorkView() });expect(await screen.findByText("Runs: Payments process")).toBeTruthy();named.close();
+ // The built-in process is the default: no "Runs:" line names it (one-plan C.1: no engine name on screen).
+ const builtin = setup(undefined, { seed: howWeWorkView({ process: { kind: "builtin", agentId: "rovara-code" } }) });await box();await new Promise(resolve => setTimeout(resolve, 30));expect(screen.queryByText(/^Runs: /u)).toBeNull();builtin.close();
 });
 it("warns before Start, in the owner's words, when the project has no tests or checks Rovara can run, and only then (never quietly unverified)", async () => {
  const seeded = (coverage?: { runnable?: boolean; unread: string[] }) => { const view = howWeWorkView();return { ...view, stages: view.stages.map(stage => stage.id !== "check" ? stage : { ...stage, ...(coverage === undefined ? {} : { checkCoverage: coverage }) }) }; };
  const none = setup(undefined, { seed: seeded({ runnable: false, unread: [] }) });
  expect((await screen.findByTestId("start-no-checks")).textContent).toContain("No checks are set up for this project, so Rovara can't verify results automatically. During the task it will look for the repo's tests and run them, and add tests for the change if there are none.");
- expect(screen.getByTestId("start-set-up-checks").getAttribute("href")).toBe("/app/projects/payments?tab=environment");
+ expect(screen.getByTestId("start-set-up-checks").getAttribute("href")).toBe("/app/projects/payments?tab=setup");
  expect(screen.getByRole("button", { name: /^Start(,|$)/ })).toBeTruthy();none.close();
  const viewer = setup(projectFixture({ you: { role: "contributor", canStartWork: true, canEditSettings: false, canViewSpend: false } }), { seed: seeded({ runnable: false, unread: [] }) });
  expect((await screen.findByTestId("start-no-checks")).textContent).toContain("No checks are set up for this project");expect(screen.queryByTestId("start-set-up-checks")).toBeNull();viewer.close();
@@ -295,9 +297,9 @@ it("opts in after typing and shows Quick/Full estimates with planning exposure a
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  expect(await screen.findByRole("region", { name: "Quick and Full cost estimates" })).toBeTruthy();
-  expect(screen.getByText(/Quick: usually about \$1.00, up to \$3.00/)).toBeTruthy();
-  expect(screen.getByText(/Full: usually about \$4.00, up to \$10.00/)).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Cost estimates" })).toBeTruthy();
+  expect(screen.getByText(/Just do it: usually about \$1.00, up to \$3.00/)).toBeTruthy();
+  expect(screen.getByText(/Plan first: usually about \$4.00, up to \$10.00/)).toBeTruthy();
   expect(screen.getAllByText(/not model-priced/).length).toBeGreaterThan(0);
   expect(screen.getByText(/No money is reserved/)).toBeTruthy();
   expect(previews(f)[0]?.body).toEqual({ quoteVersion: 2, inputText: "Fix it", scopeLabels: true });
@@ -310,7 +312,7 @@ it("refreshes changed quotes and discloses the cost change before starting", asy
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), options: quoteFixture().options.map(q => refreshed ? { ...q, range: { state: "available", value: { lowMicros: 2_000_000, highMicros: 5_000_000 } }, stages: q.stages.map(s => ({ ...s, range: { state: "available", value: { lowMicros: 2_000_000, highMicros: 5_000_000 } } })) } : q), project: "payments", inputsDigest: (refreshed ? "b" : "a").repeat(64), asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   refreshed = true;fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   expect(await screen.findByText(/Cost estimate changed/)).toBeTruthy();
   expect(posts(f)).toHaveLength(0);
@@ -324,10 +326,10 @@ it("typing twice with equal ranges never reports a cost change, even with new di
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", inputsDigest: (++revision % 2 ? "a" : "b").repeat(64), asOf: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   const field = await box(); fireEvent.change(field, { target: { value: "Fix" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   fireEvent.change(field, { target: { value: "Fix it" } });
   await waitFor(() => expect(previews(f)).toHaveLength(2));
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
   expect(screen.getAllByText("How this is worked out")).toHaveLength(1);
   expect(document.body.textContent).not.toMatch(/partial|engine day|next call|legacy_aggregate/);
@@ -337,7 +339,7 @@ it("starts once after refreshing an expired quote with equal ranges", async () =
  const { quoteFixture } = await import("./support/start-preview-fixture.js"); let revision = 0; const now = Date.now(); const clock = vi.spyOn(Date, "now").mockReturnValue(now);
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", inputsDigest: (++revision % 2 ? "a" : "b").repeat(64), asOf: revision === 1 ? new Date(now - 1000).toISOString() : new Date(now + 120_000).toISOString(), expiresAt: revision === 1 ? new Date(now + 60_000).toISOString() : new Date(now + 180_000).toISOString() } }) });
  try {
-  fireEvent.change(await box(), { target: { value: "Fix it" } }); await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  fireEvent.change(await box(), { target: { value: "Fix it" } }); await screen.findByRole("region", { name: "Cost estimates" });
   clock.mockReturnValue(now + 120_000); fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ })); await waitFor(() => expect(posts(f)).toHaveLength(1));
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
  } finally { clock.mockRestore(); f.close(); }
@@ -351,7 +353,7 @@ it.each([[true, "Blocked by a spending limit"], [false, "Fits the budget"], [nul
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...raw, project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   expect(screen.getAllByText(message)).toHaveLength(2);
   if (blocked !== false) expect(screen.queryByText("Fits the budget")).toBeNull();
   expect(screen.queryByText(/Initial hold|available;/)).toBeNull();
@@ -368,7 +370,7 @@ it.each([
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...raw, project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   expect(screen.getAllByText("Blocked by " + words)).toHaveLength(2);
   expect(screen.queryByText(/Initial hold|available;/)).toBeNull();
  } finally { f.close(); }
@@ -377,13 +379,16 @@ it("starts Full in one step when its estimate was already on screen and has not 
  const { quoteFixture } = await import("./support/start-preview-fixture.js");
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }), suggest: { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } });
  try {
-  fireEvent.change(await box(), { target: { value: "Rewrite the module" } }); await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  fireEvent.change(await box(), { target: { value: "Rewrite the module" } }); await screen.findByRole("region", { name: "Cost estimates" });
+  // Rovara's pick (plan first) shows before Start, and the button names the most it should cost; the switch moves both.
+  expect(await screen.findByRole("button", { name: "Start, up to $10.00" }, { timeout: 4000 })).toBeTruthy();
+  pickPath("quick");
   expect(screen.getByRole("button", { name: "Start, up to $3.00" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  pickPath("full");
   expect(screen.getByRole("button", { name: "Start, up to $10.00" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Start, up to $10.00" }));
   await waitFor(() => expect(posts(f).filter(r => r.path === CODE)).toHaveLength(1));
-  expect(screen.queryByText("Full path selected. Review before starting.")).toBeNull();
+  expect(screen.queryByText("Plan first selected. Review before starting.")).toBeNull();
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
   expect(posts(f).find(r => r.path === CODE)?.body).toMatchObject({ path: "full" });
  } finally { f.close(); }
@@ -398,9 +403,9 @@ it("shows the member's own estimate and task maximum in the start box without su
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...member, project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
-  expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
+  const region = await screen.findByRole("region", { name: "Cost estimates" });
+  expect(region.textContent).toContain("Just do it: usually about $1.00, up to $3.00");
+  expect(region.textContent).toContain("Plan first: usually about $4.00, up to $10.00");
   expect(region.textContent).toContain("Task limit: $12.00");
   expect(region.textContent).not.toMatch(/Planning allowance|Initial hold|past tasks|8\.10|7\.10/);
  } finally { f.close(); }
@@ -433,7 +438,7 @@ it("keeps Start open when only the path that is not chosen yet is blocked", asyn
  const f = setup(undefined, { preview: blockedQuote(["FULL"]) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   expect(screen.queryByTestId("start-held-back")).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);
  } finally { f.close(); }
@@ -446,22 +451,22 @@ it("shows a Full task's planning price and says the rest is priced from the plan
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }), suggest: { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } });
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
-  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  const region = await screen.findByRole("region", { name: "Cost estimates" });
   expect(region.textContent).toContain("Planning: up to about $0.60");
   expect(region.textContent).toContain("The rest is priced from the plan, before any code changes.");
-  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
-  expect(region.textContent).not.toMatch(/Full: usually about|Full: about/);
+  expect(region.textContent).toContain("Just do it: usually about $1.00, up to $3.00");
+  expect(region.textContent).not.toMatch(/Plan first: usually about|Plan first: about/);
   // The starting limit is shown where the box shows limits (the details), not as a whole-task figure.
-  expect(region.textContent).toContain("Full: the task starts with a limit of $1.20 for planning. Once you approve the plan, its limit is set from the plan.");
+  expect(region.textContent).toContain("Plan first: the task starts with a limit of $1.20 for planning. Once you approve the plan, its limit is set from the plan.");
   // One explanation per path, from the quote's own numbers; the old "initial hold" figure is never told, and "Planning allowance" is not a second name for the limit.
-  expect(region.textContent).toContain("Quick: the task starts with a limit of $");
+  expect(region.textContent).toContain("Just do it: the task starts with a limit of $");
   expect(region.textContent).toContain("for the whole run.");
   expect(region.textContent).not.toMatch(/Initial hold|Planning allowance|\$0\.01/);
   expect(region.textContent).toContain("Building: priced from the plan");
   // Full has no whole-task up-to figure, so its button names what it does commit to, the planning (G1204-83); Quick keeps its own.
-  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  pickPath("full");
   expect(screen.getByRole("button", { name: "Start, planning up to $0.60" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("radio", { name: /Quick/ }));
+  pickPath("quick");
   expect(screen.getByRole("button", { name: "Start, up to $3.00" })).toBeTruthy();
  } finally { f.close(); }
 });
@@ -470,24 +475,23 @@ it("G1204-84: the starting limit is on the page beside the estimate, with why it
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix the typo" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+  await screen.findByRole("region", { name: "Cost estimates" });
   const lines = screen.getAllByTestId("start-limit").map(line => line.textContent ?? "");
-  expect(lines.some(line => /^Quick: the task starts with a limit of \$[\d.]+ for the whole run\. That is about twice the highest estimate above/u.test(line))).toBe(true);
-  expect(lines.some(line => line.startsWith("Full: the task starts with a limit of $1.20 for planning."))).toBe(true);
+  expect(lines.some(line => /^Just do it: the task starts with a limit of \$[\d.]+ for the whole run\. That is about twice the highest estimate above/u.test(line))).toBe(true);
+  expect(lines.some(line => line.startsWith("Plan first: the task starts with a limit of $1.20 for planning."))).toBe(true);
  } finally { f.close(); }
 });
-it("G1204-83: the form keeps Full after a start that waits in line, instead of going back to Quick", async () => {
+it("G1204-83: the form keeps Plan first after a start that waits in line, instead of going back to Just do it", async () => {
  const { plannedQuoteFixture } = await import("./support/start-preview-fixture.js");
  const send = vi.fn(async (request: ApiRequest): Promise<ApiResponse> => request.path === CODE ? queuedStart(1, []) : { status: 404, body: {} });
  const f = setup(undefined, { send, preview: async () => ({ status: 200, body: { ...plannedQuoteFixture(), ...freshDates() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
-  await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  fireEvent.click(screen.getByRole("radio", { name: /Full/ }));
+  await screen.findByRole("region", { name: "Cost estimates" });
+  pickPath("full");
   fireEvent.click(await screen.findByRole("button", { name: /^Start, planning up to/ }));
   await screen.findByTestId("start-queued-line");
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Full/ }).checked).toBe(true);
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Quick/ }).checked).toBe(false);
+  expect(shownPath()).toBe("full");
  } finally { f.close(); }
 });
 it("tells a member the Full price is set from the plan, with no planning dollars, and keeps their Quick figure", async () => {
@@ -496,9 +500,9 @@ it("tells a member the Full price is set from the plan, with no planning dollars
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...member, ...freshDates() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } });
-  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  expect(region.textContent).toContain("Quick: usually about $1.00, up to $3.00");
-  expect(region.textContent).toContain("Full: priced from the plan.");
+  const region = await screen.findByRole("region", { name: "Cost estimates" });
+  expect(region.textContent).toContain("Just do it: usually about $1.00, up to $3.00");
+  expect(region.textContent).toContain("Plan first: priced from the plan.");
   expect(region.textContent).not.toMatch(/Planning|0\.60|1\.20|Initial hold/);
  } finally { f.close(); }
 });
@@ -507,10 +511,10 @@ it("keeps the old shape working: a quote with every stage included reads as befo
  const f = setup(undefined, { preview: async () => ({ status: 200, body: { ...quoteFixture(), ...freshDates() } }) });
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
-  const region = await screen.findByRole("region", { name: "Quick and Full cost estimates" });
-  expect(region.textContent).toContain("Full: usually about $4.00, up to $10.00");
+  const region = await screen.findByRole("region", { name: "Cost estimates" });
+  expect(region.textContent).toContain("Plan first: usually about $4.00, up to $10.00");
   expect(region.textContent).not.toMatch(/Planning: up to|priced from the plan/);
-  expect(region.textContent).toContain("Full: the task starts with a limit of $6.00 for planning.");
+  expect(region.textContent).toContain("Plan first: the task starts with a limit of $6.00 for planning.");
  } finally { f.close(); }
 });
 it("refreshes the quote when the request text changes (debounced), and does not call that a cost change to review", async () => {
@@ -522,9 +526,9 @@ it("refreshes the quote when the request text changes (debounced), and does not 
  try {
   const field = await box();
   fireEvent.change(field, { target: { value: "Fix it" } });
-  expect((await screen.findByRole("region", { name: "Quick and Full cost estimates" })).textContent).toContain("Quick: usually about $1.00, up to $3.00");
+  expect((await screen.findByRole("region", { name: "Cost estimates" })).textContent).toContain("Just do it: usually about $1.00, up to $3.00");
   fireEvent.change(field, { target: { value: "Fix it in src/a.ts" } });fireEvent.change(field, { target: { value: "Fix it in src/a.ts and more" } });
-  await waitFor(() => expect(screen.getByRole("region", { name: "Quick and Full cost estimates" }).textContent).toContain("Quick: usually about $2.00, up to $6.00"));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Cost estimates" }).textContent).toContain("Just do it: usually about $2.00, up to $6.00"));
   // Two quick edits are one debounced request, each asked for its own text; the stale figure never stands for the new text.
   expect(previews(f).map(request => (request.body as { inputText: string }).inputText)).toEqual(["Fix it", "Fix it in src/a.ts and more"]);
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
@@ -544,7 +548,7 @@ const memberProject = () => projectFixture({ you: { role: "contributor", canStar
 const warned = async (body: unknown, project = projectFixture()) => {
  const f = setup(project, { preview: async () => ({ status: 200, body: { ...(body as object), project: "payments", asOf: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString() } }) });
  fireEvent.change(await box(), { target: { value: "Fix it" } });
- await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+ await screen.findByRole("region", { name: "Cost estimates" });
  return f;
 };
 

@@ -17,7 +17,8 @@ export function startPlanningUpTo(quote: PreviewV2, path: "quick" | "full"): str
  const option = quote.options[path === "full" ? 1 : 0];
  return plannedOnly(option) && option.range.state === "available" ? planningEstimateWords(option.range.value.highMicros / 1_000_000).replace(/^Planning: up to (?:about )?/u, "") : undefined;
 }
-const name = (path: PathQuote["path"]) => path === "QUICK" ? "Quick" : "Full";
+// One-plan D5: the person sees Rovara's two ways to start by what they do, never as "Quick" or "Full" (the engine's names).
+const name = (path: PathQuote["path"]) => path === "QUICK" ? "Just do it" : "Plan first";
 const scopes: Record<string, string> = { engine_task: "Task limit on this install", project_task: "Project task limit", engine_day: "Daily limit on this install", gateway_task: "AI task limit", project_month: "Project monthly limit", person_month: "Your monthly limit", company_month: "Company monthly limit", purpose_month: "Monthly limit for this kind of work" };
 const stages: Record<string, string> = { legacy_aggregate: "Base work", designReview: "Design review", secondReview: "Second review", eval: "Evaluation", plan: "Planning", build: "Building", review: "Review", test: "Testing" };
 const scopeWords = (scope: string | undefined) => scope === undefined ? "a spending limit" : (scopes[scope] ?? "Spending limit").replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
@@ -81,14 +82,14 @@ const budgetWords = (q: PathQuote | RestrictedPathQuote): string => {
 };
 /** Advisory estimates; all supporting figures stay together in the explanation. */
 export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
- return <section aria-label="Quick and Full cost estimates" className="rv-muted">
+ return <section aria-label="Cost estimates" className="rv-muted">
   {quote.options.map(q => plannedOnly(q)
    ? <div key={q.path} data-testid="start-planning-only"><p>{name(q.path)}: {pathWords(q)}.</p>{q.range.state === "available" && <p>{PLANNING_REST_LINE}</p>}</div>
    : <p key={q.path}>{name(q.path)}: {range(q.range)}.</p>)}
   <p>An estimate, not a charge.</p>
   {quote.options.map(q => !("taskMaximumMicros" in q) && q.planningAllowanceMicros.state === "available" && <p key={q.path} data-testid="start-limit">{startingLimitWords(q)}</p>)}
   <details><summary>How this is worked out</summary>
-   <p>No money is reserved. Spending is checked when work starts. Estimates may change; Quick may need Full. Computer costs are excluded.</p>
+   <p>No money is reserved. Spending is checked when work starts. Estimates may change; work started with Just do it may need a plan first. Computer costs are excluded.</p>
    {quote.options.map(q => "taskMaximumMicros" in q ? <div key={q.path}>
     {q.taskMaximumMicros.state === "available" && <p>Task limit: {amount(q.taskMaximumMicros)}.</p>}
     <p>{startBlock(q) ?? budgetWords(q)}</p>

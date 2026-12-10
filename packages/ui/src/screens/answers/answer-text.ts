@@ -14,7 +14,7 @@ export const A = {
   WIKI: "Wiki",
   UNCONFIRMED: "Not confirmed",
   NOT_CONFIRMED_NOTE: "Rovara could not find these in the code, so it left them out of the answer.",
-  START_TITLE: "Start a Quick task from this answer",
+  START_TITLE: "Start a task from this answer",
   STARTING: "Starting",
   ANSWER_FIRST: "Answered first, nothing was started.",
   FAILED: "Couldn't answer that just now.",
@@ -25,11 +25,11 @@ export const A = {
   BUTTON_STARTING: "Starting your task...",
   BUTTON_CHECKING: "Checking what you need...",
   BUTTON_ANSWERING: "Looking for an answer...",
-  CARD_LARGE: "This looks like a bigger change. Full is suggested; the choice is yours.",
+  CARD_LARGE: "This looks like a bigger change. Rovara suggests planning first; the choice is yours.",
   CARD_FAILED: "Rovara couldn't check this request just now. Choose how to handle it.",
   CHOICE_ANSWER: "Just answer",
-  CHOICE_QUICK: "Start a Quick task",
-  CHOICE_FULL: "Start a Full task",
+  CHOICE_QUICK: "Just do it",
+  CHOICE_FULL: "Plan first",
   RECOMMENDED: "suggested",
 } as const;
 

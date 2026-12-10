@@ -41,7 +41,7 @@ describe("the address Code's website-ask card opens", () => {
   it("/app/projects/<p>/setup lands on the project's Environment tab, not a missing page, and the page links to no Setup tab or step", async () => {
     const f = mount("/app/projects/payments/setup");
     await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/projects/payments"));
-    expect(f.router.state.location.search).toBe("?tab=environment");
+    expect(f.router.state.location.search).toBe("?tab=setup");
     await screen.findByTestId("environment-tab");
     expect(document.body.innerHTML).not.toContain("tab=setup");
     expect(document.body.innerHTML).not.toContain("step=setup");
