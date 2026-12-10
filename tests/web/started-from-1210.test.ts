@@ -3,10 +3,11 @@
 // Absent says nothing (no "unknown"); an odd value is plain, capped text.
 import { afterEach, describe, expect, it } from "vitest";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { DeveloperTaskViewSchema } from "@agentx/contracts/web";
-import { workTask } from "../../packages/cloud-server/src/work-reads.js";
+import { AppNavReaderSchema, DeveloperTaskViewSchema, SessionViewReaderSchema } from "@agentx/contracts/web";
+import { workTask, detailedRow } from "../../packages/cloud-server/src/work-reads.js";
+import { sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { readTask } from "../../packages/ui/src/api/work.js";
 import { readTask as readTaskLite } from "../../packages/ui/src/api/work-read.js";
 import { STARTED_FROM_MAX, startedFromLine, startedFromText } from "../../packages/ui/src/api/started-from.js";
@@ -18,8 +19,9 @@ import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { meFixture, navFixture } from "./support/fixtures.js";
-import { TASKS, PLAN, PROOF, EVENTS, decisionsView } from "./support/work-fixture.js";
-import { sessionFixture, SESSION_FIXTURE_ID, taskFixture } from "./support/session-fixture.js";
+import { TASKS, PLAN, PROOF, EVENTS, ID, decisionsView } from "./support/work-fixture.js";
+import { sceneReplies, unitScenes } from "./support/work-inbox-scenes.js";
+import { sessionFixture, sessionPerson, SESSION_FIXTURE_ID, taskFixture } from "./support/session-fixture.js";
 
 const base = { taskId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", title: "Fix refunds", project: "payments", status: "RUNNING", updatedAt: "2026-12-10T12:00:00.000Z" };
 
@@ -56,6 +58,21 @@ describe("the readers keep `startedFrom` as plain, capped text", () => {
     expect(startedFromLine({ startedFrom: "Slack" })).toBe("Started from Slack");
     expect(startedFromLine({ startedFrom: "the web app" })).toBe("Started from the web app");
     expect(startedFromLine({})).toBeUndefined();
+  });
+});
+
+describe("the server paths", () => {
+  it("the session read Cloud serves keeps `startedFrom` on the task, and an older Code's task reads as before", () => {
+    const record = { sessionId: SESSION_FIXTURE_ID, taskId: base.taskId, project: "payments", owner: sessionPerson, startedBy: sessionPerson, createdAt: "2026-12-10T12:00:00.000Z", revision: 1 };
+    for (const [value, said] of [["Slack", "Slack"], [undefined, undefined]] as const) {
+      const task = { ...taskFixture({ ...(value === undefined ? {} : { startedFrom: value }) }), taskId: base.taskId } as unknown as CodeTask;
+      const body = SessionViewReaderSchema.parse(sessionView(record, task, sessionPerson, "https://cell.example")).body as { task?: { startedFrom?: string } };
+      expect(body.task?.startedFrom).toBe(said);
+    }
+  });
+
+  it("the detailed list row keeps it too (Code's detail list rows are passed on whole)", () => {
+    expect((detailedRow({ ...base, startedFrom: "Linear" }) as Record<string, unknown>)["startedFrom"]).toBe("Linear");
   });
 });
 
@@ -121,3 +138,39 @@ describe("the task page's About this task line", () => {
   });
 });
 
+
+// The Work page's selected-task peek reads the list row (a task started elsewhere has no Cloud session), so it says the same line from the row's `startedFrom`.
+function mountWork(startedFrom: unknown) {
+  const replies = sceneReplies(unitScenes.find(item => item.id === "work-all")!);
+  replies["/v1/app/sessions"] = { status: 200, body: { tasks: TASKS.map(task => task.taskId === ID.plan && startedFrom !== undefined ? { ...task, startedFrom } : task) } };
+  replies["/v1/app/me"] = { status: 200, body: meFixture() };
+  const f = fakeHost(async request => replies[request.path.split("?")[0]!] ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "not served" } } });
+  const nav = AppNavReaderSchema.parse(replies["/v1/app/nav"]!.body), query = createQueryClient();
+  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/live?task=" + ID.plan] });
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
+  return { close() { ui.unmount(); router.dispose(); query.clear(); } };
+}
+
+describe("the Work peek", () => {
+  let open: ReturnType<typeof mountWork> | undefined;
+  afterEach(() => { open?.close(); open = undefined; });
+
+  it("says where the selected task came from", async () => {
+    open = mountWork("Slack");
+    const peek = await screen.findByRole("region", { name: "Selected task" }, { timeout: 15_000 });
+    expect((await within(peek).findByTestId("peek-started-from")).textContent).toBe("Started from Slack");
+  });
+
+  it("says nothing when the row does not say, and draws odd text inert", async () => {
+    open = mountWork(undefined);
+    const peek = await screen.findByRole("region", { name: "Selected task" }, { timeout: 15_000 });
+    await within(peek).findByRole("link", { name: "Open task" });
+    expect(within(peek).queryByTestId("peek-started-from")).toBeNull();
+    expect(peek.textContent).not.toMatch(/Started from|unknown/iu);
+    open.close();
+    open = mountWork("<b>Slack</b>");
+    const odd = await screen.findByRole("region", { name: "Selected task" }, { timeout: 15_000 });
+    expect((await within(odd).findByTestId("peek-started-from")).textContent).toBe("Started from <b>Slack</b>");
+    expect(odd.querySelector("[data-testid=peek-started-from] b")).toBeNull();
+  });
+});
