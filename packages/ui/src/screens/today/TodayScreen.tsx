@@ -31,8 +31,6 @@ export const TODAY_WORDS = Object.freeze({
  nothing: "Nothing needs you.",
  noTasks: "No tasks yet.",
  stillLoading: "Still loading your tasks.",
- unread: "Waiting for a status",
- unreadNote: "Rovara has not sent a status for these tasks yet. Open one to see where it is.",
 });
 
 function Notices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }
@@ -50,7 +48,7 @@ const DOT: Readonly<Record<string, string>> = { needs_you: "var(--rv-status-need
 const LIST = { listStyle: "none", margin: 0, padding: 0, borderTop: "1px solid var(--rv-border)" } as const;
 
 function TodayContent() {
- const { today, tasks } = useToday(), elapsed = useElapsed(today === undefined && tasks.isPending), [showDone, setShowDone] = useState(false);
+ const { today, tasks } = useToday(true, true), elapsed = useElapsed(today === undefined && tasks.isPending), [showDone, setShowDone] = useState(false);
  const failed = tasksUnread(tasks) && today === undefined;
  const working = today?.working.length ?? 0;
  return <Box component="section" maw={1100} miw={0} data-testid="today" aria-busy={today === undefined && tasks.isPending}>
@@ -64,8 +62,9 @@ function TodayContent() {
   </div>}
   {failed && <div role="alert" data-testid="today-error"><Text mb="xs"><VisibleText text={tasks.error instanceof ApiError ? tasks.error.message : "Couldn't load your tasks."} /></Text><Button onClick={() => { void tasks.refetch(); }}>Try again</Button></div>}
   {today !== undefined && <Stack gap="xl">
-   <Section id="needs-you" title={TODAY_WORDS.needsYou} count={today.needsYou.length} rows={today.needsYou}
-    empty={working > 0 ? `${TODAY_WORDS.nothing} ${String(working)} ${working === 1 ? "task is" : "tasks are"} working.` : TODAY_WORDS.nothing} />
+   <Section id="needs-you" title={TODAY_WORDS.needsYou} count={today.needsYou.length + today.more} rows={today.needsYou}
+    empty={working > 0 ? `${TODAY_WORDS.nothing} ${String(working)} ${working === 1 ? "task is" : "tasks are"} working.` : TODAY_WORDS.nothing}
+    more={today.more > 0 ? <Text size="sm" c="dimmed" py="xs" px="xs" data-testid="today-needs-you-more">{String(today.more)} more {today.more === 1 ? "needs" : "need"} you. <Anchor component={Link} to={paths.live}>Open Tasks</Anchor></Text> : undefined} />
    <Section id="working" title={TODAY_WORDS.working} count={working} rows={today.working}
     sub={today.waitingOnSomeone > 0 ? `${String(today.waitingOnSomeone)} waiting on someone` : undefined} empty="Nothing is running." />
    <section aria-labelledby="today-done">
@@ -75,12 +74,7 @@ function TodayContent() {
     {showDone && <ol id="today-done-list" style={LIST}>{today.done.map(row => <Row key={row.id} row={row} />)}</ol>}
     {today.done.length === 0 && <Empty>Nothing finished in the last 7 days.</Empty>}
    </section>
-   {today.unread.length > 0 && <section aria-labelledby="today-unread" data-testid="today-unread">
-    <Heading id="today-unread" title={TODAY_WORDS.unread} count={today.unread.length} />
-    <Text size="sm" c="dimmed" mb="xs">{TODAY_WORDS.unreadNote}</Text>
-    <ol style={LIST}>{today.unread.map(row => <Row key={row.id} row={row} />)}</ol>
-   </section>}
-   {today.needsYou.length + today.working.length + today.done.length + today.unread.length === 0 && <Text size="sm" c="dimmed" data-testid="today-no-tasks">{TODAY_WORDS.noTasks} <Anchor component={Link} to={paths.newSession()}>Give work</Anchor></Text>}
+   {today.needsYou.length + today.more + today.working.length + today.done.length === 0 && <Text size="sm" c="dimmed" data-testid="today-no-tasks">{TODAY_WORDS.noTasks} <Anchor component={Link} to={paths.newSession()}>Give work</Anchor></Text>}
   </Stack>}
   <Suspense fallback={null}><FinishSetup compact={false} /></Suspense>
  </Box>;
@@ -96,10 +90,11 @@ function Empty({ children, testId }: { children: React.ReactNode; testId?: strin
  return <Text c="dimmed" py="md" px="xs" style={{ borderTop: "1px solid var(--rv-border)" }} {...(testId === undefined ? {} : { "data-testid": testId })}>{children}</Text>;
 }
 
-function Section({ id, title, count, rows, empty, sub }: { id: string; title: string; count: number; rows: readonly TodayRow[]; empty: string; sub?: string | undefined }) {
+function Section({ id, title, count, rows, empty, sub, more }: { id: string; title: string; count: number; rows: readonly TodayRow[]; empty: string; sub?: string | undefined; more?: React.ReactNode }) {
  return <section aria-labelledby={"today-" + id} data-testid={"today-" + id}>
   <Heading id={"today-" + id} title={title} count={count} countId={"today-" + id + "-count"} sub={sub} />
-  {rows.length === 0 ? <Empty testId={"today-" + id + "-empty"}>{empty}</Empty> : <ol style={LIST}>{rows.map(row => <Row key={row.id} row={row} />)}</ol>}
+  {rows.length === 0 ? more === undefined && <Empty testId={"today-" + id + "-empty"}>{empty}</Empty> : <ol style={LIST}>{rows.map(row => <Row key={row.id} row={row} />)}</ol>}
+  {more}
  </section>;
 }
 

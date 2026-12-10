@@ -16,6 +16,7 @@ import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider, type ApiResponse } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
+import { SidebarFallback } from "../../packages/ui/src/shell/SidebarFallback.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { navFixture } from "./support/fixtures.js";
@@ -101,7 +102,11 @@ describe("one limit tree: each number once, plain words, no 'No limit'", () => {
   themed(h(MemoryRouter, {}, h(LimitTree, { limits, task: { version: 1, canChange: true, defaultUsd: 5, ceilingUsd: 5, keepGoingStepUsd: 2.5, hardCapUsd: null } })));
   const tree = screen.getByTestId("limit-tree"), text = tree.textContent ?? "";
   expect(within(screen.getByTestId("limit-company")).getByText("$500.00")).toBeTruthy();
-  expect(screen.getByTestId("limit-company").textContent).toContain("New work waits");
+  // The company limit holds new work AND stops what is running; the project and person limits are hard stops an admin raises (no "Keep going" past them).
+  expect(screen.getByTestId("limit-company").textContent).toContain("New work waits, and running tasks stop");
+  expect(screen.getByTestId("limit-project").textContent).toContain("Stops; an admin raises it");
+  expect(screen.getByTestId("limit-person").textContent).toContain("Stops; an admin raises it");
+  expect(screen.getByTestId("limit-project").textContent).not.toContain("Pauses and asks");
   expect(screen.getByTestId("limit-task").textContent).toContain("$5.00");
   expect(screen.getByTestId("limit-task").textContent).toContain("Pauses and asks once");
   expect(screen.getByTestId("limit-project").textContent).toContain("1 with their own limit");
@@ -112,6 +117,8 @@ describe("one limit tree: each number once, plain words, no 'No limit'", () => {
  it("the hard cap per task shows only when there is one, saying no raise passes it", () => {
   themed(h(MemoryRouter, {}, h(LimitTree, { limits, task: { version: 1, canChange: false, defaultUsd: null, ceilingUsd: 10, keepGoingStepUsd: 5, hardCapUsd: 50 } })));
   expect(screen.getByTestId("limit-cap").textContent).toContain("No raise or Keep going goes past it.");
+  // The header's promise is kept: the limit Rovara sets says so.
+  expect(within(screen.getByTestId("limit-cap")).getByTestId("set-by-rovara").textContent).toBe("Set by Rovara");
   expect(screen.getByTestId("limit-cap").textContent).toContain("$50.00");
  });
 });
@@ -129,5 +136,16 @@ describe("the new screens use no responsive Mantine style props", () => {
  it.each(["packages/ui/src/screens/today/TodayScreen.tsx", "packages/ui/src/screens/project/capabilities/Capabilities.tsx", "packages/ui/src/screens/admin/spend-limits/LimitTree.tsx"])("%s", file => {
   const code = readFileSync(file, "utf8").split("\n").filter(line => !/^\s*(\/\/|\{\/\*)/u.test(line)).join("\n");
   expect(code).not.toMatch(/<SimpleGrid\b|=\{\{\s*base:/u);
+ });
+});
+
+describe("the sidebar while its code loads", () => {
+ it("draws the daily places and the projects from the nav already read, never an empty column", async () => {
+  const nav = navFixture();
+  renderUi(h(MantineAppearance, { children: h(MemoryRouter, { initialEntries: ["/app"], children: h(SidebarFallback, { nav }) }) }));
+  const menu = screen.getByRole("navigation", { name: "Workspace, loading" });
+  expect(within(menu).getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/app");
+  expect(within(menu).getByRole("link", { name: "Tasks" }).getAttribute("href")).toBe("/app/live");
+  for (const project of nav.projects) expect(within(menu).getByText(project.name)).toBeTruthy();
  });
 });

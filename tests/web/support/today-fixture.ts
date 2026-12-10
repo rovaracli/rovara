@@ -14,7 +14,7 @@ export function viewFixture(id: string, overrides: Partial<OneTaskView> = {}): O
 export function rowFixture(id: string, view: OneTaskView | undefined, extras: Record<string, unknown> = {}) {
  return { taskId: id, sessionId: "ses_" + id.padEnd(20, "0").slice(0, 20), title: view?.title ?? "A task with no view", project: "orders-web", status: "RUNNING", updatedAt: view?.updatedAt ?? minutesAgo(5), createdAt: minutesAgo(60), pullRequests: [], ...(view === undefined ? {} : { view }), ...extras };
 }
-/** The task list Today's screenshot and tests draw: two that need you, a stop, two working (one waiting on someone), two done and one with no view. */
+/** The task list Today's screenshot and tests draw: two that need you, a stop, two working (one waiting on someone), two done (and one finished too long ago). Every row carries a view: rows from a Code that sends none are tested apart. */
 export function todayRows() {
  return [
   rowFixture("t1aaaaaaaaaaaaaaaaaa", viewFixture("t1", { status: "needs_you", stage: "plan", title: "Add CSV export to orders", headline: "Approve the plan · 3 files · 2 tests + 1 picture · risk Medium", move: { who: "you" }, action: { id: "review_plan", label: "Review plan", allowed: true }, wait: { code: "PLAN_APPROVAL" }, updatedAt: minutesAgo(4) })),
@@ -27,6 +27,5 @@ export function todayRows() {
   rowFixture("t6aaaaaaaaaaaaaaaaaa", viewFixture("t6", { status: "done", outcome: "merged", stage: "done", title: "Add a GET /version endpoint", headline: "Merged pull request #12.", updatedAt: minutesAgo(300) })),
   rowFixture("t7aaaaaaaaaaaaaaaaaa", viewFixture("t7", { status: "done", outcome: "answered", stage: "done", title: "Does /health exist?", headline: "It already exists: GET /health in routes.py:32-34.", updatedAt: minutesAgo(1500) })),
   rowFixture("t8aaaaaaaaaaaaaaaaaa", viewFixture("t8", { status: "done", outcome: "merged", stage: "done", title: "An old finished task", updatedAt: minutesAgo(60 * 24 * 9) })),
-  rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined),
  ];
 }

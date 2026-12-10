@@ -20,7 +20,7 @@ test("the owner sees the checklist without a setup run row, and Set up later set
   await expect(checklist.row("invites")).toContainText("Skipped (optional)");
 });
 
-test("Settings holds Also set up, Archive, Slack and Linear; the old Setup address lands on the Environment tab; Home still offers Finish setting up", async ({ page }) => {
+test("Settings holds Also set up, Archive, Slack and Linear; the Setup address opens the Setup tab and its environment; Home still offers Finish setting up", async ({ page }) => {
   const checklist = new SetupChecklistPage(page);
   await checklist.openSettings(PROJECT);
   await expect(new AlsoSetUpPage(page).section).toBeVisible();
@@ -28,10 +28,12 @@ test("Settings holds Also set up, Archive, Slack and Linear; the old Setup addre
   await expect(page.getByRole("heading", { name: "People in this project" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Review archive" })).toBeVisible();
   await expect(page.getByTestId("project-integrations")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Setup" })).toHaveCount(0);
+  // One-plan C.3: the project has three tabs, Tasks, Setup and Settings; the environment is on Setup (no Environment tab of its own).
+  await expect(page.getByRole("tab", { name: "Setup" })).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "Environment" })).toHaveCount(0);
   await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
   await expect(page.getByTestId("environment-tab")).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Environment" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
   const home = new HomePage(page);
   await page.goto(ROUTES.home);
   await home.expectLoaded();

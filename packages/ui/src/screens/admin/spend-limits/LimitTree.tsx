@@ -15,9 +15,11 @@ export const LIMIT_TREE_WORDS = Object.freeze({
  projectUnset: "None. The company limit applies.",
  personUnset: "None. The company limit applies.",
  backgroundUnset: "None. The company limit applies.",
- waits: "New work waits",
+ companyReached: "New work waits, and running tasks stop",
  asks: "Pauses and asks once",
+ hardStop: "Stops; an admin raises it",
  stops: "Stops",
+ setByRovara: "Set by Rovara",
  hardCap: "No raise or Keep going goes past it.",
  ownKey: "Calls on your own AI key are counted after they run, so a call already running can pass a limit. The next call is stopped.",
 });
@@ -28,16 +30,16 @@ export function LimitTree({ limits, task }: { limits: SpendLimitsRead; task: Tas
  const d = limits.defaults, amount = (usd: number | null, unset: string) => (usd === null ? <Text span size="sm" c="dimmed">{unset}</Text> : <Money usd={usd} />);
  const projects = limits.lists["projects"]?.length ?? 0, people = limits.lists["people"]?.length ?? 0;
  const rows: Row[] = [
-  { id: "company", label: "Company, each month", indent: false, amount: amount(d.companyMonthlyUsd, W.companyUnset), when: W.waits, note: <Anchor component={Link} to="/app/admin/ai-spending#ai-spending" fz="sm">{W.companyChange}</Anchor> },
+  { id: "company", label: "Company, each month", indent: false, amount: amount(d.companyMonthlyUsd, W.companyUnset), when: W.companyReached, note: <Anchor component={Link} to="/app/admin/ai-spending#ai-spending" fz="sm">{W.companyChange}</Anchor> },
   ...(task === undefined ? [] : [{ id: "task", label: "Each task, to start", indent: true, amount: <Money usd={task.ceilingUsd} />, when: W.asks, note: <>Keep going adds <Money usd={task.keepGoingStepUsd} /></> }]),
-  { id: "project", label: "Each project, each month", indent: true, amount: amount(d.projectMonthlyUsd, W.projectUnset), when: W.asks, ...(projects > 0 ? { note: `${String(projects)} with their own limit` } : {}) },
-  { id: "person", label: "Each person, each month", indent: true, amount: amount(d.memberMonthlyUsd, W.personUnset), when: W.asks, ...(people > 0 ? { note: `${String(people)} with their own limit` } : {}) },
+  { id: "project", label: "Each project, each month", indent: true, amount: amount(d.projectMonthlyUsd, W.projectUnset), when: W.hardStop, ...(projects > 0 ? { note: `${String(projects)} with their own limit` } : {}) },
+  { id: "person", label: "Each person, each month", indent: true, amount: amount(d.memberMonthlyUsd, W.personUnset), when: W.hardStop, ...(people > 0 ? { note: `${String(people)} with their own limit` } : {}) },
   { id: "upkeep", label: "Nightly checks, each project, each month", indent: true, amount: amount(d.upkeepMonthlyUsd, W.backgroundUnset), when: W.stops },
   { id: "answers", label: "Answers, each month", indent: true, amount: amount(d.answersMonthlyUsd, W.backgroundUnset), when: W.stops },
  ];
  // The hard cap per task is Rovara's (the company cannot raise past it): shown only when there is one, labelled as Rovara's.
  const cap = task?.hardCapUsd ?? d.taskUsd;
- if (typeof cap === "number") rows.push({ id: "cap", label: "Most any one task may spend", indent: true, amount: <Money usd={cap} />, when: W.stops, note: W.hardCap });
+ if (typeof cap === "number") rows.push({ id: "cap", label: "Most any one task may spend", indent: true, amount: <Money usd={cap} />, when: W.stops, note: <><Text span size="sm" fw={600} c="var(--rv-text)" data-testid="set-by-rovara">{W.setByRovara}</Text>. {W.hardCap}</> });
  return <AdminSection title={W.title} note={W.ownKey}>
   <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="limit-tree">
    <Table.Caption><VisuallyHidden>Every limit, from the company down</VisuallyHidden></Table.Caption>

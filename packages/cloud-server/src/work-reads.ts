@@ -1,6 +1,6 @@
 import { ENGINE_WORD, engineText } from "./engine-text.js";
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { DeveloperTaskViewSchema, QUEUED_PLAIN, parseTaskView, queuedLine } from "@agentx/contracts/web";
+import { DeveloperTaskViewSchema, QUEUED_PLAIN, queuedLine } from "@agentx/contracts/web";
 // The Work page's reads (the split inbox, DEC 223): the person's tasks and, for the one task they select, its plan, proof index, events and plan comments.
 // List detail comes from Code's list; a running row without a run uses Code's existing task reader as the signed-in person. Selected-task reads each use their matching Code reader,
 // kept to the fields the page draws. Code decides who may read a task; required-read refusals reach the app as Code worded them, while an optional run-read refusal omits progress. Nothing here
@@ -264,9 +264,6 @@ export function workTask(raw: unknown): Record<string, unknown> | undefined {
     round: roundOf(raw["round"]),
     outcome: typeof raw["outcome"] === "string" && OUTCOMES.has(raw["outcome"]) ? raw["outcome"] : undefined,
     run: runResult.success ? runResult.data : undefined,
-    // One-plan P1: Code's task view for this reader (status word, headline, primary action), when the row carries one. Read tolerantly (PLAN.md Appendix A.1): a view whose
-    // required core does not read is left out, and the row is then drawn without a status word, never with one Cloud worked out.
-    view: parseTaskView(raw["view"]),
   });
 }
 
@@ -454,9 +451,11 @@ const WORK_READS: Route[] = [
       const views = rows.flatMap((task) => { const view = workTask(task); return view === undefined ? [] : [NO_DETAIL.has(String(view["status"])) || (served && !bare(view)) ? view : { ...view, detail: "unread" }]; });
       // The detailed list does not promise a run. Reuse Code's existing authenticated task reader for running rows only; it re-checks this same person's access.
       // At most TASK_READ_CONCURRENCY reads are out at once; results keep the list's order.
-      const withRuns = await mapLimit(views, TASK_READ_CONCURRENCY, async (view) => {
-        // A row with Code's task view already says what is happening: no second read (Today's speed, PLAN.md 7.4).
-        if (view["status"] !== "RUNNING" || view["run"] !== undefined || view["view"] !== undefined) return view;
+      // A Code that sends the task view (any row carries one) says what each task is doing in the list itself: then no row is read a second time, with or without a view (Today's
+      // speed, PLAN.md 7.4). Only an older Code, whose rows carry no view at all, gets the run read below, as before.
+      const viewing = views.some((view) => view["view"] !== undefined);
+      const withRuns = viewing ? views : await mapLimit(views, TASK_READ_CONCURRENCY, async (view) => {
+        if (view["status"] !== "RUNNING" || view["run"] !== undefined) return view;
         const run = await runningTaskRun(client, session, String(view["taskId"]));
         return run === undefined ? view : { ...view, run };
       });

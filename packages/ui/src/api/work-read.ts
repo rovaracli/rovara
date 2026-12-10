@@ -73,8 +73,6 @@ export interface ReadTask {
  round?: ReadRound;
  /** How the workflow ended (Code #1057's `outcome` on the list row), one of OUTCOME_WORDS' keys. */
  outcome?: string;
- /** One-plan P1: Code's task view for this reader (the status word, headline and primary action Today draws). Absent when Code sent none or it did not read: then no status word is drawn. */
- view?: OneTaskView;
 }
 export interface ReadRoundQuestion { id: string; text: string; options?: ReadonlyArray<{ id: string; label: string }>; recommended?: string; answered: boolean }
 export interface ReadRound { round: number; questions: readonly ReadRoundQuestion[] }
@@ -170,7 +168,6 @@ export function readTask(raw: unknown): ReadTask | undefined {
   spentUsd: spent, runLimitUsd: limit, createdAt: str(raw["createdAt"]) ?? updatedAt, updatedAt,
   ...opt("round", readRound(raw["round"])),
   ...opt("outcome", ((outcome) => (outcome !== undefined && OUTCOME_WORDS[outcome] !== undefined ? outcome : undefined))(str(raw["outcome"]))),
-  ...opt("view", parseTaskView(raw["view"])),
  };
 }
 function opt<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } { return value === undefined ? {} : { [key]: value } as { [P in K]?: V }; }

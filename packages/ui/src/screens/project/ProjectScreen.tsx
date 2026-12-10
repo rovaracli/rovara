@@ -7,7 +7,8 @@ import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { LIVE_REFETCH_DEBOUNCE_MS } from "../../constants.js";
-import { useParams, useSearchParams, useLocation, useNavigate, Link } from "react-router";
+import { NavigationType, useParams, useSearchParams, useLocation, useNavigate, useNavigationType, Link } from "react-router";
+import { HOW_WE_WORK_ARRIVAL } from "./use-suggested-rules-link.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AgentIdSchema, AppMeResponseReaderSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
 import { useProject } from "../../api/projects.js";
@@ -78,15 +79,15 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   return () => { clearTimeout(timer); };
  }, [read.isPending, project, query]);
  useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
- const asked = params.get("tab"), askedView = params.get("view"), navigate = useNavigate(), location = useLocation();
+ const asked = params.get("tab"), askedView = params.get("view"), navigate = useNavigate(), location = useLocation(), navigationType = useNavigationType();
  const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && (asked === "wiki" || (asked === "setup" && (params.has("page") || askedView !== null)));
  const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && (asked === "skills" || asked === "how-we-work" && askedView === "skills");
  // One address scheme (project-address.ts): an old or unknown address is rewritten to the page it opens, so the address bar always says what is shown.
  const address = resolveAddress(params, location.hash, { sources: sourcesTabOffered, wiki: wikiTab || wikiPending, skills: skillsTab || skillsPending });
  useEffect(() => {
   if (!ready) return;
-  if (address.search !== (params.toString() === "" ? "" : "?" + params.toString()) || address.hash !== location.hash) void navigate({ search: address.search, hash: address.hash }, { replace: true });
- }, [ready, address.search, address.hash, params, location.hash, navigate]);
+  if (address.search !== (params.toString() === "" ? "" : "?" + params.toString()) || address.hash !== location.hash) void navigate({ search: address.search, hash: address.hash }, { replace: true, ...(params.get("tab") === "how-we-work" && navigationType !== NavigationType.Replace ? { state: { [HOW_WE_WORK_ARRIVAL]: true } } : {}) });
+ }, [ready, address.search, address.hash, params, location.hash, navigate, navigationType]);
  useEffect(() => {
   if (!ready) return;
   let timer: ReturnType<typeof setTimeout> | undefined;

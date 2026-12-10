@@ -465,7 +465,7 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/home/FinishSetup.tsx": {
-      "rvClassNames": 11,
+      "rvClassNames": 5,
       "cssImports": 0
     },
     "packages/ui/src/screens/home/HomeCard.tsx": {
