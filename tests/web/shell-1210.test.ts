@@ -117,8 +117,9 @@ describe("one limit tree: each number once, plain words, no 'No limit'", () => {
  it("the hard cap per task shows only when there is one, saying no raise passes it", () => {
   themed(h(MemoryRouter, {}, h(LimitTree, { limits, task: { version: 1, canChange: false, defaultUsd: null, ceilingUsd: 10, keepGoingStepUsd: 5, hardCapUsd: 50 } })));
   expect(screen.getByTestId("limit-cap").textContent).toContain("No raise or Keep going goes past it.");
-  // The header's promise is kept: the limit Rovara sets says so.
-  expect(within(screen.getByTestId("limit-cap")).getByTestId("set-by-rovara").textContent).toBe("Set by Rovara");
+  // The cap is the company's own setting, not Rovara's: it says who sets it, and nothing on the tree claims a limit is "Set by Rovara".
+  expect(within(screen.getByTestId("limit-cap")).getByTestId("company-cap").textContent).toBe("Company cap: an admin sets it");
+  expect(screen.getByTestId("limit-tree").textContent).not.toContain("Set by Rovara");
   expect(screen.getByTestId("limit-cap").textContent).toContain("$50.00");
  });
 });

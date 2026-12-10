@@ -1,5 +1,5 @@
 // One-plan 9.1: one tree of every limit a customer can hit, each number once, in plain words, with what happens when it is reached. Read only: each limit is changed in one place
-// (the company limit on Models, the task limit and the overrides below on this page). A limit Rovara sets is labelled "Set by Rovara". A limit that is not set is said as what applies
+// (the company limit on Models, the task limit and the overrides below on this page). A limit that is not set is said as what applies
 // instead, never as "No limit".
 import { Link } from "react-router";
 import { Anchor, Table, Text, VisuallyHidden } from "@mantine/core";
@@ -19,7 +19,7 @@ export const LIMIT_TREE_WORDS = Object.freeze({
  asks: "Pauses and asks once",
  hardStop: "Stops; an admin raises it",
  stops: "Stops",
- setByRovara: "Set by Rovara",
+ companyCap: "Company cap: an admin sets it",
  hardCap: "No raise or Keep going goes past it.",
  ownKey: "Calls on your own AI key are counted after they run, so a call already running can pass a limit. The next call is stopped.",
 });
@@ -37,9 +37,9 @@ export function LimitTree({ limits, task }: { limits: SpendLimitsRead; task: Tas
   { id: "upkeep", label: "Nightly checks, each project, each month", indent: true, amount: amount(d.upkeepMonthlyUsd, W.backgroundUnset), when: W.stops },
   { id: "answers", label: "Answers, each month", indent: true, amount: amount(d.answersMonthlyUsd, W.backgroundUnset), when: W.stops },
  ];
- // The hard cap per task is Rovara's (the company cannot raise past it): shown only when there is one, labelled as Rovara's.
+ // The hard cap per task is the company's own setting (taskUsdMicros), set by an admin; no raise or Keep going passes it. Shown only when there is one.
  const cap = task?.hardCapUsd ?? d.taskUsd;
- if (typeof cap === "number") rows.push({ id: "cap", label: "Most any one task may spend", indent: true, amount: <Money usd={cap} />, when: W.stops, note: <><Text span size="sm" fw={600} c="var(--rv-text)" data-testid="set-by-rovara">{W.setByRovara}</Text>. {W.hardCap}</> });
+ if (typeof cap === "number") rows.push({ id: "cap", label: "Most any one task may spend", indent: true, amount: <Money usd={cap} />, when: W.stops, note: <><Text span size="sm" fw={600} c="var(--rv-text)" data-testid="company-cap">{W.companyCap}</Text>. {W.hardCap}</> });
  return <AdminSection title={W.title} note={W.ownKey}>
   <Table.ScrollContainer minWidth={520}><Table verticalSpacing="xs" data-testid="limit-tree">
    <Table.Caption><VisuallyHidden>Every limit, from the company down</VisuallyHidden></Table.Caption>
