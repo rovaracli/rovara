@@ -84,7 +84,13 @@ export declare const TASK_TOKEN_CLAIMS: readonly [{
     readonly name: "reviewer";
     readonly type: "ReviewerGrant";
     readonly required: false;
+}, {
+    readonly name: "srcs";
+    readonly type: "string[]";
+    readonly required: false;
 }];
+/** SOURCE-PIN: the gateway's agent sources, the words a company's "Use AI from" choice names (the gateway client's AGENT_SOURCE_NAMES; a contract test holds the copies equal). */
+export declare const GATEWAY_AGENT_SOURCES: readonly ["rovara", "anthropic_key", "bedrock_byo", "openai_key", "openrouter_key", "custom_endpoint"];
 export declare const TaskTokenClaimsSchema: z.ZodObject<{
     iss: z.ZodString;
     aud: z.ZodLiteral<"rovara-model-gateway">;
@@ -169,6 +175,14 @@ export declare const TaskTokenClaimsSchema: z.ZodObject<{
         slot: z.ZodString;
         ceilingUsd: z.ZodNumber;
     }, z.core.$strict>>;
+    srcs: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+        rovara: "rovara";
+        anthropic_key: "anthropic_key";
+        bedrock_byo: "bedrock_byo";
+        openai_key: "openai_key";
+        openrouter_key: "openrouter_key";
+        custom_endpoint: "custom_endpoint";
+    }>>>;
 }, z.core.$strict>;
 export type TaskTokenClaims = z.infer<typeof TaskTokenClaimsSchema>;
 /** Malformed claims have no partial interpretation and carry no diagnostic text. */

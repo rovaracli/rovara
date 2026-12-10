@@ -5,6 +5,8 @@ export declare const SLACK_MODEL_ACCESS_SERVICE_PATH = "/v1/model-access";
 export declare const GATEWAY_PAUSE_HEADER = "x-rovara-answers-pause";
 /** The reasons the gateway gives for pausing a company's calls. Anything else reads as `paused`. */
 export declare const GATEWAY_PAUSE_REASONS: readonly ["no_provider", "monthly_limit", "no_budget", "cost_too_high"];
+/** The reasons the gateway gives when the company's AI source cannot serve answers and an admin has something to fix (each has its own words below). Not a limit: never read as `paused`. */
+export declare const GATEWAY_SOURCE_PAUSE_REASONS: readonly ["source_unsupported", "byo_model", "byo_refused"];
 export declare const SlackModelAccessResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     status: z.ZodLiteral<"install">;
 }, z.core.$strict>, z.ZodObject<{
@@ -23,6 +25,12 @@ export declare const SLACK_MODEL_WORDS: {
     readonly notSetUp: "Rovara's AI isn't set up for this workspace yet. Ask a company admin to check the setup in Rovara.";
     /** The company has no connected AI source (or the one it has was refused). */
     readonly noProvider: "Your company has no AI connected yet, so I can't answer here. A company admin can connect one in Rovara.";
+    /** The company's first "Use AI from" source is one the gateway cannot answer on (its own OpenAI or OpenRouter key, its own endpoint). */
+    readonly sourceUnsupported: "Your company's first AI source can't answer questions here yet. A company admin can choose Rovara's AI, Anthropic or Bedrock under Use AI from in Rovara.";
+    /** The company's own Bedrock does not carry the answers model, or AWS has not enabled it. */
+    readonly byoModel: "Your company's Bedrock doesn't have the model I use for answers. A company admin can add it to the Bedrock connection and enable it in AWS.";
+    /** AWS refused Rovara's use of the company's Bedrock role. */
+    readonly byoRefused: "AWS refused Rovara's use of your company's Bedrock role. A company admin can test the Bedrock connection again in Rovara settings.";
     /** The company's monthly room for this is used up. */
     readonly paused: "Your company's AI limit for this month is used up, so I can't answer here until it is raised or next month starts.";
     /** Anything else (a gateway fault, a timeout). */

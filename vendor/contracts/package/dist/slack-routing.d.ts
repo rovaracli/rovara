@@ -6,8 +6,18 @@ export declare const WORKFLOW_PATH_FULL_ACTION = "agentx_workflow_path_full";
 export declare const WORKFLOW_PATH_ANSWER_ACTION = "agentx_workflow_path_answer";
 export declare const REQUEST_ROUTE_KINDS: readonly ["question", "small_change", "large_change", "unclear"];
 export type RequestRouteKind = (typeof REQUEST_ROUTE_KINDS)[number];
-/** What a routed request's card suggests: a path, or (unclear) none. */
-export type RequestSuggestion = Exclude<RequestRouteKind, "question">;
+/**
+ * What a routed request's card suggests: a path, or none. `unclear`: the classifier read the request and could not tell what it needs (Just answer is suggested, as its words say). `unchecked`: the classifier
+ * could not run (INTAKE-WORDING-1207), so the card says so and suggests nothing. Saved with the waiting choice, so the card reads the same when it is rebuilt.
+ */
+export declare const REQUEST_SUGGESTIONS: readonly ["small_change", "large_change", "unclear", "unchecked", "unchecked_source", "unchecked_model", "unchecked_role", "unchecked_refused", "unchecked_busy"];
+export type RequestSuggestion = (typeof REQUEST_SUGGESTIONS)[number];
+export declare const isUncheckedSuggestion: (suggestion: RequestSuggestion | undefined) => boolean;
+/**
+ * SLACK-UX-1208: said in the thread the moment a plain request is read, while the check runs; the same message is then edited in place (chat.update) into the card, the answer or the started notice, so the
+ * thread never waits in silence and never holds a second message for one request.
+ */
+export declare const ROUTE_LOOKING_TEXT = "Looking at this...";
 /** How one classification went: the model answered usably, answered something else, ran out of time, or could not be asked. */
 export type RequestRouteOutcome = "ok" | "invalid" | "timeout" | "unavailable";
 /**
@@ -71,9 +81,35 @@ export declare const REQUEST_ROUTER_SYSTEM_PROMPT: string;
 /** The model's whole request: the message, capped, inside tags it cannot write itself. Never logged. */
 export declare function requestRouterPrompt(message: string): string;
 /**
- * Reads `{"kind": ..., "reason": ...}` from the model's text, or undefined. The whole answer must be that one object,
- * optionally inside one code fence; a repeated key (JSON.parse keeps the last) is refused too.
+ * Why a reply was not a route, as a fixed word (never any of the model's text), so a log line can say what shape the reply had:
+ * `empty` no text at all; `thinking_only` no text but the model did think (its thinking used the output cap); `truncated` the object was cut off (an unclosed object, or the cap was reached with no object);
+ * `prose` text with no object in it; `malformed` an object that is not JSON, or that repeats `kind`; `unknown_kind` an object whose `kind` is missing or not one of the four; `ambiguous` objects that name different kinds;
+ * `provider_error` the call itself ended in an error; `call_failed` the call threw.
  */
+export declare const REQUEST_ROUTE_INVALID_REASONS: readonly ["empty", "thinking_only", "truncated", "prose", "malformed", "unknown_kind", "ambiguous", "provider_error", "call_failed"];
+export type RequestRouteInvalidReason = (typeof REQUEST_ROUTE_INVALID_REASONS)[number];
+/**
+ * `bare`: the reply was the route object alone (one code fence around it allowed), the form the prompt asks for. A route read out of prose, out of an array or next to other objects is not bare: the reply may be
+ * quoting or describing an object rather than giving its own answer, so it is good for a suggestion but never for a start without a press (see the Slack router's `wrapped`).
+ */
+export type RequestRouteRead = {
+    ok: true;
+    route: {
+        kind: RequestRouteKind;
+        reason: string;
+    };
+    bare: boolean;
+} | {
+    ok: false;
+    reason: RequestRouteInvalidReason;
+};
+/**
+ * Reads the route out of the model's text. The model's FORMAT is not trusted to be exactly one bare object (a Claude 5.x model may wrap it in a code fence or say a sentence first, and its reason can run past
+ * the limit), so the first object that names a route is taken wherever it sits: inside any fence, before or after prose. Still refused: no object, an object that is not JSON or repeats `kind`, a `kind` that is not one
+ * of the four, and objects that name different kinds (the reply could be quoting the message). `reason` is only ever dropped by the callers, so it is capped and never a cause of refusal.
+ */
+export declare function readRequestRoute(text: string): RequestRouteRead;
+/** The route in the model's text, or undefined (see `readRequestRoute`). */
 export declare function parseRequestRoute(text: string): {
     kind: RequestRouteKind;
     reason: string;
@@ -116,13 +152,15 @@ export declare function workflowChoiceQuestionUpdate(thread: SlackThread, choice
 };
 /**
  * What a routed request's card says above its buttons; kept when the card is answered. Each suggestion carries its
- * fixed one-line reason (never the model's own words, which come from untrusted text), and the card that cannot tell
- * recommends Just answer, the choice that changes nothing.
+ * fixed one-line reason (never the model's own words, which come from untrusted text). The card that read the request
+ * and could not tell recommends Just answer, the choice that changes nothing; the card whose check could not run says
+ * so and recommends nothing.
  */
 export declare function suggestionCardText(suggestion: RequestSuggestion): string;
 /**
- * A routed request's card: Quick or Full suggested (Start, the other path, Just answer), or with no suggestion the three
- * choices with Just answer recommended. Every button names this one saved request; only its requester can use them.
+ * A routed request's card: Quick or Full suggested (Start, the other path, Just answer); the three choices with Just
+ * answer recommended when the classifier read the request and could not tell; or the three choices with none marked
+ * when the classifier could not run. Every button names this one saved request; only its requester can use them.
  */
 export declare function suggestionCardMessage(input: {
     choiceId: string;

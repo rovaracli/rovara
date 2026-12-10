@@ -51,8 +51,8 @@ export interface ResolvedPolicy {
 export declare function policyDataObject(value: unknown): value is Record<string, unknown>;
 export declare const PolicyRowsSchema: z.ZodPipe<z.ZodUnknown & z.ZodType<Record<string, unknown>, unknown, z.core.$ZodTypeInternals<Record<string, unknown>, unknown>>, z.ZodObject<{
     preset: z.ZodOptional<z.ZodEnum<{
-        lightweight: "lightweight";
         balanced: "balanced";
+        lightweight: "lightweight";
         careful: "careful";
     }>>;
     measured: z.ZodOptional<z.ZodPipe<z.ZodUnknown & z.ZodType<Record<string, unknown>, unknown, z.core.$ZodTypeInternals<Record<string, unknown>, unknown>>, z.ZodObject<{
@@ -100,8 +100,8 @@ declare const inputSchema: z.ZodPipe<z.ZodUnknown & z.ZodType<Record<string, unk
         [x: string]: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
     }, z.core.$strict>>>;
     preset: z.ZodOptional<z.ZodEnum<{
-        lightweight: "lightweight";
         balanced: "balanced";
+        lightweight: "lightweight";
         careful: "careful";
     }>>;
     measured: z.ZodOptional<z.ZodPipe<z.ZodUnknown & z.ZodType<Record<string, unknown>, unknown, z.core.$ZodTypeInternals<Record<string, unknown>, unknown>>, z.ZodObject<{

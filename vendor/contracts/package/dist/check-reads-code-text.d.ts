@@ -4,6 +4,12 @@
  * behaviour ("users can add a comment") still needs a run.
  */
 export declare function textRequirementFiles(text: string, ancestors?: readonly string[]): string[];
+/**
+ * The files a requirement names when it is about the text of a file that is not code: a document or a config file "ends with the line ...", "contains ...", "does not contain ...", a line "appended to the end of README.md". The
+ * built-in file check (`file-ends-with`, `file-contains`, `file-not-contains`) is the proof of such a requirement, so the plan check sends back a plan that proves one with a script (owner, 2026-12-08). Empty for a requirement about
+ * behaviour (a user, a return value, a "when"), for one that names no file, and for one that names only code files (what code does is proved by running it; a comment or a constant has `textRequirementFiles`).
+ */
+export declare function fileTextRequirementFiles(text: string): string[];
 /** Whether two paths name the same file (one may be written with more leading folders than the other). */
 export declare const samePathEnd: (left: string, right: string) => boolean;
 /**

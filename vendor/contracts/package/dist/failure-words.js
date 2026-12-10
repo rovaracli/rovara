@@ -4,6 +4,7 @@
 // (`RUNTIME_UNAVAILABLE: the model call failed: unknown attempt 1; retry the step`). A person reads neither. This file holds the plain sentences, and the readers that still understand the stored
 // phrase from before, so a task that was already blocked keeps its actions and reads in the new words (no data migration). Codes and call details stay in the admin and technical fields.
 import { AgentXErrorCodeSchema } from "./errors.js";
+import { PROVIDER_REFUSED_WORDS } from "./provider-refused.js";
 /** What each step is called to a person, as the subject of "The ___ step ...". */
 const STEP_NAMES = {
     planning: "planning",
@@ -93,6 +94,9 @@ export function modelFailureWords(text, step) {
     const subject = step === undefined ? "The step" : `The ${STEP_NAMES[step]} step`;
     const call = MODEL_CALL_FAILED.exec(withoutCode);
     if (call !== null) {
+        // The provider called the request itself invalid (the worker's fixed `ProviderRefused` signal): said so in plain words, with no step name and nothing of the provider's own text.
+        if (/^the model call failed: request-rejected ProviderRefused\b/u.test(withoutCode))
+            return `${PROVIDER_REFUSED_WORDS} ${sentence(call[1])}`;
         // G1204-88: a brief fault of the AI service reads as that, in plain words; the class, status, request id and attempt stay in the stored error (the admin record).
         const brief = BRIEF_FAULT_CLASSES.has(MODEL_CALL_CLASS.exec(withoutCode)?.[1] ?? "");
         return `${subject} stopped: ${brief ? "the AI service had a brief error" : "the AI model call didn't go through"}. ${nextWords(call[1])}`;

@@ -214,6 +214,7 @@ export declare const LocalProjectSettingsSchema: z.ZodObject<{
         deny: "deny";
     }>>;
     browserEvidence: z.ZodOptional<z.ZodObject<{
+        repository: z.ZodOptional<z.ZodString>;
         mask: z.ZodOptional<z.ZodArray<z.ZodString>>;
         signIn: z.ZodOptional<z.ZodObject<{
             path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
@@ -314,6 +315,7 @@ export declare const PluginConfigSchema: z.ZodObject<{
             deny: "deny";
         }>>;
         browserEvidence: z.ZodOptional<z.ZodObject<{
+            repository: z.ZodOptional<z.ZodString>;
             mask: z.ZodOptional<z.ZodArray<z.ZodString>>;
             signIn: z.ZodOptional<z.ZodObject<{
                 path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;

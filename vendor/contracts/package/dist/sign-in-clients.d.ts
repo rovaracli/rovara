@@ -136,6 +136,13 @@ export declare const AccessCheckResponseSchema: z.ZodObject<{
     companyName: z.ZodOptional<z.ZodString>;
     joinedByInvite: z.ZodOptional<z.ZodBoolean>;
     slackTeamId: z.ZodOptional<z.ZodString>;
+    signInMethod: z.ZodOptional<z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        oidc: "oidc";
+    }>>;
+    signInEmail: z.ZodOptional<z.ZodString>;
+    slackTeamName: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type AccessCheckResponse = z.infer<typeof AccessCheckResponseSchema>;
 /** `keepSecret`: carry the stored client's secret hash over, which only the sign-in server holds. */

@@ -19,7 +19,7 @@ export interface VerdictRequirement {
     text: string;
     result: VerdictRequirementResult;
     notProvenReason?: "made_by_rovara" | "agent_replies_unconfirmed" | "agent_replies_disagreed" | "doubted_by_plan_check" | undefined;
-    /** Every check that names it only READS files: nothing was run for it. The headline says "No tests ran", or "proven by reading the changed file", never "checks passed" beside "0 proven". */
+    /** Every check that names it only READS files: nothing was run for it. The headline says "Checks ran: 2 of 2 passed (they read files)" ("No tests ran" only when no check ran), or "proven by reading the changed file", never "checks passed" beside "0 proven". */
     readOnly?: true | undefined;
     /** `not_tested` only: every check that names it could not run, so it reads "Not proven (its check couldn't run)", never "not tested". */
     checkCouldNotRun?: true | undefined;
@@ -76,7 +76,7 @@ export interface PrVerdictInput {
         reasons?: readonly TestingReason[] | undefined;
     } | undefined;
     checks: readonly VerdictCheckRow[];
-    /** A selected check ran the project's code (not only read a file) and gave a result: the headline never says "No tests ran" then (2.9). */
+    /** A selected check ran the project's code (not only read a file) and gave a result: the headline never says the checks only read files then (2.9). */
     checksRanCode?: true | undefined;
     /** TEST-RESULT-HONESTY: what the passing checks' own output said about skipped tests. Read only when the task has no Testing view (a Testing view says it in its own words). */
     testResult?: {
@@ -228,7 +228,21 @@ export declare function provenRequirementCount(requirements: readonly Pick<Verdi
 /** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
 export declare const CHECKED_NOT_PROVEN_WORDS = "Checked, not proven";
 export declare const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
-export declare function checkedNotProvenRowWords(reason?: keyof typeof NOT_PROVEN_WORDS): string;
+/**
+ * Why a check that passed does not prove its requirement, in plain words (owner 2026-12-08: a "not proven" row says WHY, never only "this kind of check can't prove it"). `no_failing_run` is the one said when nothing more
+ * specific is known: the check passed, but nothing shows it would fail without the change.
+ */
+export declare const NOT_PROVEN_WHY_WORDS: {
+    readonly always_passes: "this check always passes";
+    readonly passes_without_change: "this check also passes without the change";
+    readonly runs_code_text: "this check runs code, so it can't show the text is there";
+    readonly other_file: "this check doesn't read the changed file";
+    readonly no_failing_run: "it passed, but nothing shows it would fail without the change";
+};
+export type NotProvenWhy = keyof typeof NOT_PROVEN_WHY_WORDS;
+/** The order a row with several unproven checks names one reason in: the first that applies to any of them. */
+export declare const NOT_PROVEN_WHY_ORDER: readonly NotProvenWhy[];
+export declare function checkedNotProvenRowWords(reason?: keyof typeof NOT_PROVEN_WORDS, why?: NotProvenWhy): string;
 /** The heading's words before G1204-173. No longer said; kept so the contract only grows (an older reader may still import it). */
 export declare const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not every requirement is proven";
 /**
@@ -239,11 +253,19 @@ export declare function checksPassedProofWords(counts: {
     proven: number;
     total: number;
 }): string;
-/** 2.9: the headline when no check ran anything (every check only read files) and not every requirement is proven. */
+/** 2.9: the headline when no check ran at all and not every requirement is proven. "No tests ran" is said only then. */
 export declare function noTestsRanProofWords(counts: {
     proven: number;
     total: number;
 }): string;
+/**
+ * 2.9 (owner 2026-12-08): the headline when every check that ran only read files (no code ran) and not every requirement is proven. It says what happened, with the real counts: "Checks ran: 2 of 2 passed (they read files). 0 of 1 requirements proven."
+ * "No tests ran" is kept for the case that no check ran at all (a check that was not run, or could not run, is not one that ran).
+ */
+export declare function readOnlyChecksProofWords(counts: {
+    proven: number;
+    total: number;
+}, checks: readonly Pick<VerdictCheckRow, "status">[]): string;
 declare const NOT_PROVEN_WORDS: {
     readonly doubted_by_plan_check: "the plan check doubted the check that passed";
     readonly made_by_rovara: "it was tested only against a Rovara-made mock";

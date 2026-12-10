@@ -61,12 +61,18 @@ export declare const START_SUGGEST_WORDS: {
     readonly badRequest: "A suggestion needs a request ID and 1 to 4,000 characters of text.";
 };
 /**
- * Whether the words ask for a change: they name a file (a path, or a name with an extension) or begin with an action. A question is never one. Used only when the classifier could not decide, so that a clear change request is
- * never offered "Just answer" (G1206-278). The same reading the web start box uses for a failed classification.
+ * Whether the words ask for a change: they name a file (a path, or a name with an extension) or begin with an action. A question is never one. The web start box uses this reading itself when a classification failed, so that a clear
+ * change request is never offered "Just answer" (G1206-278); Code's own first look at a plain edit is `obviousSmallChange`.
  */
 export declare function namesAChange(text: string): boolean;
 /**
+ * A rule-based first look for the plainest requests (no model): short, begins with a small edit verb, names one or two files, asks no question and says nothing broad ("Add one line to the end of README.md").
+ * It is the same kind of free first look as small talk: it costs nothing, works when the classifier cannot be reached, and only SUGGESTS Quick (the person's press still starts the task). Anything less plain
+ * goes to the classifier as before.
+ */
+export declare function obviousSmallChange(text: string): boolean;
+/**
  * The path a classification suggests (the same sorting Slack's card uses): a question is answered; a small change suggests Quick; a large change suggests Full; unclear is answered first (the answer ends in one "Start a
- * Quick task" button). When the classifier is not usable, words that name a change suggest Quick (`namesAChange`); any other words keep `answer` as the stand-in pick, and the page (which reads `classifier`, not `pick`, when the classifier failed) leaves the choice to the person.
+ * Quick task" button). When the classifier is not usable the suggestion is `unknown` with the stand-in pick `answer`, and the page (which reads `classifier`, not `pick`, then) leaves the choice to the person; words that name a change (`namesAChange`) are offered as the change there.
  */
 export declare function pickOfKind(kind: RequestRouteKind): StartSuggestPick;

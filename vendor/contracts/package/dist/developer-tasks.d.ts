@@ -34,10 +34,10 @@ export declare const ChannelTurnSchema: z.ZodObject<{
 export declare const DeveloperTaskStatusSchema: z.ZodEnum<{
     SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
-    INTERRUPTED: "INTERRUPTED";
-    CLOSED: "CLOSED";
     RUNNING: "RUNNING";
     CANCELLED: "CANCELLED";
+    INTERRUPTED: "INTERRUPTED";
+    CLOSED: "CLOSED";
     STARTING: "STARTING";
 }>;
 export declare const DeveloperTaskFailureCategorySchema: z.ZodEnum<{
@@ -99,11 +99,11 @@ export declare const PullRequestSummarySchema: z.ZodObject<{
 export declare const DeveloperTaskRunViewSchema: z.ZodObject<{
     state: z.ZodEnum<{
         FAILED: "FAILED";
-        COMPLETE: "COMPLETE";
         RUNNING: "RUNNING";
-        CANCELLED: "CANCELLED";
         WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
         PAUSED_BUDGET: "PAUSED_BUDGET";
+        COMPLETE: "COMPLETE";
+        CANCELLED: "CANCELLED";
     }>;
     currentStep: z.ZodOptional<z.ZodObject<{
         id: z.ZodString;
@@ -233,10 +233,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        INTERRUPTED: "INTERRUPTED";
-        CLOSED: "CLOSED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
+        INTERRUPTED: "INTERRUPTED";
+        CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
     startupReason: z.ZodOptional<z.ZodEnum<{
@@ -380,10 +380,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
         }>;
         state: z.ZodEnum<{
+            RUNNING: "RUNNING";
             COMPLETE: "COMPLETE";
             BLOCKED: "BLOCKED";
             READY: "READY";
-            RUNNING: "RUNNING";
             WAITING: "WAITING";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -1015,8 +1015,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     COMPLETE: "COMPLETE";
+                    INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -1098,8 +1098,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
+                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -1271,8 +1271,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>;
             terminalState: z.ZodEnum<{
                 MERGED: "MERGED";
-                CLOSED: "CLOSED";
                 CANCELLED: "CANCELLED";
+                CLOSED: "CLOSED";
             }>;
             manifestDigest: z.ZodString;
             manifestRef: z.ZodString;
@@ -1296,8 +1296,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             workflowRevision: z.ZodNumber;
             terminalState: z.ZodEnum<{
                 MERGED: "MERGED";
-                CLOSED: "CLOSED";
                 CANCELLED: "CANCELLED";
+                CLOSED: "CLOSED";
             }>;
             reason: z.ZodEnum<{
                 canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -2289,6 +2289,18 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             needsPerson: z.ZodBoolean;
         }, z.core.$strict>>>;
     }, z.core.$strict>>;
+    queueReason: z.ZodOptional<z.ZodEnum<{
+        waiting: "waiting";
+        all_need_you: "all_need_you";
+        some_running: "some_running";
+        company_full: "company_full";
+    }>>;
+    queueHolders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        taskId: z.ZodString;
+        sessionId: z.ZodOptional<z.ZodString>;
+        title: z.ZodString;
+        needsPerson: z.ZodBoolean;
+    }, z.core.$strict>>>;
     queuedStart: z.ZodOptional<z.ZodObject<{
         queuedAt: z.ZodString;
     }, z.core.$strict>>;
@@ -2377,11 +2389,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     run: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             FAILED: "FAILED";
-            COMPLETE: "COMPLETE";
             RUNNING: "RUNNING";
-            CANCELLED: "CANCELLED";
             WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
             PAUSED_BUDGET: "PAUSED_BUDGET";
+            COMPLETE: "COMPLETE";
+            CANCELLED: "CANCELLED";
         }>;
         currentStep: z.ZodOptional<z.ZodObject<{
             id: z.ZodString;
@@ -2548,7 +2560,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         testProofLines: z.ZodArray<z.ZodString>;
     }, z.core.$strict>>;
-    evidence: z.ZodOptional<z.ZodObject<{
+    evidence: z.ZodCatch<z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
         candidateDigest: z.ZodString;
         environment: z.ZodObject<{
@@ -2976,7 +2988,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             text: z.ZodString;
             reason: z.ZodString;
         }, z.core.$strict>>;
-    }, z.core.$strict>>;
+    }, z.core.$strict>>>;
     testing: z.ZodOptional<z.ZodObject<{
         schemaVersion: z.ZodLiteral<1>;
         result: z.ZodEnum<{
@@ -3138,6 +3150,73 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         tooBig: z.ZodBoolean;
     }, z.core.$strict>>;
     reviewModelLines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    modelPicks: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+        job: z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            plan_check: "plan_check";
+            code_review: "code_review";
+            security_review: "security_review";
+        }>;
+        model: z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>;
+        source: z.ZodString;
+        rule: z.ZodEnum<{
+            PINNED: "PINNED";
+            KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+            CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+            SETUP: "SETUP";
+            STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+            STEP_UP_FORMAT: "STEP_UP_FORMAT";
+            STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+            REPLACED_RETIRED: "REPLACED_RETIRED";
+        }>;
+        by: z.ZodEnum<{
+            setup: "setup";
+            pin: "pin";
+            task_override: "task_override";
+            step_up: "step_up";
+        }>;
+        who: z.ZodOptional<z.ZodObject<{
+            by: z.ZodString;
+            at: z.ZodString;
+        }, z.core.$strict>>;
+        setup: z.ZodOptional<z.ZodObject<{
+            pattern: z.ZodEnum<{
+                balanced: "balanced";
+                lowest_cost: "lowest_cost";
+                highest_assurance: "highest_assurance";
+                customize: "customize";
+            }>;
+            slot: z.ZodEnum<{
+                strong: "strong";
+                fast: "fast";
+            }>;
+            highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>;
+        ruleVersion: z.ZodNumber;
+    }, z.core.$strict>>>>;
+    modelLines: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+    modelChange: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        mode: z.ZodEnum<{
+            one_job: "one_job";
+        }>;
+        job: z.ZodEnum<{
+            plan: "plan";
+            build: "build";
+            plan_check: "plan_check";
+            code_review: "code_review";
+            security_review: "security_review";
+        }>;
+        model: z.ZodObject<{
+            provider: z.ZodString;
+            modelId: z.ZodString;
+        }, z.core.$strict>;
+        by: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>>>;
     secondReview: z.ZodOptional<z.ZodObject<{
         lines: z.ZodArray<z.ZodString>;
         needsAcknowledgement: z.ZodBoolean;

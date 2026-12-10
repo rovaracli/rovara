@@ -25,7 +25,7 @@ export const ANSWER_LIMITS = {
     searchPageReads: 40,
     /** Hits one search shows. */
     searchHits: 5,
-    /** Model turns for one answer (the tool calls and the final answer, with room for one badly formed reply). */
+    /** Model turns for one answer (the tool calls and the final answer, with room for badly formed replies, each told what was wrong). */
     modelTurns: 10,
     /** The most the model may write in one turn. */
     outputTokens: 1_500,
@@ -71,6 +71,12 @@ export const ANSWER_OUTCOMES = ["answered", "partly", "not_found", "not_set_up"]
 export const ANSWER_WORDS = {
     notSetUp: "Answers are not set up here yet.",
     notFound: "I don't know. The wiki and the code I can read do not cover this.",
+    /** The code was read and the thing asked about is not in it (no test command is defined): said instead of "I don't know", with what was checked as the answer's unconfirmed line. */
+    notThere: "I looked in the code and did not find this.",
+    /** The same for a question with several parts, none of which the code confirmed: each part is named below it, so no single part is called "this". */
+    notThereParts: "I looked in the code and could not confirm any part of this.",
+    /** The model's replies were not usable (not the shape the service reads) after it was told what was wrong: never "I don't know", which would say the code was looked at and did not hold the answer. */
+    couldNotWrite: "I couldn't put an answer together just now. Try asking again, or start a task to get one.",
     /** The code could not be read at all for this answer (the host did not answer, or the project has no readable repository): never "I don't know", which would say the code was looked at. */
     codeUnreadable: "I couldn't read this project's code just now, so I can't answer this here. Start the task to get an answer.",
     partly: "I could not confirm all of this, so I left out what I could not find in the code.",
@@ -81,6 +87,10 @@ export const ANSWER_WORDS = {
     rate: "You've asked a lot of questions lately. Try again a little later.",
     unavailable: "Couldn't answer that just now.",
     limitReached: "This project has reached its spending limit for now.",
+    /** The gateway paused answers because of the company's AI choice, and an admin can fix it (each its own words; the outcome is still `not_set_up`). */
+    sourceUnsupported: "Answers can't run on your company's first AI source yet. A company admin can choose Rovara's AI, Anthropic or Bedrock under Use AI from.",
+    byoModel: "Your company's Bedrock doesn't have the model answers use. A company admin can add it to the connection and enable it in AWS.",
+    byoRefused: "AWS refused Rovara's use of your company's Bedrock role. A company admin can test the connection in settings.",
     /** The company's monthly answers limit or budget has no room (the gateway's `answers_paused`), or one answer cannot fit it. */
     paused: "Answers are paused for this month.",
     badRequest: "An answer needs a request ID and a question of 1 to 1,000 characters.",

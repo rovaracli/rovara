@@ -49,7 +49,7 @@ export declare function projectMemberKey(orgId: OrgId, ownerKey: string, project
 export declare function defaultWorkspaceKey(orgId: OrgId, ownerKey: string, project: string): OrgKey;
 /** The company's own learning settings (the master "suggestions" switch): `ORG#<org>` / `LEARNING_SETTINGS`. Absent until the company first chooses. */
 export declare function orgLearningSettingsKey(orgId: OrgId): OrgKey;
-export type OrgSettingName = "WORKSPACE_LIMITS" | "MODEL_SELECTION_POLICY" | "LEARNING_MODEL" | "COMPANY_RULES";
+export type OrgSettingName = "WORKSPACE_LIMITS" | "MODEL_SELECTION_POLICY" | "LEARNING_MODEL" | "COMPANY_RULES" | "IDENTITY";
 export declare function orgSettingsKey(orgId: OrgId, name: OrgSettingName): OrgKey;
 /**
  * The company's old engine-model row, `ORG#<org>#SETTINGS` / `ENGINE_MODEL`. DEPRECATED (model system slice 3): nothing writes it any more. The company record (`MODEL_SELECTION_POLICY`, version 2) holds the same choice as pins;
@@ -467,3 +467,5 @@ export declare function projectBrowserEvidenceRecipeKey(orgId: OrgId, name: stri
 export declare function orgProjectNameClaimKey(orgId: OrgId, name: string): OrgKey;
 /** "Test this model" (broker aws/company-test-model-routes.ts): the one cost preview a person may confirm next. One row per person (a new preview replaces it; its confirm deletes it). */
 export declare function orgModelTestConfirmKey(orgId: OrgId, personId: string): OrgKey;
+/** The company's identity-linking setting ("Recognise people by their work email"): `ORG#<org>#SETTINGS` / `IDENTITY`. Absent means ON. */
+export declare function identityLinkingSettingKey(orgId: OrgId): OrgKey;

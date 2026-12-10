@@ -63,7 +63,7 @@ export declare const REASON_WORDS: {
 /** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
 export declare const STATUS_LINES: {
     readonly queued: {
-        readonly reason: "starts when one of your tasks finishes";
+        readonly reason: "starts when a place frees up";
         readonly next: "Nothing to do: it starts by itself. You can cancel it any time.";
         readonly nextOthers: "Waiting for a place to free up for the task owner.";
     };
@@ -241,7 +241,30 @@ export declare const GROWTH_WORDS: {
 };
 /** "1st", "2nd", "3rd", "11th": a place in line, in words. */
 export declare function placeInLine(position: number): string;
-/** What a queued task says it waits for, with its place in line: "starts when one of your tasks finishes (2nd in line)". */
+/** Why a task waits in line: every place the person has is held by a task that waits on them, some of their tasks are running, the company's own limit is full, or the cause is not known (a place may have just freed). */
+export declare const QUEUE_REASONS: readonly ["all_need_you", "some_running", "company_full", "waiting"];
+export type QueueReason = (typeof QUEUE_REASONS)[number];
+/** Why a task waits, with the numbers its sentence needs. `open`: the person's open tasks (all waiting on them); `running` and `needYou`: how the person's open tasks split; `companyLimit`: the company's limit, when it is known. */
+export interface QueuedWhy {
+    reason: QueueReason;
+    open?: number;
+    running?: number;
+    needYou?: number;
+    companyLimit?: number;
+}
+/** "Your 20 open tasks are all waiting on you. Approve, merge or close one and this starts." and its three siblings: the sentences after the place in line, for the person whose line it is. */
+export declare function queuedDetailWords(why: QueuedWhy): string;
+/** The same, for anyone who is not the task's owner: nothing of the owner's own tasks, only the cause. */
+export declare function queuedOthersWords(reason: QueueReason): string;
+/** What a surface says of a queued task when it was not told why (an older answer, or a place that just freed): that it waits and starts by itself. */
+export declare const QUEUED_PLAIN_WORDS = "Queued. Starts as soon as a place frees up.";
+/** The whole sentence a surface says for a queued task: "Queued (2nd in line). Your 20 open tasks are all waiting on you. Approve, merge or close one and this starts." `others`: the reader is not the owner. */
+export declare const queuedWords: (position: number, why: QueuedWhy, others?: boolean) => string;
+/** The reason line of a queued task's status, which anyone may read (it is the sentence after "Queued: "): the place in line and the cause, with no word of the owner's own tasks. */
+export declare const queuedStatusReason: (position: number, reason?: QueueReason) => string;
+/** What the owner does next for a queued task, by cause: when all their places wait on them, that they approve, merge or close one. */
+export declare const queuedNext: (reason?: QueueReason) => string;
+/** The queued status reason with only the place in line ("starts when a place frees up (2nd in line)" read before the cause was known). Kept for a caller that knows no cause. */
 export declare const queuedReasonWords: (position: number) => string;
 /** The one sentence a card refusal for the spend that could not be read says: the reason, then what happens next. Served by every surface that refuses on it (the decision card and, from F2-B, the task standing). */
 export declare const spendUnreadableWords: () => string;

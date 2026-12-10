@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SignInAlertRef } from "./person-security.js";
 /**
  * The methods a person may connect as a second sign-in. Today Slack and GitHub; a later method (Google) is added here and given a provider, and
  * nothing else in the link flow names a method.
@@ -114,13 +115,16 @@ export type SignInLinkFinishResponse = {
         userId: string;
         teamId?: string;
     };
+    alert?: SignInAlertRef;
 } | SignInLinkRefusal;
 export type SignInLinksListResponse = {
     ok: true;
     signIns: ConnectedSignIn[];
 } | SignInLinkRefusal;
+/** `alert` (AUTH-SESSIONS): the alert the change wrote in its own transaction, so the broker can tell the person on Slack (it goes no further than the broker). */
 export type SignInUnlinkResponse = {
     ok: true;
+    alert?: SignInAlertRef;
 } | SignInLinkRefusal;
 /** Fixed words, never echoing anything a request or a provider sent. */
 export declare const SIGN_IN_LINK_TEXT: {

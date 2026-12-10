@@ -1,6 +1,7 @@
 import { TaskMoneyV1Schema } from "./task-money-schema.js";
 import { z } from "zod";
 import { TaskStatusSchema } from "./task-status.js";
+import { QUEUE_REASONS } from "./task-words.js";
 import { TaskStandingReaderSchema } from "./task-standing.js";
 import { ModelFallbacksSchema } from "./stage-model-shared.js";
 import { DeveloperShareModeSchema } from "./project.js";
@@ -14,6 +15,7 @@ import { SessionIdSchema } from "./agent-sessions.js";
 import { TestingViewSchema } from "./verification-result.js";
 import { EvidenceViewReadSchema } from "./evidence.js";
 import { PlanOneScreenSchema } from "./plan-one-screen.js";
+import { ModelPickSchema, PickJobSchema, TASK_MODEL_CHANGE_MODES } from "./model-pick.js";
 import { MergeTrackingItemSchema, MergeViewSchema, ProofTableViewSchema, VerificationReportSchema } from "./rovara-code.js";
 import { readsAsUnknown } from "./forward-reader-unknown.js";
 import { ErrorRefSchema } from "./live-interaction.js";
@@ -169,6 +171,16 @@ export const DeveloperTaskViewSchema = z.object({
     closing: z.boolean().optional(),
     /** The task waits in its person's queue (every open-task place was taken): its place in line (1 is next), `words` (the plain status a client shows as sent: "Waiting for a free run slot (2nd in line). Starts automatically."), the titles of the tasks ahead of it, and `holding`: the tasks that hold the person's places now (id, title, and whether each waits on a person), only for the person whose line it is. It holds no workspace and has spent nothing. Absent on every other task. */
     queue: z.object({ position: z.number().int().positive(), words: z.string().max(200).optional(), aheadOf: z.array(z.string().max(320)).max(20), holding: z.array(z.object({ taskId: z.string().min(1).max(100), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20).optional() }).strict().optional(),
+    /**
+     * Why a queued task waits (`QUEUE_REASONS`): every place the person has is held by a task that waits on them, some of their tasks are running, the company's limit is full, or the cause is not known. A top-level field of its own, so
+     * `queue` keeps the shape released clients parse strictly. Absent on a task that does not wait and from a Code that predates it.
+     */
+    queueReason: z.enum(QUEUE_REASONS).optional(),
+    /**
+     * The tasks that hold a queued task's person's places (at most 20, those that wait on a person first), each with the id of its session (its page in the web app is `/app/sessions/<sessionId>`), only for the person whose line it
+     * is. The same tasks as `queue.holding`, with the session. Absent from a Code that predates it.
+     */
+    queueHolders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().min(1).max(100).optional(), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20).optional(),
     /** The task started from the queue (the notice "Your queued task started"): when it queued. Absent on a task that never queued. */
     queuedStart: z.object({ queuedAt: z.string().max(40) }).strict().optional(),
     /** A queued task that was stopped instead of started: the reason in plain words (a limit or a setting changed while it waited). */
@@ -236,8 +248,8 @@ export const DeveloperTaskViewSchema = z.object({
     verificationReport: VerificationReportSchema.optional(),
     /** Playbook P3 (version 2 only, full reads only, like `verificationReport`): the proof table of the approved plan's requirements, as the pull request's Proof section has it. Absent when there is no approved plan with claims. */
     proofTable: ProofTableViewSchema.optional(),
-    /** Proof and evidence P1 (version 2 only, full reads only, like `proofTable`): the evidence of the code now on the task, with every artifact as a link behind sign-in. Absent until the broker has built one for the current candidate. */
-    evidence: EvidenceViewReadSchema.optional(),
+    /** Proof and evidence P1 (version 2 only, full reads only, like `proofTable`): the evidence of the code now on the task, with every artifact as a link behind sign-in. Absent until the broker has built one for the current candidate (the hosted read carries it when the pack holds TE-H1 browser pictures: `browser[]` rows, `scenarioId` the page's route). Read tolerantly: a view this client cannot read is left out, never a failed task. */
+    evidence: EvidenceViewReadSchema.optional().catch(undefined),
     /** Setup and test health SH19 (version 2 only, full reads only, only while the four-results switch is on): one of Verified, Code failed, Partially verified or Blocked by environment for the code now on the task, with one row per check. Absent while the switch is off or the result is not decided yet. */
     testing: TestingViewSchema.optional(),
     /** Design review (DR11, version 2 only): the Design first and Skip buttons for the person reading, decided by the broker. Absent when design review is not offered for the task. */
@@ -258,6 +270,13 @@ export const DeveloperTaskViewSchema = z.object({
      * (Trust fix A2's `reviewModelLines`), passed on word for word; absent before any review of the current code. Plain text that every reader escapes for its own markup.
      */
     reviewModelLines: z.array(z.string().min(1).max(300)).min(1).max(4).optional(),
+    /**
+     * What each job of this task runs on and why (model system slice 4): one record for each job, the newest, with the one reason code. `modelLines` are the same facts as plain lines ("Code review: Claude Opus 5.5
+     * (pinned by Priya on 2026-12-01)"), the words every surface shows. `modelChange` is a person's change for this task, when one is set. All additive: a reader older than this reads the task without them.
+     */
+    modelPicks: z.array(ModelPickSchema).max(8).optional().catch(undefined),
+    modelLines: z.array(z.string().min(1).max(300)).max(8).optional().catch(undefined),
+    modelChange: z.object({ mode: z.enum(TASK_MODEL_CHANGE_MODES), job: PickJobSchema, model: z.object({ provider: z.string().min(1).max(64), modelId: z.string().min(1).max(200) }).strict(), by: z.string().min(1).max(200), at: z.string().datetime() }).strict().optional().catch(undefined),
     /**
      * SH34 (version 2 only, only while the install switch `cr` is on): the second review by another AI company, for the code now on the task. `lines` are plain text (an answer's findings, or "Second review did not run: <reason>");
      * `needsAcknowledgement` is true for an `on` review that did not run until the task owner acknowledges it, and `acknowledged` says they have. Absent when there is nothing to show (shadow that did not run is silent).

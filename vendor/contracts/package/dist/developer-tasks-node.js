@@ -6,6 +6,7 @@ import { DeveloperShareModeSchema } from "./project.js";
 import { Buffer } from "node:buffer";
 import { AgentIdSchema } from "./agent.js";
 import { WorkflowPathSchema, WorkflowSnapshotShapeSchema } from "./task-workflow.js";
+import { QUEUE_REASONS } from "./task-words.js";
 import { INTENT_QUESTIONS_MAX, UNDERSTAND_ROUNDS_MAX } from "./rovara-code.js";
 import { RunInputSchema } from "./agent-run.js";
 import { OperationStatusSchema } from "./operation.js";
@@ -186,7 +187,8 @@ export const ContinueDeveloperTaskRequestSchema = z.object({
     }
 });
 export const DeveloperTaskActionRequestSchema = z.object({ requestId: RequestIdSchema }).strict();
-export const DeveloperTaskCloseRequestSchema = z.object({ requestId: RequestIdSchema, discard_unpublished: z.boolean().optional() }).strict();
+/** `closePullRequests`: after the task closes, also close the open pull requests Rovara itself opened for it (the branch stays, so a pull request can be reopened). Absent or false: the pull requests are left as they are. */
+export const DeveloperTaskCloseRequestSchema = z.object({ requestId: RequestIdSchema, discard_unpublished: z.boolean().optional(), closePullRequests: z.boolean().optional() }).strict();
 export const CanvasCloseoutRetryRequestSchema = z.object({ requestId: RequestIdSchema, workflowRevision: z.number().int().positive(), manifestDigest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 /** The owner asks AgentX to open the task's draft pull request again, at the workflow revision they saw. */
 export const WorkflowPublishRetryRequestSchema = z.object({ requestId: RequestIdSchema, expectedRevision: z.number().int().positive() }).strict();
@@ -271,6 +273,17 @@ export function understandRoundOf(workflow) {
         })),
     };
 }
+/**
+ * A queued task's block on a list row: where it stands in its person's line (1 is next), why it waits (`reason`: `QUEUE_REASONS`), the one sentence to show for it (`words`, "Queued (2nd in line). ..." for the owner, who is the only
+ * reader of a row's detail) and the tasks that hold the person's places (at most 20, those that wait on a person first; the same cap as the task read's `holding`). Present for a task that waits for a place, whether it waits to start
+ * or is a resumed run waiting for a place, and present even when `standing=0` leaves the status out. Absent on every other row and from a Code that predates it (a reader then falls back on `statusView`).
+ */
+export const DeveloperTaskListQueueSchema = z.object({
+    position: z.number().int().positive(),
+    reason: z.enum(QUEUE_REASONS),
+    words: z.string().max(200),
+    holders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().min(1).max(100).optional(), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20),
+}).strict();
 export const DeveloperTaskListDetailSchema = z.object({
     startupReason: DeveloperTaskViewSchema.shape.startupReason,
     money: TaskMoneyV1Schema.optional(),
@@ -286,6 +299,8 @@ export const DeveloperTaskListDetailSchema = z.object({
     standing: TaskRowStandingSchema.optional(),
     /** M1 STATUS: the person-free status line of the same rule (`taskStatusText` says it), as the task read's `statusView`. */
     statusView: TaskStatusSchema.optional(),
+    /** The block of a task that waits for a place: its place in line, why, and who holds the places (`DeveloperTaskListQueueSchema`). */
+    queue: DeveloperTaskListQueueSchema.optional(),
     /** A task that started from the queue under a per-task limit lowered while it waited, as the task read serves it: for a reader who may see the task's money the limit and the card's line with the amount, for any other reader the same line without amounts. Absent on every other task. */
     limitLoweredWhileQueued: DeveloperTaskViewSchema.shape.limitLoweredWhileQueued,
 }).strict();
@@ -316,16 +331,71 @@ const KNOWN_CLIENTS = [
     [/cursor/i, "Cursor"],
 ];
 /**
- * FR-033: the MCP client's clientInfo.name, cleaned like a Slack display name, then mapped to
- * "Claude Code", "Codex" or "Cursor", and otherwise "an AI tool". Only these four strings, "Slack" for the Slack workflow
- * and "Script token" for a script token (`SCRIPT_TOKEN_CLIENT_NAME`) ever reach a PR footer or a turn record, so a client cannot choose that text (R25).
+ * Where a task started, in words, for the surfaces Rovara itself runs (beta 2026-12-09: a task started from Slack read "client: an AI tool"). Each surface sends one fixed word as the task's client; the
+ * words here are the only text that reaches the task's read, a pull request footer or a thread post for them. Only the WHOLE cleaned name matches, so a name that merely contains one of these
+ * words is still "an AI tool". Like the AI tools' names, the word is the calling surface's own say-so: it is a label, never a permission (the audit names the real caller).
+ */
+export const SLACK_CLIENT_NAME = "Slack";
+export const WEB_APP_CLIENT_NAME = "the web app";
+export const CLI_CLIENT_NAME = "the CLI";
+// The words these give ("the web app", "the CLI") are matched too, so cleaning a name a task already kept (a wiki build started again from its task) gives the same words back.
+const SURFACE_CLIENTS = [
+    [/^slack$/i, SLACK_CLIENT_NAME],
+    [/^(the )?(rovara cloud|rovara web|web|web app|app)$/i, WEB_APP_CLIENT_NAME],
+    [/^(the )?(agentx-cli|rovara-cli|cli)$/i, CLI_CLIENT_NAME],
+    [/^linear$/i, "Linear"],
+    [/^jira$/i, "Jira"],
+    [/^(github|github[-_ ]?issues?)$/i, "GitHub"],
+];
+/** A task that started from a ticket says which tracker it was; a tracker Rovara has no word for is "a ticket tracker", never the tracker's own free text. */
+export function trackerClientName(system) {
+    const named = system === undefined ? undefined : SURFACE_CLIENTS.find(([pattern, name]) => pattern.test(system.trim()) && (name === "Linear" || name === "Jira" || name === "GitHub"))?.[1];
+    return named ?? "a ticket tracker";
+}
+/**
+ * FR-033: the client's name, cleaned like a Slack display name, then mapped to one of the surfaces above ("Slack", "the web app", "the CLI", "Linear", "Jira", "GitHub"), or for an MCP client to
+ * "Claude Code", "Codex" or "Cursor", and otherwise "an AI tool" (said for an MCP client Rovara has no name for, and for a caller that gave no name). Only these fixed strings, and "Script token" for a script
+ * token (`SCRIPT_TOKEN_CLIENT_NAME`), ever reach a PR footer or a turn record, so a client cannot choose that text (R25).
  */
 export function cleanClientName(value) {
     const cleaned = value === undefined ? undefined : cleanDisplayName(value);
     if (cleaned === undefined)
         return UNKNOWN_CLIENT_NAME;
+    const surface = SURFACE_CLIENTS.find(([pattern]) => pattern.test(cleaned))?.[1];
+    if (surface !== undefined)
+        return surface;
     const known = KNOWN_CLIENTS.find(([pattern]) => pattern.test(cleaned))?.[1] ?? UNKNOWN_CLIENT_NAME;
     return known.slice(0, DEVELOPER_CLIENT_NAME_MAX);
+}
+/**
+ * Where a started task says it came from. The words come from facts the route or the intake set when they can (a script token, the ticket a task started from, the website's own client), and otherwise from the one word
+ * the surface sent in the body (`cleanClientName`). A body cannot rename a task that has one of those facts.
+ */
+export function startClientName(caller, bodyClient) {
+    if (caller.scriptToken !== undefined)
+        return SCRIPT_TOKEN_CLIENT_NAME;
+    if (caller.ticket !== undefined)
+        return trackerClientName(caller.ticket.system);
+    if (caller.webApp === true)
+        return WEB_APP_CLIENT_NAME;
+    return cleanClientName(bodyClient ?? caller.client);
+}
+/**
+ * The client a task's read says, from what the record kept. A task stored since the fix keeps its own words and they are said as they are. A task stored before it kept "an AI tool" for a start from Slack, the
+ * web app, the CLI or a ticket alike, so for that exact stored value the record's other facts are asked, and only a fact that is certain changes the words: a ticket on the record (the tracker it names), the
+ * Slack-ID name only the Slack workflow gave an owner, or an `app` origin (a person signed in on the web app, or another signed-in app). An old start from the CLI, an AI tool or Slack with no such fact
+ * cannot be told apart (the CLI and the AI tools share a route, and Slack's start sent no sign of it), so it keeps the words it has: the stored value is never rewritten.
+ */
+export function clientNameOfRecord(record) {
+    if (record.client !== UNKNOWN_CLIENT_NAME)
+        return record.client;
+    if (record.ticket !== undefined)
+        return trackerClientName(record.ticket.system);
+    if (record.developerName !== undefined && /^Slack user U[A-Z0-9]+$/.test(record.developerName.trim()))
+        return SLACK_CLIENT_NAME;
+    if (record.origin === "app")
+        return "a signed-in app";
+    return record.client;
 }
 // Control, format and separator characters that must not reach a title.
 // eslint-disable-next-line no-control-regex

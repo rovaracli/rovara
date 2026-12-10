@@ -7,6 +7,7 @@ export declare const BROWSER_EVIDENCE_FEATURE: "task.browserEvidence.v1";
 export declare const BROWSER_EVIDENCE_VIDEO_FEATURE: "task.browserEvidenceVideo.v1";
 /** The invocation payload's field: the project's recipe, as the owner set it. Strict, so a worker that reads it reads exactly what was validated. */
 export declare const BrowserEvidencePayloadSchema: z.ZodObject<{
+    repository: z.ZodOptional<z.ZodString>;
     mask: z.ZodOptional<z.ZodArray<z.ZodString>>;
     signIn: z.ZodOptional<z.ZodObject<{
         path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;

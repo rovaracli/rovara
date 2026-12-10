@@ -2161,10 +2161,10 @@ export declare const BROKER_SETTINGS: import("./settings/derive.js").BrokerSetti
     readonly parameter: "BrokerMemoryMb";
     readonly type: {
         readonly kind: "choice";
-        readonly values: readonly ["512", "1024", "1536", "2048"];
+        readonly values: readonly ["512", "1024", "1536", "1769", "2048"];
     };
     readonly default: "512";
-    readonly words: "The broker function's memory in MB (512, 1024, 1536 or 2048; the default, 512, is today's size). Lambda gives CPU in proportion to memory, so more memory makes each request faster and costs more per second";
+    readonly words: "The broker function's memory in MB (512, 1024, 1536, 1769 or 2048; the default, 512, is today's size). Lambda gives CPU in proportion to memory, so more memory makes each request faster and costs more per second";
     readonly class: "operator";
     readonly declaredIn: "both";
     readonly kept: 49;

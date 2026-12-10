@@ -26,10 +26,13 @@ export type WorkflowCheckExpectOnBase = z.infer<typeof WorkflowCheckExpectOnBase
  * Built-in check kinds with fixed meanings, so a plan never needs a hand-written `grep` to test that a file holds, or
  * lacks, a piece of text. The planner names the kind, the file and the literal text; AgentX writes the command (below),
  * so the exit code can only mean what the kind says: `file-contains` passes when the text is in the file;
- * `file-not-contains` passes only when the file is readable and the text is not in it (a missing file fails both).
+ * `file-not-contains` passes only when the file is readable and the text is not in it; `file-ends-with` passes only when the file's LAST line is exactly the text (a missing file fails all three).
+ * Rovara's own command, never a model-written script: a requirement about a file's text is proved by reading it (a document that "ends with this line", "holds" or "lacks" some text), and only these commands are shown to read nothing else.
  */
-export declare const WORKFLOW_BUILTIN_CHECK_KINDS: readonly ["file-contains", "file-not-contains"];
+export declare const WORKFLOW_BUILTIN_CHECK_KINDS: readonly ["file-contains", "file-not-contains", "file-ends-with"];
 export type WorkflowBuiltinCheckKind = (typeof WORKFLOW_BUILTIN_CHECK_KINDS)[number];
+/** What a built-in file check says of its file, as words after "the file": `src/a.ts contains "x"`, `README.md ends with "x"`. */
+export declare const WORKFLOW_BUILTIN_CHECK_VERBS: Record<WorkflowBuiltinCheckKind, string>;
 /** The longest literal text a built-in file check looks for. */
 export declare const WORKFLOW_BUILTIN_CHECK_TEXT_MAX = 300;
 /**
@@ -38,12 +41,17 @@ export declare const WORKFLOW_BUILTIN_CHECK_TEXT_MAX = 300;
  * reason to read them.
  */
 export declare function builtinCheckPathRefused(path: string): boolean;
+/** The file a built-in check may read: relative (no leading slash, no `..`, no empty segment), on one line, and not one `builtinCheckPathRefused` names. */
+export declare const WorkflowBuiltinCheckPathSchema: z.ZodString;
+/** The literal text a built-in check looks for: one to 300 characters on one line. */
+export declare const WorkflowBuiltinCheckTextSchema: z.ZodString;
 /** A built-in check as the planner writes it in a plan's `checks` member: the kind, a file in its folder and the exact text. */
 export declare const WorkflowBuiltinCheckInputSchema: z.ZodObject<{
     label: z.ZodString;
     kind: z.ZodEnum<{
         "file-contains": "file-contains";
         "file-not-contains": "file-not-contains";
+        "file-ends-with": "file-ends-with";
     }>;
     cwd: z.ZodString;
     path: z.ZodString;
@@ -57,7 +65,23 @@ export declare function builtinFileCheckCommand(input: Pick<WorkflowBuiltinCheck
     executable: string;
     args: string[];
 };
-/** What a stored command is when AgentX wrote it for a built-in check; undefined for any other command. */
+/**
+ * What a stored command is when it has the SHAPE of a built-in check, whatever its text and file are: `sh -c <the exact script of a kind> sh <text> <file>`. A model can write that shape too, so this alone proves nothing:
+ * `builtinFileCheckOf` also holds the arguments to the rules of the planner's own built-in check.
+ */
+export declare function builtinFileCheckShapeOf(command: {
+    executable: string;
+    args: readonly string[];
+}): {
+    kind: WorkflowBuiltinCheckKind;
+    text: string;
+    path: string;
+} | undefined;
+/**
+ * What a stored command is when AgentX wrote it for a built-in check; undefined for any other command. The command must have the shape AND its file and text must pass the SAME rules as the structured built-in check
+ * (`WorkflowBuiltinCheckPathSchema`, `WorkflowBuiltinCheckTextSchema`): a model-written `sh -c <the script> sh "" /etc/hosts` is a plain command, never a file check (an empty text would make `file-contains` always pass; an
+ * absolute path, `..`, a secret file or a control character would read what a file check may not).
+ */
 export declare function builtinFileCheckOf(command: {
     executable: string;
     args: readonly string[];
