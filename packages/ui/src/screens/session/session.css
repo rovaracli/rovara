@@ -128,3 +128,11 @@
 .rv-decisions-list{ list-style: none; margin: 0; padding: 0; display: grid; gap: var(--rv-space-2); }
 .rv-decisions-list li{ display: grid; gap: var(--rv-space-1); overflow-wrap: anywhere; }
 /* L4-U5: the one quiet evidence line about the setup, under the task banners. */
+.rv-proof-pictures{display:grid;gap:var(--rv-space-3);min-width:0}
+.rv-proof-pictures h3{margin:0;font-size:var(--rv-text-sm,0.875rem)}
+.rv-proof-picture-pair{margin:0;display:grid;gap:var(--rv-space-2);min-width:0}
+.rv-proof-picture-pair figcaption{font-weight:600;overflow-wrap:anywhere}
+.rv-proof-picture-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rv-space-2)}
+.rv-proof-picture-sides>div{display:grid;gap:var(--rv-space-1);align-content:start;min-width:0}
+.rv-proof-picture-sides span{font-size:var(--rv-text-xs,0.75rem);color:var(--rv-text-muted)}
+.rv-proof-picture-sides img{display:block;width:100%;height:auto;border:1px solid var(--rv-border,#ddd);border-radius:4px}
