@@ -5,7 +5,6 @@
 //     (`checkedBrowserEvidenceCaptured`) before anything of it is stored;
 //   - the download rule for a v2 pack's pairs (an image is served only when the task's CURRENT pack names it), the task page's before/after panel, and the pack read back as the outcome
 //     the pull request's text lines are written from;
-//   - the fixed words Cloud answers with while browser evidence is not on Cloud.
 // Browser-safe and pure: nothing here imports a Node module.
 import { z } from "zod";
 import { BrowserEvidenceSignInValuesSchema, BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_NOT_PROOF_WORDS, BROWSER_EVIDENCE_VIDEO_CHECK_ID, BROWSER_EVIDENCE_VIDEO_MAX_BYTES, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_WORDS, BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES, BROWSER_EVIDENCE_NOT_RUN_REASONS, BROWSER_EVIDENCE_NOT_RUN_WORDS, BROWSER_EVIDENCE_NOT_SHOWN_REASONS, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, BROWSER_EVIDENCE_RUN_BY_WORDS, BROWSER_EVIDENCE_TOTAL_MAX_BYTES, BrowserEvidenceRecipeSchema, checkedBrowserEvidenceCaptured, isBrowserEvidenceRoute, } from "./browser-evidence.js";
@@ -16,8 +15,6 @@ export const BROWSER_EVIDENCE_FEATURE = "task.browserEvidence.v1";
 export const BROWSER_EVIDENCE_VIDEO_FEATURE = "task.browserEvidenceVideo.v1";
 /** The invocation payload's field: the project's recipe, as the owner set it. Strict, so a worker that reads it reads exactly what was validated. */
 export const BrowserEvidencePayloadSchema = BrowserEvidenceRecipeSchema;
-/** Cloud's answer while browser evidence is not on Cloud (DEFERRED 1b-X5): fixed words, no echo of anything the caller sent. */
-export const BROWSER_EVIDENCE_NOT_ON_CLOUD = "Browser evidence is not on Cloud yet";
 // ---- the sign-in callback (slice 3)
 /** The callback action a CHECKS run asks for the project's saved sign-in with, only when its recipe has a sign-in. The broker answers from the company's secret store, never from the request. */
 export const BROWSER_EVIDENCE_SIGN_IN_ACTION = "browser-evidence-sign-in";

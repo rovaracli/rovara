@@ -2094,6 +2094,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
         outcomeReason: z.ZodOptional<z.ZodString>;
         startingRevision: z.ZodNumber;
         client: z.ZodString;
+        startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
         shared: z.ZodBoolean;
         closing: z.ZodOptional<z.ZodBoolean>;
         queue: z.ZodOptional<z.ZodObject<{
@@ -5257,6 +5258,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;
@@ -8123,6 +8125,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;

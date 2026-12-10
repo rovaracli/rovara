@@ -2341,6 +2341,7 @@ export declare const SessionViewSchema: z.ZodObject<{
             outcomeReason: z.ZodOptional<z.ZodString>;
             startingRevision: z.ZodNumber;
             client: z.ZodString;
+            startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
             shared: z.ZodBoolean;
             closing: z.ZodOptional<z.ZodBoolean>;
             queue: z.ZodOptional<z.ZodObject<{
@@ -5787,6 +5788,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             }) | undefined;
             outcome?: "unknown" | "creator_removed" | undefined;
             outcomeReason?: string | undefined;
+            startedFrom?: string | undefined;
             closing?: boolean | undefined;
             queue?: ({
                 position: number;
@@ -8986,6 +8988,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             }) | undefined;
             outcome?: "unknown" | "creator_removed" | undefined;
             outcomeReason?: string | undefined;
+            startedFrom?: string | undefined;
             closing?: boolean | undefined;
             queue?: ({
                 position: number;
@@ -12350,6 +12353,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 outcomeReason: z.ZodOptional<z.ZodString>;
                 startingRevision: z.ZodNumber;
                 client: z.ZodString;
+                startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
                 shared: z.ZodBoolean;
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
@@ -15799,6 +15803,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -19004,6 +19009,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -22388,6 +22394,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 outcomeReason: z.ZodOptional<z.ZodString>;
                 startingRevision: z.ZodNumber;
                 client: z.ZodString;
+                startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
                 shared: z.ZodBoolean;
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
@@ -25842,6 +25849,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -29054,6 +29062,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -32210,6 +32219,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         outcomeReason: z.ZodOptional<z.ZodString>;
         startingRevision: z.ZodNumber;
         client: z.ZodString;
+        startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
         shared: z.ZodBoolean;
         closing: z.ZodOptional<z.ZodBoolean>;
         queue: z.ZodOptional<z.ZodObject<{
@@ -35373,6 +35383,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;
@@ -38239,6 +38250,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;
@@ -42237,6 +42249,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     }) | undefined;
     outcome?: "unknown" | "creator_removed" | undefined;
     outcomeReason?: string | undefined;
+    startedFrom?: string | undefined;
     closing?: boolean | undefined;
     queue?: ({
         position: number;
@@ -45099,6 +45112,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     }) | undefined;
     outcome?: "unknown" | "creator_removed" | undefined;
     outcomeReason?: string | undefined;
+    startedFrom?: string | undefined;
     closing?: boolean | undefined;
     queue?: ({
         position: number;

@@ -14,6 +14,11 @@ describe("the recipe the card sends, read by Code's own schemas", () => {
     expect(routeRows).toEqual(["DELETE", "GET", "PUT"]);
   });
 
+  it("the writes are the web app's own (Code's webAppOnly), which is the client Cloud calls as", () => {
+    const rows = ROUTES.filter((route) => route.path === "/v1/app/projects/{project}/browser-evidence");
+    expect(rows.filter((route) => (route as { webAppOnly?: boolean }).webAppOnly === true).map((route) => route.method).sort()).toEqual(["DELETE", "PUT"]);
+  });
+
   it.each([["one repository", "web"], ["several repositories, one chosen", "api"]])("a recipe for %s is a recipe Code reads", (_name, repository) => {
     const made = recipeOf(draft(repository), undefined, repository === "web" ? ["web"] : ["web", "api"]);
     if ("problem" in made) throw new Error(made.problem);

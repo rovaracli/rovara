@@ -437,6 +437,7 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         words: z.ZodString;
         cardWords: z.ZodString;
     }, z.core.$strict>>;
+    startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
 }, z.core.$strict>;
 export type DeveloperTaskListDetail = z.infer<typeof DeveloperTaskListDetailSchema>;
 /** A row of `GET /v1/dev/tasks?detail=1`: the ordinary row and its detail. */
@@ -570,6 +571,7 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         words: z.ZodString;
         cardWords: z.ZodString;
     }, z.core.$strict>>;
+    startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
 }, z.core.$strip>;
 export type DeveloperTaskDetailedListItem = z.infer<typeof DeveloperTaskDetailedListItemSchema>;
 export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
@@ -703,6 +705,7 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             words: z.ZodString;
             cardWords: z.ZodString;
         }, z.core.$strict>>;
+        startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
     }, z.core.$strip>>;
     nextCursor: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;

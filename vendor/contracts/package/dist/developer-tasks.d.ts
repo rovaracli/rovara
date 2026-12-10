@@ -2277,6 +2277,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     outcomeReason: z.ZodOptional<z.ZodString>;
     startingRevision: z.ZodNumber;
     client: z.ZodString;
+    startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
     shared: z.ZodBoolean;
     closing: z.ZodOptional<z.ZodBoolean>;
     queue: z.ZodOptional<z.ZodObject<{
