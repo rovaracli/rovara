@@ -47,6 +47,6 @@ describe("the link the page draws for an artifact", () => {
 
   it("keeps a query, and follows nothing but a Rovara app route on this origin", () => {
     expect(artifactUrl("/v1/app/tasks/t/evidence/x?download=1", ORIGIN)).toBe(`${ORIGIN}/v1/web/tasks/t/evidence/x?download=1`);
-    for (const bad of ["https://evil.example/v1/app/tasks/t/evidence/x", "/v1/web/tasks/t/evidence/x", "/other/v1/app/x", "/v1/app/../admin", "/v1/app/tasks/%2e%2e/x", "/v1/app/tasks/a%2fb", "/v1/app//x", "javascript:alert(1)"]) expect(artifactUrl(bad, ORIGIN)).toBeUndefined();
+    for (const bad of ["https://evil.example/v1/app/tasks/t/evidence/x", "/v1/web/tasks/t/evidence/x", "/other/v1/app/x", "/v1/app/../admin", "/v1/app/tasks/%2e%2e/x", "/v1/app/tasks/a%2fb", "/v1/app//x", "javascript:alert(1)", "/v1/app/tasks/./x", "/v1/app/tasks/t/../x", "/v1/app/tasks/t/..", "https://user@cell.example/v1/app/tasks/t/evidence/x", "https://user:pw@cell.example/v1/app/tasks/t/evidence/x"]) expect(artifactUrl(bad, ORIGIN)).toBeUndefined();
   });
 });
