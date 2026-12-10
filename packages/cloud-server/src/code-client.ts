@@ -121,6 +121,9 @@ const writesAnswered = new WeakMap<CodeSession, number>();
 export const codeWritesAnswered = (session: CodeSession): number => writesAnswered.get(session) ?? 0;
 /** Internal classification: adapters must not turn this locally generated result into a Code refusal. */
 class CodeOutcomeUnknown extends CodeError { readonly outcomeUnknown = true; }
+/** A write Code accepted (a 2xx) without a body: the outcome is still "unknown" to a route that needs Code's answer, but a route whose next read shows the result (the task view's action door) may say "done" and read again. */
+class CodeAnsweredWithoutBody extends CodeOutcomeUnknown { readonly answeredOk = true; }
+export const isCodeAnsweredWithoutBody = (error: unknown): boolean => error instanceof CodeAnsweredWithoutBody;
 export const isCodeOutcomeUnknown = (error: unknown): error is CodeOutcomeUnknown => error instanceof CodeOutcomeUnknown;
 /** Existing web unknown-outcome shape: no new public code or field, and no claim that the write was refused. */
 export const codeOutcomeUnknown = (): CodeError => new CodeOutcomeUnknown(503, {
@@ -481,7 +484,7 @@ export class CodeClient {
     }
     // Even an adapter that ignores a write's body cannot turn an unreadable
     // successful response into a confirmed action. The write is never replayed.
-    if (response.ok && body === undefined && !mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) throw codeOutcomeUnknown();
+    if (response.ok && body === undefined && !mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) throw new CodeAnsweredWithoutBody(503, codeOutcomeUnknown().body);
     if (init.expectedStatus !== undefined && response.status !== init.expectedStatus) throw new CodeError(response.status, body);
     if (response.status === 429 && asksAgainWhenBusy(init.method, path) && gatewayThrottle(body)) throw new CodeError(429, BUSY_BODY);
     if (!response.ok) throw new CodeError(response.status, body);

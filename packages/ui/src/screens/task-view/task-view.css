@@ -115,3 +115,4 @@
 .rv-machine-start-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rv-accent, #244fc2); opacity: .6; animation: rv-machine-pulse 2s ease-in-out infinite; }
 @keyframes rv-machine-pulse { 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .rv-machine-start-dot { animation: none; } }
+.rv-tv-held { display: block; margin-top: 6px; font-size: var(--rv-font-sm, 14px); color: var(--rv-text, #1d2530); }

@@ -39,7 +39,7 @@ export const baseView = {
 export const VIEWS: Record<string, Record<string, unknown>> = {
  queued: { ...baseView, stage: "plan", status: "queued", headline: "Queued: 2 tasks are ahead of this one. It starts by itself.", wait: { code: "QUEUED_CAPACITY" }, cost: { spentUsd: 0, limitUsd: 5 } },
  // Beta 1210: asked a minute ago, its machine still starting (queued, not in a line, no step begun).
- starting: { ...baseView, stage: "plan", status: "queued", headline: "Getting ready. Nothing needs you.", updatedAt: "2026-12-10T19:59:00.000Z", cost: { spentUsd: 0, limitUsd: 5 } },
+ starting: { ...baseView, stage: "plan", status: "queued", firstStepStarted: false, canMessage: false, headline: "Getting ready. Nothing needs you.", updatedAt: "2026-12-10T19:59:00.000Z", cost: { spentUsd: 0, limitUsd: 5 } },
  working: { ...baseView },
  "plan-approval": {
   ...baseView, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "PLAN_APPROVAL" },
@@ -74,7 +74,8 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
   ...baseView, title: "Rate limit on /login", project: { id: "p-auth", name: "Auth API" }, asked: "Add a rate limit to /login: 5 tries a minute per address.", stage: "proof", status: "stopped", move: { who: "you" },
   headline: "Stopped: the code review could not start.",
   stop: { code: "REVIEW_COULD_NOT_RUN", params: {}, cause: "The code review could not start: files changed while it started.", fixer: "requester", action: { id: "step.retry", label: "Retry review", allowed: true }, evidence: "https://github.com/acme/auth-api/actions/runs/9", attempts: 2 },
-  secondary: [{ id: "review.skip", label: "Continue without review", allowed: true, confirm: "Without the review the proof drops to Partly proven." }],
+  // Code has no "continue without review" action yet, so the review stop offers only its retry and the task's own Stop.
+  secondary: [{ id: "task.stop", label: "Stop", allowed: true, confirm: "Stop this task? The change so far is kept." }],
   proof: { ...PROVEN, level: "partly_proven", requirements: [REQUIREMENTS[1], { ...REQUIREMENTS[2], status: "not_checked", evidence: [] }], pictures: [] }, prs: [], cost: { spentUsd: 0.88, limitUsd: 5 },
  },
  // 7.12 case 3: a failed AI call is "Stopped" with its cause and Retry now, never "Cancelled" with the reason in the last small line.
