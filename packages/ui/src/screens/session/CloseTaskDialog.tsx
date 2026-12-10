@@ -20,7 +20,7 @@ import { TaskCloseProgressStatusView, type TaskCloseProgressStatus } from "./Tas
 /** Interim data-loss warning: a live Close deletes the task's machine and workspace with no unpublished-work check. Always shown before Close can be pressed. */
 const CLOSE_DATA_LOSS_WARNING = "Closing deletes this task's machine. Changes that aren't pushed to GitHub or in a pull request are lost and can't be recovered.";
 /** The tick box on the Close dialog: the open pull requests Rovara opened for this task, by number. */
-export const PR_CHECK_WORDS = (numbers: readonly number[]): string => numbers.length === 1 ? `Also close its pull request (#${numbers[0]})` : `Also close its pull requests (${numbers.map(number => "#" + number).join(", ")})`;
+export const PR_CHECK_WORDS = (numbers: readonly number[]): string => numbers.length === 1 ? `Also close its pull request (#${numbers[0]}) if it has not changed on GitHub` : `Also close its pull requests (${numbers.map(number => "#" + number).join(", ")}) if they have not changed on GitHub`;
 type Unpublished = ReadonlyArray<{ repository: string; reasons: readonly string[] }>;
 /** While a close is not confirmed, how often the dialog reads the task again by itself (read-only). */
 export const CLOSE_CHECK_MS = 5_000;

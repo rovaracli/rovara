@@ -21,7 +21,7 @@ const ok = (body: unknown): ApiResponse => ({ status: 200, body });
 const PRS = [{ repository: "demo", number: 7, url: "https://examplehost/example/demo/pull/7" }];
 const base = sessionFixture();
 const withClose = (extra: Record<string, unknown> = {}) => sessionFixture({ you: { ...base.you, actions: [...base.you.actions, "close"] }, ...extra });
-const BOX = "Also close its pull request (#7)", DELETE = "Close and delete the machine";
+const BOX = "Also close its pull request (#7) if it has not changed on GitHub", DELETE = "Close and delete the machine";
 
 function setup(options: { preview?: (action: "close" | "discard") => ApiResponse } = {}) {
  const f = fakeHost(async (request: ApiRequest) => {
@@ -40,8 +40,8 @@ afterEach(() => { vi.useRealTimers(); });
 const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)); }); };
 
 it("words: one pull request by number, several in a list", () => {
- expect(PR_CHECK_WORDS([7])).toBe("Also close its pull request (#7)");
- expect(PR_CHECK_WORDS([7, 9])).toBe("Also close its pull requests (#7, #9)");
+ expect(PR_CHECK_WORDS([7])).toBe("Also close its pull request (#7) if it has not changed on GitHub");
+ expect(PR_CHECK_WORDS([7, 9])).toBe("Also close its pull requests (#7, #9) if they have not changed on GitHub");
 });
 
 it("shows the box ticked by default, and a press sends the bound close with closePullRequests true", async () => {
