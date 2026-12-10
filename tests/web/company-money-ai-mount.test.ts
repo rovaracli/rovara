@@ -79,14 +79,14 @@ describe("the real router mounts the rebuilt company money / AI pages", () => {
    expect(f.requests.some(request => request.path.startsWith("/v1/app/org/report"))).toBe(false);
   } finally { f.view.unmount(); f.router.dispose(); f.client.clear(); }
  });
- it("the admin shell opens the report as a Spending tab and still reaches the AI pages as Connections tabs", async () => {
+ it("the admin shell opens the report as a Spending tab and still reaches Integrations", async () => {
   const f = mountReal("/app/admin/money/report?range=all", async request => reply(request));
   try {
    await screen.findByRole("heading", { name: "Reports", level: 1 });
    const nav = screen.getByRole("navigation", { name: "Administration" });
-   expect(within(nav).getByRole("link", { name: "Spending" }).getAttribute("aria-current")).toBe("page");
-   expect(within(screen.getByRole("tablist", { name: "Spending" })).getByRole("tab", { name: "Reports" }).getAttribute("aria-selected")).toBe("true");
-   expect(within(nav).getByRole("link", { name: "Connections" }).getAttribute("href")).toBe("/app/admin/connections");
+   expect(within(nav).getByRole("link", { name: "Models and spending" }).getAttribute("aria-current")).toBe("page");
+   expect(within(screen.getByRole("tablist", { name: "Models and spending" })).getByRole("tab", { name: "Reports" }).getAttribute("aria-selected")).toBe("true");
+   expect(within(nav).getByRole("link", { name: "Integrations" }).getAttribute("href")).toBe("/app/admin/connections");
   } finally { f.view.unmount(); f.router.dispose(); f.client.clear(); }
  });
 

@@ -23,7 +23,7 @@ test("the Wiki opens at its index, then a page of section cards with source chip
   // One project frame: the name, the repository and the one tab row are the project page's, with Wiki the selected tab; the wiki draws no breadcrumb or second tab row.
   await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
   await expect(wiki.tab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tablist", { name: "Project" }).getByRole("tab")).toHaveText(["Tasks", "Environment", "Wiki", "How we work", "Settings"]);
+  await expect(page.getByRole("tablist", { name: "Project" }).getByRole("tab")).toHaveText(["Tasks", "Setup", "Settings"]);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   await expect(wiki.rows.first()).toBeVisible();
   expect(await violations(page)).toEqual([]);
@@ -101,8 +101,9 @@ test("empty and edge states: no wiki yet, a build running, a stopped build, and 
   await expect(wiki.root).toContainText("Last build: stopped");
   await setWiki(page, PROJECT, { off: true });
   await page.goto(ROUTES.project(PROJECT));
-  await expect(page.getByRole("tab", { name: "How we work" })).toBeVisible();
-  await expect(wiki.tab).toHaveCount(0);
+  await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
+  await expect(wiki.tab).toHaveAttribute("aria-selected", "true");
+  await expect(wiki.sectionHeading).toHaveCount(0);
 });
 
 test("a person with a role on the project (Sam) reads the wiki too", async ({ page }) => {

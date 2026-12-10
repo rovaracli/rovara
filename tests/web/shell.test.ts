@@ -17,21 +17,22 @@ import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
+import { todayRows } from "./support/today-fixture.js";
 const features = { localAgents: true, usage: false, admin: false, chains: false, notices: false, describe: false };
 const nav: AppNav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya", orgRole: "member" }, org: { name: "Acme" }, homeCount: 3, projects: [{ name: "payments", agents: [{ agentId: "agt_aaaaaaaaaaaaaaaaaaaa", name: "Payments expert", running: 1, needsYou: 1 }] }], shared: { agents: [], sessions: [] }, features });
 function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav = nav, state?: unknown, environment?: () => { label?: string }) {
- // Home's number is shown once the reads behind it have answered (never a made-up 0), so the reads that matter answer: Code's Home counts 3.
- const f = fakeHost(async r => (r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: value.homeCount ?? 0 } } : r.path === "/v1/app/sessions" || r.path === "/v1/app/involved" ? { status: 200, body: { tasks: [] } } : { status: 200, body: value })), query = createQueryClient();query.setQueryData(["nav"], value);
+ // Today's number is shown once the task list has answered (never a made-up 0): three of these rows need the person (one-plan 7.4).
+ const f = fakeHost(async r => (r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: value.homeCount ?? 0 } } : r.path === "/v1/app/sessions" ? { status: 200, body: { tasks: todayRows() } } : r.path === "/v1/app/involved" ? { status: 200, body: { tasks: [] } } : { status: 200, body: value })), query = createQueryClient();query.setQueryData(["nav"], value);
  f.host.storage.set("rovara.theme", theme);if (environment !== undefined) f.host.environment = environment;
  const router = createMemoryRouter(appRoutes(value.features), { initialEntries: [state === undefined ? path : { pathname: path, state }] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(RouterProvider, { router }) }) }) }));
  return { ...ui, ...f, query, router, close: () => { ui.unmount();router.dispose();query.clear(); } };
 }
 it("renders an ordered readable sidebar with waiting counts and status words", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home", level: 1 });
- expect(await screen.findByRole("link", { name: "Home, 3 waiting" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
+ const f = shell();await screen.findByRole("heading", { name: "Today", level: 1 });
+ expect(await screen.findByRole("link", { name: "Today, 3 need you" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
  const links = [...screen.getByRole("navigation", { name: "Workspace" }).querySelectorAll("a")].map(link => link.textContent);
- expect(links.indexOf("Work")).toBeGreaterThan(links.findIndex(text => text?.startsWith("Home")));expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();f.close();
+ expect(links.indexOf("Tasks")).toBeGreaterThan(links.findIndex(text => text?.startsWith("Today")));expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();f.close();
 });
 it("omits disabled routes and shows the exact not-found copy", async () => {
  const f = shell("/app/usage");expect(await screen.findByText("We couldn't find that. It may not exist, or it hasn't been shared with you.")).toBeTruthy();f.close();
@@ -40,7 +41,7 @@ it("does not call an API for signup or signed out routes", async () => {
  for (const path of ["/app/signup", "/app/signed-out"]) { const f = shell(path);await screen.findByRole("heading", { level: 1 });expect(f.request).not.toHaveBeenCalled();expect(screen.queryByRole("navigation", { name: "Workspace" })).toBeNull();f.close(); }
 });
 it("focuses the new heading on a route change", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });fireEvent.click(await screen.findByRole("link", { name: "Work" }));await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Work" })));f.close();
+ const f = shell();await screen.findByRole("heading", { name: "Today" });fireEvent.click(await screen.findByRole("link", { name: "Tasks" }));await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Tasks" })));f.close();
 });
 it("follows a project link in the sidebar from an agent page whose profile tray is open", async () => {
  // Opened from the directory, an agent's profile is a tray over the page. It must not take the click meant for the sidebar (it used to close itself and go back instead).
@@ -54,7 +55,7 @@ it("opens the workspace menu and returns focus when it closes", async () => {
  vi.stubGlobal("innerWidth", 390);
  const f = shell();
  try {
-  await screen.findByRole("heading", { name: "Home" });
+  await screen.findByRole("heading", { name: "Today" });
   const menu = screen.getByRole("button", { name: "Open workspace menu" });
   menu.focus();fireEvent.click(menu);
   expect(await screen.findByRole("dialog", { name: "Workspace" })).toBeTruthy();
@@ -69,13 +70,13 @@ it("opens the workspace menu and returns focus when it closes", async () => {
  }
 });
 it("signs out from the account menu through the host without beginning another sign in", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Home" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+ const f = shell();await screen.findByRole("heading", { name: "Today" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
  await waitFor(() => expect(f.host.signOut).toHaveBeenCalledTimes(1));expect(f.host.signIn).not.toHaveBeenCalled();f.close();
 });
 it("shows the environment's label beside the logo on a labelled environment, and nothing on production", async () => {
- const beta = shell("/app", "light", nav, undefined, () => ({ label: "Beta" }));await screen.findByRole("heading", { name: "Home" });
+ const beta = shell("/app", "light", nav, undefined, () => ({ label: "Beta" }));await screen.findByRole("heading", { name: "Today" });
  expect(screen.getAllByTestId("environment-pill").map(pill => pill.textContent)).toContain("Beta");beta.close();
- const production = shell();await screen.findByRole("heading", { name: "Home" });
+ const production = shell();await screen.findByRole("heading", { name: "Today" });
  expect(screen.queryByTestId("environment-pill")).toBeNull();production.close();
 });
 it("uses exact trial guidance", () => {
@@ -86,7 +87,7 @@ it("distinguishes a failed chunk import from another page error", () => {
  const first = renderUi(h(PageError, { error: new TypeError("Failed to fetch dynamically imported module") }));expect(screen.getByText("Rovara was updated. Reload to continue.")).toBeTruthy();expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();first.unmount();
  const second = renderUi(h(PageError, { error: new Error("private upstream text") }));expect(screen.getByText("Something went wrong on this page.")).toBeTruthy();expect(screen.queryByText("private upstream text")).toBeNull();second.unmount();
 });
-for (const theme of ["light", "dark"] as const) it("has no automated accessibility violations in " + theme, async () => { const f = shell("/app", theme);await screen.findByRole("heading", { name: "Home" });await expectNoAxeViolations(f.container);f.close(); });
+for (const theme of ["light", "dark"] as const) it("has no automated accessibility violations in " + theme, async () => { const f = shell("/app", theme);await screen.findByRole("heading", { name: "Today" });await expectNoAxeViolations(f.container);f.close(); });
 it("marks admin routes web-only and does not add them when the server disables admin", () => {
  const routes = appRoutes({ ...features, admin: true, usage: true });const children = routes.flatMap(route => route.children ?? []);expect(children.find(route => route.path === "admin/*")?.handle).toEqual({ webOnly: true, bleed: true });expect(appRoutes(features).flatMap(route => route.children ?? []).some(route => route.path === "admin/*")).toBe(false);
 });

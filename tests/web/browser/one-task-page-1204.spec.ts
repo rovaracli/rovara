@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixtures.js";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { HomePage, InboxPage, PROJECT, ProjectPage, SessionPage, seedInbox } from "./pages/index.js";
+import { InboxPage, PROJECT, ProjectPage, SessionPage, seedInbox } from "./pages/index.js";
 
 // Batch 1204Y: a task has ONE page. The Now bar under the header holds the one current decision (Approve / Request changes inline); the stage row is its progress and its menu; the story is the wide column
 // and the work opens in a side panel. An older `?view=details` link lands on the page with the right stage open, and the Inbox and Home decide the same card with the same buttons.
@@ -147,17 +147,4 @@ test("the Inbox shows the same decision, approves it in place and leaves a recei
   await shot(page, "inbox-approved");
 });
 
-test("Home decides the same card with the same buttons", async ({ page }) => {
-  const waiting = await planWaiting(page);
-  await new ProjectPage(page).open(PROJECT);
-  await new ProjectPage(page).startWork(`Home approve ${String(Date.now())}`);
-  await expect.poll(() => waiting.taskId()).not.toBe("");
-  const home = new HomePage(page);
-  await home.open();
-  await expect(home.decisions).toBeVisible();
-  const card = home.decisions.getByRole("listitem").first();
-  await expect(card.getByRole("button", { name: "Request changes" })).toBeVisible();
-  await card.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect.poll(() => waiting.sent).toEqual(["approve"]);
-  await expect(home.decisions).toHaveCount(0);
-});
+// One-plan 7.4: Home's decision cards are gone (Today lists the task and opens its page at the action); the task page and the Inbox above decide the same card.

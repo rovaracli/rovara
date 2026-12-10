@@ -52,7 +52,7 @@ test("Cost and time says it is not connected yet while Code has no report, and t
   await expect(page.getByText("Rovara can't read this here yet.")).toBeVisible();
   await expect(admin.loading).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(admin.link("Spending")).toHaveAttribute("aria-current", "page");
+  await expect(admin.link("Models and spending")).toHaveAttribute("aria-current", "page");
   await expect(admin.tab("Reports")).toHaveAttribute("aria-selected", "true");
 });
 

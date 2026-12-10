@@ -139,8 +139,8 @@ it("a plain read failure with no write shows the neutral default, never 'Nothing
  expect(writes(app)).toHaveLength(0);
  app.close();
 });
-it("an Audit and an Overview re-read that fails transiently keep their facts with the Reconnecting line", async () => {
- for (const [path, fact, url] of [["/app/admin/audit", "Updated company rules", AUDIT], ["/app/admin", "Open People and access", "/v1/app/org/members"]] as const) {
+it("an Audit re-read that fails transiently keep their facts with the Reconnecting line", async () => {
+ for (const [path, fact, url] of [["/app/admin/audit", "Updated company rules", AUDIT]] as const) {
   let failing = false;
   const app = await mount(path, r => r.path.split("?")[0] === url && failing ? down() : reply(r));
   const label = path === "/app/admin/audit" ? "Refresh" : "Refresh";
@@ -196,8 +196,8 @@ it("a settings re-read in flight keeps the page title, the facts and the section
  await screen.findByText("Review every change");
  held.app.close();
 });
-it("the same for Audit and Overview: the facts stay while the page is read again", async () => {
- for (const [path, fact, url, label] of [["/app/admin/audit", "Updated company rules", AUDIT, "Refresh"], ["/app/admin", "Open People and access", "/v1/app/org/members", "Refresh"]] as const) {
+it("the same for Audit: the facts stay while the page is read again", async () => {
+ for (const [path, fact, url, label] of [["/app/admin/audit", "Updated company rules", AUDIT, "Refresh"]] as const) {
   let holdIt = false; const slot: { release?: (r: ApiResponse) => void } = {};
   const app = await mount(path, r => (r.path.split("?")[0] === url && holdIt ? new Promise<ApiResponse>(done => { holdIt = false; slot.release = done; }) : reply(r)));
   const button = await screen.findByRole("button", { name: label });

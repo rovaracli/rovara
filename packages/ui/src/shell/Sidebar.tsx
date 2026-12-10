@@ -11,7 +11,8 @@ import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
 import { useInboxBadge } from "../api/inbox.js";
 import { ApiError } from "../api/errors.js";
-import { tasksUnread, useNeedsYou } from "../api/needs-you.js";
+import { tasksUnread } from "../api/needs-you.js";
+import { useToday } from "../api/today.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
 import { homeCountWords, inboxCountWords } from "./count-words.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
@@ -28,32 +29,30 @@ export function Sidebar(props: SidebarProps) {
 }
 
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
- const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), home = useHome(nav.homeCount === undefined && host.kind === "web");
- // The same count Home and Inbox say (api/needs-you.ts); until its reads settle, Code's own total.
- const { needs, tasks: needTasks, decisions: needDecisions, home: needHome } = useNeedsYou(host.kind === "web"), web = host.kind === "web";
- // The number is shown only once it is known (G1205): a web page whose "Needs you" reads have not settled has no number yet, never a made-up 0. Another host never reads them, so it keeps Code's own total.
- const homeCount: number | undefined = needs?.count ?? (web ? undefined : home.data?.total ?? nav.homeCount ?? 0), homeKnown = homeCount !== undefined, shownHome = homeCount ?? 0;
- const unchecked = tasksUnread(needTasks) || needDecisions.isError || needHome.isError;
- // A failed read is shown as "?" (never a number, never the loading skeleton) and said once per failure in the console, so it is never silent (G1205).
- const failedReads = [needTasks.isError ? "tasks" : "", needDecisions.isError ? "decisions" : "", needHome.isError ? "home" : ""].filter(name => name !== "").join(",");
- useEffect(() => { if (web && failedReads !== "") console.warn("rovara.home_count_unchecked", { reads: failedReads }); }, [web, failedReads]);
- // A read that failed is asked for again by itself (Batch 1205G, gap 21): the Home number and the Workspace list came back only on a reload before.
- const retryNeeds = useEffectEvent((reads: string) => { if (reads.includes("tasks")) void needTasks.refetch(); if (reads.includes("decisions")) void needDecisions.refetch(); if (reads.includes("home")) void needHome.refetch(); });
+ const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), web = host.kind === "web";
+ // The one "Needs you" number (one-plan 7.4): Today's own list, from the same task-list read, so the badge and the page can never disagree. Another host keeps Code's own total.
+ const { count, tasks: needTasks } = useToday(web), home = useHome(!web && nav.homeCount === undefined);
+ const unchecked = web && tasksUnread(needTasks);
+ // A failed read is known: it says "couldn't check", never a skeleton that waits forever.
+ const homeCount: number | undefined = web ? count ?? (unchecked ? 0 : undefined) : home.data?.total ?? nav.homeCount ?? 0, homeKnown = homeCount !== undefined, shownHome = homeCount ?? 0;
+ useEffect(() => { if (unchecked) console.warn("rovara.home_count_unchecked", { reads: "tasks" }); }, [unchecked]);
+ // A read that failed is asked for again by itself (Batch 1205G, gap 21).
+ const retryNeeds = useEffectEvent(() => { void needTasks.refetch(); });
  useEffect(() => {
-  if (!web || failedReads === "") return undefined;
-  const timer = setInterval(() => { retryNeeds(failedReads); }, SIDEBAR_RETRY_MS);
+  if (!unchecked) return undefined;
+  const timer = setInterval(() => { retryNeeds(); }, SIDEBAR_RETRY_MS);
   return () => { clearInterval(timer); };
- }, [web, failedReads]);
+ }, [unchecked]);
  const unread = inbox.data?.unread ?? 0;
  // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
  const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
+ // One-plan C.3: two daily places, Today and Tasks. The Inbox (unread updates, not decisions) stays while Code serves one, until Today can act on its rows.
  const primary = [
-  // The two numbers count different things, and each badge says which in its accessible name, which the page it opens shows as a visible chip (G1204-78, G1204-114): Home, what is waiting for the person's decision or action; Inbox, the updates they have not read.
-  { name: "Home", label: !homeKnown ? "Home" : unchecked && shownHome === 0 ? "Home, couldn't check what needs you" : `Home, ${shownHome} waiting`, hint: homeKnown ? homeCountWords(shownHome) : undefined, to: paths.home, icon: House, count: shownHome },
-  { name: "Work", label: "Work", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
-  // The link stays while the badge read is on its way and when it failed for a passing reason (a slow or busy Code, as on a task page): only Code saying it has no inbox, or refusing this person, removes it, so the menu does not change under the person's hand (G1204-77).
- ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${unread} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
+  { name: "Today", label: !homeKnown ? "Today" : unchecked && shownHome === 0 ? "Today, couldn't check what needs you" : `Today, ${String(shownHome)} need${shownHome === 1 ? "s" : ""} you`, hint: homeKnown ? homeCountWords(shownHome) : undefined, to: paths.home, icon: House, count: shownHome },
+  { name: "Tasks", label: "Tasks", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
+  // The link stays while the badge read is on its way and when it failed for a passing reason: only Code saying it has no inbox, or refusing this person, removes it (G1204-77).
+  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${String(unread)} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}
@@ -65,7 +64,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.name === "Home" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Home" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
+      rightSection={item.name === "Today" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Today" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
        {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })} {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>

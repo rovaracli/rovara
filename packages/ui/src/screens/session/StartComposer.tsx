@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ActionIcon, Button, Fieldset, Flex, Group, Loader, Paper, Radio, Stack, Text, Textarea } from "@mantine/core";
+import { ActionIcon, Button, Flex, Group, Loader, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
 import { Link } from "react-router";
@@ -34,10 +34,17 @@ export const TOO_MANY_WORDS = "You already have the most tasks that can wait to 
 const isLineFull = (message: string): boolean => /tasks waiting to start/u.test(message);
 const icon = { size: 15, strokeWidth: 1.7, "aria-hidden": true } as const;
 type Path = "quick" | "full";
-const PATH_WORDS: Record<Path, { name: string; what: string }> = {
- quick: { name: "Quick", what: "Rovara goes from your request to a short plan, with no separate spec, and waits for your approval before it builds. Best for small, clear changes." },
- full: { name: "Full", what: "Rovara writes a spec and a plan, and waits for your go-ahead before it builds. Best for larger or riskier work." },
-};
+/**
+ * One-plan D5: Rovara picks "plan first" or "just do it", says why, and the person can switch. The engine's two paths keep their names inside (quick, full); a person never sees them.
+ * Both still ask for approval before building (D4): "just do it" is a short plan, "plan first" a full one.
+ */
+export const PICK_WORDS: Readonly<Record<Path, { name: string; line: string; why: string; switchTo: string }>> = Object.freeze({
+ quick: { name: "Just do it", line: "Rovara will just do it: a short plan for you to approve, then the change.", why: "It looks small and clear.", switchTo: "Plan first instead" },
+ full: { name: "Plan first", line: "Rovara will plan first and ask you to approve before it builds.", why: "It looks larger or riskier.", switchTo: "Just do it instead" },
+});
+/** What the pick line says before Rovara has read the request, or when it could not size it. */
+export const PICK_UNSIZED_WORDS = "Rovara picks how to start once you describe the work.";
+export const PICK_CHOSEN_WORDS = "You chose this.";
 
 /**
  * Which process runs the work, read only from "How we work" data the page already has (it never asks for it): the project's own process by the name its roster gives it, the
@@ -47,9 +54,9 @@ function useRunsLine(project: string | undefined, agents: readonly { agentId: st
  const loaded = useHowWeWork(project ?? "", false).data;
  // When the page cannot name the process there is no line: "this project's process" said nothing.
  if (loaded === undefined) return undefined;
- if (loaded.process.kind === "builtin") return "Runs: the built-in process (Rovara Code)";
+ if (loaded.process.kind === "builtin") return undefined;
  const name = agents.find(agent => agent.agentId === loaded.process.agentId)?.name;
- return name === undefined ? undefined : "Runs: " + name + " (Rovara Code)";
+ return name === undefined ? undefined : "Runs: " + name;
 }
 
 /** How long typing must pause, and how much must be typed, before the instant answer is tried (G1205-245). */
@@ -66,7 +73,7 @@ function AnswerPanel({ project, answer, repositories }: { project: string; answe
 }
 
 /** What the choice says while Rovara reads the project to see that the person may start work on it. */
-export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this project. You can choose Quick or Full now.";
+export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this project. You can describe the work now.";
 
 /**
  * The one "start a task" box. `page` is the whole-screen version on /app/sessions/new (project picker, centered); `compact` sits on a project page, whose project it is fixed to.
@@ -75,7 +82,7 @@ export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this 
  */
 export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID, initialText = "" }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string; /** Text to start with (a stopped queued task's "Start again"): the person reads it and sends it. */ initialText?: string }) {
  const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
- const field = useId(), pathName = useId(), page = variant === "page";
+ const field = useId(), page = variant === "page";
  const projects = useProjects(page);
  const [selection, setSelection] = useState(fixed ?? initialProject);
  const [agent, setAgent] = useState(initialAgent);
@@ -87,7 +94,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const projectAllowsStart = overview.isSuccess && overview.data.project.name === project && overview.data.project.status === "active" && overview.data.you.canStartWork;
  const roster = useAgents("all", project, projectAllowsStart);
  const workflows = [
-  { value: ROVARA_CODE_AGENT_ID, label: "Rovara Code" },
+  { value: ROVARA_CODE_AGENT_ID, label: "Rovara" },
   ...(projectAllowsStart && roster.isSuccess ? roster.data.agents
    .filter(item => item.agentId !== ROVARA_CODE_AGENT_ID && item.status === "active" && !item.disabled && agentAllows(item, "use"))
    .map(item => ({ value: item.agentId, label: visibleText(item.name) })) : []),
@@ -153,6 +160,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      const suggestion = await answers.suggest(project, { requestId: crypto.randomUUID(), text: question });
      // Start reuses this read for the same text, so a hint never spends a second suggestion (and its rate allowance) when the button is pressed.
      if (suggestion.classifier === "ok") hintSuggestion.current = { key: project + "\u0000" + question, value: suggestion };
+     // Rovara's pick shows before Start, with why (D5): the person sees what Start will do and can switch.
+     if (live && suggestion.classifier === "ok" && (suggestion.pick === "quick" || suggestion.pick === "full")) setSuggested(suggestion.pick);
      if (!live || suggestion.kind === "small_talk" || suggestion.classifier !== "ok" || suggestion.pick !== "answer") return;
      const value = await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) });
      if (live) setAnswer({ question, value });
@@ -188,7 +197,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      // The estimate for this text was already on screen beside the Start button (which names the most it should cost), so a pick of Full starts at once; only a changed estimate asks for another look.
      const shown = preview?.inputText === text;
      if (changed || (selected === "full" && reviewPath !== "full" && !shown)) {
-      setCostChange(changed ? "Cost estimate changed. " + quoteCostSummary(before) + " → " + quoteCostSummary(refreshed) + ". Review before starting." : "Full path selected. Review before starting.");setReviewPath(selected);return;
+      setCostChange(changed ? "Cost estimate changed. " + quoteCostSummary(before) + " → " + quoteCostSummary(refreshed) + ". Review before starting." : "Plan first selected. Review before starting.");setReviewPath(selected);return;
      }
      }
     }
@@ -215,14 +224,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    setModelRefused(failure instanceof ApiError && failure.code === MODEL_NOT_ALLOWED);
   } finally { sending.current = false;setBusy(false);setWorking(undefined); }
  }
- /** Answers the question in place (answer first, nothing started); an unclear text ends in the one "Start a Quick task" button. */
- async function ask(question: string) {
-  if (project === undefined) return;
-  sending.current = true;setBusy(true);setWorking(A.ANSWERING);setError(undefined);
-  try { setAnswer({ question, value: await answers.ask(project, { requestId: crypto.randomUUID(), question: question.slice(0, 1_000) }) }); }
-  catch (failure) { setError(fixedAnswerWords(failure, A.FAILED)); }
-  finally { sending.current = false;setBusy(false);setWorking(undefined); }
- }
  /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
   if (blocked || sending.current || project === undefined) return;
@@ -231,8 +232,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   if (reviewPath !== undefined) { void start(reviewPath);return; }
   // A path the person picked is the answer: no classifier, no card.
   if (chosen !== undefined) { void start(chosen);return; }
+  // Rovara's pick for this text is already on screen: Start does exactly what the line says.
+  if (suggested !== undefined && hintSuggestion.current?.key === project + "\u0000" + text.trim()) { void start(suggested);return; }
   sending.current = true;setBusy(true);setSuggesting(true);setError(undefined);setSaid(undefined);setOffer(undefined);setAnswer(undefined);
-  let next: "legacy" | "start-quick" | undefined;
+  let next: "legacy" | "start-quick" | "start-full" | undefined;
   try {
    const hintKey = project + "\u0000" + text.trim();
    const suggestion = hintSuggestion.current?.key === hintKey ? hintSuggestion.current.value : await answers.suggest(project, { requestId: crypto.randomUUID(), text: text.trim() });
@@ -240,26 +243,24 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    // No classifier is set up here: the box does what it always did.
    else if (suggestion.classifier === "unavailable") next = "legacy";
    // The check could not run (the classifier is Code's; this box only shows its answer): nothing is suggested, because no path was worked out. Just answer, Quick and Full are equal choices (INTAKE-WORDING-1207).
-   else if (suggestion.classifier === "failed") setOffer({ text: text.trim(), pick: undefined, why: "failed" });
+   // Start always starts (one-plan 7.5): a request Rovara could not size starts small, and the pick line said so.
+   else if (suggestion.classifier === "failed") next = "start-quick";
    else if (suggestion.pick === "quick") { setSuggested("quick");next = "start-quick"; }
-   else if (suggestion.pick === "full") { setSuggested("full");setOffer({ text: text.trim(), pick: "full", why: "large" }); }
+   else if (suggestion.pick === "full") { setSuggested("full");next = "start-full"; }
    // A question is answered beside the box as it is typed (a side hint); Start itself always starts the task, Quick unless the person picked Full (G1205-245).
    else next = "start-quick";
   } catch (failure) {
    // A suggestion that cannot be had never blocks the work or guesses a path: the person chooses. A rate refusal says so in its own fixed words, and the choice stays open.
    // A Code that does not serve the suggestion route (by its code, never its words): the box starts as it always did.
    if (failure instanceof ApiError && failure.code === "NOT_ON_CODE_YET") next = "legacy";
-   else {
-    if (failure instanceof ApiError && failure.status === 429) setError(fixedAnswerWords(failure, A.FAILED));
-    setOffer({ text: text.trim(), pick: undefined, why: "failed" });
-   }
+   else if (failure instanceof ApiError && failure.status === 429) setError(fixedAnswerWords(failure, A.FAILED));
+   else next = "start-quick";
   } finally { sending.current = false;setBusy(false);setSuggesting(false); }
   if (next === "legacy") void start();
   else if (next === "start-quick") void start("quick");
+  else if (next === "start-full") void start("full");
  }
- const choose = (pick: StartSuggestPick) => { setOffer(undefined);if (pick === "answer") void ask(text.trim());else void start(pick); };
- const canStart = overview.data?.you.canStartWork === true, repositories = overview.data?.project.repositories ?? [];
- const choices: StartSuggestPick[] = ["answer", "quick", "full"], choiceWords = { answer: A.CHOICE_ANSWER, quick: A.CHOICE_QUICK, full: A.CHOICE_FULL } as const;
+ const repositories = overview.data?.project.repositories ?? [];
 
  const noProject = page && projects.isSuccess && projectOptions.length === 0;
  const projectError = project !== undefined && overview.isError;
@@ -267,7 +268,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
  // On a project page the box is for people who can start work there; nobody else is shown it.
  if (!page && cantStartHere) return null;
- const label = workflow === undefined ? "What should this session do?" : "What should " + workflow.label + " do?";
+ const label = workflow === undefined ? "What should Rovara do?" : "What should " + workflow.label + " do?";
  const shownPath = chosen ?? suggested ?? "quick";
  // Once the estimate for this text is on screen, the button says the most the chosen path should cost ("Start, up to $9.86"): one clear step, no second look needed.
  const shownQuote = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? preview.quote : undefined;
@@ -277,9 +278,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // A Full quote prices only planning, so its button says that ("Start, planning up to $0.60"): both paths name a cost (G1204-83).
  const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
  const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, up to " + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
- const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "New session" : "Start work"} data-testid="start-composer" data-variant={variant}
+ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant}
   onSubmit={event => { event.preventDefault();void press(); }}>
-  {page && <h1 tabIndex={-1} className="rv-visually-hidden">New session</h1>}
+  {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
   {page && <Flex gap={4} wrap="wrap" align="center">
    <SessionOptionMenu label="Project" emptyLabel={projects.isPending ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
     options={projectOptions} value={project ?? null} onChange={changeProject} searchable
@@ -294,28 +295,22 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
      onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
-    {/* The choice is on the page from the start, before a project is picked (then it only waits): a start box with no Quick or Full left people unsure what Start would do. */}
-    {/* Not hidden while Rovara checks the project (about 3 s): the choice shows at once, greyed, and a line says what it waits for. It goes away only for a project the person cannot start work on. */}
-    {isCode && !noProject && !cantStartHere && !projectError && <Fieldset legend="How should Rovara run it?" disabled={locked || project === undefined} data-testid="start-path" variant="unstyled" p={0} m={0}>
-     <Radio.Group name={pathName} value={shownPath} onChange={value => { setChosen(value === "full" ? "full" : "quick");setOffer(undefined);setReviewPath(undefined); }}>
-      {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks, and the whole page then fails to draw. */}
-      <Flex wrap="wrap" gap="xs">
-       {(["quick", "full"] as const).map(value => <Radio key={value} value={value} label={PATH_WORDS[value].name} description={PATH_WORDS[value].what} flex="1 1 14rem" />)}
-      </Flex>
-     </Radio.Group>
-     {!projectAllowsStart && project !== undefined && overview.isPending && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-checking">{CHECKING_PROJECT_WORDS}</Text>}
-     {chosen === undefined && suggested !== undefined && <Text size="sm" c="dimmed" role="status" mt="xs" data-testid="start-path-suggested">Rovara suggests {suggested === "full" ? "Full" : "Quick"} for this request. Change it here if you want the other.</Text>}
-    </Fieldset>}
+    {/* One-plan D5: Rovara's pick and why, in one line, with one switch. It replaces the Quick and Full choice. Not shown for a project the person cannot start work on. */}
+    {isCode && !noProject && !cantStartHere && !projectError && <Group gap="xs" wrap="wrap" data-testid="start-path" role="group" aria-label="How Rovara will start">
+     <Text size="sm" role="status" data-testid="start-path-line">{chosen === undefined && suggested === undefined ? PICK_UNSIZED_WORDS : PICK_WORDS[shownPath].line + " " + (chosen !== undefined ? PICK_CHOSEN_WORDS : PICK_WORDS[shownPath].why)}</Text>
+     <Button variant="subtle" size="compact-sm" disabled={locked || project === undefined} data-testid="start-path-switch" onClick={() => { setChosen(shownPath === "full" ? "quick" : "full");setOffer(undefined);setReviewPath(undefined); }}>{PICK_WORDS[shownPath].switchTo}</Button>
+     {!projectAllowsStart && project !== undefined && overview.isPending && <Text size="sm" c="dimmed" role="status" w="100%" data-testid="start-path-checking">{CHECKING_PROJECT_WORDS}</Text>}
+    </Group>}
     {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
     {/* Before Start, inside the box: with no check Rovara can run, the result will not be verified automatically. People who may edit the project get the way to set checks up. */}
-    {!noProject && isCode && projectAllowsStart && noChecks && <AmberNotice testId="start-no-checks"><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} />{overview.data?.you.canEditSettings === true && project !== undefined && <> <Link to={paths.project(project) + "?tab=environment"} data-testid="start-set-up-checks">Set up checks</Link></>}</Text></AmberNotice>}
+    {!noProject && isCode && projectAllowsStart && noChecks && <AmberNotice testId="start-no-checks"><Text size="sm"><VisibleText text={HOW_WE_WORK_NO_CHECKS_WORDS} />{overview.data?.you.canEditSettings === true && project !== undefined && <> <Link to={paths.project(project) + "?tab=setup"} data-testid="start-set-up-checks">Set up checks</Link></>}</Text></AmberNotice>}
     <Flex align="center" justify="flex-end" wrap="wrap" gap="sm">
      {projectAllowsStart && (workflows.length > 1 || !isCode) &&
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
      <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
      {page && upTo === undefined && planningUpTo === undefined && limitBelow === undefined
       ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
-       aria-label="Start session" title="Start session"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
+       aria-label="Start" title="Start"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
       // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.
       : <Button type="submit" {...(limitBelow === undefined ? {} : { variant: "default" })} {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : startLabel}</Button>}
     </Flex>
@@ -331,7 +326,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {projects.isError && <Text size="sm" role="alert">Couldn't load your projects. <Button variant="subtle" size="compact-sm" onClick={() => { void projects.refetch(); }}>Retry</Button></Text>}
   {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
   {projectError && <Text size="sm" role="alert">Couldn't check whether you can start work on this project. <Button variant="subtle" size="compact-sm" onClick={() => { void overview.refetch(); }}>Retry</Button></Text>}
-  {cantStartHere && <Text size="sm" role="alert">You can't start a session on this project. Choose another project.</Text>}
+  {cantStartHere && <Text size="sm" role="alert">You can't start work on this project. Choose another project.</Text>}
   {projectAllowsStart && !isCode && roster.isError && <Text size="sm" role="alert">Couldn't check workflow availability. <Button variant="subtle" size="compact-sm" onClick={() => { void roster.refetch(); }}>Retry</Button></Text>}
   {workflowUnavailable && <Text size="sm" role="alert">This workflow isn't available on this project. Choose a different project or workflow.</Text>}
   {error !== undefined && full === "line" && <Paper withBorder p="sm" radius="md" role="status" data-testid="start-work-error"><Text size="sm"><VisibleText text={error} /></Text></Paper>}
@@ -340,18 +335,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {full !== undefined && <OpenTasksToClose mode={full} onClosed={() => { setFull(undefined);setError(undefined); }} />}
   {suggesting ? <Text size="sm" c="dimmed" role="status">{A.SUGGESTING}</Text> : working !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="start-working">{working}</Text>}
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
-  {offer !== undefined && <Paper withBorder p="md" radius="md" role="group" aria-label="Choose how to handle this" data-testid="start-choice-card">
-   <Stack gap="sm">
-    <Text size="sm"><VisibleText text={offer.why === "large" ? A.CARD_LARGE : A.CARD_FAILED} /></Text>
-    <Group gap="xs">{choices.map(pick => <Button key={pick} variant={offer.pick !== undefined && pick === offer.pick ? "filled" : "default"}
-     data-testid={"start-choice-" + pick} disabled={pick !== "answer" && !canStart} onClick={() => choose(pick)}>
-     {choiceWords[pick]}{offer.pick !== undefined && pick === offer.pick ? " (" + A.RECOMMENDED + ")" : ""}
-    </Button>)}</Group>
-   </Stack>
-  </Paper>}
   {project !== undefined && <AnswerPanel project={project} answer={answer} repositories={repositories} />}
   {opening && !busy && <Text size="sm" role="status" data-testid="session-opening">{OPENING_TASK}</Text>}
-  {accepted && !opening && queued === undefined && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Live</Link> to find its session.</Text>}
+  {accepted && !opening && queued === undefined && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Tasks</Link> to find it.</Text>}
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
  </Stack>;
  return page

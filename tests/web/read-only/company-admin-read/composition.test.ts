@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 import { audit, pendingSettings, project, refused, reply, settings } from "./fixtures.js";
 import { mount } from "./mount.js";
 
-const pages = ["/app/admin", "/app/admin/settings", "/app/admin/audit"] as const;
+const pages = ["/app/admin/settings", "/app/admin/audit"] as const;
 const here = () => screen.getByRole("region", { name: "Company administration" });
 const writeButtons = /^(Change rules|Save rules|Add a rule|Approve this change|Reject this change|Withdraw my change|Remove rule \d+)$/;
 
@@ -13,9 +13,7 @@ it.each(pages)("failed read at %s shows one 4e error block with a retry and a co
  await mount(path, r => r.path === "/v1/app/me" ? reply(r) : refused(503));
  const alert = await screen.findByText("Rovara couldn't read this page");
  const block = alert.closest("section")!;
- expect(block.textContent).toContain(path === "/app/admin" ? "Rovara couldn't load the people in your company" : "Rovara can't tell yet. The latest read failed");
- // The overview says what to do next in plain words and points to the reference for support; the page still shows its links to Spending and People.
- if (path === "/app/admin") { expect(block.textContent).toContain("Choose Load again. If it keeps failing, send the reference below to Rovara support."); expect(block.textContent).not.toContain("Rovara can't tell yet"); }
+ expect(block.textContent).toContain("Rovara can't tell yet. The latest read failed");
  expect(within(block).getAllByRole("button").map(button => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Load again", "Copy reference"]);
  expect(block.textContent).toMatch(/Ref [A-Z-]+READ-FAILED/);
  expect(within(here()).queryAllByRole("button").filter(button => writeButtons.test(button.textContent ?? ""))).toHaveLength(0);
@@ -28,13 +26,6 @@ it("a refused read (access lost) wipes the details and shows the 4e error block 
  expect(alert.textContent).toMatch(/Ref [A-Z-]+ACCESS-LOST/);
  expect(within(alert).getAllByRole("button").map(button => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Load again", "Copy reference"]);
  expect(screen.queryByText("Updated company rules")).toBeNull();
-});
-it("a member with no records still sees the directory, with a zero count in the header", async () => {
- await mount("/app/admin", r => r.path === "/v1/app/org/members" ? { status: 200, body: { members: [] } } : reply(r));
- expect((await screen.findAllByText(/0 people/)).length).toBeGreaterThan(0);
- expect(screen.queryByRole("list", { name: "Needs an owner or admin" })).toBeNull();
- expect(screen.queryAllByRole("img", { name: "Unknown" })).toHaveLength(0);
- expect(within(screen.getByRole("list", { name: "Company destinations" })).getAllByRole("listitem")).toHaveLength(2);
 });
 it("shows the current rules once in Company policy when no change is pending, with Change rules offered and no pending card", async () => {
  await mount("/app/admin/settings", r => r.path === "/v1/app/org/settings" ? { status: 200, body: settings } : reply(r));

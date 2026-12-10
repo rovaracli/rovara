@@ -133,11 +133,11 @@ it("shows the first twenty and the rest on request", async () => {
 it("the project page shows the Environment section only when the server sent the count, and asks for nothing otherwise", async () => {
  const off = setup({ page: true, knownFailing: false });
  await screen.findByRole("heading", { name: "payments" });
- expect(screen.queryByRole("heading", { name: "Environment" })).toBeNull();
+ expect(screen.queryByRole("heading", { name: "Known failing tests" })).toBeNull();
  expect(off.request.mock.calls.map(([request]) => request.path).some(path => path.includes("known-failing"))).toBe(false);
  off.unmount();
  const on = setup({ page: true });
- expect(await screen.findByRole("heading", { name: "Environment" })).toBeTruthy();
+ expect(await screen.findByRole("heading", { name: "Known failing tests" })).toBeTruthy();
  expect(await screen.findByRole("region", { name: "Tests marked as already failing" })).toBeTruthy();
  on.unmount();
 });

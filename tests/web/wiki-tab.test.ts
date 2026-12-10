@@ -410,16 +410,17 @@ describe("review fixes", () => {
 describe("the tab on the project page", () => {
   it("is offered when Code serves a wiki, opens from the address, and is hidden when Code has none or the person has none", async () => {
     const on = mount({}, "screen");
-    // The rebuilt Wiki page (G3) opens from the address inside the project page's one frame (the Wiki tab is the selected one).
+    // The rebuilt Wiki page (G3) opens from the address inside the project page's one frame: a section of the Setup tab (one-plan C.3).
     expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Wiki" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Wiki", level: 2 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
     on.close();
     for (const answer of [refusal(501, "NOT_ON_CODE_YET", WORDS.notYet), refusal(404, "NOT_FOUND", WORDS.notFound), refusal(403, "FORBIDDEN", WORDS.forbidden)]) {
       const off = mount({ index: () => answer, initial: "/app/projects/payments?tab=wiki" }, "screen");
       await screen.findByRole("heading", { name: "payments" });
       await waitFor(() => expect(off.calls("/wiki").length).toBeGreaterThan(0));
-      expect(screen.queryByRole("tab", { name: "Wiki" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Wiki", level: 2 })).toBeNull();
       expect(screen.queryByTestId("wiki")).toBeNull();
       off.close();
     }

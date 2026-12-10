@@ -8,7 +8,6 @@ import { createApiClient } from "../../../api/client.js";
 import { ApiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
 import { Button } from "../../../design/Button.js";
-import { Money } from "../../../design/Money.js";
 import { TextField } from "../../../design/TextField.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadSection, useAdminRead } from "../models/read.js";
@@ -17,7 +16,7 @@ import { AdminSection } from "../parts.js";
 const reader = { parse: readTaskLimit };
 export const TASK_LIMIT_WORDS = Object.freeze({
  title: "Default task limit",
- about: "Every task starts with a limit. A project's own limit comes first, then this default, then $10. When a task reaches its limit it asks to keep going: that adds half the limit (at least $5). The task's owner or a co-owner can choose Keep going, up to the company's limit for one task.",
+ about: "What a task starts with when its project sets none (the amount is in the table above). At its limit a task pauses and asks once: the task's owner or a co-owner can choose Keep going.",
  ownerOnly: "Only a company owner can change the default.",
  bad: "Use an amount above 0 and up to 1,000 dollars, with at most two decimals. It can't be above the hard cap per task. Leave it empty to use $10.",
  saved: "Saved. The new default applies to tasks that start from now on.",
@@ -51,11 +50,6 @@ function Editor({ limit, reload }: { limit: TaskLimitRead; reload: () => void })
  }
  return <AdminSection title={W.title} note={W.about}>
   {notice !== undefined && <p role={notice.ok ? "status" : "alert"} data-testid="task-limit-notice"><VisibleText text={notice.text} /></p>}
-  <ul data-testid="task-limit-facts">
-   <li data-testid="task-limit-ceiling">A task starts with <Money usd={limit.ceilingUsd} />{limit.defaultUsd === null ? " (nothing saved, so the $10 default applies)" : ""}.</li>
-   <li data-testid="task-limit-step">Keep going adds <Money usd={limit.keepGoingStepUsd} />; the task's owner or a co-owner can choose Keep going up to the company's limit for one task.</li>
-   {limit.hardCapUsd !== undefined && <li data-testid="task-limit-hard-cap">Hard cap per task: {limit.hardCapUsd === null ? "none" : <Money usd={limit.hardCapUsd} />}. <VisibleText text={W.hardCap} /></li>}
-  </ul>
   {limit.canChange
    ? <form aria-label="Change the default task limit" onSubmit={event => { event.preventDefault(); void save(); }}>
     <TextField label="Default task limit (dollars)" inputMode="decimal" value={amount} onChange={event => { setAmount(event.target.value); }} {...(asked === undefined ? { error: W.bad } : aboveCap ? { error: W.aboveCap } : {})} />

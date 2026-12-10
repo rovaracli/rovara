@@ -73,6 +73,8 @@ export interface ReadTask {
  round?: ReadRound;
  /** How the workflow ended (Code #1057's `outcome` on the list row), one of OUTCOME_WORDS' keys. */
  outcome?: string;
+ /** One-plan P1: Code's task view for this reader (the status word, headline and primary action Today draws). Absent when Code sent none or it did not read: then no status word is drawn. */
+ view?: OneTaskView;
 }
 export interface ReadRoundQuestion { id: string; text: string; options?: ReadonlyArray<{ id: string; label: string }>; recommended?: string; answered: boolean }
 export interface ReadRound { round: number; questions: readonly ReadRoundQuestion[] }
@@ -168,6 +170,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   spentUsd: spent, runLimitUsd: limit, createdAt: str(raw["createdAt"]) ?? updatedAt, updatedAt,
   ...opt("round", readRound(raw["round"])),
   ...opt("outcome", ((outcome) => (outcome !== undefined && OUTCOME_WORDS[outcome] !== undefined ? outcome : undefined))(str(raw["outcome"]))),
+  ...opt("view", parseTaskView(raw["view"])),
  };
 }
 function opt<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V } { return value === undefined ? {} : { [key]: value } as { [P in K]?: V }; }
@@ -476,9 +479,9 @@ export function acceptWorkTasks(previous: readonly ReadTask[] | undefined, next:
 const NEXT_KEY = ["work", "tasks-next"] as const;
 /** Where each page "Show more" loaded is kept, by the cursor that asked for it: a queue action on one of its tasks (queue-action-reads.ts) checks and re-reads that page, as it does the first page under ["work", "tasks"]. */
 export const workTasksPageKey = (cursor: string) => ["work", "tasks-page", cursor] as const;
-export function useWorkTasks(enabled = true) {
+export function useWorkTasks(enabled = true, /** Today reads the list again on this interval while visible (react-query does not read a hidden tab). */ refetchInterval?: number) {
  const api = useWorkReads(), query = useQueryClient();
- return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
+ return useQuery({ queryKey: ["work", "tasks"], retry: false, enabled, ...(refetchInterval === undefined ? {} : { refetchInterval }), queryFn: async () => { const page = await api.tasksPage(); query.setQueryData(NEXT_KEY, page.next ?? null); return acceptWorkTasks(query.getQueryData<ReadTask[]>(["work", "tasks"]), page.tasks); } });
 }
 /**
  * The Work list's "Show more": the first page (`useWorkTasks`) plus the pages the person asked for, each added after the ones before it and never twice (a task on two pages shows once).

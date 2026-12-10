@@ -6,7 +6,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
-import { CHECKING_PROJECT_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { CHECKING_PROJECT_WORDS, PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { pickPath } from "./support/pick.js";
 import { NewSessionScreen } from "../../packages/ui/src/screens/session/NewSessionScreen.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
@@ -59,25 +60,28 @@ const box = () => screen.findByRole("textbox", { name: /^What should .* do\?$/u 
 const submit = () => screen.getByTestId<HTMLButtonElement>("start-work-submit");
 // The page variant shows its box at once and starts only after the project's overview says the person may: wait for that.
 const type = async (value: string) => { fireEvent.change(await box(), { target: { value } }); await waitFor(() => expect(submit().disabled).toBe(false)); await screen.findByTestId("start-path"); };
-const radio = (name: RegExp) => screen.getByRole<HTMLInputElement>("radio", { name });
+const line = () => screen.getByTestId("start-path-line").textContent ?? "";
 
 for (const entry of ENTRIES) {
- it(entry + ": the box is the one StartComposer, and it carries Quick/Full and the cost preview slot (no process line until the page can name the process)", async () => {
+ it(entry + ": the box is the one StartComposer, and it carries Rovara's pick line (never Quick or Full) and the cost preview slot (no process line until the page can name the process)", async () => {
   const f = mount(entry);
   const composer = await screen.findByTestId("start-composer");
   expect(composer.getAttribute("data-variant")).toBe(entry);
   expect(screen.getAllByTestId("start-composer")).toHaveLength(1);
-  expect(within(await screen.findByTestId("start-path")).getByText("How should Rovara run it?")).toBeTruthy();
-  expect(radio(/^Quick/u).checked).toBe(true);
+  expect(within(await screen.findByTestId("start-path")).getByText(PICK_UNSIZED_WORDS)).toBeTruthy();
+  expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  expect(composer.textContent).not.toMatch(/\b(Quick|Full)\b/u);
   expect(screen.queryByText(/^Runs: /u)).toBeNull();
   expect(screen.queryByText(/this project's process/u)).toBeNull();
   f.close();
  });
 
- it(entry + ": Quick or Full the person picked is what is sent, and no suggestion is asked", async () => {
+ it(entry + ": the way the person switched to is what is sent, and no suggestion is asked", async () => {
   const f = mount(entry);
   await type("Rebuild the billing module");
-  fireEvent.click(radio(/^Full/u));
+  pickPath("full");
+  expect(line()).toContain(PICK_WORDS.full.line);
+  expect(line()).toContain(PICK_CHOSEN_WORDS);
   fireEvent.click(submit());
   await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
   expect(f.posts(CODE)[0]).toMatchObject({ path: CODE, body: { path: "full", input: { text: "Rebuild the billing module" } } });
@@ -126,25 +130,26 @@ for (const entry of ENTRIES) {
   f.close();
  });
 
- it(entry + ": with an answer showing, Start sends the Quick or Full the person picked", async () => {
+ it(entry + ": with an answer showing, Start sends the way the person switched to", async () => {
   const f = mount(entry, { reply: answering });
   await type("How do refunds work?");
   await screen.findByTestId("answer", {}, { timeout: 4000 });
-  fireEvent.click(radio(/^Full/u));
+  pickPath("full");
   fireEvent.click(submit());
   await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
   expect(f.posts(CODE)[0]).toMatchObject({ body: { path: "full" } });
   f.close();
  });
 
- it(entry + ": a larger change offers the choice card and starts only on the click", async () => {
+ it(entry + ": a larger change: Rovara's pick says plan first and why before Start, and Start does what the line says (one-plan D5)", async () => {
   const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 200, body: { kind: "large_change", classifier: "ok", pick: "full" } } : started() });
   await type("Rewrite the billing module");
-  fireEvent.click(submit());
-  const card = await screen.findByTestId("start-choice-card");
+  await waitFor(() => expect(line()).toBe(PICK_WORDS.full.line + " " + PICK_WORDS.full.why), { timeout: 4000 });
+  expect(screen.getByTestId("start-path-switch").textContent).toBe(PICK_WORDS.full.switchTo);
   expect(f.posts(CODE)).toHaveLength(0);
-  fireEvent.click(within(card).getByTestId("start-choice-full"));
+  fireEvent.click(submit());
   await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect(f.posts("/code/suggest")).toHaveLength(1);
   expect((f.posts(CODE)[0]!.body as { path?: string }).path).toBe("full");
   f.close();
  });
@@ -180,10 +185,10 @@ for (const entry of ENTRIES) {
   f.close();
  });
 
- it(entry + ": the agent picker appears only when the project has more than Rovara Code", async () => {
+ it(entry + ": the agent picker appears only when the project has more than Rovara's own process", async () => {
   const many = mount(entry);
   await box();
-  expect(await screen.findByRole("combobox", { name: "Workflow: Rovara Code" })).toBeTruthy();
+  expect(await screen.findByRole("combobox", { name: "Workflow: Rovara" })).toBeTruthy();
   many.close();
   const only = mount(entry, { roster: { agents: [] } });
   await box();
@@ -203,12 +208,13 @@ for (const entry of ENTRIES) {
   f.close();
  });
 
- it(entry + ": other suggestion failures still offer the choice and start nothing", async () => {
+ it(entry + ": other suggestion failures never block the work: Start starts it small (one-plan 7.5)", async () => {
   const f = mount(entry, { reply: request => request.path.endsWith("/code/suggest") ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "x" } } } : started() });
   await type("Fix the typo");
   fireEvent.click(submit());
-  await screen.findByTestId("start-choice-card");
-  expect(f.posts(CODE)).toHaveLength(0);
+  await waitFor(() => expect(f.posts(CODE)).toHaveLength(1));
+  expect(f.posts(CODE)[0]).toMatchObject({ body: { path: "quick" } });
+  expect(screen.queryByTestId("start-choice-card")).toBeNull();
   f.close();
  });
 
@@ -274,7 +280,7 @@ it("the compact variant has a labelled Start button that says it is busy while s
  compact.close();
  const page = mount("page");
  await box();
- expect(screen.getByRole("button", { name: "Start session" })).toBeTruthy();
+ expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
  page.close();
 });
 
@@ -330,31 +336,30 @@ it("the page's Start says the most it should cost, like the project's Start box"
  await type("Fix the typo");
  // The estimate is asked after a keystroke made once the project is known.
  fireEvent.change(await box(), { target: { value: "Fix the typo now" } });
- await screen.findByRole("region", { name: "Quick and Full cost estimates" });
+ await screen.findByRole("region", { name: "Cost estimates" });
  const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Start, up to $3.00" });
  expect(start.getAttribute("data-testid")).toBe("start-work-submit");
- fireEvent.click(radio(/^Full/u));
+ pickPath("full");
  expect((await screen.findByRole("button", { name: /^Start, up to \$10\.00$/u })).textContent).toContain("up to $10.00");
  page.close();
 });
 
-it("the page shows the Quick or Full choice before a project is chosen, and only waits to use it", async () => {
+it("the page shows Rovara's pick line before a project is chosen, and its switch waits for one", async () => {
  const page = mount("page", { initial: "/app/sessions/new" });
  await box();
  const choice = await screen.findByTestId("start-path");
  expect(choice).toBeTruthy();
- expect(radio(/^Quick/u).matches(":disabled")).toBe(true);
- expect(radio(/^Full/u).matches(":disabled")).toBe(true);
+ expect(screen.getByTestId<HTMLButtonElement>("start-path-switch").disabled).toBe(true);
  page.close();
 });
 
-// UI gaps 1207 (3): Quick and Full show at once while Rovara checks the project, with a line that says what the wait is; Start waits for the check.
-it("page: the Quick or Full choice shows while the project is being checked, and Start waits for it", async () => {
+// UI gaps 1207 (3): the pick line shows at once while Rovara checks the project, with a line that says what the wait is; Start waits for the check.
+it("page: Rovara's pick line shows while the project is being checked, and Start waits for it", async () => {
  let release = () => undefined as void;
  const gate = new Promise<void>(resolve => { release = resolve; });
  const f = mount("page", { gate });
  const start = await screen.findByTestId("start-path");
- expect(radio(/^Quick/u)).toBeTruthy(); expect(radio(/^Full/u)).toBeTruthy();
+ expect(screen.getByTestId("start-path-switch")).toBeTruthy();
  expect((await screen.findByTestId("start-path-checking")).textContent).toBe(CHECKING_PROJECT_WORDS);
  fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
  expect(submit().disabled).toBe(true);

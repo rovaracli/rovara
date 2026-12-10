@@ -69,7 +69,7 @@ test("a skill's card opens its page below the band, and the way back is one link
   await expect(skills.getByRole("heading", { level: 4, name: "add-queue-handler" })).toBeVisible();
   await expect(skills).toContainText("In use · version 2");
   await skills.getByRole("link", { name: /^(Open|Read and approve) log-request-ids$/u }).click();
-  await expect(page).toHaveURL(/\?tab=how-we-work#skills$/u);
+  await expect(page).toHaveURL(/\?tab=settings#skills$/u);
   await expect(page.getByRole("button", { name: "Open log-request-ids" }).or(page.getByRole("heading", { name: "log-request-ids" })).first()).toBeVisible();
   await page.getByRole("link", { name: "Back to what Rovara has learned" }).click();
   await expect(hww.learned).toBeVisible();

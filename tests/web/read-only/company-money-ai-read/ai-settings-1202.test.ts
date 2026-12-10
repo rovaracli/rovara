@@ -192,13 +192,13 @@ describe('on a phone', () => {
 });
 
 describe('the two ways in', () => {
- it('Your app\'s AI is its own Admin menu item, not a tab of Connections', () => {
-  const own = ADMIN_SECTIONS.find(section => section.id === 'product-ai')!;
-  expect(own.label).toBe("Your app's AI");
-  expect(own.tabs.map(tab => tab.to)).toEqual(['/app/admin/product-ai']);
-  expect(ADMIN_SECTIONS.find(section => section.id === 'connections')!.tabs.map(tab => tab.id)).not.toContain('product-ai');
-  expect(visibleAdminSections('admin').some(section => section.id === 'product-ai')).toBe(true);
-  expect(visibleAdminSections('member').some(section => section.id === 'product-ai')).toBe(false);
+ it('Your app\'s AI keys are their own Integrations page, beside Connections', () => {
+  // One-plan C.9: the keys your app needs are their own page under Integrations, beside Connections, and members do not see it.
+  const own = ADMIN_SECTIONS.find(section => section.id === 'integrations')!;
+  expect(own.tabs.map(tab => [tab.id, tab.to])).toContainEqual(['product-ai', '/app/admin/product-ai']);
+  expect(ADMIN_SECTIONS.flatMap(section => section.tabs).filter(tab => tab.to === '/app/admin/product-ai')).toHaveLength(1);
+  expect(visibleAdminSections('admin').flatMap(section => section.tabs).some(tab => tab.id === 'product-ai')).toBe(true);
+  expect(visibleAdminSections('member').flatMap(section => section.tabs).some(tab => tab.id === 'product-ai')).toBe(false);
  });
  const card = (read: unknown, companyAdmin: boolean, status = 200) => {
   const host = fixtureHost(async () => ({ status, body: read }));

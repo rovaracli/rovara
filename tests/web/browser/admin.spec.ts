@@ -17,26 +17,30 @@ async function serve(page: Page, path: string, body: unknown, status = 200): Pro
   await page.route(`**/v1/web${path}`, route => (route.request().method() === "GET" ? route.fulfill(json(body, status)) : route.fallback()));
 }
 
-test("the admin area has nine sections in a sidebar, with the pages of a section as tabs", async ({ page }) => {
+test("the admin area has five sections in a sidebar, with the pages of a section as tabs and no placeholder", async ({ page }) => {
   const admin = new AdminPage(page);
   await admin.open();
-  await expect(admin.nav.getByRole("link")).toHaveText(["Overview", "Spending", "People and access", "Rules", "Company settings", "Connections", "Your app's AI", "Audit log", "Data and privacy", "Agents"]);
-  await expect(admin.link("Overview")).toHaveAttribute("aria-current", "page");
+  // One-plan C.9: five pages. /app/admin opens the first, Models and spending.
+  await expect(page).toHaveURL(/\/app\/admin\/money\/budgets/u);
+  await expect(admin.nav.getByRole("link")).toHaveText(["Models and spending", "Policy", "People", "Integrations", "Audit", "Agents"]);
+  await expect(admin.link("Models and spending")).toHaveAttribute("aria-current", "page");
   // The sidebar is a column beside the page, not a row of tabs above it.
   const nav = await admin.nav.boundingBox(), main = await page.locator(".rv-admin-surface").boundingBox();
   expect(nav !== null && main !== null && main.x >= nav.x + nav.width - 1 && Math.abs(main.y - nav.y) < 80).toBe(true);
-  await admin.link("Spending").click();
   await expect(admin.tab("Limits")).toBeVisible();
   // One visible title: the section's, above the tabs. The page's own h1 stays for screen readers only (a 1 px box), so the title is not drawn twice.
-  await expect(page.getByText("Money in one place: what was spent, the limits, and requests waiting on someone.")).toBeVisible();
+  await expect(page.getByText("What was spent, the one limit tree, asks for more, and the AI models tasks use.")).toBeVisible();
   const inner = await page.locator("main h1").first().boundingBox();
   expect(inner === null || inner.width <= 2).toBe(true);
-  await expect(admin.tab("Overview")).toHaveAttribute("aria-selected", "true");
-  await admin.tab("Alerts").click();
-  await expect(page.getByText("This part of Administration is coming in a later update.")).toBeVisible();
-  await admin.link("Audit log").click();
+  await expect(admin.tab("Spending")).toHaveAttribute("aria-selected", "true");
+  await expect(admin.tab("Alerts")).toHaveCount(0);
+  // An old placeholder address opens the real page nearest to it.
+  await page.goto("/app/admin/money/alerts");
+  await expect(page).toHaveURL(/\/app\/admin\/money\/budgets/u);
+  await expect(page.getByText(/coming in a later update/u)).toHaveCount(0);
+  await admin.link("Audit").click();
   await expect(admin.heading("Audit")).toBeVisible();
-  await expect(admin.link("Audit log")).toHaveAttribute("aria-current", "page");
+  await expect(admin.link("Audit")).toHaveAttribute("aria-current", "page");
 });
 
 test("Spending shows a read error without inventing amounts when Cloud has no gateway meter", async ({ page }) => {
@@ -72,16 +76,6 @@ test("Spending shows company totals, provisional charges, links to people, and t
   await expect(page.getByRole("link", { name: "Raise the limit" })).toHaveAttribute("href", "/app/admin/ai-spending");
 });
 
-test("Overview shows this month's money and the people at a glance", async ({ page }) => {
-  await serve(page, "/org/spend", SPEND);
-  const admin = new AdminPage(page);
-  await admin.open();
-  // G1 SHIP selector edit: the "At a glance" stat group became the Money row of the company pages list.
-  await expect(page.getByTestId("overview-spend")).toContainText("$412.60");
-  await expect(page.getByRole("link", { name: "Open Spending", exact: true })).toBeVisible();
-});
-
-
 // Company settings is served for real: Cloud's company backend runs in memory (CLOUD_COMPANY_DATA=memory in playwright.config.ts) for the company the pretend Code's access check names.
 test("Company settings shows the monthly limit read-only and links to its sole editor", async ({ page }) => {
   const admin = new AdminPage(page);
@@ -96,7 +90,7 @@ test("Company settings shows the monthly limit read-only and links to its sole e
   await expect(admin.notConnected).toHaveCount(0);
 });
 
-test("Spending and the Overview say the same, and link to where the cap is set", async ({ page }) => {
+test("Spending links to where the cap is set, and Admin's first page is Spending", async ({ page }) => {
   await serve(page, "/org/spend", SPEND);
   const admin = new AdminPage(page);
   await admin.open(ROUTES.admin.spending);
@@ -192,12 +186,11 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("an absent company meter month is calm on Spending and Overview", async ({ page }) => {
+test("an absent company meter month is calm on Spending, also when opened as Admin's first page", async ({ page }) => {
  await serve(page, "/org/spend", { month: "2026-11", empty: true });
  const admin = new AdminPage(page);
  for (const path of [ROUTES.admin.spending, ROUTES.admin.home]) {
   await admin.open(path);
-  // G1 SHIP: on the Overview the line is the Money row of the company pages list ("... · limits, who pays, the report"), so it is matched as a substring (was an exact match of a stand-alone line).
   await expect(page.getByText("No AI spending recorded yet this month").first()).toBeVisible();
   await expect(page.getByTestId("spend-error")).toHaveCount(0);
   await expect(page.getByText("$0.00", { exact: true })).toHaveCount(0);

@@ -4,7 +4,7 @@ import { useDesktopControls } from "../../design/desktop-controls.js";
 
 /** What a page says for a route Cloud or Code does not serve yet. Never a spinner, never an empty table that looks like "nothing there". */
 export function NotConnected({ what, children }: { what: string; children?: ReactNode }) {
- return <div className="rv-not-connected" data-testid="not-connected" role="status"><b>Not connected yet</b><p>{what} isn't connected to Rovara Code yet. {children ?? "Nothing is lost; this page fills in when it is."}</p></div>;
+ return <div className="rv-not-connected" data-testid="not-connected" role="status"><b>Not connected yet</b><p>{what} isn't available on this Rovara yet. {children ?? "Nothing is lost; this page fills in when it is."}</p></div>;
 }
 
 export function Stat({ label, children, note, tone }: { label: string; children: ReactNode; note?: ReactNode; tone?: "bad" | "warn" | "ok" }) {

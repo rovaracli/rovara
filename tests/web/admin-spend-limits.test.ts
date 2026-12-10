@@ -59,7 +59,7 @@ describe("Spending limits page", () => {
  it("says these limits are about the agents' AI spending, not product AI or learning", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
-   await screen.findByTestId("spend-defaults");
+   await screen.findByTestId("limit-tree");
    expect(document.body.textContent).toMatch(/limit on the agents' AI spending/u);
    expect(document.body.textContent).toMatch(/do not apply to a project's product AI or to lessons' learning/u);
   } finally { f.close(); }
@@ -68,20 +68,22 @@ describe("Spending limits page", () => {
  it("says an unset company monthly limit is not saved yet and AI work waits, not that there is no limit", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body({ defaults: { companyMonthlyUsd: null, memberMonthlyUsd: null, projectMonthlyUsd: null, taskUsd: null, upkeepMonthlyUsd: 25, answersMonthlyUsd: 20 } }) }));
   try {
-   const defaults = await screen.findByTestId("spend-defaults");
-   expect(defaults.textContent).toMatch(/Company, each month: Not saved yet, so AI work waits until one is set/u);
-   expect(defaults.textContent).toMatch(/Each person, each month: No limit/u);
+   const tree = await screen.findByTestId("limit-tree");
+   expect(screen.getByTestId("limit-company").textContent).toMatch(/Not set yet\. AI work waits until it is\./u);
+   expect(screen.getByTestId("limit-person").textContent).toMatch(/None\. The company limit applies\./u);
+   expect(tree.textContent).not.toMatch(/No limit/u);
   } finally { f.close(); }
  });
  it("shows the defaults read-only with the per-task default and a link to the project pages, and the two tables", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
-   const defaults = await screen.findByTestId("spend-defaults");
-   expect(defaults.textContent).toMatch(/Company, each month: \$500/u);
-   expect(defaults.textContent).toMatch(/Each person, each month: \$50/u);
-   expect(defaults.textContent).toMatch(/Each project, each month: \$100/u);
-   expect(screen.getByTestId("spend-task-default").textContent).toMatch(/Hard stop per task on the model gateway: \$2/u);
-   expect(within(screen.getByTestId("spend-task-default")).getByRole("link", { name: "that project's page" }).getAttribute("href")).toBe("/app/admin/projects");
+   await screen.findByTestId("limit-tree");
+   expect(screen.getByTestId("limit-company").textContent).toMatch(/Company, each month\$500\.00/u);
+   expect(within(screen.getByTestId("limit-company")).getByRole("link", { name: "Change on Models" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-spending");
+   expect(screen.getByTestId("limit-person").textContent).toMatch(/\$50\.00/u);
+   expect(screen.getByTestId("limit-project").textContent).toMatch(/\$100\.00/u);
+   // The gateway's hard stop per task (no task-limit cap read yet): one row, what it means.
+   expect(screen.getByTestId("limit-cap").textContent).toMatch(/\$2\.00/u);
    expect(within(screen.getByTestId("spend-projects-table")).getByText("web")).toBeTruthy();
    expect(within(screen.getByTestId("spend-people-table")).getByTitle(PERSON).textContent).toBe(`${"1".repeat(12)}…`);
    // Nothing here changes a default.
@@ -211,9 +213,9 @@ describe("Spending limits page", () => {
  it("shows the two lead-4 limits with their defaults and their words: nightly upkeep per project, and the company's answers limit", async () => {
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
-   const defaults = await screen.findByTestId("spend-defaults");
-   expect(defaults.textContent).toMatch(/Nightly upkeep, each project, each month: \$25/u);
-   expect(defaults.textContent).toMatch(/Answers, the company, each month: \$20/u);
+   await screen.findByTestId("limit-tree");
+   expect(screen.getByTestId("limit-upkeep").textContent).toMatch(/\$25\.00/u);
+   expect(screen.getByTestId("limit-answers").textContent).toMatch(/\$20\.00/u);
    expect(screen.getByTestId("spend-upkeep-about").textContent).toBe("The most a project's nightly upkeep may spend on AI in a month. $0 stops its upkeep from spending. This can only lower what the project's and the company's limits already allow.");
    expect(screen.getByTestId("spend-answers-about").textContent).toBe("The most answers (Ask about this task, Just answer) may spend in a month, on the company's own AI key. This can only lower what the company's monthly limit allows.");
   } finally { f.close(); }
@@ -274,9 +276,9 @@ describe("Spending limits page", () => {
   taskLimitAnswer = () => ({ status: 200, body: taskLimit({ defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15, hardCapUsd: 80 }) });
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
-   expect((await screen.findByTestId("task-limit-ceiling")).textContent).toMatch(/A task starts with \$30/u);
-   expect(screen.getByTestId("task-limit-step").textContent).toMatch(/Keep going adds \$15\.00; the task's owner or a co-owner can choose Keep going up to the company's limit for one task/u);
-   expect(screen.getByTestId("task-limit-hard-cap").textContent).toMatch(/Hard cap per task: \$80\.00\. No raise goes past the hard cap per task\./u);
+   expect((await screen.findByTestId("limit-task")).textContent).toMatch(/Each task, to start\$30\.00/u);
+   expect(screen.getByTestId("limit-task").textContent).toMatch(/Keep going adds \$15\.00/u);
+   expect(screen.getByTestId("limit-cap").textContent).toMatch(/\$80\.00.*No raise or Keep going goes past it\./u);
    expect(screen.getByLabelText<HTMLInputElement>(/Default task limit \(dollars\)/u).value).toBe("30");
   } finally { f.close(); }
  });
@@ -285,8 +287,9 @@ describe("Spending limits page", () => {
   taskLimitAnswer = () => { const older: Record<string, unknown> = taskLimit({ defaultUsd: 30, ceilingUsd: 30, keepGoingStepUsd: 15 }); delete older["hardCapUsd"]; return { status: 200, body: older }; };
   const f = mount("/app/admin/money/limits", () => ({ status: 200, body: body() }));
   try {
-   expect((await screen.findByTestId("task-limit-ceiling")).textContent).toMatch(/A task starts with \$30/u);
-   expect(screen.queryByTestId("task-limit-hard-cap")).toBeNull();
+   expect((await screen.findByTestId("limit-task")).textContent).toMatch(/\$30\.00/u);
+   // No task cap in the answer: the one cap row is the gateway's hard stop from the limits read.
+   expect(screen.getByTestId("limit-cap").textContent).toMatch(/\$2\.00/u);
   } finally { f.close(); }
  });
 
@@ -313,7 +316,7 @@ describe("Spending limits page", () => {
   try {
    expect((await screen.findByTestId("task-limit-owner-only")).textContent).toMatch(/Only a company owner can change the default/u);
    expect(screen.queryByLabelText(/Default task limit \(dollars\)/u)).toBeNull();
-   expect(screen.getByTestId("task-limit-hard-cap").textContent).toMatch(/\$40\.00/u);
+   expect(screen.getByTestId("limit-cap").textContent).toMatch(/\$40\.00/u);
   } finally { f.close(); }
  });
 

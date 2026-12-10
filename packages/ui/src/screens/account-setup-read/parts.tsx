@@ -144,7 +144,7 @@ export function Notice({ tone, testId, children }: { tone: "ok" | "bad" | "cauti
 }
 /** A part Rovara Code does not serve yet: said once, nothing guessed. `row` draws it as one list row. */
 export function NotOnCode({ what, row = false, level = 3 }: { what: string; row?: boolean; level?: 2 | 3 }) {
- const body = <><RowBody title={what} level={level} detail={`Not connected yet. ${what} isn't connected to Rovara Code yet. Nothing is lost; this fills in when it is.`} chip={<Unknown />} /></>;
+ const body = <><RowBody title={what} level={level} detail={`Not connected yet. ${what} isn't available on this Rovara yet. Nothing is lost; this fills in when it is.`} chip={<Unknown />} /></>;
  return row ? <li className="g5-row" data-testid="not-connected">{body}</li> : <div className="g5-row g5-row-alone" data-testid="not-connected" role="status">{body}</div>;
 }
 

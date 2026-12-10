@@ -7,7 +7,7 @@ import { mount } from "./mount.js";
 
 // G1 SHIP: this file used to prove "no write controls anywhere". The live pages' actions are restored (company-admin-mount.test.ts proves each one), so what stays
 // provable here is that mounting and reading again never WRITE, and that only the one settings file holds write calls.
-it.each([["/app/admin", "Acme"], ["/app/admin/settings", "Company settings"], ["/app/admin/audit", "Audit"]])("sends only GET on mount and when read again at %s", async (path, title) => {
+it.each([["/app/admin/settings", "Company settings"], ["/app/admin/audit", "Audit"]])("sends only GET on mount and when read again at %s", async (path, title) => {
  const app = await mount(path);
  await screen.findByRole("heading", { level: 1, name: title });
  const retry = await screen.findByRole("button", { name: /^(Read .* again|Refresh)$/ });

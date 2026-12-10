@@ -140,18 +140,18 @@ it("the Start quote with build, test and review not included reads as planning o
  expect(member.options[1].range).toEqual({ state: "unavailable", reason: "not_applicable" });
  expect(member.options[0].range).toEqual(quote.options[0].range);
  expect(parsePreviewV2(JSON.parse(JSON.stringify(member)))).toBeDefined();
- expect(quoteCostSummary(member)).toBe("Quick: usually about $1.00, up to $3.00; Full: priced from the plan");
- expect(quoteCostSummary(quote)).toBe("Quick: usually about $1.00, up to $3.00; Full: Planning: up to about $0.60");
+ expect(quoteCostSummary(member)).toBe("Just do it: usually about $1.00, up to $3.00; Plan first: priced from the plan");
+ expect(quoteCostSummary(quote)).toBe("Just do it: usually about $1.00, up to $3.00; Plan first: Planning: up to about $0.60");
  expect(startUpTo(quote, "full")).toBeUndefined();
  expect(startUpTo(quote, "quick")).toBe("$3.00");
  renderUi(h(StartEstimateComparison, { quote }));
- expect(screen.getByTestId("start-planning-only").textContent).toBe("Full: Planning: up to about $0.60.The rest is priced from the plan, before any code changes.");
+ expect(screen.getByTestId("start-planning-only").textContent).toBe("Plan first: Planning: up to about $0.60.The rest is priced from the plan, before any code changes.");
 });
 it("the older quote (every stage included) is not planning only and reads as before", () => {
  const quote = parsePreviewV2(quoteFixture())!;
  expect(plannedOnly(quote.options[1])).toBe(false);
  expect(plannedOnly(memberPreview(restrictPreviewV2(quote), quote).options[1])).toBe(false);
- expect(quoteCostSummary(quote)).toBe("Quick: usually about $1.00, up to $3.00; Full: usually about $4.00, up to $10.00");
+ expect(quoteCostSummary(quote)).toBe("Just do it: usually about $1.00, up to $3.00; Plan first: usually about $4.00, up to $10.00");
  expect(startUpTo(quote, "full")).toBe("$10.00");
 });
 
@@ -167,5 +167,5 @@ it("the Start quote labelled scope 'planning' reads as planning only, and a labe
  const member = memberPreview(restrictPreviewV2(quote), quote);
  expect(member.options[1].scope).toBe("planning");
  expect(member.options[1].range).toEqual({ state: "unavailable", reason: "not_applicable" });
- expect(quoteCostSummary(member)).toBe("Quick: usually about $1.00, up to $3.00; Full: priced from the plan");
+ expect(quoteCostSummary(member)).toBe("Just do it: usually about $1.00, up to $3.00; Plan first: priced from the plan");
 });

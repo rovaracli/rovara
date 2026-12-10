@@ -19,12 +19,14 @@ const updateRow = (page: Page, title: string) => page.getByTestId("inbox-row").f
 
 test.beforeEach(async ({ page }) => { await seed(page); });
 
-test("Dismiss takes an update out of the list, Home's count never moves, Undo and Restore bring it back, and the Hidden tab says how", async ({ page }) => {
+test("Dismiss takes an update out of the list, the Needs you count never moves, Undo and Restore bring it back, and the Hidden tab says how", async ({ page }) => {
   await page.goto("/app/inbox");
   const needs = page.getByRole("button", { name: /^Needs you · \d+$/u });
   await expect(needs).toBeVisible();
-  const before = numberIn(await needs.textContent()), badge = page.getByRole("link", { name: /^Home, \d+ waiting/u });
-  expect(numberIn(await badge.getAttribute("aria-label"))).toBe(before);
+  // The sidebar's one count is Today's (one-plan 7.4); hiding an update never moves it.
+  const before = numberIn(await needs.textContent()), badge = page.getByRole("complementary").getByRole("link", { name: /^Today/u });
+  await expect(badge).toHaveAccessibleName(/^Today, \d+ needs? you$/u);
+  const badgeBefore = await badge.getAttribute("aria-label");
   const target = updateRow(page, DONE_A);
   await expect(target).toBeVisible();
   // Work that waits for the person has no controls: only the two update rows do.
@@ -46,7 +48,7 @@ test("Dismiss takes an update out of the list, Home's count never moves, Undo an
   await expect(target).toHaveCount(0);
   await sent;
   await expect(needs).toHaveText(new RegExp(`^Needs you · ${String(before)}$`, "u"));
-  await expect(page.getByRole("link", { name: new RegExp(`^Home, ${String(before)} waiting`, "u") })).toBeVisible();
+  await expect(badge).toHaveAttribute("aria-label", badgeBefore ?? "");
   const toast = page.getByTestId("hide-toast");
   await expect(toast).toContainText("Dismissed");
   await expect(toast).toContainText("Hidden for you only. The task and pull request don't change.");

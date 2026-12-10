@@ -48,7 +48,7 @@ export class AdminPage {
   async expectNotConnected(what: string | RegExp): Promise<void> {
     await expect(this.notConnected.first()).toBeVisible();
     await expect(this.notConnected.first()).toContainText(what);
-    await expect(this.notConnected.first()).toContainText("isn't connected to Rovara Code yet");
+    await expect(this.notConnected.first()).toContainText(/isn't (connected to Rovara Code|available on this Rovara) yet/u);
     await expect(this.loading).toHaveCount(0);
   }
 }

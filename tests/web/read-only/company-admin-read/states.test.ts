@@ -140,7 +140,7 @@ it("keeps the nightly upkeep card (a live Withdraw action; DEC 254zzz226(3) hide
  expect(screen.getByRole("heading", { level: 2, name: "Nightly upkeep for the company" })).toBeTruthy();
 });
 it("holds loading without issuing dependent reads", async () => {
- const app = await mount("/app/admin", () => new Promise(() => undefined));
+ const app = await mount("/app/admin/audit", () => new Promise(() => undefined));
  await screen.findByText(/Checking administration access/);
  expect(notNav(app)).toHaveLength(1);
  app.close();
@@ -148,7 +148,8 @@ it("holds loading without issuing dependent reads", async () => {
 
 // R4/R5: the held inventory is consumed as actual fallback/exclusion behavior.
 // Section 28 (upkeep) rows are retired with the exclusion: the upkeep card is live again (see the test above and company-admin-mount.test.ts).
-it.each(heldStates.filter(row => row.classification === "HELD" && row.section !== 28))("renders the held fallback for $id", async row => {
+// Section 21 (the company overview) rows are retired with the page (one-plan C.9).
+it.each(heldStates.filter(row => row.classification === "HELD" && row.section !== 28 && !row.id.startsWith("company-home-")))("renders the held fallback for $id", async row => {
  const app = await mount(sceneRoute(row.id), sceneResponder(row.id));
  await waitFor(() => expect(app.container.textContent).toContain(row.fallback));
  app.close();

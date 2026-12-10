@@ -70,7 +70,7 @@ function mount(options: { rows?: Row[]; hidden?: Hidden[]; hiddenAnswer?: () => 
 }
 const updateRow = (title: string) => [...document.querySelectorAll<HTMLElement>("[data-testid='inbox-row']")].find(item => item.textContent?.includes(title)) ?? null;
 const inUpdate = (title: string, name: string) => waitFor(() => { const item = updateRow(title);if (item === null) throw new Error("no update row for " + title);return within(item).getByRole("button", { name }); });
-const homeBadge = () => screen.getByRole("link", { name: /^Home, / });
+const homeBadge = () => screen.getByRole("link", { name: /^Today, / });
 const deferred = () => { let resolve!: (answer: ApiResponse) => void;const promise = new Promise<ApiResponse>(done => { resolve = done; });return { promise, resolve }; };
 
 describe("which updates can be hidden", () => {
@@ -97,15 +97,17 @@ describe("which updates can be hidden", () => {
   expect(screen.queryByRole("button", { name: /^(Dismiss|Snooze)$/u })).toBeNull();expect(screen.queryByTestId("peek-hide")).toBeNull();g.close();
  });
 
- it("snoozing a row that still waits for the person hides only the notice: the work stays counted in Needs you, the sidebar and Home, and the Hidden tab says it still waits", async () => {
+ it("snoozing a row that still waits for the person hides only the notice: the work stays counted in Needs you and the sidebar count never moves, and the Hidden tab says it still waits", async () => {
   const f = mount({ rows: [NEEDS, DONE] });
   await screen.findByRole("button", { name: "Needs you · 2" });
+  // The sidebar's one count is Today's, from the task view (one-plan 7.4); a snooze never moves it.
+  const badgeBefore = (await screen.findByRole("link", { name: /^Today, \d+ needs? you$/u })).getAttribute("aria-label");
   fireEvent.click(await inUpdate(NEEDS.title, "Snooze"));
   const menu = await screen.findByRole("menu", { hidden: true });
   fireEvent.click(within(menu).getByRole("menuitem", { name: /^Tomorrow/u, hidden: true }));
   await waitFor(() => expect(updateRow(NEEDS.title)).toBeNull());
   expect(f.writes()[0]!.body).toEqual({ ...SENT, ids: [NEEDS.id], mode: "snooze", until: new Date(2026, 10, 17, 9, 0).toISOString() });
-  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");
+  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe(badgeBefore);
   fireEvent.click(await screen.findByRole("button", { name: "Hidden · 1" }));
   expect((await screen.findByTestId("hidden-row")).textContent).toContain("Snoozed until Tomorrow 9:00 AM. It still waits for you");f.close();
  });
@@ -140,17 +142,18 @@ describe("Dismiss and Snooze on an update", () => {
   expect(f.writes()[1]!.body).toEqual({ ...SENT, ids: [DONE.id] });expect(screen.queryByTestId("hide-toast")).toBeNull();f.close();
  });
 
- it("never changes Home's count of waiting work: the Needs you tab, the sidebar badge and Home's own count read the same before, during and after a hide", async () => {
+ it("never changes the count of waiting work: the Needs you tab and the sidebar's Today count read the same before and after a hide, and on Today", async () => {
   const f = mount();
-  await screen.findByRole("button", { name: "Needs you · 2" });await screen.findByRole("link", { name: "Home, 2 waiting" });
+  await screen.findByRole("button", { name: "Needs you · 2" });
+  const badgeBefore = (await screen.findByRole("link", { name: /^Today, \d+ needs? you$/u })).getAttribute("aria-label");
   fireEvent.click(await inUpdate(DONE.title, "Dismiss"));
   await waitFor(() => expect(updateRow(DONE.title)).toBeNull());
-  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");expect(screen.getByText(/2 items need you/u)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Needs you · 2" })).toBeTruthy();expect(homeBadge().getAttribute("aria-label")).toBe(badgeBefore);expect(screen.getByText(/2 items need you/u)).toBeTruthy();
   f.close();
-  // Home itself, with a notice already hidden for this person.
+  // Today itself, with a notice already hidden for this person: the same count (a hidden notice is not a task).
   const g = mount({ hidden: [{ id: DONE.id, mode: "dismiss" }], path: "/app" });
-  await waitFor(() => expect(screen.getByTestId("home-count-label").textContent).toContain("2 things need you"));
-  expect(homeBadge().getAttribute("aria-label")).toBe("Home, 2 waiting");g.close();
+  await screen.findByRole("heading", { name: "Today", level: 1 });
+  await waitFor(() => expect(homeBadge().getAttribute("aria-label")).toBe(badgeBefore));g.close();
  });
 
  it("snoozes until the choice the person picks: the menu names each choice with its time, Code gets the end as an ISO time, and the toast says when", async () => {

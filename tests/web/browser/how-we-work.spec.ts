@@ -30,13 +30,13 @@ test("the old Rules, Models by stage and History addresses are rewritten to the 
   const hww = new HowWeWorkPage(page);
   await hww.open(PROJECT, "?tab=how-we-work&view=rules");
   await expect(hww.heading).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work$/u);
+  await expect(page).toHaveURL(/\?tab=settings$/u);
   await hww.open(PROJECT, "?tab=how-we-work&view=models");
   await expect(hww.heading).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work#how-a-task-runs$/u);
+  await expect(page).toHaveURL(/\?tab=settings#how-a-task-runs$/u);
   await hww.open(PROJECT, "?tab=how-we-work&view=history");
   await expect(hww.heading).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=how-we-work#history$/u);
+  await expect(page).toHaveURL(/\?tab=settings#history$/u);
 });
 
 test("the page has no accessibility violations, in light and dark", async ({ page }) => {

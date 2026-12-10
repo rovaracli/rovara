@@ -16,14 +16,14 @@ const asking = (reply: (request: ApiRequest) => Promise<ApiResponse>) => async (
 
 function enterRequest(text: string) {
  fireEvent.change(screen.getByRole("textbox", { name: /^What should/u }), { target: { value: text } });
- return screen.getByRole("button", { name: "Start session" });
+ return screen.getByRole("button", { name: "Start" });
 }
 
 it("defaults to the current project and Rovara Code, with no machine choice", async () => {
  const f = renderAgents({ path: route, reply: asking(async () => ({ status: 202, body: { task: taskFixture({ sessionId }), sessionId } })) });
  const navigate = vi.spyOn(f.host, "navigate");
- const workflow = await screen.findByRole("combobox", { name: "Workflow: Rovara Code" });
- expect(workflow.textContent).toBe("Rovara Code");
+ const workflow = await screen.findByRole("combobox", { name: "Workflow: Rovara" });
+ expect(workflow.textContent).toBe("Rovara");
  expect(screen.getByRole("combobox", { name: "Project: payments" })).toBeTruthy();
  expect(screen.queryByRole("combobox", { name: /^Machine/u })).toBeNull();
  expect(screen.queryByRole("dialog")).toBeNull();
@@ -56,7 +56,7 @@ it("keeps the draft and request identity when a start is refused and retried", a
  fireEvent.click(enterRequest("Investigate refunds"));
  await screen.findByText("The project has reached its monthly budget.");
  expect(input).toHaveProperty("value", "Investigate refunds");
- fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+ fireEvent.click(screen.getByRole("button", { name: "Start" }));
  await waitFor(() => expect(reply).toHaveBeenCalledTimes(2));
  const [first, second] = starts(f);
  expect(first?.body).toEqual(second?.body);
@@ -87,7 +87,7 @@ it("offers Work when a legacy accepted response has no session ID", async () => 
  const f = renderAgents({ path: customWorkflowRoute, reply: asking(async () => ({ status: 202, body: { task: taskFixture() } })) });
  await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
  fireEvent.click(enterRequest("Investigate refunds"));
- expect((await screen.findByRole("link", { name: "Open Live" })).getAttribute("href")).toBe("/app/live");
- expect(screen.getByRole("button", { name: "Start session" })).toHaveProperty("disabled", true);
+ expect((await screen.findByRole("link", { name: "Open Tasks" })).getAttribute("href")).toBe("/app/live");
+ expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", true);
  f.close();
 });

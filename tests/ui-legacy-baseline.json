@@ -392,10 +392,6 @@
       "rvClassNames": 24,
       "cssImports": 0
     },
-    "packages/ui/src/screens/company-admin-read/CompanyOverviewReadScreen.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/company-admin-read/CompanySettingsReadScreen.tsx": {
       "rvClassNames": 38,
       "cssImports": 0
@@ -882,10 +878,6 @@
     },
     "packages/ui/src/screens/session/SpecStep.tsx": {
       "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/StartComposer.tsx": {
-      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/SteerBox.tsx": {

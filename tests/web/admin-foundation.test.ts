@@ -63,7 +63,7 @@ it("searches only loaded members and renders hostile names as text", async () =>
  const f = mount({ respond: async r => r.path.endsWith("/members") ? { status: 200, body: { members: [member, { ...member, developerId: "c".repeat(64), name: "<script>hostile</script>", joinedAt: "invalid", identities: [] }] } } : { status: 200, body: AppMeResponseSchema.parse({ developer: { id: "a".repeat(64), name: "Priya", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] }) } });
  await screen.findByText("<script>hostile</script>");expect(f.container.querySelector("script")).toBeNull();expect(screen.getByText("Date unavailable")).toBeTruthy();fireEvent.change(screen.getByRole("searchbox", { name: "Find a person" }), { target: { value: "nobody" } });expect(screen.getByText("No matching members in this list.")).toBeTruthy();expect(screen.queryByText("Maya")).toBeNull();f.close();
 });
-it("overview opens the company pages and does not pretend health is verified", async () => { const f = mount({ path: "/app/admin" });/* G1 SHIP copy edits: the page is titled with the company name (was level-1 "Administration"); the five group cards and their blurbs are not redrawn (ruling: their links stay in the admin side menu, asserted below), so the two blurb assertions are replaced by the nav ones; the old stored-snapshot line is gone. */expect(await screen.findByRole("heading", { name: "Acme", level: 1 })).toBeTruthy();expect(screen.queryByText("All systems healthy")).toBeNull();expect(screen.queryByText(/stored snapshot/)).toBeNull();expect(screen.getByRole("navigation", { name: "Administration" }).querySelector('a[href="/app/admin/money/budgets"]')?.textContent).toBe("Spending");expect((await screen.findByRole("link", { name: "Open Spending" })).getAttribute("href")).toBe("/app/admin/money/budgets");expect(screen.queryByRole("link", { name: "Open Health" })).toBeNull();f.close(); });
+it("/app/admin opens its first page, Models and spending (one-plan C.9: no overview repeating its numbers), and does not pretend health is verified", async () => { const f = mount({ path: "/app/admin" });await waitFor(() => expect(screen.getByRole("navigation", { name: "Administration" }).querySelector('a[aria-current="page"]')?.textContent).toBe("Models and spending"));expect(screen.getByRole("navigation", { name: "Administration" }).querySelector('a[href="/app/admin/money/budgets"]')?.textContent).toBe("Models and spending");expect(screen.queryByText("All systems healthy")).toBeNull();expect(screen.queryByRole("link", { name: "Open Health" })).toBeNull();f.close(); });
 for (const theme of ["light", "dark"] as const) it(`has accessible People and Roles pages in ${theme}`, async () => { const f = mount({ theme });await screen.findByText("Maya");await expectNoAxeViolations(f.container);fireEvent.click(screen.getByRole("tab", { name: "Roles" }));await screen.findByRole("heading", { name: "Roles" });await expectNoAxeViolations(f.container);f.close(); });
 
 // The sidebar's active work (GET /v1/app/sessions) is the shell's read, not the admin area's.
@@ -161,7 +161,7 @@ it("lets the live owner step down with another live owner and returns Home", asy
  const f = mount({ respond: async r => r.method === "PUT" ? { status: 200, body: { developerId: self.developerId, role: "admin" } } : { status: 200, body: r.path.endsWith("/members") ? { members: [self, successor] } : f.me } });
  await screen.findByText("Olu");fireEvent.click(screen.getByRole("button", { name: "Step down to an admin" }));
  expect(await screen.findByRole("dialog", { name: "Step down as company owner" })).toBeTruthy();await expectNoAxeViolations(f.container);
- fireEvent.click(screen.getByRole("button", { name: "Confirm step down" }));expect(await screen.findByRole("heading", { name: "Home" })).toBeTruthy();
+ fireEvent.click(screen.getByRole("button", { name: "Confirm step down" }));expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
  expect(f.request.mock.calls.find(([r]) => r.method === "PUT")?.[0].body).toMatchObject({ role: "admin" });f.close();
 });
 
@@ -236,18 +236,18 @@ it("explains why a checking-disabled role trigger cannot open", async () => {
  const f = mount();const trigger = await screen.findByRole("button", { name: "Change Maya to admin" });trigger.focus();let resolve!: (value: ApiResponse) => void;const pending = new Promise<ApiResponse>(done => { resolve = done; });f.request.mockImplementation(async r => r.path.endsWith("/me") ? pending : { status: 200, body: { members: [member] } });let refresh!: Promise<void>;act(() => { refresh = f.query.invalidateQueries({ queryKey: ["admin", "identity"] }); });await waitFor(() => expect(trigger.getAttribute("aria-disabled")).toBe("true"));const reason = trigger.getAttribute("aria-describedby");expect(reason).toBeTruthy();expect(document.getElementById(reason!)?.textContent).toContain("Checking company access");fireEvent.click(trigger);expect(screen.queryByRole("dialog")).toBeNull();expect(document.activeElement).toBe(trigger);await act(async () => { resolve({ status: 200, body: f.me });await refresh; });f.close();
 });
 
-for (const role of ["owner", "admin"] as const) it(`offers Rules (How we work) but no Health to a company ${role} without loading either page`, async () => {
+for (const role of ["owner", "admin"] as const) it(`offers Policy (company policy, How we work) but no Health to a company ${role} without loading either page`, async () => {
  const f = mount({ role });
  try {
   await screen.findByRole("heading", { name: "People" });
   expect(screen.queryByRole("link", { name: "Health" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("/app/admin/how-we-work");
+  expect(screen.getByRole("link", { name: "Policy" }).getAttribute("href")).toBe("/app/admin/settings");
   expect(f.request.mock.calls.some(([r]) => /service-status|model-selection-policy/.test(r.path))).toBe(false);
  } finally { f.close(); }
 });
 it("admin navigation links disappear with company access", async () => {
  const f = mount({ role: "member" });
- try { await screen.findByRole("heading", { name: "Administration unavailable" });expect(screen.queryByRole("link", { name: "Health" })).toBeNull();expect(screen.queryByRole("link", { name: "Rules" })).toBeNull(); } finally { f.close(); }
+ try { await screen.findByRole("heading", { name: "Administration unavailable" });expect(screen.queryByRole("link", { name: "Health" })).toBeNull();expect(screen.queryByRole("link", { name: "Rules" })).toBeNull();expect(screen.queryByRole("link", { name: "Policy" })).toBeNull(); } finally { f.close(); }
 });
 
 it("renders a member's joined date in both viewer zones", async () => {

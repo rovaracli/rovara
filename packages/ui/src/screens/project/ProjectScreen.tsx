@@ -38,6 +38,8 @@ const KnownFailingMarks = lazy(async () => ({ default: (await import("./KnownFai
 // The project's setup checklist (shown until the project is set up) and Project settings, each its own chunk.
 const ProjectChecklist = lazy(async () => ({ default: (await import("../setup/ProjectChecklist.js")).ProjectChecklist }));
 // The Environment tab (ENV-UI PR1): each repository's saved install script. Its own chunk.
+// One-plan 6.2: what Rovara can check here (Read, Build, Test, Run the app, CI), from Code's project profile, at the top of Setup.
+const Capabilities = lazy(async () => ({ default: (await import("./capabilities/Capabilities.js")).Capabilities }));
 const EnvironmentTab = lazy(async () => ({ default: (await import("./environment/EnvironmentTab.js")).EnvironmentTab }));
 const ProjectSettingsTab = lazy(async () => ({ default: (await import("./ProjectSettingsTab.js")).ProjectSettingsTab }));
 // The project's Wiki and Skills (leads 4 W5 and L4-JA), rebuilt on the design system: their own chunk. A tab or pill is offered only when Code serves the list (the index / skills list reads once and is kept for a minute); the pages
@@ -47,7 +49,7 @@ import "../live/live.css";
 import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
 const PROJECT_SLOW_MS = 12_000;
-const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Ask and follow work.", environment: "How Rovara installs and tests each repository.", wiki: "What Rovara understands about the code.", "how-we-work": "What happens to a task here: the AI model, the rules and the checks of each step, and what Rovara has learned.", sources: "Where Rovara's knowledge of this project comes from.", settings: "Rules for this project." };
+const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Give work and follow it.", setup: "What Rovara can check here, and how to close each gap.", settings: "This project's settings, and how a task runs here." };
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
@@ -77,7 +79,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  }, [read.isPending, project, query]);
  useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
  const asked = params.get("tab"), askedView = params.get("view"), navigate = useNavigate(), location = useLocation();
- const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && asked === "wiki";
+ const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && (asked === "wiki" || (asked === "setup" && (params.has("page") || askedView !== null)));
  const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && (asked === "skills" || asked === "how-we-work" && askedView === "skills");
  // One address scheme (project-address.ts): an old or unknown address is rewritten to the page it opens, so the address bar always says what is shown.
  const address = resolveAddress(params, location.hash, { sources: sourcesTabOffered, wiki: wikiTab || wikiPending, skills: skillsTab || skillsPending });
@@ -110,8 +112,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const budget = data.you.canViewSpend ? data.budget : undefined;
  const month = budget === undefined ? undefined : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(budget.month + "-01T00:00:00Z"));
  const tabs = [
-  ["tasks", "Tasks"], ["environment", "Environment"], ...(wikiTab || wikiPending && selected === "wiki" ? [["wiki", "Wiki"]] as const : []), ["how-we-work", "How we work"],
-  ...(sourcesTabOffered ? [["sources", "Sources"]] as const : []), ["settings", "Settings"],
+  ["tasks", "Tasks"], ["setup", "Setup"], ["settings", "Settings"],
  ] as const;
  return <section className="rv-project rv-mantine-project">
   <Stack component="header" gap="sm" mb="lg" className="rv-project-header">
@@ -146,7 +147,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
        {running.length === 0 ? <p className="rv-muted">{yoursOnly ? "None of your tasks in this project are running right now." : "No tasks in this project are running right now."}</p> : <>
         {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><CollapsibleTiles tiles={going} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
-        {needsPerson.length > 0 && <section aria-label="Needs a person" data-testid="tasks-needs-person"><Title order={3} size="h5" mt="sm" mb="xs">Needs a person</Title><CollapsibleTiles tiles={needsPerson} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
+        {needsPerson.length > 0 && <section aria-label="Needs you" data-testid="tasks-needs-person"><Title order={3} size="h5" mt="sm" mb="xs">Needs you</Title><CollapsibleTiles tiles={needsPerson} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
         {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><CollapsibleTiles tiles={waiting} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
        </>}
       </Paper>
@@ -173,23 +174,28 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       {data.learning !== undefined && <ProjectRepeatsMetric project={project} learning={data.learning} />}
      </Stack>
     </Flex>
-    {data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Environment</h2>
+    {data.knownFailing !== undefined && data.you.canEditSettings && <section className="rv-project-section"><h2>Known failing tests</h2>
      <Suspense fallback={<Skeleton label="Loading the marked tests" />}><KnownFailingMarks project={project} /></Suspense>
     </section>}
    </Tabs.Panel>
-   {(wikiTab || wikiPending) && <Tabs.Panel value="wiki"><Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} area="wiki" /></Suspense></Tabs.Panel>}
-   <Tabs.Panel value="environment" pt="md"><Suspense fallback={<Skeleton label="Loading the environment" />}>
-    <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
-   </Suspense></Tabs.Panel>
-   <Tabs.Panel value="how-we-work" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading how this project works" />}>
-    <HowWeWorkViews project={project} repository={data.project.repositories[0]} canEdit={data.you.canEditSettings} repoCount={data.project.repositories.length} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
-   </Suspense></Tabs.Panel>
-   {sourcesTabOffered && <Tabs.Panel value="sources" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading sources" />}>
-    <SourcesTab project={project} />
-   </Suspense></Tabs.Panel>}
-   <Tabs.Panel value="settings" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading Project settings" />}>
-    <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} repositories={data.project.repositories} />
-   </Suspense></Tabs.Panel>
+   {/* Setup (one-plan C.3): the capabilities first, then each repository's setup, then the wiki and sources it folds in. */}
+   <Tabs.Panel value="setup" pt="md"><Stack gap="xl">
+    <Suspense fallback={<Skeleton label="Loading what Rovara can check" />}><Capabilities project={project} canEdit={data.you.canEditSettings} /></Suspense>
+    <Suspense fallback={<Skeleton label="Loading the setup" />}>
+     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
+    </Suspense>
+    {(wikiTab || wikiPending) && <section aria-labelledby="project-wiki" className="rv-project-tab-panel"><Title order={2} id="project-wiki" size="h4" mb="sm">Wiki</Title><Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} area="wiki" /></Suspense></section>}
+    {sourcesTabOffered && <section aria-labelledby="project-sources" className="rv-project-tab-panel"><Title order={2} id="project-sources" size="h4" mb="sm">Sources</Title><Suspense fallback={<Skeleton label="Loading sources" />}><SourcesTab project={project} /></Suspense></section>}
+   </Stack></Tabs.Panel>
+   {/* Settings (one-plan C.3): the project's settings, then How we work (the rules and checks of each step), which folded in here. */}
+   <Tabs.Panel value="settings" className="rv-project-tab-panel"><Stack gap="xl">
+    <Suspense fallback={<Skeleton label="Loading Project settings" />}>
+     <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} repositories={data.project.repositories} />
+    </Suspense>
+    <section aria-labelledby="project-how-we-work"><Title order={2} id="project-how-we-work" size="h4" mb="sm">How we work</Title><Suspense fallback={<Skeleton label="Loading how this project works" />}>
+     <HowWeWorkViews project={project} repository={data.project.repositories[0]} canEdit={data.you.canEditSettings} repoCount={data.project.repositories.length} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
+    </Suspense></section>
+   </Stack></Tabs.Panel>
   </Tabs>
  </section>;
 }

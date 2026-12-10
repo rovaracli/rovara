@@ -14,14 +14,14 @@ it("shows the real layered method and an honest unset run limit", async () => {
 });
 it("does not offer editing or sharing to a view sharee", async () => {
  const base = agentProfile(), f = renderAgents({ path, profile: agentProfile({ agent: { ...base.agent, access: "view" } }) });await screen.findByRole("heading", { name: "Payments Expert" });
- expect(screen.queryByRole("button", { name: "Share" })).toBeNull();expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();expect(screen.queryByRole("link", { name: "New session with Payments Expert" })).toBeNull();f.close();
+ expect(screen.queryByRole("button", { name: "Share" })).toBeNull();expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();expect(screen.queryByRole("link", { name: "Give work to Payments Expert" })).toBeNull();f.close();
 });
 it("opens the composer with this workflow and no project selected", async () => {
  const f = renderAgents({ path });
- const link = await screen.findByRole("link", { name: "New session with Payments Expert" });
+ const link = await screen.findByRole("link", { name: "Give work to Payments Expert" });
  expect(link.getAttribute("href")).toBe("/app/sessions/new?agent=" + AGENT_FIXTURE_ID);
  fireEvent.click(link);
- await screen.findByRole("heading", { name: "New session" });
+ await screen.findByRole("heading", { name: "Give work" });
  const project = await screen.findByRole("combobox", { name: "Project: Choose project" });
  expect(project).toHaveProperty("disabled", false);
  f.close();
@@ -65,8 +65,8 @@ it("disables Start when the selected project does not offer the workflow", async
  const startPath = "/app/sessions/new?project=checkout&agent=" + AGENT_FIXTURE_ID;
  const f = renderAgents({ path: startPath, agentOnProject: false });
  await screen.findByText("This workflow isn't available on this project. Choose a different project or workflow.");
- fireEvent.change(screen.getByRole("textbox", { name: "What should this session do?" }), { target: { value: "Review this order" } });
- expect(screen.getByRole("button", { name: "Start session" })).toHaveProperty("disabled", true);
+ fireEvent.change(screen.getByRole("textbox", { name: "What should Rovara do?" }), { target: { value: "Review this order" } });
+ expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", true);
  f.close();
 });
 it("keeps a pending update with its workflow when another cached profile opens", async () => {
@@ -91,12 +91,12 @@ it("keeps a refused base update in place and shows the real conflict", async () 
  const f = renderAgents({ path, reply: async () => ({ status: 409, body: { error: { code: "AGENT_REVISION_CONFLICT", message: "The draft changed. Reload it before changing its base." } } }) });const navigate = vi.spyOn(f.host, "navigate");fireEvent.click(await screen.findByRole("button", { name: "Review update" }));await screen.findByText("The draft changed. Reload it before changing its base.");expect(navigate).not.toHaveBeenCalled();expect(screen.getByRole("heading", { name: "Payments Expert" })).toBeTruthy();f.close();
 });
 it("confirms archive before writing and only removes Start after the returned view changes", async () => {
- const base = agentProfile(), archived = agentProfile({ agent: { ...base.agent, status: "archived" } }), f = renderAgents({ path, reply: async () => ({ status: 200, body: { agent: archived.agent } }) });fireEvent.click(await screen.findByRole("button", { name: "Archive" }));expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/archive"))).toBe(false);f.setProfile(archived);fireEvent.click(screen.getByRole("button", { name: "Archive workflow" }));await waitFor(() => expect(screen.queryByRole("dialog", { name: "Archive this workflow?" })).toBeNull());expect(screen.queryByRole("link", { name: "New session with Payments Expert" })).toBeNull();expect(screen.getByText("Archived")).toBeTruthy();expect(f.request.mock.calls.filter(([request]) => request.path.endsWith("/archive"))).toHaveLength(1);f.close();
+ const base = agentProfile(), archived = agentProfile({ agent: { ...base.agent, status: "archived" } }), f = renderAgents({ path, reply: async () => ({ status: 200, body: { agent: archived.agent } }) });fireEvent.click(await screen.findByRole("button", { name: "Archive" }));expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/archive"))).toBe(false);f.setProfile(archived);fireEvent.click(screen.getByRole("button", { name: "Archive workflow" }));await waitFor(() => expect(screen.queryByRole("dialog", { name: "Archive this workflow?" })).toBeNull());expect(screen.queryByRole("link", { name: "Give work to Payments Expert" })).toBeNull();expect(screen.getByText("Archived")).toBeTruthy();expect(f.request.mock.calls.filter(([request]) => request.path.endsWith("/archive"))).toHaveLength(1);f.close();
 });
 
-it("keeps the excluded code start out of a built-in profile", async () => { const base = agentProfile(), f = renderAgents({ path: "/app/agents/rovara-code", profile: agentProfile({ agent: { ...base.agent, agentId: "rovara-code", builtin: true, owner: undefined, pinnedVersion: 1, latestVersion: 1 } }) });await screen.findByRole("heading", { name: "Payments Expert" });expect(screen.queryByRole("link", { name: "New session with Payments Expert" })).toBeNull();f.close(); });
+it("keeps the excluded code start out of a built-in profile", async () => { const base = agentProfile(), f = renderAgents({ path: "/app/agents/rovara-code", profile: agentProfile({ agent: { ...base.agent, agentId: "rovara-code", builtin: true, owner: undefined, pinnedVersion: 1, latestVersion: 1 } }) });await screen.findByRole("heading", { name: "Payments Expert" });expect(screen.queryByRole("link", { name: "Give work to Payments Expert" })).toBeNull();f.close(); });
 
-for (const projectOption of [{ projectRole: "viewer" as const }, { projectStatus: "archived" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "New session with Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByRole("combobox", { name: "Project: Choose project" })).toHaveProperty("disabled", true);expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();expect(screen.queryByRole("textbox", { name: /^What should/u })).toBeNull();f.close(); });
+for (const projectOption of [{ projectRole: "viewer" as const }, { projectStatus: "archived" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "Give work to Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByRole("combobox", { name: "Project: Choose project" })).toHaveProperty("disabled", true);expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByRole("textbox", { name: /^What should/u })).toBeNull();f.close(); });
 
 it("shows at most twenty distinct current tasks for this method and keeps the latest snapshot", async () => {
  const tiles = Array.from({ length: 25 }, (_, index) => liveFixture({ sessionId: "ses_" + String(index).padStart(20, "0"), title: "Work " + index, actions: [] }));

@@ -146,9 +146,12 @@ describe("Suggested rules (own list AND identity)", () => {
  });
  it("an unreadable page says it could not read, never 'nothing was changed'", async () => {
   mount({ me: () => refuse(403, "FORBIDDEN", "no") });
-  const block = await findR("alert");
-  expect(block.textContent).toContain("Rovara couldn\u2019t read this page.");
-  expect(block.textContent).not.toMatch(/Nothing was changed|changed by this read/u);
+  // The Settings tab now also draws the project settings (one-plan C.3), whose own account read fails too; the Suggested rules block is the one checked here.
+  const said = () => screen.queryAllByRole("alert").find(alert => alert.textContent?.includes("Rovara couldn\u2019t read this page.") === true);
+  await waitFor(() => expect(said()).toBeDefined(), { timeout: 8000 });
+  const text = said()?.textContent ?? "";
+  expect(text).toContain("Rovara couldn\u2019t read this page.");
+  expect(text).not.toMatch(/Nothing was changed|changed by this read/u);
  });
 });
 

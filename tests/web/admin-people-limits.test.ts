@@ -126,7 +126,7 @@ describe("People and limits: the page", () => {
  });
  it("says it is not connected yet when Cloud has no gateway meter, and draws no amount", async () => {
   const f = mount(PATH, () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } }));
-  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(document.body.textContent).toMatch(/People and limits isn't connected to Rovara Code yet/u); expect(screen.queryByRole("table", { name: "People and limits" })).toBeNull(); } finally { f.close(); }
+  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(document.body.textContent).toMatch(/People and limits isn't available on this Rovara yet/u); expect(screen.queryByRole("table", { name: "People and limits" })).toBeNull(); } finally { f.close(); }
  });
  it("a refusal (403), an outage and an unreadable answer draw no amount, in words that echo nothing", async () => {
   for (const [status, text] of [[403, "You don't have permission to see people's spending."], [503, "Couldn't load people's spending."], [200, "Couldn't load people's spending."]] as const) {

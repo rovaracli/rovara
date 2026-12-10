@@ -118,7 +118,7 @@ describe("the project checklist", () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { environment: { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] } });
     const line = await screen.findByTestId("checklist-environment");
     expect(line.textContent).toContain("Install setup: not saved yet. Tasks still run.");
-    expect(within(line).getByRole("link", { name: "Open Environment" }).getAttribute("href")).toBe("/app/projects/web?tab=environment");
+    expect(within(line).getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/app/projects/web?tab=setup");
     expect(screen.getByTestId("checklist-row-repos").getAttribute("data-state")).toBe("done");
     f.close();
   });
@@ -198,7 +198,8 @@ describe("Project settings", () => {
     expect(screen.getByTestId("settings-also")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open Setup" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Re-run setup|Re-check setup/u })).toBeNull();
-    expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+    // One-plan C.3: the company model link sits once in How we work on the same Settings tab, never twice.
+    expect(screen.queryByRole("link", { name: "AI models for each step" })).toBeNull();
     f.close();
   });
 
@@ -228,7 +229,8 @@ describe("Project settings", () => {
   it("a project user gets no Archive", async () => {
     const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: false }) }), { role: "member" });
     await screen.findByTestId("project-settings-lifecycle-none");
-    expect(screen.getByRole("link", { name: "AI models for each step" }).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+    // One-plan C.3: the company model link sits once in How we work on the same Settings tab, never twice.
+    expect(screen.queryByRole("link", { name: "AI models for each step" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Re-run setup" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Review archive" })).toBeNull();
     f.close();

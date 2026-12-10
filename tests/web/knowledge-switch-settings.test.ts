@@ -97,7 +97,9 @@ describe("Knowledge stays in Rovara on Data and privacy", () => {
     await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === KNOWLEDGE_STAYS_PATH)).toBe(true));
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(screen.queryByTestId("knowledge-stays")).toBeNull();
-    expect(screen.getByText(/coming in a later update/u)).toBeTruthy();
+    // The page still says what it covers; no "coming in a later update" placeholder (one-plan C.2 rule 8).
+    expect(screen.getByText(/Where your team's knowledge may be read/u)).toBeTruthy();
+    expect(screen.queryByText(/coming in a later update/u)).toBeNull();
    } finally { f.close(); }
   }
  });

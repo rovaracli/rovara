@@ -71,7 +71,7 @@ describe("Environment tab: an admin", () => {
     expect(web.getByText("Not saved")).toBeTruthy();
     expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Add install script to save one.");
     expect(screen.queryByText(/Get ready/u)).toBeNull();
-    expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
     f.close();
   });
   it("edits api's install lines and saves: exactly one PUT over the revision she opened, the checks sent back unchanged, then the table is read again", async () => {
@@ -242,11 +242,11 @@ describe("Environment tab: every state Code can answer", () => {
     expect(screen.queryByTestId("environment-repo-api")).toBeNull();
     f.close();
   });
-  it("an old ?tab=setup address opens the Environment tab", async () => {
+  it("?tab=setup opens the Setup tab, which holds the environment (one-plan C.3)", async () => {
     const f = mount({ path: "/app/projects/payments?tab=setup" });
     expect(await screen.findByTestId("environment-tab")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Environment" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("tab", { name: "Setup" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab", { name: "Environment" })).toBeNull();
     f.close();
   });
   it("has no accessibility violations", async () => {

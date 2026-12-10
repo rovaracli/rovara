@@ -133,7 +133,7 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? NOT_ON_CODE : ok({})));
   try {
    expect(await screen.findByTestId("not-connected")).toBeTruthy();
-   expect(screen.getByText(/Company spending isn't connected to Rovara Code yet/)).toBeTruthy();
+   expect(screen.getByText(/Company spending isn't available on this Rovara yet/)).toBeTruthy();
    expect(screen.queryByRole("table", { name: "Spending by project" })).toBeNull();
   } finally { f.close(); }
  });
@@ -162,12 +162,12 @@ describe("model gateway readiness", () => {
    expect(banner.textContent).toContain("Rovara picks no amount for you");
   } finally { f.close(); }
  });
- it("says it on the Overview too, and says nothing when the gateway is ready, when Cloud does not say, or when settings are not connected", async () => {
+ it("says it on Admin's first page too, and says nothing when the gateway is ready, when Cloud does not say, or when settings are not connected", async () => {
   const f = mount("/app/admin", withReadiness(CAP_UNSET));
   try { expect(await screen.findByText("Set a monthly limit to use the model gateway.")).toBeTruthy(); } finally { f.close(); }
   for (const answer of [withReadiness({ ready: true }), withReadiness(undefined), (r: ApiRequest) => (r.path === "/v1/app/org/settings" ? NOT_ON_CODE : ok({ members: [maya] }))]) {
    const g = mount("/app/admin", answer);
-   try { await screen.findByTestId("overview-people"); expect(screen.queryByText("Set a monthly limit to use the model gateway.")).toBeNull(); } finally { g.close(); }
+   try { await screen.findByRole("heading", { name: "Spending", level: 1 }); await new Promise(resolve => setTimeout(resolve, 50)); expect(screen.queryByText("Set a monthly limit to use the model gateway.")).toBeNull(); } finally { g.close(); }
   }
  });
  it("shows an unknown reason with Cloud's own words, as plain text", async () => {
@@ -195,20 +195,14 @@ describe("model gateway readiness", () => {
  });
 });
 
-describe("Overview", () => {
- it("shows this month's money and the people count, then the groups", async () => {
+// One-plan C.9: Admin has no Overview page (it repeated Spending's numbers); /app/admin opens Spending, which says the same things once.
+describe("Admin's first page", () => {
+ it("is Spending, with this month's money", async () => {
   const f = mount("/app/admin", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({ members: [maya] })));
   try {
-   // G1 SHIP selector edit: the "At a glance" stat group became the Money and People rows of the company pages list.
-   const glance = await screen.findByTestId("overview-spend");
-   await within(glance).findByText("$412.60"); expect(within(glance).getByText("$549.20")).toBeTruthy(); expect((await screen.findByTestId("overview-people")).textContent).toBe("1 person");
-   expect(screen.getByRole("link", { name: "Open Spending" }).getAttribute("href")).toBe("/app/admin/money/budgets");
+   expect(await screen.findByText("$412.60")).toBeTruthy();
    expect(screen.queryByRole("link", { name: "Open Health" })).toBeNull();
   } finally { f.close(); }
- });
- it("says spending is not connected yet", async () => {
-  const f = mount("/app/admin", r => (r.path === "/v1/app/org/spend" ? NOT_ON_CODE : ok({ members: [maya] })));
-  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); } finally { f.close(); }
  });
 });
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { type AppNav } from "@agentx/contracts/web";
 import { NotFound } from "./shell/NotFound.js";
@@ -21,21 +20,20 @@ function TaskPreviewRedirect() {
 /** `/app/projects/<p>/setup` (the address Code's website-ask card opens) lands on the project's Environment tab, which replaced the Setup tab it once opened. */
 function ProjectSetupRedirect() {
  const { name } = useParams();
- return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name), search: "?tab=environment" }} replace />;
+ return name === undefined || !/^[a-z][a-z0-9-]{0,62}$/u.test(name) ? <NotFound /> : <Navigate to={{ pathname: "/app/projects/" + encodeURIComponent(name), search: "?tab=setup" }} replace />;
 }
 function PreviewRedirect({ to }: { to: string }) {
  const location = useLocation();
  return <Navigate to={{ pathname: to, search: location.search, hash: location.hash }} replace />;
 }
-// A tab the Admin mock has and no page backs yet. Lazy: AdminComingLater is in the admin chunk, and a static import here would put that whole chunk in the initial JavaScript.
-const comingLater = (path: string, title: string, children: ReactNode): RouteObject => ({ path, lazy: async () => { const { AdminComingLater } = await import("./screens/admin/AdminComingLater.js"); return { Component: () => <AdminComingLater title={title}>{children}</AdminComingLater> }; } });
 // G1 (company administration): the rebuilt Overview, Settings and Audit pages, lazy, on their existing addresses.
 const g1 = (path: CompanyAdminReadPath): RouteObject => companyAdminReadRoute(path);
 // WIRING-1B: the rebuilt company money / AI pages (G2) own the real report, feature, AI and Product AI addresses; each is lazy (its own chunk, outside the initial bundle).
 const g2 = (path: CompanyMoneyAiReadPath, at: string): RouteObject => ({ ...companyMoneyAiReadRoute(path), path: at });
 export function appRoutes(features: AppNav["features"]): RouteObject[] {
  const children: RouteObject[] = [
- { index: true, lazy: async () => ({ Component: (await import("./screens/home/HomeScreen.js")).HomeScreen }) },
+ // One-plan 7.4: Today is the home page ("Needs you", Working, Recently done), drawn from Code's task view on one list read. Inbox folds into it.
+ { index: true, lazy: async () => ({ Component: (await import("./screens/today/TodayScreen.js")).TodayScreen }) },
  // WIRING-3 (DEC 254zzz386): the rebuilt Work and Inbox own the real routes. Work stays at /app/live; the old split-inbox screens are retired.
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },
  // Work was once /app/work: a saved or typed address lands on the Work page instead of "Not found".
@@ -43,6 +41,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  // /app/settings is not a page of its own: company owners and admins (who have the admin area) land on Company settings, everyone else on their Account.
  { path: "settings", element: <PreviewRedirect to={features.admin ? "/app/admin/settings" : "/app/account"} /> },
  { path: "sessions/new", lazy: async () => ({ Component: (await import("./screens/session/NewSessionScreen.js")).NewSessionScreen }) },
+ // One-plan C.3: Today is the one "Needs you" list and the sidebar's one count; Inbox is no longer in the sidebar. Its page stays at its address until Today can decide a
+ // task in place (the action door): saved links, Slack links and the hide list still open it.
  { path: "inbox", lazy: async () => ({ Component: (await import("./screens/inbox/InboxPreviewScreen.js")).InboxPreviewScreen }) },
  // The unlinked preview addresses redirect to the real pages and keep the query and the fragment (a saved ?task= or ?item= link still opens the same item).
  { path: "previews/work", element: <PreviewRedirect to="/app/live" /> },
@@ -76,7 +76,7 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  ] });
  // Part B owns these screen implementations. Disabled routes are absent, including direct URLs.
  if (features.usage) children.push({ path: "usage", element: <Page title="Usage" /> });
- if (features.admin) children.push({ path: "admin/*", handle: { webOnly: true, bleed: true }, lazy: async () => { const { AdminLayout } = await import("./screens/admin/AdminLayout.js");return { Component: AdminLayout }; }, children: [g1("index"), { path: "money/budgets", lazy: async () => ({ Component: (await import("./screens/admin/BudgetsScreen.js")).BudgetsScreen }) }, { path: "money/limits", lazy: async () => ({ Component: (await import("./screens/admin/spend-limits/SpendLimitsScreen.js")).SpendLimitsScreen }) }, { path: "money/people", lazy: async () => ({ Component: (await import("./screens/admin/people-limits/PeopleLimitsScreen.js")).PeopleLimitsScreen }) }, g2("money/report", "money/report"), g2("money/report/features/:id", "money/report/features/:id"), g2("ai-spending/order", "ai-spending/order"), g1("settings"), g2("product-ai", "product-ai"),
+ if (features.admin) children.push({ path: "admin/*", handle: { webOnly: true, bleed: true }, lazy: async () => { const { AdminLayout } = await import("./screens/admin/AdminLayout.js");return { Component: AdminLayout }; }, children: [/* One-plan C.9: Admin is five pages; its first page is Models and spending (the old overview repeated two of its numbers). */ { index: true, element: <PreviewRedirect to="/app/admin/money/budgets" /> }, { path: "money/budgets", lazy: async () => ({ Component: (await import("./screens/admin/BudgetsScreen.js")).BudgetsScreen }) }, { path: "money/limits", lazy: async () => ({ Component: (await import("./screens/admin/spend-limits/SpendLimitsScreen.js")).SpendLimitsScreen }) }, { path: "money/people", lazy: async () => ({ Component: (await import("./screens/admin/people-limits/PeopleLimitsScreen.js")).PeopleLimitsScreen }) }, g2("money/report", "money/report"), g2("money/report/features/:id", "money/report/features/:id"), g2("ai-spending/order", "ai-spending/order"), g1("settings"), g2("product-ai", "product-ai"),
  { path: "invites", lazy: async () => ({ Component: (await import("./screens/admin/InvitesScreen.js")).InvitesScreen }) }, { path: "people", lazy: async () => ({ Component: (await import("./screens/admin/MembersScreen.js")).MembersScreen }) }, { path: "people/roles", lazy: async () => ({ Component: (await import("./screens/admin/RolesScreen.js")).RolesScreen }) }, { path: "people/joining", lazy: async () => ({ Component: (await import("./screens/auth-p2/JoiningScreen.js")).JoiningScreen }) }, // Lane B: projects and working branches (Agents screens stay held: no route, deep link falls to NotFound).
   { path: "projects", lazy: async () => ({ Component: (await import("./screens/admin/projects/ProjectsScreen.js")).ProjectsScreen }) },
   { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/admin/projects/ProjectDetailScreen.js")).ProjectDetailScreen }) },
@@ -85,11 +85,11 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "how-we-work/recipes", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).SetupRecipesPage }) }, { path: "connections", lazy: async () => ({ Component: (await import("./screens/admin/connections/ConnectionsScreen.js")).ConnectionsScreen }) },
  // Lane C2: read-only company audit.
  g1("audit"),
- // Tabs the Admin mock has and no page backs yet: each says plainly that it is coming. The page is loaded when the tab is opened: it lives in the admin chunk, which the first screen must not load.
- comingLater("money/alerts", "Alerts", "Alerts tell the right people when the company, a project or a person gets close to a limit or reaches it, and when spend is unusual."), comingLater("people/teams", "Teams", "Teams of people, each with a lead, for team limits and team reports."), comingLater("people/sign-in", "Sign-in", "Single sign-on, provisioning, verified domains, break-glass owners and session length."),
+ // One-plan C.2 rule 8: no placeholder page in navigation. The five "coming later" tabs are gone; an old address opens the real page nearest to it.
+ { path: "money/alerts", element: <PreviewRedirect to="/app/admin/money/budgets" /> }, { path: "people/teams", element: <PreviewRedirect to="/app/admin/people" /> }, { path: "people/sign-in", element: <PreviewRedirect to="/app/admin/people" /> },
  // API keys stay out of the product until the full keys lane ships (KEYS-0): the old address lands on Admin home.
  { path: "people/api-keys", element: <PreviewRedirect to="/app/admin" /> },
- comingLater("audit/agent-runs", "Agent runs", "One record per agent run: who asked, who approved, what it touched, what it ran and what it cost."), comingLater("audit/export", "Export and retention", "Where audit events are sent, how long they are kept, and how to check they were not changed."),
+ { path: "audit/agent-runs", element: <PreviewRedirect to="/app/admin/audit" /> }, { path: "audit/export", element: <PreviewRedirect to="/app/admin/audit" /> },
  { path: "data", lazy: async () => ({ Component: (await import("./screens/admin/DataAndPrivacyScreen.js")).DataAndPrivacyScreen }) },
  { path: "*", element: <NotFound /> }] });
  if (features.chains) children.push({ path: "chains/*", element: <Page title="Chains" /> });

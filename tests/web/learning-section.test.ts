@@ -13,6 +13,10 @@ import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { h } from "./support/h.js";
 import { CONFIRM_URL, LEARNING_PATH, dismissed, learningHost, learningView, rule, source, suggestion } from "./support/learning-fixture.js";
+// One-plan C.3: How we work is a section of the project's Settings tab, beside the project settings (which make reads of their own); these checks look inside it.
+const hww = () => screen.getByRole("region", { name: "How we work" });
+const findHww = () => screen.findByRole("region", { name: "How we work" });
+
 
 type Options = Parameters<typeof learningHost>[0] & { theme?: "light" | "dark"; path?: string };
 function setup(options: Options = {}) {
@@ -127,9 +131,9 @@ describe("the Suggested rules section", () => {
   await screen.findByRole("heading", { name: "Build" });
   await waitFor(() => expect(f.learningReads()).toBe(1));
   expect(screen.queryByRole("region", { name: "Suggested rules" })).toBeNull();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(within(hww()).queryByRole("alert")).toBeNull();
   expect(screen.queryByText(/Suggested rules/u)).toBeNull();
-  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(within(hww()).queryByRole("button", { name: "Try again" })).toBeNull();
  });
 
  it("says when the read failed, and tries again", async () => {
@@ -137,7 +141,7 @@ describe("the Suggested rules section", () => {
   const f = setup({ learn: (request, url) => fail && request.method === "GET" && url.pathname === LEARNING_PATH ? refuse("RUNTIME_UNAVAILABLE", "Rovara could not load suggested rules.", 400) : undefined });
   expect((await screen.findByText("Rovara could not load suggested rules.")).closest("[role=alert]")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Build" })).toBeTruthy();
-  fail = false;fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  fail = false;fireEvent.click(within(hww()).getByRole("button", { name: "Try again" }));
   await screen.findByRole("heading", { name: "Suggested rules (1)" });
   expect(f.learningReads()).toBeGreaterThan(1);
  });
@@ -249,7 +253,7 @@ describe("accepting", () => {
   await waitFor(() => expect(screen.getByRole("heading", { name: "Suggested rules (1)" })).toBeTruthy());
   await waitFor(() => expect(within(cards()[0]!).getByText("Applies to:").textContent).toBe("Applies to: Everyone except reviewers (project-wide)"));
   expect(screen.getByText("That suggestion is gone. The list was refreshed.")).toBeTruthy();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(within(hww()).queryByRole("alert")).toBeNull();
  });
 
  it("shows the same notice when dismissing or reopening finds the suggestion gone", async () => {
@@ -278,7 +282,7 @@ describe("accepting", () => {
  it("shows another refusal as the server wrote it, linking only a same-site app path", async () => {
   await open({ learn: request => request.method === "POST" ? refuse("FORBIDDEN", "Ask a maintainer. See /app/projects/payments?tab=how-we-work for the draft.", 403) : undefined });
   accept();
-  const alert = await screen.findByRole("alert");
+  const alert = await within(await findHww()).findByRole("alert");
   expect(alert.textContent).toContain("Ask a maintainer.");
   expect(within(alert).getByRole("link").getAttribute("href")).toBe("/app/projects/payments?tab=how-we-work");
  });
@@ -286,7 +290,7 @@ describe("accepting", () => {
  it("shows a refusal that names another site as plain text", async () => {
   await open({ learn: request => request.method === "POST" ? refuse("FORBIDDEN", "Ask a maintainer at https://evil.example/app/x or //evil.example/app/y", 403) : undefined });
   accept();
-  const alert = await screen.findByRole("alert");
+  const alert = await within(await findHww()).findByRole("alert");
   expect(alert.textContent).toContain("https://evil.example/app/x");
   expect(within(alert).queryByRole("link")).toBeNull();
  });
@@ -489,7 +493,7 @@ describe("opening How we work from the Home card's link", () => {
  it("does nothing when the person clicks the How we work tab from the overview", async () => {
   spy();
   setup({ path: "/app/projects/payments" });
-  await userEvent.setup().click(await screen.findByRole("tab", { name: "How we work" }));
+  await userEvent.setup().click(await screen.findByRole("tab", { name: "Settings" }));
   const heading = await screen.findByRole("heading", { name: "Suggested rules (1)" });
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(document.activeElement).not.toBe(heading);
@@ -590,5 +594,5 @@ describe("while the company's suggestions are off (Learning is collecting)", () 
 it("hides unavailable suggested rules while preserving the Build stage", async () => {
  const f = setup({ learn: (request, url) => request.method === "GET" && url.pathname === LEARNING_PATH ? refuse("NOT_ON_CODE_YET", "Not served.", 501) : undefined });
  await screen.findByRole("heading", { name: "Build" });await waitFor(() => expect(f.learningReads()).toBe(1));
- expect(screen.queryByRole("region", { name: "Suggested rules" })).toBeNull();expect(screen.queryByRole("alert")).toBeNull();
+ expect(screen.queryByRole("region", { name: "Suggested rules" })).toBeNull();expect(within(hww()).queryByRole("alert")).toBeNull();
 });

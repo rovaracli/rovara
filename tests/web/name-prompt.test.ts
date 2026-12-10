@@ -41,7 +41,7 @@ const saves = (f: ReturnType<typeof shell>) => f.request.mock.calls.map(([reques
 
 it("asks once what teammates should call a person whose name is not chosen, and shows the safe name in the header", async () => {
  const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));
- await screen.findByRole("heading", { name: "Home", level: 1 });
+ await screen.findByRole("heading", { name: "Today", level: 1 });
  expect(screen.getByRole("complementary", { name: "Your name" })).toBeTruthy();expect(screen.getByRole("textbox", { name: QUESTION })).toBeTruthy();
  expect(within(await screen.findByRole("button", { name: "Open account menu" })).getByText("Member 3fa9")).toBeTruthy();
  expect(document.querySelector(".rv-app-shell")?.textContent).not.toContain("@");f.close();
@@ -51,7 +51,7 @@ it("fills in the provider's real name, and leaves the field empty for a placehol
  const unnamed = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("textbox", { name: QUESTION });expect(screen.getByRole<HTMLInputElement>("textbox", { name: QUESTION }).value).toBe("");unnamed.close();
 });
 it("does not ask a person who chose their name, or when the server does not say", async () => {
- for (const me of [{ name: "Priya", nameChosen: true }, { name: "Priya" }]) { const f = shell(navWith(me));await screen.findByRole("heading", { name: "Home", level: 1 });expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull();f.close(); }
+ for (const me of [{ name: "Priya", nameChosen: true }, { name: "Priya" }]) { const f = shell(navWith(me));await screen.findByRole("heading", { name: "Today", level: 1 });expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull();f.close(); }
 });
 it("saves the name, hides the question and updates the header", async () => {
  const f = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("textbox", { name: QUESTION });
@@ -77,11 +77,11 @@ it("can be dismissed, and stays dismissed on this device for this person only", 
  const first = shell(navWith({ name: "Member 3fa9", nameChosen: false }));await screen.findByRole("textbox", { name: QUESTION });
  fireEvent.click(screen.getByRole("button", { name: "Not now" }));await waitFor(() => expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull());
  expect(first.storage.get(NAME_PROMPT_KEY)).toBe(ID);expect(saves(first)).toEqual([]);first.close();
- const again = shell(navWith({ name: "Member 3fa9", nameChosen: false }), { storage: new Map([[NAME_PROMPT_KEY, ID]]) });await screen.findByRole("heading", { name: "Home", level: 1 });expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull();again.close();
+ const again = shell(navWith({ name: "Member 3fa9", nameChosen: false }), { storage: new Map([[NAME_PROMPT_KEY, ID]]) });await screen.findByRole("heading", { name: "Today", level: 1 });expect(screen.queryByRole("textbox", { name: QUESTION })).toBeNull();again.close();
  const other = shell(navWith({ name: "Member 3fa9", nameChosen: false }), { storage: new Map([[NAME_PROMPT_KEY, "b".repeat(64)]]) });await screen.findByRole("textbox", { name: QUESTION });other.close();
 });
 it("lets a person change their name later: the account menu's Settings opens the account page, where the name is changed", async () => {
- const f = shell(navWith({ name: "Priya", nameChosen: true }));await screen.findByRole("heading", { name: "Home", level: 1 });
+ const f = shell(navWith({ name: "Priya", nameChosen: true }));await screen.findByRole("heading", { name: "Today", level: 1 });
  const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/account"));f.close();
 });

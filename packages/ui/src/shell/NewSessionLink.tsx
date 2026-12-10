@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { Link } from "react-router";
 import { paths } from "../paths.js";
 
-export function NewSessionLink({ project, agent, label = "New session", size = 32 }: { project?: string | undefined; agent?: string; label?: string; size?: number }) {
+export function NewSessionLink({ project, agent, label = "Give work", size = 32 }: { project?: string | undefined; agent?: string; label?: string; size?: number }) {
  return <ActionIcon component={Link} to={paths.newSession({ project, agent })} variant="light" size={size}
   aria-label={label} title={label}><Plus size={16} aria-hidden="true" /></ActionIcon>;
 }

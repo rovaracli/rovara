@@ -43,7 +43,8 @@ function mount(options: { extraMembers?: unknown[]; extraCandidates?: unknown[];
    if (options.removed !== false) members = members.filter(member => member.developerId !== otherDeveloper);
    return { status: 200, body: { developerId: otherDeveloper, removed: options.removed ?? true } };
   }
-  return refuse(404);
+  // Every other read (the Settings tab also draws How we work since one-plan C.3) is simply not served here, in Code's own plain words; only the refused write carries the upstream text this file checks is never shown.
+  return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
  });
  const query = createQueryClient(); query.setQueryData(["nav"], nav); f.storage.set("rovara.theme", "light");
  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [options.entry ?? "/app/projects/payments?tab=settings"] });

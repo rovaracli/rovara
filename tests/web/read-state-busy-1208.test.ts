@@ -5,7 +5,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { isBusyThrottle } from "../../packages/ui/src/api/served-read.js";
 import { BUSY_READ_WORDS } from "../../packages/ui/src/design/BusyRead.js";
@@ -13,8 +13,7 @@ import { ReadState as WikiReadState } from "../../packages/ui/src/screens/wiki-s
 import { ReadState as MoneyReadState } from "../../packages/ui/src/screens/company-money-ai-read/ReadState.js";
 import { ReadState as AccountReadState } from "../../packages/ui/src/screens/account-setup-read/ReadState.js";
 import { ReadState as RulesReadState } from "../../packages/ui/src/screens/rules-lessons-read/ReadState.js";
-import { mount } from "./read-only/company-admin-read/mount.js";
-import { reply } from "./read-only/company-admin-read/fixtures.js";
+import { ReadState as AdminReadState } from "../../packages/ui/src/screens/company-admin-read/ReadState.js";
 
 afterEach(cleanup);
 const BUSY = new ApiError(429, "TOO_MANY_REQUESTS", BUSY_READ_WORDS);
@@ -35,21 +34,21 @@ describe("isBusyThrottle", () => {
  });
 });
 
-describe("the admin Overview (company-admin-read)", () => {
- it("says Rovara is busy, offers Load again, and gives no failure text or support reference for a 429", async () => {
-  await mount("/app/admin", r => r.path === "/v1/app/org/members" ? { status: 429, body: { error: { code: "TOO_MANY_REQUESTS", message: BUSY_READ_WORDS } } } : reply(r));
-  const busy = await screen.findByTestId("read-busy");
-  expect(busy.textContent).toContain(BUSY_READ_WORDS);
-  expect(busy.querySelector("button")?.textContent).toBe("Load again");
-  expect(document.body.textContent).not.toContain("couldn't load the people");
-  expect(document.body.textContent).not.toContain("send the reference");
-  expect(document.body.textContent).not.toMatch(/Ref [A-Z-]+READ-FAILED/);
+// One-plan C.9 retired the admin Overview; its ReadState (company-admin-read) still draws Company policy and Audit, so it is checked here directly.
+describe("the company admin pages' ReadState (company-admin-read)", () => {
+ const admin = (error: unknown) => render(h(AdminReadState, { read: read(error) as never, label: "Members", code: "MEMBERS-READ-FAILED", failure: { happened: "Rovara couldn't load the people in your company.", next: "Try again." }, header: () => null, children: none }));
+ it("says Rovara is busy, offers Load again, and gives no failure text or support reference for a 429", () => {
+  const html = admin(BUSY);
+  expect(html).toContain("read-busy");
+  expect(html).toContain(BUSY_READ_WORDS);
+  expect(html).toContain("Load again");
+  expect(html).not.toContain("couldn't load the people");
+  expect(html).not.toMatch(/MEMBERS-READ-FAILED/);
  });
- it("still shows its own failure text for a real error", async () => {
-  await mount("/app/admin", r => r.path === "/v1/app/org/members" ? { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "Read refused" } } } : reply(r));
-  await screen.findByText("Rovara couldn't read this page");
-  expect(document.body.textContent).toContain("Rovara couldn't load the people in your company");
-  expect(screen.queryByTestId("read-busy")).toBeNull();
+ it("still shows its own failure text for a real error", () => {
+  const html = admin(BROKEN);
+  expect(html).toContain("Rovara couldn&#x27;t load the people in your company.");
+  expect(html).not.toContain("read-busy");
  });
 });
 

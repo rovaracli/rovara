@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LearningProposalDecisionBodySchema, LearningSettingsBodySchema } from "@agentx/contracts/web";
@@ -11,6 +11,10 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { LEARNING_PATH, learningHost, learningView } from "./support/learning-fixture.js";
+// One-plan C.3: How we work is a section of the project's Settings tab, beside the project settings (which make reads of their own); these checks look inside it.
+const hww = () => screen.getByRole("region", { name: "How we work" });
+const findHww = () => screen.findByRole("region", { name: "How we work" });
+
 
 const SETTINGS = LEARNING_PATH + "/settings", DECIDE = SETTINGS + "/proposals/prop_1/decide";
 type Options = Parameters<typeof learningHost>[0];
@@ -43,7 +47,7 @@ describe("the Learn from PR review comments setting", () => {
   await waitFor(() => expect(f.learningReads()).toBe(reads + 1));
   // The re-read brings the pending line; the one-off waiting line is then gone, so only one waiting line shows.
   expect(screen.queryByText("Waiting for a second person to approve")).toBeNull();
-  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(within(hww()).getAllByRole("status")).toHaveLength(1);
  });
  it("Turn on shows the waiting line when the re-read does not yet show a proposal", async () => {
   const f = await open({ view: view({}), learn: async (request, url) => request.method === "PUT" && url.pathname === SETTINGS ? ok({ applied: false, proposalId: "prop_1" }) : undefined });
@@ -115,7 +119,7 @@ describe("the Learn from PR review comments setting", () => {
   let calls = 0;
   const f = await open({ view: view({ pendingProposal: { id: "prop_1" } }), learn: async (request, url) => { if (request.method === "POST" && url.pathname === DECIDE) { calls += 1;return calls === 1 ? refuse("FORBIDDEN", message, 403) : ok({ settings: { prComments: "on", locked: false, revision: 4 } }); } return undefined; } });
   fireEvent.click(button("Approve"));
-  const alert = await screen.findByRole("alert");
+  const alert = await within(await findHww()).findByRole("alert");
   expect(alert.textContent).toContain(message);
   expect(alert.querySelector("img")).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: SOLE }));
