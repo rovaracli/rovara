@@ -16,7 +16,7 @@ import { TaskEvidenceDependencyAccessView } from "./TaskEvidenceDependencyAccess
 import { EvidenceArtifactExpiryView } from "./EvidenceArtifactExpiryView.js";
 import { EvidenceArtifactWithheldView } from "./EvidenceArtifactWithheldView.js";
 import type { ReadTask } from "./workspace-types.js";
-import { artifactUrl } from "./artifact-url.js";
+import { useArtifactUrl } from "./BrowserPictures.js";
 import { EvidenceCaptureSelection, taskCaptureViewItems } from "./task-capture-evidence.js";
 const resultWords: Record<string, string> = { PASS: "Passed", FAILED: "Failed", UNKNOWN: "Not verified" };
 type ProofTable = NonNullable<ReadTask["proofTable"]>;
@@ -63,11 +63,6 @@ const modeWords: Record<string, string> = { preprod: "pre-production", mocked: "
 const diffWords: Record<string, string> = { none: "no difference from before", changed: "fields changed", no_baseline: "nothing to compare with" };
 const isLink = (value: unknown): value is Link => typeof value === "object" && value !== null && "state" in value;
 
-/** An artifact's route as a link of this origin, or nothing: only a Rovara route that stays on this origin is ever followed. */
-function useArtifactUrl() {
- const host = useAppHost();
- return (link: Link): string | undefined => link.state === "available" && typeof link.href === "string" ? artifactUrl(link.href, host.origin) : undefined;
-}
 const sizeWords = (bytes: number): string => bytes >= 1_048_576 ? (bytes / 1_048_576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
 
 function ChecksByKind({ checks }: { checks: readonly Check[] }) {

@@ -13,6 +13,7 @@ import type { useSessionActivity } from "../ActivityPanel.js";
 import { RequestedDiff } from "../ChangesTab.js";
 import type { ReadSession } from "../SessionHeader.js";
 import type { ReadTask } from "../workspace-types.js";
+import { BrowserPictures, type BrowserEvidence } from "../BrowserPictures.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { activityErrorWords } from "../../../text/failure-words.js";
 import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
@@ -137,8 +138,13 @@ function CheckRow({ item, project }: { item: ReadProofItem; project: string | un
   <CheckReason why={item} project={project} />
  </List.Item>;
 }
+/** The Proof panel: the checks, then the before and after pictures of the changed pages when the task carries browser evidence (the same read the Evidence tab draws them from). */
+export function RailChecks({ taskId, project, browser }: { taskId: string; project?: string | undefined; browser?: BrowserEvidence | undefined }) {
+ const pictures = <BrowserPictures browser={browser} />;
+ return browser === undefined || browser.length === 0 ? <RailCheckList taskId={taskId} project={project} /> : <Stack gap="md"><RailCheckList taskId={taskId} project={project} />{pictures}</Stack>;
+}
 /** The checks: the proof index the task page counts, with how many criteria it proves. */
-export function RailChecks({ taskId, project }: { taskId: string; project?: string | undefined }) {
+function RailCheckList({ taskId, project }: { taskId: string; project?: string | undefined }) {
  const proof = useTaskProof(taskId), plan = useTaskPlan(taskId);
  if (proof.isPending) return <Loading label="Loading the checks" />;
  if (proof.isError) return notThere(proof.error) ? <Quiet>No checks have run yet.</Quiet> : <ReadFailed words="Rovara couldn't read the checks." error={proof.error} retry={() => { void proof.refetch(); }} />;
