@@ -1038,6 +1038,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   });
   const blockedCandidate = candidateOf();
   const unverifiedOriginals = new Map<string, NonNullable<TaskWorkflow["verification"]>>();
+  /** The browser-evidence recipes saved through the fake, by project. */
+  const recipes = new Map<string, { version: number; recipe: Record<string, unknown> }>();
   const tasks = new Map<string, { owner: Person; task: TaskView }>([
     [TASK_IDS.planReview, base(TASK_IDS.planReview, PRIYA, { title: "Add a retry to the billing webhook", project: "web", workflow: workflowOf(TASK_IDS.planReview, PRIYA, { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, artifacts: [planArtifact(TASK_IDS.planReview)] }) })],
     [TASK_IDS.running, base(TASK_IDS.running, PRIYA, { title: "Speed up the search index", project: "api", workflow: workflowOf(TASK_IDS.running, PRIYA, { stage: "IMPLEMENT", state: "RUNNING", revision: 7, artifacts: [planArtifact(TASK_IDS.running)] }) })],
@@ -2641,6 +2643,25 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
         if (method === "POST" && url.pathname === "/v1/auth/token") {
           const answer = tokenEndpoint(new URLSearchParams(raw), request.headers.authorization);
           return send(answer.status, answer.body);
+        }
+        // TE-H1: a project's browser-evidence recipe (`/v1/app/projects/{p}/browser-evidence`, Code's core-host route): one saved recipe per project, a version that must match on a save, and the company owner or admin rule.
+        const recipeRoute = /^\/v1\/app\/projects\/([a-z][a-z0-9-]*)\/browser-evidence$/u.exec(url.pathname);
+        if (recipeRoute !== null) {
+          const person = access.get(/^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1] ?? "");
+          if (person === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          if (!person.administrator) return send(403, { error: { code: "FORBIDDEN", message: "Only a company owner or admin can read or change a project's browser evidence recipe." } });
+          const project = recipeRoute[1]!;
+          const held = recipes.get(project);
+          const view = () => { const now = recipes.get(project); return now === undefined ? { version: 0 } : { version: now.version, recipe: now.recipe, updatedAt: "2026-12-10T12:00:00.000Z" }; };
+          if (method === "GET") return send(200, view());
+          let parsed: { requestId?: string; expectedVersion?: number; recipe?: Record<string, unknown> } = {};
+          try { parsed = JSON.parse(raw) as typeof parsed; } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "That request is not valid." } }); }
+          if ((parsed.expectedVersion ?? -1) !== (held?.version ?? 0)) return send(409, { error: { code: "CHANGE_STALE", message: "The recipe changed while you were looking. Read it again, then save." } });
+          if (method === "DELETE") { recipes.delete(project); return send(200, view()); }
+          const recipe = parsed.recipe ?? {};
+          if (typeof recipe["startCommand"] === "string" && recipe["startCommand"].includes("BAD")) return send(400, { error: { code: "CONFIG_INVALID", message: "That recipe is not valid. Check the start command, the port, the pages and the sign-in form." } });
+          recipes.set(project, { version: (held?.version ?? 0) + 1, recipe });
+          return send(200, view());
         }
         // The inbox and the session read Cloud makes to place its rows (K5): paths under /v1/app that Code's core serves; the bearer names the person.
         if (/^\/v1\/app\/(?:inbox(?:\/(?:read|hide|unhide))?|sessions\/ses_[0-9a-z]{20})$/u.test(url.pathname)) {

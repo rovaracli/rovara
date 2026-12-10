@@ -78,7 +78,7 @@ describe("the evidence file through Cloud", () => {
     expect(EVIDENCE_FILE_MAX_BYTES).toBe(1_048_576);
     const big = await send("GET", file(TASK_IDS.pullRequest, huge), cookie);
     expect(big.status).toBe(502);
-    expect(JSON.parse(big.body).error.message).toBe(EVIDENCE_FILE_WORDS.tooLarge);
+    expect((JSON.parse(big.body) as { error: { message: string } }).error.message).toBe(EVIDENCE_FILE_WORDS.tooLarge);
     const page = await send("GET", file(TASK_IDS.pullRequest, html), cookie);
     expect(page.status).toBe(502);
     expect(page.headers["content-type"]).toBe("application/json");

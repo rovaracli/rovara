@@ -58,7 +58,7 @@ function Lifecycle({ project, scope }: { project: string; scope: AdminContext })
  </Panel>;
 }
 
-export function ProjectSettingsTab({ project, canEdit }: { project: string; canEdit: boolean }) {
+export function ProjectSettingsTab({ project, canEdit, repositories = [] }: { project: string; canEdit: boolean; repositories?: ReadonlyArray<{ name?: string | undefined; fullName: string }> }) {
  const api = useOnboardingApi(), { hash } = useLocation();
  const me = useQuery({ queryKey: ["me"], queryFn: api.me });
  // `?tab=settings#people` (the old People address) opens at the people section once the page is drawn.
@@ -82,7 +82,7 @@ export function ProjectSettingsTab({ project, canEdit }: { project: string; canE
    <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
   </Section>
   <Notifications project={project} />
-  {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} />}
+  {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} repositories={repositories} />}
   <Lifecycle project={project} scope={scope} />
  </Stack></ProjectScopeContext.Provider>;
 }

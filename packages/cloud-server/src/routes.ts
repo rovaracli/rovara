@@ -17,6 +17,7 @@ import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
 import { CompanyAuditQueryRefused, codeEngineAuditSource, listCompanyAudit, parseCompanyAuditQuery } from "./company-audit.js";
 import { LIST_PAGE, WORK_READS, detailedTasks } from "./work-reads.js";
 import { EVIDENCE_FILE_ROUTES } from "./evidence-file-route.js";
+import { BROWSER_EVIDENCE_ROUTES } from "./browser-evidence-routes.js";
 import { COMMENT_ROUTES } from "./comment-routes.js";
 import { TASK_READ_CONCURRENCY, UNLISTED_TASK_READS_MAX, WHOLE_TASK_READS_MAX, cachedTaskList, mapLimit } from "./task-list-cache.js";
 import { ONBOARDING_ROUTES, signedInEmailOf } from "./onboarding-routes.js";
@@ -1328,6 +1329,8 @@ export const ROUTES: Route[] = [
   ...WORK_READS,
   // The file behind an evidence link (a before or after picture): its bytes from Code, as the person (evidence-file-route.ts).
   ...EVIDENCE_FILE_ROUTES,
+  // A project's browser-evidence recipe, read, saved and removed as the person (browser-evidence-routes.ts); Code decides who may.
+  ...BROWSER_EVIDENCE_ROUTES,
   // Comments on a task's requirements, design and plan: list, post and resolve, as the person (comment-routes.ts); Code decides who may and which comments Rovara reads.
   ...COMMENT_ROUTES,
   // Graduation and tidy first: `…/lessons/tidy/retire` must be tried before `…/lessons/{id}/retire`.
