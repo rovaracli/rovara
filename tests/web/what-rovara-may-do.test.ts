@@ -42,6 +42,11 @@ describe("the levels", () => {
     for (const level of MAY_DO_LEVELS) expect(`${level.words} ${level.more}`).not.toMatch(/—|–/u);
     // Run is stored but does nothing more than Prepare today: its first words say so plainly.
     expect(MAY_DO_LEVELS.find((level) => level.value === "run")?.words).toMatch(/^For now, the same as Prepare/u);
+    // Suggest only holds back a pull request only where the repository has no checks (merge tracking marks a draft ready on passing checks at every level): the words must not say a person always marks it ready.
+    const suggest = MAY_DO_LEVELS.find((level) => level.value === "suggest")!.words;
+    expect(suggest).toMatch(/once their checks pass/u);
+    expect(suggest).toMatch(/no checks of its own, a person marks/u);
+    expect(suggest).not.toMatch(/opens draft pull requests and a person marks them ready/u);
   });
   it("the reader accepts exactly the shape Cloud sends", () => {
     expect(readMayDo({ maxAutonomy: "run", revision: 2, canChange: false })).toEqual({ maxAutonomy: "run", revision: 2, canChange: false });
@@ -56,7 +61,7 @@ describe("What Rovara may do, on Company settings", () => {
     expect(screen.getByRole("heading", { name: "What Rovara may do" })).toBeTruthy();
     expect((await within(box).findByTestId("may-do-now")).textContent).toBe("Prepare");
     expect(within(box).getByText("Not chosen yet, so this is what Rovara starts with.")).toBeTruthy();
-    expect(within(box).getByText("Rovara opens draft pull requests and a person marks them ready.")).toBeTruthy();
+    expect(within(box).getByText("Rovara opens pull requests as drafts and marks them ready once their checks pass. Where a repository has no checks of its own, a person marks the pull request ready.")).toBeTruthy();
     expect(within(box).getByText("Rovara marks its pull request ready for review when its checks pass.")).toBeTruthy();
     for (const level of ["suggest", "prepare", "run"]) expect(within(box).getByTestId(`may-do-${level}`)).toBeTruthy();
     expect(within(box).getByRole("radio", { name: /Prepare/u }).getAttribute("aria-checked")).toBe("true");
