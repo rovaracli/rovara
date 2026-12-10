@@ -10,6 +10,7 @@ import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
 import { RAISE_LIMIT_WORDS } from "./TaskEndedNotice.js";
+import type { QueueHolder } from "../../api/work.js";
 
 /** The same line for someone reading another person's task (an admin): nothing says "your". */
 const queuedLineForOthers = (position: number): string => `Queued: starts when a place frees up (${placeInLine(position)} in line)`;
@@ -66,12 +67,32 @@ export function QueuedStartNotice({ sessionId, position, aheadOf, onCancelled }:
  </Paper>;
 }
 
-/** The task page of a task that waits: its place in line (Code's own sentence as sent when its task read carries `queue.words`, else the line Cloud words from the place), the tasks ahead of it, and Cancel for the person who may cancel it. */
-export function QueuedTaskNotice({ sessionId, position, words, aheadOf, canCancel, mine }: { sessionId: string; position: number; words?: string | undefined; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
- const ahead = aheadWords(aheadOf);
+/** The most tasks one queued notice names. */
+export const QUEUE_HOLDERS_SHOWN = 5;
+
+/** The tasks that hold the person's places and wait on them (Code's `queue.holders`, `queue.holding` on the task read), each with a link to its page: what to open to free a place. Nothing when none waits on them or Code sent none (an older Code). */
+export function QueueHolders({ holders, mine }: { holders: readonly QueueHolder[] | undefined; /** Whether the reader is the person whose line it is: the holders are theirs alone. */ mine: boolean }) {
+ if (!mine) return null;
+ const waiting = (holders ?? []).filter(holder => holder.needsPerson), shown = waiting.slice(0, QUEUE_HOLDERS_SHOWN);
+ if (shown.length === 0) return null;
+ return <Stack gap={4} data-testid="queued-holders">
+  <Text size="sm" c="dimmed">Waiting on you:</Text>
+  <ul style={{ margin: 0, paddingInlineStart: "1.25rem" }}>{shown.map(holder => <li key={holder.taskId}><Text component="span" size="sm"><VisibleText text={holder.title} /></Text>{holder.sessionId !== undefined && /^ses_[0-9a-z]{20}$/u.test(holder.sessionId) && <>{" "}<Link to={paths.session(holder.sessionId)} data-testid="queued-holder-open" aria-label={"Open " + holder.title}>Open</Link></>}</li>)}</ul>
+  {waiting.length > shown.length && <Text size="sm" c="dimmed">and {String(waiting.length - shown.length)} more</Text>}
+ </Stack>;
+}
+
+/**
+ * The task page of a task that waits: Code's own sentence as sent when its task read carries `queue.words` (the place in line, why it waits, what to do), else the line Cloud words from the place; the tasks ahead of it; the tasks that hold the
+ * person's places and wait on them, as links (the owner's read only); and Cancel for the person who may cancel it. When the company's own limit is why it waits, an admin is pointed at Settings, where the limit is raised.
+ */
+export function QueuedTaskNotice({ sessionId, position, words, reason, holders, aheadOf, canCancel, mine }: { sessionId: string; position: number; words?: string | undefined; reason?: string | undefined; holders?: readonly QueueHolder[] | undefined; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
+ const ahead = aheadWords(aheadOf), host = useAppHost(), admin = host.kind === "web" && host.features.admin;
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task is queued" data-testid="task-queued">
   <Stack gap="xs">
    <Text fw={600} data-testid="task-queued-line"><VisibleText text={words !== undefined && words.trim() !== "" ? words : mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
+   <QueueHolders holders={holders} mine={mine} />
+   {reason === "company_full" && admin && <Text size="sm"><Link to={paths.admin.home + "/settings"} data-testid="queued-company-settings">Open Settings</Link> to raise the company's limit.</Text>}
    {ahead !== undefined && <Text size="sm" c="dimmed" data-testid="task-queued-ahead"><VisibleText text={ahead} /></Text>}
    <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit shown when it was queued are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>
    {canCancel && <Group gap="sm"><CancelQueuedButton sessionId={sessionId} /></Group>}

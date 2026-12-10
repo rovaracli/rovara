@@ -9,7 +9,7 @@ import { useWorkAdvance } from "./useWorkAdvance.js";
 import { useNavigate, useSearchParams } from "react-router";
 import { useDecisions } from "../../api/decisions-read.js";
 import { ApiError, NOT_AVAILABLE_YET } from "../../api/errors.js";
-import { involvedRows, useInvolvedTasks, useOrgSpend, useWorkMoreTasks, useWorkTasks, workRows, type WorkRow } from "../../api/work-read.js";
+import { involvedRows, useInvolvedTasks, useOrgSpend, useWorkMoreTasks, useWorkTasks, waitsInLine, workRows, type WorkRow } from "../../api/work-read.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { BudgetBanner } from "../../design/BudgetBanner.js";
@@ -30,7 +30,8 @@ import "./work-preview.css";
 
 const FILTERS = [["all", "All"], ["running", "Running"], ["waiting", "Waiting to start"], ["needs-someone", "Needs someone"], ["finished", "Finished"]] as const;
 const isRunning = (row: WorkRow) => row.group === "run" && row.task.detailUnread !== true && row.task.status !== "STARTING" && (row.task.workflow?.state === "RUNNING" || row.task.status === "RUNNING");
-const isWaiting = (row: WorkRow) => row.task.queueLine !== undefined && row.task.status === "STARTING";
+// "Waiting to start": the tasks Code says wait for a place in line (its queue block), whatever their status; an older Code that sends no block says it through a STARTING task's queue line.
+const isWaiting = (row: WorkRow) => waitsInLine(row.task);
 const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
 
 /** A tab's count. While Code has more tasks than are loaded no count is the total: "33 or more" says so in words ("33+" read oddly, and "0+" said nothing), and a tab with none loaded shows no number (G1204-97). */

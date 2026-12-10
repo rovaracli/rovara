@@ -136,6 +136,10 @@ export const DeveloperTaskViewSchema = z.object({
   startupReason: z.enum(["own-machine-starting", "unknown"]).optional(),
   /** The task waits in its person's queue (every open-task place was taken; Code 1.22): its place in line (1 is next), `words` (Code's plain status sentence, shown as sent; absent on an older Code) and the titles of the tasks ahead of it. It holds no workspace and has spent nothing. Absent on every other task. */
   queue: z.object({ position: z.number().int().positive(), words: z.string().max(200).optional(), aheadOf: z.array(z.string().max(320)).max(20), holding: z.array(z.object({ taskId: z.string().min(1).max(100), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20).optional() }).strict().optional(),
+  /** Why a queued task waits, as Code names it (`all_need_you`, `some_running`, `company_full`, `waiting`; the shape only is checked, so a cause Code adds later is passed on). A field of its own so `queue` keeps the shape older Codes send. Absent from an older Code. */
+  queueReason: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/u).optional(),
+  /** The tasks that hold a queued task's person's places (at most 20, those that wait on a person first), each with its session id, for the person whose line it is. Absent from an older Code, whose `queue.holding` names them without the session. */
+  queueHolders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().min(1).max(100).optional(), title: z.string().max(320), needsPerson: z.boolean() }).strict()).max(20).optional(),
   /** The task started from the queue (the notice "Your queued task started"): when it queued. Absent on a task that never queued. */
   queuedStart: z.object({ queuedAt: z.string().max(40) }).strict().optional(),
   /** A queued task that was stopped instead of started: the reason in plain words (a limit or a setting changed while it waited). */

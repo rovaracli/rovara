@@ -1,7 +1,7 @@
 import { useTaskPagePolicy } from "./task-page-policy.js";
 import { isTaskActionInFlight, runTaskAction } from "../../api/task-action.js";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
-import { DeveloperTaskViewSchema } from "@agentx/contracts/web";
+import { DeveloperTaskViewReaderSchema } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
 import { createTaskSessionApi } from "../../api/sessions.js";
 import { ApiError } from "../../api/errors.js";
@@ -20,7 +20,7 @@ export function MoneyBanners({ session }: { session: ReadSession }) {
  const page = useTaskPagePolicy();
  const host = useAppHost(), query = useQueryClient(), identity = useSessionIdentity(host), saved = useSessionRequest(host, identity.data, "normal-task:" + session.sessionId), api = useMemo(() => createTaskSessionApi(host), [host]);
  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [message, setMessage] = useState<string>(), inFlight = useRef(false);
- const parsed = session.body.kind === "task" ? DeveloperTaskViewSchema.safeParse(session.body.task) : undefined, task = parsed?.success ? parsed.data : undefined;
+ const parsed = session.body.kind === "task" ? DeveloperTaskViewReaderSchema.safeParse(session.body.task) : undefined, task = parsed?.success ? parsed.data : undefined;
  const isAdmin = host.kind === "web" && host.features.admin;
  // What Code says paused the task (its own words and the limit that binds), from this read: never a guessed reason.
  const pause = session.cost.paused === undefined && task?.paused === undefined ? undefined : budgetPauseEvidence({ scope: session.cost.paused?.scope ?? "budget", message: task?.paused?.message, money: session.money, admin: isAdmin });

@@ -77,6 +77,28 @@ it("shows Code's own words for the place in line as sent, in the same line, and 
  old.close();
 });
 
+it("shows the cause and the tasks that hold the places as links, from the task read's own fields (a released Code's `queue` shape beside them), to its owner only", async () => {
+ const words = "Queued (2nd in line). Your company has reached its limit of 50 open tasks; an admin can raise it in Settings.";
+ const holders = [{ taskId: "11111111-1111-4111-8111-111111111111", sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", title: "Fix duplicate refunds", needsPerson: true }];
+ const patch = { queue: { ...QUEUE, words }, queueReason: "company_full", queueHolders: holders };
+ const f = mount(waiting(patch));
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe(words);
+ expect(screen.getByTestId("queued-holder-open").getAttribute("href")).toBe("/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa");
+ expect(screen.getByTestId("queued-company-settings").getAttribute("href")).toBe("/app/admin/settings");
+ f.close();
+ const base = waiting(patch);
+ const other = mount({ ...base, you: { ...base.you, owner: false } });
+ expect((await screen.findByTestId("task-queued-line")).textContent).toBe(words);
+ expect(screen.queryByTestId("queued-holders")).toBeNull();
+ other.close();
+ // An older Code names the holders in `queue.holding`, with no cause and no session: they are listed without a link and no Settings pointer is made up.
+ const old = mount(waiting({ queue: { ...QUEUE, holding: [{ taskId: holders[0]!.taskId, title: "Fix duplicate refunds", needsPerson: true }] } }));
+ expect((await screen.findByTestId("queued-holders")).textContent).toContain("Fix duplicate refunds");
+ expect(screen.queryByTestId("queued-holder-open")).toBeNull();
+ expect(screen.queryByTestId("queued-company-settings")).toBeNull();
+ old.close();
+});
+
 it("says nothing about 'your' tasks to someone reading another person's queued task", async () => {
  const base = waiting();
  const f = mount({ ...base, you: { ...base.you, owner: false } });

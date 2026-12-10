@@ -11,6 +11,7 @@ import { createTaskSessionApi } from "../../api/sessions.js";
 import { isCurrentSessionRead, readSessionIdentity } from "../../api/session-safety.js";
 import { createApiClient } from "../../api/client.js";
 import { TaskActionNotice } from "../session/TaskActionNotice.js";
+import { QueueHolders } from "../session/QueuedTask.js";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { recordedResultsWords } from "../session/CheckReason.js";
@@ -19,7 +20,7 @@ import type { ReadDecision } from "../../api/decisions.js";
 import { ApiError } from "../../api/errors.js";
 import { plainFailure } from "../../text/failure-words.js";
 import { servedReadState } from "../../api/served-read.js";
-import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
+import { failedSections, proofRows, stageOf, taskStepRows, useTaskComments, useTaskEvents, useTaskPlan, useTaskProof, isOwnRow, waitsInLine, type ReadTask, type Stage, type WorkRow } from "../../api/work.js";
 import { Button } from "../../design/Button.js";
 import { DecisionCard, DecisionReceipt, type DecisionCardActions, type DecisionPane } from "../../design/DecisionCard.js";
 import type { DecisionReceipt as DecisionReceiptFacts } from "../../api/decision-settle.js";
@@ -129,7 +130,7 @@ const ENDED_NO_ACTIONS = "Start a new task if you still need this done.";
 export function QuietCard({ row, decisionsError, wide = false, retryOffered = false }: { row: WorkRow; decisionsError: unknown; retryOffered?: boolean; /** On the task's own page "the full page" is where the person already is. */ wide?: boolean }) {
  const { Panel } = useDesktopControls();
  const page = useTaskPagePolicy() !== undefined;
- let title: string, body: ReactNode;
+ let title: string, body: ReactNode, extra: ReactNode;
  const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined, failedWords = failedTaskWords(row);
  if (failedWords !== undefined && row.group === "you") { title = failedWords.title; body = <>{failedWords.reason !== undefined && <><VisibleText text={failedWords.reason} /> </>}{failedWords.next}</>; }
  else if (row.group === "you") {
@@ -141,6 +142,8 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  else if (row.group === "others") { title = "Waiting on someone else"; body = <>{row.line}. It moves on when they act.</>; }
  else if (row.group === "done") { title = row.line; body = <>Nothing more to do here.</>; }
  else if (row.group === "stopped") { title = row.line; body = failedRow ? <>Rovara could not finish this task. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or start a new task, from the actions above." : "Open the full page to close it, or start a new task."}</> : <>Rovara stopped before it finished and nobody has picked it up since. {row.task.sessionId === undefined ? ENDED_NO_ACTIONS : wide ? "Close it or continue it in your tool, from the actions above." : "Open the full page to close it, or continue it in your tool."}</>; }
+ // A task Code says waits for a place: its own sentence (the place in line, why, what to do) and the tasks that hold the person's places, linked. An older Code sends no block, and the line below keeps its old words.
+ else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits.</>; extra = <QueueHolders holders={row.task.queueHolders} mine={isOwnRow(row)} />; }
  else if (row.task.status === "STARTING") { title = row.line; body = <>Nothing needed from you.</>; }
  else { title = "Nothing needed from you"; body = <>Last recorded status: working. Rovara hasn't confirmed current activity. You get a card here when a decision is needed.</>; }
  if (retryOffered && row.task.workflow?.state === "BLOCKED" && row.task.workflow.stage !== "REVIEW" && !(failedWords !== undefined && row.group === "you")) {
@@ -149,7 +152,7 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
   // Planning FINISHED when its plan could not be read (Code's fixed reason, matched exactly): say that, never "stopped while planning". Any other reason is shown as a proper sentence.
   body = <>{planWritten ? PLAN_UNREADABLE_WORDS : <>Rovara stopped while {stages[workflow.stage ?? ""] ?? "working on this step"}. <VisibleText text={plainFailure(taskWords(workflow.blockReason ?? "The reason is not available yet.", row.task.hasThread)).words} /></>}{row.group === "stopped" && <> {failedRow ? "You can retry this step from Task actions above, or close it." : "You can retry this step from Task actions above, close it, or continue it in your tool."}</>}</>;
  }
- return <Panel className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p></Panel>;
+ return <Panel className="rv-decision rv-decision-pane none" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p className="rv-muted">{body}</p>{extra}</Panel>;
 }
 
 /**
