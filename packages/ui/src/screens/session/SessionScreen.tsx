@@ -78,6 +78,7 @@ import { TalkTimelineReadRecoveryView } from "./TalkTimelineReadRecoveryView.js"
 import { TalkPlanChangeHandoffView } from "./TalkPlanChangeHandoffView.js";
 import { TalkOutcomeView } from "./TalkOutcomeView.js";
 import { cutAtWord, TITLE_TAB_MAX } from "../../text/title-words.js";
+import { startedFromLine } from "../../api/started-from.js";
 import "./session.css";
 import "./task-page.css";
 /** How often a task with no Cloud session reads its plan, proof and activity again. */
@@ -284,7 +285,7 @@ function TaskPageContents() {
  const ending = taskEnding(session?.status, task);
  const mergeChip: "merged" | "needs_you" | "ready_to_merge" | "checking" | "running" | "stopped" | "blocked" | "waiting_for_merge" | "waiting_for_owner" | "waiting_for_approval" | "waiting_for_merger" | undefined = fullTask !== undefined && taskMerged(fullTask) ? "merged" : slotChip ?? (feedbackOn ? prFeedbackPageChip(session, feedbackRefused) : undefined) ?? (row?.decision !== undefined && row.group === "you" ? "needs_you" : undefined);
  const sessionHeld = <TaskHeldStatesView page="session" onCheck={() => { void (sessionId === undefined ? tasks : read).refetch(); }} />;
- const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined].filter((part): part is string => part !== undefined).join(" · ");
+ const aboutSummary = [session?.you.owner === true ? "You own it" : undefined, row?.project !== undefined ? "Project " + visibleText(row.project) : undefined, row === undefined ? undefined : startedFromLine(row.task)].filter((part): part is string => part !== undefined).join(" · ");
  return <SetupFailedContext.Provider value={setupFailedOf(task)}><section ref={root} className="rv-session rv-task-full rv-task-rebuild" data-testid="task-page" data-talk-open={open || undefined}>
   {setupOverlay}
   {refreshNote && <Text size="sm" c="dimmed" role="status" data-testid="task-refresh-note">Couldn't refresh this task, retrying. Showing the last update. <Button variant="quiet" busy={(bySession ? read : tasks).isFetching} onClick={() => { void (bySession ? read : tasks).refetch(); }}>Check again</Button></Text>}

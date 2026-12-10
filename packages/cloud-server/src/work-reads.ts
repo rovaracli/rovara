@@ -248,6 +248,7 @@ export function workTask(raw: unknown): Record<string, unknown> | undefined {
     queuePosition: queuePositionOf(raw),
     queueReason: queueBlockOf(raw)?.reason,
     queueHolders: ((holders) => (holders === undefined || holders.length === 0 ? undefined : holders))(queueBlockOf(raw)?.holders),
+    startedFrom: engineText(raw["startedFrom"], 40),
     limitLoweredWords: loweredWordsOf(raw, parseTaskMoneyV1(raw["money"])?.taskId === raw["taskId"]),
     // Served pull request tracking that says a check is failing on an open pull request: the page does not count Checks and review as finished.
     failedChecks: list(raw["mergeTracking"], 32).filter(isRecord).some((tracked) => tracked["state"] === "open" && (tracked["ci"] === "failing" || (Array.isArray(tracked["failingChecks"]) && tracked["failingChecks"].length > 0))) ? true : undefined,
