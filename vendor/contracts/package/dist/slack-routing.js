@@ -10,6 +10,26 @@ export const WORKFLOW_PATH_FULL_ACTION = "agentx_workflow_path_full";
 export const WORKFLOW_PATH_ANSWER_ACTION = "agentx_workflow_path_answer";
 export const REQUEST_ROUTE_KINDS = ["question", "small_change", "large_change", "unclear"];
 /**
+ * What a routed request's card suggests: a path, or none. `unclear`: the classifier read the request and could not tell what it needs (Just answer is suggested, as its words say). `unchecked`: the classifier
+ * could not run (INTAKE-WORDING-1207), so the card says so and suggests nothing. Saved with the waiting choice, so the card reads the same when it is rebuilt.
+ */
+export const REQUEST_SUGGESTIONS = ["small_change", "large_change", "unclear", "unchecked", "unchecked_source", "unchecked_model", "unchecked_role", "unchecked_refused", "unchecked_busy"];
+const isUnchecked = (suggestion) => suggestion !== undefined && Object.hasOwn(UNCHECKED_REASON, suggestion);
+export const isUncheckedSuggestion = (suggestion) => isUnchecked(suggestion);
+const UNCHECKED_REASON = {
+    unchecked: " just now",
+    unchecked_refused: ": the AI provider refused it",
+    unchecked_busy: ": the AI provider was busy",
+    unchecked_source: ": your company's first AI source can't answer here. A company admin can pick another under Use AI from in Rovara",
+    unchecked_model: ": your company's Bedrock doesn't have the model I use. A company admin can add it to the connection in Rovara",
+    unchecked_role: ": AWS refused Rovara's use of your company's Bedrock role. A company admin can test the connection in Rovara settings",
+};
+/**
+ * SLACK-UX-1208: said in the thread the moment a plain request is read, while the check runs; the same message is then edited in place (chat.update) into the card, the answer or the started notice, so the
+ * thread never waits in silence and never holds a second message for one request.
+ */
+export const ROUTE_LOOKING_TEXT = "Looking at this...";
+/**
  * The SQS message attribute that marks a queued request as one the Slack service routes first. It travels outside the
  * body, because an older Slack service parses the body strictly; an older service ignores it and answers the request
  * as a chat request, which changes no code.
@@ -81,28 +101,95 @@ export function requestRouterPrompt(message) {
     const capped = message.length > REQUEST_ROUTE_MESSAGE_MAX ? `${message.slice(0, REQUEST_ROUTE_MESSAGE_MAX)}…` : message;
     return `<message>\n${capped.replace(/</g, "‹").replace(/>/g, "›")}\n</message>`;
 }
-const RouteVerdictSchema = z.object({ kind: z.enum(REQUEST_ROUTE_KINDS), reason: z.string().max(REQUEST_ROUTE_REASON_MAX) }).strict();
-const FENCED = /^```(?:json)?[ \t]*\n([\s\S]*)\n[ \t]*```$/;
 /**
- * Reads `{"kind": ..., "reason": ...}` from the model's text, or undefined. The whole answer must be that one object,
- * optionally inside one code fence; a repeated key (JSON.parse keeps the last) is refused too.
+ * Why a reply was not a route, as a fixed word (never any of the model's text), so a log line can say what shape the reply had:
+ * `empty` no text at all; `thinking_only` no text but the model did think (its thinking used the output cap); `truncated` the object was cut off (an unclosed object, or the cap was reached with no object);
+ * `prose` text with no object in it; `malformed` an object that is not JSON, or that repeats `kind`; `unknown_kind` an object whose `kind` is missing or not one of the four; `ambiguous` objects that name different kinds;
+ * `provider_error` the call itself ended in an error; `call_failed` the call threw.
  */
-export function parseRequestRoute(text) {
+export const REQUEST_ROUTE_INVALID_REASONS = ["empty", "thinking_only", "truncated", "prose", "malformed", "unknown_kind", "ambiguous", "provider_error", "call_failed"];
+const ROUTE_KIND_SET = new Set(REQUEST_ROUTE_KINDS);
+/** Where the object that opens at `from` closes (string-aware brace matching), or -1 when it never does. */
+function objectEnd(text, from) {
+    const token = /"(?:[^"\\]|\\.)*"|[{}]/g;
+    token.lastIndex = from;
+    let depth = 0;
+    for (let found = token.exec(text); found !== null; found = token.exec(text)) {
+        if (found[0] === "{")
+            depth++;
+        else if (found[0] === "}" && --depth === 0)
+            return found.index;
+    }
+    return -1;
+}
+/** The JSON objects at the top level of `text`, and whether one was left open at the end. */
+function topLevelObjects(text) {
+    const objects = [];
+    for (let from = text.indexOf("{"); from >= 0; from = text.indexOf("{", from)) {
+        const end = objectEnd(text, from);
+        if (end < 0)
+            return { objects, open: true };
+        objects.push(text.slice(from, end + 1));
+        from = end + 1;
+    }
+    return { objects, open: false };
+}
+/**
+ * Reads the route out of the model's text. The model's FORMAT is not trusted to be exactly one bare object (a Claude 5.x model may wrap it in a code fence or say a sentence first, and its reason can run past
+ * the limit), so the first object that names a route is taken wherever it sits: inside any fence, before or after prose. Still refused: no object, an object that is not JSON or repeats `kind`, a `kind` that is not one
+ * of the four, and objects that name different kinds (the reply could be quoting the message). `reason` is only ever dropped by the callers, so it is capped and never a cause of refusal.
+ */
+export function readRequestRoute(text) {
+    if (text.trim().length === 0)
+        return { ok: false, reason: "empty" };
+    const { objects, open } = topLevelObjects(text);
+    const routes = new Map();
+    const refused = new Set();
+    for (const object of objects) {
+        const read = routeOfObject(object);
+        if (read.ok) {
+            if (!routes.has(read.route.kind))
+                routes.set(read.route.kind, read.route.reason);
+        }
+        else
+            refused.add(read.reason);
+    }
+    if (routes.size > 1)
+        return { ok: false, reason: "ambiguous" };
+    const [found] = routes;
+    if (found !== undefined)
+        return { ok: true, route: { kind: found[0], reason: found[1].slice(0, REQUEST_ROUTE_REASON_MAX) }, bare: objects.length === 1 && !open && isBareReply(text, objects[0]) };
+    if (open)
+        return { ok: false, reason: "truncated" };
+    return { ok: false, reason: refused.has("malformed") ? "malformed" : refused.has("unknown_kind") ? "unknown_kind" : "prose" };
+}
+/** One code fence around the whole reply, any language tag, on one line or several. */
+const WHOLE_FENCE = /^```[A-Za-z]*\s*([\s\S]*?)\s*```$/;
+/** Whether the reply is `object` alone, inside at most one code fence. */
+function isBareReply(text, object) {
     const trimmed = text.trim();
-    const body = (FENCED.exec(trimmed)?.[1] ?? trimmed).trim();
-    if (!body.startsWith("{") || !body.endsWith("}"))
-        return undefined;
-    if ((body.match(/"kind"\s*:/g) ?? []).length !== 1 || (body.match(/"reason"\s*:/g) ?? []).length !== 1)
-        return undefined;
+    return (WHOLE_FENCE.exec(trimmed)?.[1] ?? trimmed).trim() === object;
+}
+/** One top-level object's route, or why it names none. JSON.parse keeps the last of a repeated key, so a repeated `kind` is refused before it is parsed. */
+function routeOfObject(object) {
     let value;
     try {
-        value = JSON.parse(body);
+        value = (object.match(/"kind"\s*:/g) ?? []).length === 1 ? JSON.parse(object) : undefined;
     }
     catch {
-        return undefined;
+        value = undefined;
     }
-    const parsed = RouteVerdictSchema.safeParse(value);
-    return parsed.success ? parsed.data : undefined;
+    if (typeof value !== "object" || value === null)
+        return { ok: false, reason: "malformed" };
+    const { kind, reason } = value;
+    if (typeof kind !== "string" || !ROUTE_KIND_SET.has(kind))
+        return { ok: false, reason: "unknown_kind" };
+    return { ok: true, route: { kind: kind, reason: typeof reason === "string" ? reason : "" } };
+}
+/** The route in the model's text, or undefined (see `readRequestRoute`). */
+export function parseRequestRoute(text) {
+    const read = readRequestRoute(text);
+    return read.ok ? read.route : undefined;
 }
 /** A routed request's choice ID: a UUID derived from its Slack event, so a redelivery saves the same choice. */
 export function routedChoiceId(eventId) {
@@ -140,30 +227,34 @@ export function workflowChoiceQuestionUpdate(thread, choiceId, messageTs) {
     return { Key: workflowChoiceKey(thread), UpdateExpression: "SET messageTs = :ts", ConditionExpression: "choiceId = :choiceId",
         ExpressionAttributeValues: { ":ts": messageTs, ":choiceId": choiceId } };
 }
-const QUICK_LINE = "*Quick*: I write a short coding plan for you to approve, then code it, run the checks and reviews, and open a draft PR.";
+const QUICK_LINE = "*Quick*: I write a short coding plan for you to approve, then code it, run the checks and reviews, and open a pull request.";
 const FULL_LINE = "*Full*: I write requirements, then a design, then a coding plan, and you approve each one before any code changes.";
 /**
  * What a routed request's card says above its buttons; kept when the card is answered. Each suggestion carries its
- * fixed one-line reason (never the model's own words, which come from untrusted text), and the card that cannot tell
- * recommends Just answer, the choice that changes nothing.
+ * fixed one-line reason (never the model's own words, which come from untrusted text). The card that read the request
+ * and could not tell recommends Just answer, the choice that changes nothing; the card whose check could not run says
+ * so and recommends nothing.
  */
 export function suggestionCardText(suggestion) {
     if (suggestion === "small_change")
-        return "This looks like a small, clear change, so I'll do it as a quick change: plan → code → checks → draft PR.\nYou approve the plan before any code changes.";
+        return "This looks like a small, clear change, so I'll do it as a quick change: plan → code → checks → pull request.\nYou approve the plan before any code changes.";
     if (suggestion === "large_change")
         return "This looks like a bigger change (a feature, several parts, or decisions to make first), so I suggest Full: requirements → design → coding plan.\nYou approve each one before any code changes.";
+    if (isUnchecked(suggestion))
+        return `I couldn't check this request${UNCHECKED_REASON[suggestion]}. Choose how to handle it.\n• *Just answer*: I reply here and change no code.\n• ${QUICK_LINE}\n• ${FULL_LINE}`;
     return `How should I handle this? I couldn't tell whether you want an answer or a code change. I suggest *Just answer*: it changes no code, and you can ask for a change after.\n• *Just answer*: I reply here and change no code.\n• ${QUICK_LINE}\n• ${FULL_LINE}`;
 }
 function button(actionId, label, value, primary = false) {
     return { type: "button", action_id: actionId, ...(primary ? { style: "primary" } : {}), text: { type: "plain_text", text: label }, value };
 }
 /**
- * A routed request's card: Quick or Full suggested (Start, the other path, Just answer), or with no suggestion the three
- * choices with Just answer recommended. Every button names this one saved request; only its requester can use them.
+ * A routed request's card: Quick or Full suggested (Start, the other path, Just answer); the three choices with Just
+ * answer recommended when the classifier read the request and could not tell; or the three choices with none marked
+ * when the classifier could not run. Every button names this one saved request; only its requester can use them.
  */
 export function suggestionCardMessage(input) {
     const value = JSON.stringify({ choiceId: input.choiceId });
-    const hint = input.suggestion === "unclear"
+    const hint = input.suggestion === "unclear" || isUncheckedSuggestion(input.suggestion)
         ? "Pick a button, or reply `answer`, `quick` or `full`."
         : input.suggestion === "small_change"
             ? "Press Start, reply `full` if you want requirements and design first, or `answer` if you only wanted an answer."
@@ -174,7 +265,7 @@ export function suggestionCardMessage(input) {
         ? [button(WORKFLOW_PATH_QUICK_ACTION, "Start", value, true), button(WORKFLOW_PATH_FULL_ACTION, "Use Full instead", value), answer]
         : input.suggestion === "large_change"
             ? [button(WORKFLOW_PATH_FULL_ACTION, "Start", value, true), button(WORKFLOW_PATH_QUICK_ACTION, "Use Quick instead", value), answer]
-            : [button(WORKFLOW_PATH_ANSWER_ACTION, "Just answer", value, true), button(WORKFLOW_PATH_QUICK_ACTION, "Quick", value), button(WORKFLOW_PATH_FULL_ACTION, "Full", value)];
+            : [button(WORKFLOW_PATH_ANSWER_ACTION, "Just answer", value, input.suggestion === "unclear"), button(WORKFLOW_PATH_QUICK_ACTION, "Quick", value), button(WORKFLOW_PATH_FULL_ACTION, "Full", value)];
     return {
         text,
         blocks: [
@@ -191,7 +282,7 @@ export function suggestionCardMessage(input) {
 export function routeChoiceLabel(suggestion, chosen) {
     if (chosen === "ANSWER")
         return "just_answer";
-    if (suggestion === "unclear")
+    if (suggestion === "unclear" || isUncheckedSuggestion(suggestion))
         return "picked_path";
     return (suggestion === "small_change") === (chosen === "QUICK") ? "suggestion_accepted" : "switched_path";
 }
@@ -217,7 +308,7 @@ export const QuickAutoStartResultSchema = z.discriminatedUnion("started", [
 ]);
 /** What the thread hears when a clear small change started on its own: what started, and how to stop it. */
 export function quickAutoStartedMessage(input) {
-    const text = "This looks like a small, clear change, so I started it as a quick change: plan → code → checks → draft PR.\n"
+    const text = "This looks like a small, clear change, so I started it as a quick change: plan → code → checks → pull request.\n"
         + "The plan comes first, here in this thread. Press Stop to cancel it before its pull request opens: nothing it planned or wrote is kept.";
     return {
         text,

@@ -6,6 +6,8 @@ import { ModelDisplayNameSchema } from "./model-display-name.js";
 import { ModelIdentifierSchema, ThinkingLevelSchema } from "./models.js";
 import { StageIdSchema, ModelFallbackSchema, STAGE_MODEL_REFUSAL_CODES } from "./stage-model-shared.js";
 import { StageModelChoiceSchema } from "./stage-models.js";
+import { ModelPickSchema } from "./model-pick.js";
+import { ModelSetupInputSchema, ModelSetupSchema, ModelSetupViewSchema } from "./model-setup.js";
 const Line = z.string().min(1).max(400);
 /** What decided the model a step uses (the hosted product's reasons, plus the install's own default). */
 export const MODEL_STEP_REASONS = ["COMPANY_LOCK", "PROJECT_CHOICE", "COMPANY_DEFAULT", "PROJECT_SELECTION", "PROJECT_DEFAULT", "BUILTIN_DEFAULT", "PERSONAL_PLAN_DEFAULT", "RECIPE_DEFAULT", "APPROVED_SAME_MODEL", "DEFAULT_DIFFERENT_COMPANY", "INSTALL_MODEL"];
@@ -24,6 +26,11 @@ export const ModelStepViewSchema = z.object({
         sameModelAsChecked: z.boolean(),
         /** A fallback was used: the model that was asked for was not usable (the words are Rovara's). */
         fallback: ModelFallbackSchema.optional(),
+        /**
+         * What the step runs on and why, when a person set it (a pin of the company, kept from before, or a change for this one task): the pick record. Additive and tolerant both ways: every older reader ignores it (the CLI reads
+         * through `ModelSelectionStateReaderSchema`, the Cloud projects `effective` by the keys it knows), and a record this build cannot read reads as no pick rather than failing the whole answer.
+         */
+        pick: ModelPickSchema.optional().catch(undefined),
         /** The step's price per million tokens in US dollars, when it has one. */
         priceUsdPerMillion: z.object({ input: z.number().min(0), output: z.number().min(0), source: z.enum(["provider", "catalog", "built-in"]) }).strict().optional(),
     }).strict().optional(),
@@ -47,14 +54,16 @@ export const ModelSelectionStateSchema = z.object({
     /** The setting's revision (0: nothing was ever set). A change must name the revision it was made against. */
     revision: z.number().int().min(0),
     /**
-     * DEPRECATED (model system slice 3): no longer a setting of the company. It says what the HOST's rule is for a checking step nobody pinned (a laptop: the install's one model; the hosted product: a different AI company's model),
-     * read from the host, never saved. Kept so the prod web (v0.13.109) and the CLI keep reading the answer they read before; the pick rule (slice 4) replaces it. Cloud follow-up: stop reading it.
+     * DEPRECATED (model system slice 3): no longer a setting of the company. It says what the HOST's rule is for a checking step nobody pinned (a laptop: the install's one model; the hosted product used to name a different AI company's model; that default no longer exists, owner decision 2026-12-07, so a host now says `install-model`),
+     * read from the host, never saved. Kept so the prod web (v0.13.109) and the CLI keep reading the answer they read before; a later setup replaces it. Cloud follow-up: stop reading it.
      */
     reviewDefault: z.enum(["install-model", "different-company"]),
     /** Whether a run limit is held (a model with no price cannot then be used). */
     runLimit: z.object({ enforced: z.boolean() }).strict(),
     install: ModelIdentifierSchema.nullable(),
     steps: z.array(ModelStepViewSchema).max(7),
+    /** The company's setup (two models and a pattern, or Customize): what the record holds, or a Customize setup standing for the company's own pins. Additive: an older reader ignores it. */
+    setup: ModelSetupViewSchema.optional(),
     /** The models a step could be set to: what this install can call now, at most 23. */
     models: z.array(ModelChoiceViewSchema).max(23),
 }).strict();
@@ -96,15 +105,15 @@ export const ModelPinSchema = StageModelChoiceSchema.extend({
 }).strict();
 export const ModelPinsSchema = z.partialRecord(StageIdSchema, ModelPinSchema);
 /** The company record as the broker keeps it (`ORG#<company>#SETTINGS` / `MODEL_SELECTION_POLICY`, version 2). */
-export const ModelPolicyRecordSchema = z.object({ version: z.literal(2), revision: Revision, rules: ModelRulesSchema, pins: ModelPinsSchema }).strict();
+export const ModelPolicyRecordSchema = z.object({ version: z.literal(2), revision: Revision, rules: ModelRulesSchema, pins: ModelPinsSchema, /** The company's setup (two models and a pattern); absent until a person saves one. Additive to version 2. */ setup: ModelSetupSchema.optional() }).strict();
 /**
  * What the Save bar sends, against the revision it was drawn from. A MERGE onto the current record: `rules` absent keeps the rules as they are; a job absent from `pins` keeps its pin as it is (a pin kept from before
  * stays kept); a job set to `null` is the explicit "Let Rovara pick" (its pin is removed). A pin that names the same choice as the current one keeps who made it; `accept: true` is an owner's accept.
  */
 export const ModelPinInputSchema = StageModelChoiceSchema.extend({ accept: z.literal(true).optional() }).strict();
-export const ModelPolicyDraftSchema = z.object({ expectedRevision: Revision, rules: ModelRulesSchema.optional(), pins: z.partialRecord(StageIdSchema, ModelPinInputSchema.nullable()) }).strict();
+export const ModelPolicyDraftSchema = z.object({ expectedRevision: Revision, rules: ModelRulesSchema.optional(), pins: z.partialRecord(StageIdSchema, ModelPinInputSchema.nullable()), /** The company's setup: absent keeps it as it is. Who and when are written by the server. */ setup: ModelSetupInputSchema.optional() }).strict();
 /** What a record reads as to a person: the rules and, per job, the pinned model. */
-export const ModelPolicyViewSchema = z.object({ revision: Revision, rules: ModelRulesSchema, pins: ModelPinsSchema }).strict();
+export const ModelPolicyViewSchema = z.object({ revision: Revision, rules: ModelRulesSchema, pins: ModelPinsSchema, setup: ModelSetupSchema.optional() }).strict();
 /** `GET /v1/dev/company/model-policy`: the record as it reads now (what the page draws and drafts against). `migratesOnSave`: the stored row is not version 2 yet, so the pins kept from before and the rules shown are
  * what the first Save will write (the migration of design 2.4); nothing is written by the read. */
 export const ModelPolicyCurrentSchema = ModelPolicyViewSchema.extend({ migratesOnSave: z.boolean() }).strict();

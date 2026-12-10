@@ -16,6 +16,12 @@ export declare const OFFERED_AGENT_MODELS_BODY_MAX_BYTES: number;
  */
 export declare const OFFERED_FACTS_HEADER = "x-rovara-offered-facts";
 export declare const OFFERED_FACTS_HEADER_VALUE = "1";
+/**
+ * The request header a reader sends to ask the gateway to say, beside the flat list, which source offers which model (`sources`, below). OPT-IN for the same reason as the facts: the list is `.strict()`, so a broker older than
+ * `sources` refuses an answer that carries it. A gateway sends the groups only to a reader that asks and answers every other reader exactly as before.
+ */
+export declare const OFFERED_GROUPS_HEADER = "x-rovara-offered-groups";
+export declare const OFFERED_GROUPS_HEADER_VALUE = "1";
 /** The body limit of a reader that does not ask for the facts (every reader before slice 1): the gateway keeps an answer without facts under it. */
 export declare const OFFERED_AGENT_MODELS_BODY_MAX_BYTES_WITHOUT_FACTS: number;
 /** The most hosted reviewer models one list may name (a review reserves its whole ceiling up front, so this stays the short curated cap). */
@@ -200,6 +206,39 @@ export declare const OfferedAgentModelSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type OfferedAgentModel = z.infer<typeof OfferedAgentModelSchema>;
+/** The plain label of each source's group, as a word the apps look up (never prose from the gateway): "Your Bedrock", "Rovara's AI", "Your OpenAI key", "Your OpenRouter key", "Your endpoint", "Your Anthropic key". */
+export declare const OFFERED_SOURCE_LABEL_KEYS: {
+    readonly rovara: "rovara_ai";
+    readonly anthropic_key: "own_anthropic_key";
+    readonly bedrock_byo: "own_bedrock";
+    readonly openai_key: "own_openai_key";
+    readonly openrouter_key: "own_openrouter_key";
+    readonly custom_endpoint: "own_endpoint";
+};
+/**
+ * One source's models of the company's list, as the gateway's answer groups them (`sources`): the source that would run and pay for each model. The groups are in the company's saved source order and a model is in the FIRST
+ * source that offers it (the one the agent route admits a call on); a later source that also offers it does not repeat it. Only names of the flat list.
+ */
+export declare const OfferedSourceGroupSchema: z.ZodObject<{
+    source: z.ZodEnum<{
+        rovara: "rovara";
+        anthropic_key: "anthropic_key";
+        bedrock_byo: "bedrock_byo";
+        openai_key: "openai_key";
+        openrouter_key: "openrouter_key";
+        custom_endpoint: "custom_endpoint";
+    }>;
+    labelKey: z.ZodEnum<{
+        rovara_ai: "rovara_ai";
+        own_anthropic_key: "own_anthropic_key";
+        own_bedrock: "own_bedrock";
+        own_openai_key: "own_openai_key";
+        own_openrouter_key: "own_openrouter_key";
+        own_endpoint: "own_endpoint";
+    }>;
+    models: z.ZodArray<z.ZodString>;
+}, z.core.$strict>;
+export type OfferedSourceGroup = z.infer<typeof OfferedSourceGroupSchema>;
 /** What the gateway offers one company's agents. Never empty (a gateway that offers none answers a refusal instead), and a model is listed once. */
 export declare const OfferedAgentModelsSchema: z.ZodObject<{
     version: z.ZodLiteral<1>;
@@ -347,6 +386,25 @@ export declare const OfferedAgentModelsSchema: z.ZodObject<{
             replacement: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
+    sources: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        source: z.ZodEnum<{
+            rovara: "rovara";
+            anthropic_key: "anthropic_key";
+            bedrock_byo: "bedrock_byo";
+            openai_key: "openai_key";
+            openrouter_key: "openrouter_key";
+            custom_endpoint: "custom_endpoint";
+        }>;
+        labelKey: z.ZodEnum<{
+            rovara_ai: "rovara_ai";
+            own_anthropic_key: "own_anthropic_key";
+            own_bedrock: "own_bedrock";
+            own_openai_key: "own_openai_key";
+            own_openrouter_key: "own_openrouter_key";
+            own_endpoint: "own_endpoint";
+        }>;
+        models: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>>;
     retired: z.ZodOptional<z.ZodArray<z.ZodObject<{
         model: z.ZodString;
         on: z.ZodString;
@@ -490,6 +548,54 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                         CONFIGURED_FALLBACK: "CONFIGURED_FALLBACK";
                     }>;
                 }, z.core.$strict>>;
+                pick: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                    job: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        plan_check: "plan_check";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    model: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    source: z.ZodString;
+                    rule: z.ZodEnum<{
+                        PINNED: "PINNED";
+                        KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+                        CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+                        SETUP: "SETUP";
+                        STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+                        STEP_UP_FORMAT: "STEP_UP_FORMAT";
+                        STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+                        REPLACED_RETIRED: "REPLACED_RETIRED";
+                    }>;
+                    by: z.ZodEnum<{
+                        setup: "setup";
+                        pin: "pin";
+                        task_override: "task_override";
+                        step_up: "step_up";
+                    }>;
+                    who: z.ZodOptional<z.ZodObject<{
+                        by: z.ZodString;
+                        at: z.ZodString;
+                    }, z.core.$strict>>;
+                    setup: z.ZodOptional<z.ZodObject<{
+                        pattern: z.ZodEnum<{
+                            balanced: "balanced";
+                            lowest_cost: "lowest_cost";
+                            highest_assurance: "highest_assurance";
+                            customize: "customize";
+                        }>;
+                        slot: z.ZodEnum<{
+                            strong: "strong";
+                            fast: "fast";
+                        }>;
+                        highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+                    }, z.core.$strict>>;
+                    ruleVersion: z.ZodNumber;
+                }, z.core.$strict>>>;
                 priceUsdPerMillion: z.ZodOptional<z.ZodObject<{
                     input: z.ZodNumber;
                     output: z.ZodNumber;
@@ -517,6 +623,154 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                 }>;
                 words: z.ZodString;
             }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        setup: z.ZodOptional<z.ZodObject<{
+            pattern: z.ZodNullable<z.ZodEnum<{
+                balanced: "balanced";
+                lowest_cost: "lowest_cost";
+                highest_assurance: "highest_assurance";
+                customize: "customize";
+            }>>;
+            slots: z.ZodOptional<z.ZodObject<{
+                strong: z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>;
+                fast: z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>;
+            }, z.core.$strict>>;
+            stepUp: z.ZodBoolean;
+            replaced: z.ZodOptional<z.ZodObject<{
+                strong: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                fast: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            implied: z.ZodOptional<z.ZodLiteral<true>>;
+            proposal: z.ZodOptional<z.ZodObject<{
+                pattern: z.ZodLiteral<"balanced">;
+                slots: z.ZodObject<{
+                    strong: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    fast: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                }, z.core.$strict>;
+                oneModel: z.ZodBoolean;
+                differentMakers: z.ZodOptional<z.ZodBoolean>;
+                sameMaker: z.ZodOptional<z.ZodObject<{
+                    strong: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    fast: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                }, z.core.$strict>>;
+                stepUp: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                cheaper: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                onlyKind: z.ZodOptional<z.ZodBoolean>;
+                newHere: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>>;
+                was: z.ZodOptional<z.ZodObject<{
+                    strong: z.ZodOptional<z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>>;
+                    fast: z.ZodOptional<z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            health: z.ZodOptional<z.ZodObject<{
+                proposals: z.ZodArray<z.ZodObject<{
+                    slot: z.ZodEnum<{
+                        strong: "strong";
+                        fast: "fast";
+                    }>;
+                    instead: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    state: z.ZodEnum<{
+                        retired: "retired";
+                        not_offered: "not_offered";
+                        retiring: "retiring";
+                        source_off: "source_off";
+                    }>;
+                    retiresOn: z.ZodOptional<z.ZodString>;
+                    replacement: z.ZodOptional<z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>>;
+                banner: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            patterns: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                pattern: z.ZodEnum<{
+                    balanced: "balanced";
+                    lowest_cost: "lowest_cost";
+                    highest_assurance: "highest_assurance";
+                }>;
+                name: z.ZodString;
+                forWords: z.ZodString;
+                steps: z.ZodRecord<z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    pull_request: "pull_request";
+                    plan_check: "plan_check";
+                    understand: "understand";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>, z.ZodEnum<{
+                    strong: "strong";
+                    fast: "fast";
+                }>>;
+                separateSession: z.ZodArray<z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    pull_request: "pull_request";
+                    plan_check: "plan_check";
+                    understand: "understand";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>>;
+                price: z.ZodOptional<z.ZodObject<{
+                    small: z.ZodObject<{
+                        typicalMicros: z.ZodNumber;
+                        upToMicros: z.ZodNumber;
+                    }, z.core.$strict>;
+                    standard: z.ZodObject<{
+                        typicalMicros: z.ZodNumber;
+                        upToMicros: z.ZodNumber;
+                    }, z.core.$strict>;
+                    priced: z.ZodBoolean;
+                    basis: z.ZodEnum<{
+                        default: "default";
+                        history: "history";
+                    }>;
+                    basisWords: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>>;
         }, z.core.$strict>>;
         models: z.ZodArray<z.ZodObject<{
             model: z.ZodObject<{
@@ -685,6 +939,25 @@ export declare const AgentModelPageSchema: z.ZodObject<{
                 replacement: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
+        sources: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            source: z.ZodEnum<{
+                rovara: "rovara";
+                anthropic_key: "anthropic_key";
+                bedrock_byo: "bedrock_byo";
+                openai_key: "openai_key";
+                openrouter_key: "openrouter_key";
+                custom_endpoint: "custom_endpoint";
+            }>;
+            labelKey: z.ZodEnum<{
+                rovara_ai: "rovara_ai";
+                own_anthropic_key: "own_anthropic_key";
+                own_bedrock: "own_bedrock";
+                own_openai_key: "own_openai_key";
+                own_openrouter_key: "own_openrouter_key";
+                own_endpoint: "own_endpoint";
+            }>;
+            models: z.ZodArray<z.ZodString>;
+        }, z.core.$strict>>>;
         retired: z.ZodOptional<z.ZodArray<z.ZodObject<{
             model: z.ZodString;
             on: z.ZodString;

@@ -7,6 +7,7 @@ export declare const BROWSER_EVIDENCE_FEATURE: "task.browserEvidence.v1";
 export declare const BROWSER_EVIDENCE_VIDEO_FEATURE: "task.browserEvidenceVideo.v1";
 /** The invocation payload's field: the project's recipe, as the owner set it. Strict, so a worker that reads it reads exactly what was validated. */
 export declare const BrowserEvidencePayloadSchema: z.ZodObject<{
+    repository: z.ZodOptional<z.ZodString>;
     mask: z.ZodOptional<z.ZodArray<z.ZodString>>;
     signIn: z.ZodOptional<z.ZodObject<{
         path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
@@ -32,8 +33,6 @@ export declare const BrowserEvidencePayloadSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type BrowserEvidencePayload = BrowserEvidenceRecipe;
-/** Cloud's answer while browser evidence is not on Cloud (DEFERRED 1b-X5): fixed words, no echo of anything the caller sent. */
-export declare const BROWSER_EVIDENCE_NOT_ON_CLOUD = "Browser evidence is not on Cloud yet";
 /** The callback action a CHECKS run asks for the project's saved sign-in with, only when its recipe has a sign-in. The broker answers from the company's secret store, never from the request. */
 export declare const BROWSER_EVIDENCE_SIGN_IN_ACTION: "browser-evidence-sign-in";
 /** The broker's answer: the saved values (read at that moment, never kept by the worker beyond the run), or `not_set` when nothing is saved. Fixed shape: no secret is ever in an error. */

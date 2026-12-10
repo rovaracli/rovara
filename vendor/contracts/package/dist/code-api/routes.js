@@ -16,6 +16,7 @@ import { COMPANY_GITHUB_EXAMPLE, COMPANY_LINEAR_EXAMPLE, COMPANY_SLACK_EXAMPLE, 
 import { SLACK_CHANNEL_PICKER_EXAMPLE, SLACK_PROJECT_CHANNEL_EXAMPLE, SlackChannelPickerViewSchema, SlackProjectChannelViewSchema } from "./slack-channel.js";
 import { TASK_CHANGES_EXAMPLE, TaskChangesReadSchema } from "./task-changes.js";
 import { TASK_CHECKS_EXAMPLE, TaskChecksReadSchema } from "./task-checks.js";
+import { PROJECT_BROWSER_EVIDENCE_EXAMPLE, ProjectBrowserEvidenceDeleteRequestSchema, ProjectBrowserEvidenceSaveRequestSchema, ProjectBrowserEvidenceViewSchema } from "./project-browser-evidence.js";
 import { PROJECT_RULES_EXAMPLE, ProjectRulesSaveRequestSchema, ProjectRulesViewSchema } from "./project-rules.js";
 import { TaskBlockedWireSchema } from "./task-blocked.js";
 import { TASK_EXISTING_READ_EXAMPLES, TaskCommentCreateRequestSchema, TaskCommentResolveRequestSchema, TaskCommentWriteReadSchema, TaskCommentsReadSchema, TaskDiffReadSchema, TaskEventsReadSchema, TaskEvidenceListSchema, TaskPeopleReadSchema, TaskPlanReadSchema } from "./task-existing-reads.js";
@@ -81,6 +82,20 @@ export const ROUTES = [
     { method: "DELETE", path: "/v1/dev/me/sign-ins/{method}", requires: "full" },
     { method: "GET", path: "/v1/dev/company/members/{personId}/sign-ins", requires: "full" },
     { method: "DELETE", path: "/v1/dev/company/members/{personId}/sign-ins/{method}", requires: "full" },
+    // AUTH-IDENTITY #21: the link offer from a company-less session ("Is this you?"). Full access, the web app's own client (the route checks it, the proof returns to it); DeveloperIdentity checks the session and every rule.
+    { method: "GET", path: "/v1/dev/me/identity-link", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/identity-link/start", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/identity-link/finish", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/identity-link/decline", requires: "full" },
+    // AUTH-SESSIONS (aws/person-security-routes.ts): a person's own sessions and sign-in alerts, for the web app's Account screen. The web app only (the handler refuses any other caller); every write carries the session's CSRF value in
+    // the `x-rovara-csrf` header, which the two reads answer as `csrf`. `ref` is a handle, never a session id.
+    { method: "GET", path: "/v1/dev/me/sessions", requires: "full" },
+    { method: "DELETE", path: "/v1/dev/me/sessions/{ref}", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/sessions/revoke-others", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/sessions/revoke-all", requires: "full" },
+    { method: "GET", path: "/v1/dev/me/sign-in-alerts", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/sign-in-alerts/{id}/not-me", requires: "full" },
+    { method: "POST", path: "/v1/dev/me/sign-in-alerts/{id}/dismiss", requires: "full" },
     // DEC 254zzz73: GET /v1/dev/me/sign-in-factors (the step-up confirmation email and passkeys) is removed with the step-up.
     // Spec 065b: a project from a repository the GitHub App can reach.
     { method: "POST", path: "/v1/dev/client/projects", requires: "projects:create" },
@@ -142,6 +157,7 @@ export const ROUTES = [
     // Tasks: act on a task the person may act on.
     { method: "POST", path: "/v1/dev/tasks/{taskId}/continue", requires: "tasks:act" },
     { method: "POST", path: "/v1/dev/tasks/{taskId}/cancel", requires: "tasks:act" },
+    { method: "POST", path: "/v1/dev/tasks/{taskId}/model-change", requires: "tasks:act" },
     { method: "POST", path: "/v1/dev/tasks/{taskId}/close", requires: "tasks:act" },
     { method: "GET", path: "/v1/dev/tasks/{taskId}/close", requires: "tasks:read" },
     // CORE-PARITY: manual publication, workflow review and share below are mounted by core-host/dev-routes.
@@ -305,6 +321,16 @@ export const ROUTES = [
     // Code API 1.31, the People confirmation in the web app (aws/people-confirm-app-routes.ts): `{token}` is `<taskId>.<requestId>`; the page is the app's, `/app/people/confirm/{token}`. GET answers { status: "pending" | "complete", effect?, expiresAt? }, POST { status: "COMMITTED" | "PENDING" }; a refusal is an error as the old page's: 404 NOT_FOUND, 409 IDEMPOTENCY_CONFLICT, 503 RUNTIME_UNAVAILABLE.
     { method: "GET", path: "/v1/dev/me/people-confirm/{token}", requires: "full", webAppOnly: true },
     { method: "POST", path: "/v1/dev/me/people-confirm/{token}", requires: "full", webAppOnly: true },
+    // Join policy and request to join (auth and onboarding redesign 1209, item 23; aws/company-join-routes.ts, shapes in company-join.ts): a person with no company sees the companies their own Slack sign-in lets them ask, asks (or joins, where the company turned auto-join on),
+    // sees and cancels their requests; a company owner or admin reads and changes "who can join" and approves or declines a request (always as a plain member). The web app only; no row carries a schema, so no version bump.
+    { method: "GET", path: "/v1/dev/join/found", requires: "full", webAppOnly: true },
+    { method: "GET", path: "/v1/dev/join/requests", requires: "full", webAppOnly: true },
+    { method: "POST", path: "/v1/dev/join", requires: "full", webAppOnly: true },
+    { method: "DELETE", path: "/v1/dev/join/requests/{companyId}", requires: "full", webAppOnly: true },
+    { method: "GET", path: "/v1/dev/company/join", requires: "full", webAppOnly: true },
+    { method: "PUT", path: "/v1/dev/company/join/policy", requires: "full", webAppOnly: true },
+    { method: "POST", path: "/v1/dev/company/join/requests/{personId}/approve", requires: "full", webAppOnly: true },
+    { method: "POST", path: "/v1/dev/company/join/requests/{personId}/decline", requires: "full", webAppOnly: true },
     // Guided onboarding PR 14 (DEC 254n item 1): the company's own engine model (read: any member; change: live owner/admin, checked against the gateway's live list for the company).
     { method: "GET", path: "/v1/dev/company/engine-model", requires: "full" },
     { method: "PUT", path: "/v1/dev/company/engine-model", requires: "full" },
@@ -367,6 +393,8 @@ export const ROUTES = [
     { method: "GET", path: "/v1/app/sessions/{sessionId}/close", requires: "tasks:read" },
     // Decision cards: the list and every act on a card (the performer checks the person's live authority).
     { method: "GET", path: "/v1/app/decisions", requires: "decisions:decide" },
+    // One card (the page's read before a press): the same judgement as the list, for that card alone; a card that is not the caller's, not there or decided is NOT_FOUND.
+    { method: "GET", path: "/v1/app/decisions/{kind}/{subject}", requires: "decisions:decide" },
     { method: "POST", path: "/v1/app/decisions/{kind}/{subject}/approve", requires: "decisions:decide" },
     { method: "POST", path: "/v1/app/decisions/{kind}/{subject}/reject", requires: "decisions:decide" },
     { method: "POST", path: "/v1/app/decisions/{kind}/{subject}/request-changes", requires: "decisions:decide" },
@@ -377,6 +405,10 @@ export const ROUTES = [
     // PER-REPO RULES: a project's own rules, kept in the app (core-host/project-rules-routes.ts). Read by anyone who may read the project; saved only by the web app's own client, then only by the project's administrator or a company owner or admin (the row `project.rules.set`). Each rule may name one of the project's repositories.
     { id: "project.rules.read", method: "GET", path: "/v1/app/projects/{project}/rules", requires: "full", response: ProjectRulesViewSchema, errors: [{ code: "NOT_FOUND", status: 404 }, { code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { response: PROJECT_RULES_EXAMPLE } },
     { id: "project.rules.save", method: "PUT", path: "/v1/app/projects/{project}/rules", requires: "full", webAppOnly: true, request: ProjectRulesSaveRequestSchema, response: ProjectRulesViewSchema, errors: [{ code: "CHANGE_STALE", status: 409 }, { code: "CONFIG_INVALID", status: 400 }, { code: "FORBIDDEN", status: 403 }, { code: "NOT_FOUND", status: 404 }, { code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { request: { requestId: "change-0005", expectedVersion: 1, rules: PROJECT_RULES_EXAMPLE.rules }, response: { ...PROJECT_RULES_EXAMPLE, version: 2 } } },
+    // TE-H1 BROWSER EVIDENCE: a project's recipe (how Rovara shows its pages before and after a change), kept in the app (core-host/project-browser-evidence-routes.ts). Read by a live company owner or admin; saved and removed only by the web app's own client (`webAppOnly`, as `project.rules.save`: the start command runs in a sandbox, so the write is the least-access one) and then only by a live company owner or admin (the row `project.browser_testing`); a script token never reaches it. The recipe names the repository the app lives in when the project has several.
+    { id: "project.browserEvidence.read", method: "GET", path: "/v1/app/projects/{project}/browser-evidence", requires: "full", response: ProjectBrowserEvidenceViewSchema, errors: [{ code: "FORBIDDEN", status: 403 }, { code: "NOT_FOUND", status: 404 }, { code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { response: PROJECT_BROWSER_EVIDENCE_EXAMPLE } },
+    { id: "project.browserEvidence.save", method: "PUT", path: "/v1/app/projects/{project}/browser-evidence", requires: "full", webAppOnly: true, request: ProjectBrowserEvidenceSaveRequestSchema, response: ProjectBrowserEvidenceViewSchema, errors: [{ code: "CHANGE_STALE", status: 409 }, { code: "CONFIG_INVALID", status: 400 }, { code: "FORBIDDEN", status: 403 }, { code: "NOT_FOUND", status: 404 }, { code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { request: { requestId: "change-0007", expectedVersion: 0, recipe: PROJECT_BROWSER_EVIDENCE_EXAMPLE.recipe }, response: PROJECT_BROWSER_EVIDENCE_EXAMPLE } },
+    { id: "project.browserEvidence.delete", method: "DELETE", path: "/v1/app/projects/{project}/browser-evidence", requires: "full", webAppOnly: true, request: ProjectBrowserEvidenceDeleteRequestSchema, response: ProjectBrowserEvidenceViewSchema, errors: [{ code: "CHANGE_STALE", status: 409 }, { code: "CONFIG_INVALID", status: 400 }, { code: "FORBIDDEN", status: 403 }, { code: "NOT_FOUND", status: 404 }, { code: "RUNTIME_UNAVAILABLE", status: 503 }], example: { request: { requestId: "change-0008", expectedVersion: 1 }, response: { version: 0 } } },
     // DEC 254z-amend3: a project's test environment state (read only: whether test services are on, why they are not available here, the catalog). Like how we work, no named scope reads it: full access only.
     { method: "GET", path: "/v1/app/projects/{project}/test-environment", requires: "full" },
     // L4-B3b (DEC 254zm item 4): approving the proposal that waits (the risk-based approver rule: a company owner or admin, or the project's maintainer for low and medium risk, an owner or admin for high).
@@ -471,6 +503,10 @@ export const ROUTES = [
     // so it rides along unversioned like the rows around it (the answer's shape is `MaxAutonomyViewSchema` in the engine's contracts, read tolerantly): no schema, no version bump.
     { method: "GET", path: "/v1/app/org/agent-guardrails", requires: "full" },
     { method: "PUT", path: "/v1/app/org/agent-guardrails", requires: "full" },
+    // The company's "Recognise people by their work email" switch (core-host/identity-linking-setting-routes.ts, identity linking design 1207 C2): full access only, then only a live company owner or admin reads or changes it. Carries
+    // only `requires`, so it rides along unversioned: no schema, no version bump (the shapes are `IdentityLinkingSettingViewSchema` and `IdentityLinkingSettingSaveRequestSchema`, read and written strictly by the route).
+    { method: "GET", path: "/v1/app/org/identity-linking", requires: "full" },
+    { method: "PUT", path: "/v1/app/org/identity-linking", requires: "full" },
     // PRIVATE-PACKAGES P1b: the company's package tokens (core-host/package-registries-routes.ts): full access only; any live member reads the status line, only a live owner or admin sets, replaces or deletes. No row answers a value.
     { method: "GET", path: "/v1/app/company/package-registries", requires: "full" },
     { method: "PUT", path: "/v1/app/company/package-registries", requires: "full" },
@@ -498,6 +534,7 @@ export const ROUTES = [
     // #1175: the company's per-step agent model choice (core-host/agent-model-routes.ts): full access only, then the core reads the live role (any member reads,
     // an owner or admin changes). Without these rows the broker answered 404 before auth, and Cloud's "AI and spending" step could never finish.
     // Code API 1.31: the answer (and the engine and learning model reads) also name `displayName` for every model, the name people read beside the id (optional, read tolerantly; the id stays the key).
+    // Also optional and read tolerantly (this row names no schema, so the digest and the version are unchanged): `offered.sources`, which source offers which model, `[{ source, labelKey, models: [name] }]` in the company's saved source order, a model under the first source that offers it. Absent from a gateway older than the groups; `offered.models` is still the whole list.
     { method: "GET", path: "/v1/app/agent-models", requires: "full" },
     { method: "POST", path: "/v1/app/agent-models", requires: "full" },
     { method: "GET", path: "/v1/app/script-tokens", requires: "full" },

@@ -840,3 +840,8 @@ export function orgProjectNameClaimKey(orgId, name) {
 export function orgModelTestConfirmKey(orgId, personId) {
     return { pk: orgScoped(orgId, "MODEL_TEST_CONFIRM"), sk: `PERSON#${personId}` };
 }
+// Kept at the end of the file so no line of the company inventory's forwarding rows moves.
+/** The company's identity-linking setting ("Recognise people by their work email"): `ORG#<org>#SETTINGS` / `IDENTITY`. Absent means ON. */
+export function identityLinkingSettingKey(orgId) {
+    return orgSettingsKey(orgId, "IDENTITY");
+}

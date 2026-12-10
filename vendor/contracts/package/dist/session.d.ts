@@ -65,6 +65,7 @@ export declare const WorkspaceSessionSchema: z.ZodObject<{
     waitingOutboxIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     workerFeatures: z.ZodOptional<z.ZodArray<z.ZodString>>;
     pingFailures: z.ZodOptional<z.ZodNumber>;
+    resumable: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>;
 /** Project setup worker transport state is isolated from WORKSPACE# session and operation records. */
 export declare const ProjectSetupSessionSchema: z.ZodObject<{

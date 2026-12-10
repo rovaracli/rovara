@@ -616,8 +616,8 @@ export declare const WorkflowFeedbackReviewMetadataSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
+        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -666,8 +666,8 @@ export declare const WorkflowFeedbackReviewRefSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
+        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -836,8 +836,8 @@ export declare const ReviewedWorkflowFeedbackSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
+            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -1019,8 +1019,8 @@ export declare const WorkflowFeedbackReviewSchema: z.ZodUnion<readonly [z.ZodObj
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
+            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -1082,10 +1082,10 @@ export declare const WorkflowStageSchema: z.ZodEnum<{
     WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
 }>;
 export declare const WorkflowStateSchema: z.ZodEnum<{
+    RUNNING: "RUNNING";
     COMPLETE: "COMPLETE";
     BLOCKED: "BLOCKED";
     READY: "READY";
-    RUNNING: "RUNNING";
     WAITING: "WAITING";
 }>;
 /** One step of a workflow program: the same step kinds a coding recipe has, in the order the engine follows them. */
@@ -1520,8 +1520,8 @@ export declare const WorkflowCanvasCloseoutSchema: z.ZodObject<{
     }>;
     terminalState: z.ZodEnum<{
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
         CANCELLED: "CANCELLED";
+        CLOSED: "CLOSED";
     }>;
     manifestDigest: z.ZodString;
     manifestRef: z.ZodString;
@@ -1545,8 +1545,8 @@ export declare const WorkflowCanvasCloseoutAttemptSchema: z.ZodObject<{
     workflowRevision: z.ZodNumber;
     terminalState: z.ZodEnum<{
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
         CANCELLED: "CANCELLED";
+        CLOSED: "CLOSED";
     }>;
     reason: z.ZodEnum<{
         canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -1627,10 +1627,10 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
+        RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
         BLOCKED: "BLOCKED";
         READY: "READY";
-        RUNNING: "RUNNING";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -2262,8 +2262,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
+                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -2345,8 +2345,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
+            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -2518,8 +2518,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         }>;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         manifestDigest: z.ZodString;
         manifestRef: z.ZodString;
@@ -2543,8 +2543,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         workflowRevision: z.ZodNumber;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         reason: z.ZodEnum<{
             canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -3417,10 +3417,10 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
+        RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
         BLOCKED: "BLOCKED";
         READY: "READY";
-        RUNNING: "RUNNING";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -4052,8 +4052,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
+                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -4135,8 +4135,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
+            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -4308,8 +4308,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         }>;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         manifestDigest: z.ZodString;
         manifestRef: z.ZodString;
@@ -4333,8 +4333,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         workflowRevision: z.ZodNumber;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         reason: z.ZodEnum<{
             canvas_artifact_binding_failed: "canvas_artifact_binding_failed";

@@ -34,7 +34,7 @@ export const TaskStatusReaderSchema = z.object({
     next: z.string().max(TASK_STATUS_NEXT_MAX * 2).optional(),
     nextOthers: z.string().max(TASK_STATUS_NEXT_MAX * 2).optional(),
 }).passthrough();
-const DEFAULT_REASON = { needs_you: "a person needs to decide what happens next", failed: "it stopped with an error", queued: "starts when one of your tasks finishes" };
+const DEFAULT_REASON = { needs_you: "a person needs to decide what happens next", failed: "it stopped with an error", queued: "starts when a place frees up" };
 const lowerFirst = (value) => (/^[A-Z][a-z]/u.test(value) ? value[0].toLowerCase() + value.slice(1) : value);
 const noStop = (value) => value.replace(/[.\s]+$/u, "");
 /** "Needs you: the checks didn't pass", "Failed: the repository would not clone", "Building", ... The one line every surface shows. A state this build does not know reads "Status unavailable". */

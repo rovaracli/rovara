@@ -89,10 +89,11 @@ export declare const PLAN_REPAIR_CHECKS_EXAMPLE: {
         readonly proves: readonly ["1"];
         readonly expectOnBase: "fail";
     }, {
-        readonly label: "Line is exactly in README";
+        readonly label: "README ends with the new line";
+        readonly kind: "file-ends-with";
         readonly cwd: "repo";
-        readonly executable: "grep";
-        readonly args: readonly ["-qxF", "<the exact new line>", "README.md"];
+        readonly path: "README.md";
+        readonly text: "<the exact new line>";
         readonly proves: readonly ["1"];
         readonly expectOnBase: "fail";
     }, {

@@ -377,8 +377,8 @@ export declare const WorkflowFeedbackReviewReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
+        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -779,10 +779,10 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
+        RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
         BLOCKED: "BLOCKED";
         READY: "READY";
-        RUNNING: "RUNNING";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -1414,8 +1414,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
+                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -1497,8 +1497,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
+            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -1670,8 +1670,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         }>;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         manifestDigest: z.ZodString;
         manifestRef: z.ZodString;
@@ -1695,8 +1695,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         workflowRevision: z.ZodNumber;
         terminalState: z.ZodEnum<{
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
             CANCELLED: "CANCELLED";
+            CLOSED: "CLOSED";
         }>;
         reason: z.ZodEnum<{
             canvas_artifact_binding_failed: "canvas_artifact_binding_failed";

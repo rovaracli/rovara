@@ -53,6 +53,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.ai_source_set": "company.ai_source_set";
         "company.created": "company.created";
         "company.guardrails_set": "company.guardrails_set";
+        "company.identity_linking_set": "company.identity_linking_set";
         "company.import_undone": "company.import_undone";
         "company.imported": "company.imported";
         "company.install_adopted": "company.install_adopted";
@@ -63,6 +64,12 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.invite_revoked": "company.invite_revoked";
         "company.invite_used": "company.invite_used";
         "company.issuer_set": "company.issuer_set";
+        "company.join_approved": "company.join_approved";
+        "company.join_cancelled": "company.join_cancelled";
+        "company.join_declined": "company.join_declined";
+        "company.join_policy_set": "company.join_policy_set";
+        "company.join_requested": "company.join_requested";
+        "company.joined_auto": "company.joined_auto";
         "company.learning_model_cleared": "company.learning_model_cleared";
         "company.learning_model_set": "company.learning_model_set";
         "company.learning_switch_set": "company.learning_switch_set";
@@ -187,6 +194,8 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "policy_hook.answered": "policy_hook.answered";
         "policy_hook.no_answer": "policy_hook.no_answer";
         "project.archived": "project.archived";
+        "project.browser_evidence_cleared": "project.browser_evidence_cleared";
+        "project.browser_evidence_set": "project.browser_evidence_set";
         "project.restored": "project.restored";
         "project.rules_set": "project.rules_set";
         "project.second_review_narrowed": "project.second_review_narrowed";
@@ -261,6 +270,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.merge_pressed": "task.merge_pressed";
         "task.merge_result": "task.merge_result";
         "task.merge_update_pressed": "task.merge_update_pressed";
+        "task.model_changed": "task.model_changed";
         "task.pull_request": "task.pull_request";
         "task.questions_answered": "task.questions_answered";
         "task.questions_refused": "task.questions_refused";

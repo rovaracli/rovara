@@ -19,10 +19,10 @@ export declare const TaskClosePreviewSchema: z.ZodObject<{
     taskStatus: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        INTERRUPTED: "INTERRUPTED";
-        CLOSED: "CLOSED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
+        INTERRUPTED: "INTERRUPTED";
+        CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
     workflow: z.ZodNullable<z.ZodObject<{
@@ -61,6 +61,16 @@ export declare const TaskClosePreviewSchema: z.ZodObject<{
         contentDigest: z.ZodString;
     }, z.core.$strict>>;
 }, z.core.$strict>;
+/**
+ * An open pull request Rovara itself opened for the task. Not part of the preview's digest: it says what a close can also tidy up (`closePullRequests` on the close), never what a close is safe to do.
+ * Sent only when the reader asks (`?include=pull_requests`), so a client that does not know the field never gets it.
+ */
+export declare const TaskClosePullRequestSchema: z.ZodObject<{
+    repository: z.ZodString;
+    number: z.ZodNumber;
+    url: z.ZodString;
+}, z.core.$strict>;
+export declare const TASK_CLOSE_PULL_REQUESTS_MAX = 32;
 export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodObject<{
     preview: z.ZodObject<{
         action: z.ZodEnum<{
@@ -72,10 +82,10 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
         taskStatus: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            INTERRUPTED: "INTERRUPTED";
-            CLOSED: "CLOSED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
+            INTERRUPTED: "INTERRUPTED";
+            CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
         workflow: z.ZodNullable<z.ZodObject<{
@@ -114,6 +124,11 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
             contentDigest: z.ZodString;
         }, z.core.$strict>>;
     }, z.core.$strict>;
+    pullRequests: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        repository: z.ZodString;
+        number: z.ZodNumber;
+        url: z.ZodString;
+    }, z.core.$strict>>>;
 }, z.core.$strict>, z.ZodObject<{
     preview: z.ZodNull;
     unavailable: z.ZodEnum<{
@@ -121,8 +136,14 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
         busy: "busy";
         inspection_required: "inspection_required";
     }>;
+    pullRequests: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        repository: z.ZodString;
+        number: z.ZodNumber;
+        url: z.ZodString;
+    }, z.core.$strict>>>;
 }, z.core.$strict>]>;
 export type TaskClosePreview = z.infer<typeof TaskClosePreviewSchema>;
 export type TaskClosePreviewResponse = z.infer<typeof TaskClosePreviewResponseSchema>;
 export type TaskCloseAction = z.infer<typeof TaskCloseActionSchema>;
+export type TaskClosePullRequest = z.infer<typeof TaskClosePullRequestSchema>;
 export type TaskCloseInspection = z.infer<typeof TaskCloseInspectionSchema>;

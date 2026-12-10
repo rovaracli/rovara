@@ -200,6 +200,14 @@ declare const ROWS: {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Change what Rovara may do on its own";
     };
+    readonly "company.identity_linking": {
+        readonly company: readonly ["owner", "admin"];
+        readonly words: "See and change whether people are recognised by their work email";
+    };
+    readonly "company.join.manage": {
+        readonly company: readonly ["owner", "admin"];
+        readonly words: "Choose who can join the company, and approve or decline requests to join";
+    };
     readonly "company.agent_directory": {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Manage the company's agent directory";

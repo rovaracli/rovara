@@ -819,8 +819,8 @@ declare const eventData: {
         action: z.ZodOptional<z.ZodEnum<{
             updated: "updated";
             closed: "closed";
-            opened: "opened";
             replaced: "replaced";
+            opened: "opened";
             reopened: "reopened";
         }>>;
         verdict: z.ZodOptional<z.ZodString>;
@@ -1130,8 +1130,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         action: z.ZodOptional<z.ZodEnum<{
             updated: "updated";
             closed: "closed";
-            opened: "opened";
             replaced: "replaced";
+            opened: "opened";
             reopened: "reopened";
         }>>;
         verdict: z.ZodOptional<z.ZodString>;

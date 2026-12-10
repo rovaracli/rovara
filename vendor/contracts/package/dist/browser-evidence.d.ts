@@ -95,6 +95,7 @@ export declare const BrowserEvidenceVideoSchema: z.ZodObject<{
 }, z.core.$strict>;
 export type BrowserEvidenceVideo = z.infer<typeof BrowserEvidenceVideoSchema>;
 export declare const BrowserEvidenceRecipeSchema: z.ZodObject<{
+    repository: z.ZodOptional<z.ZodString>;
     mask: z.ZodOptional<z.ZodArray<z.ZodString>>;
     signIn: z.ZodOptional<z.ZodObject<{
         path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;

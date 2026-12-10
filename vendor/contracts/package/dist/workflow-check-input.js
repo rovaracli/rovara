@@ -37,9 +37,12 @@ export const WorkflowCheckExpectOnBaseSchema = z.enum(["pass", "fail"]);
  * Built-in check kinds with fixed meanings, so a plan never needs a hand-written `grep` to test that a file holds, or
  * lacks, a piece of text. The planner names the kind, the file and the literal text; AgentX writes the command (below),
  * so the exit code can only mean what the kind says: `file-contains` passes when the text is in the file;
- * `file-not-contains` passes only when the file is readable and the text is not in it (a missing file fails both).
+ * `file-not-contains` passes only when the file is readable and the text is not in it; `file-ends-with` passes only when the file's LAST line is exactly the text (a missing file fails all three).
+ * Rovara's own command, never a model-written script: a requirement about a file's text is proved by reading it (a document that "ends with this line", "holds" or "lacks" some text), and only these commands are shown to read nothing else.
  */
-export const WORKFLOW_BUILTIN_CHECK_KINDS = ["file-contains", "file-not-contains"];
+export const WORKFLOW_BUILTIN_CHECK_KINDS = ["file-contains", "file-not-contains", "file-ends-with"];
+/** What a built-in file check says of its file, as words after "the file": `src/a.ts contains "x"`, `README.md ends with "x"`. */
+export const WORKFLOW_BUILTIN_CHECK_VERBS = { "file-contains": "contains", "file-not-contains": "does not contain", "file-ends-with": "ends with" };
 /** The longest literal text a built-in file check looks for. */
 export const WORKFLOW_BUILTIN_CHECK_TEXT_MAX = 300;
 /**
@@ -48,14 +51,22 @@ export const WORKFLOW_BUILTIN_CHECK_TEXT_MAX = 300;
  * planner and a coder differ on quote style there (`import { x } from '../src'` against `"../src"`), never on meaning, and a check that fails only for that would block correct work (beta 2026-12-06). Everywhere else a quote
  * can change the meaning (JSON, shell, SQL, YAML, a document's prose), so the check stays exact. `file-not-contains` is always exact.
  */
+/**
+ * The start of every built-in script: stops (exit 1) when any folder above the file is a symbolic link. Each parent of `$2` is cut off the end in turn (`a/b/c.md` tests `a/b`, then `a`) and tested with `-L`; the file itself is tested
+ * by each script. POSIX sh only (parameter trimming and `[`), so it runs the same in sh, dash and bash. The folder the check runs in is the repository's own and is not tested.
+ */
+const NO_LINK_ABOVE = 'p="$2"; while [ "$p" != "${p%/*}" ]; do p="${p%/*}"; test ! -L "$p" || exit 1; done; ';
 const BUILTIN_SCRIPTS = {
-    // A symbolic link may point outside the repository, so neither kind follows one (the check fails).
-    "file-contains": 'test ! -L "$2" && grep -qF -e "$1" -- "$2"',
+    // A symbolic link may point outside the repository, so no kind follows one (the check fails): not the file, and not a folder above it (`NO_LINK_ABOVE`).
+    "file-contains": `${NO_LINK_ABOVE}test ! -L "$2" && grep -qF -e "$1" -- "$2"`,
     // grep exits 1 for "no match" and 2 for a trouble (such as a missing file); only "no match" passes.
-    "file-not-contains": 'test ! -L "$2" && { grep -qF -e "$1" -- "$2"; test "$?" -eq 1; }',
+    "file-not-contains": `${NO_LINK_ABOVE}test ! -L "$2" && { grep -qF -e "$1" -- "$2"; test "$?" -eq 1; }`,
+    // The last line of a plain readable file is exactly the text: one carriage return at its end (a Windows line ending) is the line's ending, any other carriage return is part of the line, and a last line holding a NUL byte
+    // fails (the shell would drop it and read "Hel<NUL>lo" as "Hello"). A last line that is blank (a file ending in an empty line) is not the text. No symbolic link is followed.
+    "file-ends-with": `${NO_LINK_ABOVE}test -f "$2" && test -r "$2" && test ! -L "$2" && [ "$(tail -n 1 -- "$2" | wc -c)" -eq "$(tail -n 1 -- "$2" | tr -d '\\000' | wc -c)" ] && l="$(tail -n 1 -- "$2")" && r="$(printf '\\r')" && [ "\${l%"$r"}" = "$1" ]`,
 };
 /** The `file-contains` script that reads both quote characters as one (see above). A file that is not a plain readable file fails it; no symbolic link is followed. */
-const QUOTE_FREE_FILE_CONTAINS = 'test -f "$2" && test -r "$2" && test ! -L "$2" && tr \'"\' "\'" < "$2" | grep -qF -e "$(printf %s "$1" | tr \'"\' "\'")"';
+const QUOTE_FREE_FILE_CONTAINS = `${NO_LINK_ABOVE}test -f "$2" && test -r "$2" && test ! -L "$2" && tr '"' "'" < "$2" | grep -qF -e "$(printf %s "$1" | tr '"' "'")"`;
 /** The source files in which a quote's style is never its meaning. */
 const QUOTE_STYLE_FILE = /\.(?:[cm]?[jt]sx?|py)$/u;
 const SECRET_FILE_NAME = /^(?:\.env(?:\..*)?|\.npmrc|\.netrc|id_.*|.*\.pem|.*\.key)$/u;
@@ -68,13 +79,17 @@ export function builtinCheckPathRefused(path) {
     const segments = path.split("/");
     return segments.some((segment) => segment === ".git" || segment === ".ssh" || segment === ".aws") || SECRET_FILE_NAME.test(segments.at(-1) ?? "");
 }
+/** The file a built-in check may read: relative (no leading slash, no `..`, no empty segment), on one line, and not one `builtinCheckPathRefused` names. */
+export const WorkflowBuiltinCheckPathSchema = PlainText(RelativeWorkspacePathSchema).refine((value) => !builtinCheckPathRefused(value));
+/** The literal text a built-in check looks for: one to 300 characters on one line. */
+export const WorkflowBuiltinCheckTextSchema = PlainText(z.string().min(1).max(WORKFLOW_BUILTIN_CHECK_TEXT_MAX));
 /** A built-in check as the planner writes it in a plan's `checks` member: the kind, a file in its folder and the exact text. */
 export const WorkflowBuiltinCheckInputSchema = z.object({
     label: PlainText(z.string().trim().min(1).max(80)),
     kind: z.enum(WORKFLOW_BUILTIN_CHECK_KINDS),
     cwd: RelativeWorkspacePathSchema,
-    path: PlainText(RelativeWorkspacePathSchema).refine((value) => !builtinCheckPathRefused(value)),
-    text: PlainText(z.string().min(1).max(WORKFLOW_BUILTIN_CHECK_TEXT_MAX)),
+    path: WorkflowBuiltinCheckPathSchema,
+    text: WorkflowBuiltinCheckTextSchema,
     timeoutSeconds: z.number().int().min(1).max(1_800).optional(),
 }).strict();
 /** The command a built-in check runs. */
@@ -82,13 +97,25 @@ export function builtinFileCheckCommand(input) {
     const loose = input.kind === "file-contains" && /["']/u.test(input.text) && QUOTE_STYLE_FILE.test(input.path);
     return { cwd: input.cwd, executable: "sh", args: ["-c", loose ? QUOTE_FREE_FILE_CONTAINS : BUILTIN_SCRIPTS[input.kind], "sh", input.text, input.path] };
 }
-/** What a stored command is when AgentX wrote it for a built-in check; undefined for any other command. */
-export function builtinFileCheckOf(command) {
+/**
+ * What a stored command is when it has the SHAPE of a built-in check, whatever its text and file are: `sh -c <the exact script of a kind> sh <text> <file>`. A model can write that shape too, so this alone proves nothing:
+ * `builtinFileCheckOf` also holds the arguments to the rules of the planner's own built-in check.
+ */
+export function builtinFileCheckShapeOf(command) {
     const [flag, script, name, text, path, ...rest] = command.args;
     if (command.executable !== "sh" || flag !== "-c" || name !== "sh" || text === undefined || path === undefined || rest.length > 0)
         return undefined;
     const kind = script === QUOTE_FREE_FILE_CONTAINS ? "file-contains" : WORKFLOW_BUILTIN_CHECK_KINDS.find((candidate) => BUILTIN_SCRIPTS[candidate] === script);
     return kind === undefined ? undefined : { kind, text, path };
+}
+/**
+ * What a stored command is when AgentX wrote it for a built-in check; undefined for any other command. The command must have the shape AND its file and text must pass the SAME rules as the structured built-in check
+ * (`WorkflowBuiltinCheckPathSchema`, `WorkflowBuiltinCheckTextSchema`): a model-written `sh -c <the script> sh "" /etc/hosts` is a plain command, never a file check (an empty text would make `file-contains` always pass; an
+ * absolute path, `..`, a secret file or a control character would read what a file check may not).
+ */
+export function builtinFileCheckOf(command) {
+    const shaped = builtinFileCheckShapeOf(command);
+    return shaped !== undefined && WorkflowBuiltinCheckPathSchema.safeParse(shaped.path).success && WorkflowBuiltinCheckTextSchema.safeParse(shaped.text).success ? shaped : undefined;
 }
 const CHECK_FIELDS = new Set(["label", "cwd", "executable", "args", "timeoutSeconds"]);
 /**

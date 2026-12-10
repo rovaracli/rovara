@@ -1,6 +1,8 @@
 import { z } from "zod";
 /** A worker that lists this takes `setupMode: "best_effort"` on a prepare invocation. A worker that does not is sent no field and keeps today's strict preparation (an older worker, during a rollout only). */
 export declare const PREPARE_BEST_EFFORT_FEATURE: "prepare.bestEffort.v1";
+/** A worker that lists this takes `pins` together with `setupMode: "best_effort"` on a prepare invocation (a task's workspace made again at the commits it started from, with its setup in best effort). A worker that lists only the two older features refuses the pair, so the broker never sends it (`re-prepare.ts`). */
+export declare const PREPARE_PINNED_BEST_EFFORT_FEATURE: "prepare.pinnedBestEffort.v1";
 /** A worker that lists this takes `phase: "clone" | "install"` on a best-effort prepare invocation (START): the clone phase leaves the workspace readable with its install pending, the install phase finishes it. An older worker is sent no field and prepares in one pass. */
 export declare const PREPARE_PHASES_FEATURE: "prepare.phases.v1";
 /**
@@ -71,6 +73,26 @@ export declare const PrivateInstallSkipSchema: z.ZodObject<{
 }, z.core.$strip>;
 export type PrivateInstallSkip = z.infer<typeof PrivateInstallSkipSchema>;
 /**
+ * What the preparation's install and setup steps left in one repository's files, and that Rovara leaves out of the task's change (a lockfile `npm install` created, tracked files it rewrote or removed). Only plain names:
+ * a path that is not made of letters, digits and `. _ / -` is counted but never listed, so nothing of the repository's own text reaches a pull request line.
+ */
+export declare const SETUP_LEFT_OUT_REPOSITORIES_MAX: 10;
+export declare const SETUP_LEFT_OUT_PATHS_SHOWN: 5;
+export declare const SetupLeftOutSchema: z.ZodObject<{
+    repo: z.ZodString;
+    created: z.ZodArray<z.ZodString>;
+    createdCount: z.ZodNumber;
+    rewritten: z.ZodNumber;
+    removed: z.ZodNumber;
+    overflow: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strip>;
+export type SetupLeftOut = z.infer<typeof SetupLeftOutSchema>;
+export declare const isLockfilePath: (path: string) => boolean;
+/** The rule for a lockfile a repository does not have: it is left out of the change unless the task asks for it, and a pull request that lacks one may be for that reason. */
+export declare const SETUP_LOCKFILE_RULE_LINE: "A lockfile a repository does not already have, in any folder, is left out of this change unless the task asks for it.";
+/** The plain sentences a pull request carries about the files setup left and the lockfile rule (none when neither applies), fixed words around the names. */
+export declare const setupLeftOutLines: (rows: readonly SetupLeftOut[] | undefined, lockfileRule?: boolean) => string[];
+/**
  * What a best-effort preparation did with the project's own commands.
  * - `ok`: every setup step and every readiness command passed.
  * - `failed`: a setup step failed or ran out of time; the later setup steps and the readiness commands were not run (`readinessSkipped`).
@@ -123,6 +145,15 @@ export declare const SetupOutcomeSchema: z.ZodObject<{
     }, z.core.$strip>>>;
     readinessSkipped: z.ZodOptional<z.ZodLiteral<true>>;
     savedImageFailed: z.ZodOptional<z.ZodLiteral<true>>;
+    installLeftOut: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+        repo: z.ZodString;
+        created: z.ZodArray<z.ZodString>;
+        createdCount: z.ZodNumber;
+        rewritten: z.ZodNumber;
+        removed: z.ZodNumber;
+        overflow: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>>>>;
+    lockfileRule: z.ZodCatch<z.ZodOptional<z.ZodLiteral<true>>>;
 }, z.core.$strip>;
 export type SetupOutcome = z.infer<typeof SetupOutcomeSchema>;
 /**

@@ -188,7 +188,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     <SourcesTab project={project} />
    </Suspense></Tabs.Panel>}
    <Tabs.Panel value="settings" className="rv-project-tab-panel"><Suspense fallback={<Skeleton label="Loading Project settings" />}>
-    <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} />
+    <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} repositories={data.project.repositories} />
    </Suspense></Tabs.Panel>
   </Tabs>
  </section>;

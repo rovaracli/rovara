@@ -297,10 +297,10 @@ export declare const SessionViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 SUCCEEDED: "SUCCEEDED";
                 FAILED: "FAILED";
-                INTERRUPTED: "INTERRUPTED";
-                CLOSED: "CLOSED";
                 RUNNING: "RUNNING";
                 CANCELLED: "CANCELLED";
+                INTERRUPTED: "INTERRUPTED";
+                CLOSED: "CLOSED";
                 STARTING: "STARTING";
             }>;
             startupReason: z.ZodOptional<z.ZodEnum<{
@@ -444,10 +444,10 @@ export declare const SessionViewSchema: z.ZodObject<{
                     WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                 }>;
                 state: z.ZodEnum<{
+                    RUNNING: "RUNNING";
                     COMPLETE: "COMPLETE";
                     BLOCKED: "BLOCKED";
                     READY: "READY";
-                    RUNNING: "RUNNING";
                     WAITING: "WAITING";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -1079,8 +1079,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
+                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -1162,8 +1162,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        INTERRUPTED: "INTERRUPTED";
                         COMPLETE: "COMPLETE";
+                        INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -1335,8 +1335,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     }>;
                     terminalState: z.ZodEnum<{
                         MERGED: "MERGED";
-                        CLOSED: "CLOSED";
                         CANCELLED: "CANCELLED";
+                        CLOSED: "CLOSED";
                     }>;
                     manifestDigest: z.ZodString;
                     manifestRef: z.ZodString;
@@ -1360,8 +1360,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     workflowRevision: z.ZodNumber;
                     terminalState: z.ZodEnum<{
                         MERGED: "MERGED";
-                        CLOSED: "CLOSED";
                         CANCELLED: "CANCELLED";
+                        CLOSED: "CLOSED";
                     }>;
                     reason: z.ZodEnum<{
                         canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -2341,6 +2341,7 @@ export declare const SessionViewSchema: z.ZodObject<{
             outcomeReason: z.ZodOptional<z.ZodString>;
             startingRevision: z.ZodNumber;
             client: z.ZodString;
+            startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
             shared: z.ZodBoolean;
             closing: z.ZodOptional<z.ZodBoolean>;
             queue: z.ZodOptional<z.ZodObject<{
@@ -2353,6 +2354,18 @@ export declare const SessionViewSchema: z.ZodObject<{
                     needsPerson: z.ZodBoolean;
                 }, z.core.$strict>>>;
             }, z.core.$strict>>;
+            queueReason: z.ZodOptional<z.ZodEnum<{
+                waiting: "waiting";
+                all_need_you: "all_need_you";
+                some_running: "some_running";
+                company_full: "company_full";
+            }>>;
+            queueHolders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                taskId: z.ZodString;
+                sessionId: z.ZodOptional<z.ZodString>;
+                title: z.ZodString;
+                needsPerson: z.ZodBoolean;
+            }, z.core.$strict>>>;
             queuedStart: z.ZodOptional<z.ZodObject<{
                 queuedAt: z.ZodString;
             }, z.core.$strict>>;
@@ -2441,11 +2454,11 @@ export declare const SessionViewSchema: z.ZodObject<{
             run: z.ZodOptional<z.ZodObject<{
                 state: z.ZodEnum<{
                     FAILED: "FAILED";
-                    COMPLETE: "COMPLETE";
                     RUNNING: "RUNNING";
-                    CANCELLED: "CANCELLED";
                     WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
                     PAUSED_BUDGET: "PAUSED_BUDGET";
+                    COMPLETE: "COMPLETE";
+                    CANCELLED: "CANCELLED";
                 }>;
                 currentStep: z.ZodOptional<z.ZodObject<{
                     id: z.ZodString;
@@ -3202,6 +3215,73 @@ export declare const SessionViewSchema: z.ZodObject<{
                 tooBig: z.ZodBoolean;
             }, z.core.$strict>>;
             reviewModelLines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            modelPicks: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                job: z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    plan_check: "plan_check";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>;
+                model: z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>;
+                source: z.ZodString;
+                rule: z.ZodEnum<{
+                    PINNED: "PINNED";
+                    KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+                    CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+                    SETUP: "SETUP";
+                    STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+                    STEP_UP_FORMAT: "STEP_UP_FORMAT";
+                    STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+                    REPLACED_RETIRED: "REPLACED_RETIRED";
+                }>;
+                by: z.ZodEnum<{
+                    setup: "setup";
+                    pin: "pin";
+                    task_override: "task_override";
+                    step_up: "step_up";
+                }>;
+                who: z.ZodOptional<z.ZodObject<{
+                    by: z.ZodString;
+                    at: z.ZodString;
+                }, z.core.$strict>>;
+                setup: z.ZodOptional<z.ZodObject<{
+                    pattern: z.ZodEnum<{
+                        balanced: "balanced";
+                        lowest_cost: "lowest_cost";
+                        highest_assurance: "highest_assurance";
+                        customize: "customize";
+                    }>;
+                    slot: z.ZodEnum<{
+                        strong: "strong";
+                        fast: "fast";
+                    }>;
+                    highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+                }, z.core.$strict>>;
+                ruleVersion: z.ZodNumber;
+            }, z.core.$strict>>>>;
+            modelLines: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+            modelChange: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                mode: z.ZodEnum<{
+                    one_job: "one_job";
+                }>;
+                job: z.ZodEnum<{
+                    plan: "plan";
+                    build: "build";
+                    plan_check: "plan_check";
+                    code_review: "code_review";
+                    security_review: "security_review";
+                }>;
+                model: z.ZodObject<{
+                    provider: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>;
+                by: z.ZodString;
+                at: z.ZodString;
+            }, z.core.$strict>>>;
             secondReview: z.ZodOptional<z.ZodObject<{
                 lines: z.ZodArray<z.ZodString>;
                 needsAcknowledgement: z.ZodBoolean;
@@ -3704,7 +3784,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             taskId: string;
             title: string;
             project: string;
-            status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+            status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
             startingRevision: number;
             client: string;
             shared: boolean;
@@ -4121,7 +4201,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 path: "unknown" | "QUICK" | "FULL";
                 revision: number;
                 stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                 createdAt: string;
                 updatedAt: string;
                 artifacts: ({
@@ -4706,7 +4786,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -4782,7 +4862,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -4933,7 +5013,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 canvasLineageVersion?: number | undefined;
                 canvasCloseout?: ({
                     status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                    terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                    terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                     manifestDigest: string;
                     manifestRef: string;
                     preparedAt: string;
@@ -4954,7 +5034,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 canvasCloseoutAttempt?: ({
                     status: "unknown" | "ARCHIVE_PENDING";
                     workflowRevision: number;
-                    terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                    terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                     reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                     attempts: number;
                     updatedAt: string;
@@ -5708,6 +5788,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             }) | undefined;
             outcome?: "unknown" | "creator_removed" | undefined;
             outcomeReason?: string | undefined;
+            startedFrom?: string | undefined;
             closing?: boolean | undefined;
             queue?: ({
                 position: number;
@@ -5723,6 +5804,15 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+            queueHolders?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+                sessionId?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
             queuedStart?: ({
                 queuedAt: string;
             } & {
@@ -5799,7 +5889,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             run?: ({
-                state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                 steps: ({
                     id: string;
                     name: string;
@@ -6323,6 +6413,49 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             reviewModelLines?: string[] | undefined;
+            modelPicks?: ({
+                job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                model: {
+                    provider: string;
+                    modelId: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                source: string;
+                rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                ruleVersion: number;
+                who?: ({
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                setup?: ({
+                    pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                    slot: "unknown" | "strong" | "fast";
+                    highRisk?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            modelLines?: string[] | undefined;
+            modelChange?: ({
+                mode: "unknown" | "one_job";
+                job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                model: {
+                    provider: string;
+                    modelId: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                by: string;
+                at: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             secondReview?: ({
                 lines: string[];
                 needsAcknowledgement: boolean;
@@ -6851,7 +6984,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             taskId: string;
             title: string;
             project: string;
-            status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+            status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
             startingRevision: number;
             client: string;
             shared: boolean;
@@ -7268,7 +7401,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 path: "unknown" | "QUICK" | "FULL";
                 revision: number;
                 stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                 createdAt: string;
                 updatedAt: string;
                 artifacts: ({
@@ -7853,7 +7986,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -7929,7 +8062,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -8080,7 +8213,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 canvasLineageVersion?: number | undefined;
                 canvasCloseout?: ({
                     status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                    terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                    terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                     manifestDigest: string;
                     manifestRef: string;
                     preparedAt: string;
@@ -8101,7 +8234,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 canvasCloseoutAttempt?: ({
                     status: "unknown" | "ARCHIVE_PENDING";
                     workflowRevision: number;
-                    terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                    terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                     reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                     attempts: number;
                     updatedAt: string;
@@ -8855,6 +8988,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             }) | undefined;
             outcome?: "unknown" | "creator_removed" | undefined;
             outcomeReason?: string | undefined;
+            startedFrom?: string | undefined;
             closing?: boolean | undefined;
             queue?: ({
                 position: number;
@@ -8870,6 +9004,15 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+            queueHolders?: ({
+                taskId: string;
+                title: string;
+                needsPerson: boolean;
+                sessionId?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
             queuedStart?: ({
                 queuedAt: string;
             } & {
@@ -8946,7 +9089,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             run?: ({
-                state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                 steps: ({
                     id: string;
                     name: string;
@@ -9470,6 +9613,49 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             reviewModelLines?: string[] | undefined;
+            modelPicks?: ({
+                job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                model: {
+                    provider: string;
+                    modelId: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                source: string;
+                rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                ruleVersion: number;
+                who?: ({
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                setup?: ({
+                    pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                    slot: "unknown" | "strong" | "fast";
+                    highRisk?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            modelLines?: string[] | undefined;
+            modelChange?: ({
+                mode: "unknown" | "one_job";
+                job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                model: {
+                    provider: string;
+                    modelId: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                by: string;
+                at: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             secondReview?: ({
                 lines: string[];
                 needsAcknowledgement: boolean;
@@ -10123,10 +10309,10 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     SUCCEEDED: "SUCCEEDED";
                     FAILED: "FAILED";
-                    INTERRUPTED: "INTERRUPTED";
-                    CLOSED: "CLOSED";
                     RUNNING: "RUNNING";
                     CANCELLED: "CANCELLED";
+                    INTERRUPTED: "INTERRUPTED";
+                    CLOSED: "CLOSED";
                     STARTING: "STARTING";
                 }>;
                 startupReason: z.ZodOptional<z.ZodEnum<{
@@ -10270,10 +10456,10 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                     }>;
                     state: z.ZodEnum<{
+                        RUNNING: "RUNNING";
                         COMPLETE: "COMPLETE";
                         BLOCKED: "BLOCKED";
                         READY: "READY";
-                        RUNNING: "RUNNING";
                         WAITING: "WAITING";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -10905,8 +11091,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                INTERRUPTED: "INTERRUPTED";
                                 COMPLETE: "COMPLETE";
+                                INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
@@ -10988,8 +11174,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
+                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -11161,8 +11347,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         }>;
                         terminalState: z.ZodEnum<{
                             MERGED: "MERGED";
-                            CLOSED: "CLOSED";
                             CANCELLED: "CANCELLED";
+                            CLOSED: "CLOSED";
                         }>;
                         manifestDigest: z.ZodString;
                         manifestRef: z.ZodString;
@@ -11186,8 +11372,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         workflowRevision: z.ZodNumber;
                         terminalState: z.ZodEnum<{
                             MERGED: "MERGED";
-                            CLOSED: "CLOSED";
                             CANCELLED: "CANCELLED";
+                            CLOSED: "CLOSED";
                         }>;
                         reason: z.ZodEnum<{
                             canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -12167,6 +12353,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 outcomeReason: z.ZodOptional<z.ZodString>;
                 startingRevision: z.ZodNumber;
                 client: z.ZodString;
+                startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
                 shared: z.ZodBoolean;
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
@@ -12179,6 +12366,18 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         needsPerson: z.ZodBoolean;
                     }, z.core.$strict>>>;
                 }, z.core.$strict>>;
+                queueReason: z.ZodOptional<z.ZodEnum<{
+                    waiting: "waiting";
+                    all_need_you: "all_need_you";
+                    some_running: "some_running";
+                    company_full: "company_full";
+                }>>;
+                queueHolders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    taskId: z.ZodString;
+                    sessionId: z.ZodOptional<z.ZodString>;
+                    title: z.ZodString;
+                    needsPerson: z.ZodBoolean;
+                }, z.core.$strict>>>;
                 queuedStart: z.ZodOptional<z.ZodObject<{
                     queuedAt: z.ZodString;
                 }, z.core.$strict>>;
@@ -12267,11 +12466,11 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 run: z.ZodOptional<z.ZodObject<{
                     state: z.ZodEnum<{
                         FAILED: "FAILED";
-                        COMPLETE: "COMPLETE";
                         RUNNING: "RUNNING";
-                        CANCELLED: "CANCELLED";
                         WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
                         PAUSED_BUDGET: "PAUSED_BUDGET";
+                        COMPLETE: "COMPLETE";
+                        CANCELLED: "CANCELLED";
                     }>;
                     currentStep: z.ZodOptional<z.ZodObject<{
                         id: z.ZodString;
@@ -13028,6 +13227,73 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     tooBig: z.ZodBoolean;
                 }, z.core.$strict>>;
                 reviewModelLines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                modelPicks: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    job: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        plan_check: "plan_check";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    model: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    source: z.ZodString;
+                    rule: z.ZodEnum<{
+                        PINNED: "PINNED";
+                        KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+                        CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+                        SETUP: "SETUP";
+                        STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+                        STEP_UP_FORMAT: "STEP_UP_FORMAT";
+                        STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+                        REPLACED_RETIRED: "REPLACED_RETIRED";
+                    }>;
+                    by: z.ZodEnum<{
+                        setup: "setup";
+                        pin: "pin";
+                        task_override: "task_override";
+                        step_up: "step_up";
+                    }>;
+                    who: z.ZodOptional<z.ZodObject<{
+                        by: z.ZodString;
+                        at: z.ZodString;
+                    }, z.core.$strict>>;
+                    setup: z.ZodOptional<z.ZodObject<{
+                        pattern: z.ZodEnum<{
+                            balanced: "balanced";
+                            lowest_cost: "lowest_cost";
+                            highest_assurance: "highest_assurance";
+                            customize: "customize";
+                        }>;
+                        slot: z.ZodEnum<{
+                            strong: "strong";
+                            fast: "fast";
+                        }>;
+                        highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+                    }, z.core.$strict>>;
+                    ruleVersion: z.ZodNumber;
+                }, z.core.$strict>>>>;
+                modelLines: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+                modelChange: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                    mode: z.ZodEnum<{
+                        one_job: "one_job";
+                    }>;
+                    job: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        plan_check: "plan_check";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    model: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    by: z.ZodString;
+                    at: z.ZodString;
+                }, z.core.$strict>>>;
                 secondReview: z.ZodOptional<z.ZodObject<{
                     lines: z.ZodArray<z.ZodString>;
                     needsAcknowledgement: z.ZodBoolean;
@@ -13533,7 +13799,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -13950,7 +14216,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -14535,7 +14801,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -14611,7 +14877,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -14762,7 +15028,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     canvasLineageVersion?: number | undefined;
                     canvasCloseout?: ({
                         status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         manifestDigest: string;
                         manifestRef: string;
                         preparedAt: string;
@@ -14783,7 +15049,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     canvasCloseoutAttempt?: ({
                         status: "unknown" | "ARCHIVE_PENDING";
                         workflowRevision: number;
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                         attempts: number;
                         updatedAt: string;
@@ -15537,6 +15803,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -15552,6 +15819,15 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+                queueHolders?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                    sessionId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 queuedStart?: ({
                     queuedAt: string;
                 } & {
@@ -15628,7 +15904,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 run?: ({
-                    state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                    state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                     steps: ({
                         id: string;
                         name: string;
@@ -16152,6 +16428,49 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 reviewModelLines?: string[] | undefined;
+                modelPicks?: ({
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    source: string;
+                    rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                    by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                    ruleVersion: number;
+                    who?: ({
+                        by: string;
+                        at: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    setup?: ({
+                        pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                        slot: "unknown" | "strong" | "fast";
+                        highRisk?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                modelLines?: string[] | undefined;
+                modelChange?: ({
+                    mode: "unknown" | "one_job";
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 secondReview?: ({
                     lines: string[];
                     needsAcknowledgement: boolean;
@@ -16686,7 +17005,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -17103,7 +17422,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -17688,7 +18007,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -17764,7 +18083,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -17915,7 +18234,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     canvasLineageVersion?: number | undefined;
                     canvasCloseout?: ({
                         status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         manifestDigest: string;
                         manifestRef: string;
                         preparedAt: string;
@@ -17936,7 +18255,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     canvasCloseoutAttempt?: ({
                         status: "unknown" | "ARCHIVE_PENDING";
                         workflowRevision: number;
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                         attempts: number;
                         updatedAt: string;
@@ -18690,6 +19009,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -18705,6 +19025,15 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+                queueHolders?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                    sessionId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 queuedStart?: ({
                     queuedAt: string;
                 } & {
@@ -18781,7 +19110,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 run?: ({
-                    state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                    state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                     steps: ({
                         id: string;
                         name: string;
@@ -19305,6 +19634,49 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 reviewModelLines?: string[] | undefined;
+                modelPicks?: ({
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    source: string;
+                    rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                    by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                    ruleVersion: number;
+                    who?: ({
+                        by: string;
+                        at: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    setup?: ({
+                        pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                        slot: "unknown" | "strong" | "fast";
+                        highRisk?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                modelLines?: string[] | undefined;
+                modelChange?: ({
+                    mode: "unknown" | "one_job";
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 secondReview?: ({
                     lines: string[];
                     needsAcknowledgement: boolean;
@@ -19978,10 +20350,10 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     SUCCEEDED: "SUCCEEDED";
                     FAILED: "FAILED";
-                    INTERRUPTED: "INTERRUPTED";
-                    CLOSED: "CLOSED";
                     RUNNING: "RUNNING";
                     CANCELLED: "CANCELLED";
+                    INTERRUPTED: "INTERRUPTED";
+                    CLOSED: "CLOSED";
                     STARTING: "STARTING";
                 }>;
                 startupReason: z.ZodOptional<z.ZodEnum<{
@@ -20125,10 +20497,10 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                     }>;
                     state: z.ZodEnum<{
+                        RUNNING: "RUNNING";
                         COMPLETE: "COMPLETE";
                         BLOCKED: "BLOCKED";
                         READY: "READY";
-                        RUNNING: "RUNNING";
                         WAITING: "WAITING";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -20760,8 +21132,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                INTERRUPTED: "INTERRUPTED";
                                 COMPLETE: "COMPLETE";
+                                INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
@@ -20843,8 +21215,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
+                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -21016,8 +21388,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         }>;
                         terminalState: z.ZodEnum<{
                             MERGED: "MERGED";
-                            CLOSED: "CLOSED";
                             CANCELLED: "CANCELLED";
+                            CLOSED: "CLOSED";
                         }>;
                         manifestDigest: z.ZodString;
                         manifestRef: z.ZodString;
@@ -21041,8 +21413,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         workflowRevision: z.ZodNumber;
                         terminalState: z.ZodEnum<{
                             MERGED: "MERGED";
-                            CLOSED: "CLOSED";
                             CANCELLED: "CANCELLED";
+                            CLOSED: "CLOSED";
                         }>;
                         reason: z.ZodEnum<{
                             canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -22022,6 +22394,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 outcomeReason: z.ZodOptional<z.ZodString>;
                 startingRevision: z.ZodNumber;
                 client: z.ZodString;
+                startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
                 shared: z.ZodBoolean;
                 closing: z.ZodOptional<z.ZodBoolean>;
                 queue: z.ZodOptional<z.ZodObject<{
@@ -22034,6 +22407,18 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         needsPerson: z.ZodBoolean;
                     }, z.core.$strict>>>;
                 }, z.core.$strict>>;
+                queueReason: z.ZodOptional<z.ZodEnum<{
+                    waiting: "waiting";
+                    all_need_you: "all_need_you";
+                    some_running: "some_running";
+                    company_full: "company_full";
+                }>>;
+                queueHolders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    taskId: z.ZodString;
+                    sessionId: z.ZodOptional<z.ZodString>;
+                    title: z.ZodString;
+                    needsPerson: z.ZodBoolean;
+                }, z.core.$strict>>>;
                 queuedStart: z.ZodOptional<z.ZodObject<{
                     queuedAt: z.ZodString;
                 }, z.core.$strict>>;
@@ -22122,11 +22507,11 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 run: z.ZodOptional<z.ZodObject<{
                     state: z.ZodEnum<{
                         FAILED: "FAILED";
-                        COMPLETE: "COMPLETE";
                         RUNNING: "RUNNING";
-                        CANCELLED: "CANCELLED";
                         WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
                         PAUSED_BUDGET: "PAUSED_BUDGET";
+                        COMPLETE: "COMPLETE";
+                        CANCELLED: "CANCELLED";
                     }>;
                     currentStep: z.ZodOptional<z.ZodObject<{
                         id: z.ZodString;
@@ -22883,6 +23268,73 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     tooBig: z.ZodBoolean;
                 }, z.core.$strict>>;
                 reviewModelLines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                modelPicks: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    job: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        plan_check: "plan_check";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    model: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    source: z.ZodString;
+                    rule: z.ZodEnum<{
+                        PINNED: "PINNED";
+                        KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+                        CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+                        SETUP: "SETUP";
+                        STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+                        STEP_UP_FORMAT: "STEP_UP_FORMAT";
+                        STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+                        REPLACED_RETIRED: "REPLACED_RETIRED";
+                    }>;
+                    by: z.ZodEnum<{
+                        setup: "setup";
+                        pin: "pin";
+                        task_override: "task_override";
+                        step_up: "step_up";
+                    }>;
+                    who: z.ZodOptional<z.ZodObject<{
+                        by: z.ZodString;
+                        at: z.ZodString;
+                    }, z.core.$strict>>;
+                    setup: z.ZodOptional<z.ZodObject<{
+                        pattern: z.ZodEnum<{
+                            balanced: "balanced";
+                            lowest_cost: "lowest_cost";
+                            highest_assurance: "highest_assurance";
+                            customize: "customize";
+                        }>;
+                        slot: z.ZodEnum<{
+                            strong: "strong";
+                            fast: "fast";
+                        }>;
+                        highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+                    }, z.core.$strict>>;
+                    ruleVersion: z.ZodNumber;
+                }, z.core.$strict>>>>;
+                modelLines: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+                modelChange: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+                    mode: z.ZodEnum<{
+                        one_job: "one_job";
+                    }>;
+                    job: z.ZodEnum<{
+                        plan: "plan";
+                        build: "build";
+                        plan_check: "plan_check";
+                        code_review: "code_review";
+                        security_review: "security_review";
+                    }>;
+                    model: z.ZodObject<{
+                        provider: z.ZodString;
+                        modelId: z.ZodString;
+                    }, z.core.$strict>;
+                    by: z.ZodString;
+                    at: z.ZodString;
+                }, z.core.$strict>>>;
                 secondReview: z.ZodOptional<z.ZodObject<{
                     lines: z.ZodArray<z.ZodString>;
                     needsAcknowledgement: z.ZodBoolean;
@@ -23393,7 +23845,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -23810,7 +24262,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -24395,7 +24847,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -24471,7 +24923,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -24622,7 +25074,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     canvasLineageVersion?: number | undefined;
                     canvasCloseout?: ({
                         status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         manifestDigest: string;
                         manifestRef: string;
                         preparedAt: string;
@@ -24643,7 +25095,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     canvasCloseoutAttempt?: ({
                         status: "unknown" | "ARCHIVE_PENDING";
                         workflowRevision: number;
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                         attempts: number;
                         updatedAt: string;
@@ -25397,6 +25849,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -25412,6 +25865,15 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+                queueHolders?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                    sessionId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 queuedStart?: ({
                     queuedAt: string;
                 } & {
@@ -25488,7 +25950,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 run?: ({
-                    state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                    state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                     steps: ({
                         id: string;
                         name: string;
@@ -26012,6 +26474,49 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 reviewModelLines?: string[] | undefined;
+                modelPicks?: ({
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    source: string;
+                    rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                    by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                    ruleVersion: number;
+                    who?: ({
+                        by: string;
+                        at: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    setup?: ({
+                        pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                        slot: "unknown" | "strong" | "fast";
+                        highRisk?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                modelLines?: string[] | undefined;
+                modelChange?: ({
+                    mode: "unknown" | "one_job";
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 secondReview?: ({
                     lines: string[];
                     needsAcknowledgement: boolean;
@@ -26553,7 +27058,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -26970,7 +27475,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -27555,7 +28060,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -27631,7 +28136,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -27782,7 +28287,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     canvasLineageVersion?: number | undefined;
                     canvasCloseout?: ({
                         status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         manifestDigest: string;
                         manifestRef: string;
                         preparedAt: string;
@@ -27803,7 +28308,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     canvasCloseoutAttempt?: ({
                         status: "unknown" | "ARCHIVE_PENDING";
                         workflowRevision: number;
-                        terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                        terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                         reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                         attempts: number;
                         updatedAt: string;
@@ -28557,6 +29062,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 outcome?: "unknown" | "creator_removed" | undefined;
                 outcomeReason?: string | undefined;
+                startedFrom?: string | undefined;
                 closing?: boolean | undefined;
                 queue?: ({
                     position: number;
@@ -28572,6 +29078,15 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+                queueHolders?: ({
+                    taskId: string;
+                    title: string;
+                    needsPerson: boolean;
+                    sessionId?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
                 queuedStart?: ({
                     queuedAt: string;
                 } & {
@@ -28648,7 +29163,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 run?: ({
-                    state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+                    state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
                     steps: ({
                         id: string;
                         name: string;
@@ -29172,6 +29687,49 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 reviewModelLines?: string[] | undefined;
+                modelPicks?: ({
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    source: string;
+                    rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+                    by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+                    ruleVersion: number;
+                    who?: ({
+                        by: string;
+                        at: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    setup?: ({
+                        pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                        slot: "unknown" | "strong" | "fast";
+                        highRisk?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                modelLines?: string[] | undefined;
+                modelChange?: ({
+                    mode: "unknown" | "one_job";
+                    job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+                    model: {
+                        provider: string;
+                        modelId: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    by: string;
+                    at: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 secondReview?: ({
                     lines: string[];
                     needsAcknowledgement: boolean;
@@ -29617,10 +30175,10 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            INTERRUPTED: "INTERRUPTED";
-            CLOSED: "CLOSED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
+            INTERRUPTED: "INTERRUPTED";
+            CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
         startupReason: z.ZodOptional<z.ZodEnum<{
@@ -29764,10 +30322,10 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
             }>;
             state: z.ZodEnum<{
+                RUNNING: "RUNNING";
                 COMPLETE: "COMPLETE";
                 BLOCKED: "BLOCKED";
                 READY: "READY";
-                RUNNING: "RUNNING";
                 WAITING: "WAITING";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -30399,8 +30957,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        INTERRUPTED: "INTERRUPTED";
                         COMPLETE: "COMPLETE";
+                        INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -30482,8 +31040,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     COMPLETE: "COMPLETE";
+                    INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -30655,8 +31213,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 }>;
                 terminalState: z.ZodEnum<{
                     MERGED: "MERGED";
-                    CLOSED: "CLOSED";
                     CANCELLED: "CANCELLED";
+                    CLOSED: "CLOSED";
                 }>;
                 manifestDigest: z.ZodString;
                 manifestRef: z.ZodString;
@@ -30680,8 +31238,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 workflowRevision: z.ZodNumber;
                 terminalState: z.ZodEnum<{
                     MERGED: "MERGED";
-                    CLOSED: "CLOSED";
                     CANCELLED: "CANCELLED";
+                    CLOSED: "CLOSED";
                 }>;
                 reason: z.ZodEnum<{
                     canvas_artifact_binding_failed: "canvas_artifact_binding_failed";
@@ -31661,6 +32219,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         outcomeReason: z.ZodOptional<z.ZodString>;
         startingRevision: z.ZodNumber;
         client: z.ZodString;
+        startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
         shared: z.ZodBoolean;
         closing: z.ZodOptional<z.ZodBoolean>;
         queue: z.ZodOptional<z.ZodObject<{
@@ -31673,6 +32232,18 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 needsPerson: z.ZodBoolean;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
+        queueReason: z.ZodOptional<z.ZodEnum<{
+            waiting: "waiting";
+            all_need_you: "all_need_you";
+            some_running: "some_running";
+            company_full: "company_full";
+        }>>;
+        queueHolders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            sessionId: z.ZodOptional<z.ZodString>;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$strict>>>;
         queuedStart: z.ZodOptional<z.ZodObject<{
             queuedAt: z.ZodString;
         }, z.core.$strict>>;
@@ -31761,11 +32332,11 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         run: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 FAILED: "FAILED";
-                COMPLETE: "COMPLETE";
                 RUNNING: "RUNNING";
-                CANCELLED: "CANCELLED";
                 WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
                 PAUSED_BUDGET: "PAUSED_BUDGET";
+                COMPLETE: "COMPLETE";
+                CANCELLED: "CANCELLED";
             }>;
             currentStep: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -32522,6 +33093,73 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             tooBig: z.ZodBoolean;
         }, z.core.$strict>>;
         reviewModelLines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        modelPicks: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+            job: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                plan_check: "plan_check";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            model: z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>;
+            source: z.ZodString;
+            rule: z.ZodEnum<{
+                PINNED: "PINNED";
+                KEPT_FROM_BEFORE: "KEPT_FROM_BEFORE";
+                CHANGED_FOR_TASK: "CHANGED_FOR_TASK";
+                SETUP: "SETUP";
+                STEP_UP_FAILED_CHECKS: "STEP_UP_FAILED_CHECKS";
+                STEP_UP_FORMAT: "STEP_UP_FORMAT";
+                STEP_UP_HIGH_RISK: "STEP_UP_HIGH_RISK";
+                REPLACED_RETIRED: "REPLACED_RETIRED";
+            }>;
+            by: z.ZodEnum<{
+                setup: "setup";
+                pin: "pin";
+                task_override: "task_override";
+                step_up: "step_up";
+            }>;
+            who: z.ZodOptional<z.ZodObject<{
+                by: z.ZodString;
+                at: z.ZodString;
+            }, z.core.$strict>>;
+            setup: z.ZodOptional<z.ZodObject<{
+                pattern: z.ZodEnum<{
+                    balanced: "balanced";
+                    lowest_cost: "lowest_cost";
+                    highest_assurance: "highest_assurance";
+                    customize: "customize";
+                }>;
+                slot: z.ZodEnum<{
+                    strong: "strong";
+                    fast: "fast";
+                }>;
+                highRisk: z.ZodOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>;
+            ruleVersion: z.ZodNumber;
+        }, z.core.$strict>>>>;
+        modelLines: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+        modelChange: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+            mode: z.ZodEnum<{
+                one_job: "one_job";
+            }>;
+            job: z.ZodEnum<{
+                plan: "plan";
+                build: "build";
+                plan_check: "plan_check";
+                code_review: "code_review";
+                security_review: "security_review";
+            }>;
+            model: z.ZodObject<{
+                provider: z.ZodString;
+                modelId: z.ZodString;
+            }, z.core.$strict>;
+            by: z.ZodString;
+            at: z.ZodString;
+        }, z.core.$strict>>>;
         secondReview: z.ZodOptional<z.ZodObject<{
             lines: z.ZodArray<z.ZodString>;
             needsAcknowledgement: z.ZodBoolean;
@@ -32741,7 +33379,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -33158,7 +33796,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+            state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -33743,7 +34381,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -33819,7 +34457,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -33970,7 +34608,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             canvasLineageVersion?: number | undefined;
             canvasCloseout?: ({
                 status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                 manifestDigest: string;
                 manifestRef: string;
                 preparedAt: string;
@@ -33991,7 +34629,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             canvasCloseoutAttempt?: ({
                 status: "unknown" | "ARCHIVE_PENDING";
                 workflowRevision: number;
-                terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                 reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                 attempts: number;
                 updatedAt: string;
@@ -34745,6 +35383,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;
@@ -34760,6 +35399,15 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+        queueHolders?: ({
+            taskId: string;
+            title: string;
+            needsPerson: boolean;
+            sessionId?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
         queuedStart?: ({
             queuedAt: string;
         } & {
@@ -34836,7 +35484,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         run?: ({
-            state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+            state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
             steps: ({
                 id: string;
                 name: string;
@@ -35360,6 +36008,49 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         reviewModelLines?: string[] | undefined;
+        modelPicks?: ({
+            job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+            model: {
+                provider: string;
+                modelId: string;
+            } & {
+                [other: string]: unknown;
+            };
+            source: string;
+            rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+            by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+            ruleVersion: number;
+            who?: ({
+                by: string;
+                at: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            setup?: ({
+                pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                slot: "unknown" | "strong" | "fast";
+                highRisk?: true | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        modelLines?: string[] | undefined;
+        modelChange?: ({
+            mode: "unknown" | "one_job";
+            job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+            model: {
+                provider: string;
+                modelId: string;
+            } & {
+                [other: string]: unknown;
+            };
+            by: string;
+            at: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         secondReview?: ({
             lines: string[];
             needsAcknowledgement: boolean;
@@ -35555,7 +36246,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -35972,7 +36663,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+            state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -36557,7 +37248,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -36633,7 +37324,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -36784,7 +37475,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             canvasLineageVersion?: number | undefined;
             canvasCloseout?: ({
                 status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-                terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                 manifestDigest: string;
                 manifestRef: string;
                 preparedAt: string;
@@ -36805,7 +37496,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             canvasCloseoutAttempt?: ({
                 status: "unknown" | "ARCHIVE_PENDING";
                 workflowRevision: number;
-                terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+                terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
                 reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
                 attempts: number;
                 updatedAt: string;
@@ -37559,6 +38250,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         }) | undefined;
         outcome?: "unknown" | "creator_removed" | undefined;
         outcomeReason?: string | undefined;
+        startedFrom?: string | undefined;
         closing?: boolean | undefined;
         queue?: ({
             position: number;
@@ -37574,6 +38266,15 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+        queueHolders?: ({
+            taskId: string;
+            title: string;
+            needsPerson: boolean;
+            sessionId?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
         queuedStart?: ({
             queuedAt: string;
         } & {
@@ -37650,7 +38351,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         run?: ({
-            state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+            state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
             steps: ({
                 id: string;
                 name: string;
@@ -38174,6 +38875,49 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         reviewModelLines?: string[] | undefined;
+        modelPicks?: ({
+            job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+            model: {
+                provider: string;
+                modelId: string;
+            } & {
+                [other: string]: unknown;
+            };
+            source: string;
+            rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+            by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+            ruleVersion: number;
+            who?: ({
+                by: string;
+                at: string;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            setup?: ({
+                pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+                slot: "unknown" | "strong" | "fast";
+                highRisk?: true | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
+        modelLines?: string[] | undefined;
+        modelChange?: ({
+            mode: "unknown" | "one_job";
+            job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+            model: {
+                provider: string;
+                modelId: string;
+            } & {
+                [other: string]: unknown;
+            };
+            by: string;
+            at: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         secondReview?: ({
             lines: string[];
             needsAcknowledgement: boolean;
@@ -39501,7 +40245,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     taskId: string;
     title: string;
     project: string;
-    status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+    status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
     startingRevision: number;
     client: string;
     shared: boolean;
@@ -39918,7 +40662,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         path: "unknown" | "QUICK" | "FULL";
         revision: number;
         stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-        state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+        state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
         createdAt: string;
         updatedAt: string;
         artifacts: ({
@@ -40503,7 +41247,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -40579,7 +41323,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;
@@ -40730,7 +41474,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         canvasLineageVersion?: number | undefined;
         canvasCloseout?: ({
             status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-            terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+            terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
             manifestDigest: string;
             manifestRef: string;
             preparedAt: string;
@@ -40751,7 +41495,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         canvasCloseoutAttempt?: ({
             status: "unknown" | "ARCHIVE_PENDING";
             workflowRevision: number;
-            terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+            terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
             reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
             attempts: number;
             updatedAt: string;
@@ -41505,6 +42249,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     }) | undefined;
     outcome?: "unknown" | "creator_removed" | undefined;
     outcomeReason?: string | undefined;
+    startedFrom?: string | undefined;
     closing?: boolean | undefined;
     queue?: ({
         position: number;
@@ -41520,6 +42265,15 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+    queueHolders?: ({
+        taskId: string;
+        title: string;
+        needsPerson: boolean;
+        sessionId?: string | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
     queuedStart?: ({
         queuedAt: string;
     } & {
@@ -41596,7 +42350,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     run?: ({
-        state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+        state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
         steps: ({
             id: string;
             name: string;
@@ -42120,6 +42874,49 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     reviewModelLines?: string[] | undefined;
+    modelPicks?: ({
+        job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+        model: {
+            provider: string;
+            modelId: string;
+        } & {
+            [other: string]: unknown;
+        };
+        source: string;
+        rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+        by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+        ruleVersion: number;
+        who?: ({
+            by: string;
+            at: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        setup?: ({
+            pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+            slot: "unknown" | "strong" | "fast";
+            highRisk?: true | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
+    modelLines?: string[] | undefined;
+    modelChange?: ({
+        mode: "unknown" | "one_job";
+        job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+        model: {
+            provider: string;
+            modelId: string;
+        } & {
+            [other: string]: unknown;
+        };
+        by: string;
+        at: string;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     secondReview?: ({
         lines: string[];
         needsAcknowledgement: boolean;
@@ -42311,7 +43108,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     taskId: string;
     title: string;
     project: string;
-    status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CLOSED" | "RUNNING" | "CANCELLED" | "STARTING";
+    status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
     startingRevision: number;
     client: string;
     shared: boolean;
@@ -42728,7 +43525,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         path: "unknown" | "QUICK" | "FULL";
         revision: number;
         stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-        state: "unknown" | "COMPLETE" | "BLOCKED" | "READY" | "RUNNING" | "WAITING";
+        state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
         createdAt: string;
         updatedAt: string;
         artifacts: ({
@@ -43313,7 +44110,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -43389,7 +44186,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "COMPLETE" | "BLOCKED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;
@@ -43540,7 +44337,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         canvasLineageVersion?: number | undefined;
         canvasCloseout?: ({
             status: "unknown" | "COMPLETE" | "ARCHIVE_PENDING";
-            terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+            terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
             manifestDigest: string;
             manifestRef: string;
             preparedAt: string;
@@ -43561,7 +44358,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         canvasCloseoutAttempt?: ({
             status: "unknown" | "ARCHIVE_PENDING";
             workflowRevision: number;
-            terminalState: "unknown" | "MERGED" | "CLOSED" | "CANCELLED";
+            terminalState: "unknown" | "MERGED" | "CANCELLED" | "CLOSED";
             reason: "unknown" | "canvas_artifact_binding_failed" | "canvas_lineage_unresolved" | "manifest_binding_changed" | "manifest_integrity_failed" | "artifact_unavailable" | "artifact_digest_mismatch" | "manifest_write_failed" | "manifest_pointer_write_failed" | "manifest_unavailable" | "attempt_checkpoint_failed" | "outcome_checkpoint_failed" | "closeout_attempt_write_failed" | "manifest_preparation_pending";
             attempts: number;
             updatedAt: string;
@@ -44315,6 +45112,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     }) | undefined;
     outcome?: "unknown" | "creator_removed" | undefined;
     outcomeReason?: string | undefined;
+    startedFrom?: string | undefined;
     closing?: boolean | undefined;
     queue?: ({
         position: number;
@@ -44330,6 +45128,15 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    queueReason?: "unknown" | "waiting" | "all_need_you" | "some_running" | "company_full" | undefined;
+    queueHolders?: ({
+        taskId: string;
+        title: string;
+        needsPerson: boolean;
+        sessionId?: string | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
     queuedStart?: ({
         queuedAt: string;
     } & {
@@ -44406,7 +45213,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     run?: ({
-        state: "unknown" | "FAILED" | "COMPLETE" | "RUNNING" | "CANCELLED" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET";
+        state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
         steps: ({
             id: string;
             name: string;
@@ -44930,6 +45737,49 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     reviewModelLines?: string[] | undefined;
+    modelPicks?: ({
+        job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+        model: {
+            provider: string;
+            modelId: string;
+        } & {
+            [other: string]: unknown;
+        };
+        source: string;
+        rule: "unknown" | "PINNED" | "KEPT_FROM_BEFORE" | "CHANGED_FOR_TASK" | "SETUP" | "STEP_UP_FAILED_CHECKS" | "STEP_UP_FORMAT" | "STEP_UP_HIGH_RISK" | "REPLACED_RETIRED";
+        by: "unknown" | "setup" | "pin" | "task_override" | "step_up";
+        ruleVersion: number;
+        who?: ({
+            by: string;
+            at: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        setup?: ({
+            pattern: "unknown" | "balanced" | "lowest_cost" | "highest_assurance" | "customize";
+            slot: "unknown" | "strong" | "fast";
+            highRisk?: true | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+    } & {
+        [other: string]: unknown;
+    })[] | undefined;
+    modelLines?: string[] | undefined;
+    modelChange?: ({
+        mode: "unknown" | "one_job";
+        job: "unknown" | "plan" | "build" | "plan_check" | "code_review" | "security_review";
+        model: {
+            provider: string;
+            modelId: string;
+        } & {
+            [other: string]: unknown;
+        };
+        by: string;
+        at: string;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     secondReview?: ({
         lines: string[];
         needsAcknowledgement: boolean;

@@ -13,7 +13,8 @@ export const CORE_JOB_SCHEDULES = [
     // The task queue's pump and reconcile (core-host/jobs.ts `machine-queue`).
     { job: "machine-queue", rate: "rate(1 minute)" },
     { job: "merge-tracking", rate: "rate(1 minute)" },
-    { job: "session-sweep", rate: "rate(5 minutes)" },
+    // Every minute (core-host/jobs.ts): a pass over sessions whose task did not change is a list read and a batch read of the task records, so a changed session waits one pass.
+    { job: "session-sweep", rate: "rate(1 minute)" },
     { job: "notify-deliver", rate: "rate(5 minutes)" },
     { job: "admission-hold-sweep", rate: "rate(15 minutes)" },
     { job: "automation-stop", rate: "rate(1 minute)" },
@@ -24,6 +25,8 @@ export const CORE_JOB_SCHEDULES = [
     { job: "after-merge", rate: "rate(1 minute)" },
     // L4-P1 (owner DEC 254zzl): the upkeep night, hourly (core-host/jobs.ts). ENABLED only while the `CoreSystemRuns` flag is not off (infra/lib/core-engine.ts): merging this changes nothing until an operator turns it on.
     { job: "upkeep-night", rate: "rate(1 hour)" },
+    // Tasks that wait on a person for days: the reminders at 1 and 3 days and the close at 14 days (core-host/jobs.ts `stale-waits`, core/stale-wait).
+    { job: "stale-waits", rate: "rate(15 minutes)" },
 ];
 /**
  * Core run stop relay (lane CORE-RUN-STOP-RELAY, G1): the variable the infrastructure sets to `on` where the core's outbox stream relay is deployed (the State table's stream reader, the developer
@@ -122,7 +125,7 @@ export function isCoreLearningModelId(value) {
  */
 export const CORE_OFFERED_MODELS_ADMIN_PATH = "/v1/admin/core/offered-models";
 /** The core's most dispatch attempts for one message (DISPATCH_ATTEMPTS_MAX in core/task-flow/dispatch.ts). The queue's redrive limit must be above it, or SQS dead-letters a message the core still retries. */
-export const CORE_DISPATCH_ATTEMPTS_MAX = 20;
+export const CORE_DISPATCH_ATTEMPTS_MAX = 67;
 /** The core dispatch queue's redrive limit: above the core's own retry budget. */
 export const CORE_DISPATCH_MAX_RECEIVES = CORE_DISPATCH_ATTEMPTS_MAX + 1;
 /** The core's dispatch queue and its dead letters, by fixed per-environment names (named environments only). */

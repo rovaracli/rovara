@@ -125,7 +125,7 @@ export function functionUrlResult(answer: CloudResponse): FunctionUrlResult {
     else headers[name] = value;
   }
   if (answer.cookies !== undefined) cookies = [...(cookies ?? []), ...answer.cookies];
-  return { statusCode: answer.status, headers, ...(cookies === undefined ? {} : { cookies }), body: answer.body };
+  return { statusCode: answer.status, headers, ...(cookies === undefined ? {} : { cookies }), body: answer.body, ...(answer.isBase64Encoded === true ? { isBase64Encoded: true } : {}) };
 }
 
 /** The server, built on the first request and kept while this copy lives; its address and secret are read again every few minutes. */

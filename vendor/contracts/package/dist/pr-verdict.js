@@ -102,12 +102,23 @@ function resultOf(input) {
     if (said !== undefined)
         return said;
     // The checks passed but a requirement is not proven: the heading says both, with the count the Proven line below it gives ("Rovara's checks passed · 0 of 2 requirements proven"), never "passed" alone above "0 proven" (the kind stays, the Check switches on it).
-    if (kind === "checks_passed" && input.requirements !== undefined && input.requirements.length > 0) {
-        const words = provenHeadlineWords(input.requirements, ranCode(input), input.changed?.files);
-        if (words !== undefined)
-            return { kind, words };
-    }
+    const words = requirementHeadlineWords(input, kind);
+    if (words !== undefined)
+        return { kind, words };
     return { kind, words: VERDICT_RESULT_WORDS[kind] };
+}
+/**
+ * The heading's words for a task with a requirement table: checks that passed beside requirements that may not be proven (`provenHeadlineWords`), or, 2.9, checks that only read files and some failed ("Checks ran: 1 of 2 passed (they read files)."
+ * instead of the bare "Checks failed"). None for any other result: the plain words of the result stand.
+ */
+function requirementHeadlineWords(input, kind) {
+    const requirements = input.requirements;
+    if (requirements === undefined || requirements.length === 0)
+        return undefined;
+    if (kind === "checks_passed")
+        return provenHeadlineWords(requirements, ranCode(input), input.changed?.files, input.checks);
+    const counts = provenRequirementCount(requirements);
+    return kind === "checks_failed" && !ranCode(input) && counts.proven < counts.total && requirements.every((requirement) => requirement.readOnly === true) ? readOnlyChecksProofWords(counts, input.checks) : undefined;
 }
 /** The "Tested against" words for checks that used no outside service (a recorded empty list, or checks that all passed with nothing recorded): a clean run, not a missing record. */
 export const NO_SERVICES_WORDS = "No outside services needed.";
@@ -178,8 +189,21 @@ function requirementWords(counts, kept) {
 /** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
 export const CHECKED_NOT_PROVEN_WORDS = "Checked, not proven";
 export const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
-export function checkedNotProvenRowWords(reason) {
-    return `${CHECKED_NOT_PROVEN_WORDS}: ${reason === undefined ? CHECK_CANNOT_PROVE_WORDS : NOT_PROVEN_WORDS[reason]}`;
+/**
+ * Why a check that passed does not prove its requirement, in plain words (owner 2026-12-08: a "not proven" row says WHY, never only "this kind of check can't prove it"). `no_failing_run` is the one said when nothing more
+ * specific is known: the check passed, but nothing shows it would fail without the change.
+ */
+export const NOT_PROVEN_WHY_WORDS = {
+    always_passes: "this check always passes",
+    passes_without_change: "this check also passes without the change",
+    runs_code_text: "this check runs code, so it can't show the text is there",
+    other_file: "this check doesn't read the changed file",
+    no_failing_run: "it passed, but nothing shows it would fail without the change",
+};
+/** The order a row with several unproven checks names one reason in: the first that applies to any of them. */
+export const NOT_PROVEN_WHY_ORDER = ["always_passes", "passes_without_change", "runs_code_text", "other_file", "no_failing_run"];
+export function checkedNotProvenRowWords(reason, why) {
+    return `${CHECKED_NOT_PROVEN_WORDS}: ${reason !== undefined ? NOT_PROVEN_WORDS[reason] : NOT_PROVEN_WHY_WORDS[why ?? "no_failing_run"]}`;
 }
 /** The heading's words before G1204-173. No longer said; kept so the contract only grows (an older reader may still import it). */
 export const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not every requirement is proven";
@@ -193,16 +217,27 @@ export function checksPassedProofWords(counts) {
 /** Whether a check ran the project's code (a test run, a call): said by the caller, or shown by a check that counted passing tests. */
 const ranCode = (input) => input.checksRanCode === true || input.checks.some((check) => (check.passedTests ?? 0) > 0);
 /** The headline words for checks that passed beside requirements that may not be proven; none when every requirement is proven by a run (the plain "checks passed" stands). */
-function provenHeadlineWords(requirements, ranCode, changedFiles) {
+function provenHeadlineWords(requirements, ranCode, changedFiles, checks) {
     const counts = provenRequirementCount(requirements);
     // 2.9: when every check only read files, nothing ran: the headline says so, and a document proven by reading says that, instead of "checks passed" beside "0 of 2 proven". Never when a check ran the project's code.
     if (!ranCode && requirements.every((requirement) => requirement.readOnly === true))
-        return counts.proven < counts.total ? noTestsRanProofWords(counts) : `${whole(counts.proven)} of ${whole(counts.total)} requirements proven by reading the changed ${changedFiles === 1 || changedFiles === undefined ? "file" : "files"}.`;
+        return counts.proven < counts.total ? readOnlyChecksProofWords(counts, checks) : `${whole(counts.proven)} of ${whole(counts.total)} requirements proven by reading the changed ${changedFiles === 1 || changedFiles === undefined ? "file" : "files"}.`;
     return counts.proven < counts.total ? checksPassedProofWords(counts) : undefined;
 }
-/** 2.9: the headline when no check ran anything (every check only read files) and not every requirement is proven. */
+/** 2.9: the headline when no check ran at all and not every requirement is proven. "No tests ran" is said only then. */
 export function noTestsRanProofWords(counts) {
     return `No tests ran. ${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`;
+}
+/**
+ * 2.9 (owner 2026-12-08): the headline when every check that ran only read files (no code ran) and not every requirement is proven. It says what happened, with the real counts: "Checks ran: 2 of 2 passed (they read files). 0 of 1 requirements proven."
+ * "No tests ran" is kept for the case that no check ran at all (a check that was not run, or could not run, is not one that ran).
+ */
+export function readOnlyChecksProofWords(counts, checks) {
+    const ran = checks.filter((check) => check.status === "passed" || check.status === "failed" || check.status === "known_failing").length;
+    if (ran === 0)
+        return noTestsRanProofWords(counts);
+    const passed = checks.filter((check) => check.status === "passed").length;
+    return `Checks ran: ${whole(passed)} of ${whole(ran)} passed (they read files). ${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`;
 }
 const NOT_PROVEN_WORDS = {
     doubted_by_plan_check: "the plan check doubted the check that passed",

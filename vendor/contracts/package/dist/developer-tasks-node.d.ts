@@ -195,9 +195,11 @@ export declare const DeveloperTaskActionRequestSchema: z.ZodObject<{
     requestId: z.ZodString;
 }, z.core.$strict>;
 export type DeveloperTaskActionRequest = z.infer<typeof DeveloperTaskActionRequestSchema>;
+/** `closePullRequests`: after the task closes, also close the open pull requests Rovara itself opened for it (the branch stays, so a pull request can be reopened). Absent or false: the pull requests are left as they are. */
 export declare const DeveloperTaskCloseRequestSchema: z.ZodObject<{
     requestId: z.ZodString;
     discard_unpublished: z.ZodOptional<z.ZodBoolean>;
+    closePullRequests: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type DeveloperTaskCloseRequest = z.infer<typeof DeveloperTaskCloseRequestSchema>;
 export declare const CanvasCloseoutRetryRequestSchema: z.ZodObject<{
@@ -253,10 +255,10 @@ export declare const DeveloperTaskListItemSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        INTERRUPTED: "INTERRUPTED";
-        CLOSED: "CLOSED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
+        INTERRUPTED: "INTERRUPTED";
+        CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
     title: z.ZodString;
@@ -300,6 +302,28 @@ export declare function understandRoundOf(workflow: {
     stage: string;
     intent?: WorkflowIntent | undefined;
 } | undefined): DeveloperTaskListRound | undefined;
+/**
+ * A queued task's block on a list row: where it stands in its person's line (1 is next), why it waits (`reason`: `QUEUE_REASONS`), the one sentence to show for it (`words`, "Queued (2nd in line). ..." for the owner, who is the only
+ * reader of a row's detail) and the tasks that hold the person's places (at most 20, those that wait on a person first; the same cap as the task read's `holding`). Present for a task that waits for a place, whether it waits to start
+ * or is a resumed run waiting for a place, and present even when `standing=0` leaves the status out. Absent on every other row and from a Code that predates it (a reader then falls back on `statusView`).
+ */
+export declare const DeveloperTaskListQueueSchema: z.ZodObject<{
+    position: z.ZodNumber;
+    reason: z.ZodEnum<{
+        waiting: "waiting";
+        all_need_you: "all_need_you";
+        some_running: "some_running";
+        company_full: "company_full";
+    }>;
+    words: z.ZodString;
+    holders: z.ZodArray<z.ZodObject<{
+        taskId: z.ZodString;
+        sessionId: z.ZodOptional<z.ZodString>;
+        title: z.ZodString;
+        needsPerson: z.ZodBoolean;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type DeveloperTaskListQueue = z.infer<typeof DeveloperTaskListQueueSchema>;
 export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
     startupReason: z.ZodOptional<z.ZodEnum<{
         unknown: "unknown";
@@ -391,12 +415,29 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
+    queue: z.ZodOptional<z.ZodObject<{
+        position: z.ZodNumber;
+        reason: z.ZodEnum<{
+            waiting: "waiting";
+            all_need_you: "all_need_you";
+            some_running: "some_running";
+            company_full: "company_full";
+        }>;
+        words: z.ZodString;
+        holders: z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            sessionId: z.ZodOptional<z.ZodString>;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
         at: z.ZodString;
         limitMicros: z.ZodOptional<z.ZodNumber>;
         words: z.ZodString;
         cardWords: z.ZodString;
     }, z.core.$strict>>;
+    startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
 }, z.core.$strict>;
 export type DeveloperTaskListDetail = z.infer<typeof DeveloperTaskListDetailSchema>;
 /** A row of `GET /v1/dev/tasks?detail=1`: the ordinary row and its detail. */
@@ -405,10 +446,10 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        INTERRUPTED: "INTERRUPTED";
-        CLOSED: "CLOSED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
+        INTERRUPTED: "INTERRUPTED";
+        CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
     title: z.ZodString;
@@ -508,12 +549,29 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
+    queue: z.ZodOptional<z.ZodObject<{
+        position: z.ZodNumber;
+        reason: z.ZodEnum<{
+            waiting: "waiting";
+            all_need_you: "all_need_you";
+            some_running: "some_running";
+            company_full: "company_full";
+        }>;
+        words: z.ZodString;
+        holders: z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            sessionId: z.ZodOptional<z.ZodString>;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
         at: z.ZodString;
         limitMicros: z.ZodOptional<z.ZodNumber>;
         words: z.ZodString;
         cardWords: z.ZodString;
     }, z.core.$strict>>;
+    startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
 }, z.core.$strip>;
 export type DeveloperTaskDetailedListItem = z.infer<typeof DeveloperTaskDetailedListItemSchema>;
 export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
@@ -522,10 +580,10 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            INTERRUPTED: "INTERRUPTED";
-            CLOSED: "CLOSED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
+            INTERRUPTED: "INTERRUPTED";
+            CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
         title: z.ZodString;
@@ -625,12 +683,29 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             nextOthers: z.ZodOptional<z.ZodString>;
             retryable: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
+        queue: z.ZodOptional<z.ZodObject<{
+            position: z.ZodNumber;
+            reason: z.ZodEnum<{
+                waiting: "waiting";
+                all_need_you: "all_need_you";
+                some_running: "some_running";
+                company_full: "company_full";
+            }>;
+            words: z.ZodString;
+            holders: z.ZodArray<z.ZodObject<{
+                taskId: z.ZodString;
+                sessionId: z.ZodOptional<z.ZodString>;
+                title: z.ZodString;
+                needsPerson: z.ZodBoolean;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
         limitLoweredWhileQueued: z.ZodOptional<z.ZodObject<{
             at: z.ZodString;
             limitMicros: z.ZodOptional<z.ZodNumber>;
             words: z.ZodString;
             cardWords: z.ZodString;
         }, z.core.$strict>>;
+        startedFrom: z.ZodCatch<z.ZodOptional<z.ZodString>>;
     }, z.core.$strip>>;
     nextCursor: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
@@ -641,10 +716,10 @@ export declare const DeveloperTaskListResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            INTERRUPTED: "INTERRUPTED";
-            CLOSED: "CLOSED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
+            INTERRUPTED: "INTERRUPTED";
+            CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
         title: z.ZodString;
@@ -677,9 +752,9 @@ export declare const DeveloperPullRequestResponseSchema: z.ZodObject<{
     operationStatus: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
+        INTERRUPTED: "INTERRUPTED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";
@@ -710,11 +785,47 @@ export declare const DeveloperTaskEventsResponseSchema: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 /**
- * FR-033: the MCP client's clientInfo.name, cleaned like a Slack display name, then mapped to
- * "Claude Code", "Codex" or "Cursor", and otherwise "an AI tool". Only these four strings, "Slack" for the Slack workflow
- * and "Script token" for a script token (`SCRIPT_TOKEN_CLIENT_NAME`) ever reach a PR footer or a turn record, so a client cannot choose that text (R25).
+ * Where a task started, in words, for the surfaces Rovara itself runs (beta 2026-12-09: a task started from Slack read "client: an AI tool"). Each surface sends one fixed word as the task's client; the
+ * words here are the only text that reaches the task's read, a pull request footer or a thread post for them. Only the WHOLE cleaned name matches, so a name that merely contains one of these
+ * words is still "an AI tool". Like the AI tools' names, the word is the calling surface's own say-so: it is a label, never a permission (the audit names the real caller).
+ */
+export declare const SLACK_CLIENT_NAME = "Slack";
+export declare const WEB_APP_CLIENT_NAME = "the web app";
+export declare const CLI_CLIENT_NAME = "the CLI";
+/** A task that started from a ticket says which tracker it was; a tracker Rovara has no word for is "a ticket tracker", never the tracker's own free text. */
+export declare function trackerClientName(system: string | undefined): string;
+/**
+ * FR-033: the client's name, cleaned like a Slack display name, then mapped to one of the surfaces above ("Slack", "the web app", "the CLI", "Linear", "Jira", "GitHub"), or for an MCP client to
+ * "Claude Code", "Codex" or "Cursor", and otherwise "an AI tool" (said for an MCP client Rovara has no name for, and for a caller that gave no name). Only these fixed strings, and "Script token" for a script
+ * token (`SCRIPT_TOKEN_CLIENT_NAME`), ever reach a PR footer or a turn record, so a client cannot choose that text (R25).
  */
 export declare function cleanClientName(value: string | undefined): string;
+/**
+ * Where a started task says it came from. The words come from facts the route or the intake set when they can (a script token, the ticket a task started from, the website's own client), and otherwise from the one word
+ * the surface sent in the body (`cleanClientName`). A body cannot rename a task that has one of those facts.
+ */
+export declare function startClientName(caller: {
+    scriptToken?: unknown;
+    ticket?: {
+        system: string;
+    } | undefined;
+    webApp?: true | undefined;
+    client?: string | undefined;
+}, bodyClient: string | undefined): string;
+/**
+ * The client a task's read says, from what the record kept. A task stored since the fix keeps its own words and they are said as they are. A task stored before it kept "an AI tool" for a start from Slack, the
+ * web app, the CLI or a ticket alike, so for that exact stored value the record's other facts are asked, and only a fact that is certain changes the words: a ticket on the record (the tracker it names), the
+ * Slack-ID name only the Slack workflow gave an owner, or an `app` origin (a person signed in on the web app, or another signed-in app). An old start from the CLI, an AI tool or Slack with no such fact
+ * cannot be told apart (the CLI and the AI tools share a route, and Slack's start sent no sign of it), so it keeps the words it has: the stored value is never rewritten.
+ */
+export declare function clientNameOfRecord(record: {
+    client: string;
+    origin?: string | undefined;
+    ticket?: {
+        system: string;
+    } | undefined;
+    developerName?: string | undefined;
+}): string;
 /**
  * FR-030: the given title, else the first non-empty line of the instructions, at most 120 characters. A title that is longer is cut at the end of a whole word and ends in an ellipsis
  * (the ellipsis is inside the 120); a first word longer than that has no word end to cut at and is cut inside it, without one.

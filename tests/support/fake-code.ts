@@ -1038,6 +1038,8 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   });
   const blockedCandidate = candidateOf();
   const unverifiedOriginals = new Map<string, NonNullable<TaskWorkflow["verification"]>>();
+  /** The browser-evidence recipes saved through the fake, by project. */
+  const recipes = new Map<string, { version: number; recipe: Record<string, unknown> }>();
   const tasks = new Map<string, { owner: Person; task: TaskView }>([
     [TASK_IDS.planReview, base(TASK_IDS.planReview, PRIYA, { title: "Add a retry to the billing webhook", project: "web", workflow: workflowOf(TASK_IDS.planReview, PRIYA, { stage: "PLAN_REVIEW", state: "WAITING", revision: 4, artifacts: [planArtifact(TASK_IDS.planReview)] }) })],
     [TASK_IDS.running, base(TASK_IDS.running, PRIYA, { title: "Speed up the search index", project: "api", workflow: workflowOf(TASK_IDS.running, PRIYA, { stage: "IMPLEMENT", state: "RUNNING", revision: 7, artifacts: [planArtifact(TASK_IDS.running)] }) })],
@@ -2642,6 +2644,25 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           const answer = tokenEndpoint(new URLSearchParams(raw), request.headers.authorization);
           return send(answer.status, answer.body);
         }
+        // TE-H1: a project's browser-evidence recipe (`/v1/app/projects/{p}/browser-evidence`, Code's core-host route): one saved recipe per project, a version that must match on a save, and the company owner or admin rule.
+        const recipeRoute = /^\/v1\/app\/projects\/([a-z][a-z0-9-]*)\/browser-evidence$/u.exec(url.pathname);
+        if (recipeRoute !== null) {
+          const person = access.get(/^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1] ?? "");
+          if (person === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          if (!person.administrator) return send(403, { error: { code: "FORBIDDEN", message: "Only a company owner or admin can read or change a project's browser evidence recipe." } });
+          const project = recipeRoute[1]!;
+          const held = recipes.get(project);
+          const view = () => { const now = recipes.get(project); return now === undefined ? { version: 0 } : { version: now.version, recipe: now.recipe, updatedAt: "2026-12-10T12:00:00.000Z" }; };
+          if (method === "GET") return send(200, view());
+          let parsed: { requestId?: string; expectedVersion?: number; recipe?: Record<string, unknown> } = {};
+          try { parsed = JSON.parse(raw) as typeof parsed; } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "That request is not valid." } }); }
+          if ((parsed.expectedVersion ?? -1) !== (held?.version ?? 0)) return send(409, { error: { code: "CHANGE_STALE", message: "The recipe changed while you were looking. Read it again, then save." } });
+          if (method === "DELETE") { recipes.delete(project); return send(200, view()); }
+          const recipe = parsed.recipe ?? {};
+          if (typeof recipe["startCommand"] === "string" && recipe["startCommand"].includes("BAD")) return send(400, { error: { code: "CONFIG_INVALID", message: "That recipe is not valid. Check the start command, the port, the pages and the sign-in form." } });
+          recipes.set(project, { version: (held?.version ?? 0) + 1, recipe });
+          return send(200, view());
+        }
         // The inbox and the session read Cloud makes to place its rows (K5): paths under /v1/app that Code's core serves; the bearer names the person.
         if (/^\/v1\/app\/(?:inbox(?:\/(?:read|hide|unhide))?|sessions\/ses_[0-9a-z]{20})$/u.test(url.pathname)) {
           const person = access.get(/^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1] ?? "");
@@ -2795,6 +2816,21 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
           if (raw !== "") { try { parsed = JSON.parse(raw) as Record<string, unknown>; } catch { return send(400, { error: { code: "CONFIG_INVALID", message: "the request body is not JSON" } }); } }
           const answered = linearLinkAnswer(method, url.pathname, who, parsed);
           if (answered !== undefined) return send(answered.status ?? 200, answered.body);
+        }
+        // Code's file behind an evidence link (`GET /v1/app/tasks/{t}/evidence/{sha}`, core-host/task-evidence-file-routes.ts): the bytes, not JSON. The digest picks the case: a..a a JPEG, b..b text, c..c an unknown
+        // digest (404), d..d a body past Cloud's cap, e..e a type Cloud must not pass on (HTML), f..f image/jpeg that is not a JPEG. A task the fake does not hold is the same 404.
+        const evidenceFile = method === "GET" ? /^\/v1\/app\/tasks\/([0-9a-f-]{36})\/evidence\/([0-9a-f]{64})$/u.exec(url.pathname) : null;
+        if (evidenceFile !== null) {
+          const token = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          if (token === undefined || access.get(token) === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          const known = (Object.values(TASK_IDS) as string[]).includes(evidenceFile[1]!);
+          const digit = evidenceFile[2]![0]!;
+          if (!known || !["a", "b", "d", "e", "f"].includes(digit)) return send(404, { error: { code: "NOT_FOUND", message: "task not found" } });
+          const bytes = digit === "a" ? Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]) : digit === "b" ? Buffer.from("12 passed, 0 failed\n") : digit === "d" ? Buffer.alloc(1_048_577, 1) : digit === "f" ? Buffer.from("not a picture") : Buffer.from("<script>alert(1)</script>");
+          log.push({ method, path: url.pathname, query: url.search, status: 200 });
+          response.writeHead(200, { "content-type": digit === "a" || digit === "d" || digit === "f" ? "image/jpeg" : digit === "b" ? "text/plain; charset=utf-8" : "text/html", "set-cookie": "code=1; Path=/", "cache-control": "max-age=3600" });
+          response.end(bytes);
+          return;
         }
         // Code serves its decision cards on its own `/v1/app/decisions...` (core host, L4-MF1); the contract rows still carry the historical `/v1/dev/client/decisions...`, which real Code never served and
         // Cloud no longer asks. The fake answers the real path with the same cards, and the contract path too (the "answers every route in the contract" test reads the rows as they are); a spec that wants to

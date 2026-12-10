@@ -46,8 +46,8 @@ export declare const TriggerEventSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             pull_request: "pull_request";
             deployment: "deployment";
-            issue: "issue";
             alert: "alert";
+            issue: "issue";
             incident: "incident";
             workflow_run: "workflow_run";
         }>;
