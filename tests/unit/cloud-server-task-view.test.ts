@@ -1,0 +1,180 @@
+// ONE-PLAN 1210: the task page's one read (`/v1/web/sessions/{ses}/view`, Code's task view, conditional) and its one write (`/v1/web/sessions/{ses}/actions/{a}`, Code's action door), as the signed-in person.
+// The harness is the diff route's (two companies, a fake Code): the task id comes from Cloud's own record, Code's refusals pass through, and a Code without the routes is 501.
+import { describe, expect, it } from "vitest";
+import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { createCloudHandler } from "../support/browser-jar.js";
+import { viewOf } from "../../packages/cloud-server/src/task-view-routes.js";
+import { parseTaskView } from "../../packages/contracts/src/task-view.js";
+import { VIEWS } from "../web/support/task-view-fixtures.js";
+
+const CODE = "https://code.example.test";
+const ADA = "a".repeat(64), BEA = "b".repeat(64), CAL = "c".repeat(64);
+const TASK_A = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", TASK_B = "7a9d0c1e-2b3a-4c5d-8e7f-001122334466";
+const SES_A = "ses_aaaaaaaaaaaaaaaaaaaa", SES_B = "ses_bbbbbbbbbbbbbbbbbbbb", SES_NONE = "ses_zzzzzzzzzzzzzzzzzzzz";
+const COMPANY_A = "org_aaaaaaaaaaaaaaaaaaaa", COMPANY_B = "org_bbbbbbbbbbbbbbbbbbbb";
+const AT = "2026-12-10T10:02:00.000Z";
+const URL_A = "https://github.com/acme/orders-web/pull/8", URL_B = "https://github.com/other/ledger/pull/3";
+
+interface Who { developerId: string; name: string; company: string; token: string }
+const WHO: Record<string, Who> = {
+  "ada-code": { developerId: ADA, name: "Ada", company: "A", token: "ada-access" },
+  "cal-code": { developerId: CAL, name: "Cal", company: "A", token: "cal-access" },
+  "bea-code": { developerId: BEA, name: "Bea", company: "B", token: "bea-access" },
+};
+interface Call { path: string; token: string; ifNoneMatch?: string | undefined; body?: unknown }
+
+const file = (over: Record<string, unknown> = {}) => ({ path: "src/a.ts", additions: 2, deletions: 1, patch: "@@ -1,2 +1,3 @@\n a\n-b\n+c\n+d", ...over });
+
+/** A fake Code with two companies. Ada owns TASK_A (company A; PR orders-web#8) and Cal may read it only when `calCanRead`; Bea owns TASK_B (company B; PR ledger#3). */
+function fakeCode() {
+  const calls: Call[] = [];
+  const pagesUnused: Record<string, unknown> = {
+    "orders-web:8:1": { repository: "orders-web", number: 8, page: 1, more: true, files: [file(), file({ path: "src/new.ts", patch: "@@ -0,0 +1,2 @@\n+x\n+y" })] },
+    "orders-web:8:2": { repository: "orders-web", number: 8, page: 2, more: false, files: [file({ path: "src/gone.ts", patch: "@@ -1,2 +0,0 @@\n-x\n-y" })] },
+    "ledger:3:1": { repository: "ledger", number: 3, page: 1, more: false, files: [file({ path: "secret-of-b.ts" })] },
+  };
+  const flags = { view: "ok" as "ok" | "missing" | "other", calCanRead: true, noUrl: false };
+  const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const refuse = (status: number, code: string, message: string) => respond(status, { error: { code, message } });
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    const method = init?.method ?? "GET";
+    const bodyText = typeof init?.body === "string" ? init.body : init?.body instanceof URLSearchParams ? init.body.toString() : "";
+    if (url.pathname === "/v1/auth/token") {
+      const who = WHO[new URLSearchParams(bodyText).get("code") ?? ""];
+      return who === undefined ? respond(400, { error: "invalid_grant" }) : respond(200, { access_token: who.token });
+    }
+    const me = Object.values(WHO).find((entry) => `Bearer ${entry.token}` === headers.authorization);
+    if (me === undefined) return respond(401, { error: { code: "AUTH_REQUIRED" } });
+    if (url.pathname === "/v1/dev/access") return respond(200, { developerId: me.developerId, displayName: me.name, administrator: false, companyId: me.company === "A" ? COMPANY_A : COMPANY_B, companyRole: "member", projects: [{ name: "payments", access: "write" }] });
+    calls.push({ path: url.pathname + url.search, token: me.token });
+    const readable = (taskId: string) => (taskId === TASK_A && (me.developerId === ADA || (me.developerId === CAL && flags.calCanRead))) || (taskId === TASK_B && me.developerId === BEA);
+    const task = /^\/v1\/dev\/tasks\/([^/]+)$/u.exec(url.pathname);
+    if (task !== null && method === "GET") {
+      const taskId = task[1]!;
+      if (!readable(taskId)) return refuse(404, "TASK_NOT_FOUND", `no task ${taskId} of yours`);
+      const pull = taskId === TASK_A ? { repository: "orders-web", number: 8, state: "open", ...(flags.noUrl ? {} : { url: URL_A }) } : { repository: "ledger", number: 3, state: "open", url: URL_B };
+      return respond(200, { task: { taskId, title: "t", project: "payments", status: "RUNNING", createdAt: AT, updatedAt: AT, pullRequests: [pull] } });
+    }
+    const viewed = /^\/v1\/dev\/tasks\/([^/]+)\/view$/u.exec(url.pathname);
+    if (viewed !== null && method === "GET") {
+      if (flags.view === "missing") return refuse(404, "NOT_FOUND", "route not found");
+      if (!readable(viewed[1]!)) return refuse(404, "TASK_NOT_FOUND", `no task ${viewed[1]!} of yours`);
+      calls.at(-1)!.ifNoneMatch = headers["if-none-match"];
+      if (headers["if-none-match"] === '"7"') return new Response(null, { status: 304 });
+      if (flags.view === "other") return respond(200, { view: { ...VIEWS["working"], id: TASK_B } });
+      return respond(200, { view: { ...VIEWS["working"], id: viewed[1]! } });
+    }
+    const pressed = /^\/v1\/dev\/tasks\/([^/]+)\/actions\/([^/]+)$/u.exec(url.pathname);
+    if (pressed !== null && method === "POST") {
+      if (flags.view === "missing") return refuse(404, "NOT_FOUND", "route not found");
+      if (!readable(pressed[1]!)) return refuse(404, "TASK_NOT_FOUND", `no task ${pressed[1]!} of yours`);
+      calls.at(-1)!.body = JSON.parse(bodyText) as unknown;
+      return respond(200, { view: { ...VIEWS["working"], id: pressed[1]!, version: 8 }, href: "https://github.com/acme/orders-web/pull/8", secret: "dropped" });
+    }
+    return refuse(404, "NOT_FOUND", "route not found");
+  }) as typeof fetch;
+  void pagesUnused;
+  return { fetchImpl, calls, flags };
+}
+
+function setUp() {
+  const code = fakeCode();
+  const store = new LocalSessionStore(undefined, { environment: {} });
+  const work = new LocalWorkSessionStore();
+  const client = new CodeClient({ baseUrl: CODE, clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "tasks:read", fetch: code.fetchImpl });
+  const handler = createCloudHandler({ client, store, work, origin: "https://cloud.example.test", org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: true, log: () => undefined, now: () => new Date("2026-12-10T12:00:00.000Z") });
+  const call = async (method: string, target: string, options: { cookie?: string; csrf?: string; body?: unknown } = {}) => {
+    const url = new URL(target, "http://127.0.0.1:8787");
+    const request: CloudRequest = { method, path: url.pathname, query: url.searchParams, headers: { ...(options.cookie ? { cookie: options.cookie } : {}), ...(options.csrf ? { "x-rovara-csrf": options.csrf } : {}) }, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }) };
+    return (await handler(request))!;
+  };
+  const signIn = async (who: "ada-code" | "cal-code" | "bea-code") => {
+    const start = await call("GET", "/v1/auth/browser/authorize?return_to=/app/projects");
+    const state = new URL(start.headers.location!).searchParams.get("state")!;
+    const back = await call("GET", `/callback?code=${who}&state=${state}`);
+    const cookie = back.headers["set-cookie"]!.split(";")[0]!;
+    const me = await call("GET", "/v1/web/me", { cookie });
+    return { cookie, csrf: ((JSON.parse(me.body) as { csrf?: string }).csrf ?? "") };
+  };
+  const session = (sessionId: string, taskId: string, owner: { developerId: string; name: string }) => work.put({ sessionId, taskId, project: "payments", startedBy: owner, owner, createdAt: AT, revision: 1 });
+  return { code, call, signIn, session };
+}
+const base = async () => {
+  const context = setUp();
+  await context.session(SES_A, TASK_A, { developerId: ADA, name: "Ada" });
+  await context.session(SES_B, TASK_B, { developerId: BEA, name: "Bea" });
+  return { ...context, ada: await context.signIn("ada-code"), cal: await context.signIn("cal-code"), bea: await context.signIn("bea-code") };
+};
+const json = (response: { body: string }) => JSON.parse(response.body) as Record<string, unknown>;
+const REQUEST = "0f1e2d3c-4b5a-4968-8776-655443322110";
+
+describe("the task view of a session (ONE-PLAN 1210)", () => {
+  it("answers Code's view of the session's task, for the person, with the task id from Cloud's own record", async () => {
+    const w = await base();
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    expect(answer.status).toBe(200);
+    const view = parseTaskView(json(answer)["view"]);
+    expect(view?.id).toBe(TASK_A);
+    expect(view?.status).toBe("working");
+    expect(w.code.calls.map((call) => call.path)).toEqual([`/v1/dev/tasks/${TASK_A}/view`]);
+    expect(w.code.calls[0]!.ifNoneMatch).toBeUndefined();
+  });
+  it("asks conditionally: ?since=7 is If-None-Match \"7\", and Code's 304 goes back bodiless", async () => {
+    const w = await base();
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=7`, { cookie: w.ada.cookie });
+    expect(answer.status).toBe(304);
+    expect(answer.body ?? "").toBe("");
+    expect(w.code.calls[0]!.ifNoneMatch).toBe('"7"');
+  });
+  it("refuses a since that is not a version, before asking Code", async () => {
+    const w = await base();
+    for (const since of ["-1", "x", "1.5", ""]) expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${since}`, { cookie: w.ada.cookie })).status, since).toBe(400);
+    expect(w.code.calls).toEqual([]);
+  });
+  it("a Code without the view is 501 NOT_ON_CODE_YET (the app keeps its earlier page); an unknown session is 404; Code's refusal passes through", async () => {
+    const w = await base();
+    w.code.flags.view = "missing";
+    const missing = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    expect(missing.status).toBe(501);
+    expect((json(missing)["error"] as { code: string }).code).toBe("NOT_ON_CODE_YET");
+    w.code.flags.view = "ok";
+    expect((await w.call("GET", `/v1/web/sessions/${SES_NONE}/view`, { cookie: w.ada.cookie })).status).toBe(404);
+    w.code.flags.calCanRead = false;
+    expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.cal.cookie })).status).toBe(404);
+  });
+  it("a view of another task is never passed on", async () => {
+    const w = await base();
+    w.code.flags.view = "other";
+    expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie })).status).toBe(502);
+    expect(viewOf({ view: { id: TASK_A, version: -1 } }, TASK_A)).toBeUndefined();
+    expect(viewOf({ id: TASK_A, version: 3 }, TASK_A)).toEqual({ id: TASK_A, version: 3 });
+  });
+});
+
+describe("the one action door (ONE-PLAN 1210)", () => {
+  const press = (w: Awaited<ReturnType<typeof base>>, body: unknown, action = "step.retry", session = SES_A) => w.call("POST", `/v1/web/sessions/${session}/actions/${action}`, { cookie: w.ada.cookie, csrf: w.ada.csrf, body });
+  it("sends one press to Code's door for the session's task, with the request id and version, and answers the new view and address only", async () => {
+    const w = await base();
+    const answer = await press(w, { requestId: REQUEST.toUpperCase(), version: 7 });
+    expect(answer.status).toBe(200);
+    const body = json(answer);
+    expect(Object.keys(body).sort()).toEqual(["href", "view"]);
+    expect((body["view"] as { version: number }).version).toBe(8);
+    expect(w.code.calls.map((call) => call.path)).toEqual([`/v1/dev/tasks/${TASK_A}/actions/step.retry`]);
+    expect(w.code.calls[0]!.body).toEqual({ requestId: REQUEST, version: 7 });
+  });
+  it("refuses a press without a request id, or with a bad version or action id, before asking Code", async () => {
+    const w = await base();
+    expect((await press(w, {})).status).toBe(400);
+    expect((await press(w, { requestId: REQUEST, version: "7" })).status).toBe(400);
+    expect((await press(w, { requestId: REQUEST }, "Not-An-Id")).status).not.toBe(200);
+    expect(w.code.calls).toEqual([]);
+  });
+  it("a Code without the door is 501", async () => {
+    const w = await base();
+    w.code.flags.view = "missing";
+    expect((await press(w, { requestId: REQUEST })).status).toBe(501);
+  });
+});

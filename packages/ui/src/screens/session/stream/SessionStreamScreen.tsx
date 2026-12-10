@@ -15,6 +15,7 @@ import { steerLookup, type SteerLookup } from "./steer-lines.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
 import { createNoticeInvalidator } from "../../../realtime/invalidate.js";
 import { CodeSessionRedirect } from "./CodeSessionRedirect.js";
+import { OneTaskPage } from "../../task-view/TaskViewPage.js";
 import { Button } from "../../../design/Button.js";
 import { useDropDecisionFocus, useFocusedDecisionId } from "../../../design/decision-focus.js";
 import { Skeleton } from "../../../design/Skeleton.js";
@@ -85,7 +86,7 @@ export function SessionStreamScreen() {
  const id = useParams().id ?? "", [search] = useSearchParams(), location = useLocation();
  if (!SESSION_ID.test(id) || (search.get("view") === "details" && search.get("legacy") === "1")) return <SessionScreen />;
  if (search.get("view") === "details") { const rest = new URLSearchParams(search);rest.delete("view");const stage = stageOfDetailsHash(location.hash);return <Navigate replace to={{ pathname: location.pathname, search: rest.size === 0 ? "" : "?" + rest.toString(), hash: stage === undefined ? "" : "#" + stage }} />; }
- return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><SessionStream id={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
+ return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><OneTaskPage sessionId={id} legacy={<SessionStream id={id} />} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }
 
 /** The task page of the session on this address (the share address `/s/…` or the app's own `/app/sessions/…`): where a link that says "open the task" goes. */

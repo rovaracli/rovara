@@ -18,6 +18,8 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  // The live session view (the stream and its prompt dock) and the agent's questions as tabs.
  "screens/session/stream/session-stream.css",
  "screens/session/question-tabs.css",
+ // ONE-PLAN 1210: the task page drawn from Code's task view, and its status word on list rows.
+ "screens/task-view/task-view.css",
  "screens/admin/projects/project-slack.css",
  // Lane C: owned waiting-queue filter styles.
  "screens/admin/waiting/waiting.css",

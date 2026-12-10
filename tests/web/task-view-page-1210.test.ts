@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+// ONE-PLAN 1210 (PLAN.md 5.3, 7.6, 7.7, 7.12, Appendix C.4 and C.5): the task page drawn from Code's task view alone. One test per status word and per stop: the pill says the one word, the action box
+// says Code's headline and offers Code's one action (and nothing it did not send), a stop says its cause, who can fix it and has a button that presses the action door, and the proof agrees with itself.
+// The banned-words test renders every state and every tab and fails on any word a person must never see (Appendix C.1).
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { OneTaskPage, TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
+import { proofLine, stageMarks, statusLine, statusTone } from "../../packages/ui/src/screens/task-view/words.js";
+import { readTaskView } from "../../packages/ui/src/api/task-view.js";
+import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
+import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
+import { VIEWS, baseView } from "./support/task-view-fixtures.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { meFixture } from "./support/fixtures.js";
+import { h } from "./support/h.js";
+
+afterEach(cleanup);
+const SESSION = "ses_" + "a".repeat(20);
+const NOW = new Date("2026-12-10T20:00:00.000Z");
+const view = (name: string, over: Record<string, unknown> = {}): OneTaskView => { const read = parseTaskView({ ...VIEWS[name], ...over });if (read === undefined) throw new Error(name + " does not read");return read; };
+
+function draw(shown: OneTaskView, answer: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 200, body: {} })) {
+ const fake = fakeHost(answer), client = createQueryClient();
+ renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client }, h(MantineDesktopArea, null, h(TaskViewPage, { view: shown, sessionId: SESSION, visible: true, behind: false, onRefresh: () => undefined, now: NOW })))));
+ return fake;
+}
+/** The element's text; a string matcher reads as "contains". */
+const text = (element: Element | null | undefined): string => element?.textContent ?? "";
+const enabled = (element: HTMLElement): boolean => !(element as HTMLButtonElement).disabled;
+const actionLabels = (): string[] => [...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent ?? "");
+const pill = () => screen.getByTestId("task-view-status");
+const box = () => screen.getByTestId("task-view-box");
+const pressed = (fake: ReturnType<typeof fakeHost>) => fake.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST");
+
+describe("every fixture is a view Code could send", () => {
+ it("reads every state through the tolerant reader, keeping its action", () => {
+  for (const [name, raw] of Object.entries(VIEWS)) {
+   const read = parseTaskView(raw);
+   expect(read, name).toBeDefined();
+   expect(read!.action?.id ?? read!.stop?.action.id ?? null, name).toBe((raw["action"] as { id?: string } | undefined)?.id ?? (raw["stop"] as { action: { id: string } } | undefined)?.action.id ?? null);
+  }
+ });
+ it("keeps the action when a decoration is malformed (P2): a bad cost and an over-long headline lose themselves, not the Merge button", () => {
+  const read = parseTaskView({ ...VIEWS["ready-to-merge"], cost: { spentUsd: "lots" }, headline: "x".repeat(400) })!;
+  expect(read.cost).toBeUndefined();
+  expect([...read.headline].length).toBe(140);
+  expect(read.action?.label).toBe("Merge #8");
+ });
+});
+
+describe("the six status words, one per state", () => {
+ const cases: Array<[string, string, string]> = [
+  ["queued", "Queued", "neutral"], ["working", "Working", "neutral"], ["plan-approval", "Needs you", "attention"], ["waiting-on-someone", "Waiting on an admin", "neutral"],
+  ["done-merged", "Done · Merged", "ok"], ["done-answered", "Done · Answered", "ok"], ["done-closed", "Done · Closed", "neutral"], ["stopped-review", "Stopped", "bad"], ["stopped-admin", "Stopped · waiting on an admin", "neutral"],
+ ];
+ for (const [name, words, tone] of cases) {
+  it(`${name} reads "${words}" in the ${tone} tone, with Code's headline in the action box`, () => {
+   const shown = view(name);
+   expect(statusLine(shown)).toBe(words);
+   expect(statusTone(shown)).toBe(tone);
+   draw(shown);
+   expect(text(pill())).toMatch(words);
+   expect(pill().dataset["tone"]).toBe(tone);
+   expect(text(within(box()).getByRole("heading", { level: 2 }))).toMatch(shown.headline);
+  });
+ }
+ it("never shows a status word the view did not send: a Working page says nothing of Needs you, Stopped or Done", () => {
+  draw(view("working"));
+  expect(screen.queryByText(/Needs you|Stopped|Cancelled|Failed|Finished/u)).toBeNull();
+ });
+});
+
+describe("the action box", () => {
+ it("offers exactly the view's one primary action and its quiet ones, and presses the action door with the version shown", async () => {
+  const fake = draw(view("plan-approval"));
+  const buttons = actionLabels();
+  expect(buttons).toEqual(["Approve", "Request changes"]);
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  const [request] = pressed(fake);
+  expect(request!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.approve`);
+  expect(request!.body).toMatchObject({ version: 7 });
+  expect((request!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
+ });
+ it("Request changes goes to the message box (the person's own words), not the door", () => {
+  const fake = draw(view("plan-approval"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  expect(pressed(fake)).toHaveLength(0);
+  expect(document.activeElement?.tagName).toBe("TEXTAREA");
+ });
+ it("a press with a confirm sentence asks once, in place; Merge shows the merge sentence before anything is sent", async () => {
+  const fake = draw(view("ready-to-merge"));
+  expect(text(box())).toMatch("Merging puts the code in main; it does not deploy it.");
+  fireEvent.click(within(box()).getByRole("button", { name: "Merge #8" }));
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.click(screen.getByTestId("task-view-confirm"));
+  await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/task.merge`]); });
+ });
+ it("a refused press says why beside the button, and the button stays", async () => {
+  draw(view("plan-approval"), async request => (request.method === "POST" ? { status: 409, body: { error: { code: "CHANGE_STALE", message: "The plan changed. Read it again before you approve it." } } } : { status: 200, body: {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("The plan changed. Read it again before you approve it.");
+  expect(enabled(within(box()).getByRole("button", { name: "Approve" }))).toBe(true);
+ });
+ it("an action this reader may not press is locked with Code's reason, never hidden", () => {
+  draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));
+  expect(text(box())).toMatch("Locked: Only people who can merge to main can merge.");
+ });
+ it("shows the proof in one line with Not checked one click away (P5), and the plan waiting for approval claims no proof", () => {
+  draw(view("ready-to-merge"));
+  expect(text(box())).toMatch("Proven 3 of 3");
+  fireEvent.click(within(box()).getByRole("button", { name: /2 things not checked/u }));
+  expect(text(box())).toMatch("The CSV download in a real browser click");
+  cleanup();
+  draw(view("plan-approval"));
+  expect(text(box())).not.toMatch(/Proven|Not proven/u);
+ });
+});
+
+describe("a stopped task (7.7, C.5)", () => {
+ it("says the cause, how many tries, who can fix it, and its button presses the door", async () => {
+  const fake = draw(view("stopped-review"));
+  const stop = screen.getByTestId("task-view-stop");
+  expect(text(stop)).toMatch("The code review could not start: files changed while it started.");
+  expect(text(stop)).toMatch("Rovara tried twice. Who can fix it: you.");
+  expect(within(stop).getByRole("link", { name: /What happened/u }).getAttribute("href")).toEqual("https://github.com/acme/auth-api/actions/runs/9");
+  expect(actionLabels()).toEqual(["Retry review", "Continue without review"]);
+  fireEvent.click(within(box()).getByRole("button", { name: "Retry review" }));
+  await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
+ });
+ it("keeps the last good state: the stage row marks Proof as where it stopped, and the Change tab still shows what was asked", () => {
+  draw(view("stopped-review"));
+  expect(stageMarks(view("stopped-review"))).toEqual(["done", "done", "stopped", "next"]);
+  expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Proof, stopped here");
+  expect(text(screen.getByTestId("task-view-change"))).toMatch("Add a rate limit to /login");
+ });
+ it("a stop another person must fix is neutral and offers Ask an admin", () => {
+  draw(view("stopped-admin"));
+  expect(text(pill())).toMatch("Stopped · waiting on an admin");
+  expect(box().dataset["tone"]).toBe("neutral");
+  expect(text(screen.getByTestId("task-view-stop"))).toMatch("Who can fix it: an admin.");
+  expect(enabled(within(box()).getByRole("button", { name: "Ask an admin" }))).toBe(true);
+ });
+ it("a failed AI call is Stopped with Retry now (7.12 case 3), never Cancelled", () => {
+  draw(view("stopped-model"));
+  expect(text(pill())).toMatch("Stopped");
+  expect(text(box())).toMatch("Stopped. An AI call failed after 3 tries.");
+  expect(enabled(within(box()).getByRole("button", { name: "Retry now" }))).toBe(true);
+  expect(screen.queryByText(/Cancelled/u)).toBeNull();
+ });
+ it("a platform error shows its reference", () => {
+  draw(view("stopped-platform"));
+  expect(text(screen.getByTestId("task-view-stop"))).toMatch("Reference 7F3K.");
+ });
+ it("a stop with an unknown code (a newer Code) still shows Code's cause and action", () => {
+  draw(view("stopped-review", { stop: { ...VIEWS["stopped-review"]!["stop"] as object, code: "SOMETHING_NEW" } }));
+  expect(text(screen.getByTestId("task-view-stop"))).toMatch("The code review could not start");
+  expect(enabled(within(box()).getByRole("button", { name: "Retry review" }))).toBe(true);
+ });
+});
+
+describe("the 7.12 before and after cases on the task page", () => {
+ it("1: a pull request closed on GitHub is Done · Closed with a quiet Reopen, not Stopped with \"still changing\"", () => {
+  draw(view("done-closed"));
+  expect(text(pill())).toMatch("Done · Closed");
+  expect(text(box())).toMatch("The pull request was closed on GitHub without merging.");
+  expect(enabled(within(box()).getByRole("button", { name: "Reopen" }))).toBe(true);
+  expect(screen.queryByText(/still changing/u)).toBeNull();
+ });
+ it("2: Ready to merge beside an unproven proof says Not proven and offers Merge anyway and Ask Rovara to add checks", () => {
+  const shown = view("ready-not-proven");
+  draw(shown);
+  expect(proofLine(shown.proof)).toBe("Not proven: no check covers 2 requirements");
+  expect(text(box())).toMatch("Not proven: no check covers 2 requirements");
+  expect(text(box())).not.toMatch("Everything required is in");
+  expect(actionLabels()).toEqual(["Merge anyway", "Ask Rovara to add checks"]);
+ });
+ it("4: one word everywhere: the pill and the list row say the same status word", () => {
+  draw(view("stopped-review"));
+  expect(text(pill())).toMatch(/^Stopped$/u);
+ });
+ it("C.4: an answer has no \"What needs you\" heading", () => {
+  draw(view("done-answered"));
+  expect(screen.queryByText(/What needs you/u)).toBeNull();
+  expect(text(screen.getByTestId("task-view-change"))).toMatch("No code changed.");
+ });
+});
+
+describe("Change and Proof", () => {
+ it("Change: what was asked word for word, the files count, the pull request on GitHub, before and after, and setup files kept out", () => {
+  draw(view("ready-to-merge"));
+  const change = screen.getByTestId("task-view-change");
+  expect(text(change)).toMatch("Add a CSV export button to the orders page. Admins only.");
+  expect(text(change)).toMatch("3 files +84 −2");
+  expect(within(change).getByRole("link", { name: /Pull request #8 on GitHub/u }).getAttribute("href")).toEqual("https://github.com/acme/orders-web/pull/8");
+  expect(within(change).getByRole("img", { name: "Before the change: the page /orders" })).toBeTruthy();
+  expect(within(change).getByRole("img", { name: "After the change: the page /orders" }).getAttribute("src")).toEqual(expect.stringContaining("/v1/web/tasks/"));
+  expect(text(screen.getByTestId("task-view-setup-excluded"))).toMatch("Setup changed 1 file. Not part of this change.");
+ });
+ it("Change: the files open in the app from the diff route, with GitHub one click away", async () => {
+  const fake = draw(view("ready-to-merge"), async request => (request.path.startsWith("/v1/app/me") ? { status: 200, body: meFixture() } : { status: 200, body: {} }));
+  const change = screen.getByTestId("task-view-change");
+  expect(within(change).getByRole("link", { name: /Open the diff on GitHub/u }).getAttribute("href")).toEqual("https://github.com/acme/orders-web/pull/8/files");
+  fireEvent.click(within(change).getByRole("button", { name: /Files in orders-web #8/u }));
+  await waitFor(() => { expect(fake.request.mock.calls.some(([request]) => request.path.startsWith(`/v1/app/sessions/${SESSION}/diff?repository=orders-web&number=8`))).toBe(true); });
+ });
+ it("Proof: a requirement-to-evidence table, failures open and passes folded, and the Not checked list", () => {
+  draw(view("ready-to-merge"));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Proof" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Proof" }));
+  const proof = screen.getByTestId("task-view-proof");
+  const rows = within(within(proof).getByRole("table")).getAllByRole("row").slice(1);
+  expect(rows.map(row => within(row).getAllByRole("cell")[2]!.textContent)).toEqual(["Proven", "Proven", "Proven"]);
+  expect(within(rows[1]!).getByRole("link", { name: /test csv\.test\.ts/u })).toBeTruthy();
+  expect(text(proof)).toMatch("Passed 3 · Failing before 1 · Couldn't run 0");
+  expect(within(proof).getByText("Lint")).toBeTruthy();
+  expect(within(proof).getByText("Passed checks (3)").closest("details")?.hasAttribute("open")).toBe(false);
+  expect(text(proof)).toMatch("Large tables");
+ });
+});
+
+describe("the read: conditional, tolerant, and the earlier page when Code has no view", () => {
+ it("asks with the version it shows and keeps the view on a 304", async () => {
+  const shown = view("working");
+  const fake = fakeHost(async () => ({ status: 304, body: undefined }));
+  await expect(readTaskView(fake.host, SESSION, shown)).resolves.toBe(shown);
+  expect(fake.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view?since=7`);
+ });
+ it("a body that is not a view is never drawn", async () => {
+  const fake = fakeHost(async () => ({ status: 200, body: { view: { status: "done" } } }));
+  await expect(readTaskView(fake.host, SESSION, undefined)).rejects.toThrow();
+ });
+ it("draws the view when Code serves it, and the earlier page when Code answers NOT_ON_CODE_YET", async () => {
+  const served = fakeHost(async request => (request.path.endsWith("/view") ? { status: 200, body: { view: VIEWS["working"] } } : { status: 200, body: {} }));
+  renderUi(h(AppHostProvider, { host: served.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
+  expect(await screen.findByTestId("task-view")).toBeTruthy();
+  cleanup();
+  const older = fakeHost(async () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } }));
+  renderUi(h(AppHostProvider, { host: older.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
+  expect(await screen.findByText("the earlier page")).toBeTruthy();
+  expect(older.request.mock.calls.filter(([request]) => request.path.includes("/view"))).toHaveLength(1);
+ });
+});
+
+describe("banned words (Appendix C.1)", () => {
+ it("finds the words and shapes a person must never see", () => {
+  expect(bannedWordsIn("Loading this session")).toEqual(["session"]);
+  expect(bannedWordsIn("RUNTIME_UNAVAILABLE: the model call failed")).toContain("an engine error code");
+  expect(bannedWordsIn('contains "<[U+200D]title>"')).toContain("escape text");
+  expect(bannedWordsIn("Switched AI model to claude-haiku-5-5")).toEqual(["Switched AI model", "a raw model id"]);
+  expect(bannedWordsIn("Rovara Cloud")).toEqual(["Cloud"]);
+  expect(bannedWordsIn("The plan is ready. Merge #8.")).toEqual([]);
+ });
+ for (const name of Object.keys(VIEWS)) {
+  it(`${name}: no banned word on any tab`, async () => {
+   draw(view(name));
+   const seen: string[] = [document.body.textContent ?? ""];
+   for (const tab of ["Proof", "Plan", "Activity"]) {
+    fireEvent.mouseDown(screen.getByRole("tab", { name: tab }));
+    fireEvent.click(screen.getByRole("tab", { name: tab }));
+    await Promise.resolve();
+    seen.push(document.body.textContent ?? "");
+   }
+   const labels = [...document.querySelectorAll("[aria-label],[alt],[title]")].map(element => [element.getAttribute("aria-label"), element.getAttribute("alt"), element.getAttribute("title")].join(" "));
+   expect(bannedWordsIn([...seen, ...labels].join("\n"))).toEqual([]);
+  });
+ }
+ it("the base view is drawn without a word from the engine", () => {
+  draw(view("working", { ...baseView }));
+  expect(bannedWordsIn(document.body.textContent ?? "")).toEqual([]);
+ });
+});

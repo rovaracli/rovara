@@ -1,0 +1,69 @@
+// ONE-PLAN 1210 (PLAN.md 5.2 and 5.7): the task page's ONE read, Code's task view, and its ONE write, the action door.
+// The read is conditional: the page names the version it shows (`?since=N`, which Cloud sends to Code as If-None-Match) and an unchanged task answers a bodiless 304. A visible page asks every 3 s, a hidden
+// one every 30 s (open tabs caused the 429s before, G1204-190). The view is read TOLERANTLY (`parseTaskView`): a malformed decoration is left out, never the action with it.
+// A Code that does not serve the view yet answers 501 NOT_ON_CODE_YET (or the read fails before any view was read): the read says `absent` and the page keeps its earlier task screen.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { useAppHost, type AppHost } from "../host.js";
+import { createApiClient } from "./client.js";
+import { ApiError } from "./errors.js";
+import { sessionWriteHost } from "./session-safety.js";
+
+/** How often a visible task page asks, and a hidden one. */
+export const VIEW_POLL_VISIBLE_MS = 3_000;
+export const VIEW_POLL_HIDDEN_MS = 30_000;
+/** Failed asks in a row before the page says it is showing the last update. */
+export const VIEW_BEHIND_AFTER = 2;
+
+export const taskViewKey = (sessionId: string) => ["task-view", sessionId] as const;
+const viewPath = (sessionId: string) => "/v1/app/sessions/" + encodeURIComponent(sessionId) + "/view";
+
+/** One conditional read: the new view, the same one (304), or an ApiError. A body that is not a view of a task throws, so it is never drawn. */
+export async function readTaskView(host: AppHost, sessionId: string, shown: OneTaskView | undefined): Promise<OneTaskView> {
+ const path = viewPath(sessionId) + (shown === undefined ? "" : "?since=" + String(shown.version));
+ const response = await host.transport.request({ method: "GET", path, retry: "never" });
+ if (response.status === 304 && shown !== undefined) return shown;
+ if (response.status !== 200) throw new ApiError(response.status, "VIEW_NOT_READ", "The task couldn't be read.");
+ const body = response.body, raw = typeof body === "object" && body !== null && "view" in body ? body.view : body;
+ const view = parseTaskView(raw);
+ if (view === undefined) throw new ApiError(502, "INVALID_RESPONSE", "Rovara returned an unreadable task.");
+ return view;
+}
+
+export type TaskViewRead = { state: "loading" } | { state: "absent" } | { state: "ready"; view: OneTaskView; behind: boolean; refresh: () => void };
+
+/** The task view of a session, kept fresh. `absent` once the first read fails (Code does not serve the view): nothing is asked again on this page. */
+export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
+ const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId);
+ const read = useQuery({
+  queryKey: key, retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503), staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  queryFn: () => readTaskView(host, sessionId, client.getQueryData<OneTaskView>(key)),
+  refetchInterval: query => (query.state.data === undefined ? false : visible ? VIEW_POLL_VISIBLE_MS : VIEW_POLL_HIDDEN_MS),
+ });
+ if (read.data !== undefined) return { state: "ready", view: read.data, behind: read.failureCount >= VIEW_BEHIND_AFTER || (read.isError && read.errorUpdateCount >= VIEW_BEHIND_AFTER), refresh: () => { void read.refetch(); } };
+ return read.isError ? { state: "absent" } : { state: "loading" };
+}
+
+/** What a press of the action door answered: a newer view to show at once, an address to open, or nothing (the next read shows the change). */
+export interface PressAnswer { view?: OneTaskView | undefined; href?: string | undefined }
+
+/** The action door for one session: `POST /v1/app/sessions/{id}/actions/{actionId}` with one request id per press and the version the person saw. Sent once (`retry: "never"`). */
+export function useActionDoor(sessionId: string) {
+ const host = useAppHost(), client = useQueryClient();
+ return useMemo(() => {
+  const api = createApiClient(sessionWriteHost(host));
+  return async (actionId: string, version: number, requestId: string): Promise<PressAnswer> => {
+   const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version }, {
+    parse: (body: unknown): PressAnswer => {
+     const record = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+     return { view: parseTaskView(record["view"]), href: typeof record["href"] === "string" ? record["href"] : undefined };
+    },
+   }, { retry: "never" });
+   if (sent.kind !== "done") return {};
+   if (sent.value.view !== undefined) client.setQueryData(taskViewKey(sessionId), sent.value.view);
+   void client.invalidateQueries({ queryKey: taskViewKey(sessionId), exact: true });
+   return sent.value;
+  };
+ }, [host, client, sessionId]);
+}

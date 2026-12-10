@@ -50,7 +50,7 @@ export const unitScenes: readonly UnitScene[] = [
  { id: "work-search-empty", route: "/app/live?q=absent", board: "2c", selector: "[aria-label='Work list']", text: "No tasks match this filter" },
  { id: "work-unknown-selection", route: "/app/live?task=missing", board: "2c/States", selector: "[data-testid=work-selection-unavailable]", text: "can't tell yet which task", forbidden: ["Open the full page"] },
  { id: "work-empty", route: "/app/live", board: "2c", selector: "[data-testid=work-empty]", text: "Start a task from a project", replies: empty },
- { id: "work-queued", route: "/app/live?task=" + ID.running, board: "2c", selector: "[data-testid=decision-quiet]", text: "Rovara is starting the machine for this task", replies: { ...empty, "/v1/app/sessions": ok({ tasks: [task(ID.running, "Queued task", { status: "STARTING", workflow: undefined })] }) } },
+ { id: "work-queued", route: "/app/live?task=" + ID.running, board: "2c", selector: "[data-testid=decision-quiet]", text: "This is taking longer than usual", replies: { ...empty, "/v1/app/sessions": ok({ tasks: [task(ID.running, "Queued task", { status: "STARTING", workflow: undefined })] }) } },
  { id: "work-task-refused", route: "/app/live", board: "F835", selector: "[data-testid=load-error]", text: "You no longer have access to this", replies: { "/v1/app/sessions": denied } },
  { id: "work-unavailable", route: "/app/live", board: "F836", selector: "[data-testid=load-error]", text: "The Work page is not available on this installation", replies: { "/v1/app/sessions": missing } },
  { id: "work-shared-refused", route: "/app/live", board: "F837", selector: "[data-testid=involved-unavailable]", text: "list is incomplete", replies: { "/v1/app/involved": denied } },

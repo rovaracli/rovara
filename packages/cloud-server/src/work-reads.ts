@@ -233,6 +233,8 @@ export function workTask(raw: unknown): Record<string, unknown> | undefined {
   const runResult = DeveloperTaskViewSchema.shape.run.safeParse(raw["run"]);
   const spent = isRecord(raw["spent"]) ? raw["spent"] : undefined, limit = isRecord(raw["runLimit"]) ? raw["runLimit"] : undefined;
   return some({
+    // ONE-PLAN 1210: Code's task view for the row (its status word, headline and action for this person), passed on as sent; the app reads it tolerantly and works out none of its own.
+    view: isRecord(raw["view"]) ? raw["view"] : undefined,
     taskId: raw["taskId"], title: raw["title"].slice(0, 300), project: raw["project"].slice(0, 200), status: text(raw["status"], 40), shared: raw["shared"] === true ? true : undefined,
     workflow: workflow === undefined ? undefined : some({
       stage: text(workflow["stage"], 40), state: text(workflow["state"], 40), revision: num(workflow["revision"]), path: text(workflow["path"], 40), outcome: text(workflow["outcome"], 40), blockReason: text(workflow["blockReason"], 500),

@@ -1051,6 +1051,9 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     }) })],
   ]);
   const readers = new Map<string, Map<string, TaskReader>>();
+  /** ONE-PLAN 1210: the task views a spec served (/__fake/task-view), by task id, and the action ids pressed through the door. */
+  const taskViews = new Map<string, Record<string, unknown>>();
+  const viewPresses: string[] = [];
   // --- the in-app inbox (web task channel K5): Code's C7 shapes (core-host/inbox-routes.ts). Rows are kept per person and seeded by a spec (/__fake/inbox); `off` answers 404 like a Code with no inbox.
   const sessionOfTask = (taskId: string) => `ses_${createHash("sha256").update(`task-session\n${taskId}`, "utf8").digest("hex").slice(0, 20)}`;
   const inboxRows = new Map<string, Array<{ taskId: string; kind: string; atMs: number; read: boolean }>>();
@@ -2322,6 +2325,22 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
         response.end(body === undefined ? "" : JSON.stringify(body));
       };
       try {
+        // ONE-PLAN 1210: Code's task view (`GET /v1/dev/tasks/{t}/view`, ETag = version, 304 on If-None-Match) and its one action door (`POST /v1/dev/tasks/{t}/actions/{a}`), served only for a task a spec
+        // gave a view through /__fake/task-view ({ taskId, view }, or view null to take it away). Any other task answers Code's "route not found", as a Code without the view does.
+        if (method === "POST" && url.pathname === "/__fake/task-view") {
+          const input = JSON.parse(await readBody(request) || "{}") as { taskId?: string; view?: Record<string, unknown> | null };
+          if (typeof input.taskId !== "string") return send(400, { error: { code: "CONFIG_INVALID", message: "taskId" } });
+          if (input.view === null || input.view === undefined) taskViews.delete(input.taskId); else taskViews.set(input.taskId, { ...input.view, id: input.taskId });
+          return send(200, { ok: true, presses: viewPresses });
+        }
+        const viewRoute = /^\/v1\/dev\/tasks\/([0-9a-f-]{36})\/(view|actions\/([a-z][a-z0-9_.-]{0,63}))$/u.exec(url.pathname);
+        if (viewRoute !== null && taskViews.has(viewRoute[1]!)) {
+          const token = /^Bearer (.+)$/u.exec(request.headers.authorization ?? "")?.[1];
+          if (token === undefined || access.get(token) === undefined) return send(401, { error: { code: "AUTH_REQUIRED", message: "Sign in again." } });
+          const shown = taskViews.get(viewRoute[1]!)!;
+          if (method === "GET" && viewRoute[2] === "view") return request.headers["if-none-match"] === `"${String(shown["version"])}"` ? send(304, undefined) : send(200, { view: shown }, { etag: `"${String(shown["version"])}"` });
+          if (method === "POST" && viewRoute[3] !== undefined) { viewPresses.push(viewRoute[3]); return send(200, { view: shown }); }
+        }
         if (method === "POST" && url.pathname === "/__fake/person") {
           const payload = JSON.parse(await readBody(request)) as { person?: string; verifiedEmail?: string | null };
           const wanted = payload.person;

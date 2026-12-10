@@ -1,4 +1,4 @@
-import { mergeTaskMoney, parseTaskMoneyV1, queuedLine, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { mergeTaskMoney, parseTaskMoneyV1, parseTaskView, queuedLine, type OneTaskView, type TaskMoneyV1 } from "@agentx/contracts/web";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
@@ -42,6 +42,8 @@ const records = (value: unknown): Array<Record<string, unknown>> => (Array.isArr
 /** A task that holds one of the person's places, as Code names it to a task that waits. */
 export interface QueueHolder { taskId: string; sessionId?: string | undefined; title: string; needsPerson: boolean }
 export interface ReadTask {
+ /** ONE-PLAN 1210: Code's task view for this row, when Code sends one (read tolerantly). While it is here the row says its status word, headline and action and works out none of its own. */
+ view?: OneTaskView | undefined;
  /** L4-U5: the one evidence line when Rovara re-checked the project's setup for this task (Code's fixed words); absent when there was no drift. */
  setupRecheck?: string | undefined;
  money?: TaskMoneyV1 | undefined;
@@ -159,6 +161,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("startedFrom", startedFromText(raw["startedFrom"])),
  ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
+  ...opt("view", parseTaskView(raw["view"])),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])) },
   pullRequests: records(raw["pullRequests"]).map(pull => ({ ...opt("repository", str(pull["repository"])), ...opt("number", num(pull["number"])), ...opt("url", str(pull["url"])), ...opt("state", str(pull["state"])) })),
@@ -333,6 +336,8 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  const path: WorkRow["path"] = task.workflow?.path === "QUICK" ? "Quick spec" : task.workflow?.path === "STANDARD" ? "Full spec" : undefined, step = stepOf(task), stage = task.workflow?.stage, state = task.workflow?.state, quick = path === "Quick spec";
  const base = { id: task.taskId, title: task.title, project: task.project, path, step, updatedAt: task.updatedAt, age: ageLabel(task.updatedAt, now), task, decision, minutes: decision?.card.next.minutes };
  const waitingSince = decision?.card.createdAt ?? task.updatedAt, stale = now.getTime() - Date.parse(waitingSince) >= DAY_MS;
+ // ONE-PLAN 1210 (P1): a row that carries Code's task view says the view's word, headline and action, and nothing of its own. The group is only where the view's status word is listed.
+ if (task.view !== undefined) return viewRow(task.view, base, now);
  if (decision !== undefined) {
   const kind = decision.card.kind;
   return { ...base, group: "you", tone: kind === "merge" ? "ok" : kind === "choose_checks" || kind === "approve_spend" ? "bad" : "wait", need: needWords(decision, path), line: nextWords(decision.card.next.text), waitingSince, stale };
@@ -513,3 +518,13 @@ export function useTaskProof(id: string | undefined) { const api = useWorkReads(
 export function useTaskEvents(id: string | undefined) { const api = useWorkReads();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 export function useTaskComments(id: string | undefined) { const api = useWorkReads();return useQuery({ queryKey: ["work", "comments", id], retry: false, enabled: id !== undefined, queryFn: () => api.comments(id!) }); }
 export function useOrgSpend(admin: boolean = true) { const api = useWorkReads();return useQuery({ queryKey: admin ? ["work", "org-spend"] : ["work", "org-spend", "member"], retry: false, queryFn: () => api.remainingUsd(admin) }); }
+
+/** Where a row with Code's task view is listed, and how it reads: the six status words map to the list's groups one to one; the line is Code's headline; "needs" is the view's own action for this person. */
+const VIEW_GROUPS: Readonly<Record<OneTaskView["status"], Group>> = { needs_you: "you", working: "run", queued: "run", waiting: "others", done: "done", stopped: "others" };
+function viewRow(view: OneTaskView, base: Omit<WorkRow, "group" | "tone" | "need" | "line" | "waitingSince" | "stale">, now: Date): WorkRow {
+ const mine = view.status === "needs_you" || (view.status === "stopped" && view.move.who === "you");
+ const group: Group = mine ? "you" : VIEW_GROUPS[view.status];
+ const tone: Tone = view.status === "needs_you" ? "wait" : view.status === "stopped" ? (mine ? "bad" : "idle") : view.status === "done" ? (view.outcome === "closed" ? "idle" : "ok") : view.status === "working" ? "run" : "idle";
+ const waitingSince = view.wait?.since ?? view.updatedAt;
+ return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+}

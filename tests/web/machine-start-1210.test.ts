@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+// Beta 1210: a new task or setup waits about 5 minutes for a fresh machine. Until its first step starts, the task page, the work list card and the Get ready run say one calm line, not "Rovara is working…
+// 0 of 4 steps done"; after 10 minutes the line says it is taking longer than usual, with the screen's own Stop beside it.
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { TaskViewPage, startingMachine } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
+import { MachineStartNote } from "../../packages/ui/src/screens/task-view/MachineStartNote.js";
+import { MACHINE_SLOW_WORDS, MACHINE_START_WORDS, machineStartWords } from "../../packages/ui/src/text/machine-start.js";
+import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
+import { VIEWS } from "./support/task-view-fixtures.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+afterEach(() => { cleanup(); });
+const NOW = new Date("2026-12-10T20:00:00.000Z"), ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+const view = (name: string): OneTaskView => parseTaskView(VIEWS[name])!;
+
+describe("the machine-start line", () => {
+ it("says a machine is starting and takes about 5 minutes, then after 10 minutes that it is taking longer than usual", () => {
+  expect(MACHINE_START_WORDS).toBe("Starting a machine for this work. The first one takes about 5 minutes.");
+  expect(MACHINE_SLOW_WORDS).toBe("This is taking longer than usual.");
+  expect(machineStartWords(ago(1), NOW.getTime())).toEqual({ words: MACHINE_START_WORDS, slow: false });
+  expect(machineStartWords(ago(9), NOW.getTime())).toEqual({ words: MACHINE_START_WORDS, slow: false });
+  expect(machineStartWords(ago(10), NOW.getTime())).toEqual({ words: MACHINE_SLOW_WORDS, slow: true });
+  expect(machineStartWords(undefined, NOW.getTime()).slow).toBe(false);
+  expect(machineStartWords("not a time", NOW.getTime()).slow).toBe(false);
+  expect(bannedWordsIn(`${MACHINE_START_WORDS} ${MACHINE_SLOW_WORDS}`)).toEqual([]);
+ });
+ it("draws the screen's Stop beside the line only once the wait is longer than usual", () => {
+  const stop = h("button", null, "Stop");
+  const early = renderUi(h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop }));
+  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  early.unmount();
+  renderUi(h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop }));
+  expect(screen.getByTestId("machine-start").getAttribute("data-slow")).toBe("true");
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_SLOW_WORDS);
+  expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+ });
+});
+
+describe("the task page from Code's view", () => {
+ const draw = (shown: OneTaskView) => {
+  const fake = fakeHost(async () => ({ status: 200, body: {} }));
+  renderUi(h(AppHostProvider, { host: fake.host, children: h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(TaskViewPage, { view: shown, sessionId: "ses_" + "a".repeat(20), visible: true, behind: false, onRefresh: () => undefined, now: NOW }))) }));
+ };
+ it("a queued task whose machine is starting says the line under its headline", () => {
+  expect(startingMachine(view("starting"))).toBe(true);
+  draw(view("starting"));
+  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+ });
+ it("after 10 minutes the line says it is taking longer than usual, and the page's Stop stays", () => {
+  draw({ ...view("starting"), updatedAt: ago(11) });
+  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_SLOW_WORDS);
+  expect(screen.getAllByRole("button", { name: /Stop/u }).length).toBeGreaterThan(0);
+ });
+ it("a task waiting in a line, or already working, does not say a machine is starting", () => {
+  expect(startingMachine(view("queued"))).toBe(false);
+  draw(view("queued"));
+  expect(screen.queryByTestId("machine-start")).toBeNull();
+  cleanup();
+  draw(view("working"));
+  expect(screen.queryByTestId("machine-start")).toBeNull();
+ });
+});

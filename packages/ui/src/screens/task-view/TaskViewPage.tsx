@@ -1,0 +1,90 @@
+// ONE-PLAN 1210 (PLAN.md 7.6 and 7.7): the task page, as one piece, from Code's task view. It answers three questions in order: what to do now (the action box: verdict, one primary action, the proof
+// in one line), what was asked and what changed, and is it proven (the Proof tab). Activity comes last. The page computes no status, stage or action of its own (P1); it renders the view.
+import { MachineStartNote } from "./MachineStartNote.js";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
+import { Tabs } from "../../design/Tabs.js";
+import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { useAppHost } from "../../host.js";
+import { useActionDoor, useTaskView } from "../../api/task-view.js";
+import { usePageVisible } from "../session/presence.js";
+import { safeExternalUrl } from "../../text/links.js";
+import { TaskMessageBox } from "../session/stream/TaskMessages.js";
+import { ActionBox, StageTrack, StatusPill, needsWords, useSafeLink, type Presser } from "./parts.js";
+import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
+import { agoWords, moneyLine, sourceWords } from "./words.js";
+import "./task-view.css";
+
+type Tab = "change" | "proof" | "plan" | "activity";
+
+/** The address a press that only opens something goes to: the task's own pull request for "open the pull request". */
+function openOnly(action: TaskViewAction, view: OneTaskView): string | undefined {
+ if (action.id !== "pull-request.open") return undefined;
+ const pr = view.prs.find(entry => entry.state === "open" || entry.state === "draft") ?? view.prs[0];
+ return pr === undefined ? undefined : safeExternalUrl(pr.url);
+}
+
+/** Queued with no step started and not waiting in a line (Code's own wait says that): a machine is starting. Code sends no booting phase, so this is the page's one inference, and it only adds a line. */
+const IN_LINE = new Set(["QUEUED_CAPACITY", "TASK_LIMIT_REACHED"]);
+export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boolean => view.status === "queued" && !(view.wait !== undefined && IN_LINE.has(view.wait.code));
+
+export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
+ const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink();
+ const [tab, setTab] = useState<Tab>(view.stage === "plan" ? "plan" : "change");
+ const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
+ useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
+ const presser: Presser = {
+  press: async action => {
+   const href = openOnly(action, view);
+   if (href !== undefined) { host.openExternal(href);return undefined; }
+   const answer = await door(action.id, view.version, crypto.randomUUID());
+   const next = answer.href === undefined ? undefined : link(answer.href);
+   if (next !== undefined) host.openExternal(next);
+   return answer;
+  },
+ };
+ // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
+ const toWords = useCallback(() => { box.current?.querySelector("textarea")?.focus(); }, []);
+ const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
+ const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
+ const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
+ const writes = view.status === "working" || view.status === "needs_you" || asks;
+ return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
+  <header className="rv-tv-head">
+   <div className="rv-tv-titles">
+    <p className="rv-tv-project"><VisibleText text={view.project.name} /></p>
+    <h1 id="task-view-title" tabIndex={-1}><VisibleText text={view.title} /></h1>
+   </div>
+   <StatusPill view={view} />
+  </header>
+  <p className="rv-tv-meta">
+   Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <a href={sourceLink} target="_blank" rel="noopener noreferrer">{from}</a>}</>}
+   <span aria-hidden="true"> · </span><time dateTime={view.updatedAt}>updated {agoWords(view.updatedAt, now)}</time>
+   {money !== undefined && <><span aria-hidden="true"> · </span><span className="rv-tv-num">{money}</span></>}
+  </p>
+  {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
+  <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} />
+  {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
+  <StageTrack view={view} />
+  <div ref={tabsRef} className="rv-tv-tabs">
+   <Tabs label="Task details" value={tab} onValueChange={value => { setTab(value as Tab); }} items={[
+    { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} /> },
+    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} /> },
+    { value: "plan", label: "Plan", content: tab === "plan" ? <PlanPanel taskId={view.id} /> : null },
+    { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
+   ]} />
+  </div>
+  {writes && <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>}
+ </article>;
+}
+
+/**
+ * The task page of a session: Code's task view when Code serves it, else the earlier task page (`legacy`), until the view is live on every Rovara this app talks to (PLAN Appendix E, M3: then the
+ * earlier page and Cloud's own status rules are deleted). While the first read is out the page says it is loading; it never draws the earlier page first and then swaps.
+ */
+export function OneTaskPage({ sessionId, legacy }: { sessionId: string; legacy: ReactNode }) {
+ const visible = usePageVisible(), read = useTaskView(sessionId, visible);
+ if (read.state === "absent") return legacy;
+ if (read.state === "loading") return <section className="rv-tv" data-testid="task-view-loading" aria-busy="true"><p className="rv-tv-muted" role="status">Loading the task…</p></section>;
+ return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} />;
+}

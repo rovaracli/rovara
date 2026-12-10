@@ -14,6 +14,7 @@ import { RUN, RUN_TONE, WORDS, savedByWords, sourceWords, todoState, waitingFor,
 import { PackageTokenAsk } from "./PackageTokenAsk.js";
 import { needsAttention } from "./SetupNeeds.js";
 import type { SetupNeedsRead } from "./setup-output.js";
+import { MachineStartNote } from "../../task-view/MachineStartNote.js";
 
 const OK_KEYS = ["ready", "works_with_limits"];
 const writable = (env: EnvironmentRepoView | undefined) => env !== undefined && (env.state === "set_up" || env.state === "not_set_up");
@@ -69,6 +70,7 @@ export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOp
  const running = view.status === "running", quiet = !running && needsAttention(needs), envOf = (name: string) => env.repos.find(one => one.repo === name);
  const handled = (name: string) => reviewed.has(name) || results[name] !== undefined;
  const todoStates = view.todos.map(todo => todoState(todo, view)), todosDone = todoStates.filter(state => state === "done").length, todosSkipped = todoStates.filter(state => state === "skipped").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo), baseOf(view, repo)));
+ const booting = running && view.report === undefined && todoStates.every(state => state !== "doing" && state !== "done" && state !== "skipped") && view.repos.every(repo => repo.pending.length === 0);
  async function saveAll() {
   setSaving(true);
   const next: Record<string, Result> = { ...results };
@@ -103,7 +105,9 @@ export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOp
     {running && canEdit && <Button variant="default" size="xs" loading={controls.stop.isPending} onClick={() => { controls.stop.mutate(); }} data-testid="run-stop">{controls.stop.isPending ? RUN.stopping : RUN.stop}</Button>}
    </Group>
    {controls.stop.isError && <Alert color="red" role="alert"><VisibleText text={controls.stop.error instanceof ApiError ? controls.stop.error.message : RUN.stopFailed} /></Alert>}
-   {view.todos.length > 0 && <Stack gap="xs">
+   {/* Beta 1210: a run whose machine is still starting (no step begun) says so in one calm line instead of "0 of 4 steps done" over nothing; the Stop above stays (text/machine-start.ts). */}
+   {booting && <MachineStartNote startedAt={view.startedAt} />}
+   {view.todos.length > 0 && !booting && <Stack gap="xs">
     <Text size={quiet ? "xs" : "sm"} {...(quiet ? { c: "dimmed" } : { fw: 600 })} data-testid="run-todo-count">{RUN.todos(todosDone, view.todos.length, todosSkipped)}</Text>
     <List size="sm" spacing={2} data-testid="run-todos">{view.todos.map((todo, index) => <List.Item key={todo.id} data-state={todoStates[index]}><VisibleText text={todo.label} /> <Text span c="dimmed" size="xs">{todoStates[index] === "doing" ? "now" : todoStates[index] === "done" ? "done" : todoStates[index] === "skipped" ? "skipped" : ""}</Text></List.Item>)}</List>
    </Stack>}
