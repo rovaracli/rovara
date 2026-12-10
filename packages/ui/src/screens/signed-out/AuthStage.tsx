@@ -8,7 +8,7 @@ import "./signed-out.css";
 const WORKFLOW_STEPS = [
   { number: "01", title: "Agree on the plan", detail: "Approach and required checks approved in Slack", state: "done" as const },
   { number: "02", title: "Build and verify", detail: "Isolated cloud workspace runs tests and reviews", state: "done" as const },
-  { number: "03", title: "Review the draft PR", detail: "Checked diff and results ready for your team", state: "ready" as const },
+  { number: "03", title: "Review the pull request", detail: "Checked diff and results ready for your team", state: "ready" as const },
 ] as const;
 
 export interface AuthStageProps {
@@ -42,7 +42,7 @@ export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer, 
             Give your agents a task. <span>Work with them in Slack.</span>
           </p>
           <p className="rv-auth-brand-copy">
-            Agree on the plan, follow the cloud build, inspect the checks, and review the draft PR from one connected workspace.
+            Agree on the plan, follow the cloud build, inspect the checks, and review the pull request from one connected workspace.
           </p>
 
           <div className="rv-auth-preview" aria-hidden="true">
@@ -51,7 +51,7 @@ export function AuthStage({ testId, eyebrow = "Rovara Cloud", children, footer, 
                 <strong>Export orders to CSV</strong>
                 <span># engineering · app-api</span>
               </div>
-              <span className="rv-auth-preview-badge">Draft PR ready</span>
+              <span className="rv-auth-preview-badge">Pull request ready</span>
             </div>
             <ol className="rv-auth-steps">
               {WORKFLOW_STEPS.map((step) => (
