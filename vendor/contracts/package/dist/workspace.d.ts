@@ -1,12 +1,12 @@
 import { z } from "zod";
 export declare const WorkspaceStatusSchema: z.ZodEnum<{
-    CLOSED: "CLOSED";
     READY: "READY";
+    STOPPED: "STOPPED";
+    CLOSED: "CLOSED";
     PREPARING: "PREPARING";
     PREPARATION_FAILED: "PREPARATION_FAILED";
     BUSY: "BUSY";
     UNHEALTHY: "UNHEALTHY";
-    STOPPED: "STOPPED";
     RESUMING: "RESUMING";
     CLOSING: "CLOSING";
     UNPREPARED: "UNPREPARED";
@@ -56,13 +56,13 @@ declare const WorkspaceRecordSchema: z.ZodObject<{
     capacityProviderArn: z.ZodOptional<z.ZodString>;
     rootPath: z.ZodLiteral<"/mnt/workspace">;
     status: z.ZodEnum<{
-        CLOSED: "CLOSED";
         READY: "READY";
+        STOPPED: "STOPPED";
+        CLOSED: "CLOSED";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
-        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -72,11 +72,11 @@ declare const WorkspaceRecordSchema: z.ZodObject<{
     closedAt: z.ZodOptional<z.ZodString>;
     closedFrom: z.ZodOptional<z.ZodEnum<{
         READY: "READY";
+        STOPPED: "STOPPED";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
-        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -108,13 +108,13 @@ export declare const WorkspaceInstanceSchema: z.ZodPreprocess<z.ZodPipe<z.ZodObj
     capacityProviderArn: z.ZodOptional<z.ZodString>;
     rootPath: z.ZodLiteral<"/mnt/workspace">;
     status: z.ZodEnum<{
-        CLOSED: "CLOSED";
         READY: "READY";
+        STOPPED: "STOPPED";
+        CLOSED: "CLOSED";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
-        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -124,11 +124,11 @@ export declare const WorkspaceInstanceSchema: z.ZodPreprocess<z.ZodPipe<z.ZodObj
     closedAt: z.ZodOptional<z.ZodString>;
     closedFrom: z.ZodOptional<z.ZodEnum<{
         READY: "READY";
+        STOPPED: "STOPPED";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
-        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -149,7 +149,7 @@ export declare const WorkspaceInstanceSchema: z.ZodPreprocess<z.ZodPipe<z.ZodObj
     projectRevision: number;
     deploymentMode: "ec2-ebs" | "instances-ebs" | "demo-microvm";
     rootPath: "/mnt/workspace";
-    status: "CLOSED" | "READY" | "PREPARING" | "PREPARATION_FAILED" | "BUSY" | "UNHEALTHY" | "STOPPED" | "RESUMING" | "CLOSING" | "UNPREPARED";
+    status: "READY" | "STOPPED" | "CLOSED" | "PREPARING" | "PREPARATION_FAILED" | "BUSY" | "UNHEALTHY" | "RESUMING" | "CLOSING" | "UNPREPARED";
     activeOperationId: string | null;
     fence: number;
     createdAt: string;
@@ -162,7 +162,7 @@ export declare const WorkspaceInstanceSchema: z.ZodPreprocess<z.ZodPipe<z.ZodObj
     preparationManifest?: string | undefined;
     closeOperationId?: string | undefined;
     closedAt?: string | undefined;
-    closedFrom?: "READY" | "PREPARING" | "PREPARATION_FAILED" | "BUSY" | "UNHEALTHY" | "STOPPED" | "RESUMING" | "CLOSING" | "UNPREPARED" | undefined;
+    closedFrom?: "READY" | "STOPPED" | "PREPARING" | "PREPARATION_FAILED" | "BUSY" | "UNHEALTHY" | "RESUMING" | "CLOSING" | "UNPREPARED" | undefined;
     closedBy?: {
         teamId: string;
         userId: string;

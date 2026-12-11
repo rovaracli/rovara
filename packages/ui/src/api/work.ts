@@ -700,8 +700,6 @@ export function useWorkTasks(enabled = true, identity?: SessionIdentity) {
 export function useInvolvedTasks(enabled = true) { const api = useWorkApi();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }
 export function useTaskPlan(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id], retry: false, enabled: id !== undefined, queryFn: () => api.plan(id!) }); }
 export function useTaskDocument(id: string | undefined, name: "requirements" | "design" | "plan", version?: number) { const api = useWorkApi();return useQuery({ queryKey: ["work", "document", name, id, ...(version === undefined ? [] : [version])], retry: false, enabled: id !== undefined, queryFn: () => api.document(id!, name, version) }); }
-/** An earlier version of the plan (the latest is `useTaskPlan`); it reads only once `version` is named. */
-export function useTaskPlanVersion(id: string | undefined, version: number | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id, version], retry: false, enabled: id !== undefined && version !== undefined, queryFn: () => api.plan(id!, version) }); }
 export function useTaskProof(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 /** A task's comments and what the reader is on it come from one read; the two hooks share its cache entry. */

@@ -10,6 +10,8 @@ export * from "./item-paths.js";
 export * from "./mcp-connector.js";
 export * from "./models-node.js";
 export * from "./gateway-stops.js";
+export * from "./typed-stop-words.js";
+export * from "./review-loop-guard.js";
 export * from "./provider-refused.js";
 export * from "./model-sources.js";
 export * from "./model-providers.js";
@@ -256,6 +258,10 @@ export { formatUsdMicrodollars } from "./money-format.js";
 // Lane A G1: narrow existing-agent limit read, no start authority.
 // Lane A G1: versioned project intent, preserved but not set by legacy settings writes.
 export * from "./test-proof.js";
+export * from "./test-review-verdict.js";
+export * from "./test-requirement-proof.js";
+export * from "./scenario-proof.js";
+export * from "./requirement-proof-rule.js";
 export * from "./rovara-check.js";
 // TE-B5a: the one table of who may decide what (task owner, maintainer, admin).
 export * from "./real-model-check.js";
@@ -265,13 +271,20 @@ export * from "./outcomes.js";
 // Proof and evidence (W4/W5): the evidence pack, decision cards, the test environment and service mocks.
 export * from "./check-kinds.js";
 export * from "./browser-evidence.js";
+export * from "./browser-evidence-trace.js";
 export * from "./browser-evidence-wire.js";
 export * from "./browser-evidence-review.js";
+export * from "./page-checks.js";
 export * from "./device-evidence.js";
 export * from "./device-evidence-android.js";
 export * from "./evidence.js";
 // TE-B9: the list of Rovara working files that are never committed.
 export * from "./never-commit.js";
+// N4 / R3-6: the guard against a login bypass in a task's change, and the test-path rule it and the worker share.
+export * from "./test-paths.js";
+export * from "./login-bypass.js";
+export * from "./login-bypass-scan.js";
+export * from "./signed-in-helper-name.js";
 export * from "./evidence-inert.js";
 export * from "./evidence-ai.js";
 export * from "./evidence-public.js";
@@ -543,3 +556,11 @@ export * from "./task-view-core.js";
 export * from "./task-view-words.js";
 export * from "./project-profile.js";
 export * from "./model-register.js";
+export * from "./release-model-register.js";
+export * from "./proof-words.js";
+export * from "./merge-proof-rules.js";
+export * from "./test-output-ids.js";
+export * from "./sign-in-mark.js";
+export * from "./signed-in-check-reconcile.js";
+export * from "./signed-in-check.js";
+export * from "./signed-in-plan.js";

@@ -56,7 +56,9 @@ export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
 export const UNCONFIRMED_WORDS = "Rovara couldn't confirm that. Refresh to check.";
 
 /** A press Code holds: until the person confirms (Code's sentence), or until an admin or the owner approves (who can, when Code names them). The press stays available. */
-export type PressPending = { kind: "confirm"; words?: string | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+/** The confirm as lines (Code `confirmLines`): the title, one line each (the risk and each reason), the button's own word. Absent from an older Code, which sends the one sentence. */
+export interface ConfirmLines { title?: string | undefined; lines: string[]; button?: string | undefined; danger?: boolean | undefined }
+export type PressPending = { kind: "confirm"; words?: string | undefined; lines?: ConfirmLines | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
 /** What a press adds to the door's body beyond the press itself (Code API 1.46): the digest of the confirm the person said yes to, and the move's form (a plan approval's reason, its run limit acceptance, the parts it leaves out). */
 export interface PressExtras { confirmDigest?: string | undefined; values?: Readonly<Record<string, string | readonly string[]>> | undefined }
 /** What a press of the action door answered: a newer view to show at once, an address to open, a held press, or done (the view is read again). */
@@ -64,13 +66,22 @@ export interface PressAnswer { view?: OneTaskView | undefined; href?: string | u
 
 const DIGEST = /^[a-f0-9]{16,64}$/u;
 const text = (value: unknown, max: number): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
+/** Cloud's `lines` member of a held confirm, read again tolerantly (the page never trusts the shape it was sent). */
+function confirmLinesOf(raw: unknown): ConfirmLines | undefined {
+ if (typeof raw !== "object" || raw === null || !Array.isArray((raw as Record<string, unknown>)["lines"])) return undefined;
+ const record = raw as Record<string, unknown>, lines = (record["lines"] as unknown[]).flatMap(line => { const said = text(line, 600); return said === undefined ? [] : [said]; }).slice(0, 20);
+ if (lines.length === 0) return undefined;
+ const title = text(record["title"], 120), button = text(record["button"], 30);
+ return { lines, ...(title === undefined ? {} : { title }), ...(button === undefined ? {} : { button }), ...(record["danger"] === true ? { danger: true } : {}) };
+}
 /** Cloud's `pending` member, read tolerantly: anything else is no held press. */
 export function pressPendingOf(raw: unknown): PressPending | undefined {
  if (typeof raw !== "object" || raw === null) return undefined;
- const record = raw as Record<string, unknown>, said = text(record["words"], 600);
+ const record = raw as Record<string, unknown>, said = text(record["words"], 1200);
  if (record["kind"] === "confirm") {
   const digest = typeof record["digest"] === "string" && DIGEST.test(record["digest"]) ? record["digest"] : undefined;
-  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(digest === undefined ? {} : { digest }), ...(record["changed"] === true ? { changed: true } : {}) };
+  const lines = confirmLinesOf(record["lines"]);
+  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }), ...(record["changed"] === true ? { changed: true } : {}) };
  }
  if (record["kind"] !== "approval") return undefined;
  const approvers = (Array.isArray(record["approvers"]) ? record["approvers"] : []).flatMap(one => { const name = text(one, 120); return name === undefined ? [] : [name]; }).slice(0, 5);

@@ -1805,10 +1805,10 @@ export declare const DataGuardReportSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             email: "email";
             secret: "secret";
+            phone: "phone";
             prod_host: "prod_host";
             prod_arn: "prod_arn";
             prod_account: "prod_account";
-            phone: "phone";
             government_id: "government_id";
             card_number: "card_number";
         }>;

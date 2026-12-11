@@ -467,6 +467,20 @@ export declare const E2EAssertionSchema: z.ZodPipe<z.ZodUnknown, z.ZodTransform<
     sha256: string;
 }, unknown>>;
 export type E2EAssertion = z.infer<typeof E2EAssertionSchema>;
+/**
+ * ONE-PLAN 1210 (plan card): the two optional members of a SIGNED-IN browser scenario. `sessionPath` is the way Rovara signs in inside its sandbox (`a` the repository's own test login, `b` a sign-up, `c` a session it mints), the same letters as
+ * `SESSION_PATHS` in `signed-in-check.ts` (not imported: that file imports this one; a test pins the two lists together). `role` is the synthetic account the scenario runs as, one of the roles the planner is offered. A scenario with neither is the signed-out
+ * or test-account scenario it always was, and its digest is unchanged.
+ */
+export declare const E2E_SCENARIO_SESSION_PATHS: readonly ["a", "b", "c"];
+export declare const E2EScenarioSessionPathSchema: z.ZodEnum<{
+    a: "a";
+    b: "b";
+    c: "c";
+}>;
+/** The roles a signed-in scenario may run as: Rovara makes one account for each, per run. */
+export declare const E2E_SIGNED_IN_ROLES: readonly ["admin", "member"];
+export declare const E2EScenarioRoleSchema: z.ZodString;
 export declare const E2EScenarioSchema: z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
     scenarioId: string;
     requirementId: string;
@@ -565,6 +579,8 @@ export declare const E2EScenarioSchema: z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
         relativePath: string;
         sha256: string;
     })[];
+    sessionPath?: "a" | "b" | "c" | undefined;
+    role?: string | undefined;
 }, unknown>>;
 export type E2EScenario = z.infer<typeof E2EScenarioSchema>;
 /** Untrusted feature-plan intent. The broker still derives inherited floors, target availability and evidence bindings. */
@@ -695,6 +711,8 @@ export declare const E2EFeaturePlanIntentSchema: z.ZodObject<{
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     semanticExportDeltas: z.ZodArray<z.ZodObject<{
         applicationId: z.ZodString;
@@ -808,6 +826,8 @@ export declare const E2EScenarioBundleSchema: z.ZodPipe<z.ZodUnknown, z.ZodTrans
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }[];
 }, unknown>>;
 export type E2EScenarioBundle = z.infer<typeof E2EScenarioBundleSchema>;
@@ -1869,6 +1889,8 @@ export declare const E2ERepositoryInspectionSchema: z.ZodObject<{
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     missingInputs: z.ZodArray<z.ZodObject<{
         inputId: z.ZodString;
@@ -2112,6 +2134,8 @@ export declare const E2ESetupProposalSchema: z.ZodObject<{
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     sources: z.ZodArray<z.ZodObject<{
         path: z.ZodString;

@@ -77,6 +77,11 @@ export declare const TestProofWeakeningSchema: z.ZodObject<{
     absentOnNewCount: z.ZodNumber;
 }, z.core.$strict>;
 export type TestProofWeakening = z.infer<typeof TestProofWeakeningSchema>;
+/**
+ * The version of the proof rules a verification was written under (owner 2026-12-10, Rung 1). A proof stamped with it (2 or more) was measured for the rules that need an independent review of a test Rovara wrote: with no review kept,
+ * a requirement such a test carries reads "not checked, review pending", never Proven. A proof with no stamp is from before the rules (a task verified earlier) and keeps the reading it always had.
+ */
+export declare const PROOF_RULES_VERSION = 2;
 /** What the WORKER writes (strict). */
 export declare const TestProofWriteSchema: z.ZodObject<{
     scriptedReplies: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodArray<z.ZodObject<{
@@ -105,6 +110,7 @@ export declare const TestProofWriteSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>>>;
     schemaVersion: z.ZodLiteral<1>;
+    proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
     status: z.ZodEnum<{
         not_checked: "not_checked";
@@ -114,12 +120,12 @@ export declare const TestProofWriteSchema: z.ZodObject<{
     note: z.ZodEnum<{
         budget: "budget";
         timed_out: "timed_out";
+        completed: "completed";
         stopped: "stopped";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
         no_test_checks: "no_test_checks";
-        completed: "completed";
         original_code_unavailable: "original_code_unavailable";
     }>;
     changedTests: z.ZodObject<{
@@ -186,6 +192,7 @@ export declare const TestProofSchema: z.ZodObject<{
         }>;
     }, z.core.$strip>>>>;
     schemaVersion: z.ZodLiteral<1>;
+    proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
     status: z.ZodEnum<{
         not_checked: "not_checked";
@@ -195,12 +202,12 @@ export declare const TestProofSchema: z.ZodObject<{
     note: z.ZodEnum<{
         budget: "budget";
         timed_out: "timed_out";
+        completed: "completed";
         stopped: "stopped";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
         no_test_checks: "no_test_checks";
-        completed: "completed";
         original_code_unavailable: "original_code_unavailable";
     }>;
     changedTests: z.ZodObject<{

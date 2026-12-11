@@ -7,6 +7,8 @@ import type { E2EFeaturePlanIntent } from "./e2e-node.js";
 import { type NoChangeNeeded } from "./rovara-code.js";
 import { type PlanSetupChanges } from "./plan-setup-changes.js";
 import { type ExpectedTestChange } from "./test-changes.js";
+import { type PageCheck } from "./page-checks.js";
+import { type SignedInCheck } from "./signed-in-plan.js";
 import { type PlanDesign } from "./plan-design.js";
 /** The info string of the fenced block that holds a plan document. */
 export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
@@ -123,8 +125,32 @@ export interface PlanDocument {
     notInPlan?: string[] | undefined;
     /** Coding plans only. The existing tests this change must change, each as { test (a path or an id as the test report names it), change (update, remove or skip), reason }. Shown to the person in the plan and checked after Build (core/proof/test-change-check.ts). Absent: the plan expects no existing test to change (and a plan written before this member has none). */
     expectedTestChanges?: ExpectedTestChange[] | undefined;
+    /**
+     * Coding plans only. For each top-level claim a check proves, the plain sentence the approval card shows under "How we'll prove it": what the check does, in the planner's words, at most `PROOF_IN_WORDS_MAX_CHARS` characters
+     * (for example "shows the orders page to an admin and finds the button"). Keyed by the claim's ID. A claim with no check has an entry in `noCheck` instead; the plan check asks for one or the other.
+     */
+    proofInWords?: Record<string, string> | undefined;
+    /** Coding plans only. For each top-level claim that no check can prove, an explicit "no check" with its reason; `appearance` says it is about how something looks (before and after pictures are for a person to judge). Keyed by the claim's ID. */
+    noCheck?: Record<string, PlanNoCheck> | undefined;
+    /**
+     * Coding plans only (rung 2 of the zero-setup browser proof). Assertions about pages of the running app that need no sign-in, each linked to the requirement ids it proves. Data, never code: a role and a name, or a text, and one of
+     * `visible`, `hidden`, `text`. Approved with the plan and frozen with its digest, so the coder cannot edit one; the executor evaluates them on the base code and on the change (page-checks.ts). Absent: the plan asks for no page check.
+     */
+    pageChecks?: PageCheck[] | undefined;
+    /** Rung 3: signed-in page checks, each as a role (see `signed-in-plan.ts`); run on the base code and on the change as that role, and proven only by the signed-in rule. */
+    signedInChecks?: SignedInCheck[] | undefined;
     /** Designs only (G1204-186). The design itself: the approach, the changes with their reasons, the interfaces and data that change, the alternatives, the risks with what limits them, and the requirements covered. Absent: a design written before this member (its claims are all it has). */
     design?: PlanDesign | undefined;
+}
+/** The most characters a proof sentence (`proofInWords`) holds: it must fit one line of the approval card. */
+export declare const PROOF_IN_WORDS_MAX_CHARS = 90;
+/** The most characters a "no check" reason holds. */
+export declare const NO_CHECK_REASON_MAX_CHARS = 120;
+/** Why a claim has no check: it is about how something looks (a person judges the before and after pictures), or another reason (the claim then reads Not proven). */
+export declare const NO_CHECK_KINDS: readonly ["appearance", "other", "hosted_auth"];
+export interface PlanNoCheck {
+    kind: (typeof NO_CHECK_KINDS)[number];
+    reason: string;
 }
 /** The most "Not in this plan" entries a plan lists (the one-screen plan shows all of them). */
 export declare const PLAN_NOT_IN_PLAN_MAX = 5;
@@ -369,6 +395,10 @@ export declare function planDocumentMarkdown(plan: PlanDocument, input: {
 }): string;
 /** The plan's "Expected test changes" section (the existing tests this change must change, and why), or nothing when the plan expects none. */
 export declare const expectedTestChangeLines: (plan: PlanDocument) => string[];
+/** The plan's "Browser checks" section (rung 2): each page, what it must show and the requirements it proves, or nothing when the plan has none. The coder reads it; it cannot change it (it is frozen with the plan's digest). */
+export declare const pageCheckLines: (plan: PlanDocument) => string[];
+/** The plan's "Signed-in browser checks" section (rung 3): each page as the role that opens it, what it must show and the requirements it proves, or nothing. Frozen with the plan's digest like the page checks. */
+export declare const signedInCheckLines: (plan: PlanDocument) => string[];
 /** The text of the top-level claims in ranked order, one line each, for Slack cards and prompts. */
 export declare function planSummaryLines(plan: PlanDocument, max?: number): string[];
 /** What changed between two versions of a plan: claim and decision IDs, in document order. */

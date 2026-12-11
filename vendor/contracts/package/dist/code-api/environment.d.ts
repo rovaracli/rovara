@@ -345,8 +345,8 @@ export declare const EnvironmentReadinessSchema: z.ZodObject<{
     key: z.ZodCatch<z.ZodEnum<{
         not_ready: "not_ready";
         ready: "ready";
-        works_with_limits: "works_with_limits";
         needs_you: "needs_you";
+        works_with_limits: "works_with_limits";
     }>>;
     words: z.ZodString;
     detail: z.ZodString;
@@ -491,8 +491,8 @@ export declare const EnvironmentRepoViewSchema: z.ZodObject<{
         key: z.ZodCatch<z.ZodEnum<{
             not_ready: "not_ready";
             ready: "ready";
-            works_with_limits: "works_with_limits";
             needs_you: "needs_you";
+            works_with_limits: "works_with_limits";
         }>>;
         words: z.ZodString;
         detail: z.ZodString;
@@ -656,8 +656,8 @@ export declare const EnvironmentViewSchema: z.ZodObject<{
             key: z.ZodCatch<z.ZodEnum<{
                 not_ready: "not_ready";
                 ready: "ready";
-                works_with_limits: "works_with_limits";
                 needs_you: "needs_you";
+                works_with_limits: "works_with_limits";
             }>>;
             words: z.ZodString;
             detail: z.ZodString;

@@ -427,8 +427,8 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
         none_found: "none_found";
     }>;
     coverage: z.ZodEnum<{
-        partial: "partial";
         complete: "complete";
+        partial: "partial";
         hunks_only: "hunks_only";
     }>;
     incompleteReasons: z.ZodArray<z.ZodEnum<{
@@ -863,7 +863,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
     };
     schemaVersion: 1 | 2;
     status: "changes" | "incomplete" | "none_found";
-    coverage: "partial" | "complete" | "hunks_only";
+    coverage: "complete" | "partial" | "hunks_only";
     incompleteReasons: ("too_many_files" | "file_too_large" | "total_too_large" | "binary_file" | "unreadable_diff" | "diff_truncated" | "hunks_only" | "nonliteral_prompt" | "unclassified_ai")[];
     items: ({
         kind: "provider" | "model_endpoint" | "prompt_file" | "prompt_text" | "system_prompt" | "tool_schema" | "retrieval" | "context_assembly" | "output_parsing";
@@ -915,7 +915,7 @@ export declare const PromptChangeReportSchema: z.ZodPipe<z.ZodObject<{
 }, {
     schemaVersion: 1 | 2;
     status: "changes" | "incomplete" | "none_found";
-    coverage: "partial" | "complete" | "hunks_only";
+    coverage: "complete" | "partial" | "hunks_only";
     incompleteReasons: ("too_many_files" | "file_too_large" | "total_too_large" | "binary_file" | "unreadable_diff" | "diff_truncated" | "hunks_only" | "nonliteral_prompt" | "unclassified_ai")[];
     counts: {
         prompt_file: number;

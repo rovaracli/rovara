@@ -4,9 +4,9 @@ import type { AgentXErrorCode, TaskActionRefusalReason, TaskActionWrites } from 
 export declare const TASK_ACTION_IDS: readonly ["plan.approve", "plan.request-changes", "plan.reject", "step.retry", "work.send-back", "findings.resolve", "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep", "task.close", "task.stop", "task.merge", "task.continue", "task.review", "pull-request.open", "task.answer", "people.view", "people.add", "people.set-role", "people.take-ownership"];
 export type TaskActionId = (typeof TASK_ACTION_IDS)[number];
 export declare const TaskActionIdSchema: z.ZodEnum<{
+    "step.retry": "step.retry";
     "task.stop": "task.stop";
     "task.merge": "task.merge";
-    "step.retry": "step.retry";
     "task.close": "task.close";
     "plan.approve": "plan.approve";
     "plan.request-changes": "plan.request-changes";
@@ -153,9 +153,9 @@ export type ActionBinding = z.infer<typeof ActionBindingSchema>;
 /** One offer: what a task may be asked to do now. It carries no right, no price and no text a person wrote; the press is judged again for whoever presses. */
 export declare const ActionOfferSchema: z.ZodObject<{
     id: z.ZodEnum<{
+        "step.retry": "step.retry";
         "task.stop": "task.stop";
         "task.merge": "task.merge";
-        "step.retry": "step.retry";
         "task.close": "task.close";
         "plan.approve": "plan.approve";
         "plan.request-changes": "plan.request-changes";
@@ -220,7 +220,8 @@ export type ActionResult = {
     status: "refused";
     code: AgentXErrorCode;
     reason: TaskActionRefusalReason;
-    writes: TaskActionWrites;
+    writes: TaskActionWrites; /** Words that say more than the reason's fixed line (Approve off while the plan check's problems stand). */
+    said?: string;
 };
 /** What `describeAction` answers: a refusal (never a spec, so a public card leaks no finding text, close preview or money to someone who may not act) or the form and confirm to show. */
 export type ActionDescription = {

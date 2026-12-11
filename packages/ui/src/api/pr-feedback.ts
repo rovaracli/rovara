@@ -131,8 +131,6 @@ const RAIL: Record<FeedbackPhase, { state: "running" | "needs_you"; detail: stri
  kept: { state: "needs_you", detail: "Waiting for the merge on GitHub" }, fixing: { state: "running", detail: "Fixing the chosen findings" },
  fix_stopped: { state: "needs_you", detail: "The fix stopped" }, fix_finished: { state: "needs_you", detail: "Waiting for the merge on GitHub" },
 };
-/** The owner kept the pull request, or the fix is on it: the page says it waits for the merge, not for the person. */
-export const prFeedbackWaitsForMerge = (session: ReadSession | undefined): boolean => { const phase = feedbackPhase(feedbackWorkflowOf(session));return phase === "kept" || phase === "fix_finished"; };
 /** "Where this task is": the Merge step's line while the card is showing. */
 /** With `unconfirmed`, a press on this card is still waiting for its answer (the card's durable record): nothing is checking until the person presses Check. */
 export const prFeedbackRail = (session: ReadSession | undefined, unconfirmed = false, refused = false) => {

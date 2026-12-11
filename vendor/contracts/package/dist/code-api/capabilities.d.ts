@@ -60,6 +60,12 @@ declare const ROWS: {
         readonly task: readonly ["owner"];
         readonly words: "Stop a task";
     };
+    readonly "task.plan.decide": {
+        readonly company: readonly ["owner", "admin"];
+        readonly project: readonly ["project_admin"];
+        readonly task: readonly ["owner"];
+        readonly words: "Approve, ask for changes on or reject a task's plan";
+    };
     readonly "task.people_view": {
         readonly company: readonly ["owner", "admin"];
         readonly task: readonly ["owner", "commenter", "viewer", "reader"];

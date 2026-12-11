@@ -19,9 +19,9 @@ export declare const TaskClosePreviewSchema: z.ZodObject<{
     taskStatus: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
         INTERRUPTED: "INTERRUPTED";
+        RUNNING: "RUNNING";
         CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
@@ -32,13 +32,13 @@ export declare const TaskClosePreviewSchema: z.ZodObject<{
     }, z.core.$strict>>;
     workspace: z.ZodObject<{
         status: z.ZodEnum<{
-            CLOSED: "CLOSED";
             READY: "READY";
+            STOPPED: "STOPPED";
+            CLOSED: "CLOSED";
             PREPARING: "PREPARING";
             PREPARATION_FAILED: "PREPARATION_FAILED";
             BUSY: "BUSY";
             UNHEALTHY: "UNHEALTHY";
-            STOPPED: "STOPPED";
             RESUMING: "RESUMING";
             CLOSING: "CLOSING";
             UNPREPARED: "UNPREPARED";
@@ -82,9 +82,9 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
         taskStatus: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
             INTERRUPTED: "INTERRUPTED";
+            RUNNING: "RUNNING";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
@@ -95,13 +95,13 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
         }, z.core.$strict>>;
         workspace: z.ZodObject<{
             status: z.ZodEnum<{
-                CLOSED: "CLOSED";
                 READY: "READY";
+                STOPPED: "STOPPED";
+                CLOSED: "CLOSED";
                 PREPARING: "PREPARING";
                 PREPARATION_FAILED: "PREPARATION_FAILED";
                 BUSY: "BUSY";
                 UNHEALTHY: "UNHEALTHY";
-                STOPPED: "STOPPED";
                 RESUMING: "RESUMING";
                 CLOSING: "CLOSING";
                 UNPREPARED: "UNPREPARED";

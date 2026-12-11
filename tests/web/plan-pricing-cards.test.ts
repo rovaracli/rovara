@@ -239,7 +239,7 @@ it("pricedFromPlan prefers the field and falls back to the words", () => {
 });
 it("the plan panel reads the field too", () => {
  const task = { taskId: "11111111-1111-4111-8111-111111111111", runEstimate: ESTIMATE, runEstimateFromPlan: true, workflow: { state: "WAITING", stage: "PLAN_REVIEW", planContent: "# Plan\n\nDo it.", artifacts: [], path: "FULL" },
-  planOneScreen: { problem: "p", approach: ["a"], files: [], filesMore: 0, risks: [], proof: [], tooBig: false, cost: "usually about $1.20, up to $2.80, 20 to 45 minutes" } } as never;
+  planOneScreen: { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost: "usually about $1.20, up to $2.80, 20 to 45 minutes" }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false } } as never;
  const f = fakeHost(async () => ({ status: 404, body: {} }));
  renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session: { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never, task }) }));
  expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: usually about $1.20, up to $2.80");

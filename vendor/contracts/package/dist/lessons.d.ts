@@ -357,8 +357,8 @@ export declare const LoadManifestSchema: z.ZodObject<{
     lessonSetVersion: z.ZodNumber;
     memory: z.ZodEnum<{
         off: "off";
-        live: "live";
         snapshot: "snapshot";
+        live: "live";
     }>;
     snapshotId: z.ZodOptional<z.ZodString>;
     contentDigest: z.ZodOptional<z.ZodString>;

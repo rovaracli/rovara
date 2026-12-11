@@ -1,7 +1,7 @@
 import { z } from "zod";
 export { normalizeEmail } from "./email.js";
 /** The Code API's version: one number, defined in @preplabsai/rovara-code-api (version.ts) and kept here under its old name. */
-export declare const DEVELOPER_API_VERSION = "1.44";
+export declare const DEVELOPER_API_VERSION = "1.47";
 export declare const AGENTX_CLI_CLIENT_ID = "agentx-cli";
 export declare const DEVELOPER_TOKEN_AUDIENCE = "agentx-developer";
 export declare const DEVELOPER_ACCESS_TOKEN_SECONDS = 3600;
@@ -265,13 +265,13 @@ export declare const DeveloperWorkspaceSchema: z.ZodObject<{
     projectName: z.ZodString;
     projectRevision: z.ZodNumber;
     status: z.ZodEnum<{
-        CLOSED: "CLOSED";
         READY: "READY";
+        STOPPED: "STOPPED";
+        CLOSED: "CLOSED";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
-        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -373,13 +373,13 @@ export declare const DeveloperWorkspacesResponseSchema: z.ZodObject<{
         projectName: z.ZodString;
         projectRevision: z.ZodNumber;
         status: z.ZodEnum<{
-            CLOSED: "CLOSED";
             READY: "READY";
+            STOPPED: "STOPPED";
+            CLOSED: "CLOSED";
             PREPARING: "PREPARING";
             PREPARATION_FAILED: "PREPARATION_FAILED";
             BUSY: "BUSY";
             UNHEALTHY: "UNHEALTHY";
-            STOPPED: "STOPPED";
             RESUMING: "RESUMING";
             CLOSING: "CLOSING";
             UNPREPARED: "UNPREPARED";
@@ -859,9 +859,9 @@ export declare const StartIdentityLinkRequestSchema: z.ZodObject<{
     }>;
     browser: z.ZodOptional<z.ZodLiteral<true>>;
     returnTo: z.ZodOptional<z.ZodEnum<{
+        "/app/admin/connections": "/app/admin/connections";
         "/app": "/app";
         "/app/onboard": "/app/onboard";
-        "/app/admin/connections": "/app/admin/connections";
     }>>;
 }, z.core.$strict>;
 export type StartIdentityLinkRequest = z.infer<typeof StartIdentityLinkRequestSchema>;

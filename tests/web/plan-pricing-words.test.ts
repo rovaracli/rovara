@@ -101,7 +101,7 @@ const taskOf = (cost: string | undefined, runLimitUsd: number, state = "WAITING"
  taskId: "11111111-1111-4111-8111-111111111111",
  runEstimate: { lowUsd: 1.2, highUsd: 2.8, runLimitUsd, stopAtUsd: runLimitUsd, basis: "default", samples: 0 },
  workflow: { state, stage: "PLAN_REVIEW", planContent: "# Plan\n\nDo it.", artifacts: [], path: "FULL" },
- planOneScreen: cost === undefined ? undefined : { problem: "p", approach: ["a"], files: [], filesMore: 0, risks: [], proof: [], tooBig: false, cost },
+ planOneScreen: cost === undefined ? undefined : { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false },
 }) as never;
 const session = { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never;
 function renderPlan(task: never) {

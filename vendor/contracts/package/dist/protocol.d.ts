@@ -45,7 +45,7 @@ export type EvalRequest = z.infer<typeof EvalRequestSchema>;
  * The same rule as the broker's `readGatewayUrl`; the worker checks it again (`evalGatewayOriginFrom`) before it binds anything.
  */
 export declare const EvalGatewayOriginSchema: z.ZodString;
-export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.browserEvidenceCoding.v1", "task.reviewBrowserEvidence.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
+export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.browserEvidenceAssertions.v1", "task.browserEvidenceSignedIn.v1", "task.signedInRunner.v1", "task.browserEvidenceCoding.v1", "task.reviewBrowserEvidence.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
 export type WorkerInvocationFeature = (typeof WORKER_INVOCATION_FEATURES)[number] | "project.setupSmoke";
 /** An agent step's payload (`agentStep`) goes only to a worker that lists this; the agent kind also needs AGENT_RUN_FEATURE. */
 export declare const AGENT_STEP_FEATURE: "task.agentStep";
@@ -369,6 +369,8 @@ export declare const WorkflowReviewPlanSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }, unknown>>>;
         semanticExportDeltas: z.ZodArray<z.ZodObject<{
             applicationId: z.ZodString;
@@ -592,6 +594,8 @@ export declare const WorkflowReviewPlanSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }, unknown>>>;
         semanticExportDeltas: z.ZodArray<z.ZodObject<{
             applicationId: z.ZodString;
@@ -3979,6 +3983,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         relativePath: string;
                         sha256: string;
                     })[];
+                    sessionPath?: "a" | "b" | "c" | undefined;
+                    role?: string | undefined;
                 }, unknown>>>;
                 semanticExportDeltas: z.ZodArray<z.ZodObject<{
                     applicationId: z.ZodString;
@@ -4202,6 +4208,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         relativePath: string;
                         sha256: string;
                     })[];
+                    sessionPath?: "a" | "b" | "c" | undefined;
+                    role?: string | undefined;
                 }, unknown>>>;
                 semanticExportDeltas: z.ZodArray<z.ZodObject<{
                     applicationId: z.ZodString;
@@ -4871,6 +4879,238 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
                 files: z.ZodArray<z.ZodString>;
             }, z.core.$strict>>;
+        }, z.core.$strict>>;
+        browserEvidencePageChecks: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            proves: z.ZodArray<z.ZodString>;
+            route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+            expect: z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<{
+                    text: "text";
+                    visible: "visible";
+                    hidden: "hidden";
+                }>;
+                by: z.ZodUnion<readonly [z.ZodObject<{
+                    role: z.ZodEnum<{
+                        code: "code";
+                        region: "region";
+                        time: "time";
+                        search: "search";
+                        link: "link";
+                        none: "none";
+                        status: "status";
+                        note: "note";
+                        table: "table";
+                        row: "row";
+                        list: "list";
+                        option: "option";
+                        form: "form";
+                        group: "group";
+                        definition: "definition";
+                        application: "application";
+                        alert: "alert";
+                        alertdialog: "alertdialog";
+                        article: "article";
+                        banner: "banner";
+                        blockquote: "blockquote";
+                        button: "button";
+                        caption: "caption";
+                        cell: "cell";
+                        checkbox: "checkbox";
+                        columnheader: "columnheader";
+                        combobox: "combobox";
+                        complementary: "complementary";
+                        contentinfo: "contentinfo";
+                        deletion: "deletion";
+                        dialog: "dialog";
+                        directory: "directory";
+                        document: "document";
+                        emphasis: "emphasis";
+                        feed: "feed";
+                        figure: "figure";
+                        generic: "generic";
+                        grid: "grid";
+                        gridcell: "gridcell";
+                        heading: "heading";
+                        img: "img";
+                        insertion: "insertion";
+                        listbox: "listbox";
+                        listitem: "listitem";
+                        log: "log";
+                        main: "main";
+                        marquee: "marquee";
+                        math: "math";
+                        meter: "meter";
+                        menu: "menu";
+                        menubar: "menubar";
+                        menuitem: "menuitem";
+                        menuitemcheckbox: "menuitemcheckbox";
+                        menuitemradio: "menuitemradio";
+                        navigation: "navigation";
+                        paragraph: "paragraph";
+                        presentation: "presentation";
+                        progressbar: "progressbar";
+                        radio: "radio";
+                        radiogroup: "radiogroup";
+                        rowgroup: "rowgroup";
+                        rowheader: "rowheader";
+                        scrollbar: "scrollbar";
+                        searchbox: "searchbox";
+                        separator: "separator";
+                        slider: "slider";
+                        spinbutton: "spinbutton";
+                        strong: "strong";
+                        subscript: "subscript";
+                        superscript: "superscript";
+                        switch: "switch";
+                        tab: "tab";
+                        tablist: "tablist";
+                        tabpanel: "tabpanel";
+                        term: "term";
+                        textbox: "textbox";
+                        timer: "timer";
+                        toolbar: "toolbar";
+                        tooltip: "tooltip";
+                        tree: "tree";
+                        treegrid: "treegrid";
+                        treeitem: "treeitem";
+                    }>;
+                    name: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    text: z.ZodString;
+                }, z.core.$strict>]>;
+                equals: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        browserEvidenceSignedIn: z.ZodOptional<z.ZodObject<{
+            schemaVersion: z.ZodLiteral<"signed-in-dispatch/v1">;
+            checks: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                proves: z.ZodArray<z.ZodString>;
+                role: z.ZodEnum<{
+                    member: "member";
+                    admin: "admin";
+                }>;
+                route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+                expect: z.ZodArray<z.ZodObject<{
+                    kind: z.ZodEnum<{
+                        text: "text";
+                        visible: "visible";
+                        hidden: "hidden";
+                    }>;
+                    by: z.ZodUnion<readonly [z.ZodObject<{
+                        role: z.ZodEnum<{
+                            code: "code";
+                            region: "region";
+                            time: "time";
+                            search: "search";
+                            link: "link";
+                            none: "none";
+                            status: "status";
+                            note: "note";
+                            table: "table";
+                            row: "row";
+                            list: "list";
+                            option: "option";
+                            form: "form";
+                            group: "group";
+                            definition: "definition";
+                            application: "application";
+                            alert: "alert";
+                            alertdialog: "alertdialog";
+                            article: "article";
+                            banner: "banner";
+                            blockquote: "blockquote";
+                            button: "button";
+                            caption: "caption";
+                            cell: "cell";
+                            checkbox: "checkbox";
+                            columnheader: "columnheader";
+                            combobox: "combobox";
+                            complementary: "complementary";
+                            contentinfo: "contentinfo";
+                            deletion: "deletion";
+                            dialog: "dialog";
+                            directory: "directory";
+                            document: "document";
+                            emphasis: "emphasis";
+                            feed: "feed";
+                            figure: "figure";
+                            generic: "generic";
+                            grid: "grid";
+                            gridcell: "gridcell";
+                            heading: "heading";
+                            img: "img";
+                            insertion: "insertion";
+                            listbox: "listbox";
+                            listitem: "listitem";
+                            log: "log";
+                            main: "main";
+                            marquee: "marquee";
+                            math: "math";
+                            meter: "meter";
+                            menu: "menu";
+                            menubar: "menubar";
+                            menuitem: "menuitem";
+                            menuitemcheckbox: "menuitemcheckbox";
+                            menuitemradio: "menuitemradio";
+                            navigation: "navigation";
+                            paragraph: "paragraph";
+                            presentation: "presentation";
+                            progressbar: "progressbar";
+                            radio: "radio";
+                            radiogroup: "radiogroup";
+                            rowgroup: "rowgroup";
+                            rowheader: "rowheader";
+                            scrollbar: "scrollbar";
+                            searchbox: "searchbox";
+                            separator: "separator";
+                            slider: "slider";
+                            spinbutton: "spinbutton";
+                            strong: "strong";
+                            subscript: "subscript";
+                            superscript: "superscript";
+                            switch: "switch";
+                            tab: "tab";
+                            tablist: "tablist";
+                            tabpanel: "tabpanel";
+                            term: "term";
+                            textbox: "textbox";
+                            timer: "timer";
+                            toolbar: "toolbar";
+                            tooltip: "tooltip";
+                            tree: "tree";
+                            treegrid: "treegrid";
+                            treeitem: "treeitem";
+                        }>;
+                        name: z.ZodString;
+                    }, z.core.$strict>, z.ZodObject<{
+                        text: z.ZodString;
+                    }, z.core.$strict>]>;
+                    equals: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            claims: z.ZodArray<z.ZodObject<{
+                claimId: z.ZodString;
+                text: z.ZodString;
+            }, z.core.$strict>>;
+            app: z.ZodObject<{
+                start: z.ZodString;
+                port: z.ZodNumber;
+                health: z.ZodString;
+                pages: z.ZodArray<z.ZodString>;
+                services: z.ZodArray<z.ZodString>;
+                env: z.ZodArray<z.ZodObject<{
+                    name: z.ZodString;
+                    kind: z.ZodEnum<{
+                        person: "person";
+                        rovara_makes: "rovara_makes";
+                        safe_fake: "safe_fake";
+                    }>;
+                }, z.core.$strict>>;
+                framework: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>;
+            auth: z.ZodType<import("./project-profile.js").AuthFacts, unknown, z.core.$ZodTypeInternals<import("./project-profile.js").AuthFacts, unknown>>;
         }, z.core.$strict>>;
         evalRequest: z.ZodOptional<z.ZodObject<{
             aiChange: z.ZodLiteral<true>;

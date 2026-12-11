@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Text } from "@mantine/core";
 import { MACHINE_SLOW_WORDS, MACHINE_START_WORDS, machineStartWords } from "../../../text/machine-start.js";
 
-/** A new worker machine takes about three minutes to start; after five the page says this is taking longer than usual. */
-export const MACHINE_START_MS = 180_000;
+/** After five minutes the page says a new worker machine is taking longer than usual. */
 export const MACHINE_LATE_MS = 300_000;
 /** The empty stream of a task whose machine is starting says the one machine-start line (text/machine-start.ts); after 10 minutes, that it is taking longer than usual. */
 export const FIRST_UPDATE_WORDS = MACHINE_START_WORDS;

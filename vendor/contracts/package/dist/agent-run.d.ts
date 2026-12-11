@@ -13,8 +13,8 @@ export declare const RunContextItemSchema: z.ZodObject<{
         pull_request: "pull_request";
         report: "report";
         deploy: "deploy";
-        ticket: "ticket";
         alert: "alert";
+        ticket: "ticket";
     }>;
     ref: z.ZodString;
     title: z.ZodOptional<z.ZodString>;
@@ -29,8 +29,8 @@ export declare const RunInputSchema: z.ZodObject<{
             pull_request: "pull_request";
             report: "report";
             deploy: "deploy";
-            ticket: "ticket";
             alert: "alert";
+            ticket: "ticket";
         }>;
         ref: z.ZodString;
         title: z.ZodOptional<z.ZodString>;

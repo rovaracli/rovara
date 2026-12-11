@@ -18,6 +18,17 @@ export declare function stepEndStoredReasons(step: StepEndStep, status: StepEndS
 /** The sentence for an operation that ended without saying why: `The task failed.`, `The workspace setup was stopped.` */
 export declare function operationEndedWords(kind: string, status: string): string;
 /**
+ * The facts of a failed model call, read from the worker's fixed note in a run's error text (`RUNTIME_UNAVAILABLE: the model call failed: provider-outage InternalServerException attempt 3; retry the step`): the failure
+ * class, the signal token, the HTTP status and the attempt. Pi carries only text from the worker to the broker, so this one reader stands in for a typed field until the operation's end carries one; it reads the
+ * monitor's own tokens (never a provider's words) and every typed decision after it is made on these fields. `did-not-finish` is the monitor's no-answer form (no activity, or the time limit).
+ */
+export declare function modelCallFactsOfNote(text: string | undefined): {
+    class: string;
+    signal?: string;
+    status?: number;
+    attempts?: number;
+} | undefined;
+/**
  * The model monitor's phrases as one plain sentence (`The build step stopped: the AI model call didn't go through. Try the step again.`; `step` names the step when it is known), or nothing when `text` is
  * not one of them. The call's class, signal, request id and attempt are left to the admin record, which keeps the original text.
  */

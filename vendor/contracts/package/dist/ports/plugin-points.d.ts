@@ -38,8 +38,8 @@ export declare const PluginPointSchema: z.ZodEnum<{
     channel: "channel";
     monitoring: "monitoring";
     storage: "storage";
-    learning: "learning";
     admission: "admission";
+    learning: "learning";
     approvers: "approvers";
     "code-host": "code-host";
     "check-runner": "check-runner";
@@ -94,8 +94,13 @@ export interface ChannelAdapter {
      * reference always carries one; an adapter whose tool has threads names here the id that stands for none. Absent: the adapter has no such id, and a notice to it names a real thread.
      */
     readonly noThread?: string;
-    /** Rovara to the channel. At least once: `event.id` is stable across retries, so an adapter drops a repeat. */
-    deliver(event: ChannelEvent): Promise<void>;
+    /**
+     * Rovara to the channel. At least once: `event.id` is stable across retries, so an adapter drops a repeat. An adapter that learns where a plain `message` landed (Slack: the message's time) may answer it, so a card can be edited
+     * in place later (UX lane I: a plan card a newer plan replaces); every other answer, and an adapter that cannot say, is nothing.
+     */
+    deliver(event: ChannelEvent): Promise<void | {
+        messageId?: string;
+    }>;
     /** In-process adapters begin listening here. Webhook adapters need no listener: they post to the channel API. */
     start?(sink: ChannelInboundSink): Promise<{
         stop(): Promise<void>;
@@ -253,8 +258,8 @@ export declare const PluginConfigEntrySchema: z.ZodObject<{
         channel: "channel";
         monitoring: "monitoring";
         storage: "storage";
-        learning: "learning";
         admission: "admission";
+        learning: "learning";
         approvers: "approvers";
         "code-host": "code-host";
         "check-runner": "check-runner";
@@ -352,8 +357,8 @@ export declare const PluginConfigSchema: z.ZodObject<{
             channel: "channel";
             monitoring: "monitoring";
             storage: "storage";
-            learning: "learning";
             admission: "admission";
+            learning: "learning";
             approvers: "approvers";
             "code-host": "code-host";
             "check-runner": "check-runner";

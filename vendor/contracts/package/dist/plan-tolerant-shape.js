@@ -7,7 +7,7 @@ const isObject = (value) => typeof value === "object" && value !== null && !Arra
 const CHECK_KEYS = ["label", "cwd", "executable", "args", "timeoutSeconds", "proves", "expectOnBase", "kind", "path", "text"];
 const CHECKS_BOX_KEYS = ["checks", "none_reason"];
 const E2E_KEYS = ["schemaVersion", "requestedTargetIds", "portableOperationRefs", "mockFixtureRefs", "accountContextRefs", "scenarios", "semanticExportDeltas"];
-const SCENARIO_KEYS = ["scenarioId", "requirementId", "requestedTargetIds", "required", "accountProfileId", "minimumEvidence", "requiredRealComponentIds", "steps", "assertions"];
+const SCENARIO_KEYS = ["scenarioId", "requirementId", "requestedTargetIds", "required", "accountProfileId", "minimumEvidence", "requiredRealComponentIds", "steps", "assertions", "sessionPath", "role"];
 const FILE_CHECK_KINDS = ["file-contains", "file-not-contains", "file-ends-with"];
 /** For each list read by `parsePlanJson`, the places that hold a whole number whose JSON text is exactly that number's own text (`3`, never `3.0`, `3e0` or `-0`). */
 const WHOLE_NUMBERS_AS_WRITTEN = new WeakMap();
@@ -207,7 +207,7 @@ export function tolerantPlanObject(document) {
         plan["decisions"] = plan["decisions"].map(normalizeDecision);
     if ("claims" in plan)
         plan["claims"] = normalizeClaims(plan["claims"]);
-    for (const member of ["scenarioProves", "workBreakdown"])
+    for (const member of ["scenarioProves", "workBreakdown", "proofInWords", "noCheck", "pageChecks", "signedInChecks"])
         if (member in plan && isEmptyValue(plan[member]))
             delete plan[member];
     putRight(plan, "e2e", normalizeE2e);

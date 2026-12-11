@@ -2661,10 +2661,13 @@ export type SetupDraftApplyBody = z.infer<typeof SetupDraftApplyBodySchema>;
 /**
  * `started` and `closed` (slice 5): the task began from a ticket, and the task ended without a merge; ticket updates are told them like any other milestone. `setup_paused` (L4-U5; DEC 254zzz447: the wire id is kept, it now carries a WARNING): the task reached Build while
  * the project's setup needs repair and work continues; the chat thread and the ticket it came from are told once, in fixed words (the handlers read the rest from the project's own re-check rows, never from the milestone's text).
+ * `stopped` and `resumed` (fix lane C, 1211): a task started from a ticket stopped (a typed stop, a spending limit, a block that needs a person), and went on again; the ticket it came from is told once each, in the stop words table's own
+ * sentence (the ticket handler reads the task's block at delivery, never the milestone's text).
  */
-export declare const CODE_MILESTONE_KINDS: readonly ["questions", "answered", "plan_ready", "pr_ready", "review_nudge", "fixing", "stuck", "approved", "merged", "started", "closed", "setup_paused"];
+export declare const CODE_MILESTONE_KINDS: readonly ["questions", "answered", "plan_ready", "pr_ready", "review_nudge", "fixing", "stuck", "approved", "merged", "started", "closed", "setup_paused", "stopped", "resumed"];
 export declare const CodeMilestoneKindSchema: z.ZodEnum<{
     approved: "approved";
+    stopped: "stopped";
     questions: "questions";
     merged: "merged";
     started: "started";
@@ -2676,6 +2679,7 @@ export declare const CodeMilestoneKindSchema: z.ZodEnum<{
     fixing: "fixing";
     stuck: "stuck";
     setup_paused: "setup_paused";
+    resumed: "resumed";
 }>;
 export type CodeMilestoneKind = z.infer<typeof CodeMilestoneKindSchema>;
 /** The milestones that come before the pull request: written only for 1.1.0 tasks, so version 1 records stay as they were. */
@@ -2683,6 +2687,7 @@ export declare const CODE_MILESTONES_BEFORE_PR: readonly CodeMilestoneKind[];
 export declare const CodeMilestoneSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         approved: "approved";
+        stopped: "stopped";
         questions: "questions";
         merged: "merged";
         started: "started";
@@ -2694,6 +2699,7 @@ export declare const CodeMilestoneSchema: z.ZodObject<{
         fixing: "fixing";
         stuck: "stuck";
         setup_paused: "setup_paused";
+        resumed: "resumed";
     }>;
     orgId: z.ZodString;
     taskId: z.ZodString;

@@ -13,10 +13,10 @@ export declare const ChannelFormFieldKindSchema: z.ZodEnum<{
     text: "text";
     person: "person";
     select: "select";
+    radio: "radio";
     multiline: "multiline";
     multiselect: "multiselect";
     checkboxes: "checkboxes";
-    radio: "radio";
 }>;
 export type ChannelFormFieldKind = z.infer<typeof ChannelFormFieldKindSchema>;
 export declare const ChannelFormPartSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -40,10 +40,10 @@ export declare const ChannelFormPartSchema: z.ZodDiscriminatedUnion<[z.ZodObject
         text: "text";
         person: "person";
         select: "select";
+        radio: "radio";
         multiline: "multiline";
         multiselect: "multiselect";
         checkboxes: "checkboxes";
-        radio: "radio";
     }>;
     label: z.ZodString;
     optional: z.ZodOptional<z.ZodBoolean>;
@@ -88,10 +88,10 @@ export declare const ChannelFormSchema: z.ZodObject<{
             text: "text";
             person: "person";
             select: "select";
+            radio: "radio";
             multiline: "multiline";
             multiselect: "multiselect";
             checkboxes: "checkboxes";
-            radio: "radio";
         }>;
         label: z.ZodString;
         optional: z.ZodOptional<z.ZodBoolean>;
@@ -116,10 +116,10 @@ export declare const ChannelFormValueSchema: z.ZodObject<{
         text: "text";
         person: "person";
         select: "select";
+        radio: "radio";
         multiline: "multiline";
         multiselect: "multiselect";
         checkboxes: "checkboxes";
-        radio: "radio";
     }>;
     value: z.ZodOptional<z.ZodString>;
     values: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -157,10 +157,10 @@ export declare const ChannelFormSubmissionSchema: z.ZodObject<{
                 text: "text";
                 person: "person";
                 select: "select";
+                radio: "radio";
                 multiline: "multiline";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
-                radio: "radio";
             }>;
             label: z.ZodString;
             optional: z.ZodOptional<z.ZodBoolean>;
@@ -184,10 +184,10 @@ export declare const ChannelFormSubmissionSchema: z.ZodObject<{
             text: "text";
             person: "person";
             select: "select";
+            radio: "radio";
             multiline: "multiline";
             multiselect: "multiselect";
             checkboxes: "checkboxes";
-            radio: "radio";
         }>;
         value: z.ZodOptional<z.ZodString>;
         values: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -227,10 +227,10 @@ export declare const ChannelActionAnswerSchema: z.ZodObject<{
                 text: "text";
                 person: "person";
                 select: "select";
+                radio: "radio";
                 multiline: "multiline";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
-                radio: "radio";
             }>;
             label: z.ZodString;
             optional: z.ZodOptional<z.ZodBoolean>;
@@ -282,10 +282,10 @@ export declare const ChannelActionAnswerSchema: z.ZodObject<{
                     text: "text";
                     person: "person";
                     select: "select";
+                    radio: "radio";
                     multiline: "multiline";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
-                    radio: "radio";
                 }>;
                 label: z.ZodString;
                 optional: z.ZodOptional<z.ZodBoolean>;

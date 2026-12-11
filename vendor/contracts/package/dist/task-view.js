@@ -4,7 +4,8 @@
 import { z } from "zod";
 import { openEnum } from "./forward-reader.js";
 import { EMPTY_PROOF, ProofSummarySchema } from "./proof-record.js";
-import { PersonRefSchema, TaskViewActionSchema } from "./task-view-action.js";
+import { PlanCardApprovalFieldSchema, PlanCardViewSchema } from "./plan-one-screen.js";
+import { PersonRefSchema, TaskViewActionIdSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { maybe, listOf, shortText } from "./tolerant-read.js";
 import { TaskWaitSchema, TypedStopSchema } from "./typed-stop.js";
 export const TASK_VIEW_STAGES = ["plan", "build", "proof", "pull_request", "done"];
@@ -23,7 +24,16 @@ const usd = z.number().finite().nonnegative();
 const PullRequestSchema = z.looseObject({
     repo: z.string().min(1).max(256), url: z.string().max(2048), number: z.number().int().positive(), state: z.enum(TASK_PR_STATES), checks: z.enum(TASK_PR_CHECKS).catch("none"),
 });
-const CostSchema = z.looseObject({ spentUsd: usd, limitUsd: usd, estimate: maybe(z.looseObject({ lowUsd: usd, highUsd: usd })) });
+const CostSchema = z.looseObject({
+    spentUsd: usd, limitUsd: usd, estimate: maybe(z.looseObject({ lowUsd: usd, highUsd: usd })),
+    bySource: listOf(z.looseObject({ source: shortText(64), usd }), 12),
+});
+const ApprovalSchema = z.looseObject({ by: PersonRefSchema, at: maybe(z.string().max(64)) });
+const QueueSchema = z.looseObject({ place: z.number().int().positive(), words: maybe(shortText(300)) });
+export const TaskViewNeedsSchema = z.looseObject({ reason: shortText(200), actionId: maybe(TaskViewActionIdSchema), actionLabel: maybe(shortText(60)), href: maybe(z.string().max(2048)) });
+const MergeApprovalSchema = z.looseObject({
+    couldNotCheck: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), askToFix: maybe(TaskViewActionSchema),
+});
 /**
  * The tolerant reader of a task view. Required and validated: the id, version, project, source, the request, title, stage, the status word, headline, whose move and the time.
  * Everything else (the action, the stop, the wait, cost, pull requests, secondary actions) is left out or dropped item by item when malformed; a proof that does not read is
@@ -52,6 +62,14 @@ export const TaskViewSchema = z.looseObject({
     updatedAt: z.string().min(1).max(64),
     canMessage: maybe(z.boolean()),
     firstStepStarted: maybe(z.boolean()),
+    card: maybe(PlanCardViewSchema),
+    cardUnavailable: maybe(shortText(300)),
+    approvedBy: maybe(ApprovalSchema),
+    deciders: maybe(shortText(300)),
+    queue: maybe(QueueSchema),
+    starting: maybe(z.boolean()),
+    mergeApproval: maybe(MergeApprovalSchema),
+    needs: maybe(TaskViewNeedsSchema),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

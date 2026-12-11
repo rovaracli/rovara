@@ -35,6 +35,7 @@ const text = (element: Element | null | undefined): string => element?.textConte
 const enabled = (element: HTMLElement): boolean => !(element as HTMLButtonElement).disabled;
 const actionLabels = (): string[] => [...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent ?? "");
 const pill = () => screen.getByTestId("task-view-status");
+const openTab = (name: string) => { fireEvent.mouseDown(screen.getByRole("tab", { name })); fireEvent.click(screen.getByRole("tab", { name })); };
 const box = () => screen.getByTestId("task-view-box");
 const pressed = (fake: ReturnType<typeof fakeHost>) => fake.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST");
 
@@ -162,11 +163,10 @@ describe("the action box", () => {
   draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));
   expect(text(box())).toMatch("Locked: Only people who can merge to main can merge.");
  });
- it("shows the proof in one line with Not checked one click away (P5), and the plan waiting for approval claims no proof", () => {
+ it("shows the proof in the decision column, its banner first, and the plan waiting for approval claims no proof", () => {
   draw(view("ready-to-merge"));
-  expect(text(box())).toMatch("Proven 3 of 3");
-  fireEvent.click(within(box()).getByRole("button", { name: /2 things not checked/u }));
-  expect(text(box())).toMatch("The CSV download in a real browser click");
+  expect(text(screen.getByTestId("task-view-proof-banner"))).toBe("Proven 3 of 3");
+  expect(text(screen.getByTestId("task-view-proof-column"))).toMatch("Requirements 1, 2 and 3 are proven.");
   cleanup();
   draw(view("plan-approval"));
   expect(text(box())).not.toMatch(/Proven|Not proven/u);
@@ -223,6 +223,7 @@ describe("a stopped task (7.7, C.5)", () => {
  });
  it("keeps the last good state: the stage row marks Proof as where it stopped, and the Change tab still shows what was asked", () => {
   draw(view("stopped-review"));
+  openTab("Change");
   expect(stageMarks(view("stopped-review"))).toEqual(["done", "done", "stopped", "next"]);
   expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Proof, stopped here");
   expect(text(screen.getByTestId("task-view-change"))).toMatch("Add a rate limit to /login");
@@ -263,8 +264,8 @@ describe("the 7.12 before and after cases on the task page", () => {
  it("2: Ready to merge beside an unproven proof says Not proven and offers Merge anyway and Ask Rovara to add checks", () => {
   const shown = view("ready-not-proven");
   draw(shown);
-  expect(proofLine(shown.proof)).toBe("Not proven: no check covers 2 requirements");
-  expect(text(box())).toMatch("Not proven: no check covers 2 requirements");
+  expect(proofLine(shown.proof)).toBe("Proven 0 of 2 · 2 not proven");
+  expect(text(screen.getByTestId("task-view-proof-banner"))).toBe("Proven 0 of 2 · 2 not proven");
   expect(text(box())).not.toMatch("Everything required is in");
   expect(actionLabels()).toEqual(["Merge anyway", "Ask Rovara to add checks"]);
  });
@@ -282,6 +283,7 @@ describe("the 7.12 before and after cases on the task page", () => {
 describe("Change and Proof", () => {
  it("Change: what was asked word for word, the files count, the pull request on GitHub, before and after, and setup files kept out", () => {
   draw(view("ready-to-merge"));
+  openTab("Change");
   const change = screen.getByTestId("task-view-change");
   expect(text(change)).toMatch("Add a CSV export button to the orders page. Admins only.");
   expect(text(change)).toMatch("3 files +84 −2");
@@ -292,6 +294,7 @@ describe("Change and Proof", () => {
  });
  it("Change: the files open in the app from the diff route, with GitHub one click away", async () => {
   const fake = draw(view("ready-to-merge"), async request => (request.path.startsWith("/v1/app/me") ? { status: 200, body: meFixture() } : { status: 200, body: {} }));
+  openTab("Change");
   const change = screen.getByTestId("task-view-change");
   expect(within(change).getByRole("link", { name: /Open the diff on GitHub/u }).getAttribute("href")).toEqual("https://github.com/acme/orders-web/pull/8/files");
   fireEvent.click(within(change).getByRole("button", { name: /Files in orders-web #8/u }));
@@ -303,7 +306,7 @@ describe("Change and Proof", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Proof" }));
   const proof = screen.getByTestId("task-view-proof");
   const rows = within(within(proof).getByRole("table")).getAllByRole("row").slice(1);
-  expect(rows.map(row => within(row).getAllByRole("cell")[2]!.textContent)).toEqual(["Proven", "Proven", "Proven"]);
+  expect(rows.map(row => within(row).getAllByRole("cell")[2]!.textContent)).toEqual(["✓Proven", "✓Proven", "✓Proven"]);
   expect(within(rows[1]!).getByRole("link", { name: /test csv\.test\.ts/u })).toBeTruthy();
   expect(text(proof)).toMatch("Passed 3 · Failing before 1 · Couldn't run 0");
   expect(within(proof).getByText("Lint")).toBeTruthy();

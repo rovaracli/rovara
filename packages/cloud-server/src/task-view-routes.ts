@@ -130,10 +130,22 @@ export const TASK_VIEW_ROUTES: Route[] = [
 /** A press answer Cloud cannot read as done or held: never shown as done. */
 const unconfirmed: RouteAnswer = { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara couldn't confirm that. Refresh to check." } } };
 
+/** The confirm as lines (Code API 1.46+, `confirmLines`): a title, up to 20 lines (the risk and each reason on its own line) and the button's own word. Absent from an older Code, which sends the one sentence. */
+export type ConfirmLines = { title?: string; lines: string[]; button?: string; danger?: true };
 /** A press Code holds: until the person confirms (with Code's sentence), or until someone approves (who, when Code names them). */
-export type PressPending = { kind: "confirm"; words?: string; digest?: string; changed?: true } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
+export type PressPending = { kind: "confirm"; words?: string; lines?: ConfirmLines; digest?: string; changed?: true } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
 const CONFIRM_CODES = new Set(["NEEDS_CONFIRMATION", "CONFIRMATION_REQUIRED", "CONFIRM_REQUIRED"]), ADMIN_CODES = new Set(["NEEDS_ADMIN_APPROVAL", "APPROVAL_REQUIRED", "ADMIN_APPROVAL_REQUIRED"]);
+/** The most characters of a confirm sentence Cloud passes on (Code's own `CONFIRM_WORDS_MAX` keeps the risk lines whole; 300 cut them). */
+const CONFIRM_WORDS_MAX = 1200;
 const words = (value: unknown, max = 300): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
+/** `confirmLines` read tolerantly: at most 20 lines of at most 600 characters; no line, no lines. */
+function confirmLinesOf(raw: unknown): ConfirmLines | undefined {
+  if (!isObj(raw) || !Array.isArray(raw["lines"])) return undefined;
+  const lines = raw["lines"].flatMap(line => { const said = words(line, 600); return said === undefined ? [] : [said]; }).slice(0, 20);
+  if (lines.length === 0) return undefined;
+  const title = words(raw["title"], 120), button = words(raw["button"], 30);
+  return { lines, ...(title === undefined ? {} : { title }), ...(button === undefined ? {} : { button }), ...(raw["danger"] === true ? { danger: true as const } : {}) };
+}
 /**
  * Code's answer (or refusal body) read as a held press, tolerantly: `status` / `outcome` / `error.code` naming a confirmation or an approval (the shapes Code's other actions use:
  * NEEDS_CONFIRMATION, NEEDS_OWNER_APPROVAL, NEEDS_ADMIN_APPROVAL), or a bare `confirm` sentence. Names of who can approve come from `approvers` (names or `{ name }`), at most five.
@@ -142,16 +154,17 @@ export function pendingOf(raw: unknown): PressPending | undefined {
   if (!isObj(raw)) return undefined;
   const error = isObj(raw["error"]) ? raw["error"] : undefined;
   const key = [raw["status"], raw["outcome"], error?.["code"]].find((one): one is string => typeof one === "string")?.toUpperCase();
-  const said = words(raw["confirm"]) ?? words(raw["message"], 600) ?? words(error?.["message"], 600);
+  const said = words(raw["confirm"], CONFIRM_WORDS_MAX) ?? words(raw["message"], 600) ?? words(error?.["message"], 600);
   if (key === "NEEDS_OWNER_APPROVAL" || (key !== undefined && ADMIN_CODES.has(key))) {
     const list = Array.isArray(raw["approvers"]) ? raw["approvers"] : [];
     const approvers = list.flatMap(one => { const name = typeof one === "string" ? words(one, 120) : isObj(one) ? words(one["name"], 120) : undefined; return name === undefined ? [] : [name]; }).slice(0, 5);
     return { kind: "approval", approver: key === "NEEDS_OWNER_APPROVAL" ? "owner" : "admin", ...(said === undefined ? {} : { words: said }), approvers };
   }
-  if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"]) !== undefined) {
+  const lines = confirmLinesOf(raw["confirmLines"]);
+  if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"], CONFIRM_WORDS_MAX) !== undefined || lines !== undefined) {
     // The digest of THIS confirm (Code API 1.46): the yes counts only with it. A value that is not a digest is dropped, never passed on.
     const digest = typeof raw["confirmDigest"] === "string" && DIGEST.test(raw["confirmDigest"]) ? raw["confirmDigest"] : undefined;
-    return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(digest === undefined ? {} : { digest }) };
+    return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }) };
   }
   return undefined;
 }

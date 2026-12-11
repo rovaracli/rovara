@@ -11,14 +11,26 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { ActionBox, StageTrack, StatusPill, actionLinkOf, needsWords, useSafeLink, type Presser } from "./parts.js";
+import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
+import { actionLinkOf, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
-import { planCardOf } from "./plan-card.js";
+import { cardUnavailableOf, planCardOf } from "./plan-card.js";
+import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { agoWords, moneyLine, sourceWords } from "./words.js";
 import "./task-view.css";
 
 type Tab = "change" | "proof" | "plan" | "activity";
+/**
+ * The tab a task opens on (mocks 01, 06, 08): the activity while a plan card waits (the card above already holds the plan) and while the task works (nothing to decide, so the activity fills the page); the plan when a plan waits and Code
+ * sent no card (not while the machine starts); the proof when the pull request is ready to merge or the task stopped on its proof; else what changed.
+ */
+export function firstTab(view: OneTaskView): Tab {
+ if (planCardOf(view) !== undefined || (view.status === "working" && !decidesHere(view))) return "activity";
+ if (view.stage === "plan" && !startingMachine(view)) return "plan";
+ if (view.wait?.code === "READY_TO_MERGE" || (view.status === "stopped" && view.stage === "proof")) return "proof";
+ return "change";
+}
 
 /**
  * The address a press that only opens something goes to. Any action that carries an `href` is a link (add a secret, reconnect GitHub, open the pull request): it opens that address and never posts. An action with no
@@ -54,7 +66,7 @@ export const offersMessage = (view: Pick<OneTaskView, "status">): boolean => fla
 export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink();
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
- const [tab, setTab] = useState<Tab>(view.stage === "plan" && !startingMachine(view) ? "plan" : "change");
+ const [tab, setTab] = useState<Tab>(() => firstTab(view)), [picture, setPicture] = useState<number>();
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
@@ -72,7 +84,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const toWords = useCallback(() => { box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
- const card = planCardOf(view);
+ const card = planCardOf(view), unavailable = cardUnavailableOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
@@ -90,21 +102,25 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <a href={sourceLink} target="_blank" rel="noopener noreferrer">{from}</a>}</>}
    <span aria-hidden="true"> · </span><time dateTime={view.updatedAt}>updated {agoWords(view.updatedAt, now)}</time>
    {money !== undefined && <><span aria-hidden="true"> · </span><span className="rv-tv-num">{money}</span></>}
+   {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
+   {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
   </p>
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
-  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  {unavailable !== undefined && <p className="rv-tv-notice" role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <button type="button" className="rv-tv-link" onClick={toPlan}>Read the full plan</button></p>}
+  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
   {card !== undefined && writes && messageBox}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
   <div ref={tabsRef} className="rv-tv-tabs">
    <Tabs label="Task details" value={tab} onValueChange={value => { setTab(value as Tab); }} items={[
-    { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} /> },
-    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} /> },
+    { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} onPicture={setPicture} /> },
+    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} onPicture={setPicture} /> },
     { value: "plan", label: "Plan", content: tab === "plan" ? <PlanPanel taskId={view.id} /> : null },
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
    ]} />
   </div>
   {card === undefined && writes && messageBox}
+  {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
  </article>;
 }
 

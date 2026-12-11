@@ -360,8 +360,8 @@ export declare const FindingResolutionSchema: z.ZodObject<{
     action: z.ZodEnum<{
         fixed: "fixed";
         declined: "declined";
-        contested: "contested";
         asked: "asked";
+        contested: "contested";
     }>;
     evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
         kind: z.ZodLiteral<"design">;
@@ -621,8 +621,8 @@ export declare const DesignReviewRoundSchema: z.ZodObject<{
         action: z.ZodEnum<{
             fixed: "fixed";
             declined: "declined";
-            contested: "contested";
             asked: "asked";
+            contested: "contested";
         }>;
         evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
             kind: z.ZodLiteral<"design">;
@@ -865,8 +865,8 @@ export declare const ArchivedFindingSchema: z.ZodObject<{
     action: z.ZodOptional<z.ZodEnum<{
         fixed: "fixed";
         declined: "declined";
-        contested: "contested";
         asked: "asked";
+        contested: "contested";
     }>>;
     settled: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
@@ -925,8 +925,8 @@ export declare const ArchivedRoundSchema: z.ZodObject<{
         action: z.ZodOptional<z.ZodEnum<{
             fixed: "fixed";
             declined: "declined";
-            contested: "contested";
             asked: "asked";
+            contested: "contested";
         }>>;
         settled: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
@@ -992,8 +992,8 @@ export declare const EarlierDesignReviewSchema: z.ZodObject<{
             action: z.ZodOptional<z.ZodEnum<{
                 fixed: "fixed";
                 declined: "declined";
-                contested: "contested";
                 asked: "asked";
+                contested: "contested";
             }>>;
             settled: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>>;
@@ -1156,8 +1156,8 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
                 action: z.ZodOptional<z.ZodEnum<{
                     fixed: "fixed";
                     declined: "declined";
-                    contested: "contested";
                     asked: "asked";
+                    contested: "contested";
                 }>>;
                 settled: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
@@ -1313,8 +1313,8 @@ export declare const WorkflowDesignReviewSchema: z.ZodObject<{
             action: z.ZodEnum<{
                 fixed: "fixed";
                 declined: "declined";
-                contested: "contested";
                 asked: "asked";
+                contested: "contested";
             }>;
             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                 kind: z.ZodLiteral<"design">;
@@ -1603,8 +1603,8 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
                 action: z.ZodOptional<z.ZodEnum<{
                     fixed: "fixed";
                     declined: "declined";
-                    contested: "contested";
                     asked: "asked";
+                    contested: "contested";
                 }>>;
                 settled: z.ZodOptional<z.ZodBoolean>;
             }, z.core.$strict>>;
@@ -1760,8 +1760,8 @@ export declare const DesignReviewViewSchema: z.ZodObject<{
             action: z.ZodEnum<{
                 fixed: "fixed";
                 declined: "declined";
-                contested: "contested";
                 asked: "asked";
+                contested: "contested";
             }>;
             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                 kind: z.ZodLiteral<"design">;

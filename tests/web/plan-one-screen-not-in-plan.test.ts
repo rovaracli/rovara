@@ -9,8 +9,10 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 const base = {
- problem: "Fix the README: the README misses a line.", approach: ["The README gets the new line."], files: ["README.md"], filesMore: 0, risks: [],
- proof: [{ claim: "The README gets the new line.", how: "check" }], characters: 200, fullCharacters: 200, tooBig: false,
+ kind: "plan", label: "Plan to approve", title: "Fix the README", asked: "Fix the README: the README misses a line.", willDo: "The README gets the new line.",
+ requirements: [{ id: "1", text: "The README gets the new line.", proof: "check", how: "Check: reads the README.", baseExpectation: "fails_today" }], requirementsMore: 0, requirementsTotal: 1,
+ files: ["README.md"], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "one line of text" },
+ rows: { changes: "1 file: README.md", risk: "Low: one line of text" }, nextStep: "After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.", characters: 200, fullCharacters: 200, tooBig: false,
 } as const;
 const left = "Paste the six network checks into the pull request: the pull request text is written by Rovara, not by this plan.";
 const draw = (view: unknown) => renderUi(h(MantineAppearance, { children: h(OneScreen, { one: PlanOneScreenSchema.parse(view) }) }));

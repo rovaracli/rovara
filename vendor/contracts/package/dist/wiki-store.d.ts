@@ -312,14 +312,14 @@ export declare const WIKI_SKIP_REASONS: readonly ["secret_shaped", "generated", 
 export declare const WikiBuildRecordSchema: z.ZodObject<{
     buildId: z.ZodString;
     kind: z.ZodEnum<{
+        refresh: "refresh";
         nightly: "nightly";
         first: "first";
-        refresh: "refresh";
     }>;
     state: z.ZodEnum<{
         failed: "failed";
-        stopped: "stopped";
         done: "done";
+        stopped: "stopped";
         running: "running";
     }>;
     startedBy: z.ZodOptional<z.ZodString>;
@@ -423,14 +423,14 @@ export declare const WIKI_TRUST_LINE = "Written by Rovara from the code. It can 
 export declare const WikiLastBuildSchema: z.ZodObject<{
     buildId: z.ZodString;
     kind: z.ZodEnum<{
+        refresh: "refresh";
         nightly: "nightly";
         first: "first";
-        refresh: "refresh";
     }>;
     state: z.ZodEnum<{
         failed: "failed";
-        stopped: "stopped";
         done: "done";
+        stopped: "stopped";
         running: "running";
     }>;
     startedAt: z.ZodString;
@@ -477,14 +477,14 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
     lastBuild: z.ZodOptional<z.ZodObject<{
         buildId: z.ZodString;
         kind: z.ZodEnum<{
+            refresh: "refresh";
             nightly: "nightly";
             first: "first";
-            refresh: "refresh";
         }>;
         state: z.ZodEnum<{
             failed: "failed";
-            stopped: "stopped";
             done: "done";
+            stopped: "stopped";
             running: "running";
         }>;
         startedAt: z.ZodString;

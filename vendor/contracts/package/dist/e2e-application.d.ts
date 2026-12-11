@@ -253,6 +253,8 @@ export declare const E2EApplicationPlanIntentSchema: z.ZodObject<{
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     semanticExportDeltas: z.ZodArray<z.ZodObject<{
         applicationId: z.ZodString;
@@ -504,6 +506,8 @@ export declare const E2EFeaturePlanIntentAnySchema: z.ZodDiscriminatedUnion<[z.Z
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     semanticExportDeltas: z.ZodArray<z.ZodObject<{
         applicationId: z.ZodString;
@@ -727,6 +731,8 @@ export declare const E2EFeaturePlanIntentAnySchema: z.ZodDiscriminatedUnion<[z.Z
             relativePath: string;
             sha256: string;
         })[];
+        sessionPath?: "a" | "b" | "c" | undefined;
+        role?: string | undefined;
     }, unknown>>>;
     semanticExportDeltas: z.ZodArray<z.ZodObject<{
         applicationId: z.ZodString;

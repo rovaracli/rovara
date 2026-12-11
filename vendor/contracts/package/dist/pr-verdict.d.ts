@@ -1,5 +1,6 @@
 import type { EvidenceDependency } from "./evidence.js";
 import { EVIDENCE_TIERS } from "./evidence.js";
+import type { ProofSummary, ProvenBy } from "./proof-record.js";
 import { type TestingReason, type TestingResult, type TestingRowStatus } from "./verification-result.js";
 export interface VerdictCheckRow {
     /** Raw text: made inert here. */
@@ -18,6 +19,8 @@ export interface VerdictRequirement {
     /** Raw text: made inert here. */
     text: string;
     result: VerdictRequirementResult;
+    /** `proven` only: how it was proven (owner 2026-12-10). Absent: a plain test, the only way the requirement table itself proves a row. */
+    provenBy?: ProvenBy | undefined;
     notProvenReason?: "made_by_rovara" | "agent_replies_unconfirmed" | "agent_replies_disagreed" | "doubted_by_plan_check" | undefined;
     /** Every check that names it only READS files: nothing was run for it. The headline says "Checks ran: 2 of 2 passed (they read files)" ("No tests ran" only when no check ran), or "proven by reading the changed file", never "checks passed" beside "0 proven". */
     readOnly?: true | undefined;
@@ -70,6 +73,11 @@ export interface VerdictNoEval {
 export interface PrVerdictInput {
     /** The date of the pull request (ISO), for the age of a recorded fake. */
     asOf: string;
+    /**
+     * ONE-PLAN 1210 (PLAN.md 5.5): the task's proof record. The Proven line then ends with the record's own checks sentence ("Checks: 3 passed, 1 already failing before this change."), the words the task page, Slack and Linear
+     * say, so a check that failed before the change reads the same in the description as everywhere else. Absent: the line is what it was.
+     */
+    proof?: ProofSummary | undefined;
     /** The Testing view's result, when the task has one. Absent: the fixed words of a task with no classified result (rule V1). */
     testing?: {
         result: TestingResult;
@@ -226,7 +234,7 @@ export declare function provenRequirementCount(requirements: readonly Pick<Verdi
     proven: number;
 };
 /** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
-export declare const CHECKED_NOT_PROVEN_WORDS = "Checked, not proven";
+export declare const CHECKED_NOT_PROVEN_WORDS = "Not proven";
 export declare const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
 /**
  * Why a check that passed does not prove its requirement, in plain words (owner 2026-12-08: a "not proven" row says WHY, never only "this kind of check can't prove it"). `no_failing_run` is the one said when nothing more

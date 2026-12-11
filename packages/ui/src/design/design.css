@@ -141,13 +141,6 @@ code,pre,kbd{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);font-we
 .rv-step-rail .run{color:var(--rv-status-running);background:var(--rv-status-running-bg);font-weight:600}
 .rv-step-rail .bad{color:var(--rv-status-failed);background:var(--rv-status-failed-bg);font-weight:600}
 .rv-step-rail .idle{color:var(--rv-text-muted);background:var(--rv-bg-sunken);font-weight:600}
-.rv-step-mini{display:inline-flex;gap:2px;vertical-align:middle}
-.rv-step-mini i{width:16px;height:5px;border-radius:2px;background:var(--rv-border-medium)}
-.rv-step-mini i.d,.rv-step-mini i.ok{background:var(--rv-status-done)}
-.rv-step-mini i.wait{background:var(--rv-status-needs-you)}
-.rv-step-mini i.run{background:var(--rv-status-running)}
-.rv-step-mini i.bad{background:var(--rv-status-failed)}
-.rv-step-mini i.idle{background:var(--rv-text-subtle)}
 .rv-tone-dot{width:8px;height:8px;border-radius:50%;background:var(--rv-border-medium);display:inline-block;flex:none}
 .rv-tone-dot[data-tone=wait]{background:var(--rv-status-needs-you)}
 .rv-tone-dot[data-tone=run]{background:var(--rv-status-running)}

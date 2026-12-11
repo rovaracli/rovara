@@ -14,7 +14,7 @@ export declare const TaskStatusReaderSchema: z.ZodObject<{
     nextOthers: z.ZodOptional<z.ZodString>;
 }, z.core.$loose>;
 export type TaskStatusReading = z.infer<typeof TaskStatusReaderSchema>;
-/** "Needs you: the checks didn't pass", "Failed: the repository would not clone", "Building", ... The one line every surface shows. A state this build does not know reads "Status unavailable". */
+/** "Needs you: the checks didn't pass", "Stopped: the repository would not clone", "Building", ... The one line every surface shows. A state this build does not know reads "Status unavailable". */
 export declare function taskStatusText(status: {
     state: string;
     reason?: string | undefined;

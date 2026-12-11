@@ -35,7 +35,6 @@ export { PAUSED_AT_LIMIT_STOPS };
 export const PAUSED_NOT_YOURS_WORDS = "The task's owner or a co-owner can choose Keep going or close it.";
 /** What the card says when Code gave no reason at all and the workflow has none either. */
 export const NO_REASON_WORDS = "This task is blocked and needs you. Rovara didn't say why.";
-export const NO_NEXT_WORDS = "Retry the step if you can, or close the task.";
 
 const str = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

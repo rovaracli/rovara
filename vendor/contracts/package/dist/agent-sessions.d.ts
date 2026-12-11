@@ -68,8 +68,8 @@ export declare const SessionActionSchema: z.ZodEnum<{
     stop: "stop";
     handoff: "handoff";
     close: "close";
-    retry: "retry";
     comment: "comment";
+    retry: "retry";
     share: "share";
     watch: "watch";
     steer: "steer";

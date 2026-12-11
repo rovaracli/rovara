@@ -40,11 +40,11 @@ export declare const OperationKindSchema: z.ZodEnum<{
 export declare const OperationStatusSchema: z.ZodEnum<{
     SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
-    RUNNING: "RUNNING";
     CANCELLED: "CANCELLED";
-    INTERRUPTED: "INTERRUPTED";
     ACCEPTED: "ACCEPTED";
     DISPATCHING: "DISPATCHING";
+    INTERRUPTED: "INTERRUPTED";
+    RUNNING: "RUNNING";
     CANCEL_REQUESTED: "CANCEL_REQUESTED";
 }>;
 /** A task request's prompt limit, in UTF-8 bytes. */
@@ -410,11 +410,11 @@ export declare const OperationSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
+        INTERRUPTED: "INTERRUPTED";
+        RUNNING: "RUNNING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";
     }>;
     fence: z.ZodNumber;

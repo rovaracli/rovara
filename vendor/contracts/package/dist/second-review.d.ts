@@ -109,8 +109,8 @@ export declare const SecondOpinionSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            FINDINGS: "FINDINGS";
             INTERRUPTED: "INTERRUPTED";
+            FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -453,8 +453,8 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
             PASS: "PASS";
-            FINDINGS: "FINDINGS";
             INTERRUPTED: "INTERRUPTED";
+            FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";

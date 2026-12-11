@@ -1,0 +1,54 @@
+import { type ScenarioProofInput, type ScenarioProofReason, type ScenarioProofResult } from "./scenario-proof.js";
+import { type TestRequirementInput, type TestRequirementReason } from "./test-requirement-proof.js";
+import type { SignInMark } from "./sign-in-mark.js";
+import type { TestReviewOutcome } from "./test-review-verdict.js";
+import { type SignedInProofReason } from "./signed-in-plan.js";
+import { type PageCheckProofReason, type PageCheckProofResult } from "./page-checks.js";
+/**
+ * One rule for what proves a requirement, over the kinds of evidence that can carry it: a test in the task's own change (`test-requirement-proof.ts`), a browser or API scenario
+ * (`scenario-proof.ts`) a signed-out page check (`page-checks.ts`, rung 2) and a signed-in page check (`signed-in-plan.ts`, rung 3). A pure function. The kinds are judged by their own rules; this only puts their verdicts together, per claim:
+ *
+ *  THE WEAKEST WINS (owner 2026-12-10). A claim is only as proven as its weakest evidence, and every kind linked to it is heard:
+ *  - Any evidence that FAILED fails the claim: a pass of another kind never covers it.
+ *  - Otherwise any evidence that is "checked, not proven" (a measurement that came out against it) keeps the claim from Proven: a proving test beside a scenario that only shows something is absent is NOT Proven.
+ *  - Otherwise any evidence that "could not check" keeps it from Proven, and says so.
+ *  - Only when every kind linked to the claim proves it is the claim Proven (and it says which kinds).
+ *
+ * Words are the fixed sentences of the kind that decided the claim. A claim no evidence is linked to has no verdict here.
+ */
+export type RequirementEvidenceKind = "test" | "scenario" | "page" | "signed_in";
+export type RequirementProofReason = TestRequirementReason | ScenarioProofReason | PageCheckProofReason | SignedInProofReason;
+export interface RequirementProofVerdict {
+    claimId: string;
+    result: ScenarioProofResult;
+    reason: RequirementProofReason;
+    /** The kind whose verdict is shown. */
+    kind: RequirementEvidenceKind;
+    /** Every kind that proves the claim; empty unless `result` is `proven`. */
+    provenBy: RequirementEvidenceKind[];
+    /** The independent review of Rovara's test, when the verdict of the test kind rests on one (kept on the proof record). */
+    review?: TestReviewOutcome | undefined;
+    /** Set when the signed-in check that proves the claim signed in through a Rovara stand-in for a hosted service: the claim is then proven by the weaker `browser-signed-in-standin`. */
+    signIn?: SignInMark | undefined;
+}
+export interface RequirementProofInput {
+    tests?: TestRequirementInput | undefined;
+    scenarios?: ScenarioProofInput | undefined;
+    /** Rung 2: the verdicts of the plan's signed-out page checks (`pageCheckProofOf`), one per claim a check is linked to. They use the same four results, so they are ranked by the same weakest-wins rule. */
+    pages?: readonly {
+        claimId: string;
+        result: PageCheckProofResult;
+        reason: PageCheckProofReason;
+    }[] | undefined;
+    /** Rung 3: the verdicts of the plan's signed-in page checks (`signedInRequirementProofOf`), ranked by the same weakest-wins rule. A requirement that needed one and has none is "could not check" there, never missing. */
+    signedIn?: readonly {
+        claimId: string;
+        result: PageCheckProofResult;
+        reason: SignedInProofReason;
+        signIn?: SignInMark | undefined;
+    }[] | undefined;
+}
+/** The fixed sentence of a verdict. */
+export declare function requirementProofWords(verdict: Pick<RequirementProofVerdict, "kind" | "reason" | "review">): string;
+/** The verdicts of every kind, per claim, in the order the claims first appear (tests first, then scenarios, then page checks, then signed-in checks). */
+export declare function requirementProofOf(input: RequirementProofInput): RequirementProofVerdict[];

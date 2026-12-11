@@ -292,6 +292,13 @@ export declare const ACTION_WORDS: Readonly<Record<TaskActionId, {
     label: string;
     done: string;
 }>>;
+/**
+ * THE ONE table of "not allowed" refusals (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): what a person who may not take a move is told, on every surface that refuses it: the web's action door, the Slack buttons, the Slack Stop button and Linear's
+ * Stop and messages. The same refusal reads the same on all four. Keyed by the action's id (`task.message` is a message to Rovara while it works). Fixed words, no name, no model text.
+ */
+export declare const NOT_ALLOWED_WORDS: Readonly<Record<TaskActionId | "task.message", string>>;
+/** What a person who may not take this move is told; any other (or no) move is the owner's plain refusal. */
+export declare const notAllowedWords: (actionId?: string) => string;
 /** The retry's label, by the step that stopped. */
 export declare function stepRetryLabel(stage: string): string;
 /** LOST-RUN-ACTUAL-SPEND: the stable code of a run that was lost (its machine stopped, or it was stopped before its usage arrived), through no fault of the person. */

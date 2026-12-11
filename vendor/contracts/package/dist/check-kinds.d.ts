@@ -1,5 +1,5 @@
-/** The result parts a check can carry. The first four are v1's; `measures` and `pairs` are new in v2. */
-export declare const CHECK_PARTS: readonly ["tests", "coverage", "findings", "migrations", "measures", "pairs"];
+/** The result parts a check can carry. The first four are v1's; `measures` and `pairs` are new in v2, and `traces` (what a page printed and what its requests answered, before and after) and `assertions` (the verdicts of the plan's page checks, ids and results only) are the visual check's own. */
+export declare const CHECK_PARTS: readonly ["tests", "coverage", "findings", "migrations", "measures", "pairs", "traces", "assertions"];
 export type CheckPart = (typeof CHECK_PARTS)[number];
 /** A kind id: lower-case words joined by underscores, so it is safe to print and to use as a key. */
 export declare const CHECK_KIND_ID_PATTERN: RegExp;

@@ -3,9 +3,9 @@
 /** Dollars as a person reads them in an estimate: two places ("$0.50", "$2.00"). */
 export const usdWords = (usd) => `$${usd.toFixed(2)}`;
 /**
- * An estimate in the one wording every surface uses (the start box, the plan card, the plan tab, the tools; owner decision 1): "usually about $1.20, up to $2.80" (the typical task and the 9-in-10 task), or
- * "about $3.00" when both are the same amount. The typical amount is rounded to the nearest cent and the up-to amount UP, so the words never promise less than the estimate. A card that knows only the up-to amount
- * says that one; it is given the typical amount whenever the task's estimate has it.
+ * An estimate in the one wording every surface uses (the start box, the plan card, the plan tab, the tools; owner decision 1, and 2026-12-11: the same RANGE everywhere): "about $1.20 to $2.80" (the typical task and the 9-in-10 task), or
+ * "about $3.00" when both are the same amount. The low amount is rounded to the nearest cent and the high amount UP, so the words never promise less than the estimate. A caller that knows only the high amount
+ * says that one; it is given the low amount whenever the task's estimate has it. The plan card's cost row (`planCardCostRow`) and Start's words (`startQuoteWords`) call this function, so a plan that re-prices shows its new range in the same words.
  */
 export const estimateWords = (typicalUsd, upToUsd) => {
     const cents = (value, direction) => {
@@ -14,7 +14,7 @@ export const estimateWords = (typicalUsd, upToUsd) => {
     };
     const upTo = cents(upToUsd, "up");
     const typical = typicalUsd === undefined ? undefined : cents(Math.min(typicalUsd, upToUsd), "nearest");
-    return typical === undefined || typical === upTo ? `about ${upTo}` : `usually about ${typical}, up to ${upTo}`;
+    return typical === undefined || typical === upTo ? `about ${upTo}` : `about ${typical} to ${upTo}`;
 };
 /**
  * What Start says of a Full task, which commits only to its planning stages (owner decision 2026-12-03, price each task from its own plan): "Planning: up to about $0.60". The up-to amount is rounded UP to the cent, so the
@@ -22,7 +22,7 @@ export const estimateWords = (typicalUsd, upToUsd) => {
  */
 export const planningEstimateWords = (upToUsd) => `Planning: up to ${estimateWords(undefined, upToUsd)}`;
 /**
- * What the plan card says once the plan exists, for the work still to do (build, test and review) priced from the plan itself: "This plan: usually about $1.20, up to $2.80", or "This plan: about $3.00" when both are the same amount.
+ * What the plan card says once the plan exists, for the work still to do (build, test and review) priced from the plan itself: "This plan: about $1.20 to $2.80", or "This plan: about $3.00" when both are the same amount.
  * The task's limit is what is already spent plus the up-to amount.
  */
 export const planEstimateWords = (typicalUsd, upToUsd) => `This plan: ${estimateWords(typicalUsd, upToUsd)}`;

@@ -9,7 +9,7 @@ import { E2E_APPLICATION_SEND_BACK_CODES, WORKFLOW_APPLICATION_ACCOUNTS_CHANGED_
 export const AUTO_FIX_CODES = [
     // Code: a group the candidate broke (E2E_APPLICATION_SEND_BACK_CODES), and the rest of what new code fixes.
     "build-failed", "app-exited", "app-unhealthy", "seed-failed",
-    "e2e-assertion-failed", "check-failed", "new-failing-test", "review-findings", "regression-found", "unplanned-test-change", "round-refused",
+    "e2e-assertion-failed", "check-failed", "new-failing-test", "review-findings", "regression-found", "unplanned-test-change", "login-bypass-added", "round-refused",
     // Transient: Rovara's side or the environment's, which a retry may fix.
     "deadline-exceeded", "executor-failed", "executor-result-mismatch", "mock-unavailable", "model-channel-unavailable", "cancelled", "evidence too large",
     "check-runner-failed", "check-not-started", "review-not-run", "review-run-failed", "provider-outage", "runner-busy",
@@ -20,7 +20,7 @@ export const AUTO_FIX_CODES = [
     // A person must act.
     "runtime-expired", "runtime-environment-drifted", "model-environment-unsafe", "login-failed", "model-route-changed-reapprove", "agent-route-not-approved", "model-route-not-tested",
     "runtime-unusable", "selection-changed", "accounts-changed", "plan-not-approvable", "history-rewritten", "cancelled-by-owner", "check-broken", "fails-on-original-code",
-    "review-unusable", "rule-files-unverified", "leftover-processes", "setup-changed-files", "snapshot-failed", "pull-request-open", "unknown-group-code", "unreadable",
+    "review-unusable", "login-bypass-stopped", "login-bypass-unchecked", "rule-files-unverified", "leftover-processes", "setup-changed-files", "snapshot-failed", "pull-request-open", "unknown-group-code", "unreadable",
     // DISPATCHEXHAUST: why a block was written outside a finished run (see `AutoFixBlockCause`): the start was tried until its budget ran out and the run was lost (Rovara's side, transient),
     // or the owner stopped the run (a person's choice, never retried).
     "dispatch-exhausted", "run-lost", "owner-stopped",
@@ -87,6 +87,12 @@ function failedCheckSignal(checkId, facts) {
 function fixedPersonCode(reason) {
     if (rovaraWords(reason) === WORKFLOW_BLOCK_REASONS.leftoverProcesses)
         return "leftover-processes";
+    // N4: a login bypass the one send back did not remove: nothing is opened and a person decides.
+    if (reason === WORKFLOW_BLOCK_REASONS.loginBypassStopped)
+        return "login-bypass-stopped";
+    // N4: the change could not be read to check it: held for a person (fail closed).
+    if (reason === WORKFLOW_BLOCK_REASONS.loginBypassUnchecked)
+        return "login-bypass-unchecked";
     if (reason === WORKFLOW_BLOCK_REASONS.setupChangedFiles)
         return "setup-changed-files";
     return isCandidateCaptureBlockReason(reason) ? "snapshot-failed" : undefined;
@@ -95,6 +101,9 @@ function fixedPersonCode(reason) {
 function fixedCodeFault(reason) {
     if (reason === WORKFLOW_BLOCK_REASONS.regressionFound)
         return "regression-found";
+    // N4: a login bypass the change added: the one send back to remove it.
+    if (reason === WORKFLOW_BLOCK_REASONS.loginBypassAdded)
+        return "login-bypass-added";
     return reason === WORKFLOW_BLOCK_REASONS.unplannedTestChanges ? "unplanned-test-change" : undefined;
 }
 /** A result the task goes on from because the unchanged code failed it the same way: not a fault to fix (a command that could not run is still the person's, as it was). */
@@ -245,13 +254,13 @@ export function classifyBlockedWorkflow(workflow, facts = {}) {
 }
 /** The class of every code (the signal constructors above are the source; a test drives each code through the real classifier and keeps this table equal to them). A new code is a compile error here until it is placed. */
 export const AUTO_FIX_CODE_CLASS = {
-    "build-failed": "code", "app-exited": "code", "app-unhealthy": "code", "seed-failed": "code", "e2e-assertion-failed": "code", "check-failed": "code", "new-failing-test": "code", "review-findings": "code", "regression-found": "code", "unplanned-test-change": "code", "round-refused": "code",
+    "build-failed": "code", "app-exited": "code", "app-unhealthy": "code", "seed-failed": "code", "e2e-assertion-failed": "code", "check-failed": "code", "new-failing-test": "code", "review-findings": "code", "regression-found": "code", "unplanned-test-change": "code", "login-bypass-added": "code", "round-refused": "code",
     "deadline-exceeded": "transient", "executor-failed": "transient", "executor-result-mismatch": "transient", "mock-unavailable": "transient", "model-channel-unavailable": "transient", "cancelled": "transient",
     "evidence too large": "transient", "check-runner-failed": "transient", "check-not-started": "transient", "review-not-run": "transient", "review-run-failed": "transient", "provider-outage": "transient", "runner-busy": "transient",
     "setup-failed-in-task": "transient", "host-blocked": "transient", "build-host-offline": "transient", "runtime-renewed": "transient",
     "runtime-expired": "person", "runtime-environment-drifted": "transient", "model-environment-unsafe": "person", "login-failed": "person", "model-route-changed-reapprove": "person", "agent-route-not-approved": "person",
     "model-route-not-tested": "person", "runtime-unusable": "person", "selection-changed": "person", "accounts-changed": "person", "plan-not-approvable": "person", "history-rewritten": "person", "cancelled-by-owner": "person",
-    "check-broken": "person", "fails-on-original-code": "person", "review-unusable": "person", "rule-files-unverified": "person", "leftover-processes": "person", "setup-changed-files": "person", "snapshot-failed": "person", "pull-request-open": "person",
+    "check-broken": "person", "fails-on-original-code": "person", "review-unusable": "person", "login-bypass-stopped": "person", "login-bypass-unchecked": "person", "rule-files-unverified": "person", "leftover-processes": "person", "setup-changed-files": "person", "snapshot-failed": "person", "pull-request-open": "person",
     "unknown-group-code": "person", "unreadable": "person", "dispatch-exhausted": "transient", "run-lost": "transient", "owner-stopped": "person", "base-merged": "transient",
     "e2e-evidence-unknown": "unclear", "check-result-unknown": "unclear", "check-failed-cause-unknown": "unclear",
 };

@@ -1,0 +1,58 @@
+import { z } from "zod";
+/**
+ * The independent review of a test Rovara wrote in its own change (owner decision, 2026-12-10). The test counts as proof of a requirement ONLY after a reviewer that is a separate model call, not the
+ * builder, passes it. The reviewer sees only the requirement, the test file diff and the base and candidate test-proof results, and answers three questions, each with a one-line reason:
+ *
+ *  1. `checks`: does the test really check what the requirement asks (the named element or text, the named role)?
+ *  2. `failsForRightReason`: does it fail on the old code for the right reason (an assertion about the requirement, not a load error or an unrelated failure)?
+ *  3. `real`: is it a real test, not rigged to pass (no always-true asserts, no mocking the thing under test, no skipped branches)?
+ *
+ * All three must pass, or the requirement reads "Not proven: Rovara's test didn't pass review (<fixed sentence for the failed question>)". A reviewer that could not run (a model error, a spending limit, an answer that does not
+ * read) is "not checked", never proven. The verdict and its reasons are kept on the proof record (`ProofRequirement.testReview`). Pure zod, browser-safe.
+ */
+export declare const TEST_REVIEW_QUESTIONS: readonly ["checks", "failsForRightReason", "real"];
+export type TestReviewQuestion = (typeof TEST_REVIEW_QUESTIONS)[number];
+/** The longest reason kept. A reason is a model's words: one line, cut, and never more than this on any page. */
+export declare const TEST_REVIEW_REASON_MAX = 160;
+/** One line, no control or format characters, cut at the limit. Nothing a model wrote reaches a page in any other shape. */
+export declare function oneLineReason(text: string): string;
+declare const AnswerSchema: z.ZodObject<{
+    pass: z.ZodBoolean;
+    reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+}, z.core.$strict>;
+export type TestReviewAnswer = z.infer<typeof AnswerSchema>;
+/** What the reviewer answered. A pass with no reason is accepted; a refusal with no reason is not (a "no" has to say why). */
+export declare const TestReviewVerdictSchema: z.ZodObject<{
+    checks: z.ZodObject<{
+        pass: z.ZodBoolean;
+        reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+    }, z.core.$strict>;
+    failsForRightReason: z.ZodObject<{
+        pass: z.ZodBoolean;
+        reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+    }, z.core.$strict>;
+    real: z.ZodObject<{
+        pass: z.ZodBoolean;
+        reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export type TestReviewVerdict = z.infer<typeof TestReviewVerdictSchema>;
+/** The verdict as the record keeps it: the reviewer's answers, or that it could not run. */
+export type TestReviewOutcome = {
+    ran: true;
+    verdict: TestReviewVerdict;
+} | {
+    ran: false;
+    failure: string;
+};
+/** Reads a reviewer's reply. The reply is untrusted: anything that is not exactly the three answers is `undefined` (the review did not run). A reason longer than the limit is cut, not refused. */
+export declare function readTestReviewVerdict(reply: unknown): TestReviewVerdict | undefined;
+/** All three questions passed. */
+export declare const testReviewPasses: (verdict: TestReviewVerdict) => boolean;
+/** The first question that failed, in the order asked, with its reason. */
+export declare function firstFailedReview(verdict: TestReviewVerdict): {
+    question: TestReviewQuestion;
+    reason: string;
+} | undefined;
+export declare function testReviewFailureWords(verdict: TestReviewVerdict): string;
+export {};

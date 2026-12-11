@@ -1,29 +1,17 @@
-// ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words. Code writes `provenBy` on every proven requirement of the proof record (Code #2062,
-// `PROVEN_BY` and `PROVEN_BY_WORDS` in its contracts `proof-record.ts` and `proof-words.ts`); this file MIRRORS those words so the page draws them without computing a verdict. The vendored
-// contracts (vendor/contracts) predate #2062, so `provenBy` is not in their types yet: the proof record is read with loose objects, the member arrives intact, and `provenByOf` reads it
-// tolerantly (a value this list does not know reads "Proven (this page can't show how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name). When Code's #2062 is merged and the vendor tree is updated (`npm run contracts:vendor`), replace this list with an import
-// from `@agentx/contracts/web` (`PROVEN_BY`, `PROVEN_BY_WORDS`) and delete the mirror; `tests/web/task-view-proof-how-1210.test.ts` pins the words until then.
-import type { ProofRequirement, ProofSummary } from "@agentx/contracts/web";
+// ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words, and the four states with their reason (ONE-PLAN 1210 UX). The ways and their words are Code's (`PROVEN_BY`,
+// `PROVEN_BY_WORDS` and `provenByWordFor` in the vendored contracts): this file draws them and keeps only what the page itself says. A `provenBy` this page does not know (a newer Code) reads "Proven (this page can't show
+// how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name. A row says its state and its reason together: Proven (how), Not proven (why), Couldn't check (why), Failed (what failed).
+import { PROOF_SHOWN_WORDS, PROVEN_BY, proofReasonOf, provenByWordFor, type ProofRequirement, type ProofShownState, type ProofSummary, type ProvenBy } from "@agentx/contracts/web";
+import { shownStateOf } from "./words.js";
 
-/** The ways a requirement is proven, strongest first (Code's `PROVEN_BY`, #2062 43a7d1d48). The last is the weakest. */
-export const PROVEN_BY = ["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test", "file-read"] as const;
-export type ProvenBy = (typeof PROVEN_BY)[number];
-
-/** The words of each way, exactly as the owner said them (Code's `PROVEN_BY_WORDS`). */
-export const PROVEN_BY_WORDS: Readonly<Record<ProvenBy, string>> = {
- "browser-signed-in": "Proven: signed-in browser check",
- "browser-signed-out": "Proven: browser check (signed out)",
- "test-simulated-sign-in": "Proven: test (sign-in simulated)",
- test: "Proven: test",
- "file-read": "Proven: file contents read",
-};
-
-/** A `provenBy` this page does not know: it must not claim a way it cannot name, so it says it cannot show how (a newer Code may have added one). Ranked after every way Code lists, as the weakest. */
+/** A `provenBy` this page does not know: it must not claim a way it cannot name, so it says it cannot show how. Ranked after every way Code lists, as the weakest. */
 export const UNKNOWN_WAY = "unknown" as const;
 export type ProvenWay = ProvenBy | typeof UNKNOWN_WAY;
 export const UNKNOWN_WAY_WORDS = "Proven (this page can't show how; reload for the latest version)";
 const WAYS: readonly ProvenWay[] = [...PROVEN_BY, UNKNOWN_WAY];
-export const wordsOfWay = (way: ProvenWay): string => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : PROVEN_BY_WORDS[way]);
+type Requirements = Pick<ProofSummary, "requirements">;
+/** The words of one way, for the requirements that were proven that way (a stand-in sign-in names its service when the records agree). */
+export const wordsOfWay = (way: ProvenWay, requirements: readonly ProofRequirement[] = []): string => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : provenByWordFor(way, requirements.filter(item => provenByOf(item) === way)));
 
 /** The one muted line under a signed-in browser check: whose account signed in, and that the live site was never touched. */
 export const SANDBOX_NOTE = "Signed in with accounts Rovara made in its own sandbox. Not your live site.";
@@ -39,29 +27,31 @@ export function provenByOf(requirement: ProofRequirement): ProvenWay | undefined
 }
 
 /** The distinct ways the proven requirements were proven, strongest first, so the same record always reads the same. */
-export function distinctWays(proof: Pick<ProofSummary, "requirements">): ProvenWay[] {
- const seen = new Set(proof.requirements.filter(item => item.status === "proven").map(provenByOf));
+export function distinctWays(proof: Requirements): ProvenWay[] {
+ const seen = new Set(proof.requirements.filter(item => shownStateOf(item) === "proven").map(provenByOf));
  return WAYS.filter(way => seen.has(way));
 }
 
 /** One sentence per way: "Proven: signed-in browser check. Proven: test." Undefined when no proven requirement says how. */
-export function howLine(proof: Pick<ProofSummary, "requirements">): string | undefined {
+export function howLine(proof: Requirements): string | undefined {
  const ways = distinctWays(proof);
- return ways.length === 0 ? undefined : ways.map(way => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : `${PROVEN_BY_WORDS[way]}.`)).join(" ");
+ return ways.length === 0 ? undefined : ways.map(way => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : `${wordsOfWay(way, proof.requirements)}.`)).join(" ");
 }
 
-/** Whether any requirement was proven by a browser signed in (the sandbox line is owed beside it). */
-export const usedSandboxAccounts = (proof: Pick<ProofSummary, "requirements">): boolean => distinctWays(proof).includes("browser-signed-in");
+/** Whether any requirement was proven by a browser signed in (the sandbox line is owed beside it): a real sign-in, or a Rovara stand-in for a hosted one. */
+export const usedSandboxAccounts = (proof: Requirements): boolean => distinctWays(proof).some(way => way === "browser-signed-in" || way === "browser-signed-in-standin");
 
 /**
- * The result cell of one requirement: its word, and the one sentence that goes with it. Proven says HOW (Code's words); a proven requirement from a Code that does not say how reads plain "Proven".
- * Anything not proven (checked and failed, or no check covers it) reads "Not proven"; one with a picture says the picture is evidence beside it, never its proof.
+ * The result cell of one requirement: its state, and the sentence that goes with it.
+ * Proven says HOW (Code's words; a proven requirement from a Code that does not say how reads plain "Proven"); Not proven, Couldn't check and Failed carry Code's own reason (an older Code sends none: a Not proven requirement with a
+ * picture says the picture is evidence beside it, never its proof, and every other row says its state alone, never a reason made up here).
  */
-export function requirementResult(requirement: ProofRequirement): { word: string; sentence?: string } {
- if (requirement.status === "proven") {
+export function requirementResult(requirement: ProofRequirement): { state: ProofShownState; word: string; sentence?: string } {
+ const state = shownStateOf(requirement);
+ if (state === "proven") {
   const way = provenByOf(requirement);
-  return way === undefined ? { word: "Proven" } : { word: wordsOfWay(way) };
+  return way === undefined ? { state, word: PROOF_SHOWN_WORDS.proven } : { state, word: wordsOfWay(way, [requirement]) };
  }
- const picture = requirement.evidence.some(item => item.kind === "picture");
- return { word: "Not proven", ...(picture ? { sentence: PICTURE_ONLY_WORDS } : {}) };
+ const reason = proofReasonOf(requirement.reason) ?? (state === "not_proven" && requirement.evidence.some(item => item.kind === "picture") ? PICTURE_ONLY_WORDS : undefined);
+ return { state, word: PROOF_SHOWN_WORDS[state], ...(reason === undefined ? {} : { sentence: reason }) };
 }

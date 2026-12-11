@@ -1,5 +1,7 @@
+import { BROWSER_EVIDENCE_ASSERTION_RESULTS, type BrowserEvidenceAssertionResult } from "./browser-evidence-assertion-results.js";
 import { z } from "zod";
 import { type ArtifactRef, type EvidenceCheckV2, type EvidencePackV2 } from "./evidence.js";
+import { type BrowserTracePair } from "./browser-evidence-trace.js";
 /** The project setting (a row of the policy registry, `POLICY_FIELDS`): `off` today and in every preset; only an explicit `on` runs anything. */
 export declare const BROWSER_EVIDENCE_SETTING = "browser_evidence";
 /** Whether a resolved policy turns browser evidence on. Fails closed: anything but a `resolved` policy whose own value for the setting is exactly `on` is off. */
@@ -124,9 +126,19 @@ export type BrowserEvidenceRecipe = z.infer<typeof BrowserEvidenceRecipeSchema>;
 /** Whether a recipe asks for video on failure. Fails closed: only a recipe that parses whole, with `video: { fixtureDataOnly: true }` and no sign-in, wants one. */
 export declare function browserEvidenceVideoWanted(recipe: unknown): boolean;
 /** Why a run, or one page of it, has no before and after pictures. Fixed words, never an error's own text. */
-export declare const BROWSER_EVIDENCE_NOT_RUN_REASONS: readonly ["no_recipe", "no_changed_page", "changes_unreadable", "too_many_changed_files", "app_did_not_start", "page_did_not_load", "capture_failed", "over_size_cap", "masked_content", "time_limit", "not_stored", "sign_in_not_set", "sign_in_failed"];
+export declare const BROWSER_EVIDENCE_NOT_RUN_REASONS: readonly ["no_recipe", "no_changed_page", "changes_unreadable", "too_many_changed_files", "app_did_not_start", "page_did_not_load", "capture_failed", "over_size_cap", "masked_content", "time_limit", "not_stored", "sign_in_not_set", "sign_in_failed", "app_not_started"];
 export type BrowserEvidenceNotRunReason = (typeof BROWSER_EVIDENCE_NOT_RUN_REASONS)[number];
 export declare const BROWSER_EVIDENCE_NOT_RUN_WORDS: Record<BrowserEvidenceNotRunReason, string>;
+/** The reasons a run says as "Couldn't check" and not "Not run": nothing was tried, because Rovara has no proven way to start the app. */
+export declare const BROWSER_EVIDENCE_COULDNT_CHECK_REASONS: readonly BrowserEvidenceNotRunReason[];
+export declare const BROWSER_EVIDENCE_COULDNT_CHECK_PREFIX = "Couldn't check: ";
+export declare const BROWSER_EVIDENCE_NOT_RUN_PREFIX = "Not run: ";
+/** One reason as the fixed line every surface writes ("Not run: the page did not load", "Couldn't check: Rovara could not start the app"). */
+export declare const browserEvidenceNotRunLine: (reason: BrowserEvidenceNotRunReason) => string;
+/** Whether a pack row's reason is written as a not-run line (either prefix); the words after it are then read by `browserEvidenceNotRunReasonOfLine`. */
+export declare const isBrowserEvidenceNotRunLine: (line: string) => boolean;
+/** The reason a fixed line (`browserEvidenceNotRunLine`) says, or undefined for words that are none of the fixed ones. */
+export declare function browserEvidenceNotRunReasonOfLine(line: string): BrowserEvidenceNotRunReason | undefined;
 /** Why a video of a failed page is not kept. Fixed words, never an error's own text. */
 export declare const BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS: readonly ["over_size_cap", "withheld", "not_recorded", "not_stored"];
 export type BrowserEvidenceVideoNotKeptReason = (typeof BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS)[number];
@@ -226,11 +238,22 @@ export type BrowserEvidenceRouteResult<Shot, Video = Shot> = ({
         before: Count;
         after: Count;
     };
+    trace?: BrowserTracePair;
 } & VideoOf<Video>) | ({
     route: string;
     status: "not_run";
     reason: BrowserEvidenceNotRunReason;
 } & VideoOf<Video>);
+/** Rung 2: what the executor says of one page assertion on one side (`browser-evidence-assertion-results.ts`). */
+export { BROWSER_EVIDENCE_ASSERTION_RESULTS, type BrowserEvidenceAssertionResult };
+/** One assertion of the plan's page checks, with its verdict on the base code and on the change, from the same run. The assertion's own words are the plan's, never repeated here. */
+export type BrowserEvidenceAssertionRow = {
+    id: string;
+    before: BrowserEvidenceAssertionResult;
+    after: BrowserEvidenceAssertionResult;
+};
+/** The most assertion rows a run holds (`PAGE_ASSERTIONS_MAX`, page-checks.ts). */
+export declare const BROWSER_EVIDENCE_ASSERTIONS_MAX = 20;
 type RunResult<Shot, Video = Shot> = {
     isolation: BrowserEvidenceIsolation;
     durationMs: number;
@@ -239,7 +262,23 @@ type RunResult<Shot, Video = Shot> = {
     moreNotShown: number;
     /** The whole run did not happen (no page was opened). */
     notRun?: BrowserEvidenceNotRunReason;
+    /** Rung 2: the verdicts of the plan's page assertions on both sides. Present only for a run that was sent assertions. Visual evidence only: nothing here says a requirement is proven (`pageCheckProofOf` does). */
+    assertions?: BrowserEvidenceAssertionRow[];
+    /** Rung 2: the digest of the page checks these verdicts answer (the approved plan's `pageChecks`, set by the broker from the dispatch it recorded, never by the worker). Verdicts are read only for a plan with this same digest. */
+    assertionsFor?: string;
+    /** Rung 3: one row per signed-in unit (a requirement's signed-in check), as the worker's runner kept it (`SignedInUnitRow`, signed-in-plan.ts: verdicts only). Read back only through that schema, and only for the digest in `signedInFor`. */
+    signedIn?: BrowserEvidenceSignedInRow[];
+    /** Rung 3: the digest of the signed-in checks these rows answer (set by the broker from the dispatch it recorded, never by the worker). */
+    signedInFor?: string;
 };
+/** The wire's own bound on a signed-in row: a shape (`claimId`, `status`) and a size; the strict reading is `SignedInUnitRowSchema`, applied by the broker before a row is kept and again before it is believed. */
+export type BrowserEvidenceSignedInRow = {
+    claimId: string;
+    status: "ran" | "not_run";
+    [member: string]: unknown;
+};
+export declare const BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX = 6;
+export declare const BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS = 6000;
 export type BrowserEvidenceCaptured = RunResult<BrowserEvidenceShot>;
 /** What the pack and the pull request are written from: the screenshots (and videos) as stored refs. */
 export type BrowserEvidenceOutcome = RunResult<ArtifactRef>;
@@ -266,4 +305,3 @@ export declare function addBrowserEvidenceToPack(pack: EvidencePackV2, outcome: 
 export declare function browserEvidenceLines(outcome: BrowserEvidenceOutcome | undefined, options: {
     taskLink?: string | undefined;
 }): string[];
-export {};

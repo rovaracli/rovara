@@ -17,17 +17,17 @@ export declare const TicketStatusMapSchema: z.ZodObject<{
 export type TicketStatusMap = z.infer<typeof TicketStatusMapSchema>;
 /**
  * How much Rovara writes on a ticket (owner decision 254z d, design B5), widest last. Everyone who can see the ticket sees it, so it is a project setting and nothing gets wider by itself:
- *   status_only     today's five fixed comments (the task's title, the moment and the pull request's link), nothing else. The default for every project that exists and for a laptop;
+ *   status_only     today's five fixed comments (the task's title, the moment and the pull request's link), nothing else. Kept for a project that saved it on purpose; no longer the default;
  *   decisions       the status, plus one thread on the ticket (a root comment edited in place) that records each question with its answer and each approval: what, who, where. No plan summary;
  *   plan_decisions  that, plus the plan's summary (the lines of the decision card) with its risk and estimate in the root;
- *   full            that, plus replies in the thread when a person must act (a question, the plan ready) and when the pull request opens.
+ *   full            that, plus replies in the thread when a person must act (a question, the plan ready) and when the pull request opens. The default for every project (owner, 2026-12-11): one root comment edited in place.
  * "Off" is `comments: false`, as before.
  */
 export declare const TICKET_UPDATE_LEVELS: readonly ["status_only", "decisions", "plan_decisions", "full"];
 export declare const TicketUpdateLevelSchema: z.ZodEnum<{
     full: "full";
-    status_only: "status_only";
     decisions: "decisions";
+    status_only: "status_only";
     plan_decisions: "plan_decisions";
 }>;
 export type TicketUpdateLevel = z.infer<typeof TicketUpdateLevelSchema>;
@@ -36,7 +36,7 @@ export declare const DEFAULT_TICKET_UPDATE_LEVEL: TicketUpdateLevel;
  * A project's ticket updates.
  *   comments        post a comment at each moment (on by default: the ticket asked for the work);
  *   changeStatus    "Also change the ticket's status" (OFF by default), to the names in `statuses`;
- *   level           how much goes on the ticket (`TICKET_UPDATE_LEVELS`). Absent: `status_only`, so every setting saved before the levels existed keeps writing exactly what it wrote.
+ *   level           how much goes on the ticket (`TICKET_UPDATE_LEVELS`). Absent: `full` (owner, 2026-12-11: every project's ticket shows the plan card); a project that saved `status_only` on purpose keeps it.
  * A task only its owner (or a named few) can see NEVER writes to a public tracker (a GitHub issue in a repository that is not private): an owner rule, with no project switch.
  */
 export declare const TicketUpdatesSettingsSchema: z.ZodObject<{
@@ -51,8 +51,8 @@ export declare const TicketUpdatesSettingsSchema: z.ZodObject<{
     }, z.core.$strict>;
     level: z.ZodOptional<z.ZodEnum<{
         full: "full";
-        status_only: "status_only";
         decisions: "decisions";
+        status_only: "status_only";
         plan_decisions: "plan_decisions";
     }>>;
 }, z.core.$strict>;
@@ -65,7 +65,7 @@ export declare const DEFAULT_TICKET_UPDATES: Readonly<TicketUpdatesSettings>;
  * one plain line who will see it) saves this; nothing reads it as the default of a project that has settings already. Existing projects and a laptop stay on `DEFAULT_TICKET_UPDATES`.
  */
 export declare const NEW_HOSTED_TICKET_UPDATES: Readonly<TicketUpdatesSettings>;
-/** The level a project's settings give: absent is `status_only`. */
+/** The level a project's settings give: absent is `full`; an explicit level (`status_only` too) is kept. */
 export declare function ticketUpdateLevelOf(settings: Pick<TicketUpdatesSettings, "level">): TicketUpdateLevel;
 /** The plain line the connect step and the setting show beside the choice: who will see what. */
 export declare const TICKET_UPDATE_LEVEL_WORDS: Readonly<Record<TicketUpdateLevel, string>>;
@@ -84,8 +84,8 @@ export declare const TicketUpdatesPutBodySchema: z.ZodObject<{
         }, z.core.$strict>;
         level: z.ZodOptional<z.ZodEnum<{
             full: "full";
-            status_only: "status_only";
             decisions: "decisions";
+            status_only: "status_only";
             plan_decisions: "plan_decisions";
         }>>;
     }, z.core.$strict>;
@@ -119,8 +119,8 @@ export declare const TicketUpdatesViewSchema: z.ZodObject<{
         }, z.core.$strict>;
         level: z.ZodOptional<z.ZodEnum<{
             full: "full";
-            status_only: "status_only";
             decisions: "decisions";
+            status_only: "status_only";
             plan_decisions: "plan_decisions";
         }>>;
     }, z.core.$strict>;

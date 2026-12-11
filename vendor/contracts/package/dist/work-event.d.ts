@@ -57,10 +57,10 @@ export declare const WORK_EVENT_BLOCK_CAUSES: readonly ["checks_failed", "run_fa
 export declare const WorkEventFailureCauseSchema: z.ZodEnum<{
     other: "other";
     checks_failed: "checks_failed";
+    review_failed: "review_failed";
     run_failed: "run_failed";
     no_code_change: "no_code_change";
     plan_failed: "plan_failed";
-    review_failed: "review_failed";
     pr_update_failed: "pr_update_failed";
     ci_fix_gave_up: "ci_fix_gave_up";
     branch_sync_failed: "branch_sync_failed";
@@ -71,11 +71,11 @@ export declare const WorkEventBlockCauseSchema: z.ZodEnum<{
     checks_failed: "checks_failed";
     cancelled: "cancelled";
     budget_exhausted: "budget_exhausted";
+    review_failed: "review_failed";
     pr_closed: "pr_closed";
     run_failed: "run_failed";
     no_code_change: "no_code_change";
     plan_failed: "plan_failed";
-    review_failed: "review_failed";
     pr_update_failed: "pr_update_failed";
     ci_fix_gave_up: "ci_fix_gave_up";
     branch_sync_failed: "branch_sync_failed";
@@ -152,8 +152,8 @@ export declare const WorkEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     step: z.ZodString;
     outcome: z.ZodEnum<{
         failed: "failed";
-        stopped: "stopped";
         done: "done";
+        stopped: "stopped";
     }>;
     cause: z.ZodOptional<z.ZodEnum<{
         other: "other";
@@ -161,11 +161,11 @@ export declare const WorkEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         checks_failed: "checks_failed";
         cancelled: "cancelled";
         budget_exhausted: "budget_exhausted";
+        review_failed: "review_failed";
         pr_closed: "pr_closed";
         run_failed: "run_failed";
         no_code_change: "no_code_change";
         plan_failed: "plan_failed";
-        review_failed: "review_failed";
         pr_update_failed: "pr_update_failed";
         ci_fix_gave_up: "ci_fix_gave_up";
         branch_sync_failed: "branch_sync_failed";
@@ -331,10 +331,10 @@ export declare const WorkEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     cause: z.ZodEnum<{
         other: "other";
         checks_failed: "checks_failed";
+        review_failed: "review_failed";
         run_failed: "run_failed";
         no_code_change: "no_code_change";
         plan_failed: "plan_failed";
-        review_failed: "review_failed";
         pr_update_failed: "pr_update_failed";
         ci_fix_gave_up: "ci_fix_gave_up";
         branch_sync_failed: "branch_sync_failed";

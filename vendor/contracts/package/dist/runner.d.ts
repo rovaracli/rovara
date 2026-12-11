@@ -526,8 +526,8 @@ export declare const RunnerHeartbeatAckSchema: z.ZodDiscriminatedUnion<[z.ZodObj
 }, z.core.$strict>, z.ZodObject<{
     action: z.ZodEnum<{
         expired: "expired";
-        cancel: "cancel";
         revoked: "revoked";
+        cancel: "cancel";
     }>;
 }, z.core.$strict>], "action">;
 export type RunnerHeartbeatAck = z.infer<typeof RunnerHeartbeatAckSchema>;

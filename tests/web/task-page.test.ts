@@ -11,7 +11,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { readComments, readPlan, readTaskList, stageOf, stepOf, workRows, STOPPED_DROPPED_DAYS, STOPPED_TO_EARLIER_DAYS } from "../../packages/ui/src/api/work.js";
-import { StepMini, StepRail } from "../../packages/ui/src/design/StepRail.js";
+import { StepRail } from "../../packages/ui/src/design/StepRail.js";
 import { CriterionRow } from "../../packages/ui/src/screens/session/CriterionRow.js";
 import { SpecStep } from "../../packages/ui/src/screens/session/SpecStep.js";
 import { RequestStep } from "../../packages/ui/src/screens/session/RequestStep.js";
@@ -37,9 +37,9 @@ it("marks no step for a task closed before a pull request, and keeps the pull re
   const withPull = readTaskList({ tasks: [task(ID.merge, "Closed after a PR", { status: "CLOSED", workflow: { stage: "CLOSED", state: "COMPLETE", revision: 4 }, pullRequests: [{ repository: "example/web", number: 3, state: "open" }] }, "CLOSED", "COMPLETE")] })[0]!;
   expect(stepOf(withPull)).toBe("pull_request");
   expect([stageOf("request"), stageOf("spec"), stageOf("build"), stageOf("proof"), stageOf("pull_request"), stageOf("merged")]).toEqual(["request", "spec", "build", "proof", "pull_request", "pull_request"]);
-  const f = wrap(h("div", {}, h(StepRail, { step: "closed", tone: "idle" }), h(StepMini, { step: "closed", tone: "idle" })));
+  const f = wrap(h("div", {}, h(StepRail, { step: "closed", tone: "idle" })));
   expect(within(screen.getByRole("list", { name: "Steps of this task" })).getAllByRole("listitem").map(item => item.getAttribute("data-state"))).toEqual(["todo", "todo", "todo", "todo", "todo"]);
-  expect(f.container.querySelector("[aria-current=step]")).toBeNull();expect(screen.getByRole("img", { name: "Closed" })).toBeTruthy();
+  expect(f.container.querySelector("[aria-current=step]")).toBeNull();
 });
 it("moves a task stopped for a week out of Needs you into Ended earlier, and drops it after a month", () => {
   const stopped = (days: number, id: string) => task(id, "Stopped " + String(days), { status: "FAILED" }, "IMPLEMENT", "BLOCKED", minutesAgo(days));

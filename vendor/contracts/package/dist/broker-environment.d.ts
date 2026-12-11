@@ -71,7 +71,7 @@ export interface BrokerNameSpec {
     readonly label?: string;
 }
 /**
- * Two-letter codes, each used once and never given a second meaning: a retired code is not reused.
+ * Two-letter codes, each used once and never given a second meaning: a retired code is not reused. Retired: `pe` (PLAN_EVIDENCE_FUNCTION_NAME, never filled or read; flag audit 2026-12-10).
  */
 export declare const BROKER_NAMES: {
     readonly stateTable: {
@@ -102,11 +102,6 @@ export declare const BROKER_NAMES: {
     readonly turnRecordsTable: {
         readonly code: "tr";
         readonly variable: "TURN_RECORDS_TABLE_NAME";
-        readonly kind: "name";
-    };
-    readonly planEvidenceFunction: {
-        readonly code: "pe";
-        readonly variable: "PLAN_EVIDENCE_FUNCTION_NAME";
         readonly kind: "name";
     };
     readonly slackRequestQueue: {

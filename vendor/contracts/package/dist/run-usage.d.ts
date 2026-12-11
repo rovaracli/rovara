@@ -534,12 +534,12 @@ export declare const RunUsageSampleV1Schema: z.ZodObject<{
         }>;
     }, z.core.$strict>], "state">;
     completionCoverage: z.ZodEnum<{
-        partial: "partial";
         complete: "complete";
+        partial: "partial";
     }>;
     priceCoverage: z.ZodEnum<{
-        partial: "partial";
         complete: "complete";
+        partial: "partial";
     }>;
     endedAt: z.ZodISODateTime;
     revision: z.ZodNumber;

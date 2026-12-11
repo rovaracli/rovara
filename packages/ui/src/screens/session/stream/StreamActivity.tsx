@@ -9,7 +9,7 @@ import { isTechnicalNote, plainAgentWords, plainNote, promptWords, shownParts, s
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { ToolCallLine } from "./ToolCallLine.js";
 import { foldedText, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
-import { metaHeader, metaLabel, type MetaItem } from "./meta-groups.js";
+import { metaHeader } from "./meta-groups.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
 
 /** Where the agent's long or technical text sits, folded, in the stream. */
@@ -44,13 +44,6 @@ export function StreamActivityItem({ item, critic = false, retried = false, revi
    ? <li className={FOLD} data-kind="note" title={title}><details><summary>{TECHNICAL_NOTE}</summary><pre><VisibleText text={item.text} /></pre></details></li>
    : <li className="rv-stream-note" data-kind={item.kind} title={title}><VisibleText text={item.kind === "note" ? plainNote(item.text, reviewOver) : item.kind === "error" ? activityErrorWords(item.text) : item.text} /></li>;
  }
-}
-
-/** A stage's instructions and technical notes under one quiet header, so the same labels are not repeated between its steps. */
-export function StreamMetaGroup({ items }: { items: readonly MetaItem[] }) {
- return <li className={FOLD} data-kind="meta"><details><summary>{metaHeader(items.length)}</summary>
-  {items.map((item, index) => <div key={item.sequence + ":" + item.kind}>{items.findIndex(other => metaLabel(other) === metaLabel(item)) === index && <Text size="xs" c="dimmed">{metaLabel(item)}</Text>}<pre><VisibleText text={item.kind === "message" ? plainAgentWords(item.text) : item.text} /></pre></div>)}
- </details></li>;
 }
 
 /** A run of the agent's prose, tool calls and instructions under one quiet header, closed until pressed (G1204-69). */

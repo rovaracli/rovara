@@ -90,8 +90,8 @@ export declare const SignInClientViewSchema: z.ZodObject<{
     createdAt: z.ZodString;
     audience: z.ZodString;
     updatedAt: z.ZodString;
-    updatedBy: z.ZodString;
     clientId: z.ZodString;
+    updatedBy: z.ZodString;
     redirectUris: z.ZodArray<z.ZodString>;
     loopback: z.ZodBoolean;
     fullAccess: z.ZodOptional<z.ZodLiteral<true>>;

@@ -12,7 +12,7 @@ import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { BudgetBanner } from "../../packages/ui/src/design/BudgetBanner.js";
 import { EvalResult } from "../../packages/ui/src/design/EvalResult.js";
-import { StepMini, StepRail } from "../../packages/ui/src/design/StepRail.js";
+import { StepRail } from "../../packages/ui/src/design/StepRail.js";
 import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
 import { CriterionRow } from "../../packages/ui/src/screens/session/CriterionRow.js";
 import { FailingTests, ProofStep } from "../../packages/ui/src/screens/session/ProofStep.js";
@@ -110,11 +110,10 @@ it("draws a finished mark only where the served stage is past the section in the
   f.unmount();
   wrap(h(StepRail, { step: "merged", tone: "ok" }));expect(screen.getAllByRole("listitem").every(item => item.getAttribute("data-state") === "todo")).toBe(true);
 });
-it("makes each step a button when it can be selected, and tells the mini bars apart for a screen reader", () => {
-  const onSelect = vi.fn();wrap(h("div", {}, h(StepRail, { step: "spec", tone: "wait", onSelect, selected: "spec" }), h(StepMini, { step: "proof", tone: "ok" })));
+it("makes each step a button when it can be selected", () => {
+  const onSelect = vi.fn();wrap(h("div", {}, h(StepRail, { step: "spec", tone: "wait", onSelect, selected: "spec" })));
   fireEvent.click(screen.getByRole("button", { name: /Build/u }));expect(onSelect).toHaveBeenCalledWith("build");
   expect(screen.getByRole("button", { name: /Spec/u }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByRole("img", { name: "Proof, done" })).toBeTruthy();
 });
 it("draws an eval box only from what Code sent, red when it failed, and refuses nonsense", () => {
   const f = wrap(h(EvalResult, { passed: 405, total: 420, bar: 0.97, failed: true }));
