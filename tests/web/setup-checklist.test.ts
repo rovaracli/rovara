@@ -40,7 +40,7 @@ function checklist(extra: Record<string, unknown> = {}) {
   };
 }
 
-interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown }
+interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown; run?: unknown }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request) => {
     if (request.path === "/v1/app/projects/web/setup-status") return options.status?.() ?? { status: 200, body: checklist() };
@@ -54,6 +54,7 @@ function mount(element: ReactElement, options: Options = {}) {
     if (request.path === "/v1/app/nav") { const nav = navFixture(); return { status: 200, body: { ...nav, me: { ...nav.me, orgRole: options.role ?? "owner" }, projects: (options.projects ?? ["web"]).map((name) => ({ name, agents: [] })) } }; }
     if (request.path === "/v1/app/me") { const me = meFixture(); me.developer.orgRole = options.role ?? "owner"; return { status: 200, body: me }; }
     if (request.path === "/v1/app/projects/web/environment" && options.environment !== undefined) return { status: 200, body: options.environment };
+    if (request.path === "/v1/app/projects/web/environment/session" && options.run !== undefined) return { status: 200, body: options.run };
     if (request.path === "/v1/app/projects/web/lifecycle") return { status: 200, body: { status: options.archived ? "archived" : "active", actions: options.role === "member" ? [] : [options.archived ? "restore" : "archive"] } };
     return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
@@ -136,6 +137,28 @@ describe("the project checklist", () => {
     expect(document.body.textContent ?? "").not.toMatch(/has not run it yet/iu);
     if (status === "failed") expect(next.textContent).toContain("A test command failed.");
     f.close();
+  });
+
+  it("while the setup run is going, the checklist links to its live view; with no run going it does not", async () => {
+    const running = { state: "running", status: "running", approval: "none" }, body = (setupRun: object) => ({ status: 200, body: checklist({ setupRun, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, firstTask: { state: "needs_you", hasTask: false, canStart: true } }) });
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => body(running), run: { status: "running", sessionId: "ses_abcde12345abcde12345", taskId: "t1" } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe("/app/sessions/ses_abcde12345abcde12345");
+    f.close();
+    const g = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => body({ state: "needs_you", status: "failed", approval: "none" }) });
+    await screen.findByTestId("checklist-next-setup");
+    expect(screen.queryByRole("link", { name: "Watch it" })).toBeNull();
+    g.close();
+  });
+
+  it("a run that names only its task (or a session id that is not one) links to the task's own address, never a task id as a session id", async () => {
+    const running = { state: "running", status: "running", approval: "none" }, body = () => ({ status: 200, body: checklist({ setupRun: running, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, firstTask: { state: "needs_you", hasTask: false, canStart: true } }) });
+    const task = "11111111-1111-4111-8111-111111111111";
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    f.close();
+    const g = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", sessionId: task, taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    g.close();
   });
 
   it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {

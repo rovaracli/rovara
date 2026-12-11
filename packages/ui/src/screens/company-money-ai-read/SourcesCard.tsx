@@ -22,11 +22,15 @@ export const connectedCount = (rows: readonly SourceRow[]) => rows.filter(row =>
 const chip = (state: SourceRow['state']) => state === 'connected' ? <FactChip icon="tick">Connected</FactChip> : state === 'not-connected' ? <FactChip dashed>Not connected</FactChip> : state === 'not-available' ? <FactChip dashed>Not available</FactChip> : <Unknown />;
 type Snapshot = { order: readonly SourceOrderId[]; sources: readonly Fact[] };
 /** The card shell stays mounted while the read loads or fails, so "Connect company AI" and its open dialog never unmount with the read. */
-/** The one wording for the counts, from the same rows the table lists: "3 connected · 2 in your order". Nothing when the read left a source's state unanswered or listed no row. */
+/**
+ * The one wording for the counts, from the same rows the table lists: "3 connected · 2 in your order". With no order saved Rovara's AI is the source in use, so the second half says that
+ * ("1 connected · Rovara's AI in use"), never "0 in your order". Nothing when the read left a source's state unanswered or listed no row. The page shows it once, on this card.
+ */
 export function sourceCountWords(snapshot: Snapshot): string | undefined {
  const rows = sourceRows(snapshot);
  if (snapshot.sources.length === 0 || rows.length === 0 || rows.some(row => row.state === 'unknown')) return undefined;
- return `${String(connectedCount(rows))} connected · ${String(rows.filter(row => row.inOrder).length)} in your order`;
+ const inOrder = rows.filter(row => row.inOrder).length;
+ return `${String(connectedCount(rows))} connected · ${snapshot.order.length === 0 ? "Rovara's AI in use" : `${String(inOrder)} in your order`}`;
 }
 export function SourcesCard({ snapshot, actions, children }: { snapshot: Snapshot | undefined; actions: ReactNode; children: ReactNode }) {
  const words = snapshot === undefined ? undefined : sourceCountWords(snapshot);
