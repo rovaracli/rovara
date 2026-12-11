@@ -5,12 +5,14 @@
 import { useId, useState, type ReactNode } from "react";
 import { PLAN_CARD_WORDS, planCardApprovalCovers, planCardApproveLabel, planCardCostRow, planCardCountsWith, planCardUsd, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
+import { Button } from "../../design/Button.js";
 import { ActionButton, Banner, FactRows, needsWords, type PressForm, type Presser } from "./parts.js";
-import { CARD_WORDS, approvalFieldsOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
+import { CARD_WORDS, OVERRIDE_REASON_LIMITS, approvalFieldsOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 import { agoWords } from "./words.js";
 
-const APPROVE = /(?:^|[._-])approve$/u, REQUEST_CHANGES = /request-changes$/u;
+const APPROVE = /(?:^|[._-])approve$/u, APPROVE_ANYWAY = /(?:^|[._-])approve-anyway$/u, REQUEST_CHANGES = /request-changes$/u;
+const isReasonId = (id: string): boolean => id === "override_reason";
 const lowerFirst = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`;
 /** Every numbered line the plan has, as Code counts it (`requirementsTotal`; an older Code sends only how many top-level ones it left out). */
 const cardTotal = (card: PlanCard): number => card.requirementsTotal ?? card.requirements.length + card.requirementsMore;
@@ -76,7 +78,7 @@ function Question({ field, left, answers, onChange }: { field: ApprovalField; le
  const id = useId(), required = field.required && <span className="rv-tv-muted"> (required)</span>;
  if (field.kind === "text") return <div className="rv-tv-plan-question" data-testid={`plan-card-field-${field.id}`}>
   <label htmlFor={id}>{field.label}{required}</label>
-  <textarea id={id} rows={2} maxLength={500} value={answers.words[field.id] ?? ""} onChange={event => { onChange({ ...answers, words: { ...answers.words, [field.id]: event.target.value } }); }} />
+  <textarea id={id} rows={isReasonId(field.id) ? 3 : 2} maxLength={isReasonId(field.id) ? OVERRIDE_REASON_LIMITS.max : 500} value={answers.words[field.id] ?? ""} onChange={event => { onChange({ ...answers, words: { ...answers.words, [field.id]: event.target.value } }); }} />
  </div>;
  if (field.kind === "pick_many") {
   const picked = answers.picks[field.id] ?? initialPicks(field);
@@ -112,9 +114,9 @@ function checkLinesOf(card: PlanCard): Array<{ key: string; mark: keyof typeof M
 }
 
 const REMIND_ADMINS = /^task\.remind-admins$/u;
-/** Code's `view.adminWait` for a plan waiting on a company admin (lane m2/op-admin-needsyou-1211; names as sent by the coordinator, not final until that lane pushes): Code's sentence, the admins by name (at most 5), how many more, one line naming them, the task's link and when they were last reminded. */
+/** Code's `view.adminWait` for a plan waiting on a company admin (Code API 1.48, final names): Code's sentence, the admins by name (at most 5), how many more, one line naming them, the task's link and when they were last reminded. */
 export interface AdminWait { words: string; admins: string[]; moreAdmins: number; adminsLine: string; taskLink: string; lastRemindedAt?: string | undefined }
-const ADMIN_WAIT_WORDS = "Waiting for a company admin to approve. This plan is over your company's spending limit for one task.";
+const ADMIN_WAIT_WORDS = "Waiting for a company admin to approve. It's over the company's spending limit for one task.";
 /** "Dana, Sam and 3 more": the admins named, then how many more (Code's own `adminsLine` is used when it sends one). */
 export const adminNamesWords = (names: readonly string[], more: number): string => {
  if (names.length === 0) return more === 0 ? "" : `${String(more)} ${more === 1 ? "admin" : "admins"}`;
@@ -140,7 +142,7 @@ function AdminWaitBox({ wait, remind, presser, onWords, now }: { wait: AdminWait
  const copy = () => { void navigator.clipboard.writeText(wait.taskLink).then(() => { setCopied(true); }, () => { setCopied(false); }); };
  return <div className="rv-tv-admin-wait" data-testid="plan-card-admin-wait">
   <Banner tone="neutral" testId="plan-card-banner"><VisibleText text={wait.words} /></Banner>
-  {wait.adminsLine !== "" && <p className="rv-tv-muted" data-testid="plan-card-admins">Admins: <VisibleText text={wait.adminsLine} /></p>}
+  {wait.adminsLine !== "" && <p className="rv-tv-muted" data-testid="plan-card-admins"><VisibleText text={/^Admins?:/u.test(wait.adminsLine) ? wait.adminsLine : `Admins: ${wait.adminsLine}`} /></p>}
   <div className="rv-tv-actions">
    {wait.taskLink !== "" && <button type="button" className="rv-tv-link" onClick={copy} data-testid="plan-card-copy-link" aria-live="polite">{copied ? "Link copied" : "Copy task link"}</button>}
    {remind !== undefined && <ActionButton action={wait.lastRemindedAt === undefined ? remind : { ...remind, label: `Reminded ${agoWords(wait.lastRemindedAt, now)}` }} presser={presser} primary={false} onWords={onWords} />}
@@ -155,23 +157,27 @@ function AdminWaitBox({ wait, remind, presser, onWords, now }: { wait: AdminWait
  */
 export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view: OneTaskView; card: PlanCard; presser: Presser; onWords: () => void; onFullPlan: () => void }) {
  const actions = [view.action, ...view.secondary].filter((action): action is TaskViewAction => action !== undefined);
- const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on", fields = waiting ? [] : approvalFieldsOf(card);
+ const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on", fields = waiting ? [] : approvalFieldsOf(card), anywayFields = waiting ? [] : approvalFieldsOf(card, true);
  const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: planCardApproveLabel(card.kind) } : needsWords(action) && REQUEST_CHANGES.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
  const approve = blocked || waiting ? undefined : actions.find(action => APPROVE.test(action.id));
  const primary = waiting ? undefined : approve ?? actions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? actions.find(action => !APPROVE.test(action.id));
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
- const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, 2);
- const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} });
- // The approval's form, sent as the press's `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
- const form: PressForm | undefined = approve === undefined || fields.length === 0 ? undefined : () => {
+ // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.
+ const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
+ const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, 2);
+ const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} }), [overriding, setOverriding] = useState(false);
+ // The form of a press, sent as its `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
+ const formOf = (list: ApprovalField[]): PressForm | undefined => list.length === 0 ? undefined : () => {
   const values: Record<string, string | string[]> = {};
-  for (const field of fields) {
-   if (field.kind === "text") { const given = (answers.words[field.id] ?? "").trim(); if (field.required && given === "") return { missing: `Answer first: ${field.label}` }; if (field.min !== undefined && given !== "" && Array.from(given).length < field.min) return { missing: `Say a little more: ${field.label}` }; if (given !== "") values[field.id] = given; }
+  for (const field of list) {
+   const least = field.min ?? (isReasonId(field.id) ? OVERRIDE_REASON_LIMITS.min : undefined);
+   if (field.kind === "text") { const given = (answers.words[field.id] ?? "").trim(); if (field.required && given === "") return { missing: `Answer first: ${field.label}` }; if (least !== undefined && given !== "" && Array.from(given).length < least) return { missing: `Say a little more (at least ${String(least)} characters): ${field.label}` }; if (given !== "") values[field.id] = given; }
    else if (field.kind === "tick") { const ticked = answers.ticks[field.id] === true; if (field.required && !ticked) return { missing: `Answer first: ${field.label}` }; if (ticked && field.value !== undefined && field.value !== "") values[field.id] = field.value; }
    else { const picked = answers.picks[field.id] ?? initialPicks(field); if (field.required && picked.length === 0) return { missing: `Answer first: ${field.label}` }; values[field.id] = (field.options ?? []).map(option => option.value).filter(value => picked.includes(value)); }
   }
   return { values };
  };
+ const form: PressForm | undefined = approve === undefined ? undefined : formOf(fields), anywayForm = anyway === undefined ? undefined : formOf(anywayFields);
  const total = cardTotal(card), lines = checkLinesOf(card), problemCount = card.problems?.length ?? lines.filter(line => line.mark === "bad").length;
  const high = card.risk.word === "High", tone = blocked ? "bad" : waiting ? "neutral" : "attention";
  const kicker = blocked ? "Plan needs changes" : `${card.label}${high ? " · High risk" : ""}`;
@@ -206,10 +212,13 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
     <ul className="rv-tv-marks">{lines.map(line => <li key={line.key} data-mark={line.mark}><span className="rv-tv-mark" aria-hidden="true">{MARK[line.mark]}</span><span><VisibleText text={line.text} /></span></li>)}</ul>
    </div>}
    <FactRows rows={[["Cost", cost, "cost"], ["Limit", card.limitUsd === undefined ? undefined : `${planCardUsd(card.limitUsd)} for this task`, "limit"], ["Risk", card.risk.word, "risk"], ["Can approve", card.approval.canApprove === undefined ? undefined : <VisibleText text={card.approval.canApprove} />, "can-approve"]]} />
-   {fields.map(field => <Question key={field.id} field={field} left={card.notInPlan} answers={answers} onChange={setAnswers} />)}
-   {(primary !== undefined || others.length > 0) && <div className="rv-tv-actions">
+   {(overriding && anyway !== undefined ? anywayFields : blocked ? [] : fields).map(field => <Question key={field.id} field={field} left={card.notInPlan} answers={answers} onChange={setAnswers} />)}
+   {(primary !== undefined || others.length > 0 || anyway !== undefined) && <div className="rv-tv-actions">
     {primary !== undefined && <ActionButton action={relabelled(primary)} presser={presser} primary onWords={onWords} form={APPROVE.test(primary.id) ? form : undefined} />}
     {others.map(action => <ActionButton key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} />)}
+    {anyway !== undefined && (!anyway.allowed || overriding
+     ? <><ActionButton action={anyway} presser={presser} primary={false} onWords={onWords} form={anywayForm} />{overriding && <Button variant="quiet" onClick={() => { setOverriding(false); }} data-testid="plan-card-approve-anyway-cancel">{CARD_WORDS.goBack}</Button>}</>
+     : <Button variant="quiet" onClick={() => { setOverriding(true); }} data-testid="plan-card-approve-anyway-open" aria-expanded={false}>{anyway.label}</Button>)}
    </div>}
    {!waiting && <p className="rv-tv-muted rv-tv-plan-after" data-testid="plan-card-after">
     {total > listed(card) && <strong>{planCardApprovalCovers(total)} </strong>}

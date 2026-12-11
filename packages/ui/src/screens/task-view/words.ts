@@ -24,10 +24,13 @@ export function waitingOn(move: OneTaskView["move"]): string | undefined {
  return undefined;
 }
 
-/** The status line as the pill shows it: "Done · Merged", "Stopped · waiting on an admin", "Waiting on Dana", or the word alone. */
-export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move">): string {
+/** The status line as the pill shows it: "Done · Merged", "Stopped · a check still fails" (the stop's short reason), "Stopped · waiting on an admin", "Waiting on Dana", or the word alone. */
+export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"> & { stop?: Pick<NonNullable<OneTaskView["stop"]>, "short"> | undefined }): string {
  const word = STATUS_WORDS[view.status];
  if (view.status === "done" && view.outcome !== undefined) return `${word} · ${OUTCOME_WORDS[view.outcome]}`;
+ // A stop says why in the pill ("Stopped · a check still fails", mock 09): Code's own short reason, as sent.
+ const why = view.status === "stopped" ? view.stop?.short?.trim() : undefined;
+ if (why !== undefined && why !== "") return `${word} · ${why}`;
  const other = waitingOn(view.move);
  if (view.status === "stopped" && other !== undefined) return `${word} · waiting on ${other}`;
  if (view.status === "waiting" && other !== undefined) return `Waiting on ${other}`;
@@ -199,4 +202,16 @@ export function proofSummaryWords(proof: ProofSummary): string | undefined {
  if (counts.total === 0) return undefined;
  const rest = [counts.failed > 0 ? `${String(counts.failed)} failed` : undefined, counts.not_proven > 0 ? `${String(counts.not_proven)} ${counts.not_proven === 1 ? "is" : "are"} not proven` : undefined, counts.could_not_check > 0 ? `${String(counts.could_not_check)} couldn't be checked` : undefined].filter((part): part is string => part !== undefined);
  return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}`;
+}
+
+/** The two lines Code records when a person goes past a safety check (owner decision 2026-12-11): "Approved anyway by Dana: <reason>" and "Hold released by Dana: <reason>". They are Code's own sentences, drawn as sent, never built here. */
+const OVERRIDE_LINE = /^(?:Approved anyway|Hold released) by .+?: .+$/u;
+export const isOverrideLine = (line: string): boolean => OVERRIDE_LINE.test(line.trim());
+/** The recorded override lines the task view carries: the decision's own words (`approvedBy.reason`, `note` or `line`) when they are such a line, then Code's `overrideLines` list when it sends one. Each once. */
+export function overrideLinesOf(view: OneTaskView): string[] {
+ const found: string[] = [], seen = (value: unknown): void => { if (typeof value === "string" && isOverrideLine(value) && !found.includes(value.trim())) found.push(value.trim()); };
+ const loose = view as unknown as { overrideLines?: unknown; approvedBy?: Record<string, unknown> | undefined };
+ seen(loose.approvedBy?.["reason"]); seen(loose.approvedBy?.["note"]); seen(loose.approvedBy?.["line"]);
+ if (Array.isArray(loose.overrideLines)) loose.overrideLines.forEach(seen);
+ return found.slice(0, 4);
 }

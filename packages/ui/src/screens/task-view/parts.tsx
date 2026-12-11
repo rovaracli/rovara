@@ -1,7 +1,7 @@
 // ONE-PLAN 1210 (PLAN.md 7.6, 7.7, Appendix C.4 and C.5): the pieces at the top of the task page, drawn from Code's task view only. The status pill, the four-stage row, and the ACTION BOX: the verdict
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { MERGE_FAILED_REASON_MIN, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ApiError } from "../../api/errors.js";
@@ -9,7 +9,7 @@ import { useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
 import type { PressAnswer, PressExtras, PressPending } from "../../api/task-view.js";
 import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
-import { CARD_WORDS } from "./plan-card.js";
+import { CARD_WORDS, OVERRIDE_REASON_LIMITS } from "./plan-card.js";
 import { STAGES, STAGE_MARK_WORDS, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
@@ -28,11 +28,11 @@ export function StatusPill({ view }: { view: OneTaskView }) {
 
 /** Plan ✓ ── Build ✓ ── Proof ✕ ── Pull request ○, with each mark said in words for a screen reader. */
 export function StageTrack({ view }: { view: OneTaskView }) {
- const marks = stageMarks(view);
+ const marks = stageMarks(view), why = view.status === "stopped" && view.stop?.short !== undefined && view.stop.short.trim() !== "" ? view.stop.short.trim() : undefined;
  return <ol className="rv-tv-stages" aria-label="Where this task is">
   {STAGES.map((entry, index) => <li key={entry.stage} data-mark={marks[index]} aria-current={marks[index] === "current" || marks[index] === "stopped" ? "step" : undefined}>
    <span className="rv-tv-stage-mark" aria-hidden="true">{({ done: "✓", current: "●", stopped: "✕", next: "○" } as const)[marks[index]!]}</span>
-   <span>{entry.label}</span><span className="rv-tv-sr">, {STAGE_MARK_WORDS[marks[index]!]}</span>
+   <span>{entry.label}</span>{marks[index] === "stopped" && why !== undefined && <span className="rv-tv-muted rv-tv-stage-why" data-testid="task-view-stage-why"> · <VisibleText text={why} /></span>}<span className="rv-tv-sr">, {STAGE_MARK_WORDS[marks[index]!]}</span>
   </li>)}
  </ol>;
 }
@@ -120,6 +120,61 @@ export function ActionButton({ action, presser, primary, onWords, form }: { acti
  </span>;
 }
 
+/** One input of an override form as Code describes it on the action (`inputs`: a `text`, or a `choice` drawn as one tick box). Read tolerantly: an input this page cannot draw is left out. */
+export interface OverrideField { id: string; kind: "text" | "tick"; label: string; required: boolean; min?: number | undefined; max?: number | undefined; value?: string | undefined; heading?: string | undefined; lines: string[] }
+const HOLD_RELEASE = /^hold\.release$/u;
+/** Code's label of the reason box (`OVERRIDE_WORDS.reasonLabel`), used only when the action came without it. */
+const OVERRIDE_REASON_LABEL = `Why go past this? (at least ${String(OVERRIDE_REASON_LIMITS.min)} characters; your name and this reason go on the record)`;
+export const isHoldRelease = (action: TaskViewAction): boolean => HOLD_RELEASE.test(action.id);
+const words = (value: unknown, max: number): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
+/** The inputs Code sent with an action (`action.inputs`, a list or `{ fields }`), as the page draws them; none when Code sent none. */
+export function overrideFieldsOf(action: TaskViewAction): OverrideField[] {
+ const raw = (action as { inputs?: unknown }).inputs, list = Array.isArray(raw) ? raw : typeof raw === "object" && raw !== null && Array.isArray((raw as { fields?: unknown }).fields) ? (raw as { fields: unknown[] }).fields : [];
+ return list.flatMap((entry): OverrideField[] => {
+  if (typeof entry !== "object" || entry === null) return [];
+  const field = entry as Record<string, unknown>, id = words(field["id"], 64), label = words(field["label"], 400), required = field["required"] !== false;
+  if (id === undefined || label === undefined) return [];
+  const lines = (Array.isArray(field["lines"]) ? field["lines"] : []).flatMap(line => { const said = words(line, 600); return said === undefined ? [] : [said]; }).slice(0, 10), heading = words(field["heading"], 120);
+  if (field["kind"] === "text") return [{ id, kind: "text", label, required, lines, ...(typeof field["min"] === "number" ? { min: field["min"] } : {}), ...(typeof field["max"] === "number" ? { max: field["max"] } : {}) }];
+  // A choice with one option is one tick box; ticking sends that option's value (the count the person saw, or "unchecked").
+  const option = Array.isArray(field["options"]) && field["options"].length === 1 ? (field["options"][0] as Record<string, unknown> | null) : null;
+  if (field["kind"] === "tick") return [{ id, kind: "tick", label, required, lines, ...(heading === undefined ? {} : { heading }), ...(words(field["value"], 200) === undefined ? {} : { value: words(field["value"], 200) }) }];
+  const value = words(option?.["value"], 200), optionLabel = words(option?.["label"], 400);
+  return field["kind"] === "choice" && value !== undefined ? [{ id, kind: "tick", label: optionLabel ?? label, required, lines, value, ...(heading === undefined ? {} : { heading }) }] : [];
+ });
+}
+
+/**
+ * "Release the hold" (Code's `hold.release`, owner decision 12-11), beside Send back at a login-bypass hold. It opens a form drawn from the action's own `inputs`: the typed reason (10 to 400 characters, multiline) and the tick that says what the person saw
+ * (how many findings, or "unchecked"); the press then goes to Code's danger confirm, which lists the files and kinds. Nothing is sent until both are answered.
+ */
+export function OverrideAction({ action, presser, onWords }: { action: TaskViewAction; presser: Presser; onWords: () => void }) {
+ const [open, setOpen] = useState(false), [typed, setWords] = useState<Record<string, string>>({}), [ticks, setTicks] = useState<Record<string, boolean>>({}), ids = useId();
+ // Code sends the form with the action; an action that came without a reason input still asks for the reason (Code refuses a press without one).
+ const sent = overrideFieldsOf(action), fields = sent.some(field => field.kind === "text") ? sent : [{ id: "override_reason", kind: "text" as const, label: OVERRIDE_REASON_LABEL, required: true, min: OVERRIDE_REASON_LIMITS.min, max: OVERRIDE_REASON_LIMITS.max, lines: [] }, ...sent];
+ const form: PressForm = () => {
+  const values: Record<string, string> = {};
+  for (const field of fields) {
+   const given = (typed[field.id] ?? "").trim(), least = field.min ?? (field.kind === "text" && field.id === "override_reason" ? OVERRIDE_REASON_LIMITS.min : undefined);
+   if (field.kind === "text") { if (field.required && given === "") return { missing: `Answer first: ${field.label}` }; if (given !== "" && least !== undefined && Array.from(given).length < least) return { missing: `Say a little more (at least ${String(least)} characters): ${field.label}` }; if (given !== "") values[field.id] = given; }
+   else { const ticked = ticks[field.id] === true; if (field.required && !ticked) return { missing: `Answer first: ${field.label}` }; if (ticked && field.value !== undefined) values[field.id] = field.value; }
+  }
+  return { values };
+ };
+ if (!action.allowed) return <ActionButton action={action} presser={presser} primary={false} onWords={onWords} />;
+ if (!open) return <Button variant="quiet" onClick={() => { setOpen(true); }} aria-expanded={false} data-testid="hold-release-open">{action.label}</Button>;
+ return <div className="rv-tv-override" data-testid="task-view-override-form">
+  {fields.map(field => <div key={field.id} className="rv-tv-plan-question" data-testid={`override-field-${field.id}`}>
+   {field.kind === "text"
+    ? <><label htmlFor={`${ids}-${field.id}`}>{field.label}{field.required && <span className="rv-tv-muted"> (required)</span>}</label>
+     <textarea id={`${ids}-${field.id}`} rows={3} maxLength={field.max ?? OVERRIDE_REASON_LIMITS.max} value={typed[field.id] ?? ""} onChange={event => { setWords({ ...typed, [field.id]: event.target.value }); }} /></>
+    : <fieldset>{field.heading !== undefined && <legend>{field.heading}</legend>}{field.lines.length > 0 && <ul className="rv-tv-gaps">{field.lines.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul>}
+     <label className="rv-tv-plan-option"><input type="checkbox" checked={ticks[field.id] === true} onChange={event => { setTicks({ ...ticks, [field.id]: event.target.checked }); }} /> <VisibleText text={field.label} />{field.required && <span className="rv-tv-muted"> (required)</span>}</label></fieldset>}
+  </div>)}
+  <div className="rv-tv-actions"><ActionButton action={action} presser={presser} primary={false} onWords={onWords} form={form} /><Button variant="quiet" onClick={() => { setOpen(false); }} data-testid="hold-release-cancel">{CARD_WORDS.goBack}</Button></div>
+ </div>;
+}
+
 /** The compact proof line (a box with nothing to decide): the proof in one line beside the action, with "Not checked" one click away (P5). */
 function ProofLine({ proof, onProof }: { proof: ProofSummary; onProof: () => void }) {
  const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId(), how = howLine(proof);
@@ -159,9 +214,10 @@ export function ProofColumn({ proof }: { proof: ProofSummary }) {
 
 /** The stop's own lines: the cause, how many tries, who can fix it, and the evidence. */
 function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
- const link = useSafeLink(view.id), evidence = link(stop.evidence), tries = stop.tried !== undefined && stop.tried.length > 0 ? stop.tried.join(" ") : attemptsLine(stop.attempts);
+ const link = useSafeLink(view.id), evidence = link(stop.evidence), tried = stop.tried ?? [], tries = tried.length > 0 ? undefined : attemptsLine(stop.attempts);
  return <div className="rv-tv-stop" data-testid="task-view-stop" data-code={stop.code}>
   <p className="rv-tv-cause"><VisibleText text={stop.cause} /></p>
+  {tried.length > 0 && <div data-testid="task-view-tried"><h3 className="rv-tv-col-head">What Rovara tried</h3><ul className="rv-tv-gaps">{tried.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></div>}
   <p className="rv-tv-muted">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move)}.{stop.incidentRef !== undefined && <> Reference <span className="rv-tv-mono"><VisibleText text={stop.incidentRef} /></span>.</>}
    {evidence !== undefined && <> <a href={evidence} target="_blank" rel="noopener noreferrer">What happened ↗</a></>}</p>
  </div>;
@@ -193,9 +249,9 @@ const MERGE = /(?:^|[._-])merge$/u;
 export function MergeRules({ counts, ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
  const tick = useId(), why = useId();
  return <>
-  {counts.could_not_check > 0 && <label className="rv-tv-rule rv-tv-plan-option" htmlFor={tick} data-testid="merge-accept-unchecked"><input id={tick} type="checkbox" checked={ticked} onChange={event => { onTick(event.target.checked); }} /> I accept that {counts.could_not_check === 1 ? "this" : "these"} {counts.could_not_check} couldn't be checked<span className="rv-tv-muted"> (required)</span></label>}
+  {counts.could_not_check > 0 && <label className="rv-tv-rule rv-tv-plan-option" htmlFor={tick} data-testid="merge-accept-unchecked"><input id={tick} type="checkbox" checked={ticked} onChange={event => { onTick(event.target.checked); }} /> {MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check)}<span className="rv-tv-muted"> (required)</span></label>}
   {counts.failed > 0 && <div className="rv-tv-rule rv-tv-plan-question" data-testid="merge-failed-reason">
-   <label htmlFor={why}>Why is it OK to merge with {counts.failed === 1 ? "the failed requirement" : `the ${String(counts.failed)} failed requirements`}?<span className="rv-tv-muted"> (required)</span></label>
+   <label htmlFor={why}>{MERGE_PROOF_WORDS.failedReason}<span className="rv-tv-muted"> (required)</span></label>
    <textarea id={why} rows={2} maxLength={500} value={reason} onChange={event => { onReason(event.target.value); }} />
    <span>{fixAction ?? <Button variant="quiet" onClick={onFix} data-testid="merge-ask-fix">Ask Rovara to fix</Button>}</span>
   </div>}
@@ -212,9 +268,9 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  const [ticked, setTicked] = useState(false), [reason, setReason] = useState("");
  const form: PressForm | undefined = !merging ? undefined : () => {
-  if (ask.could_not_check > 0 && !ticked) return { missing: `Tick first: I accept that ${ask.could_not_check === 1 ? "this" : "these"} ${String(ask.could_not_check)} couldn't be checked` };
+  if (ask.could_not_check > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check) };
   const need = view.mergeApproval?.fields.find(field => field.id === "failed_reason")?.min ?? MERGE_FAILED_REASON_MIN;
-  if (ask.failed > 0 && Array.from(reason.trim()).length < need) return { missing: `Say first why it is OK to merge with a failed requirement (at least ${String(need)} characters)` };
+  if (ask.failed > 0 && Array.from(reason.trim()).length < need) return { missing: need === MERGE_FAILED_REASON_MIN ? MERGE_PROOF_WORDS.needsReason : `Say why it is OK to merge with a failed requirement (at least ${String(need)} characters), or ask Rovara to fix it.` };
   // The values the merge needs of this standing: the count the person saw and their reason, as Code's merge core checks them.
   return { values: { ...(ask.could_not_check > 0 ? { accept_unchecked: String(ask.could_not_check) } : {}), ...(ask.failed > 0 ? { failed_reason: reason.trim() } : {}) } };
  };
@@ -222,7 +278,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
  const actions = (primary !== undefined || quiet.length > 0) && <div className="rv-tv-actions">
   {primary !== undefined && <ActionButton action={primary} presser={presser} primary onWords={onWords} form={form} />}
-  {quiet.map(action => <ActionButton key={action.id} action={merging && needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: CARD_WORDS.askForChanges } : action} presser={presser} primary={false} onWords={onWords} />)}
+  {quiet.map(action => isHoldRelease(action) ? <OverrideAction key={action.id} action={action} presser={presser} onWords={onWords} /> : <ActionButton key={action.id} action={merging && needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: CARD_WORDS.askForChanges } : action} presser={presser} primary={false} onWords={onWords} />)}
  </div>;
  const note = primary?.confirm !== undefined && view.stop === undefined && <p className="rv-tv-muted rv-tv-confirm-note"><VisibleText text={primary.confirm} /></p>;
  const head = <>

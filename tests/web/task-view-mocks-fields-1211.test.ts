@@ -29,7 +29,7 @@ describe("Code's 12-11 fields on the task page", () => {
  it("a merge with a requirement that couldn't be checked sends the count the person saw, only after the tick", async () => {
   const fake = draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 1, failed: 0, fields: MERGE_FIELDS } }));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect(await screen.findByText(/Tick first/u)).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toBe("Tick the box to accept that 1 requirement couldn't be checked, then merge.");
   expect(posts(fake).filter(request => request.path.includes("/actions"))).toHaveLength(0);
   fireEvent.click(within(screen.getByTestId("merge-accept-unchecked")).getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
@@ -44,7 +44,7 @@ describe("Code's 12-11 fields on the task page", () => {
   const reason = within(screen.getByTestId("merge-failed-reason")).getByRole("textbox");
   fireEvent.change(reason, { target: { value: "too short" } });
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect(await screen.findByText(/at least 10 characters/u)).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toMatch("Say why it is OK to merge with a failed requirement (at least 10 characters)");
   fireEvent.change(reason, { target: { value: "Known flaky export test; fixed in the next change." } });
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
   fireEvent.click(await screen.findByTestId("task-view-confirm"));

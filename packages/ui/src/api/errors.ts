@@ -18,8 +18,10 @@ export function apiError(status: number, body: unknown, origin: string): ApiErro
  const parsed = ApiErrorResponseReaderSchema.safeParse(body);
  if (parsed.success) {
   const error = parsed.data.error;
+  // A refusal Code worded for the person (`said`, e.g. "The admins were reminded less than an hour ago. You can remind them again at 14:05 UTC.") is the sentence shown; the plain `message` is the fallback.
+  const said = (error as { said?: unknown }).said, shown = typeof said === "string" && said.trim() !== "" ? said.trim() : error.message;
   const stage = (error as { stage?: unknown }).stage, fixHref = (error as { fixHref?: unknown }).fixHref, reason = (error as { reason?: unknown }).reason;
-  return new ApiError(status, /^[A-Z][A-Z0-9_]{0,79}$/.test(error.code) ? error.code : "REQUEST_FAILED", error.code === "NOT_ON_CODE_YET" && error.message.includes("/v1/") ? NOT_AVAILABLE_YET : error.message.slice(0, 2000), safeSignInUrl(error.signInUrl, origin), error.confirmUrl !== undefined && isConfirmUrl(error.confirmUrl, origin) ? error.confirmUrl : undefined, typeof stage === "string" && /^[a-z_]{2,40}$/.test(stage) ? { stage, ...(typeof fixHref === "string" ? { fixHref } : {}) } : undefined, typeof reason === "string" && /^[a-z][a-z_]{1,40}$/.test(reason) ? reason : undefined);
+  return new ApiError(status, /^[A-Z][A-Z0-9_]{0,79}$/.test(error.code) ? error.code : "REQUEST_FAILED", error.code === "NOT_ON_CODE_YET" && error.message.includes("/v1/") ? NOT_AVAILABLE_YET : shown.slice(0, 2000), safeSignInUrl(error.signInUrl, origin), error.confirmUrl !== undefined && isConfirmUrl(error.confirmUrl, origin) ? error.confirmUrl : undefined, typeof stage === "string" && /^[a-z_]{2,40}$/.test(stage) ? { stage, ...(typeof fixHref === "string" ? { fixHref } : {}) } : undefined, typeof reason === "string" && /^[a-z][a-z_]{1,40}$/.test(reason) ? reason : undefined);
  }
  return new ApiError(status, "REQUEST_FAILED", status === 401 ? "Sign in to continue." : status === 404 ? "This item wasn't found, or you no longer have access." : "Rovara couldn't complete this request. Try again shortly.");
 }

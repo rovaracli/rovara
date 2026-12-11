@@ -17,7 +17,7 @@ import { PlanCardBox } from "./PlanCard.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
-import { agoWords, moneyLine, sourceWords } from "./words.js";
+import { agoWords, moneyLine, overrideLinesOf, sourceWords } from "./words.js";
 import "./task-view.css";
 
 type Tab = "change" | "proof" | "plan" | "activity";
@@ -81,15 +81,19 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   },
  };
  // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
- const toWords = useCallback(() => { box.current?.querySelector("textarea")?.focus(); }, []);
+ // While a card asks for a decision the box is not on the page until "Ask for changes" (or another press that needs words) is pressed; it then opens under the card and takes focus.
+ const [asked, setAsked] = useState(false), focusBox = useRef(false);
+ const toWords = useCallback(() => { focusBox.current = true;setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
- // The message box ("Ask for changes" opens it): under the plan card when the card is shown, so the words are written where the plan is read; else at the foot of the page.
- const messageBox = <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>;
+ // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
+ const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
+ useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
+ const messageBox = <div ref={box} className="rv-tv-message" data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} onSent={() => { setAsked(false);onRefresh(); }} /></div>;
  return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
   <header className="rv-tv-head">
    <div className="rv-tv-titles">
@@ -105,10 +109,11 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
    {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
   </p>
+  {overrideLinesOf(view).map(line => <p key={line} className="rv-tv-muted rv-tv-override-line" data-testid="task-view-override-line"><VisibleText text={line} /></p>)}
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
   {unavailable !== undefined && <p className="rv-tv-notice" role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <button type="button" className="rv-tv-link" onClick={toPlan}>Read the full plan</button></p>}
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
-  {card !== undefined && writes && messageBox}
+  {decides && showBox && messageBox}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
   <div ref={tabsRef} className="rv-tv-tabs">
@@ -119,7 +124,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
    ]} />
   </div>
-  {card === undefined && writes && messageBox}
+  {!decides && showBox && messageBox}
   {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
  </article>;
 }
