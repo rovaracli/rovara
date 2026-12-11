@@ -8,7 +8,7 @@ import { createApiClient } from "../../api/client.js";
 import { createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
-import { Fieldset, Flex, Paper, Radio, Text } from "@mantine/core";
+import { Box, Fieldset, Radio, Text } from "@mantine/core";
 import { Button } from "../../design/Button.js";
 import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { Skeleton } from "../../design/Skeleton.js";
@@ -18,8 +18,9 @@ import { VisibleText } from "../../design/VisibleText.js";
 /** The most a per-task limit may be, in dollars (as Cloud allows). */
 const PER_TASK_MAX_USD = 1_000_000;
 export const PROJECT_SPEND_WORDS = Object.freeze({
- title: "AI and spend limit",
- about: "A task asks to keep going when it reaches its limit. That adds half the limit (at least $5); the task's owner or a co-owner can choose Keep going, up to the company's limit for one task.",
+ title: "Limit for one task",
+ // Shown after `ceilingWords`, which already says what Keep going adds and who may choose it: this says only when a task asks, so no sentence is said twice.
+ about: "A task asks to keep going when it reaches its limit.",
  same: "Same as company",
  sameText: "Each task starts with the company's default task limit.",
  own: "Set for this project",
@@ -90,11 +91,11 @@ function Limits({ limits, setNotice, reload }: { limits: SpendLimitsRead; setNot
  return <>
   <Fieldset legend="Per-task limit" variant="unstyled" p={0} disabled={busy} aria-label="Per-task limit" styles={{ legend: { fontWeight: 600, paddingInline: 0, marginBottom: "var(--mantine-spacing-sm)" } }}>
    <Radio.Group name="project-spend" value={same ? "same" : "own"} onChange={value => setSame(value === "same")}>
-    {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks. */}
-    <Flex wrap="wrap" gap="sm">
-     <Paper withBorder p="sm" radius="md" flex="1 1 calc(50% - var(--mantine-spacing-sm) / 2)" miw="14rem" data-testid="project-spend-same" {...(same ? { bg: "var(--rv-accent-soft)" } : {})}><Radio value="same" label={<><b>{W.same}</b>: {W.sameText}</>} /></Paper>
-     <Paper withBorder p="sm" radius="md" flex="1 1 calc(50% - var(--mantine-spacing-sm) / 2)" miw="14rem" data-testid="project-spend-own" {...(same ? {} : { bg: "var(--rv-accent-soft)" })}><Radio value="own" label={<b>{W.own}</b>} /></Paper>
-    </Flex>
+    {/* One list, every row the full width of it, so the two choices line up with the other lists on this page. */}
+    <Box style={{ border: "1px solid var(--rv-border)", borderRadius: "var(--mantine-radius-md)", overflow: "hidden" }}>
+     <Box px="md" py="sm" data-testid="project-spend-same" {...(same ? { bg: "var(--rv-accent-soft)" } : {})}><Radio value="same" label={<><b>{W.same}</b>: {W.sameText}</>} /></Box>
+     <Box px="md" py="sm" data-testid="project-spend-own" style={{ borderTop: "1px solid var(--rv-border)" }} {...(same ? {} : { bg: "var(--rv-accent-soft)" })}><Radio value="own" label={<b>{W.own}</b>} /></Box>
+    </Box>
    </Radio.Group>
   </Fieldset>
   {!same && <TextField label={W.perTask} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} disabled={busy} {...(usd === undefined && amount !== "" ? { error: W.badAmount } : {})} />}

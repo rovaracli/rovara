@@ -68,8 +68,8 @@ async function open(page: Page, title: string): Promise<SessionPage> {
   // The cards are read before the session names its task: read them again once it has.
   await page.reload();
   await expect(task.stageRow).toBeVisible();
-  await task.stage("Pull request").click();
-  await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
+  await task.stage("Review").click();
+  await expect(task.stage("Review")).toHaveAttribute("aria-selected", "true");
   return task;
 }
 const merge = (task: SessionPage) => task.panel.getByTestId("pull-request-merge");
@@ -116,7 +116,7 @@ test("after a successful merge response the confirm closes and the panel, the pu
   await expect(task.nowBar).toContainText("Merged.");
   await expect(task.nowBar).not.toContainText("Ready to merge");
   await expect(task.nowBar.getByRole("link", { name: /^Merge #42/u })).toHaveCount(0);
-  await expect(task.stage("Pull request").locator("[data-stage-mark]")).toHaveAttribute("data-state", "done");
+  await expect(task.stage("Review").locator("[data-stage-mark]")).toHaveAttribute("data-state", "done");
   expect(sent.posts()).toBe(1);
   await shots(page, "after-merge");
 });

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./fixtures.js";
 import { FAKE_CODE_URL, HowWeWorkPage, PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
 const PULL_REQUEST_TASK = "44444444-4444-4444-8444-444444444444"; // the fake Code's task waiting to merge
 
-// Never quietly unverified: a project with no test or check Rovara can run is said so in the start box (before Start) and on How we work's Check step, with the CI steps Rovara could not read. On the pretend
+// Never quietly unverified: a project with no test or check Rovara can run is said so in the start box (before Start) and on How we work's Checks card, with the CI steps Rovara could not read. On the pretend
 // Code, which answers the Check stage's coverage per project. Screenshots (light) go to NEVER_UNVERIFIED_SHOT when it is set.
 const WORDS = "No checks are set up for this project, so Rovara can't verify results automatically. During the task it will look for the repo's tests and run them, and add tests for the change if there are none.";
 const UNREAD = "web: one step in .github/workflows/ci.yml was not read, because it's a shell script rather than a single command.";
@@ -48,11 +48,11 @@ test("the start box says nothing when Rovara can run a check, or when Code does 
   await expect(page.getByTestId("start-no-checks")).toHaveCount(0);
 });
 
-test("How we work's Check step says the same, and lists the CI steps Rovara could not read", async ({ page }) => {
+test("How we work's Checks card says the same, and lists the CI steps Rovara could not read", async ({ page }) => {
   await coverage(page, { runnable: false, unread: [UNREAD, GITLAB] });
   const hww = new HowWeWorkPage(page);
-  await hww.open(PROJECT, "?tab=how-we-work&step=check");
-  const panel = hww.panel("5 · Check");
+  await hww.open(PROJECT);
+  const panel = hww.card("2. Checks");
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId("check-no-checks")).toContainText(WORDS);
   await expect(panel.getByTestId("check-set-up-checks")).toHaveAttribute("href", /tab=setup/);
@@ -61,11 +61,11 @@ test("How we work's Check step says the same, and lists the CI steps Rovara coul
   if (dir !== undefined) { await page.setViewportSize({ width: 1200, height: 1100 }); await panel.screenshot({ path: `${dir}/never-unverified-check-step.png` }); }
 });
 
-test("How we work's Check step lists unread CI steps even when checks exist, and shows no warning then", async ({ page }) => {
+test("How we work's Checks card lists unread CI steps even when checks exist, and shows no warning then", async ({ page }) => {
   await coverage(page, { runnable: true, unread: [UNREAD] });
   const hww = new HowWeWorkPage(page);
-  await hww.open(PROJECT, "?tab=how-we-work&step=check");
-  const panel = hww.panel("5 · Check");
+  await hww.open(PROJECT);
+  const panel = hww.card("2. Checks");
   await expect(panel.getByTestId("check-unread")).toContainText("one step in .github/workflows/ci.yml was not read");
   await expect(panel.getByTestId("check-no-checks")).toHaveCount(0);
 });

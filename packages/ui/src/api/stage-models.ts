@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { z } from "zod";
 import {
- EffectiveStageModelSchema, ModelPolicyPreviewResponseReaderSchema, ModelSelectionPolicyResponseReaderSchema, ProjectOverviewProjectSchema,
+ EffectiveStageModelSchema, ModelSelectionPolicyResponseReaderSchema, ProjectOverviewProjectSchema,
  STAGE_IDS, STAGE_MODEL_REFUSAL_CODES, STAGE_MODEL_THINKING_LEVELS, StageIdSchema, StageModelsResponseReaderSchema, ThinkingLevelSchema,
- type ModelPolicyPreviewResponse, type ModelSelectionPolicyResponse, type StageId, type StageModelChoice, type StageModelRefusal, type StageModelRefusalCode, type StageModelRow, type StageModelsResponse,
+ type ModelPolicyPreviewResponse, type ModelSelectionPolicyResponse, type StageId, type StageModelRefusal, type StageModelRefusalCode, type StageModelRow, type StageModelsResponse,
 } from "@agentx/contracts/web";
 import type { CompanyStageModelOverrideSchema, StageModelCandidateSchema } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
@@ -22,9 +22,7 @@ export type Reason = z.infer<typeof EffectiveStageModelSchema>["reason"];
 export const REASONS = EffectiveStageModelSchema.shape.reason.options;
 export const isReason = (reason: string): reason is Reason => (REASONS as readonly string[]).includes(reason);
 export type StageModels = StageModelsResponse;
-export type StageModelsStage = StageModelRow;
 export type StageCandidate = z.infer<typeof StageModelCandidateSchema>;
-export type StageChoice = StageModelChoice;
 export type EffectiveResult = z.infer<typeof EffectiveStageModelSchema>;
 
 /** A model as the page's pickers key it: `provider/modelId`. */
@@ -56,10 +54,7 @@ export function useStageModels(project: string, draftRevision: number | undefine
 
 // ---- Company scope (lane C's policy read, write and preview). ----
 export type CompanyOverride = z.infer<typeof CompanyStageModelOverrideSchema>;
-export type CompanyOverrides = Partial<Record<StageId, CompanyOverride>>;
 export type CompanyPolicy = ModelSelectionPolicyResponse;
 export type CompanyPreview = ModelPolicyPreviewResponse;
 /** Lane C's company read. `candidates` is optional there: absent for a stage means the model list is unavailable (not "no verified models"); an empty array means no verified candidates. */
 export const readCompanyPolicy = (body: unknown): CompanyPolicy => ModelSelectionPolicyResponseReaderSchema.parse(body) as unknown as CompanyPolicy;
-export const CompanyPolicyReader = { parse: readCompanyPolicy };
-export const readCompanyPreview = { parse: (value: unknown): CompanyPreview => ModelPolicyPreviewResponseReaderSchema.parse(value) as unknown as CompanyPreview };

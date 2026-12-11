@@ -65,7 +65,6 @@
 .rv-company-money-ai-read .g2-ttl a { text-decoration: none; }
 .rv-company-money-ai-read .g2-ttl a:hover { text-decoration: underline; }
 .rv-company-money-ai-read .g2-meta { display: flex; flex-direction: column; gap: var(--rv-space-1); font-size: var(--rv-font-md); color: var(--rv-text-muted); line-height: 1.5; overflow-wrap: anywhere; }
-.rv-company-money-ai-read .g2-meta .g2-val { color: var(--rv-text); }
 .rv-company-money-ai-read .g2-end { flex: none; margin-inline-start: var(--rv-space-3); font-size: var(--rv-font-md); color: var(--rv-text-muted); white-space: nowrap; }
 .rv-company-money-ai-read .g2-num { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border: 1px solid var(--rv-border-strong); border-radius: var(--rv-radius-lg); font-size: var(--rv-font-sm); font-weight: 600; color: var(--rv-text); background: var(--rv-bg-sunken); }
 /* Tables: the board look on the shared DataTable. */
@@ -141,16 +140,10 @@
 /* The product key editor: provider and key in one row, the eval budget in its own section of the same card. */
 .rv-company-money-ai-read .g2-editor { gap: var(--rv-space-4); }
 .rv-company-money-ai-read .g2-editor h3 { margin: 0; font-size: var(--rv-font-md); font-weight: 600; }
-.rv-company-money-ai-read .g2-editor-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rv-space-3) var(--rv-space-4); }
-.rv-company-money-ai-read .g2-editor-fields > .rv-field { flex: 0 1 330px; min-width: 0; margin: 0; }
-.rv-company-money-ai-read .g2-editor-fields > form { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rv-space-3); min-width: 0; margin: 0; }
-.rv-company-money-ai-read .g2-editor-fields > form > .rv-field { flex: 1 1 200px; min-width: 0; margin: 0; }
-.rv-company-money-ai-read .g2-editor-fields .rv-field input { min-width: 0; }
 .rv-company-money-ai-read .g2-editor .rv-admin-card { border: 0; padding: 0; background: none; box-shadow: none; display: grid; gap: var(--rv-space-3); }
 .rv-company-money-ai-read .g2-editor .rv-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--rv-space-3); }
 .rv-company-money-ai-read .g2-editor .rv-section-head h2 { font-size: var(--rv-font-md); }
 .rv-company-money-ai-read .g2-editor form { display: grid; gap: var(--rv-space-3); }
-.rv-company-money-ai-read .g2-editor .g2-editor-fields > form { display: flex; }
 .rv-company-money-ai-read .g2-move .rv-button { padding-inline: 0; min-height: 0; min-width: 0; justify-content: flex-start; }
 .rv-company-money-ai-read .g2-sec-actions p[id] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rv-company-money-ai-read .g2-editor, .rv-company-money-ai-read .g2-editor > *, .rv-company-money-ai-read .g2-editor .rv-admin-card > *, .rv-company-money-ai-read .g2-editor .rv-vertex-guide, .rv-company-money-ai-read .g2-editor .rv-vertex-guide > * { min-width: 0; max-width: 100%; }

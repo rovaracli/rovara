@@ -1,7 +1,9 @@
 import { InlineQuestions } from "./InlineQuestions.js";
 import type { LessonInboxBatch } from "@agentx/contracts/code-contract-v0";
 import { batchTitle, soonCount } from "../../api/learned-read.js";
-import { OUTCOME_WORDS, endedWords, type WorkRow } from "../../api/work-read.js";
+import { OUTCOME_WORDS, endedWords, waitsInLine, type WorkRow } from "../../api/work-read.js";
+import { approvedByWords, homeExtras } from "../../api/home-extras.js";
+import { queueNoteLine, queueRowLine } from "../../text/queue-line.js";
 import { DataTable, type Column } from "../../design/DataTable.js";
 import { StatusChip } from "../../design/StatusChip.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -22,9 +24,11 @@ type Entry = { key: string; row: WorkRow; batch?: undefined } | { key: string; b
  */
 export function rowDetail(row: WorkRow, showProject = true): string {
  const asking = row.group === "you" || row.group === "stopped";
- const line = row.group === "stopped" ? endedWords(row.task).word : row.line;
+ // A task waiting in a line says its place and why in ONE line (G1203-61); a task waiting on someone says who can decide; a decided one says who decided (only when Code sent them).
+ const extras = homeExtras(row.task.view), queue = waitsInLine(row.task) ? queueRowLine(row.task) ?? queueNoteLine(extras.queue) : undefined, who = row.group === "others" ? extras.deciders : undefined;
+ const line = queue !== undefined ? `${queue.place} ${queue.rest}`.trim() : row.group === "stopped" ? endedWords(row.task).word : row.line;
  const outcome = asking || row.task.outcome === undefined ? undefined : OUTCOME_WORDS[row.task.outcome];
- const parts = [row.need, line, row.task.limitLoweredWords, showProject ? row.project : undefined, outcome].filter((part): part is string => part !== undefined && part !== "");
+ const parts = [row.need, line, who === undefined ? undefined : `Waiting for a plan decision from ${who}`, approvedByWords(extras.approvedBy), row.task.limitLoweredWords, showProject ? row.project : undefined, outcome].filter((part): part is string => part !== undefined && part !== "");
  return [...new Set(parts)].join(" · ");
 }
 

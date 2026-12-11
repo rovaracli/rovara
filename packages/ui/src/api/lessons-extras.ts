@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { WeeklyLessonsReaderSchema, WeeklySummaryReaderSchema, LessonReplayReaderSchema, LessonTuningReaderSchema, LessonRepeatsReaderSchema, CompanyLessonRepeatsReaderSchema } from "@agentx/contracts/web";
+import { WeeklyLessonsReaderSchema, WeeklySummaryReaderSchema, LessonReplayReaderSchema, LessonTuningReaderSchema, LessonRepeatsReaderSchema } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { learnedKey } from "./learned.js";
@@ -19,7 +19,6 @@ export function createLessonsExtrasApi(host: AppHost) {
   replay: (project: string, tasks: number) => api.get(base(project) + `/replay?tasks=${tasks}`, LessonReplayReaderSchema),
   tuning: (project: string) => api.get(base(project) + "/tuning", LessonTuningReaderSchema),
   repeats: (project: string) => api.get(base(project) + "/repeats", LessonRepeatsReaderSchema),
-  companyRepeats: () => api.get("/v1/app/lessons/repeats", CompanyLessonRepeatsReaderSchema),
  };
 }
 export function useLessonsExtrasApi() { const host = useAppHost();return useMemo(() => createLessonsExtrasApi(host), [host]); }
@@ -28,4 +27,3 @@ export function useWeeklySummary(project: string) { const api = useLessonsExtras
 export function useLessonReplay(project: string, tasks: number, enabled: boolean) { const api = useLessonsExtrasApi();return useQuery({ queryKey: [...learnedKey(project), "replay", tasks], queryFn: () => api.replay(project, tasks), enabled, retry: false }); }
 export function useLessonTuning(project: string, enabled: boolean) { const api = useLessonsExtrasApi();return useQuery({ queryKey: [...learnedKey(project), "tuning"], queryFn: () => api.tuning(project), enabled, retry: false }); }
 export function useLessonRepeats(project: string) { const api = useLessonsExtrasApi();return useQuery({ queryKey: [...learnedKey(project), "repeats"], queryFn: () => api.repeats(project), retry: false }); }
-export function useCompanyLessonRepeats(enabled = true) { const api = useLessonsExtrasApi();return useQuery({ queryKey: ["lessons", "company", "repeats"], queryFn: () => api.companyRepeats(), enabled, retry: false }); }

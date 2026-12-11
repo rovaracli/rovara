@@ -9,7 +9,6 @@ import { createApiClient, type SendResult } from "./client.js";
 import { ApiError } from "./errors.js";
 
 type ViewAnswer = ReturnType<typeof LearningViewAnswerReaderSchema.parse>;
-export type LearningView = ViewAnswer;
 export type SuggestionView = ViewAnswer["suggestions"][number];
 export type RuleView = ViewAnswer["rules"][number];
 export type DismissedView = ViewAnswer["dismissed"][number];
@@ -76,4 +75,3 @@ export function useLearningApi() { const host = useAppHost();return useMemo(() =
 export const learningKey = (project: string) => ["learning", project] as const;
 export function useLearning(project: string) { const api = useLearningApi();return useQuery({ queryKey: [...learningKey(project), "view"], queryFn: () => api.view(project) }); }
 export const companySettingsKey = ["learning", "company-settings"] as const;
-export function useCompanySuggestionsSettings() { const api = useLearningApi();return useQuery({ queryKey: companySettingsKey, queryFn: () => api.companySettings(), refetchOnWindowFocus: false }); }

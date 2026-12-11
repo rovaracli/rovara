@@ -9,13 +9,8 @@ import { DecisionCard, type DecisionCardActions } from "../../design/DecisionCar
 import { createDesignReviewApi } from "../../api/design-review.js";
 import { isCsrfFailure } from "../../safe-action.js";
 import { ApiError } from "../../api/errors.js";
-import { Link } from "react-router";
 import { Button } from "../../design/Button.js";
-import { EmptyState } from "../../design/EmptyState.js";
 import { VisibleText } from "../../design/VisibleText.js";
-import { useWorkTasks } from "../../api/work.js";
-import { tasksAsking } from "./HomeQuestions.js";
-import { newestDecisionsFirst, tasksUnread } from "../../api/needs-you.js";
 
 /** The decisions could not be read: said plainly, with a way to try again. The older Home cards below still show. */
 function DecisionsError({ error, retry, showRetry = true }: { error: unknown; retry: () => void; showRetry?: boolean }) {
@@ -83,15 +78,6 @@ export function DecisionList({ decisions, label, extras }: { decisions: readonly
  return <ol className="rv-decision-list" aria-label={label}>{decisions.map(decision => <li key={decision.card.id}><DecisionCard decision={decision} actions={{ ...actionsFor(decision), ...extras?.(decision) }} /></li>)}</ol>;
 }
 
-/** Home's "Needs you": the pending decisions as cards. Nothing shows while the server has none (or the cards are not switched on); a failed read is shown as an error. The older Home cards below still show. */
-export function NeedsYou({ showRetry = true }: { showRetry?: boolean }) {
- const decisions = useDecisions();
- if (decisions.isError) return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionsError error={decisions.error} retry={() => { void decisions.refetch(); }} showRetry={showRetry} /></section>;
- const pending = newestDecisionsFirst((decisions.data ?? []).filter(decision => decision.card.status === "pending"));
- if (pending.length === 0) return null;
- return <section className="rv-needs-you" aria-label="Needs you"><h2 className="rv-needs-you-title">Needs you</h2><DecisionList decisions={pending} label="Decisions waiting for you" /></section>;
-}
-
 /** The decisions that are about one task, on its page. */
 export function TaskDecisions({ taskId, design }: { taskId: string; /** The Design first action for this task's plan card, when the task view offers it (`designActions.designFirst`), and whether the plan may need design. */ design?: { hint: boolean; onDesignFirst(): Promise<void> } | undefined }) {
  const decisions = useDecisions();
@@ -99,14 +85,4 @@ export function TaskDecisions({ taskId, design }: { taskId: string; /** The Desi
  const mine = (decisions.data ?? []).filter(decision => decision.card.status === "pending" && decision.card.taskId === taskId);
  if (mine.length === 0) return null;
  return <section aria-label="Decision for this task"><DecisionList decisions={mine} label="Decisions for this task" extras={design === undefined ? undefined : () => ({ design })} /></section>;
-}
-
-/**
- * Home's "nothing needs you" empty state, shown only once the decision cards have been read and none is pending: Home's own cards are empty, but a decision card is something that needs the person.
- * Understand's questions waiting on the person (Home's "Rovara has questions") need them too; a task list that cannot be read says nothing either way.
- */
-export function NothingNeedsYou() {
- const decisions = useDecisions(), tasks = useWorkTasks();
- if (decisions.isPending || tasks.isPending || decisions.isError || tasksUnread(tasks) || (decisions.data ?? []).some(decision => decision.card.status === "pending") || tasksAsking(tasks.data).length > 0) return null;
- return <EmptyState testId="home-empty" title="Nothing needs you right now" description="Your team's work can keep moving." action={<Link to="/app/live">See work in progress</Link>} />;
 }

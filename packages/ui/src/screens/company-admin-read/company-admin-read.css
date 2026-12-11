@@ -31,8 +31,6 @@
 .rv-car-rows>li>a:hover{background:var(--rv-bg-sunken)}
 .rv-car-chevron-inert{opacity:.45}
 .rv-car-chevron{flex-shrink:0;width:var(--rv-space-4);height:var(--rv-space-4);color:var(--rv-text-muted)}
-.rv-car-counts{display:flex;flex-wrap:wrap;gap:0 var(--rv-space-3)}
-.rv-car-counts p{font-size:var(--rv-font-md)}
 .rv-car-rows>li[aria-disabled="true"]>div:only-child h3{color:var(--rv-text)}
 /* "Edited elsewhere": the sentence leads, its one home sits at the end */
 .rv-car-section .rv-car-rows>li[aria-disabled="true"]>p:first-child:not(:only-child){color:var(--rv-text)}
@@ -56,8 +54,6 @@
 .rv-car-pending>header h2{margin:0;font-size:calc(var(--rv-font-lg) + 2px);font-weight:600;line-height:1.5}
 .rv-car-pending>p{margin-bottom:var(--rv-space-2)}
 .rv-car-pending-when{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}
-.rv-car-held-row{display:flex;align-items:center;gap:var(--rv-space-4);margin:0}
-.rv-car-held-row>span{color:var(--rv-text-muted);min-width:var(--rv-fact-label,160px)}
 .rv-car-dash{display:inline-block;width:var(--rv-space-5);color:var(--rv-text-muted)}
 .rv-car-lede+.rv-car-facts{margin-top:var(--rv-space-1)}
 .rv-car-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rv-space-4) var(--rv-space-5)}

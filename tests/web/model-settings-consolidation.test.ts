@@ -64,7 +64,8 @@ for (const path of ["/app/admin/ai-spending", "/app/onboard?step=ai"]) it(`uses 
   expect(screen.getAllByRole("region", { name: "AI models for each step" })).toHaveLength(1);
   for (const label of ["Company model", "Plan", "Plan check", "Build", "Code review", "Pull request feedback", "Learning model"]) expect(within(card).getByRole("combobox", { name: label })).toBeTruthy();
   // The model card holds every model choice; the one "AI provider" picker of the Coding AI sources list is the connections', not a model choice.
-  expect(screen.getAllByRole("combobox", { name: /^(?!AI provider$)/u }).every(input => card.contains(input))).toBe(true);
+  // The mock's "Model for each step" table puts one picker per step (Plan, Build, Check, Review) on the page itself; every other model choice stays in the card.
+  expect(screen.getAllByRole("combobox", { name: /^(?!AI provider$)/u }).every(input => card.contains(input) || screen.getByRole("table", { name: "Model for each step" }).contains(input))).toBe(true);
   expect(within(card).getByRole("button", { name: "Save learning model" })).toBeTruthy();
   expect(within(screen.getByTestId("ai-spend-step")).getByRole("button", { name: g2 ? "Save company model" : "Save" })).toBeTruthy();
   if (g2) {
@@ -172,7 +173,7 @@ it("keeps supported rows usable when learning is unavailable", async () => {
  const f = mount({ overrides: { "/v1/app/org/learning-model": unavailable } });
  try {
   await openModels(); await screen.findByTestId("learning-model-read-error");
-  expect(screen.getByLabelText("Company model")).toBeTruthy(); expect(screen.getByLabelText("Build")).toBeTruthy();
+  expect(screen.getByLabelText("Company model")).toBeTruthy(); expect(screen.getAllByLabelText("Build").length).toBeGreaterThan(0);
   expect(within(screen.getByTestId("learning-model-card")).queryByRole("button")).toBeNull();
   // LAYOUT-COUPLED: the read-only answers row is part of the full setup card, not the company page's dialog.
  } finally { f.close(); }
@@ -227,7 +228,7 @@ for (const path of ["/app/admin/ai-spending", "/app/onboard?step=ai"]) it(`refre
   fireEvent.click(await screen.findByRole("button", { name: "Confirm source order" }));
   await screen.findByText("Source order verified."); fireEvent.click(screen.getByRole("button", { name: "Close" }));
   if (g2) {
-   const first = () => within(screen.getByRole("list", { name: "Sources in order" })).getAllByRole("listitem")[0]!.textContent;
+   const first = () => within(screen.getByRole("table", { name: "AI sources" })).getAllByRole("row")[1]!.textContent;
    await waitFor(() => expect(first()).toContain("Rovara's AI"));
   } else {
   await screen.findByText(/Task source: Rovara's AI/);
@@ -337,7 +338,7 @@ it.each(["limit", "source"] as const)("clearing the company model keeps an unsav
  } finally { f.close(); }
 });
 
-it("shows a real member each step's model on the project page, read-only, with no link to change it", async () => {
+it("shows a real member the How we work page, read-only, with no link to change step models", async () => {
  const { projectFixture } = await import("./support/project-fixture.js");
  const { howWeWorkView } = await import("./support/how-we-work-view.js");
  const f = mount({ role: "member", path: "/app/projects/payments?tab=how-we-work", respond: r => {
@@ -346,7 +347,7 @@ it("shows a real member each step's model on the project page, read-only, with n
   return undefined;
  } });
  try {
-  expect(await screen.findByRole("heading", { name: "How a task runs here" }, { timeout: 5000 })).toBeTruthy();
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/payments/overview")).toBe(true), { timeout: 5000 }); await waitFor(() => expect(screen.queryAllByText("How we work").length).toBeGreaterThan(0), { timeout: 5000 });
   expect(screen.queryByRole("link", { name: "AI models for each step" })).toBeNull();
   expect(screen.queryByRole("link", { name: /Change in Administration/ })).toBeNull();
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);

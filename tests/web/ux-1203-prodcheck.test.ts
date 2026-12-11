@@ -12,7 +12,6 @@ import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta
 import { claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { draftPlanOf } from "../../packages/ui/src/screens/session/stream/RailPanels.js";
 import { approvalWords, isBareApproval } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { splitRunningTiles } from "../../packages/ui/src/screens/project/RunningTasksList.js";
 import { chipWords } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
@@ -86,10 +85,3 @@ it("P1203-9 reads zero files named as neutral words", () => {
  expect(chipWords({ kind: "other", label: "Files named", value: "1 file", state: "unknown" })).toEqual({ label: "Files named", value: "1 file" });
 });
 
-it("P1203-3 puts a waiting task older than a day under Older, newest first", () => {
- const now = Date.parse("2026-12-03T12:00:00.000Z");
- const tile = (id: string, status: string, updatedAt: string) => ({ sessionId: id, status, updatedAt }) as never;
- const { recent, older } = splitRunningTiles([tile("a", "needs_person", "2026-11-29T12:00:00.000Z"), tile("b", "running", "2026-12-03T11:00:00.000Z"), tile("c", "needs_person", "2026-12-03T10:00:00.000Z"), tile("d", "running", "2026-11-28T12:00:00.000Z")], now);
- expect(recent.map(item => item.sessionId)).toEqual(["b", "c", "d"]);
- expect(older.map(item => item.sessionId)).toEqual(["a"]);
-});

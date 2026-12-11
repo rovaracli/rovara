@@ -15,6 +15,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture, navFixture } from "./support/fixtures.js";
+import { howWeWorkView } from "./support/how-we-work-view.js";
 import { projectFixture } from "./support/project-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -61,6 +62,7 @@ function mount(options: Options = {}) {
   if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
   const own = options.wikiRead?.(request.path); if (own !== undefined) return own;
   if (path === "/v1/app/projects/payments/overview") return json(200, overview);
+  if (path === "/v1/app/projects/payments/how-we-work") return json(200, howWeWorkView());
   if (path === "/v1/app/projects/payments/wiki") { await options.indexGate?.(); return json(200, wikiIndex("payments")); }
   if (path === "/v1/app/projects/payments/wiki/search") return json(200, wikiSearch("payments", url.searchParams.get("q") ?? ""));
   if (path === "/v1/app/projects/payments/wiki/gaps") return json(200, { project: "payments", more: false, items: [] });
@@ -142,7 +144,8 @@ describe("mounted on the real routes", () => {
  });
  it("Wiki and Skills sit inside the project page's one frame: the same name, the same tab row, no breadcrumb and no second tab row", async () => {
   const names = ["Tasks", "Setup", "Settings"];
-  for (const address of ["/app/projects/payments?tab=wiki", "/app/projects/payments?tab=how-we-work&view=skills", "/app/projects/payments"]) {
+  // How we work is its own page now (mocks 12-11 frame 06), so the old ?view=skills address is no longer a project-frame address.
+  for (const address of ["/app/projects/payments?tab=wiki", "/app/projects/payments"]) {
    const f = mount({ initial: address });
    try {
     await screen.findByRole("heading", { level: 1, name: "payments" });
@@ -153,21 +156,19 @@ describe("mounted on the real routes", () => {
    } finally { f.close(); }
   }
  });
- it("Skills is a section of How we work on the Settings tab, with no pill, and the old ?view=skills address is rewritten to its #skills section", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=how-we-work" });
+ it("the old ?tab=skills and ?tab=how-we-work&view=skills addresses open the Skills section of the How we work page, and ?tab=how-we-work opens the Lessons page", async () => {
+  for (const initial of ["/app/projects/payments?tab=skills", "/app/projects/payments?tab=how-we-work&view=skills"]) {
+   const f = mount({ initial });
+   try {
+    expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
+    await waitFor(() => expect(f.router.state.location.pathname + f.router.state.location.hash).toBe("/app/projects/payments/how-we-work#skills"));
+    expect(screen.getAllByRole("link", { name: "Back to How we work" })).not.toHaveLength(0);
+   } finally { f.close(); }
+  }
+  const lessons = mount({ initial: "/app/projects/payments?tab=how-we-work" });
   try {
-   // The Skills column of the learning band: a card per skill that opens the skill's own page below.
-   expect(await screen.findAllByRole("link", { name: "Read and approve add-queue" })).not.toHaveLength(0);
-   expect(screen.getAllByRole("link", { name: "Open log-ids" })).toHaveLength(1);
-   expect(screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected")).toBe("true");
-   expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
-   await waitFor(() => expect(f.router.state.location.search).toBe("?tab=settings"));
-  } finally { f.close(); }
-  const old = mount({ initial: "/app/projects/payments?tab=how-we-work&view=skills" });
-  try {
-   expect(await screen.findAllByRole("button", { name: "Open add-queue" })).not.toHaveLength(0);
-   await waitFor(() => expect(old.router.state.location.search + old.router.state.location.hash).toBe("?tab=settings#skills"));
-  } finally { old.close(); }
+   await waitFor(() => expect(lessons.router.state.location.pathname).toBe("/app/projects/payments/how-we-work/lessons"));
+  } finally { lessons.close(); }
  });
 });
 

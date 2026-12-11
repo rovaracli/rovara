@@ -3,6 +3,7 @@
 // Nothing is invented: when Cloud does not serve a route (404 or 501), the page says "not connected yet" and never shows a number it did not read.
 import { MONTHLY_ALERT_LEVELS } from "@agentx/contracts/web";
 import { ApiError } from "./errors.js";
+import { readSourceSpend, readStepSpend, type SourceSpend, type StepSpend } from "./admin-spend-split.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
@@ -16,7 +17,7 @@ export function isNotConnected(error: unknown): boolean { return error instanceo
 
 // ---- Spending ----
 export const ORG_SPEND_PATH = "/v1/app/org/spend";
-export interface ProjectSpend { name: string; spentUsd: number; heldUsd?: number; limitUsd?: number; taskStopUsd?: number; mergedCount?: number; paidFrom?: string; locked?: boolean }
+export interface ProjectSpend { name: string; spentUsd: number; heldUsd?: number; limitUsd?: number; taskStopUsd?: number; mergedCount?: number; paidFrom?: string; locked?: boolean; /** Provisional (Code lane M): tasks that began in the month. */ taskCount?: number }
 /**
  * Cloud's `GET /v1/app/org/spend`. Contract v0 (`OrgSpendSummaryAddition`) has `spentThisMonthUsd` and `remainingUsd`; the page also reads these optional
  * additions when Cloud sends them: `heldUsd`, `limitUsd`, `runsOutOn`, `costPerMergedChangeUsd`, `mergedCount`, `month`, and `byProject[]`. Per-person spending is NOT read here (owner rule, decision D2): it lives on People and limits only.
@@ -33,12 +34,14 @@ export interface OrgSpendRead {
   forecast?: MonthForecast;
   empty?: true; provisionalMicros?: number; spentUsd?: number; remainingUsd?: number; heldUsd?: number; limitUsd?: number; runsOutOn?: string; costPerMergedChangeUsd?: number; mergedCount?: number; month?: string;
   projects?: ProjectSpend[];
+  /** Provisional (Code lane M, api/admin-spend-split.ts): spending by AI source and by step, and "the part still being counted could not be read". */
+  bySource?: SourceSpend[]; byStep?: StepSpend[]; provisionalUnread?: true;
 }
 function readProject(raw: unknown): ProjectSpend | undefined {
   if (!isRecord(raw)) return undefined;
   const name = str(raw["name"]), spent = money(raw["spentUsd"]);
   if (name === undefined || spent === undefined) return undefined;
-  return { name, spentUsd: spent, ...opt("heldUsd", money(raw["heldUsd"])), ...opt("limitUsd", money(raw["limitUsd"])), ...opt("taskStopUsd", money(raw["taskStopUsd"])), ...opt("mergedCount", count(raw["mergedCount"])), ...opt("paidFrom", str(raw["paidFrom"])), ...opt("locked", raw["locked"] === true ? true : undefined) };
+  return { name, spentUsd: spent, ...opt("heldUsd", money(raw["heldUsd"])), ...opt("limitUsd", money(raw["limitUsd"])), ...opt("taskStopUsd", money(raw["taskStopUsd"])), ...opt("mergedCount", count(raw["mergedCount"])), ...opt("taskCount", count(raw["taskCount"])), ...opt("paidFrom", str(raw["paidFrom"])), ...opt("locked", raw["locked"] === true ? true : undefined) };
 }
 export function readOrgSpend(body: unknown): OrgSpendRead {
   if (!isRecord(body)) throw new Error("not a spending summary");
@@ -51,7 +54,7 @@ export function readOrgSpend(body: unknown): OrgSpendRead {
   return {
     ...opt("provisionalMicros", count(body["provisionalMicros"])), ...opt("spentUsd", money(body["spentThisMonthUsd"] ?? body["spentUsd"])), ...opt("remainingUsd", remaining), ...opt("heldUsd", money(body["heldUsd"])), ...opt("limitUsd", money(body["limitUsd"])),
     ...opt("runsOutOn", runsOutOn !== undefined && !Number.isNaN(Date.parse(runsOutOn)) ? runsOutOn : undefined), ...opt("costPerMergedChangeUsd", money(body["costPerMergedChangeUsd"])), ...opt("mergedCount", count(body["mergedCount"])), ...opt("month", str(body["month"])),
-    ...opt("projects", projects), ...opt("forecast", readForecast(body["monthlyForecast"])),
+    ...opt("projects", projects), ...opt("forecast", readForecast(body["monthlyForecast"])), ...opt("bySource", readSourceSpend(body["bySource"])), ...opt("byStep", readStepSpend(body["byStep"])), ...(body["provisionalMicros"] === null ? { provisionalUnread: true as const } : {}),
   };
 }
 

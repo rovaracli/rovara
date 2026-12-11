@@ -203,15 +203,16 @@ describe("Project settings", () => {
     f.close();
   });
 
-  it("the sections come in the mock's order, with Archive last and the optional extras before it", async () => {
+  it("the sections come in the mock's order (12-11), with Archive last and the optional extras before it", async () => {
     const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }));
     await screen.findByRole("button", { name: "Review archive" });
     const order = (heading: string) => screen.getByRole("heading", { name: heading });
     const before = (a: string, b: string) => expect(order(a).compareDocumentPosition(order(b)) & Node.DOCUMENT_POSITION_FOLLOWING, a + " before " + b).toBeTruthy();
-    before("General", "Money");
-    before("Money", "Where tasks can start");
-    before("Where tasks can start", "People in this project");
-    before("People in this project", "Also set up");
+    // Mocks 12-11 frame 08: People, Where tasks can start, the limit for one task, then the extras, with Archive last.
+    before("People in this project", "Where tasks can start");
+    before("Where tasks can start", "Limit for one task");
+    before("Limit for one task", "General");
+    before("General", "Also set up");
     before("Also set up", "Archive or restore");
     expect(document.getElementById("people")?.textContent).toContain("People in this project");
     f.close();

@@ -1,6 +1,4 @@
-import { Link } from "react-router";
 import { PageHeader } from "../../design/PageHeader.js";
-import { Button } from "../../design/Button.js";
 import { useAdminContext } from "./AdminLayout.js";
 import { SpendingSummary, useOrgSpendRead } from "./spending/SpendingSummary.js";
 export function BudgetsScreen() {
@@ -11,8 +9,7 @@ export function BudgetsScreen() {
 function Spending() {
  const { checking } = useAdminContext(), read = useOrgSpendRead(), locked = checking || read.isFetching;
  return <section aria-busy={locked}>
-  <PageHeader focusOnMount title="Spending" description="Spent this month, held for running work, and what is left." actions={<Button aria-disabled={locked} onClick={() => { if (!locked) void read.refetch(); }}>Refresh spending</Button>} />
-  <SpendingSummary read={read} />
-  <p>Every limit, from the company down, is on <Link to="/app/admin/money/limits">Limits</Link>.</p>
+  <PageHeader focusOnMount title="Spending" />
+  <SpendingSummary read={read} locked={locked} onRefresh={() => { void read.refetch(); }} />
  </section>;
 }

@@ -87,7 +87,7 @@ test("an open role dialog and its refusal survive a narrow window, a focus and a
   await expect(page.getByText("You're the only owner; add another owner first")).toBeVisible();
   await page.evaluate(() => { document.querySelector('[role="dialog"]')?.setAttribute("data-mark", "same"); });
   await page.setViewportSize({ width: 600, height: 720 });
-  await expect(page.getByTestId("admin-narrow")).toBeVisible();
+  await expect(page.getByTestId("admin-phone-menu")).toBeVisible();
   await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(() => { window.dispatchEvent(new Event("focus")); document.dispatchEvent(new Event("visibilitychange")); });

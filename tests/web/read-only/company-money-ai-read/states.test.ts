@@ -66,7 +66,7 @@ describe('G2 R1/R4/R5 read evidence', () => {
   }
   else if (path.includes('/money/report')) expect(screen.getByText('Handle duplicate refunds')).toBeTruthy();
   else expect(screen.getAllByText('Your Anthropic key').length).toBeGreaterThan(0);
-  if (path === '/app/admin/ai-spending') expect(screen.getByRole('table', { name: 'Effective step models' })).toBeTruthy();
+  if (path === '/app/admin/ai-spending') expect(screen.getByRole('table', { name: 'Model for each step' })).toBeTruthy();
  });
  it('has no stale line on a first-read failure', async () => {
   mount('/app/admin/money/report?range=all', async () => failed);

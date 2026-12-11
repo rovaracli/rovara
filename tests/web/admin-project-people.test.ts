@@ -55,16 +55,18 @@ function mount(options: { extraMembers?: unknown[]; extraCandidates?: unknown[];
 it.each(["owner", "admin"] as const)("lets a company %s pick a member by name, add by ID and remove in project Settings", async role => {
  const f = mount({ role });
  try {
-  await screen.findByRole("combobox", { name: "Company member" }, { timeout: 5000 });
+  // Maya is already in the project, so nobody is left to add: a plain line, no empty picker.
+  await screen.findByTestId("project-people-add-none", undefined, { timeout: 5000 });
   await expectNoAxeViolations(document.body);
   expect(document.body.textContent).not.toContain("private@example.test");
   expect(screen.queryByRole("textbox", { name: /email|developer ID/i })).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Grant access" }).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Add to project" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Remove access for Maya" }));
   await screen.findByText("Access removed.");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Remove access for Maya" })).toBeNull());
+  expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Add to project" })).disabled).toBe(true);
   fireEvent.change(await screen.findByRole("combobox", { name: "Company member" }), { target: { value: otherDeveloper } });
-  fireEvent.click(screen.getByRole("button", { name: "Grant access" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add to project" }));
   await screen.findByText("Access granted.");
   fireEvent.click(await screen.findByRole("button", { name: "Remove access for Maya" }));
   await screen.findByText("Access removed.");
@@ -81,7 +83,7 @@ it("lets a company member who administers this project remove, with no Add or co
   fireEvent.click(await screen.findByRole("button", { name: "Remove access for Maya" }));
   await screen.findByText("Access removed.");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Remove access for Maya" })).toBeNull());
-  expect(screen.queryByRole("button", { name: "Grant access" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add to project" })).toBeNull();
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/org/members")).toBe(false);
   expect(f.writes().map(r => r.method)).toEqual(["DELETE"]);
@@ -124,7 +126,7 @@ it("shows a plain member no controls even with a cached owner navigation role an
  const f = mount({ role: "member" });
  try {
   await screen.findByText("You don't have permission to view project people.");
-  expect(screen.queryByRole("button", { name: /Grant access|Remove access/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add to project|Remove access/ })).toBeNull();
   expect(f.writes()).toEqual([]);
   await expectNoAxeViolations(document.body);
  } finally { f.close(); }
@@ -134,7 +136,7 @@ it("offers nothing to an owner when the live project-members GET refuses", async
  const f = mount({ membersRead: async () => refuse(403) });
  try {
   await screen.findByText("You don't have permission to view project people.");
-  expect(screen.queryByRole("button", { name: /Grant access|Remove access/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add to project|Remove access/ })).toBeNull();
   expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/org/members")).toBe(false);
  } finally { f.close(); }
 });
@@ -144,14 +146,14 @@ it("waits for the live GET and hides controls on a refused refresh", async () =>
  let answer = new Promise<ApiResponse>(resolve => { finish = resolve; });
  const f = mount({ role: "member", projectAdmin: true, membersRead: () => answer });
  try {
-  await screen.findByRole("heading", { name: "Project people" });
-  expect(screen.queryByRole("button", { name: /Grant access|Remove access/ })).toBeNull();
+  await screen.findByRole("heading", { name: "People in this project" });
+  expect(screen.queryByRole("button", { name: /Add to project|Remove access/ })).toBeNull();
   await act(async () => { finish({ status: 200, body: { members: [person] } }); });
   await screen.findByRole("button", { name: "Remove access for Maya" });
   answer = Promise.resolve(refuse(403));
-  fireEvent.click(screen.getByRole("button", { name: "Refresh project people" }));
+  await act(async () => { await f.query.invalidateQueries({ queryKey: ["admin", "project-members"] }); });
   await screen.findByText("You don't have permission to view project people.");
-  expect(screen.queryByRole("button", { name: /Grant access|Remove access/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add to project|Remove access/ })).toBeNull();
  } finally { f.close(); }
 });
 
@@ -167,7 +169,7 @@ it("does not carry project-admin permission or a person's name into another proj
   });
   await act(async () => { await f.router.navigate("/app/projects/another?tab=settings"); });
   await screen.findByText("You don't have permission to view project people.");
-  expect(screen.queryByRole("button", { name: /Grant access|Remove access/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Add to project|Remove access/ })).toBeNull();
   expect(screen.queryByText("Maya")).toBeNull();
   expect(f.writes()).toEqual([]);
  } finally { f.close(); }
@@ -183,7 +185,7 @@ it("offers no Add when the company directory refuses, but keeps project-authoriz
  const f = mount({ refuseCandidates: true });
  try {
   await screen.findByText("You don't have permission to view company members.");
-  expect(screen.queryByRole("button", { name: "Grant access" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add to project" })).toBeNull();
   expect(screen.getByRole("button", { name: "Remove access for Maya" })).toBeTruthy();
  } finally { f.close(); }
 });
@@ -207,25 +209,23 @@ it("never announces removal when Code says it was not applied", async () => {
  } finally { f.close(); }
 });
 
-it("marks company owners and admins as having full access, offers them no grant, and does not repeat an existing direct grant", async () => {
+it("lists company owners and admins as Full access, offers them no grant, and does not repeat an existing direct grant", async () => {
  const f = mount({
   extraCandidates: [{ developerId: ownerId, name: "Olga", role: "owner" }, { developerId: adminId, name: "Adam", role: "admin" }],
   extraMembers: [{ developerId: ownerId, name: "Olga", role: "contributor", source: "grant" }, { developerId: adminId, name: "Adam", role: "maintainer", source: "org_role" }],
  });
  try {
-  const picker = await screen.findByRole("combobox", { name: "Company member" });
-  const option = (name: string) => within(picker).getByRole<HTMLOptionElement>("option", { name });
-  expect(option("Olga (Company owner – full access to every project)").disabled).toBe(true);
-  expect(option("Adam (Company admin – full access to every project)").disabled).toBe(true);
-  expect(option("Maya").disabled).toBe(false);
-  fireEvent.change(picker, { target: { value: ownerId } });
-  fireEvent.click(screen.getByRole("button", { name: "Grant access" }));
+  // Owners and admins already have full access, so they are not offered at all; nor is anyone already in the project: nothing is left to pick.
+  await screen.findByTestId("project-people-add-none");
+  expect(screen.queryByRole("combobox", { name: "Company member" })).toBeNull();
   expect(f.writes()).toEqual([]);
   const table = within(screen.getByRole("table", { name: "Project people" }));
   const row = (name: string) => within(table.getByText(name).closest("tr")!);
-  expect(row("Olga").getByText(/Company owner – full access to every project/)).toBeTruthy();
+  expect(row("Olga").getByText("Company owner")).toBeTruthy();
+  expect(row("Olga").getByText("Full access")).toBeTruthy();
   expect(row("Olga").queryByText(/directly as contributor/)).toBeNull();
-  expect(row("Adam").getByText("Company admin – full access to every project")).toBeTruthy();
+  expect(row("Olga").queryByRole("button")).toBeNull();
+  expect(row("Adam").getByText("Company admin")).toBeTruthy();
   expect(row("Maya").getByText("Contributor")).toBeTruthy();
   expect(row("Maya").queryByText(/full access/)).toBeNull();
  } finally { f.close(); }

@@ -48,9 +48,6 @@ const isoCallExceptions = new Map([
  ["screens/work/queue-action-host.ts:entry:startedAt:newDate().toISOString()", "Serialized queue action recovery record"],
  ["screens/company-admin-read/CompanyAuditReadScreen.tsx:utc:date.toISOString().slice", "Explicit UTC input validation and API query serialization"],
  ["screens/company-admin-read/CompanyAuditReadScreen.tsx:utc:returndate.toISOString();", "Explicit UTC input validation and API query serialization"],
- ["screens/admin/projects/SlackBindEditor.tsx:reviewedAt:reviewedAt=newDate().toISOString()", "Reviewed bind request timestamp"],
- ["screens/admin/projects/SlackDecisionEditor.tsx:request:reviewedAt:newDate().toISOString()", "Reviewed decision request timestamp"],
- ["screens/admin/projects/SlackLinksEditor.tsx:request:reviewedAt:newDate().toISOString()", "Reviewed unbind request timestamp"],
  ["screens/setup/wiki/NightlyUpkeep.tsx:SpendLine:newDate().toISOString().slice", "UTC accounting month, sliced by the separately guarded expression"],
 ]);
 function isIsoSlice(node: ts.Node): node is ts.CallExpression {

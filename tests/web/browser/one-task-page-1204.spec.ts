@@ -82,8 +82,8 @@ test("the stage row is the menu: a stage opens its work in the side panel, and t
   const task = new SessionPage(page);
   await expect(task.stageRow).toBeVisible();
   const names = await task.stageRow.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => (tab.textContent ?? "").split(":")[0]));
-  expect(names).toEqual(["Plan", "Changes", "Proof", "Pull request"]);
-  for (const [label, hash] of [["Changes", "#changes"], ["Proof", "#checks"], ["Pull request", "#pull-request"], ["Plan", "#plan"]] as const) {
+  expect(names).toEqual(["Plan", "Changes", "Check", "Review"]);
+  for (const [label, hash] of [["Changes", "#changes"], ["Check", "#checks"], ["Review", "#pull-request"], ["Plan", "#plan"]] as const) {
     await task.stage(label).click();
     await expect(task.stage(label)).toHaveAttribute("aria-selected", "true");
     await expect(task.panel.getByRole("region", { name: label, exact: true })).toBeVisible();
@@ -108,7 +108,7 @@ test("an older ?view=details link lands on the one page with the right stage ope
   expect(address.pathname).toBe(`/s/${id}`);
   expect(address.search).toBe("");
   expect(address.hash).toBe("#checks");
-  await expect(task.stage("Proof")).toHaveAttribute("aria-selected", "true");
+  await expect(task.stage("Check")).toHaveAttribute("aria-selected", "true");
   // With no stage named, it lands on the page's own first view.
   await page.goto(`/s/${id}?view=details`);
   await expect(task.stageRow).toBeVisible();

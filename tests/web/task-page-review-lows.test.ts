@@ -8,7 +8,7 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { runDecisionAction, readDecisions, recordDecisionRead, recordDecisionReadFailure, issueDecisionRead } from "../../packages/ui/src/api/decisions.js";
-import { NeedsYou, useDecisionActions } from "../../packages/ui/src/screens/home/NeedsYou.js";
+import { TaskDecisions, useDecisionActions } from "../../packages/ui/src/screens/home/NeedsYou.js";
 import { PeoplePanel } from "../../packages/ui/src/screens/session/PeoplePanel.js";
 import { CloseTaskDialog } from "../../packages/ui/src/screens/session/CloseTaskDialog.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -70,7 +70,7 @@ it.each(["cancel", "expired"])("Low-4: People %s explains the unresolved lock ra
 it("P3-1: a server-refused Approve shows Code's words, reads again and keeps Approve available", async () => {
  const approvalView = fixture.views["approve_plan"];let reads = 0;
  const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: me } : r.method === "GET" ? (reads++, { status: 200, body: approvalView }) : { status: 409, body: { error: { code: "CHANGE_STALE", message: "This decision changed just before approval." } } }), query = createQueryClient();
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(NeedsYou, {}) }) }) }));
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(TaskDecisions, { taskId: "11111111-1111-4111-8111-111111111111" }) }) }) }));
  try {
   const approve = await screen.findByRole<HTMLButtonElement>("button", { name: "Approve" });await waitFor(() => expect(approve.disabled).toBe(false));fireEvent.click(approve);
   expect((await screen.findByRole("alert")).textContent).toBe("This decision changed just before approval.");

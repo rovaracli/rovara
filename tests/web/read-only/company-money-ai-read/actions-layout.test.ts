@@ -27,9 +27,9 @@ it('feature page: Rename, Merge into and Mark done are in the selected feature c
 it('AI: Change order and Change a model are in their section headers; no second settings stack, no zone-named time', async () => {
  mount('/app/admin/ai-spending', transport);
  const order = await screen.findByRole('button', { name: 'Change order' });
- expect(order.closest('.g2-sec-head')?.querySelector('h2')?.textContent).toBe('Sources, in the order Rovara tries them');
+ expect(order.closest('.g2-card-head')?.querySelector('h2')?.textContent).toBe('AI sources');
  const change = await screen.findByRole('button', { name: 'Change a model' });
- expect(change.closest('.g2-sec-head')?.querySelector('h2')?.textContent).toBe('The model each step uses now');
+ expect(change.closest('.g2-card-head')?.querySelector('h2')?.textContent).toBe('Model for each step');
  expect(screen.queryByText('Company AI connections')).toBeNull();
  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
  expect(document.body.textContent).not.toMatch(/Read at|UTC|stored snapshot/u);

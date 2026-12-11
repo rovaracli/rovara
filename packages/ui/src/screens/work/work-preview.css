@@ -4,10 +4,6 @@
 .rv-qp-scope{margin:var(--rv-space-2) 0 0;font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 
 /* Wrap filters so they remain visible beside the desktop inspector and on narrow screens. */
-.rv-qp-tabs.mantine-Paper-root{background:var(--rv-bg-raised);border-color:var(--rv-border)}
-.rv-qp-tabs button{min-height:36px;padding-inline:var(--rv-space-3);color:var(--rv-text-muted);font:600 var(--rv-font-md)/1.3 var(--rv-font-ui)}
-.rv-qp-tabs button[aria-pressed=true]{background:var(--mantine-color-indigo-light);color:var(--mantine-color-indigo-light-color)}
-.rv-qp-tabs button[aria-pressed=false]:hover{background:var(--rv-bg-sunken);color:var(--rv-text)}
 .rv-qp-tabs button:focus-visible{outline-offset:-2px}
 
 /* The table: the title takes the free width, the status and the time sit together on the right. */

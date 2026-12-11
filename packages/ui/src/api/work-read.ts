@@ -13,6 +13,7 @@ import { nextWords } from "../text/task-words.js";
 import { startedFromText } from "./started-from.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 import { endedWords } from "./ended-words.js";
+import { MACHINE_START_WORDS } from "../text/machine-start.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -522,9 +523,11 @@ export function useOrgSpend(admin: boolean = true) { const api = useWorkReads();
 /** Where a row with Code's task view is listed, and how it reads: the six status words map to the list's groups one to one; the line is Code's headline; "needs" is the view's own action for this person. */
 const VIEW_GROUPS: Readonly<Record<OneTaskView["status"], Group>> = { needs_you: "you", working: "run", queued: "run", waiting: "others", done: "done", stopped: "others" };
 function viewRow(view: OneTaskView, base: Omit<WorkRow, "group" | "tone" | "need" | "line" | "waitingSince" | "stale">, now: Date): WorkRow {
+ // A task whose machine is starting says only that (never Code's "Building. Running tests" headline, which is about a step that has not begun).
+ const starting = base.task.status === "STARTING" && !waitsInLine(base.task) && (view.status === "working" || view.status === "queued");
  const mine = view.status === "needs_you" || (view.status === "stopped" && view.move.who === "you");
  const group: Group = mine ? "you" : VIEW_GROUPS[view.status];
  const tone: Tone = view.status === "needs_you" ? "wait" : view.status === "stopped" ? (mine ? "bad" : "idle") : view.status === "done" ? (view.outcome === "closed" ? "idle" : "ok") : view.status === "working" ? "run" : "idle";
  const waitingSince = view.wait?.since ?? view.updatedAt;
- return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: starting ? MACHINE_START_WORDS : view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
 }

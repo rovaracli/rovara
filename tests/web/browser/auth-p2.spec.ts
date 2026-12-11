@@ -199,7 +199,7 @@ test("#26: the session ends while a page is open, the page stays, and a small si
   // The person's sessions end elsewhere. Their next action on this page finds out.
   await authP2(page, { endSessions: true });
   await page.getByTestId("session").nth(1).getByTestId("session-end").click();
-  await expect(page.getByRole("dialog", { name: "Your session ended" })).toBeVisible();
+  await expect(page.getByTestId("session-ended-bar")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/app/account/security");
   expect(await page.evaluate(() => (window as unknown as { __kept?: string }).__kept)).toBe("still here");
   // Sign in again, in a window.
@@ -208,7 +208,7 @@ test("#26: the session ends while a page is open, the page stays, and a small si
   const signIn = await popup;
   await signIn.getByTestId("signed-out-sign-in").click();
   await signIn.waitForEvent("close");
-  await expect(page.getByRole("dialog", { name: "Your session ended" })).toHaveCount(0);
+  await expect(page.getByTestId("session-ended-bar")).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/app/account/security");
   expect(await page.evaluate(() => (window as unknown as { __kept?: string }).__kept)).toBe("still here");
   // The page works again with the new sign-in (its reads and writes carry the new session's CSRF value).
