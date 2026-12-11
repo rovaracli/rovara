@@ -1,7 +1,7 @@
 // ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words. Code writes `provenBy` on every proven requirement of the proof record (Code #2062,
 // `PROVEN_BY` and `PROVEN_BY_WORDS` in its contracts `proof-record.ts` and `proof-words.ts`); this file MIRRORS those words so the page draws them without computing a verdict. The vendored
 // contracts (vendor/contracts) predate #2062, so `provenBy` is not in their types yet: the proof record is read with loose objects, the member arrives intact, and `provenByOf` reads it
-// tolerantly (a value this list does not know reads as the weakest way, never as a plain "Proven"). When Code's #2062 is merged and the vendor tree is updated (`npm run contracts:vendor`), replace this list with an import
+// tolerantly (a value this list does not know reads "Proven (this page can't show how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name). When Code's #2062 is merged and the vendor tree is updated (`npm run contracts:vendor`), replace this list with an import
 // from `@agentx/contracts/web` (`PROVEN_BY`, `PROVEN_BY_WORDS`) and delete the mirror; `tests/web/task-view-proof-how-1210.test.ts` pins the words until then.
 import type { ProofRequirement, ProofSummary } from "@agentx/contracts/web";
 
@@ -18,8 +18,12 @@ export const PROVEN_BY_WORDS: Readonly<Record<ProvenBy, string>> = {
  "file-read": "Proven: file contents read",
 };
 
-/** The weakest way: what a `provenBy` this page does not know reads as (never a plain "Proven", which would claim more than Code said). */
-export const WEAKEST_PROVEN_BY: ProvenBy = "file-read";
+/** A `provenBy` this page does not know: it must not claim a way it cannot name, so it says it cannot show how (a newer Code may have added one). Ranked after every way Code lists, as the weakest. */
+export const UNKNOWN_WAY = "unknown" as const;
+export type ProvenWay = ProvenBy | typeof UNKNOWN_WAY;
+export const UNKNOWN_WAY_WORDS = "Proven (this page can't show how; reload for the latest version)";
+const WAYS: readonly ProvenWay[] = [...PROVEN_BY, UNKNOWN_WAY];
+export const wordsOfWay = (way: ProvenWay): string => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : PROVEN_BY_WORDS[way]);
 
 /** The one muted line under a signed-in browser check: whose account signed in, and that the live site was never touched. */
 export const SANDBOX_NOTE = "Signed in with accounts Rovara made in its own sandbox. Not your live site.";
@@ -27,23 +31,23 @@ export const SANDBOX_NOTE = "Signed in with accounts Rovara made in its own sand
 /** The sentence beside "Not proven" for a requirement a picture is attached to and no check asserts (Code's `PICTURE_ONLY_WORDS` without its "Not proven:" lead, which the result word already says). */
 export const PICTURE_ONLY_WORDS = "No check asserts this. Picture attached.";
 
-/** How a requirement was proven. Undefined when Code did not say at all (an older Code); a value this page does not know reads as the weakest way, never as nothing. */
-export function provenByOf(requirement: ProofRequirement): ProvenBy | undefined {
+/** How a requirement was proven. Undefined when Code did not say at all (an older Code); a value this page does not know is `unknown`, never guessed and never a way it did not name. */
+export function provenByOf(requirement: ProofRequirement): ProvenWay | undefined {
  const value = (requirement as unknown as Record<string, unknown>)["provenBy"];
  if (value === undefined || value === null) return undefined;
- return PROVEN_BY.find(way => way === value) ?? WEAKEST_PROVEN_BY;
+ return PROVEN_BY.find(way => way === value) ?? UNKNOWN_WAY;
 }
 
 /** The distinct ways the proven requirements were proven, strongest first, so the same record always reads the same. */
-export function distinctWays(proof: Pick<ProofSummary, "requirements">): ProvenBy[] {
+export function distinctWays(proof: Pick<ProofSummary, "requirements">): ProvenWay[] {
  const seen = new Set(proof.requirements.filter(item => item.status === "proven").map(provenByOf));
- return PROVEN_BY.filter(way => seen.has(way));
+ return WAYS.filter(way => seen.has(way));
 }
 
 /** One sentence per way: "Proven: signed-in browser check. Proven: test." Undefined when no proven requirement says how. */
 export function howLine(proof: Pick<ProofSummary, "requirements">): string | undefined {
  const ways = distinctWays(proof);
- return ways.length === 0 ? undefined : ways.map(way => `${PROVEN_BY_WORDS[way]}.`).join(" ");
+ return ways.length === 0 ? undefined : ways.map(way => (way === UNKNOWN_WAY ? UNKNOWN_WAY_WORDS : `${PROVEN_BY_WORDS[way]}.`)).join(" ");
 }
 
 /** Whether any requirement was proven by a browser signed in (the sandbox line is owed beside it). */
@@ -56,7 +60,7 @@ export const usedSandboxAccounts = (proof: Pick<ProofSummary, "requirements">): 
 export function requirementResult(requirement: ProofRequirement): { word: string; sentence?: string } {
  if (requirement.status === "proven") {
   const way = provenByOf(requirement);
-  return way === undefined ? { word: "Proven" } : { word: PROVEN_BY_WORDS[way] };
+  return way === undefined ? { word: "Proven" } : { word: wordsOfWay(way) };
  }
  const picture = requirement.evidence.some(item => item.kind === "picture");
  return { word: "Not proven", ...(picture ? { sentence: PICTURE_ONLY_WORDS } : {}) };

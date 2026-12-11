@@ -33,19 +33,21 @@ describe("the words of how a requirement was proven", () => {
   expect(SANDBOX_NOTE).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
   expect(PICTURE_ONLY_WORDS).toBe("No check asserts this. Picture attached.");
  });
- it("read no value as not said, and a value this page does not know as the weakest way, never as a plain Proven", () => {
+ it("read no value as not said, and a value this page does not know as unable to show how, never a plain Proven", () => {
   const read = view("ready-to-merge-how").proof.requirements;
   expect(read.map(provenByOf)).toEqual(["browser-signed-in", "test", "test-simulated-sign-in", "browser-signed-out", undefined]);
-  expect(provenByOf({ ...read[0]!, provenBy: "magic" } as never)).toBe("file-read");
+  expect(provenByOf({ ...read[0]!, provenBy: "magic" } as never)).toBe("unknown");
   expect(howLine({ requirements: read })).toBe("Proven: signed-in browser check. Proven: browser check (signed out). Proven: test (sign-in simulated). Proven: test.");
   expect(howLine({ requirements: view("ready-to-merge").proof.requirements })).toBeUndefined();
  });
- it("show file-read as 'Proven: file contents read', and an unknown way the same weakest words", () => {
+ it("show file-read in its own words, and an unknown way as 'can't show how', ranked weakest", () => {
   const [first] = view("ready-to-merge-how").proof.requirements;
+  const CANT = "Proven (this page can't show how; reload for the latest version)";
   expect(requirementResult({ ...first!, provenBy: "file-read" } as never)).toEqual({ word: "Proven: file contents read" });
-  expect(requirementResult({ ...first!, provenBy: "magic" } as never)).toEqual({ word: "Proven: file contents read" });
-  expect(requirementResult({ ...first!, provenBy: "" } as never)).toEqual({ word: "Proven: file contents read" });
-  expect(howLine({ requirements: [{ ...first!, provenBy: "file-read" }, { ...first!, id: "z", provenBy: "test" }] as never })).toBe("Proven: test. Proven: file contents read.");
+  expect(requirementResult({ ...first!, provenBy: "magic" } as never)).toEqual({ word: CANT });
+  expect(requirementResult({ ...first!, provenBy: "" } as never)).toEqual({ word: CANT });
+  const rows = [{ ...first!, id: "a", provenBy: "magic" }, { ...first!, id: "b", provenBy: "file-read" }, { ...first!, id: "c", provenBy: "test" }] as never;
+  expect(howLine({ requirements: rows })).toBe(`Proven: test. Proven: file contents read. ${CANT}`);
  });
  it("say Not proven with the picture and one sentence, and a plain Proven only for a Code that does not say how", () => {
   const [signedIn, , , , picture] = view("ready-to-merge-how").proof.requirements;
