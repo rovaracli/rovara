@@ -95,8 +95,8 @@ it("a reason and who decided are drawn on Home when Code sends them; Home never 
  fireEvent.click(screen.getByRole("button", { name: "Show" }));
  expect((await screen.findByTestId("today-approved-by")).textContent).toBe("Plan approved by Sam Okafor. ");
  expect(homeExtras(viewFixture("z")).reason).toBeUndefined();
- expect(homeExtras(viewFixture("z", { deciders: "A, B or a company admin", queue: { place: 2, words: "Starts when a place frees up." }, starting: true } as never))).toMatchObject({ deciders: "A, B or a company admin", queue: { place: 2 }, starting: true });
- expect(homeExtras(viewFixture("z", { needs: { reason: "R", actionId: "other.thing" }, action: { id: "plan.approve", label: "Approve", allowed: true } } as never)).direct).toBeUndefined();
+ expect(homeExtras(viewFixture("z", { deciders: "A, B or a company admin", queue: { place: 2, words: "Starts when a place frees up." }, starting: true }))).toMatchObject({ deciders: "A, B or a company admin", queue: { place: 2 }, starting: true });
+ expect(homeExtras(viewFixture("z", { needs: { reason: "R", actionId: "other.thing" }, action: { id: "plan.approve", label: "Approve", allowed: true } })).direct).toBeUndefined();
  expect(approvedByWords(undefined)).toBeUndefined();
 });
 
