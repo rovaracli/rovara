@@ -13,8 +13,10 @@ const noUnknown = (node: HTMLElement) => expect(within(node).queryByRole('img', 
 describe('AI and spending: the count matches the rows', () => {
  it('a connected company source left out of the order is listed, so "3 connected · 2 in your order" matches the rows', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'rovara'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, false)] }));
-  await waitFor(() => expect(within(header()).getByText('3 connected · 2 in your order')).toBeTruthy());
-  expect(screen.getByTestId('source-count').textContent).toBe('3 connected · 2 in your order');
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('3 connected · 2 in your order'));
+  // Said once, on the card: the header carries no second chip with the same count.
+  expect(screen.getAllByText('3 connected · 2 in your order')).toHaveLength(1);
+  expect(within(header()).queryByText(/connected ·/u)).toBeNull();
   // The mock's AI sources card lists the order and then each connected source the order leaves out ("Not used"), so the count matches the rows.
   const table = await screen.findByRole('table', { name: 'AI sources' });
   expect(within(table).getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['1st', '2nd', 'Not used']);
@@ -29,7 +31,7 @@ describe('AI and spending: the count matches the rows', () => {
  });
  it('a connected source that is in the order adds no second list', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'bedrock_byo'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, true)] }));
-  await waitFor(() => expect(within(header()).getByText('2 connected · 2 in your order')).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('2 connected · 2 in your order'));
   expect(screen.queryByText('Not used')).toBeNull();
  });
 });
@@ -41,10 +43,10 @@ describe('AI and spending: the status chip says served facts', () => {
   expect(header().textContent).toMatch(/No company sources connected · Read from Rovara /u);
   noUnknown(header()); noUnknown(document.querySelector('#ai-connections') as HTMLElement);
  });
- it('two company sources in order: the chip and the card say the same counts, from the same rows', async () => {
+ it('two company sources in order: the card says the counts once, from the rows; the header keeps only the read time', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'bedrock_byo'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, true)] }));
-  await waitFor(() => expect(within(header()).getByText('2 connected · 2 in your order')).toBeTruthy());
-  expect(screen.getByTestId('source-count').textContent).toBe(within(header()).getByText(/connected ·/u).textContent);
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('2 connected · 2 in your order'));
+  expect(within(header()).queryByText(/connected ·/u)).toBeNull();
   expect(header().textContent).toMatch(/Read from Rovara /u);
   noUnknown(header());
   expect(Array.from(document.querySelectorAll('#ai-connections tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your Bedrock']);
@@ -52,7 +54,9 @@ describe('AI and spending: the status chip says served facts', () => {
  it('company sources connected but no order saved: says so without naming a default it was not served', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, revision: 0, order: [], sources: [rovara, own('anthropic_key', true)] }));
   expect(await screen.findByText('No order saved yet. 1 company source connected.')).toBeTruthy();
-  expect(within(header()).getByText('1 connected · 0 in your order')).toBeTruthy();
+  // No saved order: Rovara's AI is the source in use, so the count says that instead of "0 in your order".
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe("1 connected · Rovara's AI in use"));
+  expect(screen.queryByText(/0 in your order/u)).toBeNull();
   expect(screen.queryByText(/the default/u)).toBeNull();
  });
  it('a failed model-sources read shows no served chip: the page carries the shared failed-read state, never "Using Rovara\'s AI"', async () => {
@@ -81,7 +85,7 @@ describe('AI and spending: the status chip says served facts', () => {
  });
  it('a saved order led by a company source with none confirmed connected says what it starts with, not "No company sources connected"', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'rovara'], sources: [rovara, own('anthropic_key', false, true)] }));
-  await waitFor(() => expect(within(header()).getByText('1 connected · 2 in your order')).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('1 connected · 2 in your order'));
   expect(screen.queryByText(/No company sources connected/u)).toBeNull();
  });
 });
