@@ -237,8 +237,8 @@ export declare const TurnDetailsSchema: z.ZodObject<{
                 }>;
             }, z.core.$strict>], "state">;
             status: z.ZodEnum<{
-                final: "final";
                 estimated: "estimated";
+                final: "final";
                 awaiting_usage: "awaiting_usage";
             }>;
         }, z.core.$strict>>>;

@@ -332,6 +332,7 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
     }, z.core.$strict>, unknown>>, unknown>;
     readOnly: z.ZodLiteral<true>;
     recordedAt: z.ZodString;
+    usageUnrecorded: z.ZodOptional<z.ZodLiteral<true>>;
     partialDiff: z.ZodOptional<z.ZodLiteral<true>>;
     risk: z.ZodOptional<z.ZodEnum<{
         low: "low";
@@ -2138,6 +2139,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
+        usageUnrecorded: z.ZodOptional<z.ZodLiteral<true>>;
         partialDiff: z.ZodOptional<z.ZodLiteral<true>>;
         risk: z.ZodOptional<z.ZodEnum<{
             low: "low";
@@ -3952,6 +3954,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
+        usageUnrecorded: z.ZodOptional<z.ZodLiteral<true>>;
         partialDiff: z.ZodOptional<z.ZodLiteral<true>>;
         risk: z.ZodOptional<z.ZodEnum<{
             low: "low";

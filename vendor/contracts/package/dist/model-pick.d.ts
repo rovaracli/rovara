@@ -78,7 +78,9 @@ export type ModelPick = z.infer<typeof ModelPickSchema>;
 /** The one set of words for a pick, the same on every surface. `who` is a person's own text: the caller makes the line inert for its surface. */
 export declare function pickWords(pick: Pick<ModelPick, "rule" | "who" | "setup">): string;
 export declare const pickJobWords: (job: PickJob) => string;
-/** One line for a pick: "Code review: Claude Opus 5.5 (pinned by Priya on 2026-12-01)". The model name is the pretty name of its id. */
+/** The model of a pick as every surface names it (the pull request line and the task view's step): the pretty name of its id. */
+export declare const pickModelName: (pick: Pick<ModelPick, "model">) => string;
+/** One line for a pick: "Code review: Claude Opus 5.5 (pinned by Priya on 2026-12-01)". */
 export declare function pickLine(pick: ModelPick): string;
 /**
  * The changes a person can make for ONE task. Today one: a model for one job. (A later release may add more; the `mode` field is there so that is additive.) A task's own change is read only by the model choice for that

@@ -223,7 +223,7 @@ function reviewSignals(workflow) {
         if (blockingFindings(review, workflow.acceptedFindings).length > 0)
             signals.push(code("review-findings"));
         else if (review.status === "FAILED" || review.status === "INTERRUPTED" || review.status === "UNKNOWN") {
-            signals.push(review.failureReason !== undefined && TRANSIENT_REVIEW_FAILURES.includes(review.failureReason) ? transient("review-run-failed") : person("review-unusable"));
+            signals.push(review.usageUnrecorded !== true && review.failureReason !== undefined && TRANSIENT_REVIEW_FAILURES.includes(review.failureReason) ? transient("review-run-failed") : person("review-unusable"));
         }
     }
     return signals;

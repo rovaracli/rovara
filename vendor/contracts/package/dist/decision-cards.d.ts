@@ -116,30 +116,6 @@ export declare const EvidenceChipSchema: z.ZodObject<{
     href: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type EvidenceChip = z.infer<typeof EvidenceChipSchema>;
-/** The sources a task's feature can have (Code's `FEATURE_SOURCES`, lead 4 cost report): a person moved it, chose it, confirmed the tracker's suggestion at plan review, or the tracker or an earlier task gave it. */
-export declare const PLAN_FEATURE_SOURCES: readonly ["moved", "chosen", "confirmed_at_plan", "tracker", "inherited"];
-export declare const PLAN_FEATURE_ID_PATTERN: RegExp;
-/**
- * A coding plan's card (lead 4, PCF): the task's feature in ONE line Code words ("Feature: Checkout v2 (from the Linear parent)"), the feature now (null: "No feature"), and whether this person may change it
- * (`canChange`) or make a new feature to put the task under (`canCreate`). Code decides both on every read and again on every press; a card without `canChange` shows the line and no control.
- */
-export declare const PlanFeatureSchema: z.ZodObject<{
-    line: z.ZodString;
-    feature: z.ZodNullable<z.ZodObject<{
-        id: z.ZodString;
-        name: z.ZodString;
-        source: z.ZodEnum<{
-            tracker: "tracker";
-            moved: "moved";
-            chosen: "chosen";
-            confirmed_at_plan: "confirmed_at_plan";
-            inherited: "inherited";
-        }>;
-    }, z.core.$strict>>;
-    canChange: z.ZodBoolean;
-    canCreate: z.ZodBoolean;
-}, z.core.$strict>;
-export type PlanFeature = z.infer<typeof PlanFeatureSchema>;
 /** The most plan-check points one plan card lists. */
 export declare const PLAN_CARD_POINTS_MAX = 6;
 /**
@@ -258,22 +234,6 @@ export declare const DecisionCardSchema: z.ZodObject<{
         proposedUsd: z.ZodNumber;
     }, z.core.$strict>>;
     notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-    planFeature: z.ZodOptional<z.ZodObject<{
-        line: z.ZodString;
-        feature: z.ZodNullable<z.ZodObject<{
-            id: z.ZodString;
-            name: z.ZodString;
-            source: z.ZodEnum<{
-                tracker: "tracker";
-                moved: "moved";
-                chosen: "chosen";
-                confirmed_at_plan: "confirmed_at_plan";
-                inherited: "inherited";
-            }>;
-        }, z.core.$strict>>;
-        canChange: z.ZodBoolean;
-        canCreate: z.ZodBoolean;
-    }, z.core.$strict>>;
     needsAdmin: z.ZodOptional<z.ZodObject<{
         viewerMay: z.ZodBoolean;
     }, z.core.$strict>>;
@@ -374,20 +334,6 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     notInPlan?: string[] | undefined;
-    planFeature?: ({
-        line: string;
-        feature: ({
-            id: string;
-            name: string;
-            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-        } & {
-            [other: string]: unknown;
-        }) | null;
-        canChange: boolean;
-        canCreate: boolean;
-    } & {
-        [other: string]: unknown;
-    }) | undefined;
     needsAdmin?: ({
         viewerMay: boolean;
     } & {
@@ -476,20 +422,6 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     notInPlan?: string[] | undefined;
-    planFeature?: ({
-        line: string;
-        feature: ({
-            id: string;
-            name: string;
-            source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-        } & {
-            [other: string]: unknown;
-        }) | null;
-        canChange: boolean;
-        canCreate: boolean;
-    } & {
-        [other: string]: unknown;
-    }) | undefined;
     needsAdmin?: ({
         viewerMay: boolean;
     } & {
@@ -625,22 +557,6 @@ export declare const DecisionCardsResponseSchema: z.ZodObject<{
             proposedUsd: z.ZodNumber;
         }, z.core.$strict>>;
         notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        planFeature: z.ZodOptional<z.ZodObject<{
-            line: z.ZodString;
-            feature: z.ZodNullable<z.ZodObject<{
-                id: z.ZodString;
-                name: z.ZodString;
-                source: z.ZodEnum<{
-                    tracker: "tracker";
-                    moved: "moved";
-                    chosen: "chosen";
-                    confirmed_at_plan: "confirmed_at_plan";
-                    inherited: "inherited";
-                }>;
-            }, z.core.$strict>>;
-            canChange: z.ZodBoolean;
-            canCreate: z.ZodBoolean;
-        }, z.core.$strict>>;
         needsAdmin: z.ZodOptional<z.ZodObject<{
             viewerMay: z.ZodBoolean;
         }, z.core.$strict>>;
@@ -744,20 +660,6 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         notInPlan?: string[] | undefined;
-        planFeature?: ({
-            line: string;
-            feature: ({
-                id: string;
-                name: string;
-                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-            } & {
-                [other: string]: unknown;
-            }) | null;
-            canChange: boolean;
-            canCreate: boolean;
-        } & {
-            [other: string]: unknown;
-        }) | undefined;
         needsAdmin?: ({
             viewerMay: boolean;
         } & {
@@ -851,20 +753,6 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         notInPlan?: string[] | undefined;
-        planFeature?: ({
-            line: string;
-            feature: ({
-                id: string;
-                name: string;
-                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-            } & {
-                [other: string]: unknown;
-            }) | null;
-            canChange: boolean;
-            canCreate: boolean;
-        } & {
-            [other: string]: unknown;
-        }) | undefined;
         needsAdmin?: ({
             viewerMay: boolean;
         } & {

@@ -63,6 +63,12 @@ export type TaskViewNeeds = {
     actionId?: string | undefined;
     actionLabel?: string | undefined;
     href?: string | undefined;
+    /** A question row only, and only when the gate asks exactly one question that has fixed choices (two to four): the choices to answer with, and the question they answer (`questionId`). Absent for a free-text question or for several questions. */
+    options?: Array<{
+        id: string;
+        label: string;
+    }> | undefined;
+    questionId?: string | undefined;
 };
 /**
  * A plan that waits on a company admin because it is over the spending limit for one task (ADMIN_WAIT_WORDS): for the asker, a co-owner and every reader who is not an admin. `admins` are display names only, at most `ADMIN_NAMES_MAX`, and
@@ -83,6 +89,12 @@ export type TaskViewOverride = {
     at: string;
     reason: string;
 };
+/** One step of the task and the model it ran on, as the pull request words it ("Build", "Claude Sonnet 5.5"): from the newest recorded model choice of each job. */
+export type TaskViewStep = {
+    job: string;
+    label: string;
+    model: string;
+};
 export type TaskView = {
     id: string;
     /** Rises on every change; the ETag is this number. */
@@ -94,7 +106,6 @@ export type TaskView = {
     /** A kind a newer Code adds reads as "unknown". */
     source: {
         kind: TaskSourceKind | typeof UNKNOWN;
-        link?: string | undefined;
         requestedBy: PersonRef;
     };
     /** The request as given, never rewritten. */
@@ -156,6 +167,8 @@ export type TaskView = {
     adminWait?: TaskAdminWait | undefined;
     /** The overrides on this task (a plan approved past its blocking problems, a login-bypass hold released), oldest first, each with who, when and the redacted reason. Absent when none. Served to the same readers as the rest of the view. */
     overrides?: TaskViewOverride[] | undefined;
+    /** The model each step ran on (one per job, in the order the page shows them). Absent when the task recorded no model choice. */
+    steps?: TaskViewStep[] | undefined;
 };
 /** The merge inputs of a task now: the same list the action door and Slack offer (`mergeProofInputsOf`), with the counts they answer. */
 export type TaskViewMergeApproval = {

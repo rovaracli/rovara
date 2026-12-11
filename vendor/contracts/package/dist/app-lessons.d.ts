@@ -175,6 +175,7 @@ export declare const LessonViewSchema: z.ZodObject<{
     }, z.core.$strict>>;
     measured: z.ZodBoolean;
     supportTasks: z.ZodNumber;
+    seenTimes: z.ZodOptional<z.ZodNumber>;
     needs: z.ZodOptional<z.ZodObject<{
         required: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
         have: z.ZodNumber;
@@ -364,6 +365,7 @@ export declare const LessonsViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         measured: z.ZodBoolean;
         supportTasks: z.ZodNumber;
+        seenTimes: z.ZodOptional<z.ZodNumber>;
         needs: z.ZodOptional<z.ZodObject<{
             required: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
             have: z.ZodNumber;
@@ -492,6 +494,7 @@ export declare const LessonsViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         measured: z.ZodBoolean;
         supportTasks: z.ZodNumber;
+        seenTimes: z.ZodOptional<z.ZodNumber>;
         needs: z.ZodOptional<z.ZodObject<{
             required: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
             have: z.ZodNumber;
@@ -620,6 +623,7 @@ export declare const LessonsViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         measured: z.ZodBoolean;
         supportTasks: z.ZodNumber;
+        seenTimes: z.ZodOptional<z.ZodNumber>;
         needs: z.ZodOptional<z.ZodObject<{
             required: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
             have: z.ZodNumber;
@@ -803,6 +807,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;
@@ -914,6 +919,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;
@@ -1025,6 +1031,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;
@@ -1190,6 +1197,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;
@@ -1301,6 +1309,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;
@@ -1412,6 +1421,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
         canReject: boolean;
         canRetire: boolean;
         lastUsedAt?: number | undefined;
+        seenTimes?: number | undefined;
         needs?: ({
             required: 1 | 2;
             have: number;

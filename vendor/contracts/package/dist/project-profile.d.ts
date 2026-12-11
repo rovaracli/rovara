@@ -105,8 +105,8 @@ export type CiCapability = {
 };
 export declare const AuthFactsSchema: z.ZodType<AuthFacts, unknown>;
 /**
- * The auth facts as they are DISPATCHED to the worker: a strict pick of the named fields, nothing else. `AuthFactsSchema` is loose (a profile is read tolerantly, and a newer scan may add keys), so an extra key of the profile (a
- * `secret`, a token, a path) would otherwise ride along into the worker. Every named field is copied by name; an env entry keeps its name and kind only.
+ * The auth facts as they are DISPATCHED to the worker: a strict pick of the named fields, nothing else. A profile read through `AuthFactsSchema` already has its unknown keys dropped; this pick also holds for an object that was not read through it,
+ * so an extra key (a `secret`, a token, a path) never rides along into the worker. Every named field is copied by name; an env entry keeps its name and kind only.
  */
 export declare function pickAuthFacts(auth: AuthFacts): AuthFacts;
 /** The dispatch's own reading of auth facts: the named fields only (an unknown key is dropped, never passed on). */

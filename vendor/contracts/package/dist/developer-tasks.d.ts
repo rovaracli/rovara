@@ -222,10 +222,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         name: z.ZodString;
         source: z.ZodEnum<{
             tracker: "tracker";
-            moved: "moved";
             chosen: "chosen";
-            confirmed_at_plan: "confirmed_at_plan";
+            moved: "moved";
             inherited: "inherited";
+            confirmed_at_plan: "confirmed_at_plan";
         }>;
     }, z.core.$strict>>>;
     title: z.ZodString;
@@ -884,6 +884,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }, z.core.$strict>, unknown>>, unknown>;
             readOnly: z.ZodLiteral<true>;
             recordedAt: z.ZodString;
+            usageUnrecorded: z.ZodOptional<z.ZodLiteral<true>>;
             partialDiff: z.ZodOptional<z.ZodLiteral<true>>;
             risk: z.ZodOptional<z.ZodEnum<{
                 low: "low";

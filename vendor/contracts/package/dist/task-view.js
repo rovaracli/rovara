@@ -30,7 +30,10 @@ const CostSchema = z.looseObject({
 });
 const ApprovalSchema = z.looseObject({ by: PersonRefSchema, at: maybe(z.string().max(64)) });
 const QueueSchema = z.looseObject({ place: z.number().int().positive(), words: maybe(shortText(300)) });
-export const TaskViewNeedsSchema = z.looseObject({ reason: shortText(200), actionId: maybe(TaskViewActionIdSchema), actionLabel: maybe(shortText(60)), href: maybe(z.string().max(2048)) });
+export const TaskViewNeedsSchema = z.looseObject({
+    reason: shortText(200), actionId: maybe(TaskViewActionIdSchema), actionLabel: maybe(shortText(60)), href: maybe(z.string().max(2048)),
+    options: listOf(z.looseObject({ id: z.string().min(1).max(128), label: shortText(80) }), 4).transform((choices) => (choices.length === 0 ? undefined : choices)), questionId: maybe(z.string().min(1).max(128)),
+});
 const MergeApprovalSchema = z.looseObject({
     couldNotCheck: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), askToFix: maybe(TaskViewActionSchema),
 });
@@ -43,11 +46,12 @@ export const TaskAdminWaitSchema = z.looseObject({
     words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
 });
 const OverrideSchema = z.looseObject({ kind: z.enum(["plan_check", "login_bypass"]), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
+const StepSchema = z.looseObject({ job: shortText(32), label: shortText(40), model: shortText(80) });
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
     project: z.looseObject({ id: z.string().min(1).max(256), name: shortText(120) }),
-    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), link: maybe(z.string().max(2048)), requestedBy: PersonRefSchema }),
+    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), requestedBy: PersonRefSchema }),
     asked: z.string().max(100_000),
     title: shortText(TASK_VIEW_TITLE_MAX),
     stage: z.enum(TASK_VIEW_STAGES),
@@ -76,6 +80,7 @@ export const TaskViewSchema = z.looseObject({
     needs: maybe(TaskViewNeedsSchema),
     adminWait: maybe(TaskAdminWaitSchema),
     overrides: maybe(listOf(OverrideSchema, 20)),
+    steps: maybe(listOf(StepSchema, 8)),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

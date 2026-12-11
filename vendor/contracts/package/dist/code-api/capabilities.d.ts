@@ -203,6 +203,10 @@ declare const ROWS: {
         readonly company: readonly ["owner", "admin"];
         readonly words: "See and change whether people are recognised by their work email";
     };
+    readonly "company.design_review": {
+        readonly company: readonly ["owner", "admin"];
+        readonly words: "See and change whether design review is allowed, and its company rules";
+    };
     readonly "company.join.manage": {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Choose who can join the company, and approve or decline requests to join";
