@@ -61,7 +61,7 @@ describe("Setup: what Rovara can check here", () => {
  it("each capability is Works, Not checked or Not needed; a missing secret is a gap with its fix, never a stop", async () => {
   mountWith(h(Capabilities, { project: "orders", canEdit: true }), path => path === "/v1/app/projects/orders/profile" ? { status: 200, body: profile() } : { status: 404, body: {} });
   const units = await screen.findAllByTestId("capabilities-unit");
-  expect(within(units[0]!).getByTestId("capability-test").textContent).toContain("Works · 312 tests");
+  expect(within(units[0]!).getByTestId("capability-test").textContent).toContain("Works · npm test · 312 tests");
   expect(within(units[0]!).getByTestId("capability-app").textContent).toContain("Not checked");
   expect(within(units[0]!).getByTestId("capability-gap-app").textContent).toContain("DATABASE_URL is read at start");
   // The fix link goes to the project's secrets on the same tab (EnvironmentTab wraps them in #project-secrets), never to an empty anchor.
@@ -72,9 +72,28 @@ describe("Setup: what Rovara can check here", () => {
   expect(text).not.toMatch(/Stopped|Failed|Error/u);
   expect(bannedWordsIn(text)).toEqual([]);
  });
+ it("draws the real facts: the test command, the app's start command and port, and each variable a person must add, with one link to the secrets", async () => {
+  const facts = profile();
+  facts.units[1]!.app = { state: "verified", source: "scan", value: { start: "npm run dev", port: 3000, health: "/health", pages: ["/"], services: [], env: [{ name: "SESSION_SECRET", kind: "rovara_makes" }, { name: "STRIPE_KEY", kind: "person" }, { name: "DATABASE_URL", kind: "person" }] } };
+  mountWith(h(Capabilities, { project: "orders", canEdit: true }), path => path === "/v1/app/projects/orders/profile" ? { status: 200, body: facts } : { status: 404, body: {} });
+  const units = await screen.findAllByTestId("capabilities-unit");
+  expect(within(units[1]!).getByTestId("capability-app").textContent).toContain("Works · npm run dev on port 3000");
+  expect(within(units[1]!).queryByTestId("capability-env-SESSION_SECRET")).toBeNull();
+  for (const name of ["STRIPE_KEY", "DATABASE_URL"]) {
+   expect(within(within(units[1]!).getByTestId("capability-env-" + name)).getByRole("link", { name: "Add it: " + name }).getAttribute("href")).toBe("#project-secrets");
+  }
+  // A reader who may not edit sees the names and no link.
+  cleanup();
+  mountWith(h(Capabilities, { project: "orders", canEdit: false }), path => path === "/v1/app/projects/orders/profile" ? { status: 200, body: facts } : { status: 404, body: {} });
+  const readOnly = (await screen.findAllByTestId("capabilities-unit"))[1]!;
+  expect(within(readOnly).getByTestId("capability-env-STRIPE_KEY").textContent).toContain("STRIPE_KEY");
+  expect(within(readOnly).queryByRole("link", { name: /Add it/u })).toBeNull();
+ });
  it("a Code that does not serve the profile yet: every capability Not checked yet, calmly", async () => {
   mountWith(h(Capabilities, { project: "orders", canEdit: true }), () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Rovara has not checked this project yet." } } }));
   expect((await screen.findByTestId("capabilities-never")).textContent).toContain("Nothing here stops a task");
+  // The old line said Rovara checks "the first time a task runs here", which is not when it checks any more.
+  expect(screen.getByTestId("capabilities-never").textContent).not.toContain("first time a task runs");
   expect(screen.getAllByText("Not checked yet")).toHaveLength(5);
   expect(screen.queryByRole("alert")).toBeNull();
  });
