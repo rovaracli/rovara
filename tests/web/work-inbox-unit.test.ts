@@ -46,11 +46,12 @@ it("Inbox shows served needs-you tasks separately from waiting, and opening a ro
  expect(within(attention).queryByRole("button", { name: /Document the router fallbacks/u })).toBeNull();
  fireEvent.click(within(attention).getByRole("button", { name: /Add a retry to the billing webhook/u }));
  const detail = await screen.findByRole("region", { name: "Inbox preview" });
- // The preview is the decision itself (Batch 1204Y): its question, and its own buttons, so it can be decided here.
- await within(detail).findByTestId("inbox-decision");
+ // The preview says what is asked and opens the task page to decide it (owner pick 6, 12-11): no decision card, no Approve button here.
+ await within(detail).findByTestId("inbox-open-to-decide");
  expect(detail.textContent).toContain(CARDS[0]!.question);
  expect(within(detail).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
- expect(within(detail).getByRole("button", { name: /^Approve/u })).toBeTruthy();
+ expect(within(detail).getByRole("link", { name: "Open the task to decide" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
+ expect(within(detail).queryByRole("button", { name: /^Approve/u })).toBeNull();
  expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
  fireEvent.click(screen.getByRole("button", { name: "Back to Inbox" }));
  expect(document.activeElement?.textContent).toContain("Add a retry");f.close();
@@ -225,7 +226,7 @@ it("Inbox table J/K selects the matching preview, and a send waits for a press",
   expect(rows[0]!.getAttribute("aria-current")).toBe("true");
   const preview = screen.getByRole("region", { name: "Inbox preview" });
   expect(within(preview).getByRole("img", { name: "Needs you" })).toBeTruthy();
-  await within(preview).findByTestId("inbox-decision");
+  await within(preview).findByTestId("inbox-open-to-decide");
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);
  } finally { f.close(); }
 });
@@ -293,7 +294,8 @@ it("Work peek is the short peek: project, title, status, one step and Open task,
   expect(within(peek).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/app/sessions/" + ID.checks);
   expect(within(peek).queryByRole("table")).toBeNull();
   expect(within(peek).queryByRole("list", { name: "Steps of this task" })).toBeNull();
-  expect(within(peek).getByRole("button", { name: "Try another approach" })).toBeTruthy();
+  expect(within(peek).queryByRole("button", { name: "Try another approach" })).toBeNull(); // the choice is made on the task page (owner pick 6)
+  expect(within(peek).getByRole("link", { name: "Open the task to decide" }).getAttribute("href")).toBe("/app/sessions/" + ID.checks);
   expect(peek.textContent).not.toMatch(/Checked on commit|aaaaaaa|ccccccc/u);
   expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
   expect(f.request.mock.calls.some(([request]) => /\/(documents\/plan|evidence|events|comments)$/u.test(request.path))).toBe(true);

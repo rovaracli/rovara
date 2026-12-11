@@ -45,7 +45,7 @@ it("the real Work route renders the rebuilt page: one table, the peek, spec answ
   fireEvent.click(answer);
   expect((await screen.findByTestId("answer-error")).textContent).toContain("Answer this question on the task's session page.");
   expect(within(peek).getByRole("link", { name: "Open task" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
-  expect(screen.getByRole("button", { name: "Approve plan v1" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Approve plan v1" })).toBeNull(); // the peek opens the task page to decide (owner pick 6)
  } finally { f.close(); }
 });
 it("the real Work route keeps lessons Keep, Edit, Drop and the batch send", async () => {

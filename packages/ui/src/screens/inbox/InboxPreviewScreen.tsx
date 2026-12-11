@@ -22,7 +22,6 @@ import { HideControls } from "./HideControls.js";
 import { hideActionsOf, hideTargetOf, leavesWhenHidden, useHiddenInbox } from "../../api/inbox-hide.js";
 import { InboxAttentionSection, InboxPeek, useInboxAttention } from "./InboxAttention.js";
 import { withoutKindWord } from "../../text/engine-words.js";
-import "./inbox-preview.css";
 import "../work/work-preview.css";
 
 type InboxPage = Awaited<ReturnType<ReturnType<typeof createInboxReadApi>["page"]>>;

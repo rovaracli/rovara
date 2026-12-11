@@ -22,7 +22,7 @@ export function PlanSections({ data, claimsTitle = "What it says" }: { data: Pla
   <PlanSection title="Files that change" items={data.files} testId="plan-files" />
   <PlanSection title="Not changing" items={data.notChanging} testId="plan-not-changing" />
   <PlanSection title="Risks to know" items={data.risks} testId="plan-risks" />
-  <PlanSection title="Code it points to" items={data.cited} testId="plan-cited" />
+  <PlanSection title="Files it touches" items={data.cited} testId="plan-cited" />
   <PlanSection title="Checks planned" items={data.checks} testId="plan-checks" />
  </Stack>;
 }

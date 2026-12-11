@@ -11,6 +11,7 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
+import { ASK_FOR_CHANGES_LABEL, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
 import { ActionBox, StageTrack, StatusPill, actionLinkOf, needsWords, useSafeLink, type Presser } from "./parts.js";
 import { PlanCardBox } from "./PlanCard.js";
 import { planCardOf } from "./plan-card.js";
@@ -77,7 +78,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  // The message box ("Ask for changes" opens it): under the plan card when the card is shown, so the words are written where the plan is read; else at the foot of the page.
- const messageBox = <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>;
+ const messageBox = <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? ASK_FOR_CHANGES_LABEL : MESSAGE_LABEL} onSent={() => { onRefresh(); }} /></div>;
  return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
   <header className="rv-tv-head">
    <div className="rv-tv-titles">
