@@ -187,7 +187,6 @@ export function RailPeople({ session }: { session: ReadSession }) {
    <Text size="sm" component="span"><VisibleText text={person.name} />{person.you ? " (you)" : ""}</Text>
    <Text size="xs" c="dimmed" component="span"> · {person.role}{person.via === undefined ? "" : " · " + person.via}</Text>
   </List.Item>)}</List>
-  {session.you.actions.includes("share") && <Quiet>To add someone, use Share in the task's menu.</Quiet>}
   {list.isError && peopleNotServed(list.error) && <Quiet>{PEOPLE_SOLO_WORDS}</Quiet>}
   {list.isError && !notThere(list.error) && !peopleNotServed(list.error) && <ReadFailed words="Rovara couldn't read everyone on this task." error={list.error} retry={() => { void list.refetch(); }} />}
  </Stack>;

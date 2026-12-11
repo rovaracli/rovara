@@ -152,7 +152,7 @@ test("a full line says so in a neutral notice with the real number and lists eve
   await expect(notice).toBeHidden();
 });
 
-test("a task stopped at the re-check says why, that nothing was spent, and Start again fills the start box", async ({ page }) => {
+test("a task stopped at the re-check says why, that nothing was spent, and Start again opens the start box", async ({ page }) => {
   const project = new ProjectPage(page);
   const title = `Add audit logging ${stamp()}`;
   await project.open(PROJECT);
@@ -171,8 +171,8 @@ test("a task stopped at the re-check says why, that nothing was spent, and Start
   for (const name of ["Plan", "Changes", "Check", "Review"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveAttribute("data-unserved", "");
   await shot(page, "8-task-page-did-not-start");
   await page.getByTestId("queue-start-again").click();
-  await expect(project.text).toHaveValue(title);
-  await shot(page, "9-start-again-box-filled");
+  await expect(project.text).toHaveValue("");
+  await shot(page, "9-start-again-box");
 });
 
 test.describe("dark", () => {

@@ -18,7 +18,6 @@
   "packages/contracts/src/app-lessons.ts",
   "packages/contracts/src/app-nav.ts",
   "packages/contracts/src/app-package-tokens.ts",
-  "packages/contracts/src/app-plan-feature.ts",
   "packages/contracts/src/app-project-rules.ts",
   "packages/contracts/src/app-project-secrets.ts",
   "packages/contracts/src/app-project-slack.ts",

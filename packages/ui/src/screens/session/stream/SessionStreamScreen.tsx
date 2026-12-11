@@ -4,7 +4,7 @@ import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSessionLogApi } from "../../../api/session-log.js";
-import type { ReadAppNav, SessionActivityItem } from "@agentx/contracts/web";
+import type { SessionActivityItem } from "@agentx/contracts/web";
 import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
@@ -171,7 +171,7 @@ function SessionStream({ id }: { id: string }) {
  if (read.error instanceof ApiError && read.error.status === 404) return <CodeSessionRedirect id={id} />;
  if (view === undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void read.refetch(); }} /></>;
 
- const task = taskRead, nav = query.getQueryData<ReadAppNav>(["nav"]);
+ const task = taskRead;
  // What waits on a person comes from the cards (the source of truth), not from the task's status: a task read that is slow or behind must not hide a card that is waiting for this task.
  const card = task === undefined || decisions.isError ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const ending = taskEnding(view.status, task);
@@ -183,7 +183,7 @@ function SessionStream({ id }: { id: string }) {
  // A task that waits in its person's line (Code 1.21) is "waiting" with a place in line; any other waiting status has none.
  const queued = view.status === "waiting" ? task?.queue : undefined;
  const controls = <Group gap="xs">
-  <SessionControls key={id} id={id} agent={view.agent?.name ?? "The agent"} actions={actionsOf} following={view.you.following} where={view.where} status={view.status} queued={queued !== undefined} responsive share={{ orgName: nav?.org.name ?? "your company" }} onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
+  <SessionControls key={id} id={id} agent={view.agent?.name ?? "The agent"} actions={actionsOf} following={view.you.following} where={view.where} status={view.status} queued={queued !== undefined} responsive onChanged={() => query.invalidateQueries({ queryKey: ["session", id] })} />
  </Group>;
  // The page, top to bottom: the header, the Now bar (the one decision, or what Rovara is doing), the stage row, then the story (wide) beside the open stage's panel.
  return <RepoNamesProvider repositories={repositoriesOf(task)}><SetupFailedContext.Provider value={setupFailedOf(task)}><Stack component="section" gap="md" className="rv-stream" data-testid="session-stream">
@@ -191,7 +191,7 @@ function SessionStream({ id }: { id: string }) {
   <StreamHeader session={view} controls={controls} />
   <StreamCostLine money={view.money} estimate={task?.runEstimate} planApproved={planApproved(card, task?.workflow)} planning={stillPlanning(task?.workflow)} sessionId={id} quick={task?.workflow?.path === "QUICK"} waiting={queued !== undefined} limitStopped={view.stoppedBy === "limit"} />
   {queued !== undefined && <QueuedTaskNotice sessionId={id} position={queued.position} words={queued.words} reason={task?.queueReason} holders={task?.queueHolders ?? queued.holding} aheadOf={queued.aheadOf} canCancel={actionsOf.includes("stop")} mine={view.you.owner} />}
-  {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} title={view.title} />}
+  {task?.queueStopped !== undefined && <QueueStoppedNotice reason={task.queueStopped} project={view.project} />}
   {task?.queuedStart !== undefined && <QueuedStartedNotice mine={view.you.owner} />}
   {task?.limitLoweredWhileQueued?.words !== undefined && <LimitLoweredNotice words={task.limitLoweredWhileQueued.words} />}
   {ending !== undefined && <TaskEndedNotice ending={ending} hasThread={(task as { hasThread?: boolean } | undefined)?.hasThread === true} actions={actionsOf} limit={limitStopOf(view, madeChangesProofOrPullRequest(task))} mayAnswer={view.you.owner || view.you.coOwner === true} retryInBar={barOffersRetry(barSession, task, card)} onCheck={() => { void read.refetch();void query.invalidateQueries({ queryKey: ["decisions"] }); }} decision={session !== undefined && task !== undefined && reviewPanelFacts(session, task) !== undefined ? <ReviewChoices session={session} task={task} /> : undefined} />}

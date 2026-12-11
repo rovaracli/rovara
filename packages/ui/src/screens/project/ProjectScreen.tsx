@@ -153,7 +153,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="tasks" keepMounted className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
-      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} initialText={(params.get("text") ?? "").slice(0, 300)} /></div>}
+      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>{yoursOnly ? "Your tasks" : "Tasks"}</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}

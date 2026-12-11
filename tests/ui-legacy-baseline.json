@@ -104,10 +104,6 @@
       "rvClassNames": 16,
       "cssImports": 0
     },
-    "packages/ui/src/design/PlanFeatureLine.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
     "packages/ui/src/design/SafeMarkdown.tsx": {
       "rvClassNames": 3,
       "cssImports": 0
@@ -831,10 +827,6 @@
     "packages/ui/src/screens/session/SessionScreen.tsx": {
       "rvClassNames": 38,
       "cssImports": 2
-    },
-    "packages/ui/src/screens/session/ShareDialog.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
     },
     "packages/ui/src/screens/session/SpecStep.tsx": {
       "rvClassNames": 11,

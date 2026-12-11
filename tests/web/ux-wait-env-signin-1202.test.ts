@@ -33,12 +33,12 @@ describe("the project page while its first read is on its way", () => {
 
 describe("a task that has no line yet, or whose worker restarts after an approval wait", () => {
   const NOW = Date.parse("2026-12-02T12:00:00.000Z"), at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
-  it("says a new machine is starting and about how long, then that it is taking longer than usual", () => {
+  it("says a new machine is starting, then that it is taking longer than usual", () => {
     vi.useFakeTimers({ now: NOW });
     const first = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(30_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
-    // Beta 1210: a fresh machine takes about 5 minutes, so the line says so and turns "longer than usual" only after 10.
-    expect(FIRST_UPDATE_WORDS).toMatch(/Starting a machine for this work.*about 5 minutes/u);
+    // The line names no number of minutes; it turns "longer than usual" only after 10.
+    expect(FIRST_UPDATE_WORDS).toBe("Starting a machine for this work.");
     first.unmount();
     const six = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(6 * 60_000) }) }));
     expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);

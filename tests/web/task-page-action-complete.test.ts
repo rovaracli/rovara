@@ -18,7 +18,7 @@ const SESSION_PATH = "/v1/app/sessions/" + SESSION, PEOPLE = SESSION_PATH + "/pe
 const unpublished = [{ repository: "acme/payments", reasons: ["worktree_changes"] }];
 const people = { revision: 3, orphaned: false, canManage: true, canTakeOwnership: true, people: [] };
 const failure = (status = 403): ApiResponse => ({ status, body: { error: { code: status === 503 ? "RUNTIME_UNAVAILABLE" : "FORBIDDEN", message: "Current read refused" } } });
-type Action = "Close task" | "Discard it and close" | "Share" | "Take over" | "Remove Dan" | "Continue in my tool" | "Design first" | "Skip design review";
+type Action = "Close task" | "Discard it and close" | "Take over" | "Remove Dan" | "Continue in my tool" | "Design first" | "Skip design review";
 function mount(live = false, peopleServed = true, where?: { kind: "mac"; label: string; offline: boolean }) {
  const base = workspaceFixture();
  let session = workspaceFixture({ status: "running", ...(where === undefined ? {} : { where }), you: { ...base.you, actions: ["watch", "stop", "close", "share", "take_over", "retry", "make_agent", "comment", "steer"] } }, { workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state: "RUNNING", revision: 16 }, unpublished, designActions: { designFirst: true, skip: { allowed: true } } });
@@ -85,40 +85,36 @@ async function prepare(action: Action) {
  if (action === "Take over") {
   fireEvent.click(await enabled(action));return enabled(action, within(await screen.findByRole("dialog")));
  }
- if (action === "Share") {
-  fireEvent.click(await enabled("Share"));fireEvent.click(await enabled("Dan"));return enabled("Add share");
- }
  if (action === "Skip design review") {
   fireEvent.click(await enabled(action));return enabled(action, within(await screen.findByRole("group", { name: "Confirm skipping design review" })));
  }
  return enabled(action);
 }
-const ACTIONS: readonly Action[] = ["Close task", "Discard it and close", "Share", "Take over", "Remove Dan", "Continue in my tool", "Design first", "Skip design review"];
+const ACTIONS: readonly Action[] = ["Close task", "Discard it and close", "Take over", "Remove Dan", "Continue in my tool", "Design first", "Skip design review"];
 const paths: Record<Action, string> = {
- "Close task": SESSION_PATH + "/close", "Discard it and close": SESSION_PATH + "/close", Share: SESSION_PATH + "/shares", "Take over": SESSION_PATH + "/take-over", "Remove Dan": SESSION_PATH + "/shares/MEMBER%23" + READER,
+ "Close task": SESSION_PATH + "/close", "Discard it and close": SESSION_PATH + "/close", "Take over": SESSION_PATH + "/take-over", "Remove Dan": SESSION_PATH + "/shares/MEMBER%23" + READER,
  "Continue in my tool": "/v1/app/tasks/" + TASK + "/continue/publish-branch", "Design first": "/v1/app/tasks/" + TASK + "/design-review/first", "Skip design review": "/v1/app/tasks/" + TASK + "/design-review/skip",
 };
 // PARITY.md: every listed action is offered by cloud/next; Discard requires
 // the retained-work answer. These catch wrong target/operation, a second send, or a bypass
 // of the same production handler's current-read refusal.
 it.each(ACTIONS)("DEC367 %s: one exact send; repeated clicks cannot duplicate an unknown outcome", async action => {
- const s = mount(false, action !== "Share");try {
+ const s = mount(false);try {
   const button = await prepare(action), prior = s.writes().length;
   fireEvent.click(button);fireEvent.click(button);
   await waitFor(() => expect(s.writes()).toHaveLength(prior + 1));
   const sent = s.writes()[prior]!;
-  expect(sent.path).toBe(paths[action]);expect(sent.method).toBe(action === "Share" ? "PUT" : action === "Remove Dan" ? "DELETE" : "POST");
+  expect(sent.path).toBe(paths[action]);expect(sent.method).toBe(action === "Remove Dan" ? "DELETE" : "POST");
   if (action !== "Remove Dan") expect(sent.body).toMatchObject({ requestId: operationId });
   if (action === "Discard it and close") expect(sent.body).toEqual({ requestId: operationId, discardUnpublished: true });
   if (action === "Close task") expect(sent.body).toEqual({ requestId: operationId });
-  if (action === "Share") expect(sent.body).toMatchObject({ principal: { kind: "member", developerId: READER }, level: "view" });
   if (action === "Take over") expect(sent.body).toEqual({ requestId: operationId, expectedPeopleRevision: 3 });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
   if (action !== "Close task") { fireEvent.click(button);expect(s.writes()).toHaveLength(prior + 1); }
  } finally { s.close(); }
 });
 for (const action of ACTIONS) it.each(["refused", "stale", "permission"] as const)(`DEC367 ${action}: %s at send time makes ZERO sends`, async change => {
- const s = mount(false, action !== "Share");try {
+ const s = mount(false);try {
   const button = await prepare(action), prior = s.writes().length;s.change(change);fireEvent.click(button);
   await screen.findAllByRole("alert");
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
@@ -153,20 +149,13 @@ it("DEC367 retained workspace: changed unpublished list refuses discard with ZER
   expect((await screen.findByRole("alert")).textContent).toContain("unpublished work changed");expect(s.writes()).toHaveLength(1);
  } finally { s.close(); }
 });
-it("DEC367 Share uses the same People add-viewer path when the list is served", async () => {
- const s = mount();try {
-  fireEvent.click(await enabled("Share"));
-  expect((await screen.findByTestId<HTMLDetailsElement>("people-panel")).open).toBe(true);
-  expect((await screen.findByRole<HTMLSelectElement>("combobox", { name: "Add as" })).value).toBe("viewer");expect(s.writes()).toHaveLength(0);
- } finally { s.close(); }
-});
 // Real-route action inventory: its SessionControls, task continuation,
 // DesignActions and PeoplePanel must remain executable through the same APIs.
 // The response is deliberately unknown so these checks also catch auto-retries.
 it.each(ACTIONS)("LIVE-ROUTE PARITY %s: both real routes invoke the same guarded route and payload", async action => {
  const sent: unknown[] = [];
  for (const live of [true, false]) {
-  const s = mount(live, action !== "Share");try {
+  const s = mount(live);try {
    const button = await prepare(action), prior = s.writes().length;fireEvent.click(button);
    await waitFor(() => expect(s.writes()).toHaveLength(prior + 1));
    const request = s.writes()[prior]!, body = request.body as Record<string, unknown> | undefined;
@@ -199,7 +188,7 @@ it("LIVE-ROUTE PARITY enumerates all offered controls from the live components",
    expect(screen.getByText("Stop pauses this task. Its files are kept; Retry continues from them.")).toBeTruthy();expect(document.body.textContent).not.toMatch(/ends this task's machine|are lost/u);
   } finally { s.close(); }
  }
- expect(inventories[0]).toEqual(expect.arrayContaining(["Follow", "Take over", "Retry", "Share", "Stop", "Close task", "Make this an agent", "Continue in my tool", "Design first", "Skip design review", "Remove Dan", "Take ownership"]));
+ expect(inventories[0]).toEqual(expect.arrayContaining(["Follow", "Take over", "Retry", "Stop", "Close task", "Make this an agent", "Continue in my tool", "Design first", "Skip design review", "Remove Dan", "Take ownership"]));
  expect(inventories[1]).toEqual(inventories[0]);
 });
 
@@ -218,12 +207,12 @@ for (const action of ["Design first", "Skip design review"] as const) it(`R6c ${
  } finally { Object.defineProperty(navigator, "locks", descriptor);s.close(); }
 });
 
-it.each(["Close task", "Share", "Take over"] as const)("DEC367 Task actions menu opens the live %s control", async label => {
- const s = mount(false, label !== "Share");try {
+it.each(["Close task", "Take over"] as const)("DEC367 Task actions menu opens the live %s control", async label => {
+ const s = mount(false);try {
   const trigger = await enabled("Task actions");fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const item = await screen.findByRole("menuitem", { name: label });
   expect(item.getAttribute("data-disabled")).toBeNull();fireEvent.click(item);
-  expect(await screen.findByRole("dialog", { name: label === "Close task" ? "Close this task?" : label === "Share" ? "Share this session" : "Take over this task?" })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: label === "Close task" ? "Close this task?" : "Take over this task?" })).toBeTruthy();
   expect(s.writes()).toHaveLength(0);
  } finally { s.close(); }
 });
@@ -232,7 +221,7 @@ it("DEC367 no permission: absent grants expose no action controls", async () => 
  const s = mount();try {
   await prepare("Remove Dan");s.change("permission");
   await act(async () => { await s.query.refetchQueries({ queryKey: ["session", SESSION] }); });
-  await waitFor(() => { for (const name of ["Close task", "Share", "Take over", "Remove Dan", "Take ownership", "Continue in my tool", "Design first", "Skip design review"]) expect(screen.queryByRole("button", { name })).toBeNull(); });
+  await waitFor(() => { for (const name of ["Close task", "Take over", "Remove Dan", "Take ownership", "Continue in my tool", "Design first", "Skip design review"]) expect(screen.queryByRole("button", { name })).toBeNull(); });
   expect(s.writes()).toHaveLength(0);
  } finally { s.close(); }
 });

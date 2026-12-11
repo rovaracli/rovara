@@ -140,7 +140,7 @@ it.each([
  [undefined, "Starting"],
  ["unknown", "Starting"],
  ["future-reason", "Starting"],
- ["own-machine-starting", "Starting a machine for this task (about 3 minutes)"],
+ ["own-machine-starting", "Starting a machine for this task"],
 ] as const)("a never-started task uses only served startup evidence (%s)", async (startupReason, words) => {
  const task = coreTask({ status: "STARTING", workflow: undefined, ...(startupReason === undefined ? {} : { startupReason }) });
  // Unknown additions are tolerated by the real forward reader, not treated as machine evidence.
