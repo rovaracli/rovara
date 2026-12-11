@@ -42,6 +42,7 @@ const MergeApprovalSchema = z.looseObject({
 export const TaskAdminWaitSchema = z.looseObject({
     words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
 });
+const OverrideSchema = z.looseObject({ kind: z.enum(["plan_check", "login_bypass"]), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
@@ -74,6 +75,7 @@ export const TaskViewSchema = z.looseObject({
     mergeApproval: maybe(MergeApprovalSchema),
     needs: maybe(TaskViewNeedsSchema),
     adminWait: maybe(TaskAdminWaitSchema),
+    overrides: maybe(listOf(OverrideSchema, 20)),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

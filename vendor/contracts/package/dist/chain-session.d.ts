@@ -4496,6 +4496,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4506,6 +4513,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -4525,6 +4539,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -4715,6 +4736,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -4931,6 +4959,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4955,6 +4990,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            overrides?: ({
+                kind: "unknown" | "plan_check" | "login_bypass";
+                by: string;
+                at: string;
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -5083,6 +5126,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -7983,6 +8033,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7993,6 +8050,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -8012,6 +8076,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -8202,6 +8273,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -8418,6 +8496,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8442,6 +8527,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            overrides?: ({
+                kind: "unknown" | "plan_check" | "login_bypass";
+                by: string;
+                at: string;
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -8570,6 +8663,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };

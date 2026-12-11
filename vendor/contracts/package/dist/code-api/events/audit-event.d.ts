@@ -211,7 +211,6 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "project_secret.used": "project_secret.used";
         "pull_request.merge_requested": "pull_request.merge_requested";
         "pull_request.merged": "pull_request.merged";
-        "pull_request.proof_overridden": "pull_request.proof_overridden";
         "registry_secret.used": "registry_secret.used";
         "report.feature_created": "report.feature_created";
         "report.feature_merged": "report.feature_merged";

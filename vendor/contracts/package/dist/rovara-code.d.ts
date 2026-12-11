@@ -989,7 +989,6 @@ export declare const MERGE_NOT_READY_MESSAGES: {
     readonly draftChecksRunning: "The pull request is a draft while the repository's checks run. Rovara marks it ready once they pass, or you can mark it ready for review yourself.";
     readonly draftChecksFailing: "Checks are failing on the pull request, so it stays a draft while Rovara works on them. Once they pass Rovara marks it ready.";
     readonly draftOwnChecks: "The pull request is a draft until Rovara has marked it ready: it does so once its own checks and reviews have passed on the latest code. You can mark it ready for review yourself if you have looked at it.";
-    readonly draftProofHeld: (line: string) => string;
     /** MARK-READY: a draft Rovara would take out of draft but a known reason holds (recorded on the tracking item). Said instead of the general words above, which stay for a draft nothing holds yet. */
     readonly readyHeld: (hold: ReadyHold) => string;
     /** MARK-READY: a ready pull request with no CI, where Merge needs a CI pass (the hosted Merge button): say what is true instead of "Checks haven't passed". */

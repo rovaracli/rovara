@@ -30,6 +30,12 @@ export const STOP_SHORT_WORDS = Object.freeze({
 });
 /** What Rovara tried, as lines, from the attempts the record holds (none when it holds none). */
 export const stopTriedLines = (attempts) => (attempts === undefined || attempts < 1 ? undefined : [`Rovara tried ${String(attempts)} ${attempts === 1 ? "time" : "times"}.`]);
+/** The causes of a model stop that only the company can fix, by the `reason` param (`modelCallStopOf` sets it from the failed call's class and signal), each naming the admin and the page. */
+const MODEL_COMPANY_CAUSE = {
+    key_rejected: (model) => `${model} did not accept your company's AI key. A company admin can check the key in Admin, AI and spending.`,
+    model_not_offered: (model) => `${model} is not offered by your company's AI account. A company admin can enable it, or choose another model, in Admin, AI and spending.`,
+    quota: (model) => `Your company's AI account has used up its quota for ${model}. A company admin can raise it with the AI provider, or choose another source, in Admin, AI and spending.`,
+};
 /** The words table: one row per code (Appendix A.2). */
 export const STOP_TABLE = {
     SECRET_MISSING: {
@@ -64,7 +70,12 @@ export const STOP_TABLE = {
         // A paused install is nobody's setup to finish: the person tries again later.
         shape: (p) => (param(p, "reason") === "paused" ? { fixer: "rovara", action: button("step.retry", "Try again") } : undefined),
     },
-    MODEL_UNAVAILABLE: { fixer: "rovara", action: button("step.retry", "Retry now"), cause: (p) => `${modelNamed(p)} is not available to your company right now.` },
+    MODEL_UNAVAILABLE: {
+        fixer: "rovara", action: button("step.retry", "Retry now"),
+        cause: (p) => MODEL_COMPANY_CAUSE[param(p, "reason") ?? ""]?.(modelNamed(p)) ?? `${modelNamed(p)} is not available to your company right now.`,
+        // A rejected company key, a model the company's AI account does not offer and a used-up quota are the COMPANY's to fix (Admin, AI and spending), never Rovara's: the stop names the admin and carries the link.
+        shape: (p) => (param(p, "reason") !== undefined && MODEL_COMPANY_CAUSE[param(p, "reason")] !== undefined ? { fixer: "admin", action: { whose: "admin" } } : undefined),
+    },
     MODEL_BAD_ANSWER: { fixer: "rovara", action: button("step.retry", "Retry now"), cause: (p) => (param(p, "step") === "plan" ? "The plan the model wrote could not be read." : `${modelNamed(p)} gave an answer Rovara could not read.`) },
     PROVIDER_ERROR: { fixer: "rovara", action: button("step.retry", "Retry now"), cause: () => "The AI service had an error and did not answer." },
     RATE_LIMITED: { fixer: "rovara", action: button("step.retry", "Retry now"), cause: (p) => `${modelNamed(p)} is rate limited right now.` },
@@ -95,6 +106,7 @@ const FIX_PAGE = {
     PRIVATE_NETWORK_NEEDED: { page: "project", label: "Open project settings" },
     REPO_ACCESS_LOST: { page: "connections", label: "Reconnect GitHub" },
     COMPANY_LIMIT_REACHED: { page: "ai_spending", label: "Open AI and spending" },
+    MODEL_UNAVAILABLE: { page: "ai_spending", label: "Open AI and spending" },
     AI_NOT_SET_UP: { page: "ai_spending", label: "Open AI and spending" },
 };
 /** The addresses of the web app's pages a stop sends the person to (`/app/projects/<name>?tab=environment` is the project's setup page, where a run's result is also read). */
@@ -114,7 +126,7 @@ export function stopFixLinkOf(code, links) {
 export const INSTALL_FAILED_LINK_LABEL = "See what failed";
 export const installFailedLinkOf = (links) => (links.project === undefined || links.project === "" ? undefined : { label: INSTALL_FAILED_LINK_LABEL, href: projectSettingsPath(links.project) });
 /** Stop codes that no code path raises (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211): they stay in the table and in the Code API's code list (a client may read them), but nothing produces them yet; a test names them so a later producer removes the name from this list. */
-export const STOP_CODES_WITHOUT_PRODUCER = ["SERVICE_MISSING", "REPO_ACCESS_LOST", "NETWORK_BLOCKED", "PRIVATE_NETWORK_NEEDED", "CI_FAILING_AFTER_FIXES", "MERGE_CONFLICT", "BRANCH_PROTECTED", "CI_AWAITING_APPROVAL"];
+export const STOP_CODES_WITHOUT_PRODUCER = ["SERVICE_MISSING", "REPO_ACCESS_LOST", "NETWORK_BLOCKED", "PRIVATE_NETWORK_NEEDED", "MERGE_CONFLICT", "BRANCH_PROTECTED", "CI_AWAITING_APPROVAL"];
 /** The stop for a code: its cause rendered from the table, the fixer and the action. Every code has an action; where nobody here can act it is an action that is not allowed and says whose move it is. */
 export function stopOf(code, params = {}, extras = {}) {
     const row = STOP_TABLE[code];

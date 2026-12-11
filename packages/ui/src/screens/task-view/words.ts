@@ -205,17 +205,8 @@ export function proofSummaryWords(proof: ProofSummary): string | undefined {
 }
 
 /** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`) or a login-bypass hold released (`login_bypass`). */
-export interface OverrideRecord { kind: "plan_check" | "login_bypass"; by: string; at: string; reason: string }
-/** The overrides the view carries, read tolerantly (an entry that does not read is left out). */
-export function overridesOf(view: OneTaskView): OverrideRecord[] {
- const raw = (view as unknown as { overrides?: unknown }).overrides;
- if (!Array.isArray(raw)) return [];
- return raw.slice(0, 20).flatMap((entry): OverrideRecord[] => {
-  const one = entry as Record<string, unknown> | null;
-  if (typeof one !== "object" || one === null || (one["kind"] !== "plan_check" && one["kind"] !== "login_bypass")) return [];
-  const { by, at, reason } = one;
-  return typeof by === "string" && typeof at === "string" && typeof reason === "string" && reason.trim() !== "" ? [{ kind: one["kind"], by: by.trim() === "" ? "a team member" : by.trim(), at, reason: reason.trim() }] : [];
- });
-}
+export type OverrideRecord = NonNullable<OneTaskView["overrides"]>[number];
+/** The overrides the view carries (Code's tolerant reader already drops an entry that does not read); one with no reason is left out. */
+export const overridesOf = (view: OneTaskView): OverrideRecord[] => (view.overrides ?? []).filter(record => record.reason.trim() !== "");
 /** The line a recorded override reads as, in Code's own words: "Approved anyway by Dana: <reason>" or "Hold released by Dana: <reason>". */
-export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by}: ${record.reason}`;
+export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by.trim() === "" ? "a team member" : record.by.trim()}: ${record.reason.trim()}`;

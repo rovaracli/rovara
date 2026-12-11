@@ -270,7 +270,7 @@ export type SignedInSide = Readonly<{
 }>;
 export declare const SIGNED_IN_STATUSES: readonly ["proven", "not_proven", "couldnt_check"];
 export type SignedInStatus = (typeof SIGNED_IN_STATUSES)[number];
-export declare const SIGNED_IN_REASONS: readonly ["proven", "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered", "candidate_fails", "passes_without_the_change", "test_does_not_name_it", "no_role_contrast", "host_failed"];
+export declare const SIGNED_IN_REASONS: readonly ["proven", "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered", "candidate_fails", "passes_without_the_change", "test_does_not_name_it", "no_role_contrast", "host_failed"];
 export type SignedInReason = (typeof SIGNED_IN_REASONS)[number];
 /** The sentences the proof record shows (rung 4's words: "Couldn't check", "Checked, not proven", "Not proven"). Fixed text: no page text, no account, no value of the run is in one. */
 export declare const SIGNED_IN_WORDS: Readonly<Record<SignedInReason, string>>;
@@ -365,6 +365,7 @@ export declare const SignedInRunOutputSchema: z.ZodObject<{
         session_path_not_available: "session_path_not_available";
         assertion_not_run: "assertion_not_run";
         egress_attempted: "egress_attempted";
+        egress_unverified: "egress_unverified";
         output_leak: "output_leak";
         recipe_refused: "recipe_refused";
         stand_in_unavailable: "stand_in_unavailable";

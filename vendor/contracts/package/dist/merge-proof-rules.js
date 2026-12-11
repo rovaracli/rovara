@@ -7,17 +7,19 @@ export const MERGE_FAILED_REASON_MAX = 500;
 const requirements = (count) => `${String(count)} ${count === 1 ? "requirement" : "requirements"}`;
 export const MERGE_PROOF_WORDS = {
     acceptUnchecked: (count) => `I accept that ${count === 1 ? "1 requirement" : `these ${String(count)} requirements`} couldn't be checked`,
-    failedReason: `Why is it OK to merge with a failed requirement? (at least ${String(MERGE_FAILED_REASON_MIN)} characters)`,
+    failedReason: `Why is it OK to merge with a failed requirement or check? (at least ${String(MERGE_FAILED_REASON_MIN)} characters)`,
     askToFix: "Ask Rovara to fix",
     /** The refusals, in the words a person reads. */
     needsAccept: (count) => `Tick the box to accept that ${requirements(count)} couldn't be checked, then merge.`,
-    needsReason: `Say why it is OK to merge with a failed requirement (at least ${String(MERGE_FAILED_REASON_MIN)} characters), or ask Rovara to fix it.`,
+    needsReason: `Say why it is OK to merge with a failed requirement or check (at least ${String(MERGE_FAILED_REASON_MIN)} characters), or ask Rovara to fix it.`,
+    /** The typed reason is longer than the record keeps: it is refused, never cut. */
+    reasonTooLong: `That reason is too long. Keep it to ${String(MERGE_FAILED_REASON_MAX)} characters or fewer.`,
     /** The proof could not be read now: nothing is merged on a proof nobody read. */
     unreadable: "Rovara could not read the proof for this task, so it did not merge. Try again in a moment.",
     /** The proof is not what the person was shown (a count moved, or they accepted a count that is not the count now). */
     changed: "The proof changed after you looked. Reload the page and check it again before you merge.",
     /** Slack cannot type a reason: the person goes to the task page for a failed requirement. */
-    needsPage: "A failed requirement needs a reason, which can't be typed here. Open the task page to merge it, or ask Rovara to fix it.",
+    needsPage: "A failed requirement or check needs a reason, which can't be typed here. Open the task page to merge it, or ask Rovara to fix it.",
 };
 /**
  * The inputs the merge needs of THIS standing: nothing for a clean proof; `accept_unchecked` (a tick whose `value` is the count, so a client never parses it from the label) while a requirement could not be checked; `failed_reason` (text of at
@@ -46,7 +48,13 @@ export function mergeProofRefusal(standing, answer) {
         if (answer.acceptUnchecked !== standing.couldNotCheck)
             return { kind: "changed", words: MERGE_PROOF_WORDS.changed };
     }
-    if (standing.failed > 0 && Array.from((answer.failedReason ?? "").trim()).length < MERGE_FAILED_REASON_MIN)
-        return { kind: "needs_input", words: MERGE_PROOF_WORDS.needsReason };
+    if (standing.failed > 0) {
+        const length = Array.from((answer.failedReason ?? "").trim()).length;
+        if (length < MERGE_FAILED_REASON_MIN)
+            return { kind: "needs_input", words: MERGE_PROOF_WORDS.needsReason };
+        // Never cut to fit: a reason over the limit is refused, so the line on the record is exactly what the person typed (after it is redacted whole).
+        if (length > MERGE_FAILED_REASON_MAX)
+            return { kind: "needs_input", words: MERGE_PROOF_WORDS.reasonTooLong };
+    }
     return undefined;
 }

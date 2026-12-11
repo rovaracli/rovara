@@ -1,4 +1,5 @@
 import type { RequirementEvidenceKind } from "./requirement-proof-rule.js";
+import type { MergeProofStanding } from "./merge-proof-rules.js";
 import { type CheckResult, type ProofLevel, type ProofRequirement, type ProofShownCounts, type ProofShownState, type ProofSummary, type ProofSummaryLine, type ProvenBy } from "./proof-record.js";
 /**
  * The four words a person meets on EVERY surface (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): Proven (how), Not proven (why), Couldn't check (why), Failed. One spelling: "Couldn't check", never "Could not check". Every internal
@@ -102,6 +103,11 @@ export declare const requirementShownState: (requirement: Pick<ProofRequirement,
  * as Not proven. The four always add up to `total`.
  */
 export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
+/**
+ * What Merge asks of a proof: the requirements that "Couldn't check" and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
+ * The one function the task view, the action door and the merge core's own read all use, so none counts differently.
+ */
+export declare function mergeProofStandingOf(proof: ProofSummary): MergeProofStanding;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
 /**

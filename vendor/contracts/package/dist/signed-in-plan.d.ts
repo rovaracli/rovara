@@ -398,7 +398,7 @@ export declare const BROWSER_EVIDENCE_SIGNED_IN_FEATURE: "task.browserEvidenceSi
  */
 export declare const SIGNED_IN_RUNNER_FEATURE: "task.signedInRunner.v1";
 /** Why a unit has no verdicts: a reason of the runner that is a "couldn't check", or one of this wiring's own. */
-export declare const SIGNED_IN_ROW_NOT_RUN_REASONS: readonly ["app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed", "worker_cannot_run", "check_shape", "too_many_checks"];
+export declare const SIGNED_IN_ROW_NOT_RUN_REASONS: readonly ["app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed", "worker_cannot_run", "check_shape", "too_many_checks"];
 export type SignedInRowNotRunReason = (typeof SIGNED_IN_ROW_NOT_RUN_REASONS)[number];
 export declare const SignedInUnitRowSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     claimId: z.ZodString;
@@ -469,6 +469,7 @@ export declare const SignedInUnitRowSchema: z.ZodDiscriminatedUnion<[z.ZodObject
         session_path_not_available: "session_path_not_available";
         assertion_not_run: "assertion_not_run";
         egress_attempted: "egress_attempted";
+        egress_unverified: "egress_unverified";
         output_leak: "output_leak";
         recipe_refused: "recipe_refused";
         stand_in_unavailable: "stand_in_unavailable";

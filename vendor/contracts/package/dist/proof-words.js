@@ -221,6 +221,15 @@ export function proofShownCounts(proof) {
     const count = (state) => states.filter((entry) => entry === state).length;
     return { total: requirements.length, proven: count("proven"), notProven: count("not_proven"), couldNotCheck: count("could_not_check"), failed: count("failed") };
 }
+/**
+ * What Merge asks of a proof: the requirements that "Couldn't check" and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
+ * The one function the task view, the action door and the merge core's own read all use, so none counts differently.
+ */
+export function mergeProofStandingOf(proof) {
+    const counts = proofShownCounts(proof);
+    const checks = checkCounts(proof).fail;
+    return { couldNotCheck: counts.couldNotCheck, failed: counts.failed + checks, ...(checks > 0 ? { failedChecks: checks } : {}) };
+}
 const lines = (count) => `${String(count)} ${count === 1 ? "requirement" : "requirements"}`;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export function proofChangedSentence(proof) {

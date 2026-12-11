@@ -76,6 +76,13 @@ export type TaskAdminWait = {
     taskLink?: string | undefined;
     lastRemindedAt?: string | undefined;
 };
+/** One override on the record, for the task page's line "Approved anyway by <name>: <reason>" / "Hold released by <name>: <reason>": what was gone past, who, when, and the redacted reason (owner decision 2026-12-11). */
+export type TaskViewOverride = {
+    kind: "plan_check" | "login_bypass";
+    by: string;
+    at: string;
+    reason: string;
+};
 export type TaskView = {
     id: string;
     /** Rises on every change; the ETag is this number. */
@@ -147,6 +154,8 @@ export type TaskView = {
     needs?: TaskViewNeeds | undefined;
     /** Only while a plan waits at the admin-only spending rule and this reader is not an admin: who the admins are, the task's link and when they were last reminded. Absent in every other state. */
     adminWait?: TaskAdminWait | undefined;
+    /** The overrides on this task (a plan approved past its blocking problems, a login-bypass hold released), oldest first, each with who, when and the redacted reason. Absent when none. Served to the same readers as the rest of the view. */
+    overrides?: TaskViewOverride[] | undefined;
 };
 /** The merge inputs of a task now: the same list the action door and Slack offer (`mergeProofInputsOf`), with the counts they answer. */
 export type TaskViewMergeApproval = {

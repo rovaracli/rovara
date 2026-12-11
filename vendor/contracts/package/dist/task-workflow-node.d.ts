@@ -2608,19 +2608,6 @@ export declare function recordWorkflowVerification(currentInput: unknown, input:
     } | undefined;
 }): WorkflowSnapshot;
 /**
- * TE-C6 -> B5: the tests the workflow's current code has as flaky on the change (they failed once and passed on the rerun, and the base was not already flaky on them), as `ProofHoldFacts.flakyOnChange` takes them.
- * Undefined when there are none or the fact is for other code. B5's host adds this one call to its `ProofHoldSource.facts`: `flakyOnChange: flakyOnChangeHoldInput(task.workflow)`.
- */
-export declare function flakyOnChangeHoldInput(workflow: {
-    candidate?: {
-        digest: string;
-    } | undefined;
-    flakyOnChange?: {
-        candidateDigest: string;
-        ids: readonly string[];
-    } | undefined;
-} | undefined): string[] | undefined;
-/**
  * A coding step of a program ends and another coding step follows it, so the code is not checked yet (a first build
  * may leave tests that fail on purpose): the workflow is ready for the next build, with no candidate recorded. A build
  * followed by checks, a review, the pull request or the program's end records its candidate and checks instead
