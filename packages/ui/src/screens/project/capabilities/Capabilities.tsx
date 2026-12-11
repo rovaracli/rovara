@@ -45,13 +45,13 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
  </Paper>)}</Group>;
 }
 
-/** The gaps of one unit, each with its reason and its one action. The action opens this tab's setup below, where secrets, services and commands are added. */
+/** The gaps of one unit, each with its reason and its one action. The action goes to the project's secrets, on this tab below (`#project-secrets`, set in EnvironmentTab), where a missing secret such as DATABASE_URL is added. */
 function Gaps({ unit, canEdit }: { unit: UnitProfile; canEdit: boolean }) {
  const gaps = CAPABILITY_NAMES.flatMap(name => { const gap = unit[name]?.state === "missing" ? unit[name]?.gap : undefined;return gap === undefined ? [] : [{ name, gap }]; });
  if (gaps.length === 0) return null;
  return <Box mt="sm"><Text size="sm" c="dimmed" mb="xs">{CAPABILITIES_WORDS.gapsLead}</Text><Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: "none" }}>{gaps.map(({ name, gap }) => <Group component="li" key={name} justify="space-between" wrap="wrap" gap="sm" fz="sm" data-testid={"capability-gap-" + name}>
   <span><strong>{CAPABILITY_LABELS[name]}:</strong> <VisibleText text={gap.why} /></span>
-  {canEdit && gap.fix.allowed ? <Anchor href="#project-setup-detail" fz="sm" fw={600}>{gap.fix.label}</Anchor> : gap.fix.whyNot !== undefined ? <Text span size="sm" c="dimmed"><VisibleText text={gap.fix.whyNot} /></Text> : null}
+  {canEdit && gap.fix.allowed ? <Anchor href="#project-secrets" fz="sm" fw={600}>{gap.fix.label}</Anchor> : gap.fix.whyNot !== undefined ? <Text span size="sm" c="dimmed"><VisibleText text={gap.fix.whyNot} /></Text> : null}
  </Group>)}</Stack></Box>;
 }
 
@@ -72,6 +72,5 @@ export function Capabilities({ project, canEdit }: { project: string; canEdit: b
    <Marks marks={marksOf(unit)} />
    <Gaps unit={unit} canEdit={canEdit} />
   </Box>)}</Stack>}
-  <div id="project-setup-detail" />
  </Paper>;
 }

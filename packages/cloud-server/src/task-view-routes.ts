@@ -1,10 +1,12 @@
 // ONE-PLAN 1210 (PLAN.md 5.1, 5.2, 5.6, 5.7): the task page reads Code's ONE task view and presses its ONE action door. Cloud works out no status, action or "needs you" of its own here (P1):
-//   GET  /v1/app/sessions/{ses}/view[?since=<version>]        -> Code GET  /v1/dev/tasks/{task}/view   (If-None-Match: "<version>")   200 { view } | 304 (no body)
+//   GET  /v1/app/sessions/{ses}/view[?since=<etag>]           -> Code GET  /v1/dev/tasks/{task}/view   (If-None-Match: <etag>)         200 { view, etag } + etag header | 304 (no body)
 //   POST /v1/app/sessions/{ses}/actions/{actionId} {requestId} -> Code POST /v1/dev/tasks/{task}/actions/{actionId} {requestId, version?}  Code's answer as sent
 // What Cloud adds is only this:
 //   - the task id comes from Cloud's own record of the session (`ses_...` in the path), never from the browser;
 //   - the view is passed through as Code sent it (the app reads it tolerantly with `parseTaskView`), after one check that it is a view of THIS task (its `id` is the record's task and its `version` a count);
-//   - a conditional read: the browser names the version it shows (`since`), Code is asked with `If-None-Match`, and Code's 304 goes back as a bodiless 304, so an unchanged task costs no body (a visible page asks every 3 s);
+//   - a conditional read: Code's `etag` response header is passed to the browser (as the `etag` header and the `etag` member, which a page reads without headers), the browser names the tag it shows back as `since`
+//     EXACTLY as Code gave it (Code's tag is `"<version>-<16 hex>"` and Code compares it exactly: a tag built from the version alone never matches), Code is asked with `If-None-Match`, and Code's 304 goes back
+//     as a bodiless 304, so an unchanged task costs no body (a visible page asks every 3 s). An older page that sends a bare version number is asked as `"<version>"`, which Code answers with the whole view;
 //   - a Code without the view (or the door) answers its "route not found": that is 501 NOT_ON_CODE_YET, and the app keeps its earlier task page until Code serves the view.
 // Code decides who may read the task and who may press what; its refusal passes through unchanged.
 import type { Route, RouteAnswer } from "./routes.js";
@@ -16,6 +18,8 @@ const SESSION = "(ses_[0-9a-z]{20})";
 const ACTION = "([a-z][a-z0-9_.-]{0,63})";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const VERSION_MAX = Number.MAX_SAFE_INTEGER;
+/** An entity tag as Code sends one (RFC 9110: optional `W/`, then a quoted run of printable characters without a quote). Anything else is never sent on to Code, and never passed on to the browser. */
+const ETAG = /^(?:W\/)?"[\x21\x23-\x7e]{1,200}"$/u;
 
 const sessionNotFound: RouteAnswer = { status: 404, body: { error: { code: "SESSION_NOT_FOUND", message: "That session doesn't exist, or you can't see it." } } };
 const notServed = (what: string): RouteAnswer => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: `This Rovara Code doesn't serve the task ${what} yet.` } } });
@@ -36,23 +40,28 @@ export function viewOf(raw: unknown, taskId: string): Obj | undefined {
 
 export const TASK_VIEW_ROUTES: Route[] = [
   {
-    // GET /v1/app/sessions/{id}/view[?since=N]: the task view of the session's task, for this person; 304 when it is still version N.
+    // GET /v1/app/sessions/{id}/view[?since=<etag>]: the task view of the session's task, for this person, with Code's etag; 304 when Code says the page's tag is still current.
     method: "GET", path: new RegExp(`^/sessions/${SESSION}/view$`, "u"),
     answer: async (context) => {
-      const since = context.query.has("since") ? whole(context.query.get("since")) : undefined;
-      if (context.query.has("since") && since === undefined) return badRequest("since must be a version number.");
+      // `since`: the tag the page shows, exactly as Code gave it; an older page's bare version number is sent as the quoted number (it never matches Code's tag, so Code answers the whole view).
+      const asked = context.query.get("since"), number = asked === null ? undefined : whole(asked);
+      const since = asked === null ? undefined : number !== undefined ? `"${String(number)}"` : ETAG.test(asked) ? asked : undefined;
+      if (asked !== null && since === undefined) return badRequest("since must be the tag of the task view you have.");
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
       let raw: unknown;
+      const seen: { tag?: string } = {};
+      const onResponse = (response: { headers: Headers }): void => { const sent = response.headers.get("etag"); if (sent !== null && ETAG.test(sent)) seen.tag = sent; };
+      const tagged = (): Record<string, string> => (seen.tag === undefined ? {} : { etag: seen.tag });
       try {
-        raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/view`, since === undefined ? {} : { headers: { "if-none-match": `"${String(since)}"` } });
+        raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/view`, { onResponse, ...(since === undefined ? {} : { headers: { "if-none-match": since } }) });
       } catch (error) {
-        if (error instanceof CodeError && error.status === 304) return { status: 304, body: undefined };
+        if (error instanceof CodeError && error.status === 304) return { status: 304, body: undefined, headers: tagged() };
         if (isCodeRouteMissing(error)) return notServed("view");
         throw error;
       }
       const view = viewOf(raw, record.taskId);
-      return view === undefined ? unreadable : { status: 200, body: { view } };
+      return view === undefined ? unreadable : { status: 200, body: { view, ...(seen.tag === undefined ? {} : { etag: seen.tag }) }, headers: tagged() };
     },
   },
   {

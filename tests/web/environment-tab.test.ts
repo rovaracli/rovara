@@ -72,6 +72,8 @@ describe("Environment tab: an admin", () => {
     expect(screen.getByTestId("environment-detail-web").textContent).toBe("No saved setup yet. Use Add install script to save one.");
     expect(screen.queryByText(/Get ready/u)).toBeNull();
     expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
+    // The Setup capabilities' "Add <secret>" link goes here (#project-secrets): the secrets section exists on this tab.
+    expect(document.getElementById("project-secrets")).not.toBeNull();
     f.close();
   });
   it("edits api's install lines and saves: exactly one PUT over the revision she opened, the checks sent back unchanged, then the table is read again", async () => {

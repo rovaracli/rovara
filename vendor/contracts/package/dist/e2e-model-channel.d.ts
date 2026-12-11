@@ -588,6 +588,7 @@ export declare const E2EAgentActionLedgerSchema: z.ZodObject<{
         }, z.core.$strict>>;
         stopCode: z.ZodNullable<z.ZodEnum<{
             CANCELLED: "CANCELLED";
+            MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";
             AUTH_CREDENTIAL_UNAVAILABLE: "AUTH_CREDENTIAL_UNAVAILABLE";
             AUTH_CREDENTIAL_INVALID: "AUTH_CREDENTIAL_INVALID";
             SECRET_UNAVAILABLE: "SECRET_UNAVAILABLE";
@@ -595,7 +596,6 @@ export declare const E2EAgentActionLedgerSchema: z.ZodObject<{
             ENVIRONMENT_UNAVAILABLE: "ENVIRONMENT_UNAVAILABLE";
             SEED_DATA_MISSING: "SEED_DATA_MISSING";
             TEST_SETUP_FAILED: "TEST_SETUP_FAILED";
-            MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";
             MODEL_PROVIDER_FAILED: "MODEL_PROVIDER_FAILED";
             CONTEXT_OVERFLOW: "CONTEXT_OVERFLOW";
             MODEL_OUTPUT_INVALID: "MODEL_OUTPUT_INVALID";

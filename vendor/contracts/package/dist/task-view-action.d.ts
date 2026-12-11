@@ -11,7 +11,8 @@ export type TaskViewAction = {
     label: string;
     allowed: boolean;
     whyNot?: string | undefined;
-    confirm?: string | undefined;
+    confirm?: string | undefined; /** A link action opens this address instead of sending a press (reconnect GitHub, open the pull request). */
+    href?: string | undefined;
 };
 export declare const TaskViewActionSchema: z.ZodType<TaskViewAction, unknown>;
 /** A person as a view names them: a stable id and the name to show. */

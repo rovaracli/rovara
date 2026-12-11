@@ -415,6 +415,7 @@ export declare const DeveloperTaskListDetailSchema: z.ZodObject<{
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
+    view: z.ZodCatch<z.ZodOptional<z.ZodType<import("./task-view-core.js").TaskRowView, unknown, z.core.$ZodTypeInternals<import("./task-view-core.js").TaskRowView, unknown>>>>;
     queue: z.ZodOptional<z.ZodObject<{
         position: z.ZodNumber;
         reason: z.ZodEnum<{
@@ -549,6 +550,7 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
         nextOthers: z.ZodOptional<z.ZodString>;
         retryable: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>;
+    view: z.ZodCatch<z.ZodOptional<z.ZodType<import("./task-view-core.js").TaskRowView, unknown, z.core.$ZodTypeInternals<import("./task-view-core.js").TaskRowView, unknown>>>>;
     queue: z.ZodOptional<z.ZodObject<{
         position: z.ZodNumber;
         reason: z.ZodEnum<{
@@ -683,6 +685,7 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
             nextOthers: z.ZodOptional<z.ZodString>;
             retryable: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
+        view: z.ZodCatch<z.ZodOptional<z.ZodType<import("./task-view-core.js").TaskRowView, unknown, z.core.$ZodTypeInternals<import("./task-view-core.js").TaskRowView, unknown>>>>;
         queue: z.ZodOptional<z.ZodObject<{
             position: z.ZodNumber;
             reason: z.ZodEnum<{

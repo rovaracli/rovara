@@ -581,7 +581,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         }
         // A file (an evidence picture): fixed headers the route chose, never Code's own, and never JSON.
         if (answer.file !== undefined) return { status: answer.status, headers: { "cache-control": "no-store", ...answer.file.headers, "content-type": answer.file.contentType }, body: Buffer.from(answer.file.bytes).toString("base64"), isBase64Encoded: true };
-        return json(answer.status, answer.body);
+        return json(answer.status, answer.body, answer.headers);
       } catch (error) {
         // A final session-save error is after the same write boundary.
         if (writeAnswered) { const unknown = codeOutcomeUnknown(); return json(unknown.status, unknown.body); }

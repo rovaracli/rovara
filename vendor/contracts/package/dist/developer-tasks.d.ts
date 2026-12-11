@@ -308,6 +308,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             words: z.ZodString;
         }, z.core.$loose>>;
     }, z.core.$loose>>>;
+    view: z.ZodCatch<z.ZodOptional<z.ZodType<import("./task-view.js").TaskView, unknown, z.core.$ZodTypeInternals<import("./task-view.js").TaskView, unknown>>>>;
     messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
         messageId: z.ZodString;
         source: z.ZodEnum<{
@@ -3234,8 +3235,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         reason: z.ZodEnum<{
             timed_out: "timed_out";
             exited: "exited";
-            killed: "killed";
             could_not_run: "could_not_run";
+            killed: "killed";
         }>;
         exitCode: z.ZodOptional<z.ZodNumber>;
         command: z.ZodOptional<z.ZodString>;

@@ -50,6 +50,8 @@ export const TaskViewSchema = z.looseObject({
     prs: listOf(PullRequestSchema, 20),
     proofHere: shortText(200).catch(""),
     updatedAt: z.string().min(1).max(64),
+    canMessage: maybe(z.boolean()),
+    firstStepStarted: maybe(z.boolean()),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

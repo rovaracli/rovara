@@ -62,9 +62,10 @@ function fakeCode() {
       if (flags.view === "missing") return refuse(404, "NOT_FOUND", "route not found");
       if (!readable(viewed[1]!)) return refuse(404, "TASK_NOT_FOUND", `no task ${viewed[1]!} of yours`);
       calls.at(-1)!.ifNoneMatch = headers["if-none-match"];
-      if (headers["if-none-match"] === '"7"') return new Response(null, { status: 304 });
+      // Code's tag is `"<version>-<16 hex>"` and Code compares it exactly: a tag of the version alone never matches.
+      if (headers["if-none-match"] === CODE_ETAG) return new Response(null, { status: 304, headers: { etag: CODE_ETAG } });
       if (flags.view === "other") return respond(200, { view: { ...VIEWS["working"], id: TASK_B } });
-      return respond(200, { view: { ...VIEWS["working"], id: viewed[1]! } });
+      return new Response(JSON.stringify({ view: { ...VIEWS["working"], id: viewed[1]! } }), { status: 200, headers: { "content-type": "application/json", etag: CODE_ETAG } });
     }
     const pressed = /^\/v1\/dev\/tasks\/([^/]+)\/actions\/([^/]+)$/u.exec(url.pathname);
     if (pressed !== null && method === "POST") {
@@ -118,6 +119,8 @@ const base = async () => {
 };
 const json = (response: { body: string }) => JSON.parse(response.body) as Record<string, unknown>;
 const REQUEST = "0f1e2d3c-4b5a-4968-8776-655443322110";
+/** What Code sends as the view's ETag (`taskViewEtag`: the version, a dash, 16 hex of the view's digest, quoted). */
+const CODE_ETAG = '"7-0123456789abcdef"';
 
 describe("the task view of a session (ONE-PLAN 1210)", () => {
   it("answers Code's view of the session's task, for the person, with the task id from Cloud's own record", async () => {
@@ -130,16 +133,33 @@ describe("the task view of a session (ONE-PLAN 1210)", () => {
     expect(w.code.calls.map((call) => call.path)).toEqual([`/v1/dev/tasks/${TASK_A}/view`]);
     expect(w.code.calls[0]!.ifNoneMatch).toBeUndefined();
   });
-  it("asks conditionally: ?since=7 is If-None-Match \"7\", and Code's 304 goes back bodiless", async () => {
+  it("passes Code's etag to the browser, header and body, exactly as Code sent it", async () => {
     const w = await base();
-    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=7`, { cookie: w.ada.cookie });
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    expect(answer.status).toBe(200);
+    expect(answer.headers["etag"]).toBe(CODE_ETAG);
+    expect(json(answer)["etag"]).toBe(CODE_ETAG);
+  });
+  it("asks conditionally with the exact tag Code gave (?since=<etag> is If-None-Match <etag>), and Code's 304 goes back as a bodiless 304", async () => {
+    const w = await base();
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${encodeURIComponent(CODE_ETAG)}`, { cookie: w.ada.cookie });
     expect(answer.status).toBe(304);
     expect(answer.body ?? "").toBe("");
-    expect(w.code.calls[0]!.ifNoneMatch).toBe('"7"');
+    expect(answer.headers["etag"]).toBe(CODE_ETAG);
+    expect(w.code.calls[0]!.ifNoneMatch).toBe(CODE_ETAG);
   });
-  it("refuses a since that is not a version, before asking Code", async () => {
+  it("a tag that is not the one Code holds is a whole read (200), and an older page's bare version number is sent quoted", async () => {
     const w = await base();
-    for (const since of ["-1", "x", "1.5", ""]) expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${since}`, { cookie: w.ada.cookie })).status, since).toBe(400);
+    const stale = await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${encodeURIComponent('"6-ffffffffffffffff"')}`, { cookie: w.ada.cookie });
+    expect(stale.status).toBe(200);
+    expect(w.code.calls[0]!.ifNoneMatch).toBe('"6-ffffffffffffffff"');
+    const old = await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=7`, { cookie: w.ada.cookie });
+    expect(old.status).toBe(200);
+    expect(w.code.calls[1]!.ifNoneMatch).toBe('"7"');
+  });
+  it("refuses a since that is neither a tag nor a version, before asking Code", async () => {
+    const w = await base();
+    for (const since of ["-1", "x", "1.5", "", '%22a%22%0d%0a']) expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${since}`, { cookie: w.ada.cookie })).status, since).toBe(400);
     expect(w.code.calls).toEqual([]);
   });
   it("a Code without the view is 501 NOT_ON_CODE_YET (the app keeps its earlier page); an unknown session is 404; Code's refusal passes through", async () => {

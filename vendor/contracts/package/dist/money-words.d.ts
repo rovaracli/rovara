@@ -23,6 +23,16 @@ export declare const isMoneyMicros: (value: unknown) => value is number;
  * the spend is always "about": the cent is a rounding of the real figure. Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached).
  */
 export declare const spentOfLimitWords: (spentMicros: unknown, limitMicros: unknown) => string | undefined;
+/** The shares of a task's own spending limit that are warned about, once each, on the way to the stop (owner decision D7, 2026-12-10). Ascending. */
+export declare const SPEND_WARNING_PERCENTS: readonly [75, 90];
+export type SpendWarningPercent = (typeof SPEND_WARNING_PERCENTS)[number];
+/**
+ * The highest warning share a task's spend has reached, or undefined below the first (or when a figure is not believable, or the limit is $0). A task AT its limit is the stop's, not a warning: the share
+ * must be under 100%, so the stop's own words are the only ones said there.
+ */
+export declare const spendWarningReached: (spentMicros: unknown, limitMicros: unknown) => SpendWarningPercent | undefined;
+/** The line a task says when its spend reaches a warning share: the share, and the figures to the nearest cent. */
+export declare const spendWarningWords: (percent: SpendWarningPercent, spentMicros: unknown, limitMicros: unknown) => string;
 /** Puts a phrase in brackets after the first sentence of a stop's words ("Stopped: this task reached its own spending limit ($4.98 spent of $5.00). A project admin..."). Words with no later sentence take it at the end. */
 export declare const withFigureWords: (words: string, figure: string | undefined) => string;
 /**

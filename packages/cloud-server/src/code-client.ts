@@ -445,7 +445,7 @@ export class CodeClient {
   }
 
   /** A JSON call to Code as the person. Throws CodeError for Code's refusals and SignInEnded when no refresh is possible. */
-  async json<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } } = {}): Promise<T> {
+  async json<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number }; onResponse?: (response: { status: number; headers: Headers }) => void } = {}): Promise<T> {
     if (mayResendCodeCall((init.method ?? "GET").toUpperCase(), path)) return this.exchange<T>(session, path, init);
     // A write: no list answer taken before it may be shown after it, so the memory is cleared before it is sent and again once it has answered (or failed, its outcome then unknown).
     this.taskLists.invalidate();
@@ -469,9 +469,11 @@ export class CodeClient {
     return { bytes: await boundedBytes(response, deadline, init.maxBytes), contentType: response.headers.get("content-type") ?? undefined };
   }
 
-  private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }): Promise<T> {
+  private async exchange<T>(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number }; onResponse?: (response: { status: number; headers: Headers }) => void }): Promise<T> {
     const deadline = init.boundedRead === undefined ? undefined : Date.now() + init.boundedRead.deadlineMs;
     const response = await this.call(session, path, init, deadline);
+    // A caller that needs a header of Code's answer (the view route's ETag) is told it before the body is read, for a refusal and a 304 as well as a 200.
+    init.onResponse?.({ status: response.status, headers: response.headers });
     let body: unknown;
     if (deadline !== undefined) {
       try { body = await boundedJson(response, deadline, init.boundedRead!.maxBytes); }
@@ -510,7 +512,7 @@ export class CodeClient {
     return deadline === undefined ? await second : await beforeDeadline(second, deadline);
   }
 
-  private async call(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number } }, deadline?: number): Promise<Response> {
+  private async call(session: CodeSession, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; expectedStatus?: 200; boundedRead?: { deadlineMs: number; maxBytes: number }; onResponse?: (response: { status: number; headers: Headers }) => void }, deadline?: number): Promise<Response> {
     const method = (init.method ?? "GET").toUpperCase();
     // A request id alone is insufficient: Code's receipt lookup may follow a permission check.
     // No write replay is enabled: the verified receipt candidates check permission first.

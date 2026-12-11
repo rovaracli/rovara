@@ -74,25 +74,25 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
   ...baseView, title: "Rate limit on /login", project: { id: "p-auth", name: "Auth API" }, asked: "Add a rate limit to /login: 5 tries a minute per address.", stage: "proof", status: "stopped", move: { who: "you" },
   headline: "Stopped: the code review could not start.",
   stop: { code: "REVIEW_COULD_NOT_RUN", params: {}, cause: "The code review could not start: files changed while it started.", fixer: "requester", action: { id: "step.retry", label: "Retry review", allowed: true }, evidence: "https://github.com/acme/auth-api/actions/runs/9", attempts: 2 },
-  // Code has no "continue without review" action yet, so the review stop offers only its retry and the task's own Stop.
-  secondary: [{ id: "task.stop", label: "Stop", allowed: true, confirm: "Stop this task? The change so far is kept." }],
+  // Code has no "continue without review" action yet, so the review stop offers only its retry and, for a task that has already stopped, "Close the task" (Code's task-view-words closeLabel), never "Stop".
+  secondary: [{ id: "task.close", label: "Close the task", allowed: true, confirm: "Close this task? Nothing more runs on it." }],
   proof: { ...PROVEN, level: "partly_proven", requirements: [REQUIREMENTS[1], { ...REQUIREMENTS[2], status: "not_checked", evidence: [] }], pictures: [] }, prs: [], cost: { spentUsd: 0.88, limitUsd: 5 },
  },
  // 7.12 case 3: a failed AI call is "Stopped" with its cause and Retry now, never "Cancelled" with the reason in the last small line.
  "stopped-model": {
   ...baseView, title: "Check the model on prod", stage: "plan", status: "stopped", move: { who: "you" }, headline: "Stopped. An AI call failed after 3 tries.",
   stop: { code: "PROVIDER_ERROR", params: {}, cause: "The AI provider answered with an error 3 times in a row.", fixer: "rovara", action: { id: "step.retry", label: "Retry now", allowed: true }, attempts: 3 },
-  secondary: [{ id: "task.close", label: "Close task", allowed: true, confirm: "Close this task? Nothing more runs on it." }],
+  secondary: [{ id: "task.close", label: "Close the task", allowed: true, confirm: "Close this task? Nothing more runs on it." }],
  },
  // 5.3: when the fixer is not this reader the stop is neutral and reads "waiting on an admin", with Ask an admin.
  "stopped-admin": {
   ...baseView, stage: "build", status: "stopped", move: { who: "role", role: "an admin" }, headline: "New work waits until an admin raises the monthly limit.",
   stop: { code: "COMPANY_LIMIT_REACHED", params: { limitUsd: 500 }, cause: "Your company reached its $500.00 monthly limit.", fixer: "admin", action: { id: "task.ask-admin", label: "Ask an admin", allowed: true } },
-  secondary: [{ id: "task.close", label: "Close task", allowed: true }],
+  secondary: [{ id: "task.close", label: "Close the task", allowed: true }],
  },
  "stopped-platform": {
-  ...baseView, stage: "build", status: "stopped", move: { who: "rovara" }, headline: "Something failed on Rovara's side. We have been alerted.",
-  stop: { code: "PLATFORM_ERROR", params: {}, cause: "Something failed on Rovara's side (ref 7F3K). We have been alerted.", fixer: "rovara", action: { id: "step.retry", label: "Retry now", allowed: true }, incidentRef: "7F3K" },
+  ...baseView, stage: "build", status: "stopped", move: { who: "rovara" }, headline: "Something failed on Rovara's side. Retry, or contact support.",
+  stop: { code: "PLATFORM_ERROR", params: {}, cause: "Something failed on Rovara's side (ref 7F3K). Retry, or contact support.", fixer: "rovara", action: { id: "step.retry", label: "Retry now", allowed: true }, incidentRef: "7F3K" },
   secondary: [{ id: "support.help", label: "Get help", allowed: true }],
  },
  // 7.12 case 1: a pull request closed on GitHub is "Done · Closed", neutral, with a quiet Reopen. Never "Stopped" with "I'm still changing this pull request".
