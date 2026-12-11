@@ -216,11 +216,3 @@ it("Proof lists the planned checks before any result is recorded", async () => {
  expect(within(quiet).queryByLabelText("Planned checks")).toBeNull();
  none.close();
 });
-
-// G1204-165: an owner looking for "share this task" on the People tab is told where it is.
-it("People says where to add someone when the task can be shared", async () => {
- const f = mount();
- const panel = await open("People");
- await waitFor(() => expect(panel.textContent).toContain("To add someone, use Share in the task's menu."));
- f.close();
-});

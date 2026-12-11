@@ -72,8 +72,6 @@ function readRow(raw: unknown): SkillRow | undefined {
   return {
     name: raw["name"], description: raw["description"], currentVersion: raw["currentVersion"], ...(raw["activeVersion"] === undefined ? {} : { activeVersion: raw["activeVersion"] }), approvals: raw["approvals"], approvedByYou: raw["approvedByYou"],
     retired: raw["retired"], bytes: raw["bytes"], ...(raw["note"] === SKILL_LONG_NOTE ? { note: SKILL_LONG_NOTE } : {}),
-    // Code lane M (provisional name, read by screens/rules-lessons-read/how-we-work-v2.ts): how many rules, checks and tasks use the skill. Passed through as sent; the How we work card validates it.
-    ...(isRecord(raw["usedBy"]) ? { usedBy: raw["usedBy"] } : {}),
   };
 }
 function readForm(raw: unknown): SkillForm | undefined {

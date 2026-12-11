@@ -24,7 +24,7 @@ import { checkGroups, checkTotal, type CheckGroup } from "./pipeline-model.js";
 import { HistorySection } from "./HistorySection.js";
 import { KEPT_RULES_QUERY, KeptRulesEditor } from "./KeptRulesEditor.js";
 import { RuleText } from "./RuleText.js";
-import { defaultsNotUsed, firstLine, languagesFound, ruleGroups, ruleTotal, skillUse, skillUseWords, type RuleGroup } from "./how-we-work-v2.js";
+import { firstLine, languagesFound, ruleGroups, ruleTotal, type RuleGroup } from "./how-we-work-v2.js";
 
 const plural = (n: number, one: string, many = one + "s") => `${String(n)} ${n === 1 ? one : many}`;
 const PARTS = [["rules", "1. Rules", "what Rovara must follow"], ["checks", "2. Checks", "how the work is proven"], ["lessons", "3. Lessons", "what Rovara learned here"], ["skills", "4. Skills", "saved how-tos Rovara can use"]] as const;
@@ -52,12 +52,11 @@ function RuleGroupRow({ group }: { group: RuleGroup }) {
 }
 
 function RulesCard({ how, repoCount, groups, children }: { how: HowWeWorkViewRead; repoCount: number; groups: readonly RuleGroup[]; children?: ReactNode }) {
- const languages = languagesFound(how), unused = defaultsNotUsed(how);
+ const languages = languagesFound(how);
  return <section className="hw2-card" id="hw2-rules" aria-labelledby="hw2-rules-title">
   <header><h2 id="hw2-rules-title">1. Rules</h2>{languages.length > 0 && <p className="hw2-found" data-testid="rules-found">Rovara found: {languages.join(", ")}{repoCount > 0 && <> · {plural(repoCount, "repo")}</>}</p>}</header>
   {groups.length === 0 ? <p className="hw2-quiet">No rules yet. Rovara follows its own defaults until someone adds one.</p>
    : <table className="hw2-table"><thead><tr><th scope="col">Where it comes from</th><th scope="col">Rules</th><th scope="col">Who can change it</th></tr></thead><tbody>{groups.map(group => <RuleGroupRow key={group.origin} group={group} />)}</tbody></table>}
-  {unused.length > 0 && <p className="hw2-quiet" data-testid="defaults-unused">{unused.map(language => `Rovara's ${language} defaults are not used here: no ${language} was found in these repos.`).join(" ")}</p>}
   {children}
  </section>;
 }
@@ -104,7 +103,7 @@ function SkillsCard({ project, onCount }: { project: string; onCount: (count: st
   <header><h2 id="hw2-skills-title">4. Skills</h2><Link className="hw2-link" to={{ hash: "#skills" }}>Open skills</Link></header>
   {live.length === 0 ? <p className="hw2-quiet">None yet. A lesson that keeps helping can be turned into a skill.</p>
    : <ul className="hw2-skills" aria-label="Skills">{shown.map(skill => <li key={skill.name}><span><VisibleText text={skill.name} /></span>
-    <small>{skillUseWords(skillUse(skill)) ?? (waitingForApproval(skill) ? approvalWords(skill) : `In use · version ${String(skill.activeVersion ?? skill.currentVersion)}`)}</small></li>)}</ul>}
+    <small>{waitingForApproval(skill) ? approvalWords(skill) : `In use · version ${String(skill.activeVersion ?? skill.currentVersion)}`}</small></li>)}</ul>}
   {!all && live.length > shown.length && <button type="button" className="hw2-link" onClick={() => { setAll(true); }}>Show all {live.length}</button>}
  </section>;
 }

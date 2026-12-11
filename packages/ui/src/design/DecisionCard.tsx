@@ -16,7 +16,6 @@ import { DecisionDetailsButton } from "./DecisionDetails.js";
 import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
-import { PlanFeatureLine } from "./PlanFeatureLine.js";
 import { nextWords } from "../text/task-words.js";
 import { DecisionProblems, RISK_REASONS_TITLE, isRealReason } from "./DecisionProblems.js";
 import { planCheckPointsOf } from "./plan-check-points.js";
@@ -354,7 +353,6 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
     {pane.outcome !== undefined && <p className="rv-ds-lead rv-decision-outcome"><strong>Outcome:</strong> <VisibleText text={pane.outcome} /></p>}
    </> : <p className="rv-decision-summary"><VisibleText text={card.question} /></p>}
    {taskPlan && card.riskReasons.some(isRealReason) && <><h4>Risks to know before you decide</h4><ul className="rv-ds-risks">{card.riskReasons.filter(isRealReason).map((reason, index) => <li key={index}><TaskMark kind="attention" /><span><VisibleText text={reason} /></span></li>)}</ul></>}
-   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
    {pane.evalResult !== undefined && <EvalResult {...pane.evalResult} failed />}
    {/* One grey line for the risk; the numbered "1 Review the plan / 2 Approve plan" steps only repeated the title and the button. */}
    {taskPlan && tabs === undefined && <p className="rv-ds-meta rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</p>}
@@ -393,7 +391,6 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
   {compact && tabs === undefined && <InlineFacts chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} risk={card.risk} />}
   {compact ? <p data-decision-next="">Next: <VisibleText text={nextWords(card.next.text)} /></p> : <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>}
   {context}
-  {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
   {tabs === undefined ? <>{!compact && <Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} />}<DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <>{compact ? <InlineFacts chips={item.evidence} risk={card.risk} /> : <Chips chips={item.evidence} />}<DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}

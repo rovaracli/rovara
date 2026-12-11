@@ -6,7 +6,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { howWeWorkView } from "./support/how-we-work-view.js";
 import { mount } from "./read-only/rules-lessons-read/mount.js";
 import { bodies, responder, ROOT } from "./read-only/rules-lessons-read/fixtures.js";
-import { CODE_FIELDS, checkWhen, defaultsNotUsed, firstLine, languagesFound, playbookRepo, ruleGroups, ruleTotal, skillUse, skillUseWords } from "../../packages/ui/src/screens/rules-lessons-read/how-we-work-v2.js";
+import { CODE_FIELDS, checkWhen, firstLine, languagesFound, ruleGroups, ruleTotal } from "../../packages/ui/src/screens/rules-lessons-read/how-we-work-v2.js";
 import { checkGroups, checkTotal } from "../../packages/ui/src/screens/rules-lessons-read/pipeline-model.js";
 
 afterEach(() => { cleanup(); });
@@ -20,18 +20,8 @@ describe("the adapter for fields Code has not shipped", () => {
   expect(languagesFound({ [CODE_FIELDS.languages]: ["Python 3.12", " pytest ", 4, ""] })).toEqual(["Python 3.12", "pytest"]);
   expect(languagesFound({})).toEqual([]);
   expect(languagesFound(undefined)).toEqual([]);
-  expect(defaultsNotUsed({ [CODE_FIELDS.defaultsUnused]: ["Go"] })).toEqual(["Go"]);
-  expect(playbookRepo({ [CODE_FIELDS.playbookRepo]: "acme/playbook" })).toBe("acme/playbook");
-  expect(playbookRepo({ [CODE_FIELDS.playbookRepo]: 7 })).toBeUndefined();
   expect(checkWhen({ [CODE_FIELDS.checkWhen]: "every task" })).toBe("every task");
   expect(checkWhen({})).toBeUndefined();
- });
- it("words how a skill is used only when Code says, and never invents a count", () => {
-  expect(skillUse({})).toBeUndefined();
-  expect(skillUseWords(undefined)).toBeUndefined();
-  expect(skillUseWords(skillUse({ [CODE_FIELDS.skillUsedBy]: { rules: 1, tasks: 6 } }))).toBe("used by 1 rule · 6 tasks");
-  expect(skillUseWords(skillUse({ [CODE_FIELDS.skillUsedBy]: { checks: 2, tasks: 0 } }))).toBe("used by 2 checks");
-  expect(skillUseWords(skillUse({ [CODE_FIELDS.skillUsedBy]: { rules: 0, checks: 0, tasks: 0 } }))).toBe("not used yet");
  });
  it("shortens a rule to its first sentence", () => {
   expect(firstLine("Keep changes small. Explain why in the pull request.")).toBe("Keep changes small.");
@@ -50,12 +40,11 @@ describe("rules by where they come from", () => {
   expect(groups.find(group => group.origin === "repo")?.rules.filter(one => one.text === "Keep changes small.")).toHaveLength(1);
   expect(ruleTotal(groups)).toBe(groups.reduce((sum, group) => sum + group.rules.length, 0));
  });
- it("names the playbook repo and the language only when Code sends them", () => {
+ it("names the language only when Code sends it", () => {
   const plain = ruleGroups(viewWith({ rules: [rule("Always sign commits.", "company"), rule("Rovara plan guidance.", "rovara")] }));
   expect(plain.find(group => group.origin === "company")?.where).toBeUndefined();
   expect(plain.find(group => group.origin === "defaults")?.title).toBe("Rovara defaults");
-  const sent = ruleGroups(viewWith({ rules: [rule("Always sign commits.", "company"), rule("Rovara plan guidance.", "rovara")], [CODE_FIELDS.playbookRepo]: "acme/playbook", [CODE_FIELDS.languages]: ["Python 3.12", "pytest"] }));
-  expect(sent.find(group => group.origin === "company")?.where).toBe("Playbook repo: acme/playbook");
+  const sent = ruleGroups(viewWith({ rules: [rule("Always sign commits.", "company"), rule("Rovara plan guidance.", "rovara")], [CODE_FIELDS.languages]: ["Python 3.12", "pytest"] }));
   expect(sent.find(group => group.origin === "defaults")?.title).toBe("Rovara defaults for Python");
  });
 });
@@ -87,14 +76,12 @@ describe("the page", () => {
   expect(within(table).getByText("Your repo")).toBeTruthy();
   expect(within(table).getByText("Anyone, in the repo")).toBeTruthy();
   expect(screen.queryByTestId("rules-found")).toBeNull();
-  expect(screen.queryByTestId("defaults-unused")).toBeNull();
  });
- it("draws the Rovara found line and the unused defaults only when Code sends them", async () => {
+ it("draws the Rovara found line only when Code sends languages", async () => {
   const data = bodies();
-  data.how = { ...data.how, [CODE_FIELDS.languages]: ["Python 3.12", "pytest"], [CODE_FIELDS.defaultsUnused]: ["Go"] };
+  data.how = { ...data.how, [CODE_FIELDS.languages]: ["Python 3.12", "pytest"] };
   mount(PAGE, responder(data), undefined, { canEdit: false, repoCount: 2 });
   expect((await screen.findByTestId("rules-found")).textContent).toBe("Rovara found: Python 3.12, pytest · 3 repos");
-  expect(screen.getByTestId("defaults-unused").textContent).toContain("Rovara's Go defaults are not used here");
  });
  it("groups the checks by repo, with a calm line for a repo that is not set up", async () => {
   mount(PAGE, responder(), undefined, { canEdit: false });
@@ -133,31 +120,29 @@ describe("the page", () => {
   await screen.findByRole("table");
   await screen.findByText("add-queue-handler");
   const text = view.container.textContent ?? "";
-  for (const absent of ["Rovara found", "Playbook repo", "from a lesson", "are not used here", "used by", "not used yet", "Seen "]) expect(text, absent).not.toContain(absent);
+  for (const absent of ["Rovara found", "from a lesson", "Seen "]) expect(text, absent).not.toContain(absent);
   const empty = [...view.container.querySelectorAll("h1,h2,h3,h4,b,small,dt,dd,th,p,li")].filter(node => (node.textContent ?? "").trim() === "" && node.querySelector("a,button,input,svg") === null);
   expect(empty.map(node => node.outerHTML)).toEqual([]);
   for (const row of view.container.querySelectorAll("tr[data-origin]")) expect((row.textContent ?? "").trim().length).toBeGreaterThan(0);
   expect(screen.getByText("In use · version 2")).toBeTruthy();
  });
- it("draws when a check runs and how a skill is used only when Code sends them", async () => {
+ it("draws when a check runs only when Code sends it", async () => {
   const data = bodies();
   const repos = data.environment.repos.map((repo, index) => index !== 0 || repo.current === undefined ? repo : { ...repo, current: { ...repo.current, checks: repo.current.checks.map((check, at) => at === 0 ? { ...check, [CODE_FIELDS.checkWhen]: "when db/ changes" } : check) } });
   data.environment = { ...data.environment, repos };
   const answer = responder(data);
-  const withSkills = async (request: Parameters<typeof answer>[0]) => new URL(request.path, "https://x.example").pathname === ROOT + "/skills" ? { status: 200, body: { project: "payments", canDecide: true, skills: [{ name: "add-queue-handler", description: "d", currentVersion: 2, activeVersion: 2, approvals: 2, approvedByYou: false, retired: false, bytes: 400, [CODE_FIELDS.skillUsedBy]: { rules: 1, tasks: 6 } }] } } : answer(request);
+  const withSkills = async (request: Parameters<typeof answer>[0]) => new URL(request.path, "https://x.example").pathname === ROOT + "/skills" ? { status: 200, body: { project: "payments", canDecide: true, skills: [{ name: "add-queue-handler", description: "d", currentVersion: 2, activeVersion: 2, approvals: 2, approvedByYou: false, retired: false, bytes: 400 }] } } : answer(request);
   mount(PAGE, withSkills, undefined, { canEdit: false });
   expect(await screen.findByText("when db/ changes")).toBeTruthy();
-  expect(await screen.findByText("used by 1 rule · 6 tasks")).toBeTruthy();
  });
- it("shows the rule's file, the playbook repo and the lesson a rule came from only when Code sends them", async () => {
-  const how = viewWith({ rules: [rule("Use pytest.", "project", { from: "repo", file: ".rovara/playbook.yaml" }), rule("Sign commits.", "company"), rule("Log request ids.", "project", { from: "app", id: "r1", fromLesson: { title: "Log request ids", day: "Nov 18" } })], [CODE_FIELDS.playbookRepo]: "acme/playbook" });
+ it("shows the rule's file and the lesson a rule came from only when Code sends them", async () => {
+  const how = viewWith({ rules: [rule("Use pytest.", "project", { from: "repo", file: ".rovara/playbook.yaml" }), rule("Sign commits.", "company"), rule("Log request ids.", "project", { from: "app", id: "r1", fromLesson: { title: "Log request ids", day: "Nov 18" } })] });
   const data = bodies();
   data.how = how;
   const view = mount(PAGE, responder(data), undefined, { canEdit: false });
   await screen.findByRole("table");
   const text = view.container.textContent ?? "";
   expect(text).toContain(".rovara/playbook.yaml");
-  expect(text).toContain("Playbook repo: acme/playbook");
   expect(text).toContain("from a lesson, Log request ids, Nov 18");
  });
 });

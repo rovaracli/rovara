@@ -115,7 +115,7 @@ function TaskPageContents() {
  }, [needsSession, setupProject, host, id]);
  const scope = identity.data === undefined || sessionId === undefined ? undefined : talkScope(identity.data.companyId, identity.data.personId, sessionId);
  const lifecycle = useTalkState(host, scope), read = useSession(sessionId ?? "", sessionId !== undefined, scope);
- const [shareRequest, setShareRequest] = useState(0), [open, setOpen] = useState(false), [connection, setConnection] = useState("connecting");
+ const [open, setOpen] = useState(false), [connection, setConnection] = useState("connecting");
  const [editDrafts, setEditDrafts] = useState<Record<string, Record<string, CommentDraft>>>({});
  const [drafts, setDrafts] = useState<Record<string, ComposerDrafts>>({}), [sending, setSending] = useState(false), sendingRef = useRef(false);
  const [selection, setSelection] = useState<{ sessionId: string; anchor: SessionAnchorRef }>();
@@ -223,7 +223,7 @@ function TaskPageContents() {
  if (pageFailure !== undefined) return <>{setupOverlay}<TaskSessionEntryReadRecoveryView onRetry={() => { void (bySession ? read : tasks).refetch(); }} /></>;
  if (session === undefined && kept === undefined && row === undefined) return <NotFound />;
  const fullTask = session === undefined ? undefined : workspaceTask(session), hasAnswer = answeredOf(fullTask) !== undefined;
- const agent = session?.agent?.name ?? "The agent", nav = query.getQueryData<ReadAppNav>(["nav"]), orgName = nav?.org.name ?? "your company";
+ const agent = session?.agent?.name ?? "The agent", nav = query.getQueryData<ReadAppNav>(["nav"]);
  const owner = session?.you.owner === true, controlsFailed = !bySession && sessionId !== undefined && read.isError, refreshNote = !gone && !(setup.shown && setup.kind === "running") && (kept !== undefined && (read.isError || read.failureCount > 0) || byTask && tasks.isError && tasks.data !== undefined);
  // The steer box under the running task: a steering message on the task's session. Cloud answers for itself (today it says messages to the agent are not available in Cloud yet).
  const steer: Steer = sessionId === undefined ? { kind: "unavailable", why: "Stop and steering are only for tasks started in Rovara Cloud. This task started in another tool." }
@@ -243,7 +243,7 @@ function TaskPageContents() {
  };
  const controls = <div className="rv-task-controls"><TaskActionNotice key={planComment.pendingKey} pending={planComment.unconfirmed} recovery={planComment.recovery} taskHref={"/app/sessions/" + encodeURIComponent(sessionId ?? id)} check={commentRelease.settle} unavailable={commentRelease.unavailable} />
   {row !== undefined && <TaskActions taskId={row.id} sessionId={sessionId} canContinue={row.step !== "merged" && row.step !== "closed"} task={row.task} showNote={sessionId === undefined && row.group !== "done"} />}
-  {session !== undefined && sessionId !== undefined && <SessionControls key={sessionId} id={sessionId} agent={agent} actions={withoutRetryWhilePaused(session.you.actions, task)} following={session.you.following} where={session.where} status={session.status} makeAgent responsive ask={ASK_ON_HOSTED && session.you.live?.ask === true} share={{ orgName }} onPeopleShare={() => { setShareRequest(count => count + 1); }} onChanged={() => query.invalidateQueries({ queryKey: ["live"] })} />}
+  {session !== undefined && sessionId !== undefined && <SessionControls key={sessionId} id={sessionId} agent={agent} actions={withoutRetryWhilePaused(session.you.actions, task)} following={session.you.following} where={session.where} status={session.status} makeAgent responsive ask={ASK_ON_HOSTED && session.you.live?.ask === true} onChanged={() => query.invalidateQueries({ queryKey: ["live"] })} />}
   {row !== undefined && session === undefined && <TaskAnswers taskId={row.id} project={row.project} title={row.title} />}
  </div>;
  const statusWords = row === undefined ? undefined : row.need ?? row.line;
@@ -302,9 +302,9 @@ function TaskPageContents() {
   {row !== undefined && !hasAnswer && <TaskPane wide conversationOpen={open} onMac={session?.where.kind === "mac"} retryOffered={session?.you.actions.includes("retry") ?? false} pageLocked={planComment.locked} sessionEntry={conversation} aboutSummary={aboutSummary} aboutExtra={<>{session !== undefined && <SessionFacts session={session} />}{sessionHeld}</>} primary={feedbackOn && session !== undefined ? <><Suspense fallback={null}><PrFeedbackCard sessionId={session.sessionId} session={session} readFailed={read.isError || read.failureCount > 0} onCheck={() => { void read.refetch(); }} /></Suspense>{mergeAtTop && fullTask !== undefined && <MergeSection sessionId={session.sessionId} task={fullTask} />}</> : mergeAtTop && session !== undefined && fullTask !== undefined ? <MergeSection sessionId={session.sessionId} task={fullTask} /> : reviewAtTop && session !== undefined && fullTask !== undefined ? <ReviewChoices onPage session={session} task={fullTask} /> : undefined} railOverride={feedbackOn ? prFeedbackRail(session, feedbackPress.request !== undefined, feedbackRefused) : undefined} pageProjection={(byTask && tasks.isError) || (sessionId !== undefined && read.isError) || connection === "reconnecting" ? "stale" : "current"} row={row} decisionsError={decisions.isError ? decisions.error : undefined} onDecided={onDecided} receipt={receipt} planChange={planChange} steer={steer} onComment={comment} design={design} />}
   {(row === undefined || hasAnswer) && <>{sessionHeld}{session !== undefined && <SessionFacts session={session} />}</>}
   {session !== undefined && sessionId !== undefined && <ActivityPanel key={"activity-" + sessionId} id={sessionId} steers={steers} onUserMessage={wantSteers} />}
-  <details className="rv-task-section" open={shareRequest > 0 || undefined}><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
+  <details className="rv-task-section"><summary><TaskMark kind="chevron" /><strong>People and decisions</strong><span className="rv-task-section-summary">Task access and recorded answers</span></summary>
    <div className="rv-task-section-body">
-   {session !== undefined && sessionId !== undefined && <PeoplePanel key={sessionId} id={sessionId} shareRequest={shareRequest} />}
+   {session !== undefined && sessionId !== undefined && <PeoplePanel key={sessionId} id={sessionId} />}
    {session !== undefined && sessionId !== undefined && <DecisionsCard key={"decisions-" + sessionId} id={sessionId} local />}
    {row !== undefined && <WikiTaskUseCard project={row.project} taskId={row.id} />}
    </div>

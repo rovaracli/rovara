@@ -187,9 +187,6 @@ code,pre,kbd{font-family:var(--rv-font-mono);font-size:var(--rv-font-sm);font-we
 .rv-decision-pane kbd,.rv-criterion kbd{font:400 var(--rv-font-xs)/1 var(--rv-font-mono);border:1px solid var(--rv-border-medium);border-radius:3px;padding:2px 4px;color:var(--rv-text-muted);background:var(--rv-bg-raised);margin-left:6px}
 .rv-decision-pane .rv-button-primary kbd{background:none;color:inherit;border-color:currentColor}
 .rv-decision-pane .rv-button{min-height:var(--rv-control-size,36px)}
-.rv-plan-feature{display:grid;gap:var(--rv-space-2);margin:var(--rv-space-2) 0}
-.rv-plan-feature-line{margin:0}
-.rv-plan-feature-actions,.rv-plan-feature-pick,.rv-plan-feature-create{display:flex;flex-wrap:wrap;align-items:end;gap:var(--rv-space-3)}
 /* Small shared text roles. */
 .rv-ds-meta{font-size:var(--rv-font-sm);color:var(--rv-text-muted)}
 .rv-ds-lead{font-size:var(--rv-font-lg)}

@@ -1,5 +1,5 @@
 // Mocks 12-11 frames 06 (How we work) and 07 (Lessons) in a real browser, on the pretend Code (project "web": approved, proposed and retired lessons, skills, rule versions).
-// The how-we-work view is answered here with the fields Code lane M has not shipped yet (languages found, playbook repo, a rule's file and the lesson it came from), so the picture shows the
+// The how-we-work view is answered here with the fields Code lane M has not shipped yet (languages found, a rule's file and the lesson it came from), so the picture shows the
 // page as the mock draws it; with those fields missing the page leaves each part out (tests/web/mocks-1211-howwework.test.ts). With MOCKS_SHOTS_DIR set the screens are kept as pictures.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,7 +22,7 @@ const own = (value: string, over: Record<string, unknown> = {}) => ({ value, sou
 async function serveRichView(page: Page): Promise<void> {
   const base = howWeWorkView(), instructions = base.stages.flatMap(stage => stage.knows.instructions).length;
   expect(instructions).toBeGreaterThan(0);
-  const view = { ...base, project: PROJECT, languagesFound: ["Python 3.12", "pytest", "ruff", "TypeScript"], playbookRepo: "acme/playbook", defaultsNotUsed: ["Go"], rules: [
+  const view = { ...base, project: PROJECT, languagesFound: ["Python 3.12", "pytest", "ruff", "TypeScript"], rules: [
     own("Use pytest for tests.", { from: "repo", file: ".rovara/playbook.yaml" }), own("Keep changes small. One reason per pull request.", { from: "repo" }),
     { value: "Every pull request links its issue.", source: "company", locked: true, lockedBy: "company" }, { value: "Follow PEP 8 and run ruff before finishing.", source: "rovara", locked: false },
     own("Name the check you ran in the pull request.", { from: "app", id: "r1" }), own("Log a request id with every error.", { from: "app", id: "r2", fromLesson: { title: "Log request ids", day: "Nov 18" } }),
@@ -43,8 +43,6 @@ test("How we work: four numbered parts, then one card for each, with the rules g
     const line = rules.locator(`tr[data-origin="${origin}"]`);
     await expect(line).toContainText(who);
   }
-  await expect(rules.getByTestId("defaults-unused")).toContainText("Rovara's Go defaults are not used here");
-  await expect(rules.locator('tr[data-origin="company"]')).toContainText("Playbook repo: acme/playbook");
   await expect(hww.card("3. Lessons").getByRole("link", { name: "Open lessons" })).toHaveAttribute("href", `/app/projects/${PROJECT}/how-we-work/lessons`);
   await mockShot(page, "f06-how-we-work");
 });
@@ -55,7 +53,6 @@ test("How we work on the plain view: parts Code has not sent are left out, not m
   await hww.open(PROJECT);
   await expect(hww.card("1. Rules")).toBeVisible();
   await expect(page.getByTestId("rules-found")).toHaveCount(0);
-  await expect(page.getByTestId("defaults-unused")).toHaveCount(0);
 });
 
 test("a skill opens below the cards from Open skills, and the way back is one link", async ({ page }) => {

@@ -80,7 +80,7 @@ export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this 
  * Both carry the same behaviours: Quick or Full, the spending preview, asking before starting when the text is a question, the person's open tasks to close when the workspace
  * is full, the process line, and (only when the project has more than Rovara Code) the workflow picker. One request id per attempt at the same text, so a retry never starts twice.
  */
-export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID, initialText = "" }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string; /** Text to start with (a stopped queued task's "Start again"): the person reads it and sends it. */ initialText?: string }) {
+export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
  const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), page = variant === "page";
  const projects = useProjects(page);
@@ -106,7 +106,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const noChecks = useHasNoRunnableChecks(project ?? "", isCode && projectAllowsStart);
  const { ref: promptRef, focused: promptFocused } = useFocusWithin<HTMLDivElement>();
 
- const cache = useQueryClient(), [text, setText] = useState(initialText), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
+ const cache = useQueryClient(), [text, setText] = useState(""), [busy, setBusy] = useState(false), [suggesting, setSuggesting] = useState(false), [accepted, setAccepted] = useState(false);
  const [error, setError] = useState<string>(), [modelRefused, setModelRefused] = useState(false), [full, setFull] = useState<"line" | "limit">(), [opening, setOpening] = useState(false);
  // The task was accepted into the person's line (every open-task place is taken): its place, kept until Cancel or until the page changes.
  const [queued, setQueued] = useState<{ sessionId: string | undefined; position: number; aheadOf: string[] }>();

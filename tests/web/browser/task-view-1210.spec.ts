@@ -88,7 +88,7 @@ test.describe("the task page from Code's task view", () => {
    run: { status: "running", sessionId: "run-boot", taskId: "run-boot", startedAt: new Date(Date.now() - 60_000).toISOString(), todos: [{ id: "scan", label: "Read each repository's own files and CI", state: "todo" }, { id: "install:web", label: "Run the install lines of web", state: "todo" }, { id: "report", label: "Report what is ready", state: "todo" }], repos: [], cost: { aiCents: 0 } },
   });
   await new EnvironmentPage(page).open();
-  await expect(page.getByTestId("machine-start")).toHaveText("Starting a machine for this work. The first one takes about 5 minutes.");
+  await expect(page.getByTestId("machine-start")).toHaveText("Starting a machine for this work.");
   await expect(page.getByTestId("run-todo-count")).toHaveCount(0);
   await expect(page.getByTestId("run-stop")).toBeVisible();
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, "taskpage-getready-starting.png"), fullPage: true });
