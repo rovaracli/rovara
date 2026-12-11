@@ -16,7 +16,6 @@ export const GRADUATION_TARGETS: readonly GraduationTarget[] = ["rule", "check",
 export const TARGET_WORDS: Record<GraduationTarget, string> = { rule: "A team rule for this code area", check: "A draft task to add a check (you start it)", skill: "A skill" };
 /** The button for each outcome. */
 export const TARGET_BUTTON_WORDS: Record<GraduationTarget, string> = { rule: "Make it a rule", check: "Make a draft task", skill: "Make a skill" };
-export const targetWords = (target: string) => (target === "rule" || target === "check" || target === "skill" ? TARGET_WORDS[target] : "Another kind of permanent place");
 /** What a lesson became, in the retired list. A kind this build does not know reads as the plain "Made permanent", never as one of the known kinds. */
 const BECAME_WORDS: Record<string, string> = { rule: "Became a team rule", check: "Became a draft task to add a check", skill: "Became a skill" };
 export const becameWords = (kind: string) => BECAME_WORDS[kind] ?? "Made permanent";

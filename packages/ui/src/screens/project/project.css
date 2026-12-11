@@ -41,10 +41,9 @@
 /* With no right-hand panel (no checklist, agents or spend to show), the tasks column takes the whole width. */
 .rv-project-overview-column:empty{display:none}
 
-/* Project people: the heading above names the table, so its caption is for screen readers; the controls above it sit in one row. */
-.rv-project-people-table .rv-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.rv-project-people-grant{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--rv-space-3);margin-bottom:var(--rv-space-4)}
-.rv-project-people-grant .rv-field{margin:0;min-width:16rem;flex:0 1 24rem}
+
+/* Notifications card: its write guard is a fieldset; the card is the only border (mocks 12-11 frame 08). */
+[data-testid="weekly-summary"]>.g4-writes{border:0;margin:0;padding:0;min-width:0}
 
 /* G1205-239: at phone width the Environment repo table stacks, one block per repository, so its Detail column wraps instead of scrolling sideways. */
 @media(max-width:767px){

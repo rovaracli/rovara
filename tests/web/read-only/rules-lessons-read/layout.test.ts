@@ -5,13 +5,13 @@ import { mount } from "./mount.js";
 import { bodies, responder } from "./fixtures.js";
 
 const pages = [["/app/admin/how-we-work", "Rules", ["Company"]], ["/app/admin/how-we-work/recipes", "Setup recipes", ["Company"]]] as const;
-const views = [["/app/projects/payments?tab=how-we-work", "How a task runs here"], ["/app/projects/payments?tab=lessons", "What Rovara has learned here"], ["/app/projects/payments?tab=how-we-work&view=models", "How a task runs here"], ["/app/projects/payments?tab=how-we-work&view=history", "History"]] as const;
+const views = [["/app/projects/payments/how-we-work", "1. Rules"], ["/app/projects/payments/how-we-work", "2. Checks"], ["/app/projects/payments/how-we-work", "3. Lessons"], ["/app/projects/payments/how-we-work", "History"]] as const;
 describe("G4 layouts on the shared design system", () => {
  for (const [path, heading] of views) {
-  it("fills the host's How we work tab with one page and no page title or pills of its own: " + path, async () => {
+  it("is one page with the shared header and no pills, and the part " + heading, async () => {
    const view = mount(path);
    expect(await screen.findByRole("heading", { level: 2, name: heading })).toBeTruthy();
-   expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
    expect(view.container.querySelector(".g4-pills")).toBeNull();
   });
  }
@@ -42,17 +42,6 @@ describe("G4 layouts on the shared design system", () => {
   expect(within(section).queryByRole("button", { name: /Compare|Roll back|Go back/ })).toBeNull();
   expect(view.container.textContent).not.toMatch(/Compare|Roll back|Edit rules/);
  });
- it("shows each step's model on its card and in the open step, read-only, with where it comes from", async () => {
-  const view = mount("/app/projects/payments?tab=how-we-work&step=plan");
-  const rail = await screen.findByRole("navigation", { name: "Steps of a task" });
-  expect((await within(rail).findAllByText("Opus 5.5")).length).toBeGreaterThan(0);
-  expect(view.container.textContent).not.toContain("anthropic/");
-  const panel = (await screen.findByRole("heading", { name: "2 · Plan" })).closest("section")!;
-  expect(await within(panel).findByText("Opus 5.5")).toBeTruthy();
-  expect(within(panel.querySelector<HTMLElement>(".hww-model")!).getByText("Rovara default")).toBeTruthy();
-  expect(within(rail).getByText("Your commands", { exact: true })).toBeTruthy();
-  expect(view.container.querySelectorAll(".hww-panel input,.hww-panel select,.hww-panel textarea,.hww-panel form")).toHaveLength(0);
- });
  it("leaves out the process facts this read does not report instead of saying 'can't tell yet'", async () => {
   const view = mount();
   await screen.findByRole("heading", { name: "Design review" });
@@ -80,7 +69,7 @@ describe("G4 layouts on the shared design system", () => {
   expect(view.container.textContent).not.toContain("Keep changes small.");
  });
  it("draws lost access as the same 4e block with its own reference, and wipes the data", async () => {
-  const view = mount("/app/projects/payments?tab=how-we-work", async () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Access ended" } } }));
+  const view = mount("/app/projects/payments/how-we-work", async () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Access ended" } } }));
   const alert = await screen.findByRole("alert");
   expect(alert.classList.contains("g4-error")).toBe(true);
   expect(alert.getAttribute("data-kind")).toBe("denied");

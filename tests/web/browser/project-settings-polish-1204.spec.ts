@@ -20,15 +20,15 @@ async function open(page: Page, theme: "light" | "dark") {
   await expect(page.getByTestId("ticket-updates-settings")).toBeVisible();
 }
 
-test("Linear sharing: the four options are cards of one width, and Post comments sits under them", async ({ page }) => {
+test("Linear sharing: three choices, every row the full width of one list, and no loose Post comments box", async ({ page }) => {
   await open(page, "light");
   const section = page.getByTestId("ticket-updates-settings");
-  const cards = section.locator(".mantine-Paper-root").filter({ has: page.getByRole("radio") });
-  await expect(cards).toHaveCount(4);
-  const boxes = await cards.evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return { width: Math.round(box.width), bottom: box.bottom }; }));
-  expect(new Set(boxes.map(box => box.width)).size).toBe(1);
-  const comments = await section.locator(".mantine-Checkbox-root").boundingBox();
-  expect(comments!.y).toBeGreaterThan(Math.max(...boxes.map(box => box.bottom)) - 1);
+  const rows = section.getByTestId("ticket-updates-list").locator("> div");
+  await expect(rows).toHaveCount(3);
+  const widths = await rows.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().width)));
+  expect(new Set(widths).size).toBe(1);
+  await expect(section.getByRole("checkbox")).toHaveCount(0);
+  await expect(section).not.toContainText("Post comments");
 });
 
 test("the per-task limit options and the Linear options are not boxed in a fieldset border with the legend cut into it", async ({ page }) => {
@@ -40,29 +40,31 @@ test("the per-task limit options and the Linear options are not boxed in a field
   }
 });
 
-test("People: the table's name is for screen readers only, access comes from the company role for the owner, and the words are plain", async ({ page }) => {
+test("People: the card heading names the table, access comes from the company role for the owner, and the words are plain", async ({ page }) => {
   await open(page, "light");
   const people = page.locator("#people");
   await expect(people.getByRole("table", { name: "Project people" })).toBeVisible();
-  const caption = await people.locator("caption").boundingBox();
-  expect(caption!.width).toBeLessThanOrEqual(1);
+  // The card's heading ("People in this project") is the table's visible name; it has no caption of its own.
+  await expect(people.locator("caption")).toHaveCount(0);
   const owner = people.getByRole("row", { name: /Priya/u });
-  await expect(owner).toContainText("Through their company role");
+  await expect(owner).toContainText("Full access");
+  await expect(owner).toContainText("Company owner");
   await expect(people).not.toContainText("Maintainer grant");
   await expect(people).not.toContainText("Project grant");
   await expect(people).not.toContainText("not needed");
   await expect(people).not.toContainText("permission to view company members");
   await expect(people.getByRole("button", { name: "Try again" })).toHaveCount(0);
-  await expect(people.getByRole("button", { name: /Remove access for Sam/u })).toHaveClass(/rv-button-danger/u);
+  await expect(people.getByRole("button", { name: /Remove access for Sam/u })).toBeVisible();
 });
 
-test("Notifications: one border and no repeated 'Off'", async ({ page }) => {
+test("Notifications: one border, and the state is said once", async ({ page }) => {
   await open(page, "light");
-  const box = page.getByTestId("weekly-summary");
-  await expect(box).toBeVisible();
-  expect(await box.locator("fieldset").evaluate(node => getComputedStyle(node).borderTopWidth)).toBe("0px");
-  expect(await box.evaluate(node => getComputedStyle(node).borderTopWidth)).toBe("1px");
-  await expect(box).not.toContainText("Off by default.");
+  const card = page.getByTestId("settings-card-notifications");
+  await expect(card).toBeVisible();
+  expect(await card.evaluate(node => getComputedStyle(node).borderTopWidth)).toBe("1px");
+  expect(await page.getByTestId("weekly-summary").evaluate(node => getComputedStyle(node).borderTopWidth)).toBe("0px");
+  await expect(card.getByRole("switch", { name: "Weekly summary" })).toBeVisible();
+  await expect(card).not.toContainText("Off by default.");
 });
 
 test("Project Settings, light and dark", async ({ page }) => {

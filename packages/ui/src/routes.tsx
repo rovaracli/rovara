@@ -50,6 +50,9 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  // There is no project list page: `/app/projects` goes to Home, where the projects are listed.
  { path: "projects", element: <Navigate to="/app" replace /> },
  { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/project/ProjectScreen.js")).ProjectScreen }) },
+ // Mocks 12-11: How we work and Lessons are their own project pages (the project's Settings tab no longer folds them in).
+ { path: "projects/:name/how-we-work", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).ProjectHowWeWorkRoute }) },
+ { path: "projects/:name/how-we-work/lessons", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).ProjectLessonsRoute }) },
  // An address ask's card ("Open the setup", from Code) opens `/app/projects/<p>/setup`: the project's Environment tab replaced the Setup tab it opened.
  { path: "projects/:name/setup", element: <ProjectSetupRedirect /> }, { path: "sessions/:id", lazy: async () => ({ Component: (await import("./screens/session/stream/SessionStreamScreen.js")).SessionStreamScreen }) },
  // Retire the preview at the canonical task address.

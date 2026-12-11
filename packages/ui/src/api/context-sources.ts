@@ -14,7 +14,6 @@ export const SourceReader = z.object({
 });
 export type SourceView = z.infer<typeof SourceReader>;
 const ChangeReader = z.object({ changeId: z.string().max(60), kind: z.enum(["set", "remove"]), sourceId: z.string().max(16), source: SourceReader.optional(), proposedBy: z.string().max(100), proposedAt: z.string().max(40), secondAdminReasons: z.array(z.string().max(300)).max(20) });
-export type ChangeView = z.infer<typeof ChangeReader>;
 const SourcesReader = z.object({ project: z.string().max(100), document: z.object({ revision: z.number(), sources: z.array(SourceReader).max(16) }), pending: z.array(ChangeReader).max(100) });
 export const DiscoveredReader = z.object({ tools: z.array(z.object({ name: z.string().max(64), description: z.string().max(300), schemaHash: z.string().length(64), annotation: z.enum(["read_only", "unannotated", "unsafe"]), nameSuggestsChange: z.boolean(), takesAddress: z.boolean() })).max(200) });
 export type DiscoveredView = z.infer<typeof DiscoveredReader>["tools"][number];
@@ -34,7 +33,6 @@ export type McpServerView = z.infer<typeof McpServerReader>;
 const STOP_REASONS = ["idle", "lifetime", "disabled", "secret_replaced", "crash", "leftover", "room", "approval_changed", "tools_changed", "failed", "done", "shutdown"] as const;
 /** How a package-run server has been doing, from the controller's own events (T10). */
 const McpActivityReader = z.object({ starts24h: z.number().int().min(0).max(100_000), lastStartAt: z.string().max(40).optional(), lastStop: z.object({ at: z.string().max(40), reason: z.enum(STOP_REASONS) }).optional(), keepsStopping: z.boolean() });
-export type McpActivityView = z.infer<typeof McpActivityReader>;
 const Annotation = z.enum(["read_only", "unannotated", "unsafe"]);
 /** What a paused server offers now against what was approved (fix round 1, S3). */
 const McpReviewReader = z.object({
@@ -45,7 +43,6 @@ const McpReviewReader = z.object({
     changed: z.array(z.object({ name: z.string().max(64), description: z.string().max(300), was: z.string().max(300).optional(), annotation: Annotation, what: z.array(z.enum(["definition", "read_only_claim", "description"])).max(3) })).max(100),
   }),
 });
-export type McpReviewView = z.infer<typeof McpReviewReader>;
 
 const TIMEOUT_MS = 120_000;
 
@@ -79,4 +76,3 @@ export function createContextSourcesApi(host: AppHost) {
     timeoutMs: TIMEOUT_MS,
   };
 }
-export type ContextSourcesApi = ReturnType<typeof createContextSourcesApi>;

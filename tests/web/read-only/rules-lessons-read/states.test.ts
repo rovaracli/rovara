@@ -23,7 +23,7 @@ describe("G4 R1/R4/R5", () => {
  });
  it("R4 does not infer lesson absence from unavailable reads", async () => {
   const answer = responder();mount("/app/projects/payments?tab=lessons", async r => r.path.startsWith(ROOT + "/lessons") ? { status: 501, body: {} } : answer(r));
-  await screen.findByTestId("learned");
+  await screen.findByRole("heading", { name: "3. Lessons" });
   await waitFor(() => expect(screen.queryByRole("heading", { name: "This week" })).toBeNull());expect(screen.queryByText(/can’t tell yet/)).toBeNull();expect(screen.queryByText("No lessons are shown in this list.")).toBeNull();expect(screen.queryByText(/ACCESS-LOST/)).toBeNull();
  });
  it("R5 keeps recipes hidden for members and makes no recipe read", async () => {

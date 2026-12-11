@@ -4,6 +4,10 @@
 .rv-connect-note{color:var(--rv-text-muted);font-size:.875rem}
 .rv-connect-picker .rv-field{max-width:100%}
 .rv-connect-settings h3{margin-block:0 var(--rv-space-2)}
+/* Project settings, "Where tasks can start" (mocks 12-11 frame 08): the rows sit in the card, full width, one divider between them, no box of their own. */
+.rv-connect-settings .rv-connect-row,.rv-connect-settings .rv-connect-result{max-width:none;margin-block:0;padding:var(--rv-space-3) 0;border:0;border-radius:0;border-top:1px solid var(--rv-border)}
+.rv-connect-settings .rv-connect-row>h3{font-size:var(--rv-font-md,1rem)}
+.rv-connect-settings .rv-connect-row p{margin-block:var(--rv-space-1)}
 /* Guided onboarding PR 13: the teammate's welcome (the admins' connection banner is the design system's Banner). */
 .rv-welcome { border: 1px solid var(--rv-border, #d0d7de); border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .rv-welcome-projects { list-style: none; padding: 0; display: grid; gap: 0.75rem; }

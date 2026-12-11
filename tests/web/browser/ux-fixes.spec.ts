@@ -51,7 +51,7 @@ test("Task actions is a visible, named button on the task's stream and full page
 });
 
 const STAGES = ["understand", "plan", "plan_check", "build", "code_review", "security_review", "pull_request"];
-// Admin pages say "Open this on a larger screen" below tablet width, so they are drawn at desktop width only.
+// Admin pages have a phone layout below tablet width (frame 11); these views draw them at desktop width.
 async function everyView(page: Page, name: string, check: () => Promise<void>, views: readonly (typeof VIEWS)[number][] = VIEWS): Promise<void> {
   for (const view of views) for (const theme of THEMES) {
     await page.setViewportSize({ width: view.width, height: view.height });

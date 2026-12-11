@@ -30,8 +30,8 @@ function mount(options:{role?:string;respond?:(r:ApiRequest)=>Promise<ApiRespons
 
 for (const role of ["owner", "admin"]) it(`shows ${role} the company month totals without the duplicate table or dead editor`, async () => {
  const f = mount({ role }); try {
-  const group = await screen.findByRole("group", { name: "Spending in November" }); expect(group.textContent).toContain("$20.00"); expect(group.textContent).toContain("$78.00");
-  expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23. It is already counted in Spent and Held above.");
+  const group = await screen.findByRole("group", { name: "Spending in November" }); expect(group.textContent).toContain("$20.00"); expect(group.textContent).toContain("$78.00"); expect(group.textContent).toContain("$100.00");
+  expect(screen.getByText(/still being counted/).textContent).toBe("$1.23 of the $20.00 is still being counted and may change by a few cents. It is already in Spent.");
   expect(screen.queryByText(/Spending by project/)).toBeNull(); expect(screen.queryByRole("region", { name: "By project" })).toBeNull();
   expect(screen.queryByRole("table", { name: "Monthly base budgets" })).toBeNull(); expect(screen.queryByText("Task stop")).toBeNull();
   expect(f.request.mock.calls.every(([r]) => r.method === "GET" && !/budget-settings|task-stop|enrollment/.test(r.path))).toBe(true);
@@ -39,7 +39,7 @@ for (const role of ["owner", "admin"]) it(`shows ${role} the company month total
 });
 for (const status of [403, 404, 429, 503]) it(`hides previous amounts after spending refresh fails with ${status}`, async () => {
  const f = mount(); try {
-  await screen.findByText("$20.00");
+  await screen.findAllByText("$20.00");
   f.request.mockImplementation(async r => r.path.endsWith("/me") ? { status: 200, body: f.me } : { status, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "private detail" } } });
   fireEvent.click(screen.getByRole("button", { name: "Refresh spending" }));
   await waitFor(() => expect(screen.queryByText("$20.00")).toBeNull()); expect(screen.queryByText("private detail")).toBeNull();
@@ -47,7 +47,7 @@ for (const status of [403, 404, 429, 503]) it(`hides previous amounts after spen
 });
 it("says nothing about unconfirmed money when Cloud sends none, rather than showing zero or Unavailable", async () => {
  const f = mount({ respond: async () => ({ status: 200, body: { spentThisMonthUsd: 0, limitUsd: 10, remainingUsd: 10 } }) });
- try { await screen.findByText("Left this month"); expect(screen.queryByText(/Not yet confirmed/)).toBeNull(); expect(screen.queryByText(/Unavailable/)).toBeNull(); } finally { f.close(); }
+ try { await screen.findByText("Left this month"); expect(screen.queryByText(/still being counted/)).toBeNull(); expect(screen.queryByText(/Unavailable/)).toBeNull(); } finally { f.close(); }
 });
 for (const field of ["org", "person", "role"] as const) for (const late of [200, 401]) it(`discards late ${late} spending on a mounted ${field} change`, async () => {
  let resolve!: (value: ApiResponse) => void; const pending = new Promise<ApiResponse>(done => { resolve = done; });
@@ -56,7 +56,7 @@ for (const field of ["org", "person", "role"] as const) for (const late of [200,
   await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path.endsWith("/org/spend"))).toBe(true));
   if (field === "org") f.me.org.orgId = "org_bbbbbbbbbbbbbbbbbbbb"; else if (field === "person") f.me.developer.id = "c".repeat(64); else f.me.developer.orgRole = "admin";
   f.request.mockImplementation(async r => r.path.endsWith("/me") ? { status: 200, body: f.me } : { status: 200, body: r.path.endsWith("/org/spend") ? { ...settings, spentThisMonthUsd: 7 } : {} });
-  await act(async () => { await f.query.invalidateQueries({ queryKey: ["admin", "identity"] }); }); await screen.findByText("$7.00");
+  await act(async () => { await f.query.invalidateQueries({ queryKey: ["admin", "identity"] }); }); await screen.findAllByText("$7.00");
   await act(async () => { resolve(late === 200 ? { status: 200, body: settings } : { status: 401, body: { error: { code: "AUTH_REQUIRED" } } }); });
   expect(screen.queryByText("$20.00")).toBeNull(); expect(f.host.signIn).not.toHaveBeenCalled();
   expect(f.query.getQueriesData({ queryKey: ["admin", "lane-c", "org-spend", orgId, developerId, "owner"] })).toEqual([]);
@@ -66,7 +66,7 @@ it("does not ask for financial data as a member", async () => {
  const f = mount({ role: "member" }); try { await screen.findByRole("heading", { name: "Administration unavailable" }); expect(f.request.mock.calls.some(([r]) => r.path.endsWith("/org/spend"))).toBe(false); } finally { f.close(); }
 });
 for (const theme of ["light", "dark"] as const) it(`has accessible spending totals in ${theme}`, async () => {
- const f = mount({ theme }); try { await screen.findByText("$20.00"); await expectNoAxeViolations(f.container); } finally { f.close(); }
+ const f = mount({ theme }); try { await screen.findAllByText("$20.00"); await expectNoAxeViolations(f.container); } finally { f.close(); }
 });
 
 it("shows an absent meter month calmly, with no amounts or error", async () => {

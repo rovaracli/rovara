@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
 // Lane 1204Q (website): one steady number, plain loading, order by urgency then newest, plain counts and words (G1204-77, -78, -79, -82, -83, -85, -92, -97, -98, -99, -107).
 import { expect, it } from "vitest";
-import { renderHook, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { HomeResponseSchema, type SessionActivityItem } from "@agentx/contracts/web";
+import { type SessionActivityItem } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { newestDecisionsFirst, useNeedsYou } from "../../packages/ui/src/api/needs-you.js";
-import { readDecisions } from "../../packages/ui/src/api/decisions.js";
-import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
-import { HomeScreen } from "../../packages/ui/src/screens/home/HomeScreen.js";
+import { useNeedsYou } from "../../packages/ui/src/api/needs-you.js";
 import { tabCount } from "../../packages/ui/src/screens/work/WorkPreviewScreen.js";
 import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
 import { statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
@@ -20,10 +15,9 @@ import { LIMIT_AFTER_PLANNING_WORDS, LIMIT_WHEN_APPROVED_WORDS } from "../../pac
 import { startPlanningUpTo } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { parsePreviewV2 } from "@agentx/contracts/web";
 import { plannedQuoteFixture } from "./support/start-preview-fixture.js";
-import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
-import { CARDS, ID, TASKS, decisionsView } from "./support/work-fixture.js";
+import { TASKS, decisionsView } from "./support/work-fixture.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import type { ReactNode } from "react";
 
@@ -63,25 +57,6 @@ it("the number is steady: a read that lands before the others never shows as a c
  await f.query.refetchQueries({ queryKey: ["home"] });
  await waitFor(() => expect(f.query.getQueryState(["home"])?.status).toBe("error"));
  expect(result.current.needs?.count).toBe(7);
-});
-
-it("Home says it is loading, in words, instead of a blank grey bar", async () => {
- const never = held();
- const f = controlled({ "/v1/app/home": () => never.promise, "/v1/app/sessions": () => sessions([]), "/v1/app/decisions": () => none, "/v1/app/lessons/inbox": () => ({ status: 200, body: { state: "on", batches: [], unavailable: [] } }) });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: f.query, children: h(MemoryRouter, { children: h(Announcer, { children: h(HomeScreen, {}) }) }) }) }));
- const loading = await screen.findByTestId("home-loading");
- expect(within(loading).getByText("Loading your work…")).toBeTruthy();
- // No count is said before the reads behind it have answered.
- expect(screen.queryByText(/things? needs? you|things? need you/u)).toBeNull();
- never.release({ status: 200, body: HomeResponseSchema.parse({ cards: [], total: 0 }) });
- ui.unmount();
-});
-
-it("decision cards are newest first, whatever order the server sent them", () => {
- const day = (n: number) => new Date(Date.parse("2026-11-15T12:00:00.000Z") - n * 864e5).toISOString();
- const read = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView([{ ...CARDS[0]!, id: "approve_plan:old", taskId: ID.running, createdAt: day(3) }, { ...CARDS[0]!, createdAt: day(0) }])));
- expect(newestDecisionsFirst(read).map(decision => decision.card.taskId)).toEqual([ID.plan, ID.running]);
- expect(newestDecisionsFirst(read.slice(0, 1)).length).toBe(1);
 });
 
 it("Work's tab counts say 'or more' in words while Code has more, and show nothing for an empty tab they cannot count", () => {

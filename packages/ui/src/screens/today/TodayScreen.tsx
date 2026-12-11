@@ -3,6 +3,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Anchor, Box, Button as MButton, Group, Stack, Text, UnstyledButton } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { useAppHost } from "../../host.js";
 import { ApiError } from "../../api/errors.js";
 import { tasksUnread } from "../../api/needs-you.js";
@@ -10,9 +11,9 @@ import { useToday, type TodayRow } from "../../api/today.js";
 import { Button } from "../../design/Button.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { RelativeTime } from "../../design/RelativeTime.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { TodayRowView } from "./TodayRowView.js";
 import { useNav } from "../account/use-nav.js";
 import { paths } from "../../paths.js";
 // The first-project card and the admins' "connection needs attention" cards load after the first paint: Today's list never waits for them.
@@ -31,6 +32,7 @@ export const TODAY_WORDS = Object.freeze({
  nothing: "Nothing needs you.",
  noTasks: "No tasks yet.",
  stillLoading: "Still loading your tasks.",
+ slow: "This is taking longer than usual. Rovara may be updating. Try again in a moment.",
 });
 
 function Notices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }
@@ -43,9 +45,9 @@ function useElapsed(running: boolean): number {
  return now - since;
 }
 
-/** Status by word and dot together, never colour alone. */
-const DOT: Readonly<Record<string, string>> = { needs_you: "var(--rv-status-needs-you)", stopped: "var(--rv-status-stopped, var(--rv-status-failed))", done: "var(--rv-status-done)", working: "var(--rv-status-running)" };
 const LIST = { listStyle: "none", margin: 0, padding: 0, borderTop: "1px solid var(--rv-border)" } as const;
+/** On a phone "Needs you" shows this many rows, then "N more need you" (mocks 12-11 frame 02). */
+const PHONE_NEEDS_YOU = 3;
 
 function TodayContent() {
  const { today, tasks } = useToday(true, true), elapsed = useElapsed(today === undefined && tasks.isPending), [showDone, setShowDone] = useState(false);
@@ -58,7 +60,7 @@ function TodayContent() {
   {today === undefined && tasks.isPending && <div data-testid="today-loading">
    <Skeleton label="Loading your tasks" />
    {elapsed >= STILL_LOADING_MS && <Text size="sm" c="dimmed" my="xs" role="status">{TODAY_WORDS.stillLoading}</Text>}
-   {elapsed >= OFFER_RETRY_MS && <Button onClick={() => { void tasks.refetch(); }}>Retry</Button>}
+   {elapsed >= OFFER_RETRY_MS && <div data-testid="today-slow"><Text size="sm" my="xs" role="status">{TODAY_WORDS.slow}</Text><Button onClick={() => { void tasks.refetch(); }}>Try again</Button></div>}
   </div>}
   {failed && <div role="alert" data-testid="today-error"><Text mb="xs"><VisibleText text={tasks.error instanceof ApiError ? tasks.error.message : "Couldn't load your tasks."} /></Text><Button onClick={() => { void tasks.refetch(); }}>Try again</Button></div>}
   {today !== undefined && <Stack gap="xl">
@@ -71,7 +73,7 @@ function TodayContent() {
     <Heading id="today-done" title={TODAY_WORDS.done} count={today.done.length}>
      {today.done.length > 0 && <UnstyledButton fz="sm" c="var(--rv-accent-text)" aria-expanded={showDone} aria-controls="today-done-list" onClick={() => { setShowDone(open => !open); }}>{showDone ? "Hide" : "Show"}</UnstyledButton>}
     </Heading>
-    {showDone && <ol id="today-done-list" style={LIST}>{today.done.map(row => <Row key={row.id} row={row} />)}</ol>}
+    {showDone && <ol id="today-done-list" style={LIST}>{today.done.map(row => <TodayRowView key={row.id} row={row} />)}</ol>}
     {today.done.length === 0 && <Empty>Nothing finished in the last 7 days.</Empty>}
    </section>
    {today.needsYou.length + today.more + today.working.length + today.done.length === 0 && <Text size="sm" c="dimmed" data-testid="today-no-tasks">{TODAY_WORDS.noTasks} <Anchor component={Link} to={paths.newSession()}>Give work</Anchor></Text>}
@@ -91,37 +93,12 @@ function Empty({ children, testId }: { children: React.ReactNode; testId?: strin
 }
 
 function Section({ id, title, count, rows, empty, sub, more }: { id: string; title: string; count: number; rows: readonly TodayRow[]; empty: string; sub?: string | undefined; more?: React.ReactNode }) {
+ const phone = useMediaQuery("(max-width: 767px)", false, { getInitialValueInEffect: false }), [all, setAll] = useState(false);
+ const folded = id === "needs-you" && phone && !all && rows.length > PHONE_NEEDS_YOU + 1, visibleRows = folded ? rows.slice(0, PHONE_NEEDS_YOU) : rows;
  return <section aria-labelledby={"today-" + id} data-testid={"today-" + id}>
   <Heading id={"today-" + id} title={title} count={count} countId={"today-" + id + "-count"} sub={sub} />
-  {rows.length === 0 ? more === undefined && <Empty testId={"today-" + id + "-empty"}>{empty}</Empty> : <ol style={LIST}>{rows.map(row => <Row key={row.id} row={row} />)}</ol>}
+  {rows.length === 0 ? more === undefined && <Empty testId={"today-" + id + "-empty"}>{empty}</Empty> : <ol style={LIST}>{visibleRows.map(row => <TodayRowView key={row.id} row={row} />)}</ol>}
+  {folded && <UnstyledButton fz="sm" c="var(--rv-accent-text)" py="sm" ta="center" w="100%" td="underline" data-testid="today-needs-you-fold" onClick={() => { setAll(true); }}>{String(rows.length - PHONE_NEEDS_YOU)} more need you</UnstyledButton>}
   {more}
  </section>;
-}
-
-/** One task: its status word, title and project, the headline (and the proof line on a merge), then the one button. A button this reader may not press says why instead.
- * The row wraps to one column on a narrow screen (Group wrap), so nothing scrolls sideways at 390 wide. */
-function Row({ row }: { row: TodayRow }) {
- const action = row.action;
- return <Group component="li" data-status={row.status} data-testid="today-row" wrap="wrap" gap="md" align="center" py="sm" px="xs" style={{ rowGap: "var(--mantine-spacing-xs)", borderBottom: "1px solid var(--rv-border)" }}>
-  {/* A fixed status column; no responsive style props (Mantine writes those as a style tag by innerHTML, which Trusted Types blocks). The row wraps on a narrow screen. */}
-  <Group gap={8} wrap="nowrap" fz="sm" fw={600} style={{ whiteSpace: "nowrap", flex: "0 0 9.5rem" }}>
-   {row.word !== "" && <Box aria-hidden="true" w={8} h={8} style={{ borderRadius: "50%", flexShrink: 0, background: DOT[row.status ?? ""] ?? "var(--rv-text-muted)" }} />}{row.word}
-  </Group>
-  <Box miw={0} flex="1 1 16rem">
-   <Group gap="sm" align="baseline" wrap="wrap" miw={0}>
-    <Anchor component={Link} to={row.to} title={row.title} c="var(--rv-text)" fw={500} miw={0} style={{ overflowWrap: "anywhere" }}><VisibleText text={row.title} /></Anchor>
-    <Text span size="sm" c="dimmed"><VisibleText text={row.project} /></Text>
-   </Group>
-   {(row.headline !== "" || row.proofLine !== undefined) && <Text size="sm" c="dimmed" mt={2} style={{ overflowWrap: "anywhere" }}>
-    {row.headline !== "" && <VisibleText text={row.headline} />}{row.proofLine !== undefined && <> · <span style={{ fontVariantNumeric: "tabular-nums" }} data-testid="today-proof">{row.proofLine}</span></>}
-   </Text>}
-  </Box>
-  <Group gap="sm" wrap="nowrap" fz="sm" c="dimmed">
-   <RelativeTime at={row.updatedAt} />
-   {action !== undefined && (action.allowed
-    ? <MButton component={Link} size="xs" to={row.to + "?action=" + encodeURIComponent(action.id)} data-testid="today-action"><VisibleText text={action.label} /></MButton>
-    : <Text span size="sm" c="dimmed" data-testid="today-action-why-not"><VisibleText text={action.whyNot ?? "Someone else decides this."} /></Text>)}
-   {action === undefined && <MButton component={Link} size="xs" variant="default" to={row.to} aria-label={"Open " + row.title}>Open</MButton>}
-  </Group>
- </Group>;
 }

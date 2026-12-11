@@ -2,7 +2,7 @@
 // G4 (Rules, Lessons and How we work) on the REAL router: the project's How we work tab and the company Rules page hold the rebuilt views AND every live action the old pages offered.
 // Each action: allowed = exactly one send; refused, not offered to this person, or a stale read = zero extra sends. The old stage cards are proved by the test-only legacy mount.
 import { afterEach, describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -57,30 +57,27 @@ afterEach(() => { document.body.innerHTML = ""; });
 const findR = (role: Parameters<typeof screen.findByRole>[0], options?: Parameters<typeof screen.findByRole>[1]) => screen.findByRole(role, options, { timeout: 8000 });
 const findT = (text: Parameters<typeof screen.findByText>[0], options?: Parameters<typeof screen.findByText>[1]) => screen.findByText(text, options, { timeout: 8000 });
 
-describe("the project's How we work tab on the real router", () => {
- it("mounts the task pipeline, the live Suggested rules and the company model link, with no pills and no rules-file link", async () => {
-  mount();
-  expect(await findR("heading", { name: "How a task runs here" })).toBeTruthy();
-  expect(await findR("heading", { name: /^Suggested rules/u })).toBeTruthy();
-  expect((await findR("link", { name: "AI models for each step" })).getAttribute("href")).toBe("/app/admin/ai-spending#ai-models");
+const HWW = "/app/projects/payments/how-we-work", LESSONS = HWW + "/lessons";
+describe("the project's How we work and Lessons pages on the real router", () => {
+ it("mounts the four parts of How we work, with no pills and no rules-file link", async () => {
+  mount({ path: HWW });
+  expect(await findR("heading", { name: "How we work" })).toBeTruthy();
+  expect(await findR("heading", { name: /^1\. Rules/u })).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/playbook\.yaml|\.rovara/u);
-  expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
-  // The old stage cards, filters and stage navigation are not drawn (the board has none).
   expect(screen.queryByRole("list", { name: "Stages" })).toBeNull();
-  expect(screen.queryByRole("radio", { name: "Locked" })).toBeNull();
  });
- it("keeps the newer Rovara Code notice on the Rules view: shown to everyone, with no Update button and nothing sent", async () => {
-  const f = mount({ how: howWeWorkView({ process: { kind: "project_process", agentId: LAYER, version: 2, draftRevision: 3, update: { from: 1, to: 2 } } }) });
+ it("keeps the newer Rovara Code notice on the page: shown to everyone, with no Update button and nothing sent", async () => {
+  const f = mount({ path: HWW, how: howWeWorkView({ process: { kind: "project_process", agentId: LAYER, version: 2, draftRevision: 3, update: { from: 1, to: 2 } } }) });
   expect(await findT("A newer Rovara Code is available (version 1 → 2).")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
   expect(f.sends()).toHaveLength(0);
  });
  it("shows no newer Rovara Code notice when the read has no update", async () => {
-  mount();
-  await findR("heading", { name: "How a task runs here" });
+  mount({ path: HWW });
+  await findR("heading", { name: "How we work" });
   expect(screen.queryByText(/newer Rovara Code/u)).toBeNull();
  });
- it("Accept as new version sends exactly one write, and nothing else is written on mount", async () => {
+ it("the old ?tab=how-we-work address opens the Lessons page, and Accept as new version sends exactly one write, nothing else on mount", async () => {
   const f = mount({ learn: request => request.method === "POST" ? ok({ outcome: "applied", version: 6 }) : undefined });
   await findR("heading", { name: /^Suggested rules/u });
   expect(f.sends()).toHaveLength(0);
@@ -88,61 +85,63 @@ describe("the project's How we work tab on the real router", () => {
   await waitFor(() => expect(f.learningWrites()).toHaveLength(1));
   expect(f.sends()).toHaveLength(1);
  });
- it("Learned: Keep sends one approve; Drop and Retire send one reasoned write each; a refusal is said and sends nothing more", async () => {
-  const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", send: request => request.path.endsWith("/approve") ? ok({ status: "active" }) : request.path.endsWith("/retire") ? refuse(403, "FORBIDDEN", "Only a maintainer can retire it.") : ok({ status: "rejected" }) });
-  expect(await findR("heading", { name: "What Rovara has learned here" })).toBeTruthy();
-  fireEvent.click(await findR("button", { name: "Keep: Wrap webhook calls in withRetry" }));
+ it("Lessons: Approve sends one approve; Remove sends one reasoned write; a refusal is said and sends nothing more", async () => {
+  const f = mount({ path: LESSONS + "?tab=waiting", send: request => request.path.endsWith("/approve") ? ok({ status: "active" }) : request.path.endsWith("/retire") ? refuse(403, "FORBIDDEN", "Only a maintainer can retire it.") : ok({ status: "rejected" }) });
+  expect(await findR("heading", { name: "Lessons" })).toBeTruthy();
+  fireEvent.click(await findR("button", { name: "Approve: Wrap webhook calls in withRetry" }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
   expect(f.sends()[0]!.path).toBe(ROOT + "/lessons/les_prop0001/approve");
   expect(f.sends()[0]!.body).toEqual({ version: 1 });
-  fireEvent.click(await findR("button", { name: "Retire: Log request ids" }));
-  expect(f.sends()).toHaveLength(1);
-  const retiring = within((await findR("button", { name: "Retire lesson" })).closest("div")!);
-  expect(retiring.getByRole("button", { name: "Retire lesson" })).toHaveProperty("disabled", true);
  });
- it("Learned: a person without the right to retire is offered Ask to retire, and it sends one request", async () => {
-  const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", approved: [lesson("les_appr0001", { status: "active", title: "Log request ids", canRetire: false })], send: () => ok({}) });
-  fireEvent.click(await findR("button", { name: "Ask to retire: Log request ids" }));
+ it("Lessons: Remove opens a reason first and sends nothing until one is chosen", async () => {
+  const f = mount({ path: LESSONS + "?tab=in-use", send: () => ok({ status: "retired" }) });
+  fireEvent.click(await findR("button", { name: "Remove: Log request ids" }));
+  expect(f.sends()).toHaveLength(0);
+  expect((await findR("button", { name: "Remove lesson" })).hasAttribute("disabled")).toBe(true);
+ });
+ it("Lessons: a person without the right to remove is offered Ask to remove, and it sends one request", async () => {
+  const f = mount({ path: LESSONS + "?tab=in-use", approved: [lesson("les_appr0001", { status: "active", title: "Log request ids", canRetire: false })], send: () => ok({}) });
+  fireEvent.click(await findR("button", { name: "Ask to remove: Log request ids" }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
   expect(f.sends()[0]!.path).toBe(ROOT + "/lessons/les_appr0001/retire-request");
-  expect(screen.queryByRole("button", { name: "Retire: Log request ids" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remove: Log request ids" })).toBeNull();
  });
- it("Learned: a lesson this person may not decide shows no Keep or Drop and nothing is sent", async () => {
-  const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", proposed: [lesson("les_prop0001", { title: "Wrap webhook calls in withRetry", canApprove: false, canReject: false })] });
+ it("Lessons: a lesson this person may not decide shows no Approve or Reject and nothing is sent", async () => {
+  const f = mount({ path: LESSONS + "?tab=waiting", proposed: [lesson("les_prop0001", { title: "Wrap webhook calls in withRetry", canApprove: false, canReject: false })] });
   await findT("Wrap webhook calls in withRetry");
-  expect(screen.queryByRole("button", { name: /^Keep:/u })).toBeNull();
-  expect(screen.queryByRole("button", { name: /^Drop:/u })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Approve:/u })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Reject:/u })).toBeNull();
   expect(f.sends()).toHaveLength(0);
  });
- it("Learned: the learning mode changes with one PUT", async () => {
-  const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", send: request => request.method === "PUT" ? ok({ project: "payments", mode: "auto", effective: "auto", lockedByCompany: false, canChange: true }) : undefined });
-  const mode = await screen.findByTestId("learning-mode");
-  fireEvent.click(within(mode).getAllByRole("radio")[2]!);
+ it("Lessons: the learning switch changes the mode with one PUT", async () => {
+  const f = mount({ path: LESSONS, send: request => request.method === "PUT" ? ok({ project: "payments", mode: "off", effective: "off", lockedByCompany: false, canChange: true }) : undefined });
+  const box = (await screen.findByTestId("learning-switch", {}, { timeout: 8000 })).querySelector("input")!;
+  fireEvent.click(box);
   await waitFor(() => expect(f.sends()).toHaveLength(1));
   expect(f.sends()[0]!.method).toBe("PUT");
   expect(f.sends()[0]!.path).toBe(ROOT + "/lessons/mode");
  });
  it("the needs-a-look line never doubles the full stop after a lesson that already ends in one", async () => {
-  mount({ path: "/app/projects/payments?tab=how-we-work&view=learned", needLook: "Use Decimal for money, never float." });
+  mount({ path: LESSONS + "?tab=waiting", needLook: "Use Decimal for money, never float." });
   const line = await screen.findByTestId("needs-a-look", {}, { timeout: 8000 });
   expect(line.textContent).toContain("never float. ");
   expect(line.textContent).not.toContain("..");
  });
- it("the legacy ?tab=lessons address opens Learned, with the New chip on this week's pick", async () => {
+ it("the old ?tab=lessons address opens the Lessons page", async () => {
   mount({ path: "/app/projects/payments?tab=lessons" });
-  expect(await findR("heading", { name: "What Rovara has learned here" })).toBeTruthy();
-  expect(await findT("New")).toBeTruthy();
+  expect(await findR("heading", { name: "Lessons" })).toBeTruthy();
  });
- it("History is a section of the same page", async () => {
-  const f = mount({ path: "/app/projects/payments?tab=how-we-work&view=history" });
+ it("History is a section of the How we work page", async () => {
+  const f = mount({ path: HWW });
   expect(await findR("heading", { name: "History" })).toBeTruthy();
+  fireEvent.click(await findR("button", { name: "Show history" }));
   expect(await findT("Added build rules")).toBeTruthy();
   expect(f.sends()).toHaveLength(0);
  });
- it("the Settings tab keeps the whole Project settings page (this entry never claims that slot)", async () => {
+ it("the Settings tab keeps the whole Project settings page and links to How we work", async () => {
   mount({ path: "/app/projects/payments?tab=settings" });
   expect(await screen.findByTestId("project-settings", {}, { timeout: 8000 })).toBeTruthy();
-  expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
+  expect((await findR("link", { name: "Open How we work" })).getAttribute("href")).toBe(HWW);
  });
 });
 
@@ -152,7 +151,6 @@ describe("the rebuilt pages are lazy and the old addresses keep working", () => 
   expect(router).not.toMatch(/^import .*rules-lessons-read/mu);
   expect(project).not.toMatch(/^import .*rules-lessons-read/mu);
   expect(router).toMatch(/import\("\.\/screens\/rules-lessons-read\/LazyPages\.js"\)/u);
-  expect(project).toMatch(/import\("\.\.\/rules-lessons-read\/LazyPages\.js"\)/u);
  });
  it("the company Rules and Setup recipes addresses mount the rebuilt pages", async () => {
   mount({ path: "/app/admin/how-we-work" });

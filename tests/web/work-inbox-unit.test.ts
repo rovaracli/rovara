@@ -165,12 +165,14 @@ it("Work restores live answer controls only after a current read, including remo
  const g = mount('/app/live?task=' + ID.plan, { '/v1/app/sessions': answerableTasks, '/v1/app/decisions': answerableDecisions });
  try { await screen.findByRole('region', { name: 'Question for you' });expect((await screen.findAllByRole('button', { name: 'Yes, behind a flag' })).length).toBeGreaterThan(0); } finally { g.close(); }
 });
-it("Work Running includes only served running work; All keeps queued and unread work distinguishable", async () => {
+it("Work Running includes served running work and a starting task (labelled Starting); All keeps unread work distinguishable", async () => {
  const queuedId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", unreadId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
  const f = mount("/app/live?filter=running", { "/v1/app/sessions": { status: 200, body: { tasks: [TASKS[1], task(queuedId, "Queued work", { status: "STARTING", workflow: undefined }), task(unreadId, "Unread work", { status: "SUCCEEDED", workflow: undefined, detail: "unread" })] } } });
  try {
   await waitFor(() => expect(document.querySelector(`button[data-task-id="${ID.running}"]`)).toBeTruthy());
-  expect(document.querySelector(`button[data-task-id="${queuedId}"]`)).toBeNull();
+  // A starting task counts under Running (mocks 12-11, G1203-62) and says "Starting"; unread work does not.
+  expect(document.querySelector(`button[data-task-id="${queuedId}"]`)).toBeTruthy();
+  expect(screen.getAllByTestId("work-status-starting")[0]?.textContent).toBe("Starting");
   expect(document.querySelector(`button[data-task-id="${unreadId}"]`)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^All/u }));
   const queued = document.querySelector<HTMLButtonElement>(`button[data-task-id="${queuedId}"]`)!;

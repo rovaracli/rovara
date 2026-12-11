@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 // UX lane K (12-11): small confirmed gaps, each with the words a person reads. The Proof, People, Request changes, Recommended and repository rows have their tests beside the screens they change.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { createElement as h } from "react";
 import { MemoryRouter } from "react-router";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
-import { LoadingYourWork, HOME_SLOW_MS, HOME_SLOW_WORDS } from "../../packages/ui/src/screens/home/LoadingYourWork.js";
 import { QuietCard, stoppedTaskWords } from "../../packages/ui/src/screens/work/work-read-cards.js";
 import { recommendedWords } from "../../packages/ui/src/design/DecisionCard.js";
 import { SpecStep } from "../../packages/ui/src/screens/session/SpecStep.js";
@@ -14,20 +13,6 @@ import { renderUi } from "./support/render.js";
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { cleanup();vi.useRealTimers(); });
-
-// d1210-300: a Home that is still loading says so after a while, with a way to ask again.
-it("Home's first read says it is slow after a while and offers Try again", () => {
-  const retry = vi.fn();
-  renderUi(h(MantineAppearance, { children: h(LoadingYourWork, { onRetry: retry }) }));
-  expect(screen.getByText("Loading your work…")).toBeTruthy();
-  expect(screen.queryByTestId("home-slow")).toBeNull();
-  act(() => { vi.advanceTimersByTime(HOME_SLOW_MS - 1); });
-  expect(screen.queryByTestId("home-slow")).toBeNull();
-  act(() => { vi.advanceTimersByTime(2); });
-  expect(screen.getByTestId("home-slow").textContent).toContain(HOME_SLOW_WORDS);
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(retry).toHaveBeenCalledTimes(1);
-});
 
 // G1204-47: a stopped task's panel never says "needs you, its decision isn't available", and never shows the engine's own sentence.
 const stoppedRow = (blockReason: string) => ({ group: "you", tone: "bad", need: "Stopped", line: "Open it to continue or close it", title: "t", project: "p", id: "i", task: { status: "RUNNING", hasThread: false, workflow: { stage: "IMPLEMENT", state: "BLOCKED", blockReason } } }) as never;

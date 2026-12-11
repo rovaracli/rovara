@@ -405,9 +405,10 @@ describe("#26 sign in again in place", () => {
     return m;
   }
 
-  it("keeps the page and asks to sign in again in a window; nothing navigates", async () => {
+  it("keeps the page and shows the sign-in ended bar; nothing navigates", async () => {
     const m = await ended(async () => "signed-in");
-    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(await screen.findByTestId("session-ended-bar")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect((await screen.findByTestId("session-ended-sign-in")).textContent).toBe("Sign in again");
     expect(m.host.signIn).not.toHaveBeenCalled();
     expect(m.navigate).not.toHaveBeenCalled();
@@ -418,7 +419,7 @@ describe("#26 sign in again in place", () => {
     const m = await ended(async () => "signed-in");
     const before = m.calls("GET", "/v1/app/nav").length;
     fireEvent.click(await screen.findByTestId("session-ended-sign-in"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("session-ended-bar")).toBeNull());
     expect(m.calls("GET", "/v1/app/nav").length).toBeGreaterThan(before);
     expect(m.navigate).not.toHaveBeenCalled();
     expect(m.host.signIn).not.toHaveBeenCalled();
@@ -444,7 +445,7 @@ describe("#26 sign in again in place", () => {
     fireEvent.click(await screen.findByTestId("session-ended-sign-in"));
     await waitFor(() => expect(navReads).toBeGreaterThan(1));
     await waitFor(() => expect(screen.getByTestId("session-ended-sign-in").getAttribute("aria-busy")).not.toBe("true"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByTestId("session-ended-bar")).toBeTruthy();
     expect(screen.getByTestId("session-ended-sign-in")).toBeTruthy();
     expect(m.navigate).not.toHaveBeenCalled();
     m.close();

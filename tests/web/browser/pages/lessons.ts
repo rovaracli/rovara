@@ -9,7 +9,7 @@ export async function setLessons(page: Page, on: boolean): Promise<void> {
   expect(answer.status()).toBe(200);
 }
 
-/** The lessons screens (DEC 231): the Work inbox's batch row and card, Learned in How we work, and Lessons used on the task page. */
+/** The lessons screens (DEC 231): the Work inbox's batch row and card, the project's Lessons page, and Lessons used on the task page. */
 export class LessonsPage {
   readonly page: Page;
   readonly batch: Locator;
@@ -21,7 +21,7 @@ export class LessonsPage {
     this.page = page;
     this.batch = page.getByTestId("lesson-batch");
     this.results = page.getByTestId("lesson-results");
-    this.learned = page.getByTestId("learned");
+    this.learned = page.getByTestId("lessons-page");
     this.used = page.getByTestId("lessons-used");
     this.off = page.getByTestId("lessons-off");
   }
@@ -35,19 +35,20 @@ export class LessonsPage {
   async openWork(): Promise<void> {
     await this.page.goto(ROUTES.work);
   }
-  /** Learned is a section of the one How we work page (`#learned`). The old `&view=learned` address is rewritten to it, so this goes through the old address on purpose. */
-  async openHowWeWork(project: string): Promise<void> {
-    await this.page.goto(`${ROUTES.project(project)}?tab=how-we-work&view=learned`);
+  /** The project's Lessons page (`/how-we-work/lessons`), on one of its four steps: noticed, waiting, in-use or removed. */
+  async openHowWeWork(project: string, tab: "noticed" | "waiting" | "in-use" | "removed" = "in-use"): Promise<void> {
+    await this.page.goto(`${ROUTES.project(project)}/how-we-work/lessons?tab=${tab}`);
   }
-  /** "Browse by code area" is a quiet fold under the In use list: open it, then the tree of repositories and folders is on the page. */
+  /** "Browse by code area" is a quiet fold under the In use table: open it, then the tree of repositories and folders is on the page. */
   async openAreas(): Promise<Locator> {
     const areas = this.learned.getByTestId("areas");
     if (!(await areas.isVisible())) await this.learned.getByText("Browse by code area").click();
     return areas;
   }
-  /** "Where Rovara learns from" is a quiet fold under the learning band: open it, then its list is on the page. */
+  /** "Where Rovara learns from" is a quiet fold in the Noticed step: open it, then its list is on the page. */
   async openSources(): Promise<Locator> {
     const sources = this.learned.getByTestId("learning-sources");
+    await this.page.getByRole("tab", { name: /^Noticed/u }).click();
     if (!(await sources.isVisible())) await this.learned.getByText(/^Where Rovara learns from/u).click();
     return sources;
   }
