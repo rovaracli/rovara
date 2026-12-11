@@ -10,5 +10,5 @@ export const paths = {
  home: "/app", live: "/app/live", inbox: "/app/inbox", project: (name: string) => "/app/projects/" + segment(name), projectHowWeWork: (name: string) => "/app/projects/" + segment(name) + "/how-we-work", projectLessons: (name: string) => "/app/projects/" + segment(name) + "/how-we-work/lessons", session: (id: string) => "/app/sessions/" + segment(id),
  directory: "/app/agents", agent: (id: string) => "/app/agents/" + segment(id), agentEdit: (id: string) => "/app/agents/" + segment(id) + "/edit", newAgent: "/app/agents/new",
  onboard: "/app/onboard", usage: "/app/usage", account: "/app/account",
- admin: { home: "/app/admin", connections: "/app/admin/connections", privatePackages: "/app/admin/connections#private-packages" },
+ admin: { home: "/app/admin", people: "/app/admin/people", connections: "/app/admin/connections", privatePackages: "/app/admin/connections#private-packages" },
 } as const;
