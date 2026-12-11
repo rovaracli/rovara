@@ -15,6 +15,14 @@ export const RISK_WORDS = ["Low", "Medium", "High"] as const;
 export type RiskWord = (typeof RISK_WORDS)[number];
 export const APPROVAL_STATES = ["needs_you", "waiting_on"] as const;
 export type ApprovalState = (typeof APPROVAL_STATES)[number];
+/** The two halves of a permission requirement (Code's `PLAN_CARD_PERMISSION_KINDS`): the screen does not show it, and the server refuses the call. */
+export const PERMISSION_KINDS = ["not_visible", "refused"] as const;
+export type PermissionKind = (typeof PERMISSION_KINDS)[number];
+/** The ids of the inputs the approve door may require (Code's `PLAN_CARD_APPROVAL_FIELD_IDS`). */
+export const APPROVAL_FIELD_IDS = ["reason", "left_out_ack", "limit_ack"] as const;
+export type ApprovalFieldId = (typeof APPROVAL_FIELD_IDS)[number];
+/** One input the approve door will require of THIS plan, from the same list the door validates with (so the card asks for no more and no less): a line of words (`text`) or a box to tick (`tick`, which for the run limit accepts the amount its label names). */
+export type ApprovalField = { id: ApprovalFieldId; kind: "text" | "tick"; label: string; required: boolean };
 
 export type PlanCardRequirement = {
  /** The requirement's number as the plan has it ("1", "1.1"). */
@@ -29,6 +37,8 @@ export type PlanCardRequirement = {
  noCheck?: string | undefined;
  /** The browser check signs in as test accounts made in Rovara's own sandbox: the muted line says so. */
  signedIn?: boolean | undefined;
+ /** A permission requirement's half: what the screen shows (`not_visible`) or what the server does when a member calls the action directly (`refused`). */
+ permission?: PermissionKind | undefined;
 };
 export type PlanCard = {
  kind: PlanCardKind;
@@ -47,7 +57,7 @@ export type PlanCard = {
  nextStep?: string | undefined;
  tooBig: boolean;
  /** `needs_you`: this reader may approve (the buttons are the view's own `action` and `secondary`). `waiting_on`: someone else decides, `waitingOn` is the sentence, and there are no buttons. */
- approval: { state: ApprovalState; waitingOn?: string | undefined };
+ approval: { state: ApprovalState; waitingOn?: string | undefined; /** What the approve door requires of this plan first; none for a reader who may not decide. */ fields: ApprovalField[] };
 };
 
 type Obj = Record<string, unknown>;
@@ -62,8 +72,15 @@ function requirementOf(raw: unknown): PlanCardRequirement | undefined {
  if (id === undefined || said === undefined) return undefined;
  return {
   id, text: said, proof: text(raw["proof"], 20) ?? "", how: text(raw["how"], 300) ?? "", baseExpectation: oneOf(BASE_EXPECTATIONS, raw["baseExpectation"]) ?? "none",
-  countsWith: text(raw["countsWith"], 12), noCheck: text(raw["noCheck"], 30), signedIn: raw["signedIn"] === true ? true : undefined,
+  countsWith: text(raw["countsWith"], 12), noCheck: text(raw["noCheck"], 30), signedIn: raw["signedIn"] === true ? true : undefined, permission: oneOf(PERMISSION_KINDS, raw["permission"]),
  };
+}
+
+function fieldOf(raw: unknown): ApprovalField | undefined {
+ if (!isObj(raw)) return undefined;
+ const id = oneOf(APPROVAL_FIELD_IDS, raw["id"]), label = text(raw["label"], 200);
+ if (id === undefined || label === undefined || (raw["kind"] !== "text" && raw["kind"] !== "tick")) return undefined;
+ return { id, kind: raw["kind"], label, required: raw["required"] !== false };
 }
 
 /** Reads a card; undefined when its core (the restatement, the risk, the two rows that are always there and the approval state) does not read. */
@@ -79,7 +96,7 @@ export function readPlanCard(raw: unknown): PlanCard | undefined {
   requirementsMore: count(raw["requirementsMore"]), notInPlan: left.length === 0 ? undefined : left,
   risk: { word, reason: text(risk?.["reason"], 200) ?? "" },
   rows: { changes, wontTouch: text(rows?.["wontTouch"], 400), risk: riskRow, cost: text(rows?.["cost"], 300) },
-  nextStep: text(raw["nextStep"], 300), tooBig: raw["tooBig"] === true, approval: { state, waitingOn: text(approval?.["waitingOn"], 300) },
+  nextStep: text(raw["nextStep"], 300), tooBig: raw["tooBig"] === true, approval: { state, waitingOn: text(approval?.["waitingOn"], 300), fields: (Array.isArray(approval?.["fields"]) ? approval["fields"] : []).slice(0, 3).map(fieldOf).filter((field): field is ApprovalField => field !== undefined) },
  };
 }
 
@@ -94,23 +111,15 @@ export const PLAN_CARD_WORDS = {
  nextStep: "After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.",
  tooBig: "This plan is longer than one screen. Consider asking for it in smaller pieces.",
  notInPlan: "Not in this plan",
+ /** A permission requirement's two halves, and what each says (Code's `PLAN_CARD_WORDS.permission` and `.permissionDetail`). */
+ permission: { not_visible: "Can't see it", refused: "Is refused" } satisfies Record<PermissionKind, string>,
+ permissionDetail: { not_visible: "A member does not see it on the screen.", refused: "A member calling the action gets a refusal." } satisfies Record<PermissionKind, string>,
 } as const;
 export const BASE_WORDS: Readonly<Record<BaseExpectation, string>> = { fails_today: "Fails today, must pass after.", keeps_passing: "Passes today, must keep passing.", none: "" };
 export const countsWithWords = (id: string): string => `Counts together with ${id}.`;
 
-// ---- the questions the approval puts to the person (Code API 1.46 door `values`)
-/** One question: a line of text (the reason), or a box to tick (the parts the plan leaves out). The answers go back as the press's `values`, keyed by `id`. */
-export type PlanCardField =
- | { kind: "text"; id: string; label: string; required: boolean; max: number }
- | { kind: "choice"; id: string; label: string; required: boolean; heading?: string | undefined; lines: string[]; options: Array<{ value: string; label: string }> };
-/** Code's field ids and words for them (`task-actions/effects/plan.ts`): the line on why a high risk plan is approved, and the one tick a plan that leaves parts out needs. */
-export const REASON_FIELD_ID = "reason", LEFT_OUT_FIELD_ID = "left_out_ack";
-export const HIGH_RISK_REASON: PlanCardField = { kind: "text", id: REASON_FIELD_ID, label: "A line on why you approve this high risk plan", required: true, max: 500 };
-export const LEFT_OUT_TICK = "I accept that these parts are left out";
-/** What the approval asks first: a High risk plan asks a line on why, and a plan that leaves parts out (the card's `notInPlan`) asks for the tick. Code checks both on the press and says what is missing. */
-export function approvalFields(card: PlanCard): PlanCardField[] {
- return [
-  ...(card.risk.word === "High" ? [HIGH_RISK_REASON] : []),
-  ...(card.notInPlan === undefined ? [] : [{ kind: "choice", id: LEFT_OUT_FIELD_ID, label: "Left out of this plan", required: true, heading: "Left out of this plan", lines: card.notInPlan, options: [{ value: "yes", label: LEFT_OUT_TICK }] } satisfies PlanCardField]),
- ];
+/** The value a ticked box sends (Code's door): `yes` for the parts left out; for the run limit, the amount its label names ("Accept a run limit of $5.00" sends "5.00"). An amount that cannot be read sends `yes`, and Code's door then says what is wrong. */
+export function tickValueOf(field: ApprovalField): string {
+ if (field.id !== "limit_ack") return "yes";
+ return /\$(\d+(?:\.\d+)?)/u.exec(field.label)?.[1] ?? "yes";
 }

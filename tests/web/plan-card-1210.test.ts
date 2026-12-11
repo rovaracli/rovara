@@ -9,7 +9,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
-import { approvalFields, planCardOf, readPlanCard } from "../../packages/ui/src/screens/task-view/plan-card.js";
+import { PLAN_CARD_WORDS, planCardOf, readPlanCard, tickValueOf } from "../../packages/ui/src/screens/task-view/plan-card.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
@@ -39,7 +39,7 @@ describe("the card is read as Code sent it (Code API 1.47: the view's `card`)", 
   expect(read.requirements[3]).toMatchObject({ countsWith: "1", signedIn: true, baseExpectation: "fails_today" });
   expect(read.risk).toEqual({ word: "Medium", reason: "it changes what a role can see" });
   expect(read.rows.cost).toBe("About $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes");
-  expect(read.approval).toEqual({ state: "needs_you", waitingOn: undefined });
+  expect(read.approval).toEqual({ state: "needs_you", waitingOn: undefined, fields: [] });
  });
  it("drops a malformed requirement, not the card, and reads no card without its restatement, risk, rows or approval state", () => {
   const read = readPlanCard({ ...card(), requirements: [{ id: "1", text: "ok", how: "Test: x." }, { id: "2", how: "no text" }, 7, { id: "3", text: "bad enums", how: "", baseExpectation: "sometimes" }] })!;
@@ -152,7 +152,7 @@ describe("the buttons are the view's own actions", () => {
 describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
  const DIGEST = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
  const reason = () => within(screen.getByTestId("plan-card-field-reason")).getByRole("textbox");
- it("a High risk plan asks for a line on why, and sends nothing until it is given", async () => {
+ it("a card that lists a reason asks for a line on why, and sends nothing until it is given", async () => {
   const fake = draw(view("plan-approval-card-high"));
   expect(text(screen.getByTestId("plan-card-field-reason"))).toMatch("A line on why you approve this high risk plan");
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
@@ -172,7 +172,7 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   const fake = draw(view("plan-approval-card-high"));
   fireEvent.change(reason(), { target: { value: "Reviewed." } });
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
-  expect(text(await screen.findByRole("alert"))).toBe("Answer first: Left out of this plan");
+  expect(text(await screen.findByRole("alert"))).toBe("Answer first: I accept that these parts are left out");
   expect(pressed(fake)).toHaveLength(0);
  });
  it("sends the confirm's digest and the same values with the yes, and shows a changed confirm as changed", async () => {
@@ -198,24 +198,71 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   await waitFor(() => { expect(pressed(fake)).toHaveLength(3); });
   expect(pressed(fake)[2]!.body).toMatchObject({ confirmed: true, confirmDigest: "fedcba9876543210" });
  });
- it("a plan Code asks nothing more of sends no values, and a Medium plan has no reason box", async () => {
+ it("a card that lists no field sends no values and shows no question", async () => {
   const fake = draw(view("plan-approval-card"));
   expect(screen.queryByTestId("plan-card-field-reason")).toBeNull();
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
   await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
   expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
  });
- it("asks the line on why only of a High risk plan, and the tick only of a plan that leaves parts out (Code's field ids and words)", () => {
-  const fields = (name: string) => approvalFields(planCardOf(view(name))!).map(field => field.id);
-  expect(fields("plan-approval-card")).toEqual([]);
-  expect(fields("plan-approval-card-high")).toEqual(["reason", "left_out_ack"]);
-  const left = approvalFields(planCardOf(view("plan-approval-card-high"))!)[1]!;
-  expect(left).toMatchObject({ kind: "choice", required: true, lines: ["Excel export: not asked for by the request"], options: [{ value: "yes", label: "I accept that these parts are left out" }] });
- });
- it("a Medium plan that leaves parts out asks for the tick but no reason", () => {
-  draw(view("plan-approval-card", { card: { ...card(), notInPlan: ["Excel export: not asked for by the request"] } }));
+ it("builds the form only from Code's `approval.fields`: none sent, none asked (a plan that leaves parts out or is High risk asks nothing Code did not list)", async () => {
+  draw(view("plan-approval-card", { card: { ...card(), risk: { word: "High", reason: "x" }, notInPlan: ["Excel export: not asked for by the request"] } }));
   expect(screen.queryByTestId("plan-card-field-reason")).toBeNull();
-  expect(screen.getByTestId("plan-card-field-left_out_ack")).toBeTruthy();
+  expect(screen.queryByTestId("plan-card-field-left_out_ack")).toBeNull();
+  cleanup();
+  const fake = draw(view("plan-approval-card", { card: { ...card(), risk: { word: "High", reason: "x" }, notInPlan: ["Excel export: not asked for by the request"] } }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
+ });
+ it("draws each field Code lists, in its order and its words, and reads the list as sent", () => {
+  const read = planCardOf(view("plan-approval-card-high"))!;
+  expect(read.approval.fields).toEqual([{ id: "reason", kind: "text", label: "A line on why you approve this high risk plan", required: true }, { id: "left_out_ack", kind: "tick", label: "I accept that these parts are left out", required: true }]);
+  draw(view("plan-approval-card-high"));
+  expect(text(screen.getByTestId("plan-card-field-left_out_ack"))).toMatch("Excel export: not asked for by the request");
+  expect(text(screen.getByTestId("plan-card-field-left_out_ack"))).toMatch("I accept that these parts are left out");
+  expect(within(screen.getByTestId("plan-card-field-left_out_ack")).getByRole("checkbox")).toBeTruthy();
+ });
+ it("reads no field it does not know, and a non-approver has none", () => {
+  const odd = readPlanCard({ ...card(), approval: { state: "needs_you", fields: [{ id: "reason", kind: "text", label: "Why", required: true }, { id: "mystery", kind: "text", label: "x", required: true }, { id: "limit_ack", kind: "slider", label: "x", required: true }, 4] } })!;
+  expect(odd.approval.fields.map(field => field.id)).toEqual(["reason"]);
+  expect(planCardOf(view("plan-waiting-card"))!.approval.fields).toEqual([]);
+ });
+ it("a run limit to accept is one tick that sends the amount its label names", async () => {
+  const limit = { id: "limit_ack", kind: "tick", label: "Accept a run limit of $7.50", required: true };
+  expect(tickValueOf({ ...limit, kind: "tick" } as never)).toBe("7.50");
+  const fake = draw(view("plan-approval-card", { card: { ...card(), approval: { state: "needs_you", fields: [limit] } } }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  expect(text(await screen.findByRole("alert"))).toBe("Answer first: Accept a run limit of $7.50");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.click(within(screen.getByTestId("plan-card-field-limit_ack")).getByRole("checkbox"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { limit_ack: "7.50" } });
+ });
+});
+
+describe("a permission requirement says which half it is", () => {
+ const halves = [
+  { id: "1", text: "A member does not see the Export button", proof: "browser", how: "Browser check on /orders: the button is not there.", baseExpectation: "fails_today", permission: "not_visible", signedIn: true },
+  { id: "1.1", text: "A member calling the export directly is turned away", proof: "test", how: "Test: a member calls the export and gets a refusal.", baseExpectation: "fails_today", permission: "refused" },
+  { id: "2", text: "An admin sees the button", proof: "test", how: "Test: an admin sees it.", baseExpectation: "fails_today" },
+ ];
+ it("draws Code's label and its detail beside each half, and nothing on a requirement that is not one", () => {
+  draw(view("plan-approval-card", { card: { ...card(), requirements: halves } }));
+  const rows = screen.getAllByTestId("plan-card-requirement");
+  const mark = (row: HTMLElement) => within(row).queryByTestId("plan-card-permission");
+  expect(text(mark(rows[0]!))).toContain("Can't see it");
+  expect(text(mark(rows[0]!))).toContain("A member does not see it on the screen.");
+  expect(mark(rows[0]!)?.getAttribute("data-permission")).toBe("not_visible");
+  expect(text(mark(rows[1]!))).toContain("Is refused");
+  expect(text(mark(rows[1]!))).toContain("A member calling the action gets a refusal.");
+  expect(mark(rows[2]!)).toBeNull();
+ });
+ it("mirrors Code's words, reads the half as sent, and ignores one it does not know", () => {
+  expect(PLAN_CARD_WORDS.permission).toEqual({ not_visible: "Can't see it", refused: "Is refused" });
+  const read = readPlanCard({ ...card(), requirements: [...halves.slice(0, 2), { ...halves[2]!, permission: "maybe" }] })!;
+  expect(read.requirements.map(item => item.permission)).toEqual(["not_visible", "refused", undefined]);
  });
 });
 

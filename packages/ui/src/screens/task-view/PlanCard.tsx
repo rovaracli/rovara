@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ActionButton, needsWords, type PressForm, type Presser } from "./parts.js";
-import { BASE_WORDS, PLAN_CARD_WORDS, approvalFields, countsWithWords, type PlanCard, type PlanCardField, type PlanCardRequirement } from "./plan-card.js";
+import { BASE_WORDS, PLAN_CARD_WORDS, countsWithWords, tickValueOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 
 const APPROVE = /(?:^|[._-])approve$/u;
@@ -20,6 +20,11 @@ function ProofCell({ item }: { item: PlanCardRequirement }) {
  </>;
 }
 
+/** A permission requirement's half, in Code's words: "Can't see it" (the screen does not show it) or "Is refused" (the server refuses a direct call), with what each means. */
+function PermissionHalf({ kind }: { kind: NonNullable<PlanCardRequirement["permission"]> }) {
+ return <span className="rv-tv-muted rv-tv-plan-permission" data-testid="plan-card-permission" data-permission={kind}> <strong>{PLAN_CARD_WORDS.permission[kind]}</strong> {PLAN_CARD_WORDS.permissionDetail[kind]}</span>;
+}
+
 /** The requirements as one table, in Code's order, each with the number the plan gave it. */
 function Requirements({ card }: { card: PlanCard }) {
  if (card.requirements.length === 0) return null;
@@ -29,7 +34,7 @@ function Requirements({ card }: { card: PlanCard }) {
    <thead><tr><th scope="col"><span className="rv-tv-sr">Number</span></th><th scope="col">{PLAN_CARD_WORDS.whenDone}</th><th scope="col">{PLAN_CARD_WORDS.howProve}</th></tr></thead>
    <tbody>{card.requirements.map(item => <tr key={item.id} data-testid="plan-card-requirement">
     <td className="rv-tv-num">{item.id}</td>
-    <td><VisibleText text={item.text} /></td>
+    <td><VisibleText text={item.text} />{item.permission !== undefined && <PermissionHalf kind={item.permission} />}</td>
     <td><ProofCell item={item} /></td>
    </tr>)}</tbody>
   </table>
@@ -49,20 +54,19 @@ function Facts({ card }: { card: PlanCard }) {
 
 type Answers = Record<string, string>;
 
-/** One question of the approval: a line of text, a box to tick (a choice with the one option) or a choice of several. */
-function Question({ field, value, onChange }: { field: PlanCardField; value: string; onChange: (value: string) => void }) {
- const id = useId();
+/** One input the approve door asks for (from `approval.fields`, nothing derived): a line of words (`text`) or a box to tick (`tick`; ticking sends the value the door expects). The parts a plan leaves out are listed under their tick. */
+function Question({ field, left, value, onChange }: { field: ApprovalField; left: string[] | undefined; value: string; onChange: (value: string) => void }) {
+ const id = useId(), required = field.required && <span className="rv-tv-muted"> (required)</span>;
  if (field.kind === "text") return <div className="rv-tv-plan-question" data-testid={`plan-card-field-${field.id}`}>
-  <label htmlFor={id}>{field.label}{field.required && <span className="rv-tv-muted"> (required)</span>}</label>
-  <textarea id={id} rows={2} maxLength={field.max} value={value} onChange={event => { onChange(event.target.value); }} />
+  <label htmlFor={id}>{field.label}{required}</label>
+  <textarea id={id} rows={2} maxLength={500} value={value} onChange={event => { onChange(event.target.value); }} />
  </div>;
- const single = field.options.length === 1;
+ const sent = tickValueOf(field);
  return <fieldset className="rv-tv-plan-question" data-testid={`plan-card-field-${field.id}`}>
-  <legend>{field.heading ?? field.label}{field.required && <span className="rv-tv-muted"> (required)</span>}</legend>
-  {field.lines.length > 0 && <ul className="rv-tv-gaps">{field.lines.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul>}
-  {field.options.map(option => <label key={option.value} className="rv-tv-plan-option">
-   <input type={single ? "checkbox" : "radio"} name={id} checked={value === option.value} onChange={event => { onChange(single && !event.target.checked ? "" : option.value); }} /> <VisibleText text={option.label} />
-  </label>)}
+  {field.id === "left_out_ack" && left !== undefined && <><legend>{PLAN_CARD_WORDS.notInPlan}</legend><ul className="rv-tv-gaps">{left.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></>}
+  <label className="rv-tv-plan-option">
+   <input type="checkbox" checked={value === sent} onChange={event => { onChange(event.target.checked ? sent : ""); }} /> <VisibleText text={field.label} />{required}
+  </label>
  </fieldset>;
 }
 
@@ -75,11 +79,11 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.approve } : needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
  const primary = view.action !== undefined && APPROVE.test(view.action.id) ? view.action : undefined, others = actions.filter(action => action !== primary).slice(0, 2);
  const waiting = card.approval.state === "waiting_on";
- const fields = approvalFields(card), [answers, setAnswers] = useState<Answers>({});
+ const fields = card.approval.fields, [answers, setAnswers] = useState<Answers>({});
  // The approval's form, sent as the press's `values` (Code API 1.46): nothing is sent until every required question has an answer; what is missing is said beside the button.
  const form: PressForm | undefined = fields.length === 0 ? undefined : () => {
   const missing = fields.find(field => field.required && (answers[field.id] ?? "").trim() === "");
-  if (missing !== undefined) return { missing: `Answer first: ${missing.kind === "choice" ? (missing.heading ?? missing.label) : missing.label}` };
+  if (missing !== undefined) return { missing: `Answer first: ${missing.label}` };
   return { values: Object.fromEntries(fields.flatMap(field => { const given = (answers[field.id] ?? "").trim(); return given === "" ? [] : [[field.id, given] as const]; })) };
  };
  const fullPlan = <button type="button" className="rv-tv-link rv-tv-plan-full" onClick={onFullPlan}>{PLAN_CARD_WORDS.fullPlan} ▸</button>;
@@ -91,7 +95,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
   </div>
   <Requirements card={card} />
   <Facts card={card} />
-  {!waiting && primary !== undefined && fields.map(field => <Question key={field.id} field={field} value={answers[field.id] ?? ""} onChange={value => { setAnswers(now => ({ ...now, [field.id]: value })); }} />)}
+  {!waiting && primary !== undefined && fields.map(field => <Question key={field.id} field={field} left={card.notInPlan} value={answers[field.id] ?? ""} onChange={value => { setAnswers(now => ({ ...now, [field.id]: value })); }} />)}
   {card.tooBig && <p className="rv-tv-muted" data-testid="plan-card-too-big">{PLAN_CARD_WORDS.tooBig}</p>}
   {waiting
    ? <><p className="rv-tv-muted" data-testid="plan-card-waiting"><VisibleText text={card.approval.waitingOn ?? "Waiting on someone to approve. You can read the plan."} /></p>{fullPlan}</>
