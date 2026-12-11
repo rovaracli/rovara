@@ -1,10 +1,11 @@
-// Project people, mocks 12-11 (frames 08, G1204-24 and G1203-40): the parts of the members read that Code lane M adds. Every provisional field name is HERE and nowhere else, so
-// the day Code's names are known this is the one file that changes. Each part is read only when it is present and well formed: nothing is made up, and a part that is absent is not drawn.
-//   members[].grantedBy.name   already in the contract: "Added by <name>"
-//   members[].grantedAt        (provisional) an ISO time: the date after "Added by <name>"
-//   grantableRoles             (provisional) the project roles this reader may give, e.g. ["contributor", "maintainer"]; absent: only Contributor is offered and a role cannot be changed here
-//   canAdd                     (provisional) true when this reader may add people to the project (a maintainer may); absent: only company owners and admins add
-//   candidates                 (provisional) [{ developerId, name }] the people this reader may add, for a maintainer who cannot read the company directory
+// Project people (mocks 12-11 frames 08, G1204-24 and G1203-40): the parts of the members read that Code API 1.47 added, as Cloud passes them on (cloud-server project-member-fields.ts). Each part is read only when it is present
+// and well formed: nothing is made up, and a part that is absent is not drawn.
+//   members[].grantedBy.name   "Added by <name>"
+//   members[].grantedAt        an ISO time: the date after "Added by <name>"
+//   grantableRoles             the project roles this reader may give, e.g. ["contributor", "maintainer"]; absent (an older Code): only Contributor is offered and a role cannot be changed here
+//   canAdd                     true when this reader may add people to the project (a maintainer may); absent: only company owners and admins add
+//   candidates                 [{ developerId, name }] the company's plain members not yet on the project, for a maintainer who cannot read the company directory
+//   candidatesComplete         false when `candidates` was cut short
 import { PROJECT_ROLES_GRANTABLE_BY_DEFAULT, type GrantableRole } from "./people-roles.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -17,6 +18,8 @@ export interface PeopleExtras {
  maintainerMayAdd: boolean;
  /** The people a maintainer may add, as Code listed them; undefined when Code sent none. */
  candidates: ReadonlyArray<{ developerId: string; name: string }> | undefined;
+ /** False only when Code said the candidates were cut short. */
+ candidatesComplete: boolean;
  /** When each grant was made, by person. */
  addedAt: ReadonlyMap<string, string>;
 }
@@ -29,7 +32,7 @@ export function readPeopleExtras(value: unknown): PeopleExtras {
  for (const member of Array.isArray(body["members"]) ? (body["members"] as unknown[]) : []) {
   if (isRecord(member) && typeof member["developerId"] === "string" && typeof member["grantedAt"] === "string" && Number.isFinite(Date.parse(member["grantedAt"]))) addedAt.set(member["developerId"], member["grantedAt"]);
  }
- return { grantable: roles.length > 0 ? [...new Set(roles)] : PROJECT_ROLES_GRANTABLE_BY_DEFAULT, maintainerMayAdd: body["canAdd"] === true, candidates, addedAt };
+ return { grantable: roles.length > 0 ? [...new Set(roles)] : PROJECT_ROLES_GRANTABLE_BY_DEFAULT, maintainerMayAdd: body["canAdd"] === true, candidates, candidatesComplete: body["candidatesComplete"] !== false, addedAt };
 }
 
 /** "3 Nov": the day a grant was made. */

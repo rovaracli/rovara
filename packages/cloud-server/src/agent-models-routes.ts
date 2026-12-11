@@ -94,7 +94,13 @@ export interface AgentModelStep {
   refused: boolean;
 }
 /** What the card says about a live model (optional on an offered row; only the facts a row carries are kept). */
-export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true }
+export interface AgentModelFacts { priceKnown?: false; free?: true; tested?: true; /** The catalog's verdict that this company's account cannot call the model (Code API 1.47): no access to it, or no quota for it. Such a model is never offered in a picker. */ access?: ModelAccess }
+export type ModelAccess = "no_access" | "no_quota";
+/** The catalog's access verdict on an offered row: its `status` is `failed_check` with the reason `no_access` or `no_quota`. Any other status says nothing about access. */
+function accessOf(entry: Plain): ModelAccess | undefined {
+  const status = entry["status"];
+  return plain(status) && status["state"] === "failed_check" && (status["reason"] === "no_access" || status["reason"] === "no_quota") ? status["reason"] : undefined;
+}
 /** `displayNames`: a model id's friendly name, for the offered models and the models the steps are set to (Code's optional `displayName` next to a model id). A model without one is shown by its id. */
 export interface AgentModelsAnswer { revision: number; steps: AgentModelStep[]; offered: string[]; facts?: Record<string, AgentModelFacts>; displayNames?: Record<string, string>; sources?: AgentModelSourceGroup[] }
 
@@ -191,8 +197,9 @@ export function agentModelsView(value: unknown): AgentModelsAnswer | undefined {
       listPrices.set(entry["model"], { input: price["inputUsdPerMillion"], output: price["outputUsdPerMillion"] });
     }
     if (!optionalFactsOf(entry)) return undefined;
-    if (entry["priceKnown"] !== undefined || entry["free"] !== undefined || entry["tested"] !== undefined) {
-      facts[entry["model"]] = { ...(entry["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(entry["free"] === true ? { free: true as const } : {}), ...(entry["tested"] === true ? { tested: true as const } : {}) };
+    const access = accessOf(entry);
+    if (entry["priceKnown"] !== undefined || entry["free"] !== undefined || entry["tested"] !== undefined || access !== undefined) {
+      facts[entry["model"]] = { ...(entry["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(entry["free"] === true ? { free: true as const } : {}), ...(entry["tested"] === true ? { tested: true as const } : {}), ...(access === undefined ? {} : { access }) };
     }
     names.push(entry["model"]);
     const shown = modelDisplayName(entry["displayName"]);

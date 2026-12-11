@@ -518,11 +518,12 @@ describe("the app's API, answered from Code as the person", () => {
     expect((await call("GET", "/v1/web/sessions/ses_legacy00000000000000", { cookie: ada.cookie }))!.status).toBe(200);
   });
 
-  it("lists, adds and removes a project's members through Code, and adds only contributors", async () => {
+  it("lists, adds and removes a project's members through Code, and refuses a role that is not Contributor or Maintainer", async () => {
     const { call, signIn, code } = setUp();
     const { cookie, csrf } = await signIn();
     expect(JSON.parse((await call("GET", "/v1/web/projects/payments/members", { cookie }))!.body)).toEqual({ members: [{ developerId: ADA, name: "Ada", role: "maintainer", source: "grant" }] });
-    expect((await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: { role: "maintainer" } }))!.status).toBe(400);
+    expect((await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: { role: "owner" } }))!.status).toBe(400);
+    expect(code.calls.filter((entry) => entry.method === "PUT")).toEqual([]);
     await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: {} });
     expect(code.calls.at(-1)).toMatchObject({ method: "PUT", path: "/v1/dev/client/projects/payments/members/cy%40example.com" });
   });

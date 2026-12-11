@@ -27,10 +27,14 @@ type Candidates = ReturnType<typeof candidatesReader.parse>;
 // Company owners and admins already act on every project, so a project role adds nothing for them.
 const COMPANY_ACCESS: Readonly<Record<string, string>> = { owner: "Company owner", admin: "Company admin" };
 const fullAccess = (role: string | undefined) => role === undefined ? undefined : COMPANY_ACCESS[role];
-const grantReader = { parse(value: unknown) { const parsed = value as { member?: { developerId?: unknown; role?: unknown } }; if (typeof parsed?.member?.developerId !== "string" || typeof parsed.member.role !== "string") throw new Error("invalid grant response"); return parsed.member; } };
+const grantReader = { parse(value: unknown) { const parsed = value as { member?: { developerId?: unknown; role?: unknown }; outcome?: unknown }; if (typeof parsed?.member?.developerId !== "string" || typeof parsed.member.role !== "string") throw new Error("invalid grant response"); return { ...parsed.member, ...(typeof parsed.outcome === "string" ? { outcome: parsed.outcome } : {}) }; } };
+/** What Code did, in words: a role change says which way, a grant that was already there says so. */
+const OUTCOME_WORDS: Readonly<Record<string, string>> = { promoted: "Made a maintainer.", demoted: "Made a contributor.", already_member: "They already have that role.", granted: "Access granted." };
 const removeReader = { parse(value: unknown) { const parsed = value as { developerId?: unknown; removed?: unknown }; if (typeof parsed?.developerId !== "string" || typeof parsed.removed !== "boolean") throw new Error("invalid removal response"); return parsed; } };
 
 function refusal(error: unknown) {
+ // Code words two refusals of a role change itself: the last maintainer cannot be lowered (CONFIG_INVALID), and a role that changed under the person's hands (CHANGE_STALE). They are shown as sent.
+ if (error instanceof ApiError && (error.code === "CONFIG_INVALID" || error.code === "CHANGE_STALE") && error.message !== "") return error.message;
  if (error instanceof ApiError && error.status === 403) return "You don't have permission to change access for this project.";
  if (error instanceof ApiError && error.status === 404) return "This project or person isn't available in your company.";
  return "Access could not be changed. Refresh the project people list and try again.";
@@ -107,8 +111,8 @@ function ProjectPeopleView({ name }: { name: string }) {
   if (busy !== undefined) return;
   setBusy(target); setFeedback(undefined);
   try {
-   await api.sendAnswer("PUT", path(target), { role }, grantReader, { retry: "never" });
-   setFeedback({ kind: "status", text: done });
+   const result = await api.sendAnswer("PUT", path(target), { role }, grantReader, { retry: "never" });
+   setFeedback({ kind: "status", text: OUTCOME_WORDS[result.outcome ?? ""] ?? done });
    await changed();
   } catch (error) { setFeedback({ kind: "alert", text: refusal(error) }); }
   finally { setBusy(undefined); }
@@ -140,6 +144,7 @@ function ProjectPeopleView({ name }: { name: string }) {
    {feedback && <Text role={feedback.kind === "alert" ? "alert" : "status"} mb="sm"><VisibleText text={feedback.text} /></Text>}
    <PeopleTable members={data.members} allowed={allowed} busy={busy} remove={remove} setRole={(who, role) => put(who, role, "Role changed.")} companyRoles={companyRoles} you={context.developerId} roles={allowed ? roles : []} />
    {companyAdmin && directoryFailed !== undefined && <Text size="sm" c="dimmed" mt="md" role="status">{directoryFailed instanceof ApiError && directoryFailed.status === 403 ? "You don't have permission to view company members." : "Couldn't read your company's people, so nobody can be added from here right now."}</Text>}
+   {mayAdd && !companyAdmin && !extras.candidatesComplete && <Text size="sm" c="dimmed" mt="md" data-testid="project-people-add-cut">Only some of your company&apos;s people are listed. Someone who is missing can be added by a company owner or admin.</Text>}
    {mayAdd && candidates.length === 0 && <Text size="sm" c="dimmed" mt="md" data-testid="project-people-add-none">Everyone you can add is already in this project.</Text>}
    {mayAdd && candidates.length > 0 && <Box mt="md" data-testid="project-people-add"><AddPerson key={candidates.length} company={context.company} candidates={candidates} roles={roles} busy={busy} grant={(who, role) => put(who, role, "Access granted.")} /></Box>}
    {/* Not SimpleGrid: its responsive columns write a style tag by innerHTML, which Cloud's page policy (Trusted Types) blocks. Side by side when there is room, all of one width. */}

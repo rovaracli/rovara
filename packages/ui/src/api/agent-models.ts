@@ -27,9 +27,15 @@ export interface StepModelRead {
  refused: boolean;
 }
 /** What an offered live model says about itself (only the facts it carries): no known price, free (rate-limited, provider may keep prompts), tested by Rovara. */
-export interface ModelFacts { priceKnown?: false; free?: true; tested?: true }
+export interface ModelFacts { priceKnown?: false; free?: true; tested?: true; /** The catalog's verdict that this company's account cannot call the model: no access to it, or no quota for it. Such a model is listed with the verdict and never offered in a picker. */ access?: ModelAccess }
+export type ModelAccess = "no_access" | "no_quota";
+const ACCESS_WORDS: Readonly<Record<ModelAccess, string>> = { no_access: "no access", no_quota: "no quota" };
+/** The words after a model's name for a verdict: "no access" (the account cannot call it) or "no quota" (its quota is zero). */
+export const accessWords = (access: ModelAccess): string => ACCESS_WORDS[access];
+/** Why a model is not in a picker: its verdict when it has one, else the model is no longer offered. */
+export const notOfferedNote = (data: Pick<AgentModelsRead, "facts">, model: string): string => { const access = data.facts?.[model]?.access; return access === undefined ? "no longer offered" : ACCESS_WORDS[access]; };
 /** `displayNames`: friendly names by model id for the offered models and the step settings (Code's optional `displayName`, passed on by Cloud); an id with none shows as the id. */
-export interface AgentModelsRead { revision: number; steps: StepModelRead[]; offered: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string>; sources?: ModelSourceGroup[] }
+export interface AgentModelsRead { revision: number; steps: StepModelRead[]; /** The models a picker may offer: every listed model that has no access verdict. */ offered: string[]; /** Every model the company is shown, the ones with a verdict included (the Models page lists them with it). */ listed: string[]; canChange: boolean; facts?: Record<string, ModelFacts>; displayNames?: Record<string, string>; sources?: ModelSourceGroup[] }
 /** One source's models of the offered list, in the company's saved source order: the source that would run and pay for each (a model is under the first source that offers it). Absent from a gateway older than the groups: the flat list is all there is. */
 export interface ModelSourceGroup { source: ModelSource; models: string[] }
 export type ModelSource = "rovara" | "anthropic_key" | "bedrock_byo" | "openai_key" | "openrouter_key" | "custom_endpoint";
@@ -54,8 +60,8 @@ function readFacts(raw: unknown): Record<string, ModelFacts> | undefined {
  if (!isRecord(raw)) throw new Error("not the company's step models");
  const facts: Record<string, ModelFacts> = {};
  for (const [model, one] of Object.entries(raw)) {
-  if (!MODEL.test(model) || !isRecord(one) || (one["priceKnown"] !== undefined && one["priceKnown"] !== false) || (one["free"] !== undefined && one["free"] !== true) || (one["tested"] !== undefined && one["tested"] !== true)) throw new Error("not the company's step models");
-  facts[model] = { ...(one["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(one["free"] === true ? { free: true as const } : {}), ...(one["tested"] === true ? { tested: true as const } : {}) };
+  if (!MODEL.test(model) || !isRecord(one) || (one["priceKnown"] !== undefined && one["priceKnown"] !== false) || (one["free"] !== undefined && one["free"] !== true) || (one["tested"] !== undefined && one["tested"] !== true) || (one["access"] !== undefined && one["access"] !== "no_access" && one["access"] !== "no_quota")) throw new Error("not the company's step models");
+  facts[model] = { ...(one["priceKnown"] === false ? { priceKnown: false as const } : {}), ...(one["free"] === true ? { free: true as const } : {}), ...(one["tested"] === true ? { tested: true as const } : {}), ...(one["access"] === undefined ? {} : { access: one["access"] }) };
  }
  return facts;
 }
@@ -84,7 +90,8 @@ export function readAgentModels(body: unknown): AgentModelsRead {
  const served = isRecord(body["displayNames"]) ? body["displayNames"] : {};
  const displayNames = rememberModelNames({ ...served, ...Object.fromEntries(read.flatMap(step => step.effective?.displayName === undefined ? [] : [[step.effective.model, step.effective.displayName] as const])) });
  const sources = body["sources"] === undefined ? undefined : readSourceGroups(body["sources"], offered as string[]);
- return { revision: body["revision"], steps: read, offered: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }), ...(sources === undefined ? {} : { sources }) };
+ // A model with a verdict stays listed (with it) and is never offered in a picker.
+ return { revision: body["revision"], steps: read, offered: (offered as string[]).filter(id => facts?.[id]?.access === undefined), listed: (offered as string[]).slice(), canChange: body["canChange"], ...(facts === undefined ? {} : { facts }), ...(displayNames === undefined ? {} : { displayNames }), ...(sources === undefined ? {} : { sources }) };
 }
 
 /** "$3 in / $15 out per million tokens", or undefined when the price isn't known. */

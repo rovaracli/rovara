@@ -42,6 +42,7 @@ import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
 import { AGENT_GUARDRAILS_ROUTES } from "./agent-guardrails-routes.js";
+import { DESIGN_REVIEW_COMPANY_ROUTES } from "./design-review-company-routes.js";
 import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
@@ -58,6 +59,8 @@ import { INBOX_ROUTES } from "./inbox-routes.js";
 import { INBOX_HIDE_ROUTES } from "./inbox-hide.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
 import { REPORT_ROUTES } from "./report-routes.js";
+import { SPEND_SPLIT_ROUTES } from "./spend-split-routes.js";
+import { MEMBER_ROLE_INVALID, grantedAtOf, memberListExtras, memberRoleOf, memberRoleRefusal } from "./project-member-fields.js";
 import { PEOPLE_LIMITS_ROUTES } from "./people-limits-routes.js";
 import { REPORT_ACTION_ROUTES } from "./report-action-routes.js";
 import { INTAKE_UPDATES_ROUTES } from "./intake-updates-routes.js";
@@ -776,26 +779,34 @@ export const ROUTES: Route[] = [
     },
   },
   {
-    // GET /v1/app/projects/{p}/members: Code's client members (spec 065a).
+    // GET /v1/app/projects/{p}/members: Code's client members (spec 065a), with the fields of Code API 1.47 (who may be added, as which role; project-member-fields.ts).
     method: "GET", path: /^\/projects\/([^/]+)\/members$/u,
     answer: async ({ client, session, params }) => {
-      const body = await client.json<{ members?: Array<{ developerId: string; name: string; role: string }> }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members`);
-      return ok({ members: (body.members ?? []).map((member) => ({ developerId: member.developerId, name: member.name, role: ROLE_OF_MEMBER[member.role] ?? "contributor", source: "grant" })) });
+      const body = await client.json<{ members?: Array<{ developerId: string; name: string; role: string; grantedAt?: unknown }> }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members`);
+      return ok({ members: (body.members ?? []).map((member) => ({ developerId: member.developerId, name: member.name, role: ROLE_OF_MEMBER[member.role] ?? "contributor", source: "grant", ...(grantedAtOf(member) === undefined ? {} : { grantedAt: grantedAtOf(member) }) })), ...memberListExtras(body) });
     },
   },
   {
-    // PUT /v1/app/projects/{p}/members/{who}: Code grants contributors; maintainers are a project's administrators, made in Code.
+    // PUT /v1/app/projects/{p}/members/{who}: no body adds a contributor; `{ role }` adds or sets the role (a maintainer is a project's administrator grant). Code decides who may, keeps one maintainer, and words its own refusals.
     method: "PUT", path: /^\/projects\/([^/]+)\/members\/([^/]+)$/u,
     answer: async (context) => {
       const { client, session, params, body } = context;
-      const role = (body as { role?: unknown } | undefined)?.role;
-      if (role !== undefined && role !== "contributor") return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Only contributors can be added here for now." } } };
+      const role = memberRoleOf(body);
+      if (role === null) return MEMBER_ROLE_INVALID;
       // PRODUCT-EVAL-APPROVER-REREAD: the person's role in the project changes, so their eval approvals stop counting first.
       const withdrawal = await withdrawForMember(context, params[1]!, { project: params[0]! });
       if ("status" in withdrawal) return withdrawal;
-      const answer = await client.json<{ developerId: string }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members/${encodeURIComponent(params[1]!)}`, { method: "PUT" });
+      let answer: { developerId: string; outcome?: string; projectRole?: unknown };
+      try {
+        answer = await client.json<{ developerId: string; outcome?: string; projectRole?: unknown }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members/${encodeURIComponent(params[1]!)}`, { method: "PUT", ...(role === undefined ? {} : { body: { role } }) });
+      } catch (error) {
+        const said = memberRoleRefusal(error);
+        if (said !== undefined) return said;
+        throw error;
+      }
       await withdrawal.after();
-      return ok({ member: { developerId: answer.developerId, role: "contributor" } });
+      const now = answer.projectRole === "maintainer" || answer.projectRole === "contributor" ? answer.projectRole : role ?? "contributor";
+      return ok({ member: { developerId: answer.developerId, role: now }, ...(typeof answer.outcome === "string" && /^[a-z_]{1,30}$/u.test(answer.outcome) ? { outcome: answer.outcome } : {}) });
     },
   },
   {
@@ -1415,6 +1426,8 @@ export const ROUTES: Route[] = [
   ...SYSTEM_RUNS_ROUTES,
   // What Rovara may do (the guardrails' maximum autonomy): any member reads, owners and admins change; Code decides again and writes the audit entry.
   ...AGENT_GUARDRAILS_ROUTES,
+  // Whether design review is allowed for the company (owner 2026-12-11): company owners and admins read and change; Code decides again and writes the audit entry.
+  ...DESIGN_REVIEW_COMPANY_ROUTES,
   // PKG-TOKEN-UI: the company's private package token (status, connect or replace, remove): company owners and admins only; Code checks the token with GitHub and decides again.
   ...PACKAGE_TOKEN_ROUTES,
   ...MERGE_ROUTES,
@@ -1422,6 +1435,8 @@ export const ROUTES: Route[] = [
   ...GITHUB_DISCONNECT_PREVIEW_ROUTES,
   // The admin portal's Cost and time report (Feature A, slice A3): Code's one-row-per-task read, grouped here for a company owner or admin.
   ...REPORT_ROUTES,
+  // The Spending page's split by AI source and by step (Code API 1.47): a company owner or admin; Code works the split out and Cloud draws what it sends.
+  ...SPEND_SPLIT_ROUTES,
   // The plan card's available feature choices (lead 4 PCF); filing and creation use the Cost and time report actions below.
   // The smart Just answer and the start box's path suggestion (lead 4 J3): Code decides who may; Cloud passes the person's token, rebuilds each answer, and answers in fixed words. Off unless the deployment says so.
   ...ANSWERS_ROUTES,
