@@ -176,7 +176,7 @@ test("coming back from Slack with a status that still asks for the permission sh
   await expect(page).not.toHaveURL(/slack=/u);
 });
 
-test("the AI and spending page shows friendly model names, with the id kept beside them", async ({ page }, info) => {
+test("the AI and spending page shows friendly model names", async ({ page }, info) => {
   await asRole(page, "owner", APPROVED_SLACK);
   // A served page with several models, one discovered with a raw id (us.amazon.ergo-1.0) that Code names "Ergo 1.0".
   const names = { "us.amazon.ergo-1.0": "Ergo 1.0", "zai.glm-4.7": "GLM 4.7" };
@@ -190,13 +190,11 @@ test("the AI and spending page shows friendly model names, with the id kept besi
   await page.route("**/v1/web/org/model-sources", (route) => route.request().method() === "GET" ? route.fulfill(json({ revision: 3, canChange: true, order: ["rovara", "anthropic_key"], sources: [{ source: "rovara", available: true, connected: true, inOrder: true }, { source: "anthropic_key", available: true, connected: false, inOrder: true }] })) : route.fallback());
   await page.route("**/v1/web/org/settings", (route) => route.request().method() === "GET" ? route.fulfill(json({ version: 1, settings: { budgets: { companyMonthlyUsdMicros: 500000000 } } })) : route.fallback());
   await page.goto("/app/admin/ai-spending");
-  const table = page.getByRole("table", { name: "Effective step models" });
+  const table = page.getByRole("table", { name: "Model for each step" });
   await expect(table).toBeVisible();
   await expect(table).toContainText("Ergo 1.0");
   await expect(table).toContainText("GLM 4.7");
   await expect(table).toContainText("Claude Sonnet 4.5");
-  await expect(table.locator('[title="us.amazon.ergo-1.0"]').first()).toBeVisible();
-  await expect(table.locator("small.g2-model-id").first()).toBeVisible();
   await expect(page.getByText("Claude Sonnet 4.5, Claude Haiku 4.5, GLM 4.7, Ergo 1.0")).toBeVisible();
   await expect(page.getByText("Rovara couldn't read this section")).toHaveCount(0);
   await keep(page, info, "ai-page-friendly-names");

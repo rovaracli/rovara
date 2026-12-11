@@ -15,8 +15,8 @@ describe('G2 canonical read leaves', () => {
  });
  it('keeps source order in the existing AI connections anchor', async () => {
   const f = mount('/app/admin/ai-spending#ai-connections');
-  expect(await screen.findByRole('heading', { name: 'Sources, in the order Rovara tries them' })).toBeTruthy();
-  await waitFor(() => expect(Array.from(document.querySelectorAll('ol.g2-rows li strong')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your own endpoint']));
+  expect(await screen.findByRole('heading', { name: 'AI sources' })).toBeTruthy();
+  await waitFor(() => expect(Array.from(document.querySelectorAll('#ai-connections tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your own endpoint']));
   expect(f.router.state.location.hash).toBe('#ai-connections');
  });
  it('carries report filters to the feature and back without sending', async () => {

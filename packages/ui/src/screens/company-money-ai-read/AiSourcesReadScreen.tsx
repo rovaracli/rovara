@@ -9,7 +9,7 @@ import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
 import { Card, FactChip, HeldLine, Row, RowList, Section, Unknown, modelName, readTime } from './Parts.js';
 import { EmptyOrderLine, sourceStatus } from './SourceOrderRows.js';
-import { SourcesBody, SourcesCard } from './SourcesCard.js';
+import { SourcesBody, SourcesCard, sourceCountWords } from './SourcesCard.js';
 import { StepModelRows } from '../admin/models/StepModelRows.js';
 import { useModelScope } from '../setup/model-scope.js';
 import { accessLost, freshFacts, sourcesReader, stepModelsReader, STEP_MODELS_PATH, useMoneyAiRead } from './read-model.js';
@@ -88,9 +88,9 @@ export function AiSourcesReadScreen() {
    return result;
   },
  }} label="AI">{() => null}</ReadState></>;
- const loaded = freshFacts(sources), status = loaded === undefined ? undefined : sourceStatus(loaded);
+ const loaded = freshFacts(sources), status = loaded === undefined ? undefined : sourceStatus(loaded), counts = loaded === undefined ? undefined : sourceCountWords(loaded), readAt = servedReadState(sources).staleSince === undefined && servedReadState(models).staleSince === undefined ? `Read from Rovara ${readTime(sources.dataUpdatedAt)}` : '';
  return <>
-  {loaded === undefined || status === undefined ? plain : <PageHeader title="AI and spending" breadcrumbs={crumbs} meta={<span className="g2-inline"><span>Status</span>{status.chip === null ? <Unknown /> : <FactChip icon="tick">{status.chip}</FactChip>}<span>{`${status.summary}${servedReadState(sources).staleSince === undefined && servedReadState(models).staleSince === undefined ? ` · Read from Rovara ${readTime(sources.dataUpdatedAt)}` : ''}`}</span></span>} focusOnMount />}
+  {loaded === undefined || status === undefined ? plain : <PageHeader title="AI and spending" breadcrumbs={crumbs} meta={<span className="g2-inline"><span>Status</span>{counts !== undefined ? <FactChip icon="tick">{counts}</FactChip> : status.chip === null ? <Unknown /> : <FactChip icon="tick">{status.chip}</FactChip>}<span>{counts !== undefined ? readAt : `${status.summary}${readAt === '' ? '' : ` · ${readAt}`}`}</span></span>} focusOnMount />}
   <ReadSurface reads={[sources, models]}>
   <div id="ai-connections">
    <SourcesCard snapshot={loaded} actions={<><ConnectAi />{loaded === undefined || sources.isError ? undefined : phone ? <Text size="sm" c="dimmed" role="note" p="sm" style={{ border: "1px dashed var(--rv-border-medium)", borderRadius: "var(--rv-radius-sm)" }} data-testid="needs-larger-sources">Changing the order of AI sources needs a larger screen: you check the new order against the old one side by side.</Text> : <SourceOrderEditor label="Change order" available={!sources.isFetching && loaded.revision !== undefined && loaded.revision < Number.MAX_SAFE_INTEGER && loaded.sources.some(item => item.available)} />}</>}>
@@ -105,7 +105,7 @@ export function AiSourcesReadScreen() {
    <ReadState read={models} label="Step models" scope="section">{data => <>
     {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows. */}
     {data.steps.some(step => step.refused) && <HeldLine role="status"><strong>{`Your AI sources can't run the current models${data.steps.every(step => step.refused) ? '' : ' for some steps'}. Pick models they can run.`}</strong></HeldLine>}
-    {data.steps.length > 0 && <StepModelRows data={data} scope={stepScope} reload={() => { void models.refetch(); }} />}
+    {data.steps.length > 0 && <ModelNames.Provider value={modelName}><StepModelRows data={data} scope={stepScope} fallbackModel={engine?.model} reload={() => { void models.refetch(); }} /></ModelNames.Provider>}
     {data.steps.length === 0 && <div className="g2-held-row"><Unknown /><HeldLine role="status">No step models were served.</HeldLine></div>}
     <p className="g2-note">A running task keeps its model until its next AI call.</p>
    </>}</ReadState>

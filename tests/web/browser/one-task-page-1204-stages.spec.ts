@@ -81,7 +81,7 @@ const marks = async (task: SessionPage) => (await task.stageRow.getByRole("tab")
 test("Full task waiting on its requirements: they are the one that needs you, the rest have not started", async ({ page }) => {
   await setUp(page, { name: "waiting", path: "FULL", stage: "UNDERSTAND", state: "WAITING", status: "needs_person", docs: { requirements: true }, approved: { requirements: false }, card: "approve_requirements" });
   const task = await open(page, "Waiting on requirements");
-  expect(await marks(task)).toBe("Requirements=need Design=todo Plan=todo Changes=todo Proof=todo Pull request=todo");
+  expect(await marks(task)).toBe("Requirements=need Design=todo Plan=todo Changes=todo Check=todo Review=todo");
   await expect(task.stage("Requirements")).toHaveAttribute("aria-selected", "true");
   await expect(task.nowBar.getByText("Approve these requirements?")).toBeVisible();
   await expect(task.panel.getByRole("region", { name: "Requirements", exact: true })).toContainText("A payment is never charged twice.");
@@ -95,7 +95,7 @@ test("Full task waiting on its requirements: they are the one that needs you, th
 test("Full task building: the documents are done and Changes is in progress", async ({ page }) => {
   await setUp(page, { name: "building", path: "FULL", stage: "IMPLEMENT", state: "RUNNING", status: "running", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true });
   const task = await open(page, "Building");
-  expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=working Proof=todo Pull request=todo");
+  expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=working Check=todo Review=todo");
   await expect(task.stage("Changes")).toHaveAttribute("aria-selected", "true");
   await expect(task.panel.getByRole("region", { name: "Changes", exact: true })).toContainText("src/retry.ts");
   await expect(task.nowBar).toContainText("Rovara is working");
@@ -113,8 +113,8 @@ test("Full task building: the documents are done and Changes is in progress", as
 test("Full task with its pull request ready: the Now bar asks for the merge and the page opens on the pull request", async ({ page }) => {
   await setUp(page, { name: "pr", path: "FULL", stage: "WAIT_FOR_MERGE", state: "WAITING", status: "needs_person", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true, pr: true, proof: true, merge: { ready: true }, card: "merge" });
   const task = await open(page, "Pull request ready");
-  expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=done Proof=done Pull request=need");
-  await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
+  expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=done Check=done Review=need");
+  await expect(task.stage("Review")).toHaveAttribute("aria-selected", "true");
   // Rovara never merges: the bar names GitHub and offers no Approve (fix 3 of the review).
   await expect(task.nowBar.getByText("Merge this pull request?")).toHaveCount(0);
   await expect(task.nowBar.getByRole("button", { name: /^(Approve|Merge)/u })).toHaveCount(0);
@@ -128,7 +128,7 @@ test("Full task with its pull request ready: the Now bar asks for the merge and 
   // "The pull request is low risk." is not a reason (fix 4); the facts are on one line (fix 2, 6).
   await expect(task.nowBar).not.toContainText("Why this needs a look");
   await expect(task.nowBar.locator("[data-decision-facts]")).toHaveText("Proof 4/4 \u00b7 Review no concerns \u00b7 CI passing \u00b7 Low risk");
-  await expect(task.panel.getByRole("region", { name: "Pull request", exact: true })).toContainText("acme/payments #42");
+  await expect(task.panel.getByRole("region", { name: "Review", exact: true })).toContainText("acme/payments #42");
   // The side navigation is whole on this screen (fix 5).
   await expect(page.getByRole("link", { name: "Tasks", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: /^Today/u }).first()).toBeVisible();
@@ -167,8 +167,8 @@ test("waiting on a teammate with no card: a compact bar, the full merge card in 
   await expect(task.nowBar.getByRole("button", { name: /^Merge/u })).toHaveCount(0);
   expect((await task.nowBar.boundingBox())!.height).toBeLessThan(150);
   // The stage and the panel's badge say the same thing as the bar, and nothing spins.
-  await expect(task.stage("Pull request")).toHaveAttribute("aria-selected", "true");
-  await expect(task.stage("Pull request").locator("[data-stage-mark]")).toHaveAttribute("data-state", "waiting");
+  await expect(task.stage("Review")).toHaveAttribute("aria-selected", "true");
+  await expect(task.stage("Review").locator("[data-stage-mark]")).toHaveAttribute("data-state", "waiting");
   await expect(task.panel.locator(".rv-rail-panel-state")).toHaveText("Waiting on a teammate");
   await expect(task.panel.getByTestId("pull-request-merge")).toBeVisible();
   await expect(task.panel.getByTestId("pull-request-merge")).not.toContainText("couldn't read this from GitHub");
@@ -182,7 +182,7 @@ test("a failed merge read says so in the bar, the badge and the panel, and Read 
   await expect(task.nowBar).toContainText("Couldn't read the pull request from GitHub. Merge stays locked.");
   await expect(task.nowBar).not.toContainText("Waiting for a teammate");
   await expect(task.panel.locator(".rv-rail-panel-state")).toHaveText("Couldn't read");
-  await expect(task.stage("Pull request")).toContainText("Couldn't read");
+  await expect(task.stage("Review")).toContainText("Couldn't read");
   await expect(task.panel.getByTestId("pull-request-merge")).toContainText("Rovara couldn't read this from GitHub just now");
   await expect(task.nowBar.getByRole("button", { name: "Read again" })).toBeVisible();
   // Tab order in the bar: Read again, then Open on GitHub.
@@ -228,7 +228,7 @@ test("the story is the wide column, the stage row is on screen at 1280 by 800, a
   const wide = await page.locator(".rv-stream-main").boundingBox();
   expect(wide!.width).toBeGreaterThan(story!.width + panel!.width - 40);
   await shot(page, "desktop-1280-panel-closed");
-  await task.stage("Pull request").click();
+  await task.stage("Review").click();
   await expect(task.panel).toBeVisible();
 });
 
@@ -250,7 +250,7 @@ test("a Full approval card is a bar: facts on one line, the comment button sits 
 test("a Quick task has four stages and its plan waits on the one approval", async ({ page }) => {
   await setUp(page, { name: "quick", path: "QUICK", stage: "PLAN_REVIEW", state: "WAITING", status: "needs_person", docs: { plan: true }, approved: { plan: false }, card: "approve_plan" });
   const task = await open(page, "Quick task");
-  expect(await marks(task)).toBe("Plan=need Changes=todo Proof=todo Pull request=todo");
+  expect(await marks(task)).toBe("Plan=need Changes=todo Check=todo Review=todo");
   await expect(task.stage("Requirements")).toHaveCount(0);
   await expect(task.nowBar.getByText("Approve this plan and start the build?")).toBeVisible();
   await shot(page, "quick-waiting-on-plan");

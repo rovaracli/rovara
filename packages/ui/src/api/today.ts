@@ -9,6 +9,7 @@ import { useWorkTasks, waitsInLine, type ReadTask } from "./work-read.js";
 import { homeExtras, type ApprovedBy } from "./home-extras.js";
 import { taskMerged } from "./task-merged.js";
 import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
+import { MACHINE_START_WORDS } from "../text/machine-start.js";
 
 /** How long a finished task stays under "Recently done". */
 export const RECENTLY_DONE_DAYS = 7;
@@ -55,6 +56,8 @@ export interface TodayRow {
  headline: string;
  /** The one primary action Code offers this reader, if any. */
  action?: TaskViewAction | undefined;
+ /** A question's answer options, when Code sends them (`needs.options`): the row shows them as buttons. Without them the row keeps "Answer the question". */
+ answers?: readonly string[] | undefined;
  /** The proof in one line, on a row that asks for a merge ("Proven 2 of 2 · 1 not checked"). */
  proofLine?: string | undefined;
  updatedAt: string;
@@ -120,12 +123,13 @@ function rowOf(task: ReadTask, view: OneTaskView): TodayRow {
  const merging = view.wait?.code === "READY_TO_MERGE" || view.prs.some(pr => pr.state === "open");
  const ask = askOf(view), queue = view.status === "queued" || waitsInLine(task) ? queueRowLine(task) ?? queueNoteLine(extras.queue) : undefined, pull = view.prs.find(one => one.state === "open" || one.state === "draft"), counts = view.status === "needs_you" && merging ? proofCounts(view) : undefined;
  return {
-  id: task.taskId, title: view.title.trim() === "" ? task.title : view.title, project: view.project.name, status: view.status, word, headline: bodyOf(view.headline, ask),
+  id: task.taskId, title: view.title.trim() === "" ? task.title : view.title, project: view.project.name, status: view.status, word, headline: starting ? MACHINE_START_WORDS : bodyOf(view.headline, ask),
   ...(ask === undefined ? {} : { ask }),
   ...(view.action === undefined ? {} : { action: view.action }),
   ...(view.secondary.length === 0 ? {} : { secondary: view.secondary }),
   ...(view.status === "needs_you" && merging ? { proofLine: proofLine(view) } : {}),
   ...(counts === undefined ? {} : { proofCounts: counts }),
+  ...(view.wait?.code === "QUESTION" && extras.needs?.options !== undefined ? { answers: extras.needs.options } : {}),
   ...(extras.reason === undefined ? {} : { reason: extras.reason }),
   ...(extras.approvedBy === undefined ? {} : { approvedBy: extras.approvedBy }),
   ...(extras.direct === true ? { direct: true } : {}),
@@ -164,14 +168,22 @@ export function todayOf(tasks: readonly ReadTask[], now: Date, legacy?: NeedsYou
 }
 
 /**
+ * Whether any row still lacks Code's task view and could still need a person. A finished task (closed, cancelled, merged, succeeded, failed or interrupted) has no view and nothing to ask, so it never brings the old reads in.
+ */
+export function lackingView(tasks: readonly ReadTask[] | undefined): boolean {
+ const finished = new Set<string | undefined>(["CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "INTERRUPTED"]);
+ return tasks?.some(task => task.view === undefined && !finished.has(task.status) && !taskMerged(task)) ?? false;
+}
+
+/**
  * Today's lists from the one task-list read. `poll` (the Today page only) reads it again every TODAY_REFRESH_MS while visible; the sidebar reads it once and shares the result.
  * `count` is the one "Needs you" number the sidebar says too. While a row lacks a view, the old count's reads join in (and only then), and the lists wait for them.
  */
 export function useToday(enabled = true, poll = false) {
  const [legacy, setLegacy] = useState(false);
  const tasks = useWorkTasks(enabled, poll ? (legacy ? TODAY_LEGACY_REFRESH_MS : TODAY_REFRESH_MS) : undefined);
- // A closed, cancelled or merged task has no view (Code sends none for it) and nothing to ask: only a row that could still need a person brings the old reads in.
- const lacking = tasks.data?.some(task => task.view === undefined && task.status !== "CLOSED" && task.status !== "CANCELLED" && !taskMerged(task)) ?? false;
+ // A finished task has no view (Code sends none for it) and nothing to ask: only a row that could still need a person brings the old reads in.
+ const lacking = lackingView(tasks.data);
  if (lacking !== legacy) setLegacy(lacking);
  const old = useNeedsYou(enabled && lacking);
  const today = useMemo(() => tasks.data === undefined || (lacking && old.needs === undefined) ? undefined : todayOf(tasks.data, new Date(), lacking ? old.needs : undefined), [tasks.data, lacking, old.needs]);

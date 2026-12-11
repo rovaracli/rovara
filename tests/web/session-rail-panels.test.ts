@@ -85,7 +85,7 @@ it("Changes lists each file the agent edited once, repo-relative, with the pull 
 
 it("Proof lists the recorded results the task page counts", async () => {
  const f = mount();
- const panel = await open("Proof");
+ const panel = await open("Check");
  await waitFor(() => expect(panel.textContent).toContain("Checks that ran: 2"));
  expect(panel.textContent).toContain("Unit tests");
  expect(panel.textContent).toContain("Plan review");
@@ -194,7 +194,7 @@ it("a failed tool call says why on its line, outside Details", async () => {
 // G1204-116: the rail says how many checks ran in one place, once, never as a second count above the requirements' count.
 it("Proof says how many checks ran once, beside the checks, when Code counts the requirements", async () => {
  const f = mount({ evidence: { ...PROOF, requirements: { total: 3, proven: 1, results: [{ id: "R1", result: "proven", basis: "file_content" }, { id: "R2", result: "not_tested" }, { id: "R3", result: "not_tested" }] } } });
- const panel = await open("Proof");
+ const panel = await open("Check");
  await waitFor(() => expect(panel.textContent).toContain("Checks that ran: 2"));
  expect(panel.textContent).not.toContain("recorded results");
  expect(panel.textContent.split("Checks that ran: 2")).toHaveLength(2);
@@ -206,12 +206,12 @@ it("Proof says how many checks ran once, beside the checks, when Code counts the
 it("Proof lists the planned checks before any result is recorded", async () => {
  const checkPlan = [{ id: "c1", label: "Unit tests", does: "runs npx vitest run", direction: "should fail now and pass after the change", builtin: false, claims: ["R1"], other: [] }];
  const f = mount({ plan: { ...PLAN, checkPlan }, evidence: { items: [] } });
- const panel = await open("Proof");
+ const panel = await open("Check");
  await waitFor(() => expect(within(panel).getByLabelText("Planned checks")).toBeTruthy());
  expect(within(panel).getByLabelText("Planned checks").textContent).toContain("Unit tests");
  f.close();
  const none = mount({ evidence: { items: [] } });
- const quiet = await open("Proof");
+ const quiet = await open("Check");
  await waitFor(() => expect(quiet.textContent).toContain("No checks have run yet."));
  expect(within(quiet).queryByLabelText("Planned checks")).toBeNull();
  none.close();

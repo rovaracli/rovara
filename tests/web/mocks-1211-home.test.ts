@@ -7,9 +7,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { TodayScreen, OFFER_RETRY_MS } from "../../packages/ui/src/screens/today/TodayScreen.js";
 import { WorkPreviewScreen } from "../../packages/ui/src/screens/work/WorkPreviewScreen.js";
-import { askOf, bodyOf, proofCounts, todayOf } from "../../packages/ui/src/api/today.js";
+import { askOf, bodyOf, lackingView, proofCounts, todayOf } from "../../packages/ui/src/api/today.js";
 import { homeExtras, approvedByWords } from "../../packages/ui/src/api/home-extras.js";
 import { queueRowLine } from "../../packages/ui/src/text/queue-line.js";
+import { MACHINE_START_WORDS } from "../../packages/ui/src/text/machine-start.js";
 import { readTask, workRows } from "../../packages/ui/src/api/work-read.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { AppHostProvider, type ApiResponse } from "../../packages/ui/src/host.js";
@@ -210,4 +211,45 @@ it("a row with no view that could still need a person does bring the old reads i
  const paths: string[] = [];
  mountToday([rowFixture("t1aaaaaaaaaaaaaaaaaa", viewFixture("t1", PLAN_VIEW as never)), rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined, { status: "RUNNING" })], 1280, path => { paths.push(path.split("?")[0]!);return undefined; });
  await waitFor(() => expect(paths.filter(path => path === "/v1/app/decisions" || path === "/v1/app/home").length).toBeGreaterThan(0));
+});
+
+it("a finished row with no view (closed, cancelled, merged, succeeded, failed, interrupted) never brings the old reads in; a running one does", () => {
+ const one = (status: string, extra: Record<string, unknown> = {}) => read([rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined, { status, ...extra })]);
+ for (const status of ["CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "INTERRUPTED"]) expect(lackingView(one(status)), status).toBe(false);
+ expect(lackingView(one("RUNNING"))).toBe(true);
+ expect(lackingView(one("STARTING"))).toBe(true);
+ expect(lackingView(undefined)).toBe(false);
+ expect(lackingView([...one("FAILED"), ...one("RUNNING")])).toBe(true);
+});
+
+it("a starting row says only the Starting badge and the machine words, never Code's Building headline", async () => {
+ const [starting] = read([rowFixture("tsaaaaaaaaaaaaaaaaaa", viewFixture("ts", { status: "working", stage: "build", title: "Speed up the search index", headline: "Building. Running tests, 2 of 3." }), { status: "STARTING" })]);
+ const row = todayOf(starting === undefined ? [] : [starting], new Date(NOW)).working[0];
+ expect(row?.word).toBe("Starting");
+ expect(row?.headline).toBe(MACHINE_START_WORDS);
+ expect(row?.headline).not.toContain("Building");
+ // A running task keeps Code's headline; so does one that waits in a line.
+ const [running] = read([rowFixture("trbbbbbbbbbbbbbbbbbb", viewFixture("tr", { status: "working", stage: "build", title: "Add pagination", headline: "Building. Running tests, 2 of 3." }))]);
+ expect(todayOf(running === undefined ? [] : [running], new Date(NOW)).working[0]?.headline).toBe("Building. Running tests, 2 of 3.");
+ // The Tasks list says the same words.
+ const rows = workRows(read([rowFixture("tsaaaaaaaaaaaaaaaaaa", viewFixture("ts", { status: "working", stage: "build", title: "Speed up the search index", headline: "Building. Running tests, 2 of 3." }), { status: "STARTING" })]), [], new Date(NOW));
+ expect(rows[0]?.line).toBe(MACHINE_START_WORDS);
+});
+
+it("a question row shows the answers Code sends as buttons with Write an answer; with none it keeps Answer the question", async () => {
+ const question = (needs: unknown) => viewFixture("t4", { status: "needs_you", stage: "plan", title: "Rename the billing settings page", headline: "Rovara can't go on without this.", move: { who: "you" }, wait: { code: "QUESTION" }, action: { id: "answer", label: "Answer the question", allowed: true }, ...(needs === undefined ? {} : { needs }) } as never);
+ mountToday([rowFixture("t4aaaaaaaaaaaaaaaaaa", question({ reason: "You asked for this task.", options: ["Yes", "No"] }))]);
+ const row = await screen.findByTestId("today-row"), answers = within(row).getByTestId("today-answers");
+ expect(within(answers).getAllByRole("link").map(link => link.textContent)).toEqual(["Yes", "No", "Write an answer"]);
+ expect(within(answers).getByRole("link", { name: "Yes" }).getAttribute("href")).toBe("/app/sessions/ses_t4aaaaaaaaaaaaaaaaaa?action=answer&answer=Yes");
+ expect(within(row).queryByTestId("today-action")).toBeNull();
+ cleanup();
+ for (const needs of [undefined, { reason: "You asked for this task." }, { reason: "You asked for this task.", options: ["Yes"] }, { reason: "You asked for this task.", options: ["Yes", 4] }, { reason: "You asked for this task.", options: "Yes" }]) {
+  mountToday([rowFixture("t4aaaaaaaaaaaaaaaaaa", question(needs))]);
+  const plain = await screen.findByTestId("today-row");
+  expect(within(plain).getByTestId("today-action").textContent).toBe("Answer the question");
+  expect(within(plain).queryByTestId("today-answers")).toBeNull();
+  cleanup();
+ }
+ expect(homeExtras(question({ reason: "r", options: ["Yes", "yes"] })).needs?.options).toBeUndefined();
 });

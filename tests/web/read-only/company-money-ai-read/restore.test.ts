@@ -40,21 +40,22 @@ describe('Unavailable steps on the AI and spending page', () => {
  const refusedModels = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'security_review'].map(stage => ({ stage, setting: null, effective: null, refused: true })) } };
  it('says what is wrong in plain words, with How we work step names, and offers a way to choose a model', async () => {
   spendingPage({ agentModels: refusedModels });
-  const table = await screen.findByRole('table', { name: 'Effective step models' });
+  const table = await screen.findByRole('table', { name: 'Model for each step' });
   await waitFor(() => expect(within(table).getAllByText(/Unavailable: no model your AI source offers can run this step/u).length).toBeGreaterThan(0));
-  for (const name of ['Understand', 'Plan', 'Security review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
-  expect(within(table).getAllByRole('button', { name: 'Choose a model' }).length).toBe(3);
+  // The four step names: Understand and Security review are part of Plan and Review. A step with a refused pick keeps its picker.
+  for (const name of ['Plan', 'Review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
+  expect(within(table).queryByText('Understand')).toBeNull(); expect(within(table).queryByText('Security review')).toBeNull();
+  expect(within(table).getByRole('combobox', { name: 'Plan' })).toBeTruthy();
  });
  it('says in each row of a group of steps which step shares its model (Understand with Plan, Code review with Security review)', async () => {
   const served = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'plan_check', 'code_review', 'security_review'].map(stage => ({ stage, setting: null, refused: false, effective: { model: 'fixture-model', companyDefault: true } })) } };
   spendingPage({ agentModels: served });
-  const table = await screen.findByRole('table', { name: 'Effective step models' });
-  await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(4));
-  const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '').find(text => text.includes('Also used for')) ?? '';
-  expect(rowOf('Understand')).toContain('Also used for Plan');
-  expect(rowOf('Plan')).toContain('Also used for Understand');
-  expect(rowOf('Code review')).toContain('Also used for Security review');
-  expect(rowOf('Security review')).toContain('Also used for Code review');
+  const table = await screen.findByRole('table', { name: 'Model for each step' });
+  // Four rows now: the pick for Plan also covers Understand and the pick for Review also covers the security review (said once, under the Review picker).
+  await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(1));
+  const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '')[0] ?? '';
+  expect(rowOf('Review')).toContain('Also used for Security review');
+  expect(within(table).queryByText('Understand')).toBeNull();
   expect(within(table).queryAllByText(/Plan check.*Also used for/u)).toEqual([]);
  });
 });
@@ -222,7 +223,7 @@ describe('company and learning model Save where the step models are not served',
   const { models } = await import('./fixtures.js');
   mount('/app/admin/ai-spending', async r => r.path === '/v1/app/me' ? { status: 200, body: identity } : r.path === '/v1/app/org/agent-models' ? { status: 200, body: { ...models, canChange: false } } : reply(r));
   await screen.findByRole('heading', { name: 'AI and spending', level: 1 });
-  await screen.findByRole('table', { name: 'Effective step models' });
+  await screen.findByRole('table', { name: 'Model for each step' });
   expect(screen.queryByRole('button', { name: 'Change a model' })).toBeNull();
  });
  it('a failed (not "not served") step-models read still hides it: no save without a read', async () => {

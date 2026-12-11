@@ -19,7 +19,8 @@ import { VisibleText } from "../../design/VisibleText.js";
 const PER_TASK_MAX_USD = 1_000_000;
 export const PROJECT_SPEND_WORDS = Object.freeze({
  title: "Limit for one task",
- about: "A task asks to keep going when it reaches its limit. That adds half the limit (at least $5); the task's owner or a co-owner can choose Keep going, up to the company's limit for one task.",
+ // Shown after `ceilingWords`, which already says what Keep going adds and who may choose it: this says only when a task asks, so no sentence is said twice.
+ about: "A task asks to keep going when it reaches its limit.",
  same: "Same as company",
  sameText: "Each task starts with the company's default task limit.",
  own: "Set for this project",

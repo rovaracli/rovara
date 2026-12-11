@@ -522,6 +522,7 @@
 .les2-card{border:1px solid var(--rv-border);border-radius:var(--rv-radius-md);background:var(--rv-bg-raised);padding:var(--rv-space-4) var(--rv-space-5);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--rv-space-3) var(--rv-space-5);align-items:center}
 .les2-card h3{margin:0 0 var(--rv-space-1);font:600 var(--rv-font-lg)/1.4 var(--rv-font-ui)}
 .les2-card p{margin:0}
+.les2-card fieldset.g4-writes{border:0;margin:0;padding:0;min-width:0}
 .les2-sentence{color:var(--rv-text-muted)}
 .les2-meta{margin-top:var(--rv-space-2)!important}
 .les2-warn{margin-top:var(--rv-space-1)!important;color:var(--rv-status-needs-you);font-size:var(--rv-font-sm)}

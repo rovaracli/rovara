@@ -39,27 +39,24 @@ it('the readers keep a friendly name next to an id, drop one that is not a plain
  expect(readEngineModel({ model: 'zai.glm-5', source: 'company', offered: ['zai.glm-5'], preselect: 'zai.glm-5', canChange: true, displayNames: { 'zai.glm-5': 'GLM 5' } }).displayNames).toEqual({ 'zai.glm-5': 'GLM 5' });
  expect(readEngineModel({ model: 'zai.glm-5', source: 'company', offered: ['zai.glm-5'], preselect: 'zai.glm-5', canChange: true }).displayNames).toBeUndefined();
 });
-it('the AI and spending page shows the friendly names in the offered list and the step table, with the id in a tooltip and in small text', async () => {
+it('the AI and spending page shows the friendly names in the offered list and the step table', async () => {
  mount('/app/admin/ai-spending', transport(page({ displayNames: { 'zai.glm-5': 'GLM 5', 'gpt-5': 'GPT-5' } }, 'GLM 5')));
- const table = await screen.findByRole('table', { name: 'Effective step models' });
+ const table = await screen.findByRole('table', { name: 'Model for each step' });
  const build = within(table).getAllByRole('row').find(row => within(row).queryByText('Build'))!;
  expect(build.textContent).toContain('GLM 5');
- expect(build.querySelector('[title="zai.glm-5"]')).not.toBeNull();
- expect(build.querySelector('small.g2-model-id')?.textContent?.trim()).toBe('zai.glm-5');
  const offered = (await screen.findByText(/^Models (you can use|offered through)/u)).closest('section')!;
  expect(offered.textContent).toContain('GLM 5, GPT-5');
  expect(offered.querySelector('[title="zai.glm-5, gpt-5"]')?.textContent).toBe('GLM 5, GPT-5');
+ expect(within(build).getByTestId('step-until-build').textContent).toContain('GLM 5');
  expect(table.textContent).not.toMatch(/Claude|undefined/u);
 });
 it('falls back to the id (as before) for a model that has no friendly name, and a Claude id keeps its plain-English name', async () => {
  mount('/app/admin/ai-spending', transport({ ...page({}), offered: ['zai.glm-5', 'claude-sonnet-4-5'], steps: [{ stage: 'build', setting: null, effective: { model: 'zai.glm-5', companyDefault: true }, refused: false }, { stage: 'plan', setting: null, effective: { model: 'claude-sonnet-4-5', companyDefault: true }, refused: false }] }));
- const table = await screen.findByRole('table', { name: 'Effective step models' });
+ const table = await screen.findByRole('table', { name: 'Model for each step' });
  const build = within(table).getAllByRole('row').find(row => within(row).queryByText('Build'))!;
  expect(build.textContent).toContain('zai.glm-5');
- expect(build.querySelector('small.g2-model-id')).toBeNull();
  const plan = within(table).getAllByRole('row').find(row => within(row).queryByText('Plan'))!;
  expect(plan.textContent).toContain('Claude Sonnet 4.5');
- expect(plan.querySelector('small.g2-model-id')?.textContent?.trim()).toBe('claude-sonnet-4-5');
 });
 it('the replaced-default line uses the friendly names of both models', async () => {
  mount('/app/admin/ai-spending', transport(page({}), { model: 'gpt-5', source: 'install', defaultNotOffered: 'zai.glm-5', offered: ['gpt-5'], preselect: 'gpt-5', displayNames: { 'gpt-5': 'GPT-5', 'zai.glm-5': 'GLM 5' } }));

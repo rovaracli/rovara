@@ -1,7 +1,7 @@
 // "AI sources" (mocks 12-11 frame 10): every connected source is a row, the ones in the order first with their place, then a connected one the order leaves out, so "3 connected, 2 in your order" matches the list.
 // Built from the one model-sources read (order and sources[]: connected, available, inOrder). Nothing is added that the read does not say.
 import type { ReactNode } from 'react';
-import { Group, Text } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { DataTable, type Column } from '../../design/DataTable.js';
 import { whoBills } from '../../api/admin-spend-split.js';
 import { OWN_KEY_CHECKED_AFTER, sourceLabel, type SourceOrderId } from '../admin/models/source-order.js';
@@ -22,9 +22,15 @@ export const connectedCount = (rows: readonly SourceRow[]) => rows.filter(row =>
 const chip = (state: SourceRow['state']) => state === 'connected' ? <FactChip icon="tick">Connected</FactChip> : state === 'not-connected' ? <FactChip dashed>Not connected</FactChip> : state === 'not-available' ? <FactChip dashed>Not available</FactChip> : <Unknown />;
 type Snapshot = { order: readonly SourceOrderId[]; sources: readonly Fact[] };
 /** The card shell stays mounted while the read loads or fails, so "Connect company AI" and its open dialog never unmount with the read. */
+/** The one wording for the counts, from the same rows the table lists: "3 connected · 2 in your order". Nothing when the read left a source's state unanswered or listed no row. */
+export function sourceCountWords(snapshot: Snapshot): string | undefined {
+ const rows = sourceRows(snapshot);
+ if (snapshot.sources.length === 0 || rows.length === 0 || rows.some(row => row.state === 'unknown')) return undefined;
+ return `${String(connectedCount(rows))} connected · ${String(rows.filter(row => row.inOrder).length)} in your order`;
+}
 export function SourcesCard({ snapshot, actions, children }: { snapshot: Snapshot | undefined; actions: ReactNode; children: ReactNode }) {
- const rows = snapshot === undefined ? [] : sourceRows(snapshot), connected = connectedCount(rows);
- return <Card title="AI sources" label="Source inventory" sub="Rovara tries the first source. If it can't answer, it tries the next one." actions={<>{snapshot !== undefined && snapshot.sources.length > 0 && rows.every(row => row.state !== 'unknown') && <span className="g2-sec-right" data-testid="source-count">{`${String(connected)} connected · ${String(snapshot.order.length)} in your order`}</span>}{actions}</>}>{children}</Card>;
+ const words = snapshot === undefined ? undefined : sourceCountWords(snapshot);
+ return <Card title="AI sources" label="Source inventory" sub="Rovara tries the first source. If it can't answer, it tries the next one." actions={<>{words !== undefined && <span className="g2-sec-right" data-testid="source-count">{words}</span>}{actions}</>}>{children}</Card>;
 }
 export function SourcesBody({ snapshot }: { snapshot: Snapshot }) {
  const rows = sourceRows(snapshot);
@@ -35,7 +41,6 @@ export function SourcesBody({ snapshot }: { snapshot: Snapshot }) {
   { key: 'state', title: 'State', render: row => chip(row.state) },
  ];
  return <>
-  {rows.length === 0 && snapshot.sources.length === 0 ? <Group gap="xs"><Unknown /><Text size="sm" role="status">No source order was served.</Text></Group> : null}
   {rows.length === 0 ? null : <DataTable caption="AI sources" columns={columns} rows={rows} rowKey={row => row.id} />}
   {rows.some(row => row.state === 'connected' && row.id !== 'rovara') && <Text size="sm" c="dimmed" mt="sm">{OWN_KEY_CHECKED_AFTER}</Text>}
  </>;

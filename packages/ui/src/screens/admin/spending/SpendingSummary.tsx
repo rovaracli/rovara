@@ -44,7 +44,8 @@ export function useOrgSpendRead() {
 const monthName = (month: string | undefined) => { const at = month === undefined ? Number.NaN : Date.parse(month + "-01T00:00:00Z"); return Number.isNaN(at) ? "this month" : new Date(at).toLocaleString("en-US", { month: "long", timeZone: "UTC" }); };
 const dayName = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
 
-const numStyle = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } as const;
+// An amount stays on one line: Mantine's Text sets its own text-wrap, so `textWrap` is set too (a wrapped "$268." / "about" was clipped by the table).
+const numStyle = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textWrap: "nowrap" } as const;
 /** A right-aligned amount. */
 const Num = ({ children }: { children: React.ReactNode }) => <Text span ta="right" style={numStyle}>{children}</Text>;
 const Muted = ({ children, ...rest }: { children: React.ReactNode; "data-testid"?: string }) => <Text c="dimmed" {...rest}>{children}</Text>;
@@ -66,12 +67,13 @@ function StillCounting({ read, at }: { read: OrgSpendRead; at: number }) {
  if (part.kind === "unread") return <Muted data-testid="unconfirmed-spend">Couldn&apos;t check the part still being counted. The totals are right as of {timeOf(at) ?? "the last read"}.</Muted>;
  return <Muted data-testid="unconfirmed-spend"><Money usd={part.usd} /> of the {read.spentUsd === undefined ? "month's spending" : <Money usd={read.spentUsd} />} is still being counted and may change by a few cents. It is already in Spent.</Muted>;
 }
-const AboutMoney = ({ usd, estimated }: { usd: number; estimated: boolean }) => <>{estimated && <Text span c="dimmed">about </Text>}<Money usd={usd} /></>;
+// "about $268.40" may break after "about" in a narrow card but never inside the amount, so it is shown whole (the column is never clipped).
+const AboutMoney = ({ usd, estimated }: { usd: number; estimated: boolean }) => <>{estimated && <Text span c="dimmed">about </Text>}<span style={{ whiteSpace: "nowrap" }}><Money usd={usd} /></span></>;
 function BySource({ rows }: { rows: readonly SourceSpend[] }) {
  const columns: readonly Column<SourceSpend>[] = [
   { key: "source", title: "Source", render: row => <><b><VisibleText text={sourceLabel(row.source)} /></b>{row.note !== undefined && <Text size="sm" c="dimmed"><VisibleText text={row.note} /></Text>}</> },
-  { key: "bills", title: "Who bills you", render: row => whoBills(row.source) },
-  { key: "spent", title: "Spent", render: row => <Num><AboutMoney usd={row.spentUsd} estimated={row.estimated} /></Num> },
+  { key: "bills", title: "Who bills you", render: row => <span className="rv-wrap-cell">{whoBills(row.source)}</span> },
+  { key: "spent", title: "Spent", render: row => <span className="rv-wrap-cell" style={{ fontVariantNumeric: "tabular-nums", textAlign: "right", display: "block" }}><AboutMoney usd={row.spentUsd} estimated={row.estimated} /></span> },
  ];
  const total = rows.reduce((sum, row) => sum + row.spentUsd, 0);
  return <AdminSection title="By AI source" note="Who sends the bill for the AI the tasks used.">

@@ -18,7 +18,7 @@ it('when no step can run, one alert says so above the table, beside Change a mod
  expect(alert.textContent).toBe("Your AI sources can't run the current models. Pick models they can run.");
  const section = alert.closest('section')!;
  expect(within(section).getByRole('button', { name: 'Change a model' })).toBeTruthy();
- expect(alert.compareDocumentPosition(within(section).getByRole('table', { name: 'Effective step models' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(alert.compareDocumentPosition(within(section).getByRole('table', { name: 'Model for each step' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 it('says so too when only some steps are refused', async () => {
  mount('/app/admin/ai-spending', transport(models, openAi));
@@ -27,7 +27,7 @@ it('says so too when only some steps are refused', async () => {
 it('says nothing extra while every step can run', async () => {
  const allRun = readAgentModels({ revision: 3, canChange: true, offered: ['gpt-5'], steps: [{ stage: 'build', setting: null, effective: { model: 'gpt-5', companyDefault: true }, refused: false }] });
  mount('/app/admin/ai-spending', transport(allRun, openAi));
- await screen.findByRole('table', { name: 'Effective step models' });
+ await screen.findByRole('table', { name: 'Model for each step' });
  expect(screen.queryByText(/can't run the current models/u)).toBeNull();
 });
 
@@ -38,6 +38,6 @@ it("says which model Rovara is using when the default model is one the sources c
 });
 it("says nothing about a replaced default while the company's default is offered", async () => {
  mount('/app/admin/ai-spending', transport(models, openAi));
- await screen.findByRole('table', { name: 'Effective step models' });
+ await screen.findByRole('table', { name: 'Model for each step' });
  expect(screen.queryByText(/Rovara is using/u)).toBeNull();
 });

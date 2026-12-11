@@ -137,7 +137,12 @@ describe("frame 10: Admin Models", () => {
    expect(plan.options[plan.selectedIndex]!.textContent).toBe("Most capable");
    expect(screen.queryByTestId("step-pick-understand")).toBeNull(); expect(screen.queryByTestId("step-pick-security_review")).toBeNull();
    expect(within(screen.getByTestId("step-pick-plan_check")).getByRole("combobox")).toBeTruthy();
-   expect(within(table).getByText(/Rovara chooses the model for this step/)).toBeTruthy();
+   // Check has no stage of its own in this read: a disabled picker with the model tasks use (the company model) and the reason, and the footnote says so.
+   const check = screen.getByTestId("step-fixed-check"), fixed = within(check).getByRole<HTMLSelectElement>("combobox");
+   expect(fixed.disabled).toBe(true); expect(fixed.options[fixed.selectedIndex]!.textContent).toBe("Most capable");
+   expect(check.textContent).toContain("Tasks use this model for this step. It can't be changed here yet.");
+   expect(document.body.textContent).toContain("Check shows its picker greyed out");
+   expect(document.body.textContent).not.toContain("Each step has a picker.");
    expect(document.body.textContent).not.toMatch(/Understand and plan|Review \(code and security\)/u);
   } finally { f.close(); }
  });

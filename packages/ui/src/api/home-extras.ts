@@ -8,7 +8,7 @@ const text = (value: unknown, max = 300): string | undefined => typeof value ===
 /** Who decided a plan, and when (`approvedBy: { by: { id, name }, at }`). */
 export interface ApprovedBy { name: string; at?: string | undefined }
 /** `needs`: why this item needs this reader, and the one move. `actionId` is set only for a low-risk move this reader may press from Home (through the one task action door); `href` opens the task. */
-export interface HomeNeeds { reason: string; actionId?: string | undefined; actionLabel?: string | undefined; href?: string | undefined }
+export interface HomeNeeds { reason: string; actionId?: string | undefined; actionLabel?: string | undefined; href?: string | undefined; /** A question's answer options (`needs.options`: two to four short answers). Code sends none yet; with none, the row keeps "Answer the question". */ options?: readonly string[] | undefined }
 /** `queue`: the place in line (1 is next) and Code's sentence. */
 export interface QueueNote { place: number; words?: string | undefined }
 export interface HomeExtras {
@@ -29,7 +29,14 @@ function needsOf(raw: unknown): HomeNeeds | undefined {
  const reason = text(raw["reason"], 200);
  if (reason === undefined) return undefined;
  const actionId = text(raw["actionId"], 80), actionLabel = text(raw["actionLabel"], 60), href = text(raw["href"], 2048);
- return { reason, ...(actionId === undefined ? {} : { actionId }), ...(actionLabel === undefined ? {} : { actionLabel }), ...(href === undefined ? {} : { href }) };
+ const options = optionsOf(raw["options"]);
+ return { reason, ...(actionId === undefined ? {} : { actionId }), ...(actionLabel === undefined ? {} : { actionLabel }), ...(href === undefined ? {} : { href }), ...(options === undefined ? {} : { options }) };
+}
+/** Two to four distinct short answers; anything else (no field, a wrong shape, one bad entry) is no options at all, never a part of them. */
+function optionsOf(raw: unknown): readonly string[] | undefined {
+ if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4) return undefined;
+ const picked = raw.map(one => text(one, 40));
+ return picked.every((one): one is string => one !== undefined) && new Set(picked.map(one => one.toLowerCase())).size === picked.length ? picked : undefined;
 }
 function approvedByOf(raw: unknown): ApprovedBy | undefined {
  if (!isRecord(raw) || !isRecord(raw["by"])) return undefined;

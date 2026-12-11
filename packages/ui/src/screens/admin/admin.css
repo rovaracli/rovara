@@ -109,6 +109,7 @@ html body :where(.rv-admin-surface) :where(.rv-button)+:where(section){margin-to
 .rv-stats[data-month] .rv-stat-value{font-size:28px;font-weight:600}
 [data-spend-split]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:var(--rv-space-4);align-items:start}
 [data-spend-split]>.rv-admin-card{margin-block:0}
+[data-spend-split] .rv-wrap-cell{white-space:normal}
 /* Admin on a phone (frame 11, J-08g): the side menu is one picker, the tabs scroll sideways, tables are stacked rows (a cell's own heading is its data-label). */
 [data-admin-phone] .rv-admin-card{padding:var(--rv-space-3) var(--rv-space-4)}
 [data-admin-phone] .rv-stats[data-month]{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--rv-space-3)}

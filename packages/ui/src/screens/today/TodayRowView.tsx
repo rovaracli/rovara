@@ -48,7 +48,13 @@ function Actions({ row, narrow }: { row: TodayRow; narrow: boolean }) {
  const action = row.action, to = (id: string) => row.to + "?action=" + encodeURIComponent(id), full = narrow ? { width: "100%" } : {};
  return <Box style={{ display: "flex", flexDirection: "column", alignItems: narrow ? "stretch" : "flex-end", gap: 8, minWidth: narrow ? 0 : "8rem" }}>
   {!narrow && <Text size="sm" c="dimmed" component="span"><RelativeTime at={row.updatedAt} /></Text>}
-  {action !== undefined && (action.allowed
+  {action?.allowed === true && row.answers !== undefined
+   // A question with answers Code sent: each is a button (and "Write an answer"); a choice opens the task at the question with that answer named in the address, so nothing is sent from here.
+   ? <Box style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: narrow ? "stretch" : "flex-end" }} data-testid="today-answers">
+    {row.answers.map(answer => <MButton key={answer} component={Link} to={to(action.id) + "&answer=" + encodeURIComponent(answer)} size="sm" {...full}><VisibleText text={answer} /></MButton>)}
+    <MButton component={Link} to={to(action.id)} size="sm" variant="default" {...full}>Write an answer</MButton>
+   </Box>
+  : action !== undefined && (action.allowed
    ? row.direct === true && row.sessionId !== undefined && row.version !== undefined && action.href === undefined && action.confirm === undefined
     ? <DirectButton row={{ ...row, sessionId: row.sessionId, version: row.version }} action={action} narrow={narrow} />
     : action.href !== undefined && /^https:\/\//u.test(action.href)
