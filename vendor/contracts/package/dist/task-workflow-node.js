@@ -4,6 +4,7 @@ import { testStrengthKept } from "./mutation-auto.js";
 import { ANSWER_EVERY_QUESTION_MESSAGE, INTENT_ANSWER_MAX_CHARS, INTENT_ANSWER_SOURCES, INTENT_QUESTIONS_MAX, INTENT_RESTATEMENT_MAX, IntentAnswerSchema, IntentAssessmentSchema, UNDERSTAND_ROUNDS_MAX, UNDERSTAND_TIMED_OUT_MESSAGE, CI_FIX_PROBLEMS_MAX, CI_FIX_ROUNDS_MAX, CONFLICT_ROUNDS_MAX, FEEDBACK_AUTO_ROUNDS_MAX, ciFixUnrelatedMessage, isCiFixBlockReason, isBranchSyncBlockReason, isBranchConflictAskReason, isCiFixRetryReason, CONFLICT_PATHS_MAX, SYNC_FAILURES_MAX, SYNC_BACKOFF_MINUTES, isBranchSyncGiveUpReason, intentAssessmentDuplicateIds, intentAssumptionLine, plainAnswerText, PLAN_CRITIC_REVISIONS_MAX, PlanCritiqueSchema, FEEDBACK_AUTONOMY_ACTOR_ID, FEEDBACK_CI_CHECKS_MAX, WorkflowFeedbackAutonomySchema, } from "./rovara-code.js";
 import { INTENT_NOT_WAITING_MESSAGE } from "./errors.js";
 import { stopRecordOf } from "./stop-record.js";
+import { blockStopMember, reviewBlockStop } from "./typed-stop-words.js";
 import { designReviewActive, designReviewAwaitsDesign, rearmedDesignReview, workflowIsDesignReviewing } from "./design-review-state.js";
 import { redactText } from "./redaction.js";
 import { BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_ACTION_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_SEND_BACK_LIMIT, WorkflowDecisionRecordSchema, withoutCheckMarks } from "./task-workflow.js";
@@ -15,6 +16,8 @@ import { WorkflowProposedCheckInputSchema, workflowCheckCommandText, feedbackRep
 import { E2EQualifiedRoundSchema } from "./e2e.js";
 import { isNoCodeChangedReason } from "./no-change-findings.js";
 import { unplannedTestChangeProblems } from "./test-changes.js";
+import { loginBypassProblems } from "./login-bypass.js";
+import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from "./override.js";
 export function workflowOwnerAuthorized(legacyOwnerId, actorId, authority) {
     if (!ActorIdSchema.safeParse(actorId).success)
         return false;
@@ -357,7 +360,7 @@ export const AppNoteSchema = z.object({
     /** Set when the message was also given live to a running step's session (live steer): the next step shows it as already given, not as a fresh message. */
     liveDeliveredAt: z.string().datetime().optional(),
     /** Where the person sent it from: the website, a Slack thread or a Linear issue. Absent on a note from before channels (the website's). */
-    channel: z.enum(["web", "slack", "linear"]).optional(),
+    channel: z.enum(["web", "slack", "linear", "github"]).optional(),
     /** The chat's or tracker's own name for the message (a Slack timestamp, a Linear activity id): where the "Seen" receipt is posted. Never shown to a model. */
     replyRef: z.string().min(1).max(200).optional(),
     /** When Rovara read it: set when it was given live to the running step, or when the next step's prompt took it. */
@@ -693,6 +696,11 @@ export const WorkflowDecisionRequestSchema = z.object({
     acknowledgedRunLimitUsd: z.number().nonnegative().max(100_000).optional(),
     /** Approving a coding plan that lists parts under "Not in this plan": the person accepted that they are left out. The broker refuses the approval without it. */
     acknowledgedNotInPlan: z.literal(true).optional(),
+    /**
+     * Owner decision 2026-12-11: approving a plan whose plan check still stands with blocking problems ("Approve anyway"): the reason the person typed (at least OVERRIDE_REASON_MIN characters), how many problems they saw and the digest of the
+     * list they saw. The gate refuses it unless the plan check's blocking problems are exactly that list now. It is never sent to the engine: the decision's own reason carries "Approved anyway by <name>: <reason>".
+     */
+    overridePlanCheck: z.object({ reason: z.string().min(OVERRIDE_REASON_MIN).max(OVERRIDE_REASON_MAX), problemCount: z.number().int().min(1).max(100), problemsDigest: DigestSchema }).strict().optional(),
 }).strict().refine((request) => request.artifactDigest !== undefined, { message: "a workflow decision must name the current artifact digest", path: ["artifactDigest"] })
     .superRefine((request, context) => {
     if (request.selectedOptionalCheckIds !== undefined && new Set(request.selectedOptionalCheckIds).size !== request.selectedOptionalCheckIds.length) {
@@ -822,16 +830,6 @@ export function recordWorkflowVerification(currentInput, input) {
     });
 }
 /**
- * TE-C6 -> B5: the tests the workflow's current code has as flaky on the change (they failed once and passed on the rerun, and the base was not already flaky on them), as `ProofHoldFacts.flakyOnChange` takes them.
- * Undefined when there are none or the fact is for other code. B5's host adds this one call to its `ProofHoldSource.facts`: `flakyOnChange: flakyOnChangeHoldInput(task.workflow)`.
- */
-export function flakyOnChangeHoldInput(workflow) {
-    const fact = workflow?.flakyOnChange;
-    if (workflow === undefined || fact === undefined || workflow.candidate === undefined || fact.candidateDigest !== workflow.candidate.digest || fact.ids.length === 0)
-        return undefined;
-    return [...fact.ids];
-}
-/**
  * A coding step of a program ends and another coding step follows it, so the code is not checked yet (a first build
  * may leave tests that fail on purpose): the workflow is ready for the next build, with no candidate recorded. A build
  * followed by checks, a review, the pull request or the program's end records its candidate and checks instead
@@ -886,8 +884,9 @@ export function submitWorkflowReview(currentInput, reportInput, now, options = {
     const notCleared = roles.filter((role) => reviews.some((entry) => entry.role === role && !reviewCleared(entry, current.acceptedFindings)));
     const failed = notCleared.length > 0 || heldBySecond;
     const blockReason = heldBySecond ? SECOND_REVIEW_BLOCK_REASON : reviewNotPassedReason(notCleared);
-    const { blockReason: _priorBlockReason, ...withoutBlockReason } = current;
+    const { blockReason: _priorBlockReason, blockStop: _priorBlockStop, ...withoutBlockReason } = current;
     void _priorBlockReason;
+    void _priorBlockStop;
     const program = current.program;
     // With a program, once every review the step asked for is in, the outcome picks the next step: findings go back to
     // coding (until the step's rounds are spent), a pass goes on to the step after it. An unfinished review (a timeout, an
@@ -910,6 +909,8 @@ export function submitWorkflowReview(currentInput, reportInput, now, options = {
         stage: complete ? "PULL_REQUEST" : "REVIEW",
         state: complete ? "READY" : failed ? "BLOCKED" : "WAITING",
         ...(complete ? {} : failed ? { blockReason } : {}),
+        // A review that did not answer is a stop with a typed reason (read from the recorded failure reason, never from words); one held back by findings is a gate and has none.
+        ...reviewBlockStop({ complete, failed, heldBySecond }, blockReason, reviews.filter((entry) => notCleared.includes(entry.role))),
         reviews,
         updatedAt: now,
     });
@@ -2149,10 +2150,11 @@ export function skipPlanRevision(currentInput, input) {
 export function blockWorkflow(currentInput, reason, now, detail = {}) {
     const current = validSnapshot(currentInput);
     // An earlier block's stop goes with that block: a stop is kept only when this block is its own (`detail.stop`).
-    const { regressedChecks: _prior, noChangeFindings: _priorFindings, stop: _priorStop, ...withoutRegressions } = current;
+    const { regressedChecks: _prior, noChangeFindings: _priorFindings, stop: _priorStop, blockStop: _priorBlockStop, ...withoutRegressions } = current;
     void _prior;
     void _priorFindings;
     void _priorStop;
+    void _priorBlockStop;
     const failure = detail.failedE2ERound;
     const failedRound = failure !== undefined && current.e2e?.required === true && current.candidate?.digest === failure.candidateDigest
         && current.e2e.currentRoundId === failure.roundId && current.e2e.currentGroupRunIds.length === failure.groupRunIds.length
@@ -2163,6 +2165,7 @@ export function blockWorkflow(currentInput, reason, now, detail = {}) {
         ...withoutRegressions, revision: current.revision + 1, state: "BLOCKED", blockReason: reason.slice(0, 500), updatedAt: now,
         ...(detail.regressedChecks === undefined || detail.regressedChecks.length === 0 ? {} : { regressedChecks: detail.regressedChecks }),
         ...(detail.stop === undefined ? {} : { stop: stopRecordOf(detail.stop) }),
+        ...blockStopMember(reason.slice(0, 500), detail.typedStop),
         // Only the no-code-change stop keeps what the run found; any other block drops an earlier run's findings with the block they belonged to.
         ...(detail.noChangeFindings === undefined || !isNoCodeChangedReason(reason) ? {} : { noChangeFindings: detail.noChangeFindings }),
         ...(current.e2e === undefined ? {} : { e2e: { ...e2eWithoutFailure, ...(failedRound === undefined ? {} : { failedRound }) } }),
@@ -2205,7 +2208,8 @@ export function workflowSendBackOffered(workflow) {
     if (workflow.stage === "VERIFY") {
         // Review only: a rerun of the agent's own tests regressed, and no result was recorded for it.
         // Plan-checked test changes: the change touched existing tests the plan did not name; sending it back to coding is the way on.
-        if ([WORKFLOW_BLOCK_REASONS.regressionFound, WORKFLOW_BLOCK_REASONS.unplannedTestChanges].includes(workflow.blockReason))
+        // N4: the change adds a way past sign-in: the owner may send it back too, to have it removed.
+        if ([WORKFLOW_BLOCK_REASONS.regressionFound, WORKFLOW_BLOCK_REASONS.unplannedTestChanges, WORKFLOW_BLOCK_REASONS.loginBypassAdded, WORKFLOW_BLOCK_REASONS.loginBypassStopped, WORKFLOW_BLOCK_REASONS.loginBypassUnchecked].includes(workflow.blockReason))
             return true;
         // The base branch was merged into the pull request and the merged code needs its checks again: a coding run on the workspace that holds the merge may leave the code as it is, and exports it so the checks (a
         // required E2E round included) can run on it. It is the way on where Retry checks cannot.
@@ -2316,7 +2320,7 @@ function personOnlyBlock(blockReason) {
     // A snapshot the worker could not take, after it repaired what it can and tried again (REPORTS-FOLLOWUPS): new code does not fix it, and the same workspace gives the same answer, so a retry is a person's choice.
     const now = rovaraWords(blockReason);
     return now === WORKFLOW_HISTORY_REWRITTEN_MESSAGE || now === WORKFLOW_BLOCK_REASONS.leftoverProcesses || blockReason === WORKFLOW_BLOCK_REASONS.setupChangedFiles
-        || isCandidateCaptureBlockReason(blockReason)
+        || isCandidateCaptureBlockReason(blockReason) || blockReason === WORKFLOW_BLOCK_REASONS.loginBypassStopped || blockReason === WORKFLOW_BLOCK_REASONS.loginBypassUnchecked
         || [WORKFLOW_APPLICATION_RUNTIME_UNUSABLE_PREFIX, WORKFLOW_APPLICATION_SELECTION_CHANGED_PREFIX, WORKFLOW_APPLICATION_ACCOUNTS_CHANGED_PREFIX, WORKFLOW_APPLICATION_PLAN_NOT_APPROVABLE_PREFIX]
             .some((prefix) => blockReason?.startsWith(prefix) === true);
 }
@@ -2521,7 +2525,8 @@ export function ownerPlanInstructions(workflow) {
 export function sendBackProblems(workflow, describeApplicationCode) {
     const regressed = (workflow.regressedChecks ?? []).map((test) => ({ source: "check", text: `${test} passed before this change and fails now`, regressed: true }));
     // Plan-checked test changes: the extra turn is told each existing test the plan did not name, in fixed words with the test's own name.
-    const unplanned = unplannedTestChangeProblems(workflow.testChanges);
+    // N4: the one extra turn is told which files add a way past sign-in, in fixed words with the file's own name.
+    const unplanned = [...unplannedTestChangeProblems(workflow.testChanges), ...loginBypassProblems(workflow.loginBypass)];
     const current = workflow.candidate?.digest;
     if (current === undefined)
         return [...regressed, ...unplanned];
@@ -2754,7 +2759,7 @@ export function decideWorkflow(currentInput, requestInput, actor, options) {
         const duplicate = prior.workflowRevision === request.data.expectedRevision
             && prior.decision === request.data.decision
             && prior.actorId === actor.actorId
-            && prior.reason === request.data.reason
+            && prior.reason === redactText(request.data.reason)
             && prior.artifactDigest === request.data.artifactDigest
             && prior.workBreakdownDigest === request.data.workBreakdownDigest
             && JSON.stringify(prior.selectedOptionalCheckIds ?? []) === JSON.stringify(selectedOptionalCheckIds)
@@ -2803,7 +2808,8 @@ export function decideWorkflow(currentInput, requestInput, actor, options) {
         decision: request.data.decision,
         actorId: actor.actorId,
         actorRole: actor.role,
-        reason: request.data.reason,
+        // The typed words are kept redacted: this record reaches the coder's prompt (`ownerPlanInstructions`) and every reader of the task, so a token pasted into the change text never travels.
+        reason: redactText(request.data.reason),
         ...(request.data.artifactDigest === undefined ? {} : { artifactDigest: request.data.artifactDigest }),
         ...(request.data.workBreakdownDigest === undefined ? {} : { workBreakdownDigest: request.data.workBreakdownDigest }),
         ...(current.checkPolicy === undefined ? {} : { selectedOptionalCheckIds }),

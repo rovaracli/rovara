@@ -4,7 +4,7 @@
 import { createContext, useContext } from "react";
 import { useOutletContext } from "react-router";
 
-export interface AdminContext { orgId: string; company: string; developerId: string; role: "owner" | "admin" | "member"; checking: boolean }
+export interface AdminContext { orgId: string; company: string; developerId: string; role: "owner" | "admin" | "member"; checking: boolean; /** The admin area is drawn for a phone: a wide editor says why it needs a larger screen instead of offering itself. */ phone?: boolean }
 export const ProjectScopeContext = createContext<AdminContext | undefined>(undefined);
 export function useAdminContext(): AdminContext {
  const scoped = useContext(ProjectScopeContext), outlet = useOutletContext<AdminContext | undefined>(), scope = scoped ?? outlet;

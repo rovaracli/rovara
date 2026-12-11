@@ -4,7 +4,11 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { ORG_SPEND_PATH, isNotConnected, lineState, readOrgSpend, spendSummary, type OrgSpendRead, type ProjectSpend } from "../../../api/admin-company.js";
+import { Group, Progress, Text } from "@mantine/core";
+import { ORG_SPEND_PATH, isNotConnected, readOrgSpend, spendSummary, type OrgSpendRead, type ProjectSpend } from "../../../api/admin-company.js";
+import { stillCounting, whoBills, type SourceSpend, type StepSpend } from "../../../api/admin-spend-split.js";
+import { sourceLabel } from "../models/source-order.js";
+import { viewerTime } from "../../../design/viewer-time.js";
 import { ApiError, apiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
 import { Banner } from "../../../design/Banner.js";
@@ -40,29 +44,57 @@ export function useOrgSpendRead() {
 const monthName = (month: string | undefined) => { const at = month === undefined ? Number.NaN : Date.parse(month + "-01T00:00:00Z"); return Number.isNaN(at) ? "this month" : new Date(at).toLocaleString("en-US", { month: "long", timeZone: "UTC" }); };
 const dayName = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", timeZone: "UTC" });
 
-function LeftFlag({ spent, limit, held }: { spent: number; limit: number | undefined; held?: number }) {
- const line = lineState(spent, limit, held);
- if (line.state === "over" && (line.leftUsd ?? 0) === 0) return <span className="rv-spend-flag" data-tone="bad">At the limit</span>;
- if (line.state === "over") return <span className="rv-spend-flag" data-tone="bad">Over by <Money usd={-(line.leftUsd ?? 0)} /></span>;
- if (line.state === "near") return <span className="rv-spend-flag"><Money usd={line.leftUsd ?? 0} /> left</span>;
- return null;
+// An amount stays on one line: Mantine's Text sets its own text-wrap, so `textWrap` is set too (a wrapped "$268." / "about" was clipped by the table).
+const numStyle = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", textWrap: "nowrap" } as const;
+/** A right-aligned amount. */
+const Num = ({ children }: { children: React.ReactNode }) => <Text span ta="right" style={numStyle}>{children}</Text>;
+const Muted = ({ children, ...rest }: { children: React.ReactNode; "data-testid"?: string }) => <Text c="dimmed" {...rest}>{children}</Text>;
+const timeOf = (at: number) => (at > 0 ? viewerTime(new Date(at)) : undefined);
+const perMerged = (row: ProjectSpend) => row.mergedCount === undefined ? undefined : row.mergedCount > 0 ? row.spentUsd / row.mergedCount : null;
+function projectColumns(rows: readonly ProjectSpend[]): readonly Column<ProjectSpend>[] {
+ return [
+  { key: "project", title: "Project", render: row => <b><VisibleText text={row.name} /></b> },
+  ...(rows.some(row => row.taskCount !== undefined) ? [{ key: "tasks", title: "Tasks", render: (row: ProjectSpend) => row.taskCount === undefined ? "" : <Num>{row.taskCount}</Num> }] : []),
+  { key: "merged", title: "Merged", render: row => row.mergedCount === undefined ? "" : <Num>{row.mergedCount}</Num> },
+  { key: "spent", title: "Spent", render: row => <Num><Money usd={row.spentUsd} /></Num> },
+  { key: "per", title: "Per merged change", render: row => { const per = perMerged(row); return per === undefined ? "" : per === null ? <Text span c="dimmed">None merged yet</Text> : <Num><Money usd={per} /></Num>; } },
+ ];
 }
-function LimitCell({ spent, limit, held }: { spent: number; limit: number | undefined; held?: number }) {
- const line = lineState(spent, limit, held);
- if (limit === undefined || line.fraction === undefined) return <span className="rv-muted">No limit set</span>;
- return <div className="rv-spend-cell"><SpendMeter used={Math.min(1, spent / limit)} held={(held ?? 0) / limit} bad={line.state === "over"} label={`${Math.round(line.fraction * 100)}% of the limit used`} /><span><Money usd={limit} /><LeftFlag spent={spent} limit={limit} {...(held === undefined ? {} : { held })} /></span></div>;
+/** The sentence under the meter: what is still being counted is inside Spent already, said once and never as "Unavailable". */
+function StillCounting({ read, at }: { read: OrgSpendRead; at: number }) {
+ const part = stillCounting(read.provisionalMicros, read.provisionalUnread === true);
+ if (part === undefined) return null;
+ if (part.kind === "unread") return <Muted data-testid="unconfirmed-spend">Couldn&apos;t check the part still being counted. The totals are right as of {timeOf(at) ?? "the last read"}.</Muted>;
+ return <Muted data-testid="unconfirmed-spend"><Money usd={part.usd} /> of the {read.spentUsd === undefined ? "month's spending" : <Money usd={read.spentUsd} />} is still being counted and may change by a few cents. It is already in Spent.</Muted>;
 }
-const projectColumns: readonly Column<ProjectSpend>[] = [
- { key: "project", title: "Project", render: row => <b><VisibleText text={row.name} /></b> },
- { key: "spent", title: "Spent", render: row => <span className="rv-num"><Money usd={row.spentUsd} /></span> },
- { key: "held", title: "Held", render: row => row.heldUsd === undefined ? <span className="rv-muted">Unavailable</span> : <span className="rv-num"><Money usd={row.heldUsd} /></span> },
- { key: "limit", title: "Monthly limit", render: row => <LimitCell spent={row.spentUsd} limit={row.limitUsd} {...(row.heldUsd === undefined ? {} : { held: row.heldUsd })} /> },
- { key: "stop", title: "Task stop", render: row => row.taskStopUsd === undefined ? <span className="rv-muted">Not set</span> : <span className="rv-num"><Money usd={row.taskStopUsd} />{row.locked === true && <span className="rv-id-chip link"> company lock</span>}</span> },
- { key: "merged", title: "Merged", render: row => row.mergedCount === undefined ? "Unavailable" : <span className="rv-num">{row.mergedCount}</span> },
- { key: "paid", title: "Paid from", render: row => row.paidFrom === undefined ? "Unavailable" : <VisibleText text={row.paidFrom} /> },
-];
+// "about $268.40" may break after "about" in a narrow card but never inside the amount, so it is shown whole (the column is never clipped).
+const AboutMoney = ({ usd, estimated }: { usd: number; estimated: boolean }) => <>{estimated && <Text span c="dimmed">about </Text>}<span style={{ whiteSpace: "nowrap" }}><Money usd={usd} /></span></>;
+function BySource({ rows }: { rows: readonly SourceSpend[] }) {
+ const columns: readonly Column<SourceSpend>[] = [
+  { key: "source", title: "Source", render: row => <><b><VisibleText text={sourceLabel(row.source)} /></b>{row.note !== undefined && <Text size="sm" c="dimmed"><VisibleText text={row.note} /></Text>}</> },
+  { key: "bills", title: "Who bills you", render: row => <span className="rv-wrap-cell">{whoBills(row.source)}</span> },
+  { key: "spent", title: "Spent", render: row => <span className="rv-wrap-cell" style={{ fontVariantNumeric: "tabular-nums", textAlign: "right", display: "block" }}><AboutMoney usd={row.spentUsd} estimated={row.estimated} /></span> },
+ ];
+ const total = rows.reduce((sum, row) => sum + row.spentUsd, 0);
+ return <AdminSection title="By AI source" note="Who sends the bill for the AI the tasks used.">
+  <DataTable caption="Spending by AI source" columns={columns} rows={rows} rowKey={row => row.source} />
+  <Group justify="space-between" py="xs"><b>Total</b><b style={numStyle}><Money usd={total} /></b></Group>
+  {rows.some(row => row.estimated) && <Muted>&quot;About&quot; means Rovara worked the amount out from usage. The final number is on that company&apos;s own bill.</Muted>}
+ </AdminSection>;
+}
+function ByStep({ rows }: { rows: readonly StepSpend[] }) {
+ const top = Math.max(...rows.map(row => row.spentUsd), 0);
+ const columns: readonly Column<StepSpend>[] = [
+  { key: "step", title: "Step", render: row => <b>{row.step}</b> },
+  { key: "bar", title: "Share", render: row => <Progress aria-hidden="true" size="sm" value={top > 0 ? Math.round((row.spentUsd / top) * 100) : 0} miw={100} /> },
+  { key: "spent", title: "Spent", render: row => <Num><Money usd={row.spentUsd} /></Num> },
+ ];
+ return <AdminSection title="By step" note={`The same four step names as on Models, How we work and the task page.`}>
+  <DataTable caption="Spending by step" columns={columns} rows={rows} rowKey={row => row.step} />
+ </AdminSection>;
+}
 
-export function SpendingSummary({ read }: { read: UseQueryResult<OrgSpendRead> }) {
+export function SpendingSummary({ read, onRefresh, locked = false }: { read: UseQueryResult<OrgSpendRead>; onRefresh?: () => void; locked?: boolean }) {
  const readiness = useGatewayReadiness();
  const summary = useMemo(() => (read.data === undefined ? undefined : spendSummary(read.data)), [read.data]);
  if (read.isPending) return <Skeleton label="Loading spending" />;
@@ -71,25 +103,27 @@ export function SpendingSummary({ read }: { read: UseQueryResult<OrgSpendRead> }
   const forbidden = read.error instanceof ApiError && read.error.status === 403;
   return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><div role="alert" className="rv-banner rv-banner-danger" data-testid="spend-error"><span><b>{forbidden ? "You don't have permission to view spending." : "Couldn't load spending."}</b> No amounts are shown.</span><Button disabled={read.isFetching} onClick={() => { void read.refetch(); }}>Try again</Button></div></AdminSection></>;
  }
- const data = read.data, s = summary!, month = monthName(data.month);
- if (data.empty === true) return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><p className="rv-muted">No AI spending recorded yet this month</p></AdminSection></>;
+ const data = read.data, s = summary!, month = monthName(data.month), at = timeOf(read.dataUpdatedAt);
+ if (data.empty === true) return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><Text inherit component="p" c="dimmed">No AI spending recorded yet this month</Text></AdminSection></>;
  if (s.state === "unknown") return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><NotConnected what="This month's spending numbers" /></AdminSection></>;
  return <>
   <GatewayReadinessBanner readiness={readiness} />
-  <p className="rv-muted">UTC billing month</p>
   {s.state === "over" && <Banner tone="danger" title="This month's budget is used up" action={<Link className="rv-button rv-button-secondary" to="/app/admin/ai-spending">Raise the limit</Link>}><p>{s.overUsd > 0 ? <><Money usd={s.overUsd} /> over. </> : null}New tasks wait in the queue. Running tasks finish their current step.</p></Banner>}
   {s.state === "near" && <Banner tone="warning" title="Close to this month's limit"><p><Money usd={s.remainingUsd ?? 0} /> left of <Money usd={s.limitUsd ?? 0} />.{data.runsOutOn !== undefined ? ` At this pace it runs out on ${dayName(data.runsOutOn)} (UTC date).` : ""}</p></Banner>}
-  <div className="rv-stats" aria-label={`Spending in ${month}`} role="group">
-   <Stat label={`Spent in ${month}`} {...(s.limitUsd === undefined ? {} : { note: <>of <Money usd={s.limitUsd} /></> })}>{s.spentUsd === undefined ? "Unavailable" : <Money usd={s.spentUsd} />}</Stat>
-   {s.heldUsd !== undefined && <Stat label="Held for running work" note="Set aside until the work ends">{<Money usd={s.heldUsd} />}</Stat>}
-   <Stat label="Left this month" {...(s.state === "over" ? { tone: "bad" as const } : s.state === "near" ? { tone: "warn" as const } : {})} note={s.limitUsd === undefined ? "No company limit is saved yet, so AI work waits until one is set" : s.state === "over" ? "Used up" : data.runsOutOn !== undefined ? `Runs out around ${dayName(data.runsOutOn)} (UTC date)` : undefined}>{s.remainingUsd === undefined ? "Unavailable" : s.remainingUsd < 0 ? <>−<Money usd={-s.remainingUsd} /></> : <Money usd={s.remainingUsd} />}</Stat>
-   {data.forecast !== undefined && <Stat label="Forecast for the month" note={data.forecast.runsOutOn !== undefined ? `At this pace the limit is reached on ${dayName(data.forecast.runsOutOn)} (UTC date)` : s.limitUsd !== undefined ? "At this pace it stays under the limit" : "At this pace"}><Money usd={data.forecast.projectedUsd} /></Stat>}
-   {data.costPerMergedChangeUsd !== undefined && <Stat label="Cost per merged change" {...(data.mergedCount === undefined ? {} : { note: `${data.mergedCount} merged` })}><Money usd={data.costPerMergedChangeUsd} /></Stat>}
-  </div>
-  {data.provisionalMicros !== undefined && data.provisionalMicros > 0 && <p className="rv-muted" data-testid="unconfirmed-spend">Not yet confirmed: <Money usd={data.provisionalMicros / 1_000_000} />. It is already counted in Spent and Held above.</p>}
-  {s.usedFraction !== undefined && <SpendMeter used={(s.spentUsd ?? 0) / (s.limitUsd ?? 1)} held={s.heldFraction ?? 0} bad={s.state === "over"} caption label={`${Math.round(s.usedFraction * 100)}% of this month's limit used or held`} />}
-  {data.projects !== undefined && <AdminSection title="By project">{data.projects.length === 0 ? <p className="rv-muted">No project has spent anything this month.</p> : <DataTable caption="Spending by project" columns={projectColumns} rows={data.projects} rowKey={row => row.name} />}</AdminSection>}
-  <AdminSection title="People and limits" note="Only owners and admins see this."><p className="rv-muted">Each person's spending this month against their own limit is on <Link to="/app/admin/money/people">People and limits</Link>.</p></AdminSection>
-  <p className="rv-muted"><Link to="/app/admin/audit">Changes to limits are recorded in the audit.</Link></p>
+  <AdminSection title={`${month === "this month" ? "This month" : month} so far`} actions={<Group gap="sm"><Text span size="sm" c="dimmed">UTC billing month{at === undefined ? "" : ` \u00b7 updated ${at}`}</Text>{onRefresh !== undefined && <Button aria-label="Refresh spending" aria-disabled={locked} onClick={() => { if (!locked) onRefresh(); }}>Refresh</Button>}</Group>}>
+   <div className="rv-stats" data-month="" aria-label={`Spending in ${month}`} role="group">
+    <Stat label="Spent">{s.spentUsd === undefined ? "Not read" : <Money usd={s.spentUsd} />}</Stat>
+    {s.heldUsd !== undefined && <Stat label="Held for running work" note="Set aside until the work ends">{<Money usd={s.heldUsd} />}</Stat>}
+    <Stat label="Left this month" {...(s.state === "over" ? { tone: "bad" as const } : s.state === "near" ? { tone: "warn" as const } : {})} note={s.limitUsd === undefined ? "No company limit is saved yet, so AI work waits until one is set" : s.state === "over" ? "Used up" : data.runsOutOn !== undefined ? `Runs out around ${dayName(data.runsOutOn)} (UTC date)` : undefined}>{s.remainingUsd === undefined ? "Not read" : s.remainingUsd < 0 ? <>{"\u2212"}<Money usd={-s.remainingUsd} /></> : <Money usd={s.remainingUsd} />}</Stat>
+    {s.limitUsd !== undefined && <Stat label="Monthly limit"><Money usd={s.limitUsd} /></Stat>}
+    {data.forecast !== undefined && <Stat label="Forecast for the month" note={data.forecast.runsOutOn !== undefined ? `At this pace the limit is reached on ${dayName(data.forecast.runsOutOn)} (UTC date)` : s.limitUsd !== undefined ? "At this pace it stays under the limit" : "At this pace"}><Money usd={data.forecast.projectedUsd} /></Stat>}
+   </div>
+   {s.usedFraction !== undefined && <SpendMeter used={(s.spentUsd ?? 0) / (s.limitUsd ?? 1)} held={s.heldFraction ?? 0} bad={s.state === "over"} label={`${Math.round(s.usedFraction * 100)}% of this month's limit used or held`} />}
+   <StillCounting read={data} at={read.dataUpdatedAt} />
+  </AdminSection>
+  {(data.bySource !== undefined || data.byStep !== undefined) && <div data-spend-split="" data-testid="spend-split">{data.bySource !== undefined && <BySource rows={data.bySource} />}{data.byStep !== undefined && <ByStep rows={data.byStep} />}</div>}
+  {data.projects !== undefined && <AdminSection title="By project">{data.projects.length === 0 ? <Text inherit component="p" c="dimmed">No project has spent anything this month.</Text> : <DataTable caption="Spending by project" columns={projectColumns(data.projects)} rows={data.projects} rowKey={row => row.name} />}</AdminSection>}
+  <Text inherit component="p" c="dimmed">Each person&apos;s spending against their own limit is on <Link to="/app/admin/money/people">People and limits</Link>. Every limit, from the company down, is on <Link to="/app/admin/money/limits">Limits</Link>.</Text>
+  <Text inherit component="p" c="dimmed"><Link to="/app/admin/audit">Changes to limits are recorded in the audit.</Link></Text>
  </>;
 }

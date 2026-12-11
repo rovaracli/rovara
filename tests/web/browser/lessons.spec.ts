@@ -32,23 +32,24 @@ test("Work shows one row for the week's lessons under Needs you, and its card ha
   await expect(lessons.lesson("Wrap webhook calls in withRetry").getByRole("radio", { name: /Keep/u })).toBeVisible();
 });
 
-test("How we work has a Learned section with the mode, the approved lessons and their honest counts", async ({ page }) => {
+test("the Lessons page has the learning switch, four steps and the approved lessons with their honest counts", async ({ page }) => {
   const lessons = new LessonsPage(page);
   await lessons.openHowWeWork(PROJECT);
-  await expect(lessons.learned.getByRole("heading", { level: 2, name: "What Rovara has learned here" })).toBeVisible();
-  await expect(lessons.learned.getByRole("group", { name: "Learning" }).getByRole("radio", { name: "Suggest" })).toBeChecked();
-  // The In use column lists every approved lesson; the code-area tree is a fold under it (lead 4 L4-LP3W).
-  await expect(lessons.learned).toContainText("Log request ids with every error");
-  await expect(lessons.learned).toContainText("Loaded 14 times · 3 helpful · 1 not helpful · learned from 3 tasks");
+  await expect(page.getByRole("heading", { level: 1, name: "Lessons" })).toBeVisible();
+  await expect(lessons.learned.getByRole("switch", { name: "Learning is on" })).toBeChecked();
+  await expect(lessons.learned.getByRole("tab")).toHaveCount(4);
+  const table = lessons.learned.getByRole("table", { name: "Lessons in use" });
+  await expect(table).toContainText("Log request ids with every error");
+  await expect(table).toContainText("loaded 14 times");
   await expect(lessons.learned).not.toContainText(/used in \d+ tasks/u);
-  // The old Lessons tab is gone; its address is rewritten to the Learned section of the How we work page, and so is the old Learned view.
+  // The old Lessons tab is gone; its address and the old Learned view open the Lessons page.
   await expect(page.getByRole("tab", { name: "Lessons", exact: true })).toHaveCount(0);
   await page.goto(`/app/projects/${PROJECT}?tab=lessons`);
   await expect(lessons.learned).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=settings#learned$/u);
+  await expect(page).toHaveURL(/\/how-we-work\/lessons/u);
   await page.goto(`/app/projects/${PROJECT}?tab=how-we-work&view=learned`);
   await expect(lessons.learned).toBeVisible();
-  await expect(page).toHaveURL(/\?tab=settings#learned$/u);
+  await expect(page).toHaveURL(/\/how-we-work\/lessons/u);
 });
 
 test("the task page lists the lessons used, with why, the citation and the marks", async ({ page }) => {
@@ -87,7 +88,8 @@ for (const scheme of ["light", "dark"] as const) {
     await lessons.openHowWeWork(PROJECT);
     await expect(lessons.learned).toContainText("Log request ids with every error");
     expect(await violations(page)).toEqual([]);
-    await expect(lessons.learned.getByRole("group", { name: /^Proposed/u })).toContainText("if nobody decides");
+    await lessons.openHowWeWork(PROJECT, "waiting");
+    await expect(lessons.learned.getByRole("list", { name: "Lessons waiting for you" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await lessons.openTask(PR_TASK);
     await expect(lessons.used).toContainText("Log request ids with every error");

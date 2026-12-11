@@ -104,10 +104,6 @@
       "rvClassNames": 16,
       "cssImports": 0
     },
-    "packages/ui/src/design/PlanFeatureLine.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
     "packages/ui/src/design/SafeMarkdown.tsx": {
       "rvClassNames": 3,
       "cssImports": 0
@@ -133,7 +129,7 @@
       "cssImports": 0
     },
     "packages/ui/src/design/StepRail.tsx": {
-      "rvClassNames": 4,
+      "rvClassNames": 3,
       "cssImports": 0
     },
     "packages/ui/src/design/Switch.tsx": {
@@ -292,14 +288,6 @@
       "rvClassNames": 3,
       "cssImports": 0
     },
-    "packages/ui/src/screens/admin/projects/ProjectPeople.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/projects/ProjectSlackLinks.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/admin/projects/ProjectsScreen.tsx": {
       "rvClassNames": 3,
       "cssImports": 0
@@ -311,18 +299,6 @@
     "packages/ui/src/screens/admin/projects/SaveWorkingBranch.tsx": {
       "rvClassNames": 10,
       "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/projects/SlackBindEditor.tsx": {
-      "rvClassNames": 21,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/projects/SlackDecisionEditor.tsx": {
-      "rvClassNames": 8,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/admin/projects/SlackLinksEditor.tsx": {
-      "rvClassNames": 17,
-      "cssImports": 1
     },
     "packages/ui/src/screens/admin/projects/WorkingBranches.tsx": {
       "rvClassNames": 3,
@@ -349,7 +325,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/spending/SpendingSummary.tsx": {
-      "rvClassNames": 23,
+      "rvClassNames": 7,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/waiting/WaitingScreen.tsx": {
@@ -468,24 +444,8 @@
       "rvClassNames": 5,
       "cssImports": 0
     },
-    "packages/ui/src/screens/home/HomeCard.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/home/HomeQuestions.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/home/HomeScreen.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/home/InvolvedHome.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 2
-    },
     "packages/ui/src/screens/home/NeedsYou.tsx": {
-      "rvClassNames": 6,
+      "rvClassNames": 2,
       "cssImports": 0
     },
     "packages/ui/src/screens/home/TeammateWelcome.tsx": {
@@ -493,12 +453,12 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/inbox/InboxAttention.tsx": {
-      "rvClassNames": 13,
+      "rvClassNames": 12,
       "cssImports": 0
     },
     "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
       "rvClassNames": 12,
-      "cssImports": 2
+      "cssImports": 1
     },
     "packages/ui/src/screens/live/SessionTile.tsx": {
       "rvClassNames": 6,
@@ -629,7 +589,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/RepeatsLine.tsx": {
-      "rvClassNames": 3,
+      "rvClassNames": 2,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/lessons/SourceAdd.tsx": {
@@ -666,10 +626,6 @@
     },
     "packages/ui/src/screens/project/lessons/TrialOfferCard.tsx": {
       "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/project/lessons/WeeklySummaryRow.tsx": {
-      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/project/skills/SkillActions.tsx": {
@@ -871,10 +827,6 @@
     "packages/ui/src/screens/session/SessionScreen.tsx": {
       "rvClassNames": 38,
       "cssImports": 2
-    },
-    "packages/ui/src/screens/session/ShareDialog.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
     },
     "packages/ui/src/screens/session/SpecStep.tsx": {
       "rvClassNames": 11,
@@ -1097,7 +1049,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/parts.tsx": {
-      "rvClassNames": 33,
+      "rvClassNames": 32,
       "cssImports": 0
     },
     "packages/ui/src/screens/work/AgentsRow.tsx": {
@@ -1121,7 +1073,7 @@
       "cssImports": 2
     },
     "packages/ui/src/screens/work/WorkPeek.tsx": {
-      "rvClassNames": 4,
+      "rvClassNames": 3,
       "cssImports": 0
     },
     "packages/ui/src/screens/work/WorkPreviewList.tsx": {

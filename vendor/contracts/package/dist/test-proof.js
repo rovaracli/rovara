@@ -77,8 +77,15 @@ const fakeShape = {
 };
 const fakesWrite = boundedReplies.pipe(z.array(z.object(fakeShape).strict()).refine(uniqueReplies, "unsupported"));
 const fakesRead = boundedReplies.pipe(z.array(z.object(fakeShape)).refine(uniqueReplies, "unsupported"));
+/**
+ * The version of the proof rules a verification was written under (owner 2026-12-10, Rung 1). A proof stamped with it (2 or more) was measured for the rules that need an independent review of a test Rovara wrote: with no review kept,
+ * a requirement such a test carries reads "not checked, review pending", never Proven. A proof with no stamp is from before the rules (a task verified earlier) and keeps the reading it always had.
+ */
+export const PROOF_RULES_VERSION = 2;
 const proofShape = {
     schemaVersion: z.literal(1),
+    /** The proof rules version the worker wrote this under (`PROOF_RULES_VERSION`); absent on a proof written before the rules. Readers accept any whole number, so a newer writer never makes the proof unreadable. */
+    proofRules: z.number().int().min(1).max(1_000).optional(),
     /** The candidate digest of the code the checks passed on. A proof for any other digest is ignored. */
     candidateDigest: z.string().regex(/^[a-f0-9]{64}$/),
     /** no_changed_tests: nothing was run. checked: the checks ran on the original code with the new tests. not_checked: the run could not be made. */
@@ -108,174 +115,3 @@ export const TestProofSchema = z.object({
     weakening: z.array(TestProofWeakeningReadSchema).max(64).optional().catch(undefined),
     weakeningNotCompared: z.array(z.object(notComparedShape)).max(64).optional().catch(undefined),
 });
-// ---- TE-B5: the change proof holds the draft (testing plan O2, O30, O43; DECISIONS 161)
-//
-// `proofHolds` is the pure ready rule: from the facts about one change it says whether the pull request stays a draft, and why. It never reads a store, a clock or a person. The broker's tracking pass supplies the facts
-// (`core/merge/proof-hold.ts`) and the preset's mode. Only an assertion failure on the old code counts as proven (the verdicts above); a failed load, a timeout or no proof at all is "not proven" and never holds by itself,
-// because a Rovara fault must not block a customer's merge. Proof shape by change type (TE-B10) is a later seam: `ProofHoldFacts` is where it will add what counts.
-import { checkKindInfo } from "./check-kinds.js";
-/** Why a draft is held. Fixed codes: nothing a test, a repository or a model wrote is ever stored as a reason. */
-export const PROOF_HOLD_REASONS = ["proof_failed", "changed_code_not_run", "test_absent_on_new", "flaky_on_change"];
-export const ProofHoldReasonSchema = z.enum(PROOF_HOLD_REASONS);
-/** The words for each reason, in the order a person reads them on the task page and the pull request. Never a test's own name. */
-export const PROOF_HOLD_WORDS = Object.freeze({
-    proof_failed: "the new tests pass on the old code too",
-    changed_code_not_run: "no test ran the changed code",
-    test_absent_on_new: "a test that ran on the old code is missing from the new code",
-    flaky_on_change: "a test is flaky on this change but passed on the base",
-});
-/** "Held as a draft: the new tests pass on the old code too; no test ran the changed code." Empty for no reasons. */
-export function proofHoldLine(reasons) {
-    const words = reasons.map((reason) => PROOF_HOLD_WORDS[reason]);
-    return words.length === 0 ? "" : `Held as a draft: ${words.join("; ")}.`;
-}
-/**
- * Where the scripted replies a proving test ran against came from. DEC 192a removes the draft hold for every origin;
- * origins still qualify the proof as scripted. Whether the real model confirms a proof is a separate rule.
- */
-export const REPLY_ORIGINS = ["before_task", "independent_agent", "coding_agent", "failure_pack", "unknown"];
-/** The labels the pull request shows for each origin. Scripted replies are never "Real". */
-export const REPLY_ORIGIN_WORDS = Object.freeze({
-    before_task: "scripted replies from before the task",
-    independent_agent: "scripted replies written independently in this task",
-    coding_agent: "scripted replies written in this task",
-    failure_pack: "failure-pack replies (never proof)",
-    unknown: "scripted replies of unknown origin (not counted)",
-});
-/** O43: the window the hold rate is judged on, and the share above which the hold relaxes to a warning. */
-export const PROOF_HOLD_WINDOW = 20;
-export const PROOF_HOLD_RELAX_ABOVE = 0.1;
-/** Whether more than 10% of the project's last 20 pull requests were held. A project with fewer than 20 is judged against the whole window, so two early holds do not switch the rule off. Garbage history never relaxes. */
-export function proofHoldRelaxes(recent) {
-    if (recent === undefined || !Number.isInteger(recent.held) || !Number.isInteger(recent.total))
-        return false;
-    if (recent.held < 0 || recent.total < 0 || recent.total > PROOF_HOLD_WINDOW || recent.held > recent.total)
-        return false;
-    return recent.held / Math.max(recent.total, PROOF_HOLD_WINDOW) > PROOF_HOLD_RELAX_ABOVE;
-}
-const OWN = (record, key) => (record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined);
-const finiteCount = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
-/** Reject oversized collections before schema traversal; the whole proof must be understood before any row can prove the change. */
-function proofForHold(raw) {
-    if (raw === undefined)
-        return { invalid: false };
-    try {
-        if (!Array.isArray(raw.items) || raw.items.length > 200
-            || (raw.weakening !== undefined && (!Array.isArray(raw.weakening) || raw.weakening.length > 64
-                || raw.weakening.some((row) => !Array.isArray(row.absentOnNew) || row.absentOnNew.length > ABSENT_ON_NEW_MAX)))
-            || (raw.weakeningNotCompared !== undefined && (!Array.isArray(raw.weakeningNotCompared) || raw.weakeningNotCompared.length > 64))
-            || (raw.scriptedReplies !== undefined && (!Array.isArray(raw.scriptedReplies) || raw.scriptedReplies.length > 200))
-            || (raw.madeByRovara !== undefined && (!Array.isArray(raw.madeByRovara) || raw.madeByRovara.length > 200)))
-            return { invalid: true };
-        const parsed = TestProofSchema.safeParse(raw);
-        if (!parsed.success
-            || (raw.weakening !== undefined && parsed.data.weakening === undefined)
-            || (raw.weakeningNotCompared !== undefined && parsed.data.weakeningNotCompared === undefined)
-            || parsed.data.items.some((entry) => entry.verdict === "proves_change" && entry.reason !== "assertion_failed_on_old"))
-            return { invalid: true };
-        return { proof: parsed.data, invalid: false };
-    }
-    catch {
-        return { invalid: true };
-    }
-}
-/**
- * The ready rule: whether the draft is held. Pure. `mode` is the preset's (`off` when the gate is off); `recent` is the project's hold history, which relaxes `hold` to a warning above 10% (O43).
- * Hold reasons are `proof_failed` (every counted test also passes on the old code), `changed_code_not_run` (coverage says no test ran any changed line), `test_absent_on_new` and `flaky_on_change`.
- * Scripted reply origins never hold a draft (DEC 192a). Replaces: the proof being informational only (the file header's old words).
- */
-export function proofHolds(input) {
-    const { facts } = input;
-    let provenCount = 0;
-    let vacuous = 0;
-    let loadFailureOnOld = 0;
-    let scriptedProof = false;
-    const { proof, invalid } = proofForHold(facts.proof);
-    if (proof !== undefined && proof.status === "checked") {
-        // General fakes (DEC 234): a check a Rovara-made fake answered never proves a change, so it is never counted here (as #588 keeps it out of Proven).
-        const fakeAnswered = new Set((proof.madeByRovara ?? []).map((facts) => facts.checkId));
-        for (const entry of proof.items) {
-            if (fakeAnswered.has(entry.checkId))
-                continue;
-            if (entry.verdict === "not_applicable" || entry.verdict === "not_checked")
-                continue;
-            const kind = OWN(facts.checkKinds, entry.checkId);
-            // A check whose kind is registered and does not count toward the proof (a lint), or one this build does not know, never proves a change.
-            if (kind !== undefined && checkKindInfo(kind)?.countsTowardProof !== true)
-                continue;
-            if (entry.verdict === "could_not_run_on_old")
-                loadFailureOnOld += 1;
-            else if (entry.verdict === "does_not_prove")
-                vacuous += 1;
-            else if (entry.verdict === "proves_change" && entry.reason === "assertion_failed_on_old") {
-                const origin = OWN(facts.scriptedReplies, entry.checkId);
-                provenCount += 1;
-                if (origin !== undefined)
-                    scriptedProof = true;
-            }
-        }
-    }
-    const reasons = invalid ? ["proof_failed"] : [];
-    if (proof?.status === "checked" && provenCount === 0 && vacuous > 0)
-        reasons.push("proof_failed");
-    const changed = finiteCount(facts.changedLines?.changed);
-    if (changed > 0 && finiteCount(facts.changedLines?.covered) === 0)
-        reasons.push("changed_code_not_run");
-    if ((facts.absentOnNew?.length ?? 0) > 0)
-        reasons.push("test_absent_on_new");
-    if ((facts.flakyOnChange?.length ?? 0) > 0)
-        reasons.push("flaky_on_change");
-    const verdicts = (proof?.items ?? []).map((entry) => ({ checkId: entry.checkId, ...(entry.test === undefined ? {} : { testId: entry.test }), verdict: entry.verdict, reason: entry.reason }));
-    const base = { reasons, provenCount, loadFailureOnOld, verdicts, ...(scriptedProof ? { proofBasis: "scripted_ai_replies" } : {}) };
-    const wouldHold = input.mode !== "off" && reasons.length > 0;
-    if (!wouldHold)
-        return { holds: false, warns: false, wouldHold: false, relaxed: false, ...base, reasons: input.mode === "off" ? [] : reasons };
-    if (input.mode === "warn")
-        return { holds: false, warns: true, wouldHold: true, relaxed: false, ...base };
-    const relaxed = !invalid && proofHoldRelaxes(input.recent);
-    return { holds: !relaxed, warns: relaxed, wouldHold: true, relaxed, ...base };
-}
-/**
- * The hold rule's facts from what the broker already has: the same-task before-run, the pack's checks (v1 or v2) and the v2 weakening list. Changed lines are summed over the checks that carry a coverage report; with none
- * the answer is "unknown" and never holds. A check whose proof rests on scripted AI replies gets the origin `replyOrigins` names for it, and `unknown` when nothing names one: the reply set that records where replies
- * came from is optional. Every origin counts for the hold rule, while the scripted basis remains visible (DEC 192a).
- */
-export function proofHoldFactsOf(input) {
-    const checkKinds = Object.create(null);
-    const scriptedReplies = Object.create(null);
-    let changed = 0;
-    let covered = 0;
-    let anyCoverage = false;
-    for (const check of input.checks ?? []) {
-        const id = check.id ?? check.checkId;
-        if (id === undefined)
-            continue;
-        if (check.kind !== undefined)
-            checkKinds[id] = check.kind;
-        if (check.proofBasis !== undefined)
-            scriptedReplies[id] = OWN(input.replyOrigins, id) ?? "unknown";
-        if (check.coverage !== undefined) {
-            anyCoverage = true;
-            changed += finiteCount(check.coverage.linesChanged);
-            covered += finiteCount(check.coverage.linesCovered);
-        }
-    }
-    return {
-        ...(input.proof === undefined ? {} : { proof: input.proof }),
-        checkKinds,
-        scriptedReplies,
-        ...(anyCoverage ? { changedLines: { changed, covered } } : {}),
-        ...(input.absentOnNew === undefined ? {} : { absentOnNew: input.absentOnNew }),
-        ...(input.flakyOnChange === undefined ? {} : { flakyOnChange: input.flakyOnChange }),
-    };
-}
-/** The v2 pack's proof section for a decision: the verdicts, the counts, whether the draft was held, and the override. For the pack writer (TE-A2b); nothing here stores anything. */
-export function proofSectionOf(decision, override) {
-    return {
-        verdicts: decision.verdicts.map((entry) => ({ ...entry })),
-        provenCount: decision.provenCount,
-        loadFailureOnOld: decision.loadFailureOnOld,
-        heldDraft: decision.holds,
-        ...(override === undefined ? {} : { override: { actorId: override.actorId, at: override.at, ...(override.reason === undefined || override.reason === "" ? {} : { reason: override.reason }) } }),
-    };
-}

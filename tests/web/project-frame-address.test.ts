@@ -68,7 +68,7 @@ function mount(path: string, tabs: Array<{ path: RegExp; status: number }> = [{ 
 const where = () => screen.getByTestId("where").textContent;
 
 it("the page rewrites an old or unknown address in the address bar", async () => {
- for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=wiki", "?tab=setup"], ["?tab=environment", "?tab=setup"], ["?tab=lessons", "?tab=settings#learned"], ["?tab=people", "?tab=settings#people"], ["?tab=skills", "?tab=settings"], ["?tab=how-we-work&view=history", "?tab=settings#history"], ["?tab=how-we-work&view=models", "?tab=settings#how-a-task-runs"]] as const) {
+ for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=wiki", "?tab=setup"], ["?tab=environment", "?tab=setup"], ["?tab=people", "?tab=settings#people"]]) {
   const f = mount("/app/projects/payments" + from);
   try {
    await screen.findByRole("heading", { level: 1, name: "payments" });
@@ -77,7 +77,7 @@ it("the page rewrites an old or unknown address in the address bar", async () =>
  }
 });
 it("every tab shows the same name and the same tab row: Tasks, Setup, Settings", async () => {
- for (const address of ["", "?tab=setup", "?tab=environment", "?tab=how-we-work", "?tab=how-we-work&view=learned", "?tab=settings"]) {
+ for (const address of ["", "?tab=setup", "?tab=environment", "?tab=settings"]) {
   const f = mount("/app/projects/payments" + address);
   try {
    await screen.findByRole("heading", { level: 1, name: "payments" });

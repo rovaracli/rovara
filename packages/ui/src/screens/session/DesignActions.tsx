@@ -9,7 +9,6 @@ import { createTaskSessionApi } from "../../api/sessions.js";
 import { isCurrentSessionRead, readSessionIdentity } from "../../api/session-safety.js";
 import { createDesignReviewApi } from "../../api/design-review.js";
 import { ApiError } from "../../api/errors.js";
-import { TaskDecisions } from "../home/NeedsYou.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { classificationLine, notNeededLine, readDesignActions, readDesignReview } from "./design-review-view.js";
@@ -95,10 +94,4 @@ export function useTaskDesign(session: ReadSession | undefined, taskId: string |
   await query.invalidateQueries({ queryKey: [...key] });
  } } : undefined;
  return { task, key, design };
-}
-
-/** The task's decision cards, with the design review's line and buttons above them (the older task page; the task page now draws the cards in its pane). */
-export function TaskDesignPanel({ session, taskId }: { session: ReadSession; taskId: string }) {
- const { task, key, design } = useTaskDesign(session, taskId);
- return <>{task !== undefined && <DesignActions task={task} sessionKey={key} />}<TaskDecisions taskId={taskId} design={design} /></>;
 }

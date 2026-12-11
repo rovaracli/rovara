@@ -297,9 +297,9 @@ export declare const SessionViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 SUCCEEDED: "SUCCEEDED";
                 FAILED: "FAILED";
+                INTERRUPTED: "INTERRUPTED";
                 RUNNING: "RUNNING";
                 CANCELLED: "CANCELLED";
-                INTERRUPTED: "INTERRUPTED";
                 CLOSED: "CLOSED";
                 STARTING: "STARTING";
             }>;
@@ -387,8 +387,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                 text: z.ZodString;
                 at: z.ZodString;
                 state: z.ZodEnum<{
-                    answered: "answered";
                     sent: "sent";
+                    answered: "answered";
                     seen: "seen";
                 }>;
                 seenAt: z.ZodOptional<z.ZodString>;
@@ -445,9 +445,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                     WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                 }>;
                 state: z.ZodEnum<{
+                    BLOCKED: "BLOCKED";
                     RUNNING: "RUNNING";
                     COMPLETE: "COMPLETE";
-                    BLOCKED: "BLOCKED";
                     READY: "READY";
                     WAITING: "WAITING";
                 }>;
@@ -458,6 +458,15 @@ export declare const SessionViewSchema: z.ZodObject<{
                     spentMicros: z.ZodOptional<z.ZodNumber>;
                     limitMicros: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strip>>;
+                blockStop: z.ZodOptional<z.ZodObject<{
+                    reason: z.ZodString;
+                    stop: z.ZodType<import("./typed-stop.js").TypedStop, unknown, z.core.$ZodTypeInternals<import("./typed-stop.js").TypedStop, unknown>>;
+                }, z.core.$strip>>;
+                reviewStarts: z.ZodOptional<z.ZodObject<{
+                    candidateDigest: z.ZodString;
+                    sameChange: z.ZodNumber;
+                    total: z.ZodNumber;
+                }, z.core.$strict>>;
                 regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 testChanges: z.ZodOptional<z.ZodObject<{
                     turnGiven: z.ZodBoolean;
@@ -511,6 +520,20 @@ export declare const SessionViewSchema: z.ZodObject<{
                         }>;
                         why: z.ZodString;
                     }, z.core.$strict>>>;
+                }, z.core.$strict>>;
+                loginBypass: z.ZodOptional<z.ZodObject<{
+                    candidateDigest: z.ZodString;
+                    files: z.ZodArray<z.ZodObject<{
+                        path: z.ZodString;
+                        kind: z.ZodEnum<{
+                            auth_skip_flag: "auth_skip_flag";
+                            dev_sign_in_route: "dev_sign_in_route";
+                            session_signing_import: "session_signing_import";
+                            session_helper_file: "session_helper_file";
+                            stand_in_switch: "stand_in_switch";
+                        }>;
+                    }, z.core.$strict>>;
+                    turnGiven: z.ZodBoolean;
                 }, z.core.$strict>>;
                 flakyOnChange: z.ZodOptional<z.ZodObject<{
                     candidateDigest: z.ZodString;
@@ -851,6 +874,7 @@ export declare const SessionViewSchema: z.ZodObject<{
                         neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
                         alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
                         reason: z.ZodOptional<z.ZodString>;
+                        missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                         outputTail: z.ZodOptional<z.ZodString>;
                         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                     }, z.core.$strict>>;
@@ -876,9 +900,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
+                        INTERRUPTED: "INTERRUPTED";
                         PASS: "PASS";
                         FINDINGS: "FINDINGS";
-                        INTERRUPTED: "INTERRUPTED";
                     }>;
                     failureReason: z.ZodOptional<z.ZodEnum<{
                         TIMEOUT: "TIMEOUT";
@@ -1080,9 +1104,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            COMPLETE: "COMPLETE";
                             INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
                         bundleDigests: z.ZodArray<z.ZodString>;
@@ -1163,9 +1187,9 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        COMPLETE: "COMPLETE";
                         INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
+                        COMPLETE: "COMPLETE";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
                     bundleDigests: z.ZodArray<z.ZodString>;
@@ -1722,8 +1746,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                                 action: z.ZodOptional<z.ZodEnum<{
                                     fixed: "fixed";
                                     declined: "declined";
-                                    contested: "contested";
                                     asked: "asked";
+                                    contested: "contested";
                                 }>>;
                                 settled: z.ZodOptional<z.ZodBoolean>;
                             }, z.core.$strict>>;
@@ -1879,8 +1903,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                             action: z.ZodEnum<{
                                 fixed: "fixed";
                                 declined: "declined";
-                                contested: "contested";
                                 asked: "asked";
+                                contested: "contested";
                             }>;
                             evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                 kind: z.ZodLiteral<"design">;
@@ -2471,8 +2495,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         failed: "failed";
                         pending: "pending";
-                        waiting: "waiting";
                         done: "done";
+                        waiting: "waiting";
                         running: "running";
                     }>;
                     report: z.ZodOptional<z.ZodString>;
@@ -3027,8 +3051,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     consoleErrors: z.ZodOptional<z.ZodNumber>;
                     withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         artifact: z.ZodEnum<{
-                            video: "video";
                             trace: "trace";
+                            video: "video";
                         }>;
                         reason: z.ZodEnum<{
                             account_not_run_scoped: "account_not_run_scoped";
@@ -3194,23 +3218,85 @@ export declare const SessionViewSchema: z.ZodObject<{
                 }, z.core.$strict>>;
             }, z.core.$strict>>>;
             planOneScreen: z.ZodOptional<z.ZodObject<{
-                problem: z.ZodString;
-                approach: z.ZodArray<z.ZodString>;
-                files: z.ZodArray<z.ZodString>;
-                filesMore: z.ZodNumber;
-                risks: z.ZodArray<z.ZodString>;
-                notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                cost: z.ZodOptional<z.ZodString>;
-                proof: z.ZodArray<z.ZodObject<{
-                    claim: z.ZodString;
-                    how: z.ZodEnum<{
+                kind: z.ZodEnum<{
+                    plan: "plan";
+                    design: "design";
+                    requirements: "requirements";
+                }>;
+                label: z.ZodString;
+                title: z.ZodString;
+                asked: z.ZodString;
+                willDo: z.ZodString;
+                requirements: z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    text: z.ZodString;
+                    subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        id: z.ZodString;
+                        text: z.ZodString;
+                    }, z.core.$strict>>>;
+                    proof: z.ZodEnum<{
                         check: "check";
                         api: "api";
                         test: "test";
                         browser: "browser";
                         not_planned: "not_planned";
                     }>;
+                    how: z.ZodString;
+                    baseExpectation: z.ZodEnum<{
+                        none: "none";
+                        fails_today: "fails_today";
+                        keeps_passing: "keeps_passing";
+                    }>;
+                    countsWith: z.ZodOptional<z.ZodString>;
+                    noCheck: z.ZodOptional<z.ZodEnum<{
+                        other: "other";
+                        appearance: "appearance";
+                        hosted_auth: "hosted_auth";
+                    }>>;
+                    signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+                    permission: z.ZodOptional<z.ZodEnum<{
+                        refused: "refused";
+                        not_visible: "not_visible";
+                    }>>;
                 }, z.core.$strict>>;
+                requirementsMore: z.ZodNumber;
+                requirementsTotal: z.ZodNumber;
+                files: z.ZodArray<z.ZodString>;
+                filesMore: z.ZodNumber;
+                wontTouch: z.ZodArray<z.ZodString>;
+                notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                risk: z.ZodObject<{
+                    word: z.ZodEnum<{
+                        Low: "Low";
+                        Medium: "Medium";
+                        High: "High";
+                    }>;
+                    reason: z.ZodString;
+                }, z.core.$strict>;
+                limitUsd: z.ZodOptional<z.ZodNumber>;
+                cost: z.ZodOptional<z.ZodObject<{
+                    lowUsd: z.ZodNumber;
+                    highUsd: z.ZodNumber;
+                }, z.core.$strict>>;
+                minutes: z.ZodOptional<z.ZodObject<{
+                    low: z.ZodNumber;
+                    high: z.ZodNumber;
+                }, z.core.$strict>>;
+                rows: z.ZodObject<{
+                    changes: z.ZodString;
+                    wontTouch: z.ZodOptional<z.ZodString>;
+                    risk: z.ZodString;
+                    cost: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>;
+                problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                planCheck: z.ZodOptional<z.ZodObject<{
+                    lines: z.ZodArray<z.ZodObject<{
+                        text: z.ZodString;
+                        blocking: z.ZodBoolean;
+                    }, z.core.$strict>>;
+                    ranAt: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>;
+                nextStep: z.ZodString;
                 characters: z.ZodNumber;
                 fullCharacters: z.ZodNumber;
                 tooBig: z.ZodBoolean;
@@ -3608,8 +3694,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         PENDING: "PENDING";
                         APPROVED: "APPROVED";
-                        DECLINED: "DECLINED";
                         EXPIRED: "EXPIRED";
+                        DECLINED: "DECLINED";
                     }>;
                     approvers: z.ZodString;
                     confirmUrl: z.ZodOptional<z.ZodString>;
@@ -3785,7 +3871,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             taskId: string;
             title: string;
             project: string;
-            status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+            status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
             startingRevision: number;
             client: string;
             shared: boolean;
@@ -4052,7 +4138,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    coverage: "unknown" | "partial" | "complete";
+                    coverage: "unknown" | "complete" | "partial";
                     bindingScope: ({
                         state: "unknown" | "unavailable";
                         reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -4180,8 +4266,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 };
                 asked: string;
                 title: string;
-                stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                 outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                 headline: string;
                 move: {
@@ -4203,6 +4289,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4213,6 +4306,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -4232,12 +4332,21 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
                     evidence?: string | undefined | undefined;
                     attempts?: number | undefined | undefined;
                     incidentRef?: string | undefined | undefined;
+                    short?: string | undefined | undefined;
+                    tried?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4280,6 +4389,47 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                        signIn?: ({
+                            by: "unknown" | "app" | "standin";
+                            provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        testReview?: ({
+                            ran: true;
+                            verdict: {
+                                checks: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                failsForRightReason: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                real: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            ran: false;
+                            failure: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        reason?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -4308,6 +4458,64 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         };
+                        signedInAs?: string | undefined | undefined;
+                        bytes?: ({
+                            before: number;
+                            after: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        capturedAt?: string | undefined | undefined;
+                        trace?: ({
+                            before: {
+                                consoleLines: ({
+                                    level: "error" | "unknown" | "warning";
+                                    text: string;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                requests: ({
+                                    method: string;
+                                    path: string;
+                                    status: number;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                consoleErrors: number;
+                                consoleWarnings: number;
+                                failedRequests: number;
+                                truncated: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            after: {
+                                consoleLines: ({
+                                    level: "error" | "unknown" | "warning";
+                                    text: string;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                requests: ({
+                                    method: string;
+                                    path: string;
+                                    status: number;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                consoleErrors: number;
+                                consoleWarnings: number;
+                                failedRequests: number;
+                                truncated: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -4321,6 +4529,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
@@ -4336,6 +4551,22 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    summary?: ({
+                        counts: {
+                            total: number;
+                            proven: number;
+                            notProven: number;
+                            couldNotCheck: number;
+                            failed: number;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        changed?: string | undefined | undefined;
+                        safe: string;
+                        tone: "check" | "unknown" | "blocked" | "safe";
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -4348,6 +4579,12 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    bySource?: ({
+                        source: string;
+                        usd: number;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4364,6 +4601,196 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 updatedAt: string;
                 canMessage?: boolean | undefined | undefined;
                 firstStepStarted?: boolean | undefined | undefined;
+                card?: ({
+                    approval: {
+                        state: "unknown" | "needs_you" | "waiting_on";
+                        waitingOn?: string | undefined;
+                        fields?: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        canApprove?: string | undefined;
+                        approveOffered?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
+                    characters: number;
+                    fullCharacters: number;
+                    tooBig: boolean;
+                    notInPlan?: string[] | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                cardUnavailable?: string | undefined | undefined;
+                approvedBy?: ({
+                    by: {
+                        id: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    at?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                deciders?: string | undefined | undefined;
+                queue?: ({
+                    place: number;
+                    words?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                starting?: boolean | undefined | undefined;
+                mergeApproval?: ({
+                    couldNotCheck: number;
+                    failed: number;
+                    fields: ({
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                        kind: "unknown" | "text" | "tick" | "pick_many";
+                        label: string;
+                        required: boolean;
+                        value?: string | undefined;
+                        min?: number | undefined;
+                        options?: ({
+                            value: string;
+                            label: string;
+                            selected: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        max?: number | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    askToFix?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needs?: ({
+                    reason: string;
+                    actionId?: string | undefined | undefined;
+                    actionLabel?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                adminWait?: ({
+                    words: string;
+                    admins: string[];
+                    moreAdmins?: number | undefined | undefined;
+                    adminsLine?: string | undefined | undefined;
+                    taskLink?: string | undefined | undefined;
+                    lastRemindedAt?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                overrides?: ({
+                    kind: "unknown" | "plan_check" | "login_bypass";
+                    by: string;
+                    at: string;
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4378,7 +4805,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 };
                 text: string;
                 at: string;
-                state: "unknown" | "answered" | "sent" | "seen";
+                state: "unknown" | "sent" | "answered" | "seen";
                 seenAt?: string | undefined;
                 answeredAt?: string | undefined;
                 detail?: string | undefined;
@@ -4412,7 +4839,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 path: "unknown" | "QUICK" | "FULL";
                 revision: number;
                 stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                 createdAt: string;
                 updatedAt: string;
                 artifacts: ({
@@ -4474,6 +4901,52 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                blockStop?: ({
+                    reason: string;
+                    stop: {
+                        code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                        params: {
+                            [x: string]: string | number | boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        cause: string;
+                        fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                        action: {
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        evidence?: string | undefined | undefined;
+                        attempts?: number | undefined | undefined;
+                        incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                reviewStarts?: ({
+                    candidateDigest: string;
+                    sameChange: number;
+                    total: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 regressedChecks?: string[] | undefined;
                 testChanges?: ({
                     turnGiven: boolean;
@@ -4514,6 +4987,18 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                loginBypass?: ({
+                    candidateDigest: string;
+                    files: ({
+                        path: string;
+                        kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    turnGiven: boolean;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4808,6 +5293,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         neverStarted?: true | undefined;
                         alreadyFailing?: true | undefined;
                         reason?: string | undefined;
+                        missingSecrets?: string[] | undefined;
                         outputTail?: string | undefined;
                         madeByRovara?: true | undefined;
                     } & {
@@ -4829,7 +5315,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     role: "unknown" | "CRITIC" | "SECURITY";
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                     findings: ({
                         text: string;
                         origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -4997,7 +5483,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -5073,7 +5559,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -5523,7 +6009,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         })[];
                         resolutions: ({
                             findingId: string;
-                            action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                            action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                             note: string;
                             settled: boolean;
                             evidence?: (({
@@ -5714,7 +6200,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                 fingerprint: string;
                                 text: string;
-                                action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                 settled?: boolean | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -6104,7 +6590,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 steps: ({
                     id: string;
                     name: string;
-                    status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                    status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                     report?: string | undefined;
                     tools?: ({
                         failures: ({
@@ -6520,7 +7006,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     consoleErrors?: number | undefined;
                     withheld?: ({
-                        artifact: "unknown" | "video" | "trace";
+                        artifact: "unknown" | "trace" | "video";
                         reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                     } & {
                         [other: string]: unknown;
@@ -6604,22 +7090,79 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             planOneScreen?: ({
-                problem: string;
-                approach: string[];
-                files: string[];
-                filesMore: number;
-                risks: string[];
-                proof: ({
-                    claim: string;
-                    how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                kind: "unknown" | "plan" | "design" | "requirements";
+                label: string;
+                title: string;
+                asked: string;
+                willDo: string;
+                requirements: ({
+                    id: string;
+                    text: string;
+                    proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    how: string;
+                    baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                    subs?: ({
+                        id: string;
+                        text: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    countsWith?: string | undefined;
+                    noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                    signedIn?: true | undefined;
+                    permission?: "unknown" | "refused" | "not_visible" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
+                requirementsMore: number;
+                requirementsTotal: number;
+                files: string[];
+                filesMore: number;
+                wontTouch: string[];
+                risk: {
+                    word: "unknown" | "Low" | "Medium" | "High";
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                rows: {
+                    changes: string;
+                    risk: string;
+                    wontTouch?: string | undefined;
+                    cost?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                nextStep: string;
                 characters: number;
                 fullCharacters: number;
                 tooBig: boolean;
                 notInPlan?: string[] | undefined;
-                cost?: string | undefined;
+                limitUsd?: number | undefined;
+                cost?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                minutes?: ({
+                    low: number;
+                    high: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                problems?: string[] | undefined;
+                planCheck?: ({
+                    lines: ({
+                        text: string;
+                        blocking: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    ranAt?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -6951,7 +7494,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 }) | undefined;
                 gate?: ({
                     prompt: string;
-                    status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                    status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                     approvers: string;
                     confirmUrl?: string | undefined;
                     decidedBy?: ({
@@ -7195,7 +7738,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             taskId: string;
             title: string;
             project: string;
-            status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+            status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
             startingRevision: number;
             client: string;
             shared: boolean;
@@ -7462,7 +8005,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    coverage: "unknown" | "partial" | "complete";
+                    coverage: "unknown" | "complete" | "partial";
                     bindingScope: ({
                         state: "unknown" | "unavailable";
                         reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -7590,8 +8133,8 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 };
                 asked: string;
                 title: string;
-                stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                 outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                 headline: string;
                 move: {
@@ -7613,6 +8156,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -7623,6 +8173,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -7642,12 +8199,21 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
                     evidence?: string | undefined | undefined;
                     attempts?: number | undefined | undefined;
                     incidentRef?: string | undefined | undefined;
+                    short?: string | undefined | undefined;
+                    tried?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -7690,6 +8256,47 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
+                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                        signIn?: ({
+                            by: "unknown" | "app" | "standin";
+                            provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        testReview?: ({
+                            ran: true;
+                            verdict: {
+                                checks: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                failsForRightReason: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                real: {
+                                    pass: boolean;
+                                    reason: string;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            ran: false;
+                            failure: string;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        reason?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -7718,6 +8325,64 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         };
+                        signedInAs?: string | undefined | undefined;
+                        bytes?: ({
+                            before: number;
+                            after: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        capturedAt?: string | undefined | undefined;
+                        trace?: ({
+                            before: {
+                                consoleLines: ({
+                                    level: "error" | "unknown" | "warning";
+                                    text: string;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                requests: ({
+                                    method: string;
+                                    path: string;
+                                    status: number;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                consoleErrors: number;
+                                consoleWarnings: number;
+                                failedRequests: number;
+                                truncated: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            after: {
+                                consoleLines: ({
+                                    level: "error" | "unknown" | "warning";
+                                    text: string;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                requests: ({
+                                    method: string;
+                                    path: string;
+                                    status: number;
+                                    count: number;
+                                } & {
+                                    [other: string]: unknown;
+                                })[];
+                                consoleErrors: number;
+                                consoleWarnings: number;
+                                failedRequests: number;
+                                truncated: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -7731,6 +8396,13 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
@@ -7746,6 +8418,22 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    summary?: ({
+                        counts: {
+                            total: number;
+                            proven: number;
+                            notProven: number;
+                            couldNotCheck: number;
+                            failed: number;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        changed?: string | undefined | undefined;
+                        safe: string;
+                        tone: "check" | "unknown" | "blocked" | "safe";
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -7758,6 +8446,12 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    bySource?: ({
+                        source: string;
+                        usd: number;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -7774,6 +8468,196 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 updatedAt: string;
                 canMessage?: boolean | undefined | undefined;
                 firstStepStarted?: boolean | undefined | undefined;
+                card?: ({
+                    approval: {
+                        state: "unknown" | "needs_you" | "waiting_on";
+                        waitingOn?: string | undefined;
+                        fields?: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        canApprove?: string | undefined;
+                        approveOffered?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
+                    characters: number;
+                    fullCharacters: number;
+                    tooBig: boolean;
+                    notInPlan?: string[] | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                cardUnavailable?: string | undefined | undefined;
+                approvedBy?: ({
+                    by: {
+                        id: string;
+                        name: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    at?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                deciders?: string | undefined | undefined;
+                queue?: ({
+                    place: number;
+                    words?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                starting?: boolean | undefined | undefined;
+                mergeApproval?: ({
+                    couldNotCheck: number;
+                    failed: number;
+                    fields: ({
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                        kind: "unknown" | "text" | "tick" | "pick_many";
+                        label: string;
+                        required: boolean;
+                        value?: string | undefined;
+                        min?: number | undefined;
+                        options?: ({
+                            value: string;
+                            label: string;
+                            selected: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        max?: number | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    askToFix?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needs?: ({
+                    reason: string;
+                    actionId?: string | undefined | undefined;
+                    actionLabel?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                adminWait?: ({
+                    words: string;
+                    admins: string[];
+                    moreAdmins?: number | undefined | undefined;
+                    adminsLine?: string | undefined | undefined;
+                    taskLink?: string | undefined | undefined;
+                    lastRemindedAt?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                overrides?: ({
+                    kind: "unknown" | "plan_check" | "login_bypass";
+                    by: string;
+                    at: string;
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7788,7 +8672,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 };
                 text: string;
                 at: string;
-                state: "unknown" | "answered" | "sent" | "seen";
+                state: "unknown" | "sent" | "answered" | "seen";
                 seenAt?: string | undefined;
                 answeredAt?: string | undefined;
                 detail?: string | undefined;
@@ -7822,7 +8706,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 path: "unknown" | "QUICK" | "FULL";
                 revision: number;
                 stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                 createdAt: string;
                 updatedAt: string;
                 artifacts: ({
@@ -7884,6 +8768,52 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                blockStop?: ({
+                    reason: string;
+                    stop: {
+                        code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                        params: {
+                            [x: string]: string | number | boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        cause: string;
+                        fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                        action: {
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        evidence?: string | undefined | undefined;
+                        attempts?: number | undefined | undefined;
+                        incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                reviewStarts?: ({
+                    candidateDigest: string;
+                    sameChange: number;
+                    total: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 regressedChecks?: string[] | undefined;
                 testChanges?: ({
                     turnGiven: boolean;
@@ -7924,6 +8854,18 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                loginBypass?: ({
+                    candidateDigest: string;
+                    files: ({
+                        path: string;
+                        kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    turnGiven: boolean;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8218,6 +9160,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         neverStarted?: true | undefined;
                         alreadyFailing?: true | undefined;
                         reason?: string | undefined;
+                        missingSecrets?: string[] | undefined;
                         outputTail?: string | undefined;
                         madeByRovara?: true | undefined;
                     } & {
@@ -8239,7 +9182,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     role: "unknown" | "CRITIC" | "SECURITY";
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                     findings: ({
                         text: string;
                         origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -8407,7 +9350,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -8483,7 +9426,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -8933,7 +9876,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         })[];
                         resolutions: ({
                             findingId: string;
-                            action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                            action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                             note: string;
                             settled: boolean;
                             evidence?: (({
@@ -9124,7 +10067,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                 fingerprint: string;
                                 text: string;
-                                action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                 settled?: boolean | undefined;
                             } & {
                                 [other: string]: unknown;
@@ -9514,7 +10457,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 steps: ({
                     id: string;
                     name: string;
-                    status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                    status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                     report?: string | undefined;
                     tools?: ({
                         failures: ({
@@ -9930,7 +10873,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     consoleErrors?: number | undefined;
                     withheld?: ({
-                        artifact: "unknown" | "video" | "trace";
+                        artifact: "unknown" | "trace" | "video";
                         reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                     } & {
                         [other: string]: unknown;
@@ -10014,22 +10957,79 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             planOneScreen?: ({
-                problem: string;
-                approach: string[];
-                files: string[];
-                filesMore: number;
-                risks: string[];
-                proof: ({
-                    claim: string;
-                    how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                kind: "unknown" | "plan" | "design" | "requirements";
+                label: string;
+                title: string;
+                asked: string;
+                willDo: string;
+                requirements: ({
+                    id: string;
+                    text: string;
+                    proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    how: string;
+                    baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                    subs?: ({
+                        id: string;
+                        text: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    countsWith?: string | undefined;
+                    noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                    signedIn?: true | undefined;
+                    permission?: "unknown" | "refused" | "not_visible" | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
+                requirementsMore: number;
+                requirementsTotal: number;
+                files: string[];
+                filesMore: number;
+                wontTouch: string[];
+                risk: {
+                    word: "unknown" | "Low" | "Medium" | "High";
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                rows: {
+                    changes: string;
+                    risk: string;
+                    wontTouch?: string | undefined;
+                    cost?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                nextStep: string;
                 characters: number;
                 fullCharacters: number;
                 tooBig: boolean;
                 notInPlan?: string[] | undefined;
-                cost?: string | undefined;
+                limitUsd?: number | undefined;
+                cost?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                minutes?: ({
+                    low: number;
+                    high: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                problems?: string[] | undefined;
+                planCheck?: ({
+                    lines: ({
+                        text: string;
+                        blocking: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    ranAt?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -10361,7 +11361,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                 }) | undefined;
                 gate?: ({
                     prompt: string;
-                    status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                    status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                     approvers: string;
                     confirmUrl?: string | undefined;
                     decidedBy?: ({
@@ -10730,9 +11730,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     SUCCEEDED: "SUCCEEDED";
                     FAILED: "FAILED";
+                    INTERRUPTED: "INTERRUPTED";
                     RUNNING: "RUNNING";
                     CANCELLED: "CANCELLED";
-                    INTERRUPTED: "INTERRUPTED";
                     CLOSED: "CLOSED";
                     STARTING: "STARTING";
                 }>;
@@ -10820,8 +11820,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     text: z.ZodString;
                     at: z.ZodString;
                     state: z.ZodEnum<{
-                        answered: "answered";
                         sent: "sent";
+                        answered: "answered";
                         seen: "seen";
                     }>;
                     seenAt: z.ZodOptional<z.ZodString>;
@@ -10878,9 +11878,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                     }>;
                     state: z.ZodEnum<{
+                        BLOCKED: "BLOCKED";
                         RUNNING: "RUNNING";
                         COMPLETE: "COMPLETE";
-                        BLOCKED: "BLOCKED";
                         READY: "READY";
                         WAITING: "WAITING";
                     }>;
@@ -10891,6 +11891,15 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         spentMicros: z.ZodOptional<z.ZodNumber>;
                         limitMicros: z.ZodOptional<z.ZodNumber>;
                     }, z.core.$strip>>;
+                    blockStop: z.ZodOptional<z.ZodObject<{
+                        reason: z.ZodString;
+                        stop: z.ZodType<import("./typed-stop.js").TypedStop, unknown, z.core.$ZodTypeInternals<import("./typed-stop.js").TypedStop, unknown>>;
+                    }, z.core.$strip>>;
+                    reviewStarts: z.ZodOptional<z.ZodObject<{
+                        candidateDigest: z.ZodString;
+                        sameChange: z.ZodNumber;
+                        total: z.ZodNumber;
+                    }, z.core.$strict>>;
                     regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     testChanges: z.ZodOptional<z.ZodObject<{
                         turnGiven: z.ZodBoolean;
@@ -10944,6 +11953,20 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             }>;
                             why: z.ZodString;
                         }, z.core.$strict>>>;
+                    }, z.core.$strict>>;
+                    loginBypass: z.ZodOptional<z.ZodObject<{
+                        candidateDigest: z.ZodString;
+                        files: z.ZodArray<z.ZodObject<{
+                            path: z.ZodString;
+                            kind: z.ZodEnum<{
+                                auth_skip_flag: "auth_skip_flag";
+                                dev_sign_in_route: "dev_sign_in_route";
+                                session_signing_import: "session_signing_import";
+                                session_helper_file: "session_helper_file";
+                                stand_in_switch: "stand_in_switch";
+                            }>;
+                        }, z.core.$strict>>;
+                        turnGiven: z.ZodBoolean;
                     }, z.core.$strict>>;
                     flakyOnChange: z.ZodOptional<z.ZodObject<{
                         candidateDigest: z.ZodString;
@@ -11284,6 +12307,7 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
                             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
                             reason: z.ZodOptional<z.ZodString>;
+                            missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                             outputTail: z.ZodOptional<z.ZodString>;
                             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                         }, z.core.$strict>>;
@@ -11309,9 +12333,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
+                            INTERRUPTED: "INTERRUPTED";
                             PASS: "PASS";
                             FINDINGS: "FINDINGS";
-                            INTERRUPTED: "INTERRUPTED";
                         }>;
                         failureReason: z.ZodOptional<z.ZodEnum<{
                             TIMEOUT: "TIMEOUT";
@@ -11513,9 +12537,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                COMPLETE: "COMPLETE";
                                 INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
+                                COMPLETE: "COMPLETE";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
                             bundleDigests: z.ZodArray<z.ZodString>;
@@ -11596,9 +12620,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            COMPLETE: "COMPLETE";
                             INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
                         bundleDigests: z.ZodArray<z.ZodString>;
@@ -12155,8 +13179,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                     action: z.ZodOptional<z.ZodEnum<{
                                         fixed: "fixed";
                                         declined: "declined";
-                                        contested: "contested";
                                         asked: "asked";
+                                        contested: "contested";
                                     }>>;
                                     settled: z.ZodOptional<z.ZodBoolean>;
                                 }, z.core.$strict>>;
@@ -12312,8 +13336,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                                 action: z.ZodEnum<{
                                     fixed: "fixed";
                                     declined: "declined";
-                                    contested: "contested";
                                     asked: "asked";
+                                    contested: "contested";
                                 }>;
                                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                     kind: z.ZodLiteral<"design">;
@@ -12904,8 +13928,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             failed: "failed";
                             pending: "pending";
-                            waiting: "waiting";
                             done: "done";
+                            waiting: "waiting";
                             running: "running";
                         }>;
                         report: z.ZodOptional<z.ZodString>;
@@ -13460,8 +14484,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         consoleErrors: z.ZodOptional<z.ZodNumber>;
                         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             artifact: z.ZodEnum<{
-                                video: "video";
                                 trace: "trace";
+                                video: "video";
                             }>;
                             reason: z.ZodEnum<{
                                 account_not_run_scoped: "account_not_run_scoped";
@@ -13627,23 +14651,85 @@ export declare const SessionResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>>;
                 planOneScreen: z.ZodOptional<z.ZodObject<{
-                    problem: z.ZodString;
-                    approach: z.ZodArray<z.ZodString>;
-                    files: z.ZodArray<z.ZodString>;
-                    filesMore: z.ZodNumber;
-                    risks: z.ZodArray<z.ZodString>;
-                    notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                    cost: z.ZodOptional<z.ZodString>;
-                    proof: z.ZodArray<z.ZodObject<{
-                        claim: z.ZodString;
-                        how: z.ZodEnum<{
+                    kind: z.ZodEnum<{
+                        plan: "plan";
+                        design: "design";
+                        requirements: "requirements";
+                    }>;
+                    label: z.ZodString;
+                    title: z.ZodString;
+                    asked: z.ZodString;
+                    willDo: z.ZodString;
+                    requirements: z.ZodArray<z.ZodObject<{
+                        id: z.ZodString;
+                        text: z.ZodString;
+                        subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            id: z.ZodString;
+                            text: z.ZodString;
+                        }, z.core.$strict>>>;
+                        proof: z.ZodEnum<{
                             check: "check";
                             api: "api";
                             test: "test";
                             browser: "browser";
                             not_planned: "not_planned";
                         }>;
+                        how: z.ZodString;
+                        baseExpectation: z.ZodEnum<{
+                            none: "none";
+                            fails_today: "fails_today";
+                            keeps_passing: "keeps_passing";
+                        }>;
+                        countsWith: z.ZodOptional<z.ZodString>;
+                        noCheck: z.ZodOptional<z.ZodEnum<{
+                            other: "other";
+                            appearance: "appearance";
+                            hosted_auth: "hosted_auth";
+                        }>>;
+                        signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+                        permission: z.ZodOptional<z.ZodEnum<{
+                            refused: "refused";
+                            not_visible: "not_visible";
+                        }>>;
                     }, z.core.$strict>>;
+                    requirementsMore: z.ZodNumber;
+                    requirementsTotal: z.ZodNumber;
+                    files: z.ZodArray<z.ZodString>;
+                    filesMore: z.ZodNumber;
+                    wontTouch: z.ZodArray<z.ZodString>;
+                    notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    risk: z.ZodObject<{
+                        word: z.ZodEnum<{
+                            Low: "Low";
+                            Medium: "Medium";
+                            High: "High";
+                        }>;
+                        reason: z.ZodString;
+                    }, z.core.$strict>;
+                    limitUsd: z.ZodOptional<z.ZodNumber>;
+                    cost: z.ZodOptional<z.ZodObject<{
+                        lowUsd: z.ZodNumber;
+                        highUsd: z.ZodNumber;
+                    }, z.core.$strict>>;
+                    minutes: z.ZodOptional<z.ZodObject<{
+                        low: z.ZodNumber;
+                        high: z.ZodNumber;
+                    }, z.core.$strict>>;
+                    rows: z.ZodObject<{
+                        changes: z.ZodString;
+                        wontTouch: z.ZodOptional<z.ZodString>;
+                        risk: z.ZodString;
+                        cost: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strict>;
+                    problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    planCheck: z.ZodOptional<z.ZodObject<{
+                        lines: z.ZodArray<z.ZodObject<{
+                            text: z.ZodString;
+                            blocking: z.ZodBoolean;
+                        }, z.core.$strict>>;
+                        ranAt: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strict>>;
+                    nextStep: z.ZodString;
                     characters: z.ZodNumber;
                     fullCharacters: z.ZodNumber;
                     tooBig: z.ZodBoolean;
@@ -14041,8 +15127,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             PENDING: "PENDING";
                             APPROVED: "APPROVED";
-                            DECLINED: "DECLINED";
                             EXPIRED: "EXPIRED";
+                            DECLINED: "DECLINED";
                         }>;
                         approvers: z.ZodString;
                         confirmUrl: z.ZodOptional<z.ZodString>;
@@ -14221,7 +15307,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -14488,7 +15574,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        coverage: "unknown" | "partial" | "complete";
+                        coverage: "unknown" | "complete" | "partial";
                         bindingScope: ({
                             state: "unknown" | "unavailable";
                             reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -14616,8 +15702,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     };
                     asked: string;
                     title: string;
-                    stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                    status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                    stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                    status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                     outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                     headline: string;
                     move: {
@@ -14639,6 +15725,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -14649,6 +15742,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -14668,12 +15768,21 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
                         evidence?: string | undefined | undefined;
                         attempts?: number | undefined | undefined;
                         incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -14716,6 +15825,47 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                            signIn?: ({
+                                by: "unknown" | "app" | "standin";
+                                provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            testReview?: ({
+                                ran: true;
+                                verdict: {
+                                    checks: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    failsForRightReason: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    real: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | ({
+                                ran: false;
+                                failure: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            reason?: string | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -14744,6 +15894,64 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            signedInAs?: string | undefined | undefined;
+                            bytes?: ({
+                                before: number;
+                                after: number;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            capturedAt?: string | undefined | undefined;
+                            trace?: ({
+                                before: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                after: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -14757,6 +15965,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 whyNot?: string | undefined | undefined;
                                 confirm?: string | undefined | undefined;
                                 href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -14772,6 +15987,22 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -14784,6 +16015,12 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        bySource?: ({
+                            source: string;
+                            usd: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -14800,6 +16037,196 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     canMessage?: boolean | undefined | undefined;
                     firstStepStarted?: boolean | undefined | undefined;
+                    card?: ({
+                        approval: {
+                            state: "unknown" | "needs_you" | "waiting_on";
+                            waitingOn?: string | undefined;
+                            fields?: ({
+                                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                                kind: "unknown" | "text" | "tick" | "pick_many";
+                                label: string;
+                                required: boolean;
+                                value?: string | undefined;
+                                min?: number | undefined;
+                                options?: ({
+                                    value: string;
+                                    label: string;
+                                    selected: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                })[] | undefined;
+                                max?: number | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            canApprove?: string | undefined;
+                            approveOffered?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        kind: "unknown" | "plan" | "design" | "requirements";
+                        label: string;
+                        title: string;
+                        asked: string;
+                        willDo: string;
+                        requirements: ({
+                            id: string;
+                            text: string;
+                            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                            how: string;
+                            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                            subs?: ({
+                                id: string;
+                                text: string;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            countsWith?: string | undefined;
+                            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                            signedIn?: true | undefined;
+                            permission?: "unknown" | "refused" | "not_visible" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requirementsMore: number;
+                        requirementsTotal: number;
+                        files: string[];
+                        filesMore: number;
+                        wontTouch: string[];
+                        risk: {
+                            word: "unknown" | "Low" | "Medium" | "High";
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        rows: {
+                            changes: string;
+                            risk: string;
+                            wontTouch?: string | undefined;
+                            cost?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        nextStep: string;
+                        characters: number;
+                        fullCharacters: number;
+                        tooBig: boolean;
+                        notInPlan?: string[] | undefined;
+                        limitUsd?: number | undefined;
+                        cost?: ({
+                            lowUsd: number;
+                            highUsd: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        minutes?: ({
+                            low: number;
+                            high: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        problems?: string[] | undefined;
+                        planCheck?: ({
+                            lines: ({
+                                text: string;
+                                blocking: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            ranAt?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    cardUnavailable?: string | undefined | undefined;
+                    approvedBy?: ({
+                        by: {
+                            id: string;
+                            name: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        at?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    deciders?: string | undefined | undefined;
+                    queue?: ({
+                        place: number;
+                        words?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    starting?: boolean | undefined | undefined;
+                    mergeApproval?: ({
+                        couldNotCheck: number;
+                        failed: number;
+                        fields: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        askToFix?: ({
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needs?: ({
+                        reason: string;
+                        actionId?: string | undefined | undefined;
+                        actionLabel?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    adminWait?: ({
+                        words: string;
+                        admins: string[];
+                        moreAdmins?: number | undefined | undefined;
+                        adminsLine?: string | undefined | undefined;
+                        taskLink?: string | undefined | undefined;
+                        lastRemindedAt?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    overrides?: ({
+                        kind: "unknown" | "plan_check" | "login_bypass";
+                        by: string;
+                        at: string;
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -14814,7 +16241,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     };
                     text: string;
                     at: string;
-                    state: "unknown" | "answered" | "sent" | "seen";
+                    state: "unknown" | "sent" | "answered" | "seen";
                     seenAt?: string | undefined;
                     answeredAt?: string | undefined;
                     detail?: string | undefined;
@@ -14848,7 +16275,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                    state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -14910,6 +16337,52 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    blockStop?: ({
+                        reason: string;
+                        stop: {
+                            code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                            params: {
+                                [x: string]: string | number | boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            cause: string;
+                            fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                            action: {
+                                id: import("./task-view-action.js").TaskViewActionId;
+                                label: string;
+                                allowed: boolean;
+                                whyNot?: string | undefined | undefined;
+                                confirm?: string | undefined | undefined;
+                                href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            evidence?: string | undefined | undefined;
+                            attempts?: number | undefined | undefined;
+                            incidentRef?: string | undefined | undefined;
+                            short?: string | undefined | undefined;
+                            tried?: string[] | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    reviewStarts?: ({
+                        candidateDigest: string;
+                        sameChange: number;
+                        total: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                     regressedChecks?: string[] | undefined;
                     testChanges?: ({
                         turnGiven: boolean;
@@ -14950,6 +16423,18 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    loginBypass?: ({
+                        candidateDigest: string;
+                        files: ({
+                            path: string;
+                            kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        turnGiven: boolean;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -15244,6 +16729,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             neverStarted?: true | undefined;
                             alreadyFailing?: true | undefined;
                             reason?: string | undefined;
+                            missingSecrets?: string[] | undefined;
                             outputTail?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
@@ -15265,7 +16751,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -15433,7 +16919,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -15509,7 +16995,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -15959,7 +17445,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                                action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -16150,7 +17636,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -16540,7 +18026,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                        status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -16956,7 +18442,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         }) | undefined;
                         consoleErrors?: number | undefined;
                         withheld?: ({
-                            artifact: "unknown" | "video" | "trace";
+                            artifact: "unknown" | "trace" | "video";
                             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                         } & {
                             [other: string]: unknown;
@@ -17040,22 +18526,79 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 planOneScreen?: ({
-                    problem: string;
-                    approach: string[];
-                    files: string[];
-                    filesMore: number;
-                    risks: string[];
-                    proof: ({
-                        claim: string;
-                        how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
                     characters: number;
                     fullCharacters: number;
                     tooBig: boolean;
                     notInPlan?: string[] | undefined;
-                    cost?: string | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -17387,7 +18930,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     gate?: ({
                         prompt: string;
-                        status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                        status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                         approvers: string;
                         confirmUrl?: string | undefined;
                         decidedBy?: ({
@@ -17637,7 +19180,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -17904,7 +19447,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        coverage: "unknown" | "partial" | "complete";
+                        coverage: "unknown" | "complete" | "partial";
                         bindingScope: ({
                             state: "unknown" | "unavailable";
                             reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -18032,8 +19575,8 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     };
                     asked: string;
                     title: string;
-                    stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                    status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                    stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                    status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                     outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                     headline: string;
                     move: {
@@ -18055,6 +19598,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18065,6 +19615,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -18084,12 +19641,21 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
                         evidence?: string | undefined | undefined;
                         attempts?: number | undefined | undefined;
                         incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18132,6 +19698,47 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                            signIn?: ({
+                                by: "unknown" | "app" | "standin";
+                                provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            testReview?: ({
+                                ran: true;
+                                verdict: {
+                                    checks: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    failsForRightReason: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    real: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | ({
+                                ran: false;
+                                failure: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            reason?: string | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -18160,6 +19767,64 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            signedInAs?: string | undefined | undefined;
+                            bytes?: ({
+                                before: number;
+                                after: number;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            capturedAt?: string | undefined | undefined;
+                            trace?: ({
+                                before: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                after: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -18173,6 +19838,13 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 whyNot?: string | undefined | undefined;
                                 confirm?: string | undefined | undefined;
                                 href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -18188,6 +19860,22 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -18200,6 +19888,12 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        bySource?: ({
+                            source: string;
+                            usd: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18216,6 +19910,196 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     canMessage?: boolean | undefined | undefined;
                     firstStepStarted?: boolean | undefined | undefined;
+                    card?: ({
+                        approval: {
+                            state: "unknown" | "needs_you" | "waiting_on";
+                            waitingOn?: string | undefined;
+                            fields?: ({
+                                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                                kind: "unknown" | "text" | "tick" | "pick_many";
+                                label: string;
+                                required: boolean;
+                                value?: string | undefined;
+                                min?: number | undefined;
+                                options?: ({
+                                    value: string;
+                                    label: string;
+                                    selected: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                })[] | undefined;
+                                max?: number | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            canApprove?: string | undefined;
+                            approveOffered?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        kind: "unknown" | "plan" | "design" | "requirements";
+                        label: string;
+                        title: string;
+                        asked: string;
+                        willDo: string;
+                        requirements: ({
+                            id: string;
+                            text: string;
+                            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                            how: string;
+                            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                            subs?: ({
+                                id: string;
+                                text: string;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            countsWith?: string | undefined;
+                            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                            signedIn?: true | undefined;
+                            permission?: "unknown" | "refused" | "not_visible" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requirementsMore: number;
+                        requirementsTotal: number;
+                        files: string[];
+                        filesMore: number;
+                        wontTouch: string[];
+                        risk: {
+                            word: "unknown" | "Low" | "Medium" | "High";
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        rows: {
+                            changes: string;
+                            risk: string;
+                            wontTouch?: string | undefined;
+                            cost?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        nextStep: string;
+                        characters: number;
+                        fullCharacters: number;
+                        tooBig: boolean;
+                        notInPlan?: string[] | undefined;
+                        limitUsd?: number | undefined;
+                        cost?: ({
+                            lowUsd: number;
+                            highUsd: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        minutes?: ({
+                            low: number;
+                            high: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        problems?: string[] | undefined;
+                        planCheck?: ({
+                            lines: ({
+                                text: string;
+                                blocking: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            ranAt?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    cardUnavailable?: string | undefined | undefined;
+                    approvedBy?: ({
+                        by: {
+                            id: string;
+                            name: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        at?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    deciders?: string | undefined | undefined;
+                    queue?: ({
+                        place: number;
+                        words?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    starting?: boolean | undefined | undefined;
+                    mergeApproval?: ({
+                        couldNotCheck: number;
+                        failed: number;
+                        fields: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        askToFix?: ({
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needs?: ({
+                        reason: string;
+                        actionId?: string | undefined | undefined;
+                        actionLabel?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    adminWait?: ({
+                        words: string;
+                        admins: string[];
+                        moreAdmins?: number | undefined | undefined;
+                        adminsLine?: string | undefined | undefined;
+                        taskLink?: string | undefined | undefined;
+                        lastRemindedAt?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    overrides?: ({
+                        kind: "unknown" | "plan_check" | "login_bypass";
+                        by: string;
+                        at: string;
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -18230,7 +20114,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     };
                     text: string;
                     at: string;
-                    state: "unknown" | "answered" | "sent" | "seen";
+                    state: "unknown" | "sent" | "answered" | "seen";
                     seenAt?: string | undefined;
                     answeredAt?: string | undefined;
                     detail?: string | undefined;
@@ -18264,7 +20148,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                    state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -18326,6 +20210,52 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    blockStop?: ({
+                        reason: string;
+                        stop: {
+                            code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                            params: {
+                                [x: string]: string | number | boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            cause: string;
+                            fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                            action: {
+                                id: import("./task-view-action.js").TaskViewActionId;
+                                label: string;
+                                allowed: boolean;
+                                whyNot?: string | undefined | undefined;
+                                confirm?: string | undefined | undefined;
+                                href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            evidence?: string | undefined | undefined;
+                            attempts?: number | undefined | undefined;
+                            incidentRef?: string | undefined | undefined;
+                            short?: string | undefined | undefined;
+                            tried?: string[] | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    reviewStarts?: ({
+                        candidateDigest: string;
+                        sameChange: number;
+                        total: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                     regressedChecks?: string[] | undefined;
                     testChanges?: ({
                         turnGiven: boolean;
@@ -18366,6 +20296,18 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    loginBypass?: ({
+                        candidateDigest: string;
+                        files: ({
+                            path: string;
+                            kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        turnGiven: boolean;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -18660,6 +20602,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             neverStarted?: true | undefined;
                             alreadyFailing?: true | undefined;
                             reason?: string | undefined;
+                            missingSecrets?: string[] | undefined;
                             outputTail?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
@@ -18681,7 +20624,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -18849,7 +20792,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -18925,7 +20868,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -19375,7 +21318,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                                action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -19566,7 +21509,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -19956,7 +21899,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                        status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -20372,7 +22315,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         }) | undefined;
                         consoleErrors?: number | undefined;
                         withheld?: ({
-                            artifact: "unknown" | "video" | "trace";
+                            artifact: "unknown" | "trace" | "video";
                             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                         } & {
                             [other: string]: unknown;
@@ -20456,22 +22399,79 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 planOneScreen?: ({
-                    problem: string;
-                    approach: string[];
-                    files: string[];
-                    filesMore: number;
-                    risks: string[];
-                    proof: ({
-                        claim: string;
-                        how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
                     characters: number;
                     fullCharacters: number;
                     tooBig: boolean;
                     notInPlan?: string[] | undefined;
-                    cost?: string | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -20803,7 +22803,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     gate?: ({
                         prompt: string;
-                        status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                        status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                         approvers: string;
                         confirmUrl?: string | undefined;
                         decidedBy?: ({
@@ -21192,9 +23192,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     SUCCEEDED: "SUCCEEDED";
                     FAILED: "FAILED";
+                    INTERRUPTED: "INTERRUPTED";
                     RUNNING: "RUNNING";
                     CANCELLED: "CANCELLED";
-                    INTERRUPTED: "INTERRUPTED";
                     CLOSED: "CLOSED";
                     STARTING: "STARTING";
                 }>;
@@ -21282,8 +23282,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     text: z.ZodString;
                     at: z.ZodString;
                     state: z.ZodEnum<{
-                        answered: "answered";
                         sent: "sent";
+                        answered: "answered";
                         seen: "seen";
                     }>;
                     seenAt: z.ZodOptional<z.ZodString>;
@@ -21340,9 +23340,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
                     }>;
                     state: z.ZodEnum<{
+                        BLOCKED: "BLOCKED";
                         RUNNING: "RUNNING";
                         COMPLETE: "COMPLETE";
-                        BLOCKED: "BLOCKED";
                         READY: "READY";
                         WAITING: "WAITING";
                     }>;
@@ -21353,6 +23353,15 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         spentMicros: z.ZodOptional<z.ZodNumber>;
                         limitMicros: z.ZodOptional<z.ZodNumber>;
                     }, z.core.$strip>>;
+                    blockStop: z.ZodOptional<z.ZodObject<{
+                        reason: z.ZodString;
+                        stop: z.ZodType<import("./typed-stop.js").TypedStop, unknown, z.core.$ZodTypeInternals<import("./typed-stop.js").TypedStop, unknown>>;
+                    }, z.core.$strip>>;
+                    reviewStarts: z.ZodOptional<z.ZodObject<{
+                        candidateDigest: z.ZodString;
+                        sameChange: z.ZodNumber;
+                        total: z.ZodNumber;
+                    }, z.core.$strict>>;
                     regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     testChanges: z.ZodOptional<z.ZodObject<{
                         turnGiven: z.ZodBoolean;
@@ -21406,6 +23415,20 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             }>;
                             why: z.ZodString;
                         }, z.core.$strict>>>;
+                    }, z.core.$strict>>;
+                    loginBypass: z.ZodOptional<z.ZodObject<{
+                        candidateDigest: z.ZodString;
+                        files: z.ZodArray<z.ZodObject<{
+                            path: z.ZodString;
+                            kind: z.ZodEnum<{
+                                auth_skip_flag: "auth_skip_flag";
+                                dev_sign_in_route: "dev_sign_in_route";
+                                session_signing_import: "session_signing_import";
+                                session_helper_file: "session_helper_file";
+                                stand_in_switch: "stand_in_switch";
+                            }>;
+                        }, z.core.$strict>>;
+                        turnGiven: z.ZodBoolean;
                     }, z.core.$strict>>;
                     flakyOnChange: z.ZodOptional<z.ZodObject<{
                         candidateDigest: z.ZodString;
@@ -21746,6 +23769,7 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
                             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
                             reason: z.ZodOptional<z.ZodString>;
+                            missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                             outputTail: z.ZodOptional<z.ZodString>;
                             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                         }, z.core.$strict>>;
@@ -21771,9 +23795,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
+                            INTERRUPTED: "INTERRUPTED";
                             PASS: "PASS";
                             FINDINGS: "FINDINGS";
-                            INTERRUPTED: "INTERRUPTED";
                         }>;
                         failureReason: z.ZodOptional<z.ZodEnum<{
                             TIMEOUT: "TIMEOUT";
@@ -21975,9 +23999,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                COMPLETE: "COMPLETE";
                                 INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
+                                COMPLETE: "COMPLETE";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
                             bundleDigests: z.ZodArray<z.ZodString>;
@@ -22058,9 +24082,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            COMPLETE: "COMPLETE";
                             INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
                         bundleDigests: z.ZodArray<z.ZodString>;
@@ -22617,8 +24641,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                     action: z.ZodOptional<z.ZodEnum<{
                                         fixed: "fixed";
                                         declined: "declined";
-                                        contested: "contested";
                                         asked: "asked";
+                                        contested: "contested";
                                     }>>;
                                     settled: z.ZodOptional<z.ZodBoolean>;
                                 }, z.core.$strict>>;
@@ -22774,8 +24798,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                                 action: z.ZodEnum<{
                                     fixed: "fixed";
                                     declined: "declined";
-                                    contested: "contested";
                                     asked: "asked";
+                                    contested: "contested";
                                 }>;
                                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                                     kind: z.ZodLiteral<"design">;
@@ -23366,8 +25390,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             failed: "failed";
                             pending: "pending";
-                            waiting: "waiting";
                             done: "done";
+                            waiting: "waiting";
                             running: "running";
                         }>;
                         report: z.ZodOptional<z.ZodString>;
@@ -23922,8 +25946,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         consoleErrors: z.ZodOptional<z.ZodNumber>;
                         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             artifact: z.ZodEnum<{
-                                video: "video";
                                 trace: "trace";
+                                video: "video";
                             }>;
                             reason: z.ZodEnum<{
                                 account_not_run_scoped: "account_not_run_scoped";
@@ -24089,23 +26113,85 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                     }, z.core.$strict>>;
                 }, z.core.$strict>>>;
                 planOneScreen: z.ZodOptional<z.ZodObject<{
-                    problem: z.ZodString;
-                    approach: z.ZodArray<z.ZodString>;
-                    files: z.ZodArray<z.ZodString>;
-                    filesMore: z.ZodNumber;
-                    risks: z.ZodArray<z.ZodString>;
-                    notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-                    cost: z.ZodOptional<z.ZodString>;
-                    proof: z.ZodArray<z.ZodObject<{
-                        claim: z.ZodString;
-                        how: z.ZodEnum<{
+                    kind: z.ZodEnum<{
+                        plan: "plan";
+                        design: "design";
+                        requirements: "requirements";
+                    }>;
+                    label: z.ZodString;
+                    title: z.ZodString;
+                    asked: z.ZodString;
+                    willDo: z.ZodString;
+                    requirements: z.ZodArray<z.ZodObject<{
+                        id: z.ZodString;
+                        text: z.ZodString;
+                        subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                            id: z.ZodString;
+                            text: z.ZodString;
+                        }, z.core.$strict>>>;
+                        proof: z.ZodEnum<{
                             check: "check";
                             api: "api";
                             test: "test";
                             browser: "browser";
                             not_planned: "not_planned";
                         }>;
+                        how: z.ZodString;
+                        baseExpectation: z.ZodEnum<{
+                            none: "none";
+                            fails_today: "fails_today";
+                            keeps_passing: "keeps_passing";
+                        }>;
+                        countsWith: z.ZodOptional<z.ZodString>;
+                        noCheck: z.ZodOptional<z.ZodEnum<{
+                            other: "other";
+                            appearance: "appearance";
+                            hosted_auth: "hosted_auth";
+                        }>>;
+                        signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+                        permission: z.ZodOptional<z.ZodEnum<{
+                            refused: "refused";
+                            not_visible: "not_visible";
+                        }>>;
                     }, z.core.$strict>>;
+                    requirementsMore: z.ZodNumber;
+                    requirementsTotal: z.ZodNumber;
+                    files: z.ZodArray<z.ZodString>;
+                    filesMore: z.ZodNumber;
+                    wontTouch: z.ZodArray<z.ZodString>;
+                    notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    risk: z.ZodObject<{
+                        word: z.ZodEnum<{
+                            Low: "Low";
+                            Medium: "Medium";
+                            High: "High";
+                        }>;
+                        reason: z.ZodString;
+                    }, z.core.$strict>;
+                    limitUsd: z.ZodOptional<z.ZodNumber>;
+                    cost: z.ZodOptional<z.ZodObject<{
+                        lowUsd: z.ZodNumber;
+                        highUsd: z.ZodNumber;
+                    }, z.core.$strict>>;
+                    minutes: z.ZodOptional<z.ZodObject<{
+                        low: z.ZodNumber;
+                        high: z.ZodNumber;
+                    }, z.core.$strict>>;
+                    rows: z.ZodObject<{
+                        changes: z.ZodString;
+                        wontTouch: z.ZodOptional<z.ZodString>;
+                        risk: z.ZodString;
+                        cost: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strict>;
+                    problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+                    planCheck: z.ZodOptional<z.ZodObject<{
+                        lines: z.ZodArray<z.ZodObject<{
+                            text: z.ZodString;
+                            blocking: z.ZodBoolean;
+                        }, z.core.$strict>>;
+                        ranAt: z.ZodOptional<z.ZodString>;
+                    }, z.core.$strict>>;
+                    nextStep: z.ZodString;
                     characters: z.ZodNumber;
                     fullCharacters: z.ZodNumber;
                     tooBig: z.ZodBoolean;
@@ -24503,8 +26589,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             PENDING: "PENDING";
                             APPROVED: "APPROVED";
-                            DECLINED: "DECLINED";
                             EXPIRED: "EXPIRED";
+                            DECLINED: "DECLINED";
                         }>;
                         approvers: z.ZodString;
                         confirmUrl: z.ZodOptional<z.ZodString>;
@@ -24688,7 +26774,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -24955,7 +27041,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        coverage: "unknown" | "partial" | "complete";
+                        coverage: "unknown" | "complete" | "partial";
                         bindingScope: ({
                             state: "unknown" | "unavailable";
                             reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -25083,8 +27169,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     };
                     asked: string;
                     title: string;
-                    stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                    status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                    stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                    status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                     outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                     headline: string;
                     move: {
@@ -25106,6 +27192,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -25116,6 +27209,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -25135,12 +27235,21 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
                         evidence?: string | undefined | undefined;
                         attempts?: number | undefined | undefined;
                         incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -25183,6 +27292,47 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                            signIn?: ({
+                                by: "unknown" | "app" | "standin";
+                                provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            testReview?: ({
+                                ran: true;
+                                verdict: {
+                                    checks: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    failsForRightReason: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    real: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | ({
+                                ran: false;
+                                failure: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            reason?: string | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -25211,6 +27361,64 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            signedInAs?: string | undefined | undefined;
+                            bytes?: ({
+                                before: number;
+                                after: number;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            capturedAt?: string | undefined | undefined;
+                            trace?: ({
+                                before: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                after: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -25224,6 +27432,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 whyNot?: string | undefined | undefined;
                                 confirm?: string | undefined | undefined;
                                 href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -25239,6 +27454,22 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -25251,6 +27482,12 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        bySource?: ({
+                            source: string;
+                            usd: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -25267,6 +27504,196 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     canMessage?: boolean | undefined | undefined;
                     firstStepStarted?: boolean | undefined | undefined;
+                    card?: ({
+                        approval: {
+                            state: "unknown" | "needs_you" | "waiting_on";
+                            waitingOn?: string | undefined;
+                            fields?: ({
+                                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                                kind: "unknown" | "text" | "tick" | "pick_many";
+                                label: string;
+                                required: boolean;
+                                value?: string | undefined;
+                                min?: number | undefined;
+                                options?: ({
+                                    value: string;
+                                    label: string;
+                                    selected: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                })[] | undefined;
+                                max?: number | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            canApprove?: string | undefined;
+                            approveOffered?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        kind: "unknown" | "plan" | "design" | "requirements";
+                        label: string;
+                        title: string;
+                        asked: string;
+                        willDo: string;
+                        requirements: ({
+                            id: string;
+                            text: string;
+                            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                            how: string;
+                            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                            subs?: ({
+                                id: string;
+                                text: string;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            countsWith?: string | undefined;
+                            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                            signedIn?: true | undefined;
+                            permission?: "unknown" | "refused" | "not_visible" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requirementsMore: number;
+                        requirementsTotal: number;
+                        files: string[];
+                        filesMore: number;
+                        wontTouch: string[];
+                        risk: {
+                            word: "unknown" | "Low" | "Medium" | "High";
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        rows: {
+                            changes: string;
+                            risk: string;
+                            wontTouch?: string | undefined;
+                            cost?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        nextStep: string;
+                        characters: number;
+                        fullCharacters: number;
+                        tooBig: boolean;
+                        notInPlan?: string[] | undefined;
+                        limitUsd?: number | undefined;
+                        cost?: ({
+                            lowUsd: number;
+                            highUsd: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        minutes?: ({
+                            low: number;
+                            high: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        problems?: string[] | undefined;
+                        planCheck?: ({
+                            lines: ({
+                                text: string;
+                                blocking: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            ranAt?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    cardUnavailable?: string | undefined | undefined;
+                    approvedBy?: ({
+                        by: {
+                            id: string;
+                            name: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        at?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    deciders?: string | undefined | undefined;
+                    queue?: ({
+                        place: number;
+                        words?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    starting?: boolean | undefined | undefined;
+                    mergeApproval?: ({
+                        couldNotCheck: number;
+                        failed: number;
+                        fields: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        askToFix?: ({
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needs?: ({
+                        reason: string;
+                        actionId?: string | undefined | undefined;
+                        actionLabel?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    adminWait?: ({
+                        words: string;
+                        admins: string[];
+                        moreAdmins?: number | undefined | undefined;
+                        adminsLine?: string | undefined | undefined;
+                        taskLink?: string | undefined | undefined;
+                        lastRemindedAt?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    overrides?: ({
+                        kind: "unknown" | "plan_check" | "login_bypass";
+                        by: string;
+                        at: string;
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -25281,7 +27708,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     };
                     text: string;
                     at: string;
-                    state: "unknown" | "answered" | "sent" | "seen";
+                    state: "unknown" | "sent" | "answered" | "seen";
                     seenAt?: string | undefined;
                     answeredAt?: string | undefined;
                     detail?: string | undefined;
@@ -25315,7 +27742,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                    state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -25377,6 +27804,52 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    blockStop?: ({
+                        reason: string;
+                        stop: {
+                            code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                            params: {
+                                [x: string]: string | number | boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            cause: string;
+                            fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                            action: {
+                                id: import("./task-view-action.js").TaskViewActionId;
+                                label: string;
+                                allowed: boolean;
+                                whyNot?: string | undefined | undefined;
+                                confirm?: string | undefined | undefined;
+                                href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            evidence?: string | undefined | undefined;
+                            attempts?: number | undefined | undefined;
+                            incidentRef?: string | undefined | undefined;
+                            short?: string | undefined | undefined;
+                            tried?: string[] | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    reviewStarts?: ({
+                        candidateDigest: string;
+                        sameChange: number;
+                        total: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                     regressedChecks?: string[] | undefined;
                     testChanges?: ({
                         turnGiven: boolean;
@@ -25417,6 +27890,18 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    loginBypass?: ({
+                        candidateDigest: string;
+                        files: ({
+                            path: string;
+                            kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        turnGiven: boolean;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -25711,6 +28196,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             neverStarted?: true | undefined;
                             alreadyFailing?: true | undefined;
                             reason?: string | undefined;
+                            missingSecrets?: string[] | undefined;
                             outputTail?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
@@ -25732,7 +28218,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -25900,7 +28386,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -25976,7 +28462,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -26426,7 +28912,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                                action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -26617,7 +29103,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -27007,7 +29493,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                        status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -27423,7 +29909,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         }) | undefined;
                         consoleErrors?: number | undefined;
                         withheld?: ({
-                            artifact: "unknown" | "video" | "trace";
+                            artifact: "unknown" | "trace" | "video";
                             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                         } & {
                             [other: string]: unknown;
@@ -27507,22 +29993,79 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 planOneScreen?: ({
-                    problem: string;
-                    approach: string[];
-                    files: string[];
-                    filesMore: number;
-                    risks: string[];
-                    proof: ({
-                        claim: string;
-                        how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
                     characters: number;
                     fullCharacters: number;
                     tooBig: boolean;
                     notInPlan?: string[] | undefined;
-                    cost?: string | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -27854,7 +30397,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     gate?: ({
                         prompt: string;
-                        status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                        status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                         approvers: string;
                         confirmUrl?: string | undefined;
                         decidedBy?: ({
@@ -28111,7 +30654,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 taskId: string;
                 title: string;
                 project: string;
-                status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+                status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
                 startingRevision: number;
                 client: string;
                 shared: boolean;
@@ -28378,7 +30921,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        coverage: "unknown" | "partial" | "complete";
+                        coverage: "unknown" | "complete" | "partial";
                         bindingScope: ({
                             state: "unknown" | "unavailable";
                             reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -28506,8 +31049,8 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     };
                     asked: string;
                     title: string;
-                    stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-                    status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+                    stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+                    status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
                     outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
                     headline: string;
                     move: {
@@ -28529,6 +31072,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -28539,6 +31089,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -28558,12 +31115,21 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             whyNot?: string | undefined | undefined;
                             confirm?: string | undefined | undefined;
                             href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
                         evidence?: string | undefined | undefined;
                         attempts?: number | undefined | undefined;
                         incidentRef?: string | undefined | undefined;
+                        short?: string | undefined | undefined;
+                        tried?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -28606,6 +31172,47 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                            signIn?: ({
+                                by: "unknown" | "app" | "standin";
+                                provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            testReview?: ({
+                                ran: true;
+                                verdict: {
+                                    checks: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    failsForRightReason: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                    real: {
+                                        pass: boolean;
+                                        reason: string;
+                                    } & {
+                                        [other: string]: unknown;
+                                    };
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | ({
+                                ran: false;
+                                failure: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            reason?: string | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -28634,6 +31241,64 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            signedInAs?: string | undefined | undefined;
+                            bytes?: ({
+                                before: number;
+                                after: number;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            capturedAt?: string | undefined | undefined;
+                            trace?: ({
+                                before: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                                after: {
+                                    consoleLines: ({
+                                        level: "error" | "unknown" | "warning";
+                                        text: string;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    requests: ({
+                                        method: string;
+                                        path: string;
+                                        status: number;
+                                        count: number;
+                                    } & {
+                                        [other: string]: unknown;
+                                    })[];
+                                    consoleErrors: number;
+                                    consoleWarnings: number;
+                                    failedRequests: number;
+                                    truncated: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                };
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         })[];
@@ -28647,6 +31312,13 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 whyNot?: string | undefined | undefined;
                                 confirm?: string | undefined | undefined;
                                 href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
@@ -28662,6 +31334,22 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -28674,6 +31362,12 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        bySource?: ({
+                            source: string;
+                            usd: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -28690,6 +31384,196 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     updatedAt: string;
                     canMessage?: boolean | undefined | undefined;
                     firstStepStarted?: boolean | undefined | undefined;
+                    card?: ({
+                        approval: {
+                            state: "unknown" | "needs_you" | "waiting_on";
+                            waitingOn?: string | undefined;
+                            fields?: ({
+                                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                                kind: "unknown" | "text" | "tick" | "pick_many";
+                                label: string;
+                                required: boolean;
+                                value?: string | undefined;
+                                min?: number | undefined;
+                                options?: ({
+                                    value: string;
+                                    label: string;
+                                    selected: boolean;
+                                } & {
+                                    [other: string]: unknown;
+                                })[] | undefined;
+                                max?: number | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            canApprove?: string | undefined;
+                            approveOffered?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        kind: "unknown" | "plan" | "design" | "requirements";
+                        label: string;
+                        title: string;
+                        asked: string;
+                        willDo: string;
+                        requirements: ({
+                            id: string;
+                            text: string;
+                            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                            how: string;
+                            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                            subs?: ({
+                                id: string;
+                                text: string;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            countsWith?: string | undefined;
+                            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                            signedIn?: true | undefined;
+                            permission?: "unknown" | "refused" | "not_visible" | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requirementsMore: number;
+                        requirementsTotal: number;
+                        files: string[];
+                        filesMore: number;
+                        wontTouch: string[];
+                        risk: {
+                            word: "unknown" | "Low" | "Medium" | "High";
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        rows: {
+                            changes: string;
+                            risk: string;
+                            wontTouch?: string | undefined;
+                            cost?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        nextStep: string;
+                        characters: number;
+                        fullCharacters: number;
+                        tooBig: boolean;
+                        notInPlan?: string[] | undefined;
+                        limitUsd?: number | undefined;
+                        cost?: ({
+                            lowUsd: number;
+                            highUsd: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        minutes?: ({
+                            low: number;
+                            high: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        problems?: string[] | undefined;
+                        planCheck?: ({
+                            lines: ({
+                                text: string;
+                                blocking: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            ranAt?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    cardUnavailable?: string | undefined | undefined;
+                    approvedBy?: ({
+                        by: {
+                            id: string;
+                            name: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        at?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    deciders?: string | undefined | undefined;
+                    queue?: ({
+                        place: number;
+                        words?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    starting?: boolean | undefined | undefined;
+                    mergeApproval?: ({
+                        couldNotCheck: number;
+                        failed: number;
+                        fields: ({
+                            id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                            kind: "unknown" | "text" | "tick" | "pick_many";
+                            label: string;
+                            required: boolean;
+                            value?: string | undefined;
+                            min?: number | undefined;
+                            options?: ({
+                                value: string;
+                                label: string;
+                                selected: boolean;
+                            } & {
+                                [other: string]: unknown;
+                            })[] | undefined;
+                            max?: number | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        askToFix?: ({
+                            id: import("./task-view-action.js").TaskViewActionId;
+                            label: string;
+                            allowed: boolean;
+                            whyNot?: string | undefined | undefined;
+                            confirm?: string | undefined | undefined;
+                            href?: string | undefined | undefined;
+                            binding?: ({
+                                revision: number;
+                                digest?: string | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
+                            needsDialog?: boolean | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needs?: ({
+                        reason: string;
+                        actionId?: string | undefined | undefined;
+                        actionLabel?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    adminWait?: ({
+                        words: string;
+                        admins: string[];
+                        moreAdmins?: number | undefined | undefined;
+                        adminsLine?: string | undefined | undefined;
+                        taskLink?: string | undefined | undefined;
+                        lastRemindedAt?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    overrides?: ({
+                        kind: "unknown" | "plan_check" | "login_bypass";
+                        by: string;
+                        at: string;
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -28704,7 +31588,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     };
                     text: string;
                     at: string;
-                    state: "unknown" | "answered" | "sent" | "seen";
+                    state: "unknown" | "sent" | "answered" | "seen";
                     seenAt?: string | undefined;
                     answeredAt?: string | undefined;
                     detail?: string | undefined;
@@ -28738,7 +31622,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     path: "unknown" | "QUICK" | "FULL";
                     revision: number;
                     stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-                    state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+                    state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
                     createdAt: string;
                     updatedAt: string;
                     artifacts: ({
@@ -28800,6 +31684,52 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    blockStop?: ({
+                        reason: string;
+                        stop: {
+                            code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                            params: {
+                                [x: string]: string | number | boolean;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            cause: string;
+                            fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                            action: {
+                                id: import("./task-view-action.js").TaskViewActionId;
+                                label: string;
+                                allowed: boolean;
+                                whyNot?: string | undefined | undefined;
+                                confirm?: string | undefined | undefined;
+                                href?: string | undefined | undefined;
+                                binding?: ({
+                                    revision: number;
+                                    digest?: string | undefined | undefined;
+                                } & {
+                                    [other: string]: unknown;
+                                }) | undefined;
+                                needsDialog?: boolean | undefined | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            evidence?: string | undefined | undefined;
+                            attempts?: number | undefined | undefined;
+                            incidentRef?: string | undefined | undefined;
+                            short?: string | undefined | undefined;
+                            tried?: string[] | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    reviewStarts?: ({
+                        candidateDigest: string;
+                        sameChange: number;
+                        total: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                     regressedChecks?: string[] | undefined;
                     testChanges?: ({
                         turnGiven: boolean;
@@ -28840,6 +31770,18 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[] | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    loginBypass?: ({
+                        candidateDigest: string;
+                        files: ({
+                            path: string;
+                            kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        turnGiven: boolean;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -29134,6 +32076,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             neverStarted?: true | undefined;
                             alreadyFailing?: true | undefined;
                             reason?: string | undefined;
+                            missingSecrets?: string[] | undefined;
                             outputTail?: string | undefined;
                             madeByRovara?: true | undefined;
                         } & {
@@ -29155,7 +32098,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         role: "unknown" | "CRITIC" | "SECURITY";
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                         findings: ({
                             text: string;
                             origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -29323,7 +32266,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -29399,7 +32342,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -29849,7 +32792,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             })[];
                             resolutions: ({
                                 findingId: string;
-                                action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                                action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                                 note: string;
                                 settled: boolean;
                                 evidence?: (({
@@ -30040,7 +32983,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                                     fingerprint: string;
                                     text: string;
-                                    action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                                    action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                                     settled?: boolean | undefined;
                                 } & {
                                     [other: string]: unknown;
@@ -30430,7 +33373,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     steps: ({
                         id: string;
                         name: string;
-                        status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                        status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                         report?: string | undefined;
                         tools?: ({
                             failures: ({
@@ -30846,7 +33789,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         }) | undefined;
                         consoleErrors?: number | undefined;
                         withheld?: ({
-                            artifact: "unknown" | "video" | "trace";
+                            artifact: "unknown" | "trace" | "video";
                             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                         } & {
                             [other: string]: unknown;
@@ -30930,22 +33873,79 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 planOneScreen?: ({
-                    problem: string;
-                    approach: string[];
-                    files: string[];
-                    filesMore: number;
-                    risks: string[];
-                    proof: ({
-                        claim: string;
-                        how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    kind: "unknown" | "plan" | "design" | "requirements";
+                    label: string;
+                    title: string;
+                    asked: string;
+                    willDo: string;
+                    requirements: ({
+                        id: string;
+                        text: string;
+                        proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                        how: string;
+                        baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                        subs?: ({
+                            id: string;
+                            text: string;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        countsWith?: string | undefined;
+                        noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                        signedIn?: true | undefined;
+                        permission?: "unknown" | "refused" | "not_visible" | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
+                    requirementsMore: number;
+                    requirementsTotal: number;
+                    files: string[];
+                    filesMore: number;
+                    wontTouch: string[];
+                    risk: {
+                        word: "unknown" | "Low" | "Medium" | "High";
+                        reason: string;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    rows: {
+                        changes: string;
+                        risk: string;
+                        wontTouch?: string | undefined;
+                        cost?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    nextStep: string;
                     characters: number;
                     fullCharacters: number;
                     tooBig: boolean;
                     notInPlan?: string[] | undefined;
-                    cost?: string | undefined;
+                    limitUsd?: number | undefined;
+                    cost?: ({
+                        lowUsd: number;
+                        highUsd: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    minutes?: ({
+                        low: number;
+                        high: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    problems?: string[] | undefined;
+                    planCheck?: ({
+                        lines: ({
+                            text: string;
+                            blocking: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        ranAt?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -31277,7 +34277,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                     }) | undefined;
                     gate?: ({
                         prompt: string;
-                        status: "unknown" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED";
+                        status: "unknown" | "PENDING" | "APPROVED" | "EXPIRED" | "DECLINED";
                         approvers: string;
                         confirmUrl?: string | undefined;
                         decidedBy?: ({
@@ -31438,9 +34438,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
+            INTERRUPTED: "INTERRUPTED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
-            INTERRUPTED: "INTERRUPTED";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
@@ -31528,8 +34528,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             text: z.ZodString;
             at: z.ZodString;
             state: z.ZodEnum<{
-                answered: "answered";
                 sent: "sent";
+                answered: "answered";
                 seen: "seen";
             }>;
             seenAt: z.ZodOptional<z.ZodString>;
@@ -31586,9 +34586,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
             }>;
             state: z.ZodEnum<{
+                BLOCKED: "BLOCKED";
                 RUNNING: "RUNNING";
                 COMPLETE: "COMPLETE";
-                BLOCKED: "BLOCKED";
                 READY: "READY";
                 WAITING: "WAITING";
             }>;
@@ -31599,6 +34599,15 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 spentMicros: z.ZodOptional<z.ZodNumber>;
                 limitMicros: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>>;
+            blockStop: z.ZodOptional<z.ZodObject<{
+                reason: z.ZodString;
+                stop: z.ZodType<import("./typed-stop.js").TypedStop, unknown, z.core.$ZodTypeInternals<import("./typed-stop.js").TypedStop, unknown>>;
+            }, z.core.$strip>>;
+            reviewStarts: z.ZodOptional<z.ZodObject<{
+                candidateDigest: z.ZodString;
+                sameChange: z.ZodNumber;
+                total: z.ZodNumber;
+            }, z.core.$strict>>;
             regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
             testChanges: z.ZodOptional<z.ZodObject<{
                 turnGiven: z.ZodBoolean;
@@ -31652,6 +34661,20 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     }>;
                     why: z.ZodString;
                 }, z.core.$strict>>>;
+            }, z.core.$strict>>;
+            loginBypass: z.ZodOptional<z.ZodObject<{
+                candidateDigest: z.ZodString;
+                files: z.ZodArray<z.ZodObject<{
+                    path: z.ZodString;
+                    kind: z.ZodEnum<{
+                        auth_skip_flag: "auth_skip_flag";
+                        dev_sign_in_route: "dev_sign_in_route";
+                        session_signing_import: "session_signing_import";
+                        session_helper_file: "session_helper_file";
+                        stand_in_switch: "stand_in_switch";
+                    }>;
+                }, z.core.$strict>>;
+                turnGiven: z.ZodBoolean;
             }, z.core.$strict>>;
             flakyOnChange: z.ZodOptional<z.ZodObject<{
                 candidateDigest: z.ZodString;
@@ -31992,6 +35015,7 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
                     alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
                     reason: z.ZodOptional<z.ZodString>;
+                    missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     outputTail: z.ZodOptional<z.ZodString>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
@@ -32017,9 +35041,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
+                    INTERRUPTED: "INTERRUPTED";
                     PASS: "PASS";
                     FINDINGS: "FINDINGS";
-                    INTERRUPTED: "INTERRUPTED";
                 }>;
                 failureReason: z.ZodOptional<z.ZodEnum<{
                     TIMEOUT: "TIMEOUT";
@@ -32221,9 +35245,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        COMPLETE: "COMPLETE";
                         INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
+                        COMPLETE: "COMPLETE";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
                     bundleDigests: z.ZodArray<z.ZodString>;
@@ -32304,9 +35328,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    COMPLETE: "COMPLETE";
                     INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
+                    COMPLETE: "COMPLETE";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
                 bundleDigests: z.ZodArray<z.ZodString>;
@@ -32863,8 +35887,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                             action: z.ZodOptional<z.ZodEnum<{
                                 fixed: "fixed";
                                 declined: "declined";
-                                contested: "contested";
                                 asked: "asked";
+                                contested: "contested";
                             }>>;
                             settled: z.ZodOptional<z.ZodBoolean>;
                         }, z.core.$strict>>;
@@ -33020,8 +36044,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                         action: z.ZodEnum<{
                             fixed: "fixed";
                             declined: "declined";
-                            contested: "contested";
                             asked: "asked";
+                            contested: "contested";
                         }>;
                         evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                             kind: z.ZodLiteral<"design">;
@@ -33612,8 +36636,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     failed: "failed";
                     pending: "pending";
-                    waiting: "waiting";
                     done: "done";
+                    waiting: "waiting";
                     running: "running";
                 }>;
                 report: z.ZodOptional<z.ZodString>;
@@ -34168,8 +37192,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 consoleErrors: z.ZodOptional<z.ZodNumber>;
                 withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     artifact: z.ZodEnum<{
-                        video: "video";
                         trace: "trace";
+                        video: "video";
                     }>;
                     reason: z.ZodEnum<{
                         account_not_run_scoped: "account_not_run_scoped";
@@ -34335,23 +37359,85 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
             }, z.core.$strict>>;
         }, z.core.$strict>>>;
         planOneScreen: z.ZodOptional<z.ZodObject<{
-            problem: z.ZodString;
-            approach: z.ZodArray<z.ZodString>;
-            files: z.ZodArray<z.ZodString>;
-            filesMore: z.ZodNumber;
-            risks: z.ZodArray<z.ZodString>;
-            notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-            cost: z.ZodOptional<z.ZodString>;
-            proof: z.ZodArray<z.ZodObject<{
-                claim: z.ZodString;
-                how: z.ZodEnum<{
+            kind: z.ZodEnum<{
+                plan: "plan";
+                design: "design";
+                requirements: "requirements";
+            }>;
+            label: z.ZodString;
+            title: z.ZodString;
+            asked: z.ZodString;
+            willDo: z.ZodString;
+            requirements: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                text: z.ZodString;
+                subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    text: z.ZodString;
+                }, z.core.$strict>>>;
+                proof: z.ZodEnum<{
                     check: "check";
                     api: "api";
                     test: "test";
                     browser: "browser";
                     not_planned: "not_planned";
                 }>;
+                how: z.ZodString;
+                baseExpectation: z.ZodEnum<{
+                    none: "none";
+                    fails_today: "fails_today";
+                    keeps_passing: "keeps_passing";
+                }>;
+                countsWith: z.ZodOptional<z.ZodString>;
+                noCheck: z.ZodOptional<z.ZodEnum<{
+                    other: "other";
+                    appearance: "appearance";
+                    hosted_auth: "hosted_auth";
+                }>>;
+                signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+                permission: z.ZodOptional<z.ZodEnum<{
+                    refused: "refused";
+                    not_visible: "not_visible";
+                }>>;
             }, z.core.$strict>>;
+            requirementsMore: z.ZodNumber;
+            requirementsTotal: z.ZodNumber;
+            files: z.ZodArray<z.ZodString>;
+            filesMore: z.ZodNumber;
+            wontTouch: z.ZodArray<z.ZodString>;
+            notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            risk: z.ZodObject<{
+                word: z.ZodEnum<{
+                    Low: "Low";
+                    Medium: "Medium";
+                    High: "High";
+                }>;
+                reason: z.ZodString;
+            }, z.core.$strict>;
+            limitUsd: z.ZodOptional<z.ZodNumber>;
+            cost: z.ZodOptional<z.ZodObject<{
+                lowUsd: z.ZodNumber;
+                highUsd: z.ZodNumber;
+            }, z.core.$strict>>;
+            minutes: z.ZodOptional<z.ZodObject<{
+                low: z.ZodNumber;
+                high: z.ZodNumber;
+            }, z.core.$strict>>;
+            rows: z.ZodObject<{
+                changes: z.ZodString;
+                wontTouch: z.ZodOptional<z.ZodString>;
+                risk: z.ZodString;
+                cost: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>;
+            problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            planCheck: z.ZodOptional<z.ZodObject<{
+                lines: z.ZodArray<z.ZodObject<{
+                    text: z.ZodString;
+                    blocking: z.ZodBoolean;
+                }, z.core.$strict>>;
+                ranAt: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            nextStep: z.ZodString;
             characters: z.ZodNumber;
             fullCharacters: z.ZodNumber;
             tooBig: z.ZodBoolean;
@@ -34643,7 +37729,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -34910,7 +37996,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
-                coverage: "unknown" | "partial" | "complete";
+                coverage: "unknown" | "complete" | "partial";
                 bindingScope: ({
                     state: "unknown" | "unavailable";
                     reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -35038,8 +38124,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             };
             asked: string;
             title: string;
-            stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-            status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+            stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+            status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
             headline: string;
             move: {
@@ -35061,6 +38147,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -35071,6 +38164,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -35090,12 +38190,21 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
                 evidence?: string | undefined | undefined;
                 attempts?: number | undefined | undefined;
                 incidentRef?: string | undefined | undefined;
+                short?: string | undefined | undefined;
+                tried?: string[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -35138,6 +38247,47 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                    signIn?: ({
+                        by: "unknown" | "app" | "standin";
+                        provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    testReview?: ({
+                        ran: true;
+                        verdict: {
+                            checks: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            failsForRightReason: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            real: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        ran: false;
+                        failure: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    reason?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -35166,6 +38316,64 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     };
+                    signedInAs?: string | undefined | undefined;
+                    bytes?: ({
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    capturedAt?: string | undefined | undefined;
+                    trace?: ({
+                        before: {
+                            consoleLines: ({
+                                level: "error" | "unknown" | "warning";
+                                text: string;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            requests: ({
+                                method: string;
+                                path: string;
+                                status: number;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            consoleErrors: number;
+                            consoleWarnings: number;
+                            failedRequests: number;
+                            truncated: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        after: {
+                            consoleLines: ({
+                                level: "error" | "unknown" | "warning";
+                                text: string;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            requests: ({
+                                method: string;
+                                path: string;
+                                status: number;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            consoleErrors: number;
+                            consoleWarnings: number;
+                            failedRequests: number;
+                            truncated: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -35179,6 +38387,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -35194,6 +38409,22 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             };
@@ -35206,6 +38437,12 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                bySource?: ({
+                    source: string;
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -35222,6 +38459,196 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             canMessage?: boolean | undefined | undefined;
             firstStepStarted?: boolean | undefined | undefined;
+            card?: ({
+                approval: {
+                    state: "unknown" | "needs_you" | "waiting_on";
+                    waitingOn?: string | undefined;
+                    fields?: ({
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                        kind: "unknown" | "text" | "tick" | "pick_many";
+                        label: string;
+                        required: boolean;
+                        value?: string | undefined;
+                        min?: number | undefined;
+                        options?: ({
+                            value: string;
+                            label: string;
+                            selected: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        max?: number | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    canApprove?: string | undefined;
+                    approveOffered?: boolean | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                kind: "unknown" | "plan" | "design" | "requirements";
+                label: string;
+                title: string;
+                asked: string;
+                willDo: string;
+                requirements: ({
+                    id: string;
+                    text: string;
+                    proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    how: string;
+                    baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                    subs?: ({
+                        id: string;
+                        text: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    countsWith?: string | undefined;
+                    noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                    signedIn?: true | undefined;
+                    permission?: "unknown" | "refused" | "not_visible" | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                requirementsMore: number;
+                requirementsTotal: number;
+                files: string[];
+                filesMore: number;
+                wontTouch: string[];
+                risk: {
+                    word: "unknown" | "Low" | "Medium" | "High";
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                rows: {
+                    changes: string;
+                    risk: string;
+                    wontTouch?: string | undefined;
+                    cost?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                nextStep: string;
+                characters: number;
+                fullCharacters: number;
+                tooBig: boolean;
+                notInPlan?: string[] | undefined;
+                limitUsd?: number | undefined;
+                cost?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                minutes?: ({
+                    low: number;
+                    high: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                problems?: string[] | undefined;
+                planCheck?: ({
+                    lines: ({
+                        text: string;
+                        blocking: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    ranAt?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            cardUnavailable?: string | undefined | undefined;
+            approvedBy?: ({
+                by: {
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                at?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            deciders?: string | undefined | undefined;
+            queue?: ({
+                place: number;
+                words?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            starting?: boolean | undefined | undefined;
+            mergeApproval?: ({
+                couldNotCheck: number;
+                failed: number;
+                fields: ({
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                    kind: "unknown" | "text" | "tick" | "pick_many";
+                    label: string;
+                    required: boolean;
+                    value?: string | undefined;
+                    min?: number | undefined;
+                    options?: ({
+                        value: string;
+                        label: string;
+                        selected: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    max?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                askToFix?: ({
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needs?: ({
+                reason: string;
+                actionId?: string | undefined | undefined;
+                actionLabel?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            adminWait?: ({
+                words: string;
+                admins: string[];
+                moreAdmins?: number | undefined | undefined;
+                adminsLine?: string | undefined | undefined;
+                taskLink?: string | undefined | undefined;
+                lastRemindedAt?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            overrides?: ({
+                kind: "unknown" | "plan_check" | "login_bypass";
+                by: string;
+                at: string;
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -35236,7 +38663,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             };
             text: string;
             at: string;
-            state: "unknown" | "answered" | "sent" | "seen";
+            state: "unknown" | "sent" | "answered" | "seen";
             seenAt?: string | undefined;
             answeredAt?: string | undefined;
             detail?: string | undefined;
@@ -35270,7 +38697,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+            state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -35332,6 +38759,52 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            blockStop?: ({
+                reason: string;
+                stop: {
+                    code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                    params: {
+                        [x: string]: string | number | boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    cause: string;
+                    fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                    action: {
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    evidence?: string | undefined | undefined;
+                    attempts?: number | undefined | undefined;
+                    incidentRef?: string | undefined | undefined;
+                    short?: string | undefined | undefined;
+                    tried?: string[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            reviewStarts?: ({
+                candidateDigest: string;
+                sameChange: number;
+                total: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             regressedChecks?: string[] | undefined;
             testChanges?: ({
                 turnGiven: boolean;
@@ -35372,6 +38845,18 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            loginBypass?: ({
+                candidateDigest: string;
+                files: ({
+                    path: string;
+                    kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                } & {
+                    [other: string]: unknown;
+                })[];
+                turnGiven: boolean;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -35666,6 +39151,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     neverStarted?: true | undefined;
                     alreadyFailing?: true | undefined;
                     reason?: string | undefined;
+                    missingSecrets?: string[] | undefined;
                     outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
@@ -35687,7 +39173,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -35855,7 +39341,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -35931,7 +39417,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -36381,7 +39867,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                        action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -36572,7 +40058,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -36962,7 +40448,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -37378,7 +40864,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 consoleErrors?: number | undefined;
                 withheld?: ({
-                    artifact: "unknown" | "video" | "trace";
+                    artifact: "unknown" | "trace" | "video";
                     reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                 } & {
                     [other: string]: unknown;
@@ -37462,22 +40948,79 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         planOneScreen?: ({
-            problem: string;
-            approach: string[];
-            files: string[];
-            filesMore: number;
-            risks: string[];
-            proof: ({
-                claim: string;
-                how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+            kind: "unknown" | "plan" | "design" | "requirements";
+            label: string;
+            title: string;
+            asked: string;
+            willDo: string;
+            requirements: ({
+                id: string;
+                text: string;
+                proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                how: string;
+                baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                subs?: ({
+                    id: string;
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                countsWith?: string | undefined;
+                noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                signedIn?: true | undefined;
+                permission?: "unknown" | "refused" | "not_visible" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
+            requirementsMore: number;
+            requirementsTotal: number;
+            files: string[];
+            filesMore: number;
+            wontTouch: string[];
+            risk: {
+                word: "unknown" | "Low" | "Medium" | "High";
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            };
+            rows: {
+                changes: string;
+                risk: string;
+                wontTouch?: string | undefined;
+                cost?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            nextStep: string;
             characters: number;
             fullCharacters: number;
             tooBig: boolean;
             notInPlan?: string[] | undefined;
-            cost?: string | undefined;
+            limitUsd?: number | undefined;
+            cost?: ({
+                lowUsd: number;
+                highUsd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            minutes?: ({
+                low: number;
+                high: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            problems?: string[] | undefined;
+            planCheck?: ({
+                lines: ({
+                    text: string;
+                    blocking: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                ranAt?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -37720,7 +41263,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -37987,7 +41530,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
-                coverage: "unknown" | "partial" | "complete";
+                coverage: "unknown" | "complete" | "partial";
                 bindingScope: ({
                     state: "unknown" | "unavailable";
                     reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -38115,8 +41658,8 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             };
             asked: string;
             title: string;
-            stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-            status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+            stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+            status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
             headline: string;
             move: {
@@ -38138,6 +41681,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -38148,6 +41698,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -38167,12 +41724,21 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
                 evidence?: string | undefined | undefined;
                 attempts?: number | undefined | undefined;
                 incidentRef?: string | undefined | undefined;
+                short?: string | undefined | undefined;
+                tried?: string[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -38215,6 +41781,47 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                    signIn?: ({
+                        by: "unknown" | "app" | "standin";
+                        provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    testReview?: ({
+                        ran: true;
+                        verdict: {
+                            checks: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            failsForRightReason: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            real: {
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        ran: false;
+                        failure: string;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    reason?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -38243,6 +41850,64 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     };
+                    signedInAs?: string | undefined | undefined;
+                    bytes?: ({
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    capturedAt?: string | undefined | undefined;
+                    trace?: ({
+                        before: {
+                            consoleLines: ({
+                                level: "error" | "unknown" | "warning";
+                                text: string;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            requests: ({
+                                method: string;
+                                path: string;
+                                status: number;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            consoleErrors: number;
+                            consoleWarnings: number;
+                            failedRequests: number;
+                            truncated: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        after: {
+                            consoleLines: ({
+                                level: "error" | "unknown" | "warning";
+                                text: string;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            requests: ({
+                                method: string;
+                                path: string;
+                                status: number;
+                                count: number;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            consoleErrors: number;
+                            consoleWarnings: number;
+                            failedRequests: number;
+                            truncated: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -38256,6 +41921,13 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         whyNot?: string | undefined | undefined;
                         confirm?: string | undefined | undefined;
                         href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -38271,6 +41943,22 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             };
@@ -38283,6 +41971,12 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                bySource?: ({
+                    source: string;
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -38299,6 +41993,196 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             updatedAt: string;
             canMessage?: boolean | undefined | undefined;
             firstStepStarted?: boolean | undefined | undefined;
+            card?: ({
+                approval: {
+                    state: "unknown" | "needs_you" | "waiting_on";
+                    waitingOn?: string | undefined;
+                    fields?: ({
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                        kind: "unknown" | "text" | "tick" | "pick_many";
+                        label: string;
+                        required: boolean;
+                        value?: string | undefined;
+                        min?: number | undefined;
+                        options?: ({
+                            value: string;
+                            label: string;
+                            selected: boolean;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
+                        max?: number | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    canApprove?: string | undefined;
+                    approveOffered?: boolean | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                kind: "unknown" | "plan" | "design" | "requirements";
+                label: string;
+                title: string;
+                asked: string;
+                willDo: string;
+                requirements: ({
+                    id: string;
+                    text: string;
+                    proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                    how: string;
+                    baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                    subs?: ({
+                        id: string;
+                        text: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    countsWith?: string | undefined;
+                    noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                    signedIn?: true | undefined;
+                    permission?: "unknown" | "refused" | "not_visible" | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                requirementsMore: number;
+                requirementsTotal: number;
+                files: string[];
+                filesMore: number;
+                wontTouch: string[];
+                risk: {
+                    word: "unknown" | "Low" | "Medium" | "High";
+                    reason: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                rows: {
+                    changes: string;
+                    risk: string;
+                    wontTouch?: string | undefined;
+                    cost?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                nextStep: string;
+                characters: number;
+                fullCharacters: number;
+                tooBig: boolean;
+                notInPlan?: string[] | undefined;
+                limitUsd?: number | undefined;
+                cost?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                minutes?: ({
+                    low: number;
+                    high: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                problems?: string[] | undefined;
+                planCheck?: ({
+                    lines: ({
+                        text: string;
+                        blocking: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    ranAt?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            cardUnavailable?: string | undefined | undefined;
+            approvedBy?: ({
+                by: {
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+                at?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            deciders?: string | undefined | undefined;
+            queue?: ({
+                place: number;
+                words?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            starting?: boolean | undefined | undefined;
+            mergeApproval?: ({
+                couldNotCheck: number;
+                failed: number;
+                fields: ({
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                    kind: "unknown" | "text" | "tick" | "pick_many";
+                    label: string;
+                    required: boolean;
+                    value?: string | undefined;
+                    min?: number | undefined;
+                    options?: ({
+                        value: string;
+                        label: string;
+                        selected: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    max?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                askToFix?: ({
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needs?: ({
+                reason: string;
+                actionId?: string | undefined | undefined;
+                actionLabel?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            adminWait?: ({
+                words: string;
+                admins: string[];
+                moreAdmins?: number | undefined | undefined;
+                adminsLine?: string | undefined | undefined;
+                taskLink?: string | undefined | undefined;
+                lastRemindedAt?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            overrides?: ({
+                kind: "unknown" | "plan_check" | "login_bypass";
+                by: string;
+                at: string;
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -38313,7 +42197,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             };
             text: string;
             at: string;
-            state: "unknown" | "answered" | "sent" | "seen";
+            state: "unknown" | "sent" | "answered" | "seen";
             seenAt?: string | undefined;
             answeredAt?: string | undefined;
             detail?: string | undefined;
@@ -38347,7 +42231,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+            state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -38409,6 +42293,52 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            blockStop?: ({
+                reason: string;
+                stop: {
+                    code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                    params: {
+                        [x: string]: string | number | boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    cause: string;
+                    fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                    action: {
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    evidence?: string | undefined | undefined;
+                    attempts?: number | undefined | undefined;
+                    incidentRef?: string | undefined | undefined;
+                    short?: string | undefined | undefined;
+                    tried?: string[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            reviewStarts?: ({
+                candidateDigest: string;
+                sameChange: number;
+                total: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             regressedChecks?: string[] | undefined;
             testChanges?: ({
                 turnGiven: boolean;
@@ -38449,6 +42379,18 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            loginBypass?: ({
+                candidateDigest: string;
+                files: ({
+                    path: string;
+                    kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+                } & {
+                    [other: string]: unknown;
+                })[];
+                turnGiven: boolean;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -38743,6 +42685,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     neverStarted?: true | undefined;
                     alreadyFailing?: true | undefined;
                     reason?: string | undefined;
+                    missingSecrets?: string[] | undefined;
                     outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
                 } & {
@@ -38764,7 +42707,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -38932,7 +42875,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -39008,7 +42951,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -39458,7 +43401,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     })[];
                     resolutions: ({
                         findingId: string;
-                        action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                        action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                         note: string;
                         settled: boolean;
                         evidence?: (({
@@ -39649,7 +43592,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                             fingerprint: string;
                             text: string;
-                            action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                            action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                             settled?: boolean | undefined;
                         } & {
                             [other: string]: unknown;
@@ -40039,7 +43982,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             steps: ({
                 id: string;
                 name: string;
-                status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+                status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
                 report?: string | undefined;
                 tools?: ({
                     failures: ({
@@ -40455,7 +44398,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 }) | undefined;
                 consoleErrors?: number | undefined;
                 withheld?: ({
-                    artifact: "unknown" | "video" | "trace";
+                    artifact: "unknown" | "trace" | "video";
                     reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
                 } & {
                     [other: string]: unknown;
@@ -40539,22 +44482,79 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         planOneScreen?: ({
-            problem: string;
-            approach: string[];
-            files: string[];
-            filesMore: number;
-            risks: string[];
-            proof: ({
-                claim: string;
-                how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+            kind: "unknown" | "plan" | "design" | "requirements";
+            label: string;
+            title: string;
+            asked: string;
+            willDo: string;
+            requirements: ({
+                id: string;
+                text: string;
+                proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                how: string;
+                baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                subs?: ({
+                    id: string;
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                countsWith?: string | undefined;
+                noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                signedIn?: true | undefined;
+                permission?: "unknown" | "refused" | "not_visible" | undefined;
             } & {
                 [other: string]: unknown;
             })[];
+            requirementsMore: number;
+            requirementsTotal: number;
+            files: string[];
+            filesMore: number;
+            wontTouch: string[];
+            risk: {
+                word: "unknown" | "Low" | "Medium" | "High";
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            };
+            rows: {
+                changes: string;
+                risk: string;
+                wontTouch?: string | undefined;
+                cost?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            nextStep: string;
             characters: number;
             fullCharacters: number;
             tooBig: boolean;
             notInPlan?: string[] | undefined;
-            cost?: string | undefined;
+            limitUsd?: number | undefined;
+            cost?: ({
+                lowUsd: number;
+                highUsd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            minutes?: ({
+                low: number;
+                high: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            problems?: string[] | undefined;
+            planCheck?: ({
+                lines: ({
+                    text: string;
+                    blocking: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                ranAt?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -41929,7 +45929,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     taskId: string;
     title: string;
     project: string;
-    status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+    status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
     startingRevision: number;
     client: string;
     shared: boolean;
@@ -42196,7 +46196,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[];
-            coverage: "unknown" | "partial" | "complete";
+            coverage: "unknown" | "complete" | "partial";
             bindingScope: ({
                 state: "unknown" | "unavailable";
                 reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -42324,8 +46324,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         };
         asked: string;
         title: string;
-        stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-        status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+        stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+        status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
         outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
         headline: string;
         move: {
@@ -42347,6 +46347,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             whyNot?: string | undefined | undefined;
             confirm?: string | undefined | undefined;
             href?: string | undefined | undefined;
+            binding?: ({
+                revision: number;
+                digest?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needsDialog?: boolean | undefined | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -42357,6 +46364,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             whyNot?: string | undefined | undefined;
             confirm?: string | undefined | undefined;
             href?: string | undefined | undefined;
+            binding?: ({
+                revision: number;
+                digest?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needsDialog?: boolean | undefined | undefined;
         } & {
             [other: string]: unknown;
         })[];
@@ -42376,12 +46390,21 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             };
             evidence?: string | undefined | undefined;
             attempts?: number | undefined | undefined;
             incidentRef?: string | undefined | undefined;
+            short?: string | undefined | undefined;
+            tried?: string[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -42424,6 +46447,47 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
+                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                signIn?: ({
+                    by: "unknown" | "app" | "standin";
+                    provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                testReview?: ({
+                    ran: true;
+                    verdict: {
+                        checks: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        failsForRightReason: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        real: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    ran: false;
+                    failure: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                reason?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -42452,6 +46516,64 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 };
+                signedInAs?: string | undefined | undefined;
+                bytes?: ({
+                    before: number;
+                    after: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                capturedAt?: string | undefined | undefined;
+                trace?: ({
+                    before: {
+                        consoleLines: ({
+                            level: "error" | "unknown" | "warning";
+                            text: string;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requests: ({
+                            method: string;
+                            path: string;
+                            status: number;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        consoleErrors: number;
+                        consoleWarnings: number;
+                        failedRequests: number;
+                        truncated: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    after: {
+                        consoleLines: ({
+                            level: "error" | "unknown" | "warning";
+                            text: string;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requests: ({
+                            method: string;
+                            path: string;
+                            status: number;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        consoleErrors: number;
+                        consoleWarnings: number;
+                        failedRequests: number;
+                        truncated: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -42465,6 +46587,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -42480,6 +46609,22 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            summary?: ({
+                counts: {
+                    total: number;
+                    proven: number;
+                    notProven: number;
+                    couldNotCheck: number;
+                    failed: number;
+                } & {
+                    [other: string]: unknown;
+                };
+                changed?: string | undefined | undefined;
+                safe: string;
+                tone: "check" | "unknown" | "blocked" | "safe";
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         };
@@ -42492,6 +46637,12 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            bySource?: ({
+                source: string;
+                usd: number;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -42508,6 +46659,196 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         updatedAt: string;
         canMessage?: boolean | undefined | undefined;
         firstStepStarted?: boolean | undefined | undefined;
+        card?: ({
+            approval: {
+                state: "unknown" | "needs_you" | "waiting_on";
+                waitingOn?: string | undefined;
+                fields?: ({
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                    kind: "unknown" | "text" | "tick" | "pick_many";
+                    label: string;
+                    required: boolean;
+                    value?: string | undefined;
+                    min?: number | undefined;
+                    options?: ({
+                        value: string;
+                        label: string;
+                        selected: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    max?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canApprove?: string | undefined;
+                approveOffered?: boolean | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            kind: "unknown" | "plan" | "design" | "requirements";
+            label: string;
+            title: string;
+            asked: string;
+            willDo: string;
+            requirements: ({
+                id: string;
+                text: string;
+                proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                how: string;
+                baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                subs?: ({
+                    id: string;
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                countsWith?: string | undefined;
+                noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                signedIn?: true | undefined;
+                permission?: "unknown" | "refused" | "not_visible" | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            requirementsMore: number;
+            requirementsTotal: number;
+            files: string[];
+            filesMore: number;
+            wontTouch: string[];
+            risk: {
+                word: "unknown" | "Low" | "Medium" | "High";
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            };
+            rows: {
+                changes: string;
+                risk: string;
+                wontTouch?: string | undefined;
+                cost?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            nextStep: string;
+            characters: number;
+            fullCharacters: number;
+            tooBig: boolean;
+            notInPlan?: string[] | undefined;
+            limitUsd?: number | undefined;
+            cost?: ({
+                lowUsd: number;
+                highUsd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            minutes?: ({
+                low: number;
+                high: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            problems?: string[] | undefined;
+            planCheck?: ({
+                lines: ({
+                    text: string;
+                    blocking: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                ranAt?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        cardUnavailable?: string | undefined | undefined;
+        approvedBy?: ({
+            by: {
+                id: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            at?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        deciders?: string | undefined | undefined;
+        queue?: ({
+            place: number;
+            words?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        starting?: boolean | undefined | undefined;
+        mergeApproval?: ({
+            couldNotCheck: number;
+            failed: number;
+            fields: ({
+                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                kind: "unknown" | "text" | "tick" | "pick_many";
+                label: string;
+                required: boolean;
+                value?: string | undefined;
+                min?: number | undefined;
+                options?: ({
+                    value: string;
+                    label: string;
+                    selected: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                max?: number | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            askToFix?: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        needs?: ({
+            reason: string;
+            actionId?: string | undefined | undefined;
+            actionLabel?: string | undefined | undefined;
+            href?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        adminWait?: ({
+            words: string;
+            admins: string[];
+            moreAdmins?: number | undefined | undefined;
+            adminsLine?: string | undefined | undefined;
+            taskLink?: string | undefined | undefined;
+            lastRemindedAt?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        overrides?: ({
+            kind: "unknown" | "plan_check" | "login_bypass";
+            by: string;
+            at: string;
+            reason: string;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -42522,7 +46863,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         };
         text: string;
         at: string;
-        state: "unknown" | "answered" | "sent" | "seen";
+        state: "unknown" | "sent" | "answered" | "seen";
         seenAt?: string | undefined;
         answeredAt?: string | undefined;
         detail?: string | undefined;
@@ -42556,7 +46897,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         path: "unknown" | "QUICK" | "FULL";
         revision: number;
         stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-        state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+        state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
         createdAt: string;
         updatedAt: string;
         artifacts: ({
@@ -42618,6 +46959,52 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        blockStop?: ({
+            reason: string;
+            stop: {
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                params: {
+                    [x: string]: string | number | boolean;
+                } & {
+                    [other: string]: unknown;
+                };
+                cause: string;
+                fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                action: {
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                evidence?: string | undefined | undefined;
+                attempts?: number | undefined | undefined;
+                incidentRef?: string | undefined | undefined;
+                short?: string | undefined | undefined;
+                tried?: string[] | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        reviewStarts?: ({
+            candidateDigest: string;
+            sameChange: number;
+            total: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         regressedChecks?: string[] | undefined;
         testChanges?: ({
             turnGiven: boolean;
@@ -42658,6 +47045,18 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        loginBypass?: ({
+            candidateDigest: string;
+            files: ({
+                path: string;
+                kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+            } & {
+                [other: string]: unknown;
+            })[];
+            turnGiven: boolean;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -42952,6 +47351,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 neverStarted?: true | undefined;
                 alreadyFailing?: true | undefined;
                 reason?: string | undefined;
+                missingSecrets?: string[] | undefined;
                 outputTail?: string | undefined;
                 madeByRovara?: true | undefined;
             } & {
@@ -42973,7 +47373,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             role: "unknown" | "CRITIC" | "SECURITY";
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
             findings: ({
                 text: string;
                 origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -43141,7 +47541,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -43217,7 +47617,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;
@@ -43667,7 +48067,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 })[];
                 resolutions: ({
                     findingId: string;
-                    action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                    action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                     note: string;
                     settled: boolean;
                     evidence?: (({
@@ -43858,7 +48258,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                         fingerprint: string;
                         text: string;
-                        action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                        action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                         settled?: boolean | undefined;
                     } & {
                         [other: string]: unknown;
@@ -44248,7 +48648,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         steps: ({
             id: string;
             name: string;
-            status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+            status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
             report?: string | undefined;
             tools?: ({
                 failures: ({
@@ -44664,7 +49064,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             }) | undefined;
             consoleErrors?: number | undefined;
             withheld?: ({
-                artifact: "unknown" | "video" | "trace";
+                artifact: "unknown" | "trace" | "video";
                 reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
             } & {
                 [other: string]: unknown;
@@ -44748,22 +49148,79 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     planOneScreen?: ({
-        problem: string;
-        approach: string[];
-        files: string[];
-        filesMore: number;
-        risks: string[];
-        proof: ({
-            claim: string;
-            how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+        kind: "unknown" | "plan" | "design" | "requirements";
+        label: string;
+        title: string;
+        asked: string;
+        willDo: string;
+        requirements: ({
+            id: string;
+            text: string;
+            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+            how: string;
+            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+            subs?: ({
+                id: string;
+                text: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            countsWith?: string | undefined;
+            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+            signedIn?: true | undefined;
+            permission?: "unknown" | "refused" | "not_visible" | undefined;
         } & {
             [other: string]: unknown;
         })[];
+        requirementsMore: number;
+        requirementsTotal: number;
+        files: string[];
+        filesMore: number;
+        wontTouch: string[];
+        risk: {
+            word: "unknown" | "Low" | "Medium" | "High";
+            reason: string;
+        } & {
+            [other: string]: unknown;
+        };
+        rows: {
+            changes: string;
+            risk: string;
+            wontTouch?: string | undefined;
+            cost?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        };
+        nextStep: string;
         characters: number;
         fullCharacters: number;
         tooBig: boolean;
         notInPlan?: string[] | undefined;
-        cost?: string | undefined;
+        limitUsd?: number | undefined;
+        cost?: ({
+            lowUsd: number;
+            highUsd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        minutes?: ({
+            low: number;
+            high: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        problems?: string[] | undefined;
+        planCheck?: ({
+            lines: ({
+                text: string;
+                blocking: boolean;
+            } & {
+                [other: string]: unknown;
+            })[];
+            ranAt?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -45002,7 +49459,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     taskId: string;
     title: string;
     project: string;
-    status: "unknown" | "SUCCEEDED" | "FAILED" | "RUNNING" | "CANCELLED" | "INTERRUPTED" | "CLOSED" | "STARTING";
+    status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
     startingRevision: number;
     client: string;
     shared: boolean;
@@ -45269,7 +49726,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[];
-            coverage: "unknown" | "partial" | "complete";
+            coverage: "unknown" | "complete" | "partial";
             bindingScope: ({
                 state: "unknown" | "unavailable";
                 reason: "unknown" | "unreadable" | "not_applicable" | "restricted" | "not_measured" | "missing_price" | "legacy_data";
@@ -45397,8 +49854,8 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         };
         asked: string;
         title: string;
-        stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
-        status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+        stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
+        status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
         outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
         headline: string;
         move: {
@@ -45420,6 +49877,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             whyNot?: string | undefined | undefined;
             confirm?: string | undefined | undefined;
             href?: string | undefined | undefined;
+            binding?: ({
+                revision: number;
+                digest?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needsDialog?: boolean | undefined | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -45430,6 +49894,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             whyNot?: string | undefined | undefined;
             confirm?: string | undefined | undefined;
             href?: string | undefined | undefined;
+            binding?: ({
+                revision: number;
+                digest?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            needsDialog?: boolean | undefined | undefined;
         } & {
             [other: string]: unknown;
         })[];
@@ -45449,12 +49920,21 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 whyNot?: string | undefined | undefined;
                 confirm?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             };
             evidence?: string | undefined | undefined;
             attempts?: number | undefined | undefined;
             incidentRef?: string | undefined | undefined;
+            short?: string | undefined | undefined;
+            tried?: string[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -45497,6 +49977,47 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
+                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                signIn?: ({
+                    by: "unknown" | "app" | "standin";
+                    provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                testReview?: ({
+                    ran: true;
+                    verdict: {
+                        checks: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        failsForRightReason: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        real: {
+                            pass: boolean;
+                            reason: string;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    ran: false;
+                    failure: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                reason?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -45525,6 +50046,64 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 };
+                signedInAs?: string | undefined | undefined;
+                bytes?: ({
+                    before: number;
+                    after: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                capturedAt?: string | undefined | undefined;
+                trace?: ({
+                    before: {
+                        consoleLines: ({
+                            level: "error" | "unknown" | "warning";
+                            text: string;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requests: ({
+                            method: string;
+                            path: string;
+                            status: number;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        consoleErrors: number;
+                        consoleWarnings: number;
+                        failedRequests: number;
+                        truncated: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    after: {
+                        consoleLines: ({
+                            level: "error" | "unknown" | "warning";
+                            text: string;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        requests: ({
+                            method: string;
+                            path: string;
+                            status: number;
+                            count: number;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        consoleErrors: number;
+                        consoleWarnings: number;
+                        failedRequests: number;
+                        truncated: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -45538,6 +50117,13 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     whyNot?: string | undefined | undefined;
                     confirm?: string | undefined | undefined;
                     href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -45553,6 +50139,22 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            summary?: ({
+                counts: {
+                    total: number;
+                    proven: number;
+                    notProven: number;
+                    couldNotCheck: number;
+                    failed: number;
+                } & {
+                    [other: string]: unknown;
+                };
+                changed?: string | undefined | undefined;
+                safe: string;
+                tone: "check" | "unknown" | "blocked" | "safe";
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         };
@@ -45565,6 +50167,12 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            bySource?: ({
+                source: string;
+                usd: number;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -45581,6 +50189,196 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         updatedAt: string;
         canMessage?: boolean | undefined | undefined;
         firstStepStarted?: boolean | undefined | undefined;
+        card?: ({
+            approval: {
+                state: "unknown" | "needs_you" | "waiting_on";
+                waitingOn?: string | undefined;
+                fields?: ({
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                    kind: "unknown" | "text" | "tick" | "pick_many";
+                    label: string;
+                    required: boolean;
+                    value?: string | undefined;
+                    min?: number | undefined;
+                    options?: ({
+                        value: string;
+                        label: string;
+                        selected: boolean;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    max?: number | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                canApprove?: string | undefined;
+                approveOffered?: boolean | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            kind: "unknown" | "plan" | "design" | "requirements";
+            label: string;
+            title: string;
+            asked: string;
+            willDo: string;
+            requirements: ({
+                id: string;
+                text: string;
+                proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+                how: string;
+                baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+                subs?: ({
+                    id: string;
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                countsWith?: string | undefined;
+                noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+                signedIn?: true | undefined;
+                permission?: "unknown" | "refused" | "not_visible" | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            requirementsMore: number;
+            requirementsTotal: number;
+            files: string[];
+            filesMore: number;
+            wontTouch: string[];
+            risk: {
+                word: "unknown" | "Low" | "Medium" | "High";
+                reason: string;
+            } & {
+                [other: string]: unknown;
+            };
+            rows: {
+                changes: string;
+                risk: string;
+                wontTouch?: string | undefined;
+                cost?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            nextStep: string;
+            characters: number;
+            fullCharacters: number;
+            tooBig: boolean;
+            notInPlan?: string[] | undefined;
+            limitUsd?: number | undefined;
+            cost?: ({
+                lowUsd: number;
+                highUsd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            minutes?: ({
+                low: number;
+                high: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            problems?: string[] | undefined;
+            planCheck?: ({
+                lines: ({
+                    text: string;
+                    blocking: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                ranAt?: string | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        cardUnavailable?: string | undefined | undefined;
+        approvedBy?: ({
+            by: {
+                id: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            at?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        deciders?: string | undefined | undefined;
+        queue?: ({
+            place: number;
+            words?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        starting?: boolean | undefined | undefined;
+        mergeApproval?: ({
+            couldNotCheck: number;
+            failed: number;
+            fields: ({
+                id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
+                kind: "unknown" | "text" | "tick" | "pick_many";
+                label: string;
+                required: boolean;
+                value?: string | undefined;
+                min?: number | undefined;
+                options?: ({
+                    value: string;
+                    label: string;
+                    selected: boolean;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+                max?: number | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            askToFix?: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+                binding?: ({
+                    revision: number;
+                    digest?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                needsDialog?: boolean | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        needs?: ({
+            reason: string;
+            actionId?: string | undefined | undefined;
+            actionLabel?: string | undefined | undefined;
+            href?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        adminWait?: ({
+            words: string;
+            admins: string[];
+            moreAdmins?: number | undefined | undefined;
+            adminsLine?: string | undefined | undefined;
+            taskLink?: string | undefined | undefined;
+            lastRemindedAt?: string | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        overrides?: ({
+            kind: "unknown" | "plan_check" | "login_bypass";
+            by: string;
+            at: string;
+            reason: string;
+        } & {
+            [other: string]: unknown;
+        })[] | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;
@@ -45595,7 +50393,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         };
         text: string;
         at: string;
-        state: "unknown" | "answered" | "sent" | "seen";
+        state: "unknown" | "sent" | "answered" | "seen";
         seenAt?: string | undefined;
         answeredAt?: string | undefined;
         detail?: string | undefined;
@@ -45629,7 +50427,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         path: "unknown" | "QUICK" | "FULL";
         revision: number;
         stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-        state: "unknown" | "RUNNING" | "COMPLETE" | "BLOCKED" | "READY" | "WAITING";
+        state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
         createdAt: string;
         updatedAt: string;
         artifacts: ({
@@ -45691,6 +50489,52 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        blockStop?: ({
+            reason: string;
+            stop: {
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                params: {
+                    [x: string]: string | number | boolean;
+                } & {
+                    [other: string]: unknown;
+                };
+                cause: string;
+                fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                action: {
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                evidence?: string | undefined | undefined;
+                attempts?: number | undefined | undefined;
+                incidentRef?: string | undefined | undefined;
+                short?: string | undefined | undefined;
+                tried?: string[] | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        reviewStarts?: ({
+            candidateDigest: string;
+            sameChange: number;
+            total: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         regressedChecks?: string[] | undefined;
         testChanges?: ({
             turnGiven: boolean;
@@ -45731,6 +50575,18 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        loginBypass?: ({
+            candidateDigest: string;
+            files: ({
+                path: string;
+                kind: "unknown" | "auth_skip_flag" | "dev_sign_in_route" | "session_signing_import" | "session_helper_file" | "stand_in_switch";
+            } & {
+                [other: string]: unknown;
+            })[];
+            turnGiven: boolean;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -46025,6 +50881,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 neverStarted?: true | undefined;
                 alreadyFailing?: true | undefined;
                 reason?: string | undefined;
+                missingSecrets?: string[] | undefined;
                 outputTail?: string | undefined;
                 madeByRovara?: true | undefined;
             } & {
@@ -46046,7 +50903,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             role: "unknown" | "CRITIC" | "SECURITY";
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "FINDINGS" | "INTERRUPTED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
             findings: ({
                 text: string;
                 origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -46214,7 +51071,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -46290,7 +51147,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "COMPLETE" | "INTERRUPTED" | "BLOCKED";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;
@@ -46740,7 +51597,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 })[];
                 resolutions: ({
                     findingId: string;
-                    action: "unknown" | "fixed" | "declined" | "contested" | "asked";
+                    action: "unknown" | "fixed" | "declined" | "asked" | "contested";
                     note: string;
                     settled: boolean;
                     evidence?: (({
@@ -46931,7 +51788,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         section: "unknown" | "§1" | "§2" | "§3" | "§4" | "§5" | "§6" | "§7" | "§8";
                         fingerprint: string;
                         text: string;
-                        action?: "unknown" | "fixed" | "declined" | "contested" | "asked" | undefined;
+                        action?: "unknown" | "fixed" | "declined" | "asked" | "contested" | undefined;
                         settled?: boolean | undefined;
                     } & {
                         [other: string]: unknown;
@@ -47321,7 +52178,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         steps: ({
             id: string;
             name: string;
-            status: "unknown" | "failed" | "pending" | "waiting" | "done" | "running";
+            status: "unknown" | "failed" | "pending" | "done" | "waiting" | "running";
             report?: string | undefined;
             tools?: ({
                 failures: ({
@@ -47737,7 +52594,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             }) | undefined;
             consoleErrors?: number | undefined;
             withheld?: ({
-                artifact: "unknown" | "video" | "trace";
+                artifact: "unknown" | "trace" | "video";
                 reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
             } & {
                 [other: string]: unknown;
@@ -47821,22 +52678,79 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
         [other: string]: unknown;
     }) | undefined;
     planOneScreen?: ({
-        problem: string;
-        approach: string[];
-        files: string[];
-        filesMore: number;
-        risks: string[];
-        proof: ({
-            claim: string;
-            how: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+        kind: "unknown" | "plan" | "design" | "requirements";
+        label: string;
+        title: string;
+        asked: string;
+        willDo: string;
+        requirements: ({
+            id: string;
+            text: string;
+            proof: "check" | "unknown" | "api" | "test" | "browser" | "not_planned";
+            how: string;
+            baseExpectation: "unknown" | "none" | "fails_today" | "keeps_passing";
+            subs?: ({
+                id: string;
+                text: string;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
+            countsWith?: string | undefined;
+            noCheck?: "unknown" | "other" | "appearance" | "hosted_auth" | undefined;
+            signedIn?: true | undefined;
+            permission?: "unknown" | "refused" | "not_visible" | undefined;
         } & {
             [other: string]: unknown;
         })[];
+        requirementsMore: number;
+        requirementsTotal: number;
+        files: string[];
+        filesMore: number;
+        wontTouch: string[];
+        risk: {
+            word: "unknown" | "Low" | "Medium" | "High";
+            reason: string;
+        } & {
+            [other: string]: unknown;
+        };
+        rows: {
+            changes: string;
+            risk: string;
+            wontTouch?: string | undefined;
+            cost?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        };
+        nextStep: string;
         characters: number;
         fullCharacters: number;
         tooBig: boolean;
         notInPlan?: string[] | undefined;
-        cost?: string | undefined;
+        limitUsd?: number | undefined;
+        cost?: ({
+            lowUsd: number;
+            highUsd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        minutes?: ({
+            low: number;
+            high: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        problems?: string[] | undefined;
+        planCheck?: ({
+            lines: ({
+                text: string;
+                blocking: boolean;
+            } & {
+                [other: string]: unknown;
+            })[];
+            ranAt?: string | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
     } & {
         [other: string]: unknown;
     }) | undefined;

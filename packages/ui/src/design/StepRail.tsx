@@ -1,7 +1,6 @@
 import type { ReadTask, Step, Tone } from "../api/work.js";
 import { sectionState, STEPS, stepStatesFromRows, type TaskStepRow } from "../api/work.js";
 
-const WORDS: Record<Tone, string> = { wait: "needs you", run: "running", ok: "done", bad: "failed", idle: "waiting" };
 
 /**
  * The five steps of a task (Request, Spec, Build, Proof, Pull request): the "you are here" control. `onSelect` makes each step a button that shows that stage;
@@ -17,11 +16,4 @@ export function StepRail({ tone, task, selected, onSelect, failed, rows }: { /**
    ? <span aria-current={state === "current" ? "step" : undefined}>{content}</span>
    : <button type="button" aria-current={state === "current" ? "step" : undefined} aria-pressed={selected === entry.step} onClick={() => onSelect(entry.step)}>{content}</button>}</li>;
  })}</ol>;
-}
-
-/** The same five steps as five small bars, for a list row. The title and label say where the task is, for a screen reader. */
-export function StepMini({ step, tone }: { step: Step; tone: Tone }) {
- const at = step === "merged" ? STEPS.length : step === "closed" ? -1 : STEPS.findIndex(entry => entry.step === step), name = step === "merged" ? "Merged" : step === "closed" ? "Closed" : STEPS[at]!.label;
- const label = `${name}${step === "merged" || step === "closed" ? "" : ", " + WORDS[tone]}`;
- return <span className="rv-step-mini" role="img" aria-label={label} title={label}>{STEPS.map((entry, index) => <i key={entry.step} className={index < at ? "d" : index === at ? tone : ""} />)}</span>;
 }

@@ -39,5 +39,20 @@ export declare const TaskBlockedWireSchema: z.ZodObject<{
     acceptBy: z.ZodCatch<z.ZodOptional<z.ZodString>>;
     moreFindings: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
     missingSecrets: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
+    stop: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        code: z.ZodOptional<z.ZodString>;
+        params: z.ZodCatch<z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+        cause: z.ZodOptional<z.ZodString>;
+        fixer: z.ZodOptional<z.ZodString>;
+        action: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+            id: z.ZodOptional<z.ZodString>;
+            label: z.ZodOptional<z.ZodString>;
+            allowed: z.ZodOptional<z.ZodBoolean>;
+            whyNot: z.ZodOptional<z.ZodString>;
+        }, z.core.$loose>>>;
+        evidence: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+        attempts: z.ZodCatch<z.ZodOptional<z.ZodNumber>>;
+        incidentRef: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    }, z.core.$loose>>>;
 }, z.core.$loose>;
 export type TaskBlockedWire = z.infer<typeof TaskBlockedWireSchema>;

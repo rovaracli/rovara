@@ -13,6 +13,7 @@ const TASK_A = "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", TASK_B = "7a9d0c1e-2b3a-4
 const SES_A = "ses_aaaaaaaaaaaaaaaaaaaa", SES_B = "ses_bbbbbbbbbbbbbbbbbbbb", SES_NONE = "ses_zzzzzzzzzzzzzzzzzzzz";
 const COMPANY_A = "org_aaaaaaaaaaaaaaaaaaaa", COMPANY_B = "org_bbbbbbbbbbbbbbbbbbbb";
 const AT = "2026-12-10T10:02:00.000Z";
+const DIGEST = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", DIGEST_NEW = "fedcba9876543210";
 const URL_A = "https://github.com/acme/orders-web/pull/8", URL_B = "https://github.com/other/ledger/pull/3";
 
 interface Who { developerId: string; name: string; company: string; token: string }
@@ -33,7 +34,7 @@ function fakeCode() {
     "orders-web:8:2": { repository: "orders-web", number: 8, page: 2, more: false, files: [file({ path: "src/gone.ts", patch: "@@ -1,2 +0,0 @@\n-x\n-y" })] },
     "ledger:3:1": { repository: "ledger", number: 3, page: 1, more: false, files: [file({ path: "secret-of-b.ts" })] },
   };
-  const flags = { view: "ok" as "ok" | "missing" | "other", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href", calCanRead: true, noUrl: false };
+  const flags = { view: "ok" as "ok" | "missing" | "other" | "card", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href" | "confirm-digest" | "confirm-lines" | "confirm-changed", calCanRead: true, noUrl: false };
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const refuse = (status: number, code: string, message: string) => respond(status, { error: { code, message } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -65,6 +66,7 @@ function fakeCode() {
       // Code's tag is `"<version>-<16 hex>"` and Code compares it exactly: a tag of the version alone never matches.
       if (headers["if-none-match"] === CODE_ETAG) return new Response(null, { status: 304, headers: { etag: CODE_ETAG } });
       if (flags.view === "other") return respond(200, { view: { ...VIEWS["working"], id: TASK_B } });
+      if (flags.view === "card") return respond(200, { view: { ...VIEWS["plan-approval-card-high"], id: viewed[1]! } });
       return new Response(JSON.stringify({ view: { ...VIEWS["working"], id: viewed[1]! } }), { status: 200, headers: { "content-type": "application/json", etag: CODE_ETAG } });
     }
     const pressed = /^\/v1\/dev\/tasks\/([^/]+)\/actions\/([^/]+)$/u.exec(url.pathname);
@@ -78,6 +80,9 @@ function fakeCode() {
       if (flags.door === "empty") return respond(200, {});
       if (flags.door === "list") return respond(200, ["done"]);
       if (flags.door === "bad-href") return respond(200, { href: 42 });
+      if (flags.door === "confirm-digest") return respond(200, { confirm: "Merging puts the code in main.", confirmDigest: DIGEST });
+      if (flags.door === "confirm-lines") return respond(200, { confirm: "Approving a high risk plan.", confirmDigest: DIGEST, confirmLines: { title: "This plan is High risk", lines: ["Approving means Rovara may change how customers are charged.", "- It touches billing.", "x".repeat(700)], button: "Approve and build", danger: true } });
+      if (flags.door === "confirm-changed") return respond(409, { error: { code: "TASK_ACTION_STALE", message: "What you were asked to confirm has changed. Read it again.", reason: "stale", writes: "none" }, confirm: "Merging puts the code in main, from a newer commit.", confirmDigest: DIGEST_NEW });
       if (flags.door === "confirm") return respond(202, { status: "NEEDS_CONFIRMATION", confirm: "Approving starts the build.", changes: ["Start the build"] });
       if (flags.door === "approval") return respond(202, { status: "NEEDS_ADMIN_APPROVAL", message: "This goes over the project's limit.", approvers: [{ id: "u1", name: "Ada Admin" }, "Lin Lead", 7], spendRequestId: "s-1" });
       if (flags.door === "refused-approval") return refuse(403, "APPROVAL_REQUIRED", "An admin has to approve merges here.");
@@ -173,6 +178,14 @@ describe("the task view of a session (ONE-PLAN 1210)", () => {
     w.code.flags.calCanRead = false;
     expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.cal.cookie })).status).toBe(404);
   });
+  it("passes the plan card's approval fields, with their `value`, to the page untouched", async () => {
+    const w = await base();
+    w.code.flags.view = "card";
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    expect(answer.status).toBe(200);
+    const fields = ((json(answer)["view"] as { card: { approval: { fields: unknown[] } } }).card.approval.fields);
+    expect(fields).toEqual([expect.objectContaining({ id: "reason", kind: "text" }), expect.objectContaining({ id: "left_out_ack", kind: "tick", value: "yes" })]);
+  });
   it("a view of another task is never passed on", async () => {
     const w = await base();
     w.code.flags.view = "other";
@@ -200,6 +213,43 @@ describe("the one action door (ONE-PLAN 1210)", () => {
     expect(w.code.calls).toEqual([]);
     expect((await press(w, { requestId: REQUEST, version: 7, confirmed: true })).status).toBe(200);
     expect(w.code.calls[0]!.body).toEqual({ requestId: REQUEST, version: 7, confirmed: true });
+  });
+  it("forwards the digest of the confirm the person said yes to, and the form's values, to Code's door as given (Code API 1.46)", async () => {
+    const w = await base();
+    const values = { reason: "Reviewed the risk with the team.", limit_ack: "5", checks: ["unit", "lint"] };
+    expect((await press(w, { requestId: REQUEST, version: 7, confirmed: true, confirmDigest: DIGEST, values }, "plan.approve")).status).toBe(200);
+    expect(w.code.calls[0]!.body).toEqual({ requestId: REQUEST, version: 7, confirmed: true, confirmDigest: DIGEST, values });
+  });
+  it("refuses a digest that is not one, and values that are not a form, before asking Code", async () => {
+    const w = await base();
+    for (const bad of [{ confirmDigest: "XYZ" }, { confirmDigest: 7 }, { confirmDigest: "a".repeat(65) }, { values: "reason" }, { values: [] }, { values: { reason: 7 } }, { values: { reason: ["a", 1] } }, { values: { "": "x" } },
+      { values: Object.fromEntries(Array.from({ length: 61 }, (_, index) => [`k${String(index)}`, "x"])) }, { values: { reason: "x".repeat(3_001) } }]) {
+      expect((await press(w, { requestId: REQUEST, version: 7, confirmed: true, ...bad })).status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+    }
+    expect(w.code.calls).toEqual([]);
+  });
+  it("draws a confirm as lines when Code sent `confirmLines` (title, lines, button, danger), a line over its length dropped, and still the one sentence when it did not", async () => {
+    const w = await base();
+    w.code.flags.door = "confirm-lines";
+    const held = json(await press(w, { requestId: REQUEST, version: 7 }, "plan.approve")) as { pending: { kind: string; words: string; digest: string; lines: { title: string; lines: string[]; button: string; danger: boolean } } };
+    expect(held.pending).toMatchObject({ kind: "confirm", words: "Approving a high risk plan.", digest: DIGEST });
+    expect(held.pending.lines).toMatchObject({ title: "This plan is High risk", button: "Approve and build", danger: true });
+    expect(held.pending.lines.lines.slice(0, 2)).toEqual(["Approving means Rovara may change how customers are charged.", "- It touches billing."]);
+    expect(held.pending.lines.lines).toHaveLength(2);
+    w.code.flags.door = "confirm-digest";
+    expect((json(await press(w, { requestId: REQUEST, version: 7 }, "task.merge")) as { pending: object }).pending).not.toHaveProperty("lines");
+  });
+  it("says the digest of a held confirm, and a confirm that changed (409 with the new confirm), never dropping the digest", async () => {
+    const w = await base();
+    w.code.flags.door = "confirm-digest";
+    expect(json(await press(w, { requestId: REQUEST, version: 7 }, "task.merge"))).toEqual({ pending: { kind: "confirm", words: "Merging puts the code in main.", digest: DIGEST } });
+    w.code.flags.door = "confirm-changed";
+    const changed = await press(w, { requestId: REQUEST, version: 7, confirmed: true, confirmDigest: DIGEST }, "task.merge");
+    expect(changed.status).toBe(200);
+    expect(json(changed)).toEqual({ pending: { kind: "confirm", words: "Merging puts the code in main, from a newer commit.", digest: DIGEST_NEW, changed: true } });
+    // Never retried by Cloud: one press to Code for each press of the person (the first held, the second the 409), and the second carried the digest the person said yes to.
+    expect(w.code.calls).toHaveLength(2);
+    expect(w.code.calls[1]!.body).toEqual({ requestId: REQUEST, version: 7, confirmed: true, confirmDigest: DIGEST });
   });
   it("a press Code took without a body is done (the page reads again), never an unknown outcome", async () => {
     const w = await base();

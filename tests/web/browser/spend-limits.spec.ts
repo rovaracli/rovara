@@ -31,5 +31,4 @@ test("Spending limits shows nightly upkeep and the answers limit with their defa
   const form = page.getByRole("form", { name: "Set the answers limit" });
   await expect(form.getByLabel(/Monthly limit for this company/u)).toBeVisible();
   await expect(form.getByLabel("Company", { exact: true })).toHaveCount(0);
-  // The admin area is a desktop page: a narrow window shows its own "use a wider window" notice (admin-narrow), so there is no phone layout to check here.
 });

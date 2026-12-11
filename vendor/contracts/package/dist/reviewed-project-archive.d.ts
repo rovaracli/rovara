@@ -76,14 +76,14 @@ export declare const ReviewedProjectArchiveOutcomeSchema: z.ZodObject<{
         }>;
         archiveHook: z.ZodEnum<{
             pending: "pending";
-            not_configured: "not_configured";
             completed: "completed";
+            not_configured: "not_configured";
             not_attempted: "not_attempted";
         }>;
         evidenceClean: z.ZodOptional<z.ZodEnum<{
             pending: "pending";
-            not_configured: "not_configured";
             completed: "completed";
+            not_configured: "not_configured";
             not_attempted: "not_attempted";
         }>>;
     }, z.core.$strict>;
@@ -152,14 +152,14 @@ export declare const ReviewedProjectArchiveOutcomeReaderSchema: z.ZodObject<{
         }>;
         archiveHook: z.ZodEnum<{
             pending: "pending";
-            not_configured: "not_configured";
             completed: "completed";
+            not_configured: "not_configured";
             not_attempted: "not_attempted";
         }>;
         evidenceClean: z.ZodOptional<z.ZodEnum<{
             pending: "pending";
-            not_configured: "not_configured";
             completed: "completed";
+            not_configured: "not_configured";
             not_attempted: "not_attempted";
         }>>;
     }, z.core.$strict>;

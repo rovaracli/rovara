@@ -16,7 +16,6 @@ import { DecisionDetailsButton } from "./DecisionDetails.js";
 import { Tabs } from "./Tabs.js";
 import { EvalResult, type EvalResultProps } from "./EvalResult.js";
 import { VisibleText } from "./VisibleText.js";
-import { PlanFeatureLine } from "./PlanFeatureLine.js";
 import { nextWords } from "../text/task-words.js";
 import { DecisionProblems, RISK_REASONS_TITLE, isRealReason } from "./DecisionProblems.js";
 import { planCheckPointsOf } from "./plan-check-points.js";
@@ -33,6 +32,10 @@ export function mergeQuestion(merging: Confirming["merging"]): string {
  const parts = merging.map(pull => (merging.length > 1 ? pull.repositoryId + " " : "") + "#" + String(pull.number) + " into " + pull.baseBranch);
  return "Merge " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1]! : parts[0]!) + "? This can't be undone from Rovara.";
 }
+/** The recommended action in words a person says: the card's "open" action reads "Look before you approve" (G1204-159); any other action reads as it is. */
+/** The reason Request changes sends when the person wrote none and sends back their ticked comments alone (Code needs one plain line). */
+export const COMMENTS_ONLY_REASON = "See the comments on the plan.";
+export const recommendedWords = (action: string): string => action === "open" ? "Look before you approve" : action;
 /** What the card says when the server could not record that the evidence was opened: the person opens it again; no approval was sent. */
 export const EVIDENCE_NOT_RECORDED_WORDS = "Rovara couldn't record that you opened the evidence. Close it and open it again to approve.";
 const RISK_WORDS: Record<string, string> = { low: "Low risk", medium: "Medium risk", high: "High risk" };
@@ -134,7 +137,7 @@ function Chips({ chips }: { chips: ReadDecision["card"]["evidence"] }) {
  * What was opened is remembered by digest, so a changed card must be opened again; a stale answer from the server clears it and loads the cards again.
  * Nothing here approves several cards: a card has one approve button (one per tab on a Full pair, each a separate approval).
  */
-export function DecisionCard({ decision, actions, pane, context, compact = false, openLink = true }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode; /** The task page's Now bar: a bar, not a card. The question, one line of reason, the key facts on one line and the buttons; the rest is behind "Open the details". */ compact?: boolean; /** False where the page beside the card already has its own "Open task" button (the Inbox preview): the card then has one way to the task, not two. */ openLink?: boolean }) {
+export function DecisionCard({ decision, actions, pane, context, compact = false }: { decision: ReadDecision; actions: DecisionCardActions; pane?: DecisionPane | undefined; /** What the page adds inside the card, under its question and above its buttons (the design, the claims, the cost). */ context?: ReactNode; /** The task page's Now bar: a bar, not a card. The question, one line of reason, the key facts on one line and the buttons; the rest is behind "Open the details". */ compact?: boolean }) {
  const page = useTaskPagePolicy();
  const { card, tabs, details, digest } = decision, host = useAppHost(), actionsRef = useRef(actions);
  useEffect(() => { actionsRef.current = actions; }, [actions]);
@@ -242,9 +245,8 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
   setApprovalUnknown(false);setNote(<p role="status">Rovara's latest read shows this decision is no longer pending.</p>);
  }, false, "check");
  const sendBack = () => run(async () => {
-  const reasonText = cleanChangesReason(changes);
+  const ids = requestChangesCommentIds(decision.choices, pick, card), reasonText = cleanChangesReason(changes) ?? (ids === undefined ? undefined : COMMENTS_ONLY_REASON);
   if (reasonText === undefined || actions.onRequestChanges === undefined) return;
-  const ids = requestChangesCommentIds(decision.choices, pick, card);
   const result = await (ids === undefined ? actions.onRequestChanges(reasonText) : actions.onRequestChanges(reasonText, ids));
   if (result.kind === "decided") { setChanges("");if (tabs === undefined) setSettled({ digest, outcome: "changes_requested", at: decidedAt() });else setNote(<p role="status">Sent back for changes. Rovara goes on from here.</p>); } else settle(result);
  }, false, "send-back");
@@ -256,16 +258,18 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
    <Button variant="secondary" onClick={() => { setCloseAsking(false); }}>Keep it</Button></Group></div>
   : <Button variant="secondary" disabled={approvalUnknown} onClick={() => { setCloseAsking(true); }}>{PLANNING_CLOSE_TASK_LABEL}</Button>);
  const rejectControl = planning ? closeTaskControl : canReject && !authorityRefused && <details className="rv-decision-reject"><summary>Not now</summary><ul>{DECISION_REJECT_REASONS.filter(reason => card.rejectReasons.includes(reason)).map(reason => <li key={reason}><Button variant="quiet" busy={busy} pending={pending === "reject:" + reason} pendingLabel="Saving…" disabled={approvalUnknown} onClick={() => { void run(async () => { settle(await actions.onReject(reason)); }, false, "reject:" + reason); }}>{REASON_WORDS[reason]}</Button></li>)}</ul></details>;
+ // A plan whose open comments are ticked can be sent back with those comments alone: the reason box is then optional (G1207-289).
+ const commentsAlone = requestChangesCommentIds(decision.choices, pick, card) !== undefined;
  // Request changes is a button like its neighbours (not a bare disclosure triangle); pressing it opens the box for the reason.
  const changesBox = !authorityRefused && canRequestChanges && <div className="rv-decision-changes" data-open={changesOpen || undefined}>
   <Button variant="secondary" aria-expanded={changesOpen} aria-controls={"changes-box-" + card.id} onClick={() => { setChangesOpen(open => !open); }}>{DECISION_LABELS.requestChanges}</Button>
   {changesOpen && <div id={"changes-box-" + card.id}>
-   <label htmlFor={"changes-" + card.id}>What should change?</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
-   <Button busy={busy} pending={pending === "send-back"} pendingLabel="Sending back…" disabled={approvalUnknown || cleanChangesReason(changes) === undefined} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
+   <label htmlFor={"changes-" + card.id}>{commentsAlone ? "What should change? (optional: your comments go with it)" : "What should change?"}</label><textarea id={"changes-" + card.id} rows={3} maxLength={DECISION_CHANGES_REASON_MAX} value={changes} onChange={event => setChanges(event.target.value)} />
+   <Button busy={busy} pending={pending === "send-back"} pendingLabel="Sending back…" disabled={approvalUnknown || (cleanChangesReason(changes) === undefined && !commentsAlone)} onClick={() => { void sendBack(); }}>Send back for changes</Button></div>}
  </div>;
  // On the task page the card's own link names this very page (it only reloaded the card, G1204-91), so a card that is decided here opens its details beside it instead.
  const openClass = "rv-decision-open";
- const link: ReactNode = target === undefined || onCard || !openLink ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
+ const link: ReactNode = target === undefined || onCard ? null : target.kind === "internal" ? (page !== undefined && card.risk !== "high" ? <DecisionDetailsButton decision={decision} label="Open the details" className={openClass} /> : <Link className={openClass} to={target.to}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Link>) : <Button variant="quiet" onClick={() => host.openExternal(target.href)}>{card.risk === "high" ? "Open to decide" : "Open the details"}</Button>;
  const swipe = card.risk === "low" && canApprove && tabs === undefined && !planExtras && !decision.choicesUnreadable ? {
   onTouchStart: (event: TouchEvent) => { const point = event.touches[0];touch.current = point === undefined || event.touches.length !== 1 ? undefined : { x: point.clientX, y: point.clientY }; },
   onTouchEnd: (event: TouchEvent) => {
@@ -349,7 +353,6 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
     {pane.outcome !== undefined && <p className="rv-ds-lead rv-decision-outcome"><strong>Outcome:</strong> <VisibleText text={pane.outcome} /></p>}
    </> : <p className="rv-decision-summary"><VisibleText text={card.question} /></p>}
    {taskPlan && card.riskReasons.some(isRealReason) && <><h4>Risks to know before you decide</h4><ul className="rv-ds-risks">{card.riskReasons.filter(isRealReason).map((reason, index) => <li key={index}><TaskMark kind="attention" /><span><VisibleText text={reason} /></span></li>)}</ul></>}
-   {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
    {pane.evalResult !== undefined && <EvalResult {...pane.evalResult} failed />}
    {/* One grey line for the risk; the numbered "1 Review the plan / 2 Approve plan" steps only repeated the title and the button. */}
    {taskPlan && tabs === undefined && <p className="rv-ds-meta rv-plan-risk">{RISK_WORDS[card.risk] ?? "Risk unknown"}</p>}
@@ -383,12 +386,11 @@ export function DecisionCard({ decision, actions, pane, context, compact = false
  }
  return <DecisionFrame title={card.title} {...(compact ? {} : { meta: RISK_WORDS[card.risk] ?? "Risk unknown" })} actions={null} className="rv-decision" data-risk={card.risk} {...(compact ? { "data-compact": "" } : {})} {...swipe} {...focusProps}>
   <p className="rv-decision-question"><VisibleText text={card.question} /></p>
-  {compact ? <p data-decision-reason=""><VisibleText text={card.recommended.action === "approve" ? card.recommended.why : "Recommended: " + card.recommended.action + ". " + card.recommended.why} /></p>
-   : <p className="rv-decision-recommended">Recommended: <VisibleText text={card.recommended.action + ". " + card.recommended.why} /></p>}
+  {compact ? <p data-decision-reason=""><VisibleText text={card.recommended.action === "approve" ? card.recommended.why : "Recommended: " + recommendedWords(card.recommended.action) + ". " + card.recommended.why} /></p>
+   : <p className="rv-decision-recommended">Recommended: <VisibleText text={recommendedWords(card.recommended.action) + ". " + card.recommended.why} /></p>}
   {compact && tabs === undefined && <InlineFacts chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} risk={card.risk} />}
   {compact ? <p data-decision-next="">Next: <VisibleText text={nextWords(card.next.text)} /></p> : <p className="rv-decision-next">Next: <VisibleText text={nextWords(card.next.text)} /></p>}
   {context}
-  {card.kind === "approve_plan" && card.planFeature !== undefined && <PlanFeatureLine card={card} />}
   {tabs === undefined ? <>{!compact && <Chips chips={context === undefined ? card.evidence : card.evidence.filter(chip => !/^files named$/iu.test(chip.label.trim()))} />}<DecisionProblems details={details} tab={undefined} points={pointsOnCard} /></> : <Tabs label={"Documents to approve for " + card.title} value={tab} onValueChange={value => { if (value === "requirements" || value === "design") setTab(value); }} items={tabs.map(item => ({ value: item.id, label: item.title + (item.approved ? " (approved)" : ""), content: <>{compact ? <InlineFacts chips={item.evidence} risk={card.risk} /> : <Chips chips={item.evidence} />}<DecisionProblems details={details} tab={item.id} />{needsEvidence && evidencePanel(item.id)}</> }))} />}
   {tabs === undefined && needsEvidence && evidencePanel(undefined)}
   {!highOnList && <PlanChoices decision={decision} pick={pick} onPick={setPick} disabled={busy} />}

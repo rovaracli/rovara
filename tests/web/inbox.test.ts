@@ -152,6 +152,13 @@ it("shows an Inbox link with the unread count in the nav when Code has an inbox"
  expect(f.inboxCalls().map(call => call.path)).toContain("/v1/app/inbox?limit=1");f.close();
 });
 
+it("Code counts at most ten unread, so ten reads 9+ and nine stays nine", async () => {
+ const nine = mount({ path: "/app", inbox: () => ({ status: 200, body: { items: [item(1)], unread: 9 } }) });
+ await screen.findByRole("link", { name: "Inbox, 9 unread" });expect(screen.getByTestId("inbox-badge").textContent).toBe("9");nine.close();
+ const ten = mount({ path: "/app", inbox: () => ({ status: 200, body: { items: [item(1)], unread: 10 } }) });
+ await screen.findByRole("link", { name: "Inbox, 9+ unread" });expect(screen.getByTestId("inbox-badge").textContent).toBe("9+");ten.close();
+});
+
 it("G1204-114: the Inbox number has its words as a visible chip on the page, the same words the badge carries as its name", async () => {
  const f = mount({ path: "/app/inbox", inbox: () => ({ status: 200, body: { items: [item(1)], unread: 3 } }) });
  const chip = await screen.findByTestId("inbox-count-label");expect(chip.textContent).toBe("3 unread updates");

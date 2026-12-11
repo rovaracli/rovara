@@ -1,0 +1,20 @@
+// The four step names every page uses for how a task goes: Plan, Build, Check, Review (owner decision 2026-12-11, mocks-1211 frame 10).
+// Understanding the task is part of Plan; the security review is part of Review, so neither is a row of its own. One list, so Models, Spending,
+// How we work and the lists say the same words. ("Check" stays "Check" until the owner says "Proof".)
+export const STEP_NAMES = Object.freeze(["Plan", "Build", "Check", "Review"] as const);
+export type StepName = (typeof STEP_NAMES)[number];
+/** What happens in each step, in one plain line. */
+export const STEP_HAPPENS: Readonly<Record<StepName, string>> = Object.freeze({
+ Plan: "Reads the task and the code, writes the requirements and the plan.",
+ Build: "Writes the code and the tests.",
+ Check: "Runs the checks and gathers the proof.",
+ Review: "A second look at the change, including the security review.",
+});
+/** The step a Code stage id belongs to (Code's stage ids; an id this build does not know has no step). */
+const STAGE_STEP: Readonly<Record<string, StepName>> = Object.freeze({
+ understand: "Plan", plan: "Plan", plan_check: "Plan", plan_critique: "Plan", planner: "Plan",
+ build: "Build", implement: "Build", code: "Build",
+ check: "Check", verify: "Check", proof: "Check",
+ review: "Review", code_review: "Review", security_review: "Review",
+});
+export const stepOfStage = (stage: string): StepName | undefined => STAGE_STEP[stage.trim().toLowerCase()];

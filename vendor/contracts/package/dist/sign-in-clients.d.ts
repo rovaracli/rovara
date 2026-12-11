@@ -90,8 +90,8 @@ export declare const SignInClientViewSchema: z.ZodObject<{
     createdAt: z.ZodString;
     audience: z.ZodString;
     updatedAt: z.ZodString;
-    updatedBy: z.ZodString;
     clientId: z.ZodString;
+    updatedBy: z.ZodString;
     redirectUris: z.ZodArray<z.ZodString>;
     loopback: z.ZodBoolean;
     fullAccess: z.ZodOptional<z.ZodLiteral<true>>;
@@ -311,13 +311,24 @@ export interface ClientProjectResponse {
         fullName?: string;
     }>;
 }
-/** `GET /v1/dev/client/projects/{project}/members` (projects:members). */
+/**
+ * The words a project role is shown by (owner 2026-12-11): the stored grant role `administrator` is a Maintainer and `developer` a Contributor. One mapping, no new role store: a Maintainer is exactly the project administrator grant, so
+ * what a Maintainer may do is what the capability table already says of `project_admin` (add and remove people, change the project's settings, decide a task's plan). A company owner or admin can do everything a Maintainer can.
+ */
+export type ProjectMemberRole = "maintainer" | "contributor";
+export declare const PROJECT_MEMBER_ROLE_WORDS: Readonly<Record<ProjectMemberRole, {
+    label: string;
+    help: string;
+}>>;
+export declare const projectMemberRoleOf: (grant: "administrator" | "developer") => ProjectMemberRole;
+/** `GET /v1/dev/client/projects/{project}/members` (projects:members). `projectRole` is the grant in the words people read (`projectMemberRoleOf`); `role` is the stored grant, unchanged. */
 export interface ClientProjectMembersResponse {
     project: string;
     members: Array<{
         developerId: string;
         name: string;
         role: "administrator" | "developer";
+        projectRole?: ProjectMemberRole;
         grantedAt: string | null;
     }>;
 }

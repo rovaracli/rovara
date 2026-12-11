@@ -194,5 +194,6 @@ it("RailChecks: an older Code (no requirements) shows today's rail with no requi
   const f = rail(PROOF);
   await waitFor(() => expect(f.container.textContent).toContain("1 of 2 criteria proven"));
   expect(rowsInRail(f.container)).toHaveLength(0);
-  expect(f.container.textContent).not.toContain("Checks that ran");
+  // The headline counts the checks once (G1204-116); the dim "Checks that ran" label under the requirements is only drawn when Code counts them.
+  expect(f.container.textContent.split("Checks that ran")).toHaveLength(2);
 });

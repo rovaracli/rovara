@@ -137,7 +137,6 @@ export { SoleOwnerConfirmationSchema } from "./session-views.js";
 
 // V3: the fixed line a refused process publish carries.
 export * from "./stage-model-publish-refusal.js";
-export * from "./app-project-slack.js";
 
 export { TaskStopEditablePolicySchema, type TaskStopEditablePolicy, TaskStopPendingChangeSchema, TaskStopEditingContextSchema, TaskStopEditBodySchema, TaskStopDecisionBodySchema, TaskStopEditResultSchema, taskStopEditKind } from "./task-stop-editing.js";
 // Three modules that no browser code reads stay in the browser import graph: Code's pinned snapshot lists them (contract-drift requires web-safe-files.json to equal its file list), so
@@ -153,7 +152,6 @@ export * from "./decision-focus.js";
 // Setup and test health SH19: the four test results and their fixed words, for the task page's Evidence tab.
 export * from "./verification-result.js";
 export * from "./decision-card-tabs.js";
-export * from "./app-plan-feature.js";
 export * from "./plan-one-screen.js";
 export * from "./test-environment.js";
 // Setup wizard (E4): what the test-environment setup routes answer and take (browser-safe).
@@ -212,9 +210,13 @@ export { SESSION_ACTIVITY_CURSOR, SESSION_ACTIVITY_OPERATIONS_MAX, SESSION_ACTIV
 
 // ONE-PLAN 1210 (PLAN.md 5.2 to 5.5, Appendix A): the task view Code computes once per task and reader, its typed stop and wait, and its proof record. The web app renders these and works out no
 // status, action or "needs you" of its own (P1); every read is tolerant (P4): `parseTaskView` keeps the action when a decoration is malformed and is undefined only when the core does not read.
-export { TASK_VIEW_STAGES, TASK_VIEW_STATUSES, TASK_VIEW_OUTCOMES, TASK_SOURCE_KINDS, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_TITLE_MAX, TASK_VIEW_SECONDARY_MAX, TaskViewSchema, parseTaskView, type TaskView as OneTaskView, type TaskViewStage, type TaskViewStatus, type TaskViewOutcome, type TaskSourceKind, type TaskViewPullRequest, type TaskViewCost } from "./task-view.js";
+export { TASK_VIEW_STAGES, TASK_VIEW_STATUSES, TASK_VIEW_OUTCOMES, TASK_SOURCE_KINDS, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_TITLE_MAX, TASK_VIEW_SECONDARY_MAX, TaskViewSchema, parseTaskView, type TaskView as OneTaskView, type TaskViewStage, type TaskViewStatus, type TaskViewOutcome, type TaskSourceKind, type TaskViewPullRequest, type TaskViewCost, type TaskViewMergeApproval, type TaskViewApproval, type TaskViewQueue, type TaskViewNeeds, type TaskViewSpendSource } from "./task-view.js";
 export { TaskViewActionSchema, PersonRefSchema, type TaskViewAction, type PersonRef } from "./task-view-action.js";
 export { STOP_CODES, STOP_CODE_GROUPS, STOP_FIXERS, WAIT_CODES, stopGroupOf, TypedStopSchema, TaskWaitSchema, type StopCode, type StopFixer, type StopGroup, type TypedStop, type TaskWait, type WaitCode } from "./typed-stop.js";
+export { PROOF_SHOWN_STATES, PROVEN_BY, type ProofShownState, type ProvenBy, type ProofSummaryLine, type ProofShownCounts, type ProofPictureTrace } from "./proof-record.js";
+export { type BrowserTrace, type BrowserTraceConsole, type BrowserTraceRequest } from "./browser-evidence-trace.js";
+export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence } from "./proof-words.js";
+export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofInputsOf } from "./merge-proof-rules.js";
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";

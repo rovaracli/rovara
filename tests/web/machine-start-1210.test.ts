@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Beta 1210: a new task or setup waits about 5 minutes for a fresh machine. Until its first step starts, the task page, the work list card and the Get ready run say one calm line, not "Rovara is working…
+// Beta 1210: a new task or setup waits for a fresh machine. Until its first step starts, the task page, the work list card and the Get ready run say one calm line, not "Rovara is working…
 // 0 of 4 steps done"; after 10 minutes the line says it is taking longer than usual, with the screen's own Stop beside it.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
@@ -22,8 +22,8 @@ const NOW = new Date("2026-12-10T20:00:00.000Z"), ago = (minutes: number) => new
 const view = (name: string): OneTaskView => parseTaskView(VIEWS[name])!;
 
 describe("the machine-start line", () => {
- it("says a machine is starting and takes about 5 minutes, then after 10 minutes that it is taking longer than usual", () => {
-  expect(MACHINE_START_WORDS).toBe("Starting a machine for this work. The first one takes about 5 minutes.");
+ it("says a machine is starting, then after 10 minutes that it is taking longer than usual", () => {
+  expect(MACHINE_START_WORDS).toBe("Starting a machine for this work.");
   expect(MACHINE_SLOW_WORDS).toBe("This is taking longer than usual.");
   expect(machineStartWords(ago(1), NOW.getTime())).toEqual({ words: MACHINE_START_WORDS, slow: false });
   expect(machineStartWords(ago(9), NOW.getTime())).toEqual({ words: MACHINE_START_WORDS, slow: false });
@@ -34,11 +34,11 @@ describe("the machine-start line", () => {
  });
  it("draws the screen's Stop beside the line only once the wait is longer than usual", () => {
   const stop = h("button", null, "Stop");
-  const early = renderUi(h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop }));
+  const early = renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop })));
   expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
   expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   early.unmount();
-  renderUi(h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop }));
+  renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop })));
   expect(screen.getByTestId("machine-start").getAttribute("data-slow")).toBe("true");
   expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_SLOW_WORDS);
   expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();

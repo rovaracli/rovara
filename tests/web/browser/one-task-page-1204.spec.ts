@@ -82,8 +82,8 @@ test("the stage row is the menu: a stage opens its work in the side panel, and t
   const task = new SessionPage(page);
   await expect(task.stageRow).toBeVisible();
   const names = await task.stageRow.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => (tab.textContent ?? "").split(":")[0]));
-  expect(names).toEqual(["Plan", "Changes", "Proof", "Pull request"]);
-  for (const [label, hash] of [["Changes", "#changes"], ["Proof", "#checks"], ["Pull request", "#pull-request"], ["Plan", "#plan"]] as const) {
+  expect(names).toEqual(["Plan", "Changes", "Check", "Review"]);
+  for (const [label, hash] of [["Changes", "#changes"], ["Check", "#checks"], ["Review", "#pull-request"], ["Plan", "#plan"]] as const) {
     await task.stage(label).click();
     await expect(task.stage(label)).toHaveAttribute("aria-selected", "true");
     await expect(task.panel.getByRole("region", { name: label, exact: true })).toBeVisible();
@@ -108,16 +108,16 @@ test("an older ?view=details link lands on the one page with the right stage ope
   expect(address.pathname).toBe(`/s/${id}`);
   expect(address.search).toBe("");
   expect(address.hash).toBe("#checks");
-  await expect(task.stage("Proof")).toHaveAttribute("aria-selected", "true");
+  await expect(task.stage("Check")).toHaveAttribute("aria-selected", "true");
   // With no stage named, it lands on the page's own first view.
   await page.goto(`/s/${id}?view=details`);
   await expect(task.stageRow).toBeVisible();
   expect(new URL(page.url()).search).toBe("");
 });
 
-test("the Inbox shows the same decision, approves it in place and leaves a receipt", async ({ page }) => {
+test("the Inbox says what is asked and opens the task page to decide it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const title = `Inbox approve ${String(Date.now())}`;
+  const title = `Inbox open ${String(Date.now())}`;
   const waiting = await planWaiting(page);
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(title);
@@ -128,23 +128,12 @@ test("the Inbox shows the same decision, approves it in place and leaves a recei
   const attention = page.getByRole("region", { name: "Inbox attention" });
   await attention.getByRole("button", { name: new RegExp(title, "u") }).first().click();
   const preview = page.getByRole("region", { name: "Inbox preview" });
-  const decision = preview.getByTestId("inbox-decision");
-  await expect(decision.getByText("Approve this plan and start the build?")).toBeVisible();
-  await expect(decision.getByRole("button", { name: "Request changes" })).toBeVisible();
-  // The facts are on one line (no label over a value), and the build time is said once.
-  await expect(decision.locator("[data-decision-facts]")).toBeVisible();
-  await expect(decision.locator("dt")).toHaveCount(0);
-  const next = (await decision.locator("[data-decision-next]").textContent()) ?? "";
-  expect(next.match(/minutes/gu)?.length).toBe(1);
-  // One way to the task: the pane's "Open task" button, not also the card's "Open the details".
-  await expect(preview.getByRole("link", { name: "Open task" })).toHaveCount(1);
-  await expect(preview.getByText("Open the details")).toHaveCount(0);
-  await shot(page, "inbox-approve");
-  await decision.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect.poll(() => waiting.sent).toEqual(["approve"]);
-  await expect(preview.getByTestId("inbox-receipt")).toContainText("You approved the plan");
+  // The Inbox never draws the decision card (owner pick 6, 12-11): no Approve here, one link to the task page where it is decided.
   await expect(preview.getByTestId("inbox-decision")).toHaveCount(0);
-  await shot(page, "inbox-approved");
+  await expect(preview.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(preview.getByRole("link", { name: "Open the task to decide" })).toBeVisible();
+  await shot(page, "inbox-open-to-decide");
+  expect(waiting.sent).toEqual([]);
 });
 
 // One-plan 7.4: Home's decision cards are gone (Today lists the task and opens its page at the action); the task page and the Inbox above decide the same card.

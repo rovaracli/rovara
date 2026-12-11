@@ -7,7 +7,8 @@ import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
 import { LIVE_REFETCH_DEBOUNCE_MS } from "../../constants.js";
-import { NavigationType, useParams, useSearchParams, useLocation, useNavigate, useNavigationType, Link } from "react-router";
+import { Navigate, NavigationType, useParams, useSearchParams, useLocation, useNavigate, useNavigationType, Link } from "react-router";
+import { paths } from "../../paths.js";
 import { HOW_WE_WORK_ARRIVAL } from "./use-suggested-rules-link.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AgentIdSchema, AppMeResponseReaderSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
@@ -32,7 +33,6 @@ import { resolveAddress, tabSearch, type ProjectTabId } from "./project-address.
 // Sources is its own chunk: nothing of it loads until the tab is opened. Lessons live inside How we work as its "Learned" section (DEC 231c), so the old Lessons tab is gone
 // and its address (`?tab=lessons`) is rewritten to How we work > Learned (see project-address.ts, which owns every address of this page).
 // G4: the rebuilt How we work views (Rules, Learned, Models by stage, History, Skills), its own chunk. They hold the live lesson and suggested-rule tools.
-const HowWeWorkViews = lazy(async () => ({ default: (await import("../rules-lessons-read/LazyPages.js")).default }));
 const SourcesTab = lazy(async () => ({ default: (await import("./lessons/SourcesTab.js")).SourcesTab }));
 // KF-1: the marked tests and Undo. Its own chunk; the page asks for it only when the server says the list exists (the four test results are on, and the reader is a maintainer).
 const KnownFailingMarks = lazy(async () => ({ default: (await import("./KnownFailingMarks.js")).KnownFailingMarks }));
@@ -51,7 +51,18 @@ import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
 const PROJECT_SLOW_MS = 12_000;
 const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Give work and follow it.", setup: "What Rovara can check here, and how to close each gap.", settings: "This project's settings, and how a task runs here." };
+/** The old How we work, Lessons and Skills addresses (`?tab=how-we-work|lessons|skills`, with `view`) open their own pages now. The Home card's link (no view) opens the Lessons page, where the suggested rules are. */
+function oldHowWeWorkAddress(params: URLSearchParams, name: string | undefined) {
+ const tab = params.get("tab"), view = params.get("view");
+ if (name === undefined || (tab !== "how-we-work" && tab !== "lessons" && tab !== "skills")) return undefined;
+ const base = paths.projectHowWeWork(name);
+ if (tab === "skills" || view === "skills") return { to: { pathname: base, hash: "#skills" } };
+ if (view === "history" || view === "models") return { to: { pathname: base, hash: view === "history" ? "#history" : "" } };
+ return { to: { pathname: paths.projectLessons(name), search: "?tab=waiting" }, state: { [HOW_WE_WORK_ARRIVAL]: true } };
+}
 export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sourcesTabOffered?: boolean }) {
+ const [params] = useSearchParams(), { name } = useParams(), old = oldHowWeWorkAddress(params, name);
+ if (old !== undefined) return <Navigate to={old.to} replace {...(old.state === undefined ? {} : { state: old.state })} />;
  return <MantineDesktopArea><ProjectView sourcesTabOffered={sourcesTabOffered} /></MantineDesktopArea>;
 }
 
@@ -142,7 +153,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="tasks" keepMounted className="rv-project-overview">
     <Flex direction={wide ? "row" : "column"} gap="lg" align="stretch">
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "3 1 0" : undefined}>
-      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} initialText={(params.get("text") ?? "").slice(0, 300)} /></div>}
+      {data.you.canStartWork && <div id="start-work"><StartComposer variant="compact" project={project} /></div>}
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>{yoursOnly ? "Your tasks" : "Tasks"}</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
@@ -193,9 +204,9 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     <Suspense fallback={<Skeleton label="Loading Project settings" />}>
      <ProjectSettingsTab project={project} canEdit={data.you.canEditSettings} repositories={data.project.repositories} />
     </Suspense>
-    <section aria-labelledby="project-how-we-work"><Title order={2} id="project-how-we-work" size="h4" mb="sm">How we work</Title><Suspense fallback={<Skeleton label="Loading how this project works" />}>
-     <HowWeWorkViews project={project} repository={data.project.repositories[0]} canEdit={data.you.canEditSettings} repoCount={data.project.repositories.length} {...(skillsTab || skillsPending ? { skills: <Suspense fallback={<Skeleton label="Loading the skills" />}><WikiSkillsPages project={project} area="skills" /></Suspense> } : {})} />
-    </Suspense></section>
+    <section aria-labelledby="project-how-we-work" data-testid="how-we-work-link"><Title order={2} id="project-how-we-work" size="h4" mb="sm">How we work</Title>
+     <Text size="sm" c="dimmed" mb="xs">The rules Rovara follows, the checks that prove the work, the lessons it learned here and its skills.</Text>
+     <Link to={paths.projectHowWeWork(project)}>Open How we work</Link></section>
    </Stack></Tabs.Panel>
   </Tabs>
  </section>;

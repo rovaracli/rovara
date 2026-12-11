@@ -4,27 +4,27 @@ import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LearningProposalDecisionBodySchema, LearningSettingsBodySchema } from "@agentx/contracts/web";
-import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
+import { ProjectLessonsRoute } from "../../packages/ui/src/screens/rules-lessons-read/LazyPages.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { LEARNING_PATH, learningHost, learningView } from "./support/learning-fixture.js";
-// One-plan C.3: How we work is a section of the project's Settings tab, beside the project settings (which make reads of their own); these checks look inside it.
-const hww = () => screen.getByRole("region", { name: "How we work" });
-const findHww = () => screen.findByRole("region", { name: "How we work" });
+// Mocks 12-11: the suggested rules sit in the Waiting tab of the project's Lessons page; these checks look inside that page.
+const hww = () => screen.getByTestId("lessons-page");
+const findHww = () => screen.findByTestId("lessons-page");
 
 
 const SETTINGS = LEARNING_PATH + "/settings", DECIDE = SETTINGS + "/proposals/prop_1/decide";
 type Options = Parameters<typeof learningHost>[0];
 function setup(options: Options = {}) {
  const cell = learningHost(options), query = createQueryClient();
- const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments?tab=how-we-work"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }));
+ const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments/how-we-work/lessons"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name/how-we-work/lessons", element: h(ProjectLessonsRoute, {}) }) }) }) }) }) }));
  return { ...cell, ...ui, query };
 }
 const view = (settings: Record<string, unknown>, rest: Record<string, unknown> = {}) => learningView({ settings: { prComments: "off", locked: false, revision: 3, ...settings }, ...rest });
-const open = async (options: Options = {}) => { const world = setup(options);await screen.findByText("Learn from PR review comments");return world; };
+const open = async (options: Options = {}) => { const world = setup(options);await screen.findByText("Learn from PR review comments");await waitFor(() => { expect(screen.queryByText("Loading suggested rules")).toBeNull(); });return world; };
 const ok = (body: unknown, status = 200) => ({ status, body });
 const refuse = (code: string, message: string, status = 409) => ({ status, body: { error: { code, message } } });
 const writes = (f: ReturnType<typeof setup>) => f.learningWrites().filter(request => request.path.includes("/settings"));

@@ -79,7 +79,7 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("at the narrowest admin width the page does not scroll sideways, and on a phone the admin area asks for a larger screen", async ({ page }) => {
+test("at the narrowest admin width the page does not scroll sideways, and on a phone the same page has a phone layout", async ({ page }) => {
   await serve(page);
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
@@ -88,7 +88,8 @@ test("at the narrowest admin width the page does not scroll sideways, and on a p
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(ROUTES.admin.peopleLimits);
-  await expect(page.getByTestId("admin-narrow")).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByTestId("admin-phone-menu")).toBeVisible();
+  await expect(page.getByText("Open this on a larger screen")).toHaveCount(0);
+  await expect(admin.table("People and limits")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

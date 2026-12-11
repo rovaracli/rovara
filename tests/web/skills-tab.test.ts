@@ -12,6 +12,8 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { NEEDS_TWO, SKILLS_EMPTY_TITLE, SKILLS_READ_ONLY, SKILL_LIMITS, SKILL_LONG_NOTE, SKILL_RETIRE_CONFIRM, SkillReader, SkillsReader, approvalWords, approveHint, approvedWords, estimateSkillBytes, savedWords, skillStatus, skillsOffered, waitingForApproval } from "../../packages/ui/src/api/skills.js";
 import { SkillsTab } from "./support/legacy-wiki-skills/SkillsTab.js";
+import { howWeWorkView } from "./support/how-we-work-view.js";
+import { ProjectHowWeWorkRoute } from "../../packages/ui/src/screens/rules-lessons-read/LazyPages.js";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { meFixture } from "./support/fixtures.js";
 import { projectFixture } from "./support/project-fixture.js";
@@ -331,9 +333,9 @@ it("hidden control characters in a skill's words are shown as visible marks, nev
 
 // ---- The tab on the project page ----
 function project(skillsAnswer: (request: ApiRequest) => ApiResponse, initial = "/app/projects/payments?tab=skills") {
-  const f = fakeHost(async request => request.path === "/v1/app/changes" ? ok({ notices: [], next: "settled" }) : request.path === "/v1/app/me" ? ok(meFixture()) : request.path.endsWith("/skills") ? skillsAnswer(request) : request.method === "GET" ? ok(projectFixture()) : { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
+  const f = fakeHost(async request => request.path === "/v1/app/changes" ? ok({ notices: [], next: "settled" }) : request.path === "/v1/app/me" ? ok(meFixture()) : request.path.endsWith("/skills") ? skillsAnswer(request) : request.path.endsWith("/how-we-work") ? ok(howWeWorkView()) : request.method === "GET" ? ok(projectFixture()) : { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) })) }) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }), h(Route, { path: "/app/projects/:name/how-we-work", element: h(ProjectHowWeWorkRoute, {}) })) }) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); } };
 }
 it("the project page shows Skills as a section of How we work when Code serves skills, and opens it from ?tab=skills", async () => {
@@ -341,12 +343,12 @@ it("the project page shows Skills as a section of How we work when Code serves s
   // The rebuilt Skills page (G3) opens from the address as the #skills section of the How we work page (there is no Skills pill).
   expect(await screen.findByRole("heading", { name: "Skills in payments" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Skills" })).toBeNull();
-  expect(screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("link", { name: "Back to How we work" })).toBeTruthy();
   f.close();
 });
-it("the project page shows no Skills tab, and ?tab=skills opens the overview, when Code does not serve skills (501) or lessons are off (404)", async () => {
+it("the project page shows no Skills tab, when Code does not serve skills (501) or lessons are off (404)", async () => {
   for (const answer of [{ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Skills aren't available on this Rovara yet." } } }, { status: 404, body: { error: { code: "LESSONS_SWITCHED_OFF", message: "Lessons are off." } } }]) {
-    const f = project(() => answer);
+    const f = project(() => answer, "/app/projects/payments");
     await screen.findByRole("heading", { name: "payments" });
     await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/skills"))).toBe(true));
     await new Promise(resolve => setTimeout(resolve, 20));

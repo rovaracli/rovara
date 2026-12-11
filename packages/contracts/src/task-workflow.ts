@@ -151,6 +151,8 @@ export const VerificationResultsSchema = z.object({
     alreadyFailing: z.literal(true).optional(),
     /** Code API 1.36: why the check could not run, in Code's own plain words ("pnpm isn't installed", "needs secret NAME"); only on a result that could not run. */
     reason: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
+    /** The project secrets a check that could not run said it needs and was not given, by name (never a value): the task view names them to the person who can add them. Only on a result whose `reason` is a missing secret (Code, task-workflow.ts). */
+    missingSecrets: z.array(z.string().regex(/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/u).max(64)).min(1).max(4).optional(),
     /** Code #1939: why a check that ran and FAILED failed: the last lines of its output (redacted, bounded). Only on a failed check that counts against the change. Shape only: the failed-check ask shows it as the check's output. Absent on an older Code. */
     outputTail: z.string().min(1).max(WORKFLOW_CHECK_OUTPUT_TAIL_MAX).optional(),
     /** General fakes (DEC 234, slice 2): a Rovara-made fake answered an outside call of this check. The check is never change proof (the proof table reads it as a `made_by_rovara` dependency). Absent on every other result. */

@@ -52,7 +52,7 @@ function open(reads: Array<{ status: number; body: unknown }>) {
  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { ...f, mergeReads: () => f.request.mock.calls.filter(([request]) => request.method === "GET" && /\/merge$/u.test(request.path.split("?", 1)[0]!)).length };
 }
-const badge = () => screen.getByRole("tab", { name: /^Pull request/u }).textContent ?? "";
+const badge = () => screen.getByRole("tab", { name: /^Review/u }).textContent ?? "";
 const panel = () => screen.getByTestId("pull-request-merge");
 
 it("a failed merge read says so in the bar, the stage badge and the panel, and the bar offers Read again", async () => {

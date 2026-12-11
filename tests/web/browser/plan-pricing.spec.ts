@@ -29,8 +29,8 @@ test("the start box prices a Full task's planning only, says the rest is priced 
   const region = page.getByRole("region", REGION);
   await expect(region).toContainText("Planning: up to about $0.60");
   await expect(region).toContainText("The rest is priced from the plan, before any code changes.");
-  await expect(region).toContainText("Just do it: usually about $1.00, up to $3.00");
-  await expect(region).not.toContainText(/Plan first: usually about/u);
+  await expect(region).toContainText("Just do it: about $1.00 to $3.00");
+  await expect(region).not.toContainText(/Plan first: about \$\d/u);
 });
 
 test("the start box reads an older Code's quote as before: a whole-task range for Full, no planning words", async ({ page }) => {
@@ -39,7 +39,7 @@ test("the start box reads an older Code's quote as before: a whole-task range fo
   await project.open(PROJECT);
   await project.text.fill("Rewrite the billing module");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Plan first: usually about $4.00, up to $10.00");
+  await expect(region).toContainText("Plan first: about $4.00 to $10.00");
   await expect(region).not.toContainText("Planning: up to");
   await expect(region).not.toContainText("priced from the plan");
 });
@@ -50,9 +50,9 @@ test("the Quick quote follows the request text: a longer text naming files asks 
   await project.open(PROJECT);
   await project.text.fill("Fix the typo");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Just do it: usually about $1.00, up to $3.00");
+  await expect(region).toContainText("Just do it: about $1.00 to $3.00");
   await project.text.fill("Fix the typo in src/a.ts");
-  await expect(region).toContainText("Just do it: usually about $2.00, up to $6.00");
+  await expect(region).toContainText("Just do it: about $2.00 to $6.00");
   expect(asked).toEqual(["Fix the typo", "Fix the typo in src/a.ts"]);
   await expect(page.getByText(/Cost estimate changed/u)).toHaveCount(0);
 });
@@ -86,11 +86,11 @@ async function planCardOnStream(page: Page, shape: Shape): Promise<void> {
 const ESTIMATE = { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 };
 
 test("the plan card says 'This plan' and the limit if you approve when the plan was priced from its own plan", async ({ page }) => {
-  await planCardOnStream(page, { next: { text: "Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", costUsd: 2.8 }, runLimit: { currentUsd: 1, proposedUsd: 3.9 }, runEstimate: ESTIMATE });
+  await planCardOnStream(page, { next: { text: "Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request", costUsd: 2.8 }, runLimit: { currentUsd: 1, proposedUsd: 3.9 }, runEstimate: ESTIMATE });
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(`Plan priced from the plan ${String(Date.now())}`);
   const cost = page.getByTestId("approval-cost");
-  await expect(cost).toContainText("This plan: usually about $1.20, up to $2.80");
+  await expect(cost).toContainText("This plan: about $1.20 to $2.80");
   await expect(cost).not.toContainText("Estimate:");
   // One limit line, from the card's choices, in place of "Task limit: now / once you approve".
   await expect(page.getByText("Limit if you approve: $3.90 (spent so far plus up to)")).toHaveCount(1);
@@ -101,7 +101,7 @@ test("the plan card keeps the older Estimate line when Code has not changed its 
   await planCardOnStream(page, { next: { text: "Builds in about 25 minutes, about $3.10, opens a pull request", costUsd: 3.1 }, runEstimate: { ...ESTIMATE, highUsd: 3.1, runLimitUsd: 6.2, stopAtUsd: 6.2 } });
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(`Plan priced whole ${String(Date.now())}`);
-  await expect(page.getByTestId("approval-cost")).toHaveText("Estimate: usually about $1.20, up to $3.10 · Limit $6.20");
+  await expect(page.getByTestId("approval-cost")).toHaveText("Estimate: about $1.20 to $3.10 · Limit $6.20");
 });
 
 test("a member's plan card carries no dollars: no cost lines at all", async ({ page }) => {
@@ -113,11 +113,11 @@ test("a member's plan card carries no dollars: no cost lines at all", async ({ p
 });
 
 test("the plan card reads the task's runEstimateFromPlan: 'This plan' even when the card's words are the older ones", async ({ page }) => {
-  await planCardOnStream(page, { next: { text: "Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request", costUsd: 2.8 }, runLimit: { currentUsd: 1, proposedUsd: 3.9 }, runEstimate: ESTIMATE, runEstimateFromPlan: true });
+  await planCardOnStream(page, { next: { text: "Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request", costUsd: 2.8 }, runLimit: { currentUsd: 1, proposedUsd: 3.9 }, runEstimate: ESTIMATE, runEstimateFromPlan: true });
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(`Plan priced by field ${String(Date.now())}`);
   const cost = page.getByTestId("approval-cost");
-  await expect(cost).toContainText("This plan: usually about $1.20, up to $2.80");
+  await expect(cost).toContainText("This plan: about $1.20 to $2.80");
   await expect(cost).not.toContainText("Estimate:");
 });
 
@@ -160,7 +160,7 @@ test("a member's planning card names no figure", async ({ page }) => {
   await expect(page.getByText(/more than expected: allow up to \$/u)).toHaveCount(0);
 });
 const adminPlan = (viewerMay: boolean) => (template: Card): Card => ({
-  ...template, next: { text: "Builds in 12 to 25 minutes, This plan: usually about $20.00, up to $30.00, and opens a pull request.", costUsd: 30 },
+  ...template, next: { text: "Builds in 12 to 25 minutes, This plan: about $20.00 to $30.00, and opens a pull request.", costUsd: 30 },
   evidence: [...(template.evidence ?? []), { kind: "other", label: "Who approves", value: "A company owner or admin", state: "warning" }],
   actions: (template.actions ?? []).filter((action) => action.kind !== "approve" || viewerMay),
 });

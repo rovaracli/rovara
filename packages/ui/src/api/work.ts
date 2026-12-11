@@ -477,7 +477,7 @@ export function stepStatesFromRows(rows: readonly TaskStepRow[]): Partial<Record
 /** The sections the served stage proves finished and clean (in the order of STEPS). */
 export function finishedSections(task: ReadTask | undefined, failed?: ReadonlySet<Step>): ReadonlyArray<(typeof STEPS)[number]> { return STEPS.filter(entry => sectionState(task, entry.step, failed) === "done"); }
 const STAGE_WORDS: Record<string, string> = {
- UNDERSTAND: "Reading the request", PLAN: "Writing the spec", PLAN_CRITIQUE: "Checking the spec", PLAN_REVIEW: "Spec ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
+ UNDERSTAND: "Reading the request", PLAN: "Writing the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
 };
 /** A Quick task has no spec: it writes a plan from the request, so its stages are worded as a plan and its work as "working". */
 const QUICK_STAGE_WORDS: Record<string, string> = { PLAN: "Working on the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review" };
@@ -532,7 +532,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
   if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
   return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
- if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: "Review plan", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task Rovara answered without changing code is "Answered", never "Finished" (Code outcome ANSWERED on the old shape: status SUCCEEDED; or its own ANSWERED status).
  if (task.outcome === "ANSWERED" || task.workflow?.outcome === "ANSWERED" || (task.status as string | undefined) === "ANSWERED") return { ...base, ...none, group: "done", tone: "ok", line: ANSWERED_ROW_WORDS };
@@ -541,7 +541,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  if (state === "COMPLETE" || (task.workflow === undefined && task.status === "SUCCEEDED")) return { ...base, ...none, group: "done", tone: "ok", line: "Finished" };
  // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
  if (waitsInLine(task) && task.queueLine !== undefined) return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
- if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task (about 3 minutes)" : "Starting" };
+ if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: task.startupReason === "own-machine-starting" ? "Starting a machine for this task" : "Starting" };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" || task.advisoryPlanFailure !== undefined ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
 /**
@@ -700,8 +700,6 @@ export function useWorkTasks(enabled = true, identity?: SessionIdentity) {
 export function useInvolvedTasks(enabled = true) { const api = useWorkApi();return useQuery({ queryKey: ["work", "involved"], retry: false, enabled, queryFn: api.involved }); }
 export function useTaskPlan(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id], retry: false, enabled: id !== undefined, queryFn: () => api.plan(id!) }); }
 export function useTaskDocument(id: string | undefined, name: "requirements" | "design" | "plan", version?: number) { const api = useWorkApi();return useQuery({ queryKey: ["work", "document", name, id, ...(version === undefined ? [] : [version])], retry: false, enabled: id !== undefined, queryFn: () => api.document(id!, name, version) }); }
-/** An earlier version of the plan (the latest is `useTaskPlan`); it reads only once `version` is named. */
-export function useTaskPlanVersion(id: string | undefined, version: number | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "plan", id, version], retry: false, enabled: id !== undefined && version !== undefined, queryFn: () => api.plan(id!, version) }); }
 export function useTaskProof(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "proof", id], retry: false, enabled: id !== undefined, queryFn: () => api.proof(id!) }); }
 export function useTaskEvents(id: string | undefined) { const api = useWorkApi();return useQuery({ queryKey: ["work", "events", id], retry: false, enabled: id !== undefined, queryFn: () => api.events(id!) }); }
 /** A task's comments and what the reader is on it come from one read; the two hooks share its cache entry. */

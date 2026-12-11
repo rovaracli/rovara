@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
-// Prod check 1203 UX: the estimate in the owner's "usually about $X, up to $Y" words, one-step Start, stale waiting tasks set apart, claims and cost on approval cards, folded meta labels,
+// Prod check 1203 UX: the estimate in Code's "about $X to $Y" words, one-step Start, stale waiting tasks set apart, claims and cost on approval cards, folded meta labels,
 // a neutral tool misuse, "Approved" saying what was approved, and a neutral "no files named yet".
 import { expect, it } from "vitest";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { parsePreviewV2 } from "@agentx/contracts/web";
-import { startUpTo } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
-import { approvalCostLine, usuallyUpToWords } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
+import { startRange } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
+import { approvalCostLine, rangeWords } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { failedSteps, toolMisuse } from "../../packages/ui/src/screens/session/stream/critic-text.js";
 import { ToolCallLine } from "../../packages/ui/src/screens/session/stream/ToolCallLine.js";
 import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
 import { claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { draftPlanOf } from "../../packages/ui/src/screens/session/stream/RailPanels.js";
 import { approvalWords, isBareApproval } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { splitRunningTiles } from "../../packages/ui/src/screens/project/RunningTasksList.js";
 import { chipWords } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
@@ -26,16 +25,16 @@ const given = (sequence: number, operationId: string): SessionActivityItem => ({
 const technical = (sequence: number, operationId: string): SessionActivityItem => ({ kind: "note", operationId, sequence, at: AT, text: "The base commit was read." });
 const step = (operationId: string, status: string, label = "task"): SessionActivityItem => ({ kind: "step", operationId, sequence: 0, at: AT, label, status });
 
-it("P1203-1 tells an estimate as usually about the low end, up to the high end", () => {
- expect(usuallyUpToWords(970_000, 2_960_000)).toBe("usually about $0.97, up to $2.96");
- expect(usuallyUpToWords(3_000_000, 3_000_000)).toBe("about $3.00");
- expect(usuallyUpToWords(4_000_000, 9_851_000)).toBe("usually about $4.00, up to $9.86");
+it("P1203-1 tells an estimate as one range, about the low end to the high end", () => {
+ expect(rangeWords(970_000, 2_960_000)).toBe("about $0.97 to $2.96");
+ expect(rangeWords(3_000_000, 3_000_000)).toBe("about $3.00");
+ expect(rangeWords(4_000_000, 9_851_000)).toBe("about $4.00 to $9.86");
 });
 
-it("P1203-2 names the most the chosen path should cost for the Start button", () => {
+it("P1203-2 names what the chosen path should cost, as one range, for the Start button", () => {
  const quote = parsePreviewV2(quoteFixture())!;
- expect(startUpTo(quote, "quick")).toBe("$3.00");
- expect(startUpTo(quote, "full")).toBe("$10.00");
+ expect(startRange(quote, "quick")).toBe("about $1.00 to $3.00");
+ expect(startRange(quote, "full")).toBe("about $4.00 to $10.00");
 });
 
 it("P1203-11 reads a tool misuse as the agent's slip, and keeps it red when the step itself failed", () => {
@@ -66,7 +65,7 @@ it("P1203-8 gathers a stage's instructions and technical notes under one header 
 it("P1203-5 lists the first three claims, then how many more", () => {
  expect(claimLines(["a", "b"])).toEqual(["a", "b"]);
  expect(claimLines(["a", "b", "c", "d", "e"])).toEqual(["a", "b", "c", "and 2 more"]);
- expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Planning limit $6.00");
+ expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: about $1.00 to $3.00 · Planning limit $6.00");
  expect(approvalCostLine(undefined, undefined)).toBeUndefined();
 });
 
@@ -86,10 +85,3 @@ it("P1203-9 reads zero files named as neutral words", () => {
  expect(chipWords({ kind: "other", label: "Files named", value: "1 file", state: "unknown" })).toEqual({ label: "Files named", value: "1 file" });
 });
 
-it("P1203-3 puts a waiting task older than a day under Older, newest first", () => {
- const now = Date.parse("2026-12-03T12:00:00.000Z");
- const tile = (id: string, status: string, updatedAt: string) => ({ sessionId: id, status, updatedAt }) as never;
- const { recent, older } = splitRunningTiles([tile("a", "needs_person", "2026-11-29T12:00:00.000Z"), tile("b", "running", "2026-12-03T11:00:00.000Z"), tile("c", "needs_person", "2026-12-03T10:00:00.000Z"), tile("d", "running", "2026-11-28T12:00:00.000Z")], now);
- expect(recent.map(item => item.sessionId)).toEqual(["b", "c", "d"]);
- expect(older.map(item => item.sessionId)).toEqual(["a"]);
-});

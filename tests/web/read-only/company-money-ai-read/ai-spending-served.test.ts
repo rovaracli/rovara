@@ -11,24 +11,28 @@ const serve = (body: object, others: (path: string) => object | undefined = () =
 const header = () => screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
 const noUnknown = (node: HTMLElement) => expect(within(node).queryByRole('img', { name: 'Unknown' })).toBeNull();
 describe('AI and spending: the count matches the rows', () => {
- it('a connected company source left out of the order is listed, so "2 company sources connected" shows two sources', async () => {
+ it('a connected company source left out of the order is listed, so "3 connected · 2 in your order" matches the rows', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'rovara'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, false)] }));
-  await waitFor(() => expect(within(header()).getByText('2 company sources connected')).toBeTruthy());
-  const list = await screen.findByRole('list', { name: 'Connected sources not in the order' });
-  expect(within(list).getByText('Your Bedrock')).toBeTruthy();
-  expect(screen.getByText(/Connected, but not in the order above/u)).toBeTruthy();
-  expect(Array.from(document.querySelectorAll('#ai-connections ol[aria-label="Sources in order"] li strong')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Rovara\'s AI']);
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('3 connected · 2 in your order'));
+  // Said once, on the card: the header carries no second chip with the same count.
+  expect(screen.getAllByText('3 connected · 2 in your order')).toHaveLength(1);
+  expect(within(header()).queryByText(/connected ·/u)).toBeNull();
+  // The mock's AI sources card lists the order and then each connected source the order leaves out ("Not used"), so the count matches the rows.
+  const table = await screen.findByRole('table', { name: 'AI sources' });
+  expect(within(table).getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['1st', '2nd', 'Not used']);
+  expect(Array.from(table.querySelectorAll('tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Rovara\'s AI', 'Your Bedrock']);
+  expect(within(table).getByText(/Connected, but not in the order/u)).toBeTruthy();
  });
  it('with no order saved, each connected company source is listed under the empty-order line', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, revision: 0, order: [], sources: [rovara, own('anthropic_key', true), own('bedrock_byo', true)] }));
   expect(await screen.findByText('No order saved yet. 2 company sources connected.')).toBeTruthy();
-  const list = await screen.findByRole('list', { name: 'Connected sources not in the order' });
-  expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+  const table = await screen.findByRole('table', { name: 'AI sources' });
+  expect(within(table).getAllByText('Not used')).toHaveLength(2);
  });
  it('a connected source that is in the order adds no second list', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'bedrock_byo'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, true)] }));
-  await waitFor(() => expect(within(header()).getByText('2 company sources connected')).toBeTruthy());
-  expect(screen.queryByRole('list', { name: 'Connected sources not in the order' })).toBeNull();
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('2 connected · 2 in your order'));
+  expect(screen.queryByText('Not used')).toBeNull();
  });
 });
 describe('AI and spending: the status chip says served facts', () => {
@@ -39,17 +43,20 @@ describe('AI and spending: the status chip says served facts', () => {
   expect(header().textContent).toMatch(/No company sources connected · Read from Rovara /u);
   noUnknown(header()); noUnknown(document.querySelector('#ai-connections') as HTMLElement);
  });
- it('two company sources in order: the chip counts the connected ones and the count line counts the order', async () => {
+ it('two company sources in order: the card says the counts once, from the rows; the header keeps only the read time', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'bedrock_byo'], sources: [rovara, own('anthropic_key', true, true), own('bedrock_byo', true, true)] }));
-  await waitFor(() => expect(within(header()).getByText('2 company sources connected')).toBeTruthy());
-  expect(header().textContent).toMatch(/2 sources in order · Read from Rovara /u);
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('2 connected · 2 in your order'));
+  expect(within(header()).queryByText(/connected ·/u)).toBeNull();
+  expect(header().textContent).toMatch(/Read from Rovara /u);
   noUnknown(header());
-  expect(Array.from(document.querySelectorAll('#ai-connections ol li strong')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your Bedrock']);
+  expect(Array.from(document.querySelectorAll('#ai-connections tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your Bedrock']);
  });
  it('company sources connected but no order saved: says so without naming a default it was not served', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, revision: 0, order: [], sources: [rovara, own('anthropic_key', true)] }));
   expect(await screen.findByText('No order saved yet. 1 company source connected.')).toBeTruthy();
-  expect(within(header()).getByText('1 company source connected')).toBeTruthy();
+  // No saved order: Rovara's AI is the source in use, so the count says that instead of "0 in your order".
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe("1 connected · Rovara's AI in use"));
+  expect(screen.queryByText(/0 in your order/u)).toBeNull();
   expect(screen.queryByText(/the default/u)).toBeNull();
  });
  it('a failed model-sources read shows no served chip: the page carries the shared failed-read state, never "Using Rovara\'s AI"', async () => {
@@ -78,8 +85,8 @@ describe('AI and spending: the status chip says served facts', () => {
  });
  it('a saved order led by a company source with none confirmed connected says what it starts with, not "No company sources connected"', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['anthropic_key', 'rovara'], sources: [rovara, own('anthropic_key', false, true)] }));
-  await waitFor(() => expect(within(header()).getByText('Your Anthropic key first')).toBeTruthy());
-  expect(screen.queryByText(/No company sources connected/u)).toBeNull(); expect(header().textContent).toMatch(/2 sources in order/u);
+  await waitFor(() => expect(screen.getByTestId('source-count').textContent).toBe('1 connected · 2 in your order'));
+  expect(screen.queryByText(/No company sources connected/u)).toBeNull();
  });
 });
 const rovaraPays = { version: 0, source: null, effectiveSource: 'rovara', sourceIsDefault: true, choices: [{ source: 'rovara', available: true }] };
@@ -202,8 +209,14 @@ describe('AI and spending: calls made with an own key or account are checked aft
  it('says it once for each connected own-key source and never for Rovara or a source that is not connected', async () => {
   mount('/app/admin/ai-spending', serve({ ...sources, order: ['openrouter_key', 'rovara', 'anthropic_key', 'bedrock_byo'], sources: [{ ...rovara, inOrder: true }, own('openrouter_key', true, true), own('anthropic_key', false, true), own('bedrock_byo', true, true)] }));
   await screen.findByText('Your OpenRouter key');
-  const rows = Array.from(document.querySelectorAll<HTMLElement>('#ai-connections ol li'));
-  expect(rows.map(row => [row.querySelector('strong')?.textContent, row.textContent?.includes(WORDS)])).toEqual([['Your OpenRouter key', true], ["Rovara's AI", false], ['Your Anthropic key', false], ['Your Bedrock', true]]);
+  // The mock's AI sources card says it once under the table (not in each row), and only while an own-key source is connected.
+  expect(screen.getAllByText(WORDS)).toHaveLength(1);
+  expect(Array.from(document.querySelectorAll('#ai-connections tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your OpenRouter key', "Rovara's AI", 'Your Anthropic key', 'Your Bedrock']);
+ });
+ it('says nothing about it when no own-key source is connected', async () => {
+  mount('/app/admin/ai-spending', serve({ ...sources, order: ['rovara', 'anthropic_key'], sources: [{ ...rovara, inOrder: true }, own('anthropic_key', false, true)] }));
+  await screen.findByRole('table', { name: 'AI sources' });
+  expect(screen.queryByText(WORDS)).toBeNull();
  });
 });
 describe('Order of AI sources: the empty order is the served default', () => {

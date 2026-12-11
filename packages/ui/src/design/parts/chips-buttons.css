@@ -26,3 +26,6 @@
 [data-rv-spinner]{display:inline-block;width:1em;height:1em;margin-inline-end:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;animation:rv-button-spin .8s linear infinite}
 @keyframes rv-button-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){[data-rv-spinner]{animation-duration:2.4s}}
+/* The sign-in ended: one reason for a row of locked actions, beside the last of them (the others keep it for screen readers). */
+[data-ended-reason]{font-size:var(--rv-font-md);color:var(--rv-text-muted);overflow-wrap:anywhere}
+.rv-button-with-reason:has(+ .rv-button-with-reason) > [data-ended-reason]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

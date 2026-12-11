@@ -3,7 +3,7 @@
 // words of why not) and how many console errors the page printed before and after, and a few pictures, masked as stored. It is evidence of how a page looked, never proof: nothing here can establish PASS, and a reviewer is told so.
 // Browser-safe and pure: nothing here imports a Node module.
 import { z } from "zod";
-import { BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT, BROWSER_EVIDENCE_NOT_RUN_WORDS, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, isBrowserEvidenceRoute } from "./browser-evidence.js";
+import { BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, browserEvidenceNotRunLine, isBrowserEvidenceRoute } from "./browser-evidence.js";
 import { browserEvidenceOutcomeOfPack } from "./browser-evidence-wire.js";
 /** The worker feature that reads the `browserEvidence` part of a review's context. The broker sends the part only to a worker whose /ping lists it (an older worker's strict schema refuses the field): an older worker is sent the review without it. */
 export const REVIEW_BROWSER_EVIDENCE_FEATURE = "task.reviewBrowserEvidence.v1";
@@ -45,7 +45,7 @@ export function browserEvidenceReviewPages(pack, candidateDigest) {
     const pages = [];
     for (const row of outcome.routes) {
         if (row.status === "not_run") {
-            pages.push({ route: row.route, status: "not_run", note: `Not run: ${BROWSER_EVIDENCE_NOT_RUN_WORDS[row.reason]}` });
+            pages.push({ route: row.route, status: "not_run", note: browserEvidenceNotRunLine(row.reason) });
             continue;
         }
         const measure = check?.measures?.find((entry) => entry.name === row.route && entry.unit === BROWSER_EVIDENCE_CONSOLE_ERRORS_UNIT);
@@ -53,7 +53,7 @@ export function browserEvidenceReviewPages(pack, candidateDigest) {
     }
     for (const row of outcome.notShown)
         pages.push({ route: row.route, status: "not_run", note: `Not shown: ${BROWSER_EVIDENCE_NOT_SHOWN_WORDS[row.reason]}` });
-    const notRun = outcome.notRun === undefined ? undefined : `Not run: ${BROWSER_EVIDENCE_NOT_RUN_WORDS[outcome.notRun]}`;
+    const notRun = outcome.notRun === undefined ? undefined : browserEvidenceNotRunLine(outcome.notRun);
     if (pages.length === 0 && notRun === undefined)
         return undefined;
     return { ...(notRun === undefined ? {} : { notRun }), pages: pages.slice(0, REVIEW_BROWSER_PAGES_MAX) };

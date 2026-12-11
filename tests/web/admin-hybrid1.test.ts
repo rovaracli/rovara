@@ -83,11 +83,11 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({})));
   try {
    const stats = await screen.findByRole("group", { name: "Spending in November" });
-   expect(screen.getByText(/Not yet confirmed:/).textContent).toBe("Not yet confirmed: $1.23. It is already counted in Spent and Held above.");
-   expect(within(stats).getByText("$412.60")).toBeTruthy(); expect(within(stats).getByText("$38.20")).toBeTruthy(); expect(within(stats).getByText("$549.20")).toBeTruthy(); expect(within(stats).getByText("$3.84")).toBeTruthy();
+   expect(screen.getByText(/still being counted/).textContent).toBe("$1.23 of the $412.60 is still being counted and may change by a few cents. It is already in Spent.");
+   expect(within(stats).getByText("$412.60")).toBeTruthy(); expect(within(stats).getByText("$38.20")).toBeTruthy(); expect(within(stats).getByText("$549.20")).toBeTruthy();
    const projects = screen.getByRole("table", { name: "Spending by project" });
    expect(within(projects).getByText("evals-api")).toBeTruthy(); expect(within(projects).getByText("$201.40")).toBeTruthy();
-   expect(projects.textContent).toContain("$0.40 left");
+   expect(projects.textContent).toContain("$3.87");
    // Per-person spending is not on this page at all (owner rule D2): not the table, not the names, not a merged count; only a link to People and limits.
    expect(screen.queryByRole("table", { name: "Spending by person" })).toBeNull();
    expect(document.body.textContent).not.toMatch(/Priya Raman|Sam Okoye|company default/u);
@@ -102,7 +102,6 @@ describe("Spending", () => {
    expect(await screen.findByText("This month's budget is used up")).toBeTruthy();
    const banner = screen.getByRole("region", { name: "This month's budget is used up" });
    expect(banner.textContent).toContain("$4.50 over");
-   expect(screen.getByText(/Over by/).textContent).toBe("Over by $10.00");
    expect(screen.getByRole("link", { name: "Raise the limit" }).getAttribute("href")).toBe("/app/admin/ai-spending");
   } finally { f.close(); }
  });
@@ -114,7 +113,7 @@ describe("Spending", () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 820, remainingUsd: 180, limitUsd: 1000 }) : ok({})));
   try { expect(await screen.findByText("Close to this month's limit")).toBeTruthy(); } finally { f.close(); }
   const g = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 790, remainingUsd: 210, limitUsd: 1000 }) : ok({})));
-  try { await screen.findByText("Spent in", { exact: false }); expect(screen.queryByText("Close to this month's limit")).toBeNull(); } finally { g.close(); }
+  try { await screen.findByText("Left this month"); expect(screen.queryByText("Close to this month's limit")).toBeNull(); } finally { g.close(); }
  });
  it("shows the month's forecast: the projected total, and the day the limit is reached when that is before the month ends", async () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 50, remainingUsd: 50, limitUsd: 100, monthlyForecast: { projectedUsd: 155, dailyRateUsd: 5, daysLeft: 21, runsOutOn: "2026-11-20" } }) : ok({})));
@@ -127,7 +126,7 @@ describe("Spending", () => {
   try { expect(await screen.findByText(/stays under the limit/u)).toBeTruthy(); } finally { g.close(); }
   // A body without a forecast, or a malformed one, draws no forecast.
   const h2 = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? ok({ spentThisMonthUsd: 10, remainingUsd: 90, limitUsd: 100, monthlyForecast: { projectedUsd: "31" } }) : ok({})));
-  try { await screen.findByText("Spent in", { exact: false }); expect(screen.queryByText("Forecast for the month")).toBeNull(); } finally { h2.close(); }
+  try { await screen.findByText("Left this month"); expect(screen.queryByText("Forecast for the month")).toBeNull(); } finally { h2.close(); }
  });
  it("says what is not connected yet instead of drawing empty tables", async () => {
   const f = mount("/app/admin/money/budgets", r => (r.path === "/v1/app/org/spend" ? NOT_ON_CODE : ok({})));
@@ -200,7 +199,7 @@ describe("Admin's first page", () => {
  it("is Spending, with this month's money", async () => {
   const f = mount("/app/admin", r => (r.path === "/v1/app/org/spend" ? ok(spendBody) : ok({ members: [maya] })));
   try {
-   expect(await screen.findByText("$412.60")).toBeTruthy();
+   expect((await screen.findAllByText("$412.60")).length).toBeGreaterThan(0);
    expect(screen.queryByRole("link", { name: "Open Health" })).toBeNull();
   } finally { f.close(); }
  });

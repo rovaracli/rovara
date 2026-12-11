@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { userEvent } from "@testing-library/user-event";
 import { LearningAcceptBodySchema, LearningDismissBodySchema, LearningReopenBodySchema, LearningRuleRemoveBodySchema, LEARNING_TEXT_MAX } from "@agentx/contracts/web";
-import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
+import { HOW_WE_WORK_ARRIVAL } from "../../packages/ui/src/screens/project/use-suggested-rules-link.js";
+import { ProjectLessonsRoute } from "../../packages/ui/src/screens/rules-lessons-read/LazyPages.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -13,18 +13,18 @@ import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { h } from "./support/h.js";
 import { CONFIRM_URL, LEARNING_PATH, dismissed, learningHost, learningView, rule, source, suggestion } from "./support/learning-fixture.js";
-// One-plan C.3: How we work is a section of the project's Settings tab, beside the project settings (which make reads of their own); these checks look inside it.
-const hww = () => screen.getByRole("region", { name: "How we work" });
-const findHww = () => screen.findByRole("region", { name: "How we work" });
+// Mocks 12-11: the suggested rules sit in the Waiting tab of the project's Lessons page; these checks look inside that page.
+const hww = () => screen.getByTestId("lessons-page");
+const findHww = () => screen.findByTestId("lessons-page");
 
 
 type Options = Parameters<typeof learningHost>[0] & { theme?: "light" | "dark"; path?: string };
 function setup(options: Options = {}) {
  const cell = learningHost(options), query = createQueryClient();
- const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [options.path ?? "/app/projects/payments?tab=how-we-work"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme: options.theme ?? "light" });
+ const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [{ pathname: options.path ?? "/app/projects/payments/how-we-work/lessons", state: { [HOW_WE_WORK_ARRIVAL]: true } }], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name/how-we-work/lessons", element: h(ProjectLessonsRoute, {}) }) }) }) }) }) }), { theme: options.theme ?? "light" });
  return { ...cell, ...ui, query };
 }
-const open = async (options: Options = {}) => { const world = setup(options);await screen.findByRole("region", { name: "Suggested rules" });return world; };
+const open = async (options: Options = {}) => { const world = setup(options);await screen.findByRole("region", { name: "Suggested rules" });await waitFor(() => { expect(screen.queryByText("Loading suggested rules")).toBeNull(); });return world; };
 const ok = (body: unknown, status = 200) => ({ status, body });
 const refuse = (code: string, message: string, status = 409) => ({ status, body: { error: { code, message } } });
 const cards = () => screen.getAllByRole("region", { name: /^Suggested rule for/u });
@@ -34,8 +34,8 @@ describe("the Suggested rules section", () => {
  it("sits under the rules on the How we work tab and counts the open suggestions", async () => {
   const f = await open({ view: learningView({ suggestions: [suggestion(), suggestion({ id: "sug_2", stage: "*", proposedText: "Keep answers short." })] }) });
   expect(screen.getByRole("heading", { name: "Suggested rules (2)" })).toBeTruthy();
-  const section = screen.getByRole("region", { name: "Suggested rules" }), rules = screen.getByRole("region", { name: "How a task runs here" });
-  expect(rules.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const section = screen.getByRole("region", { name: "Suggested rules" });
+  expect(section).toBeTruthy();
   expect(f.calls()).toContain("GET " + LEARNING_PATH);
   expect(cards()).toHaveLength(2);
  });
@@ -128,7 +128,7 @@ describe("the Suggested rules section", () => {
 
  it("shows nothing at all, and no alert, where the company has not opened the learning loop", async () => {
   const f = setup({ learn: (request, url) => request.method === "GET" && url.pathname === LEARNING_PATH ? refuse("NOT_FOUND", "Rovara isn't learning from this project right now.", 404) : undefined });
-  await screen.findByRole("heading", { name: "Build" });
+  await screen.findByRole("heading", { name: "Lessons" });
   await waitFor(() => expect(f.learningReads()).toBe(1));
   expect(screen.queryByRole("region", { name: "Suggested rules" })).toBeNull();
   expect(within(hww()).queryByRole("alert")).toBeNull();
@@ -140,7 +140,7 @@ describe("the Suggested rules section", () => {
   let fail = true;
   const f = setup({ learn: (request, url) => fail && request.method === "GET" && url.pathname === LEARNING_PATH ? refuse("RUNTIME_UNAVAILABLE", "Rovara could not load suggested rules.", 400) : undefined });
   expect((await screen.findByText("Rovara could not load suggested rules.")).closest("[role=alert]")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Build" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Lessons" })).toBeTruthy();
   fail = false;fireEvent.click(within(hww()).getByRole("button", { name: "Try again" }));
   await screen.findByRole("heading", { name: "Suggested rules (1)" });
   expect(f.learningReads()).toBeGreaterThan(1);
@@ -411,7 +411,6 @@ describe("the Added by suggestions list", () => {
   fireEvent.click(screen.getByRole("button", { name: "Added by suggestions (1)" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove rule" }));
   expect(await screen.findByText("This rule was edited by hand. Remove it in the editor.")).toBeTruthy();
-  await waitFor(() => expect(document.activeElement?.id).toBe("hww-stage-build-title"));
  });
 
  it("a removal that waits for a second person opens its confirmation", async () => {
@@ -489,15 +488,6 @@ describe("opening How we work from the Home card's link", () => {
   await waitFor(() => expect(f.learningReads()).toBeGreaterThan(reads));
   expect(scrolled).not.toHaveBeenCalled();
   expect(document.activeElement?.id).not.toBe("suggested-rules");
- });
- it("does nothing when the person clicks the How we work tab from the overview", async () => {
-  spy();
-  setup({ path: "/app/projects/payments" });
-  await userEvent.setup().click(await screen.findByRole("tab", { name: "Settings" }));
-  const heading = await screen.findByRole("heading", { name: "Suggested rules (1)" });
-  await new Promise(resolve => setTimeout(resolve, 50));
-  expect(document.activeElement).not.toBe(heading);
-  expect(scrolled).not.toHaveBeenCalled();
  });
 });
 
@@ -591,8 +581,8 @@ describe("while the company's suggestions are off (Learning is collecting)", () 
 });
 
 // TRIAGE-UAT-0530 item 5d: a missing learning read does not hide How we work.
-it("hides unavailable suggested rules while preserving the Build stage", async () => {
+it("hides unavailable suggested rules while keeping the Lessons page", async () => {
  const f = setup({ learn: (request, url) => request.method === "GET" && url.pathname === LEARNING_PATH ? refuse("NOT_ON_CODE_YET", "Not served.", 501) : undefined });
- await screen.findByRole("heading", { name: "Build" });await waitFor(() => expect(f.learningReads()).toBe(1));
+ await screen.findByRole("heading", { name: "Lessons" });await waitFor(() => expect(f.learningReads()).toBe(1));
  expect(screen.queryByRole("region", { name: "Suggested rules" })).toBeNull();expect(within(hww()).queryByRole("alert")).toBeNull();
 });

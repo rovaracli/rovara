@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { ruleLines } from "../../../../packages/ui/src/screens/rules-lessons-read/RuleText.js";
 import { isNotOffered } from "../../../../packages/ui/src/screens/rules-lessons-read/not-offered.js";
 import { ReadState } from "../../../../packages/ui/src/screens/rules-lessons-read/ReadState.js";
@@ -12,7 +12,7 @@ import { HowWeWorkViewReaderSchema } from "@agentx/contracts/web";
 import { mount } from "./mount.js";
 import { bodies, responder, ROOT, LAYER } from "./fixtures.js";
 
-const HOW = "/app/projects/payments?tab=how-we-work";
+const HOW = "/app/projects/payments/how-we-work";
 const RUN_ON = "Plan the input rules. - Input: say which values are accepted. - Tests: plan one test for each option. - Checks: list every check.";
 /** The answer table with some reads replaced by a refusal. */
 function refusing(refused: Record<string, { status: number; body: unknown }>, data = bodies()) {
@@ -66,32 +66,27 @@ describe("How we work: rules read cleanly", () => {
  it("shows a run-on rule as a lead line and a proper list", async () => {
   const data = bodies();data.how = HowWeWorkViewReaderSchema.parse(howWeWorkView({ rules: [{ value: RUN_ON, source: "project", locked: false }] }));
   const view = mount(HOW, responder(data));
+  for (const more of await screen.findAllByRole("button", { name: /^See all/u })) fireEvent.click(more);
   await screen.findByText("Plan the input rules.");
-  const items = [...view.container.querySelectorAll(".hww-whole li")].map(li => li.textContent);
+  const items = [...view.container.querySelectorAll(".hw2-rules li")].map(li => li.textContent);
   expect(items).toEqual(expect.arrayContaining(["Input: say which values are accepted.", "Tests: plan one test for each option.", "Checks: list every check."]));
   expect(view.container.textContent).not.toContain("accepted. - Tests");
  });
  it("says 'No project rules yet.' and nothing about a rules file", async () => {
-  const data = bodies();data.how = HowWeWorkViewReaderSchema.parse(howWeWorkView({ rules: [] }));
+  const data = bodies();const bare = howWeWorkView();data.how = HowWeWorkViewReaderSchema.parse(howWeWorkView({ rules: [], stages: bare.stages.map(stage => ({ ...stage, knows: { ...stage.knows, instructions: [] } })) }));
   const view = mount(HOW, responder(data));
-  await screen.findAllByText("No project rules yet.");
+  await screen.findByText(/^No rules yet\./u);
   expect(view.container.textContent).not.toContain("No project rules were returned");
   expect(view.container.textContent).not.toMatch(/playbook\.yaml|\.rovara|rules file/);
  });
- it("shows every step in the rail, even one with nothing to show, and never says 'No instructions returned'", async () => {
-  const view = mount(HOW);
-  await screen.findByRole("heading", { name: "Build" });
-  expect(within(screen.getByRole("navigation", { name: "Steps of a task" })).getAllByRole("listitem")).toHaveLength(7);
-  expect(view.container.textContent).not.toContain("No instructions returned");
- });
  it("drops the sentence that points at 'existing homes'", async () => {
   const view = mount(HOW);
-  await screen.findByRole("heading", { name: "Build" });
+  await screen.findByRole("heading", { name: "1. Rules" });
   expect(view.container.textContent).not.toContain("remain in their existing homes");
  });
  it("leaves out the rule versions of History, with no error, when the install does not offer versions", async () => {
   const view = mount(HOW, refusing({ ["/v1/app/agents/" + LAYER + "/versions"]: notYet }));
-  await screen.findByRole("heading", { name: "How a task runs here" });
+  await screen.findByRole("heading", { name: "1. Rules" });
   await screen.findByRole("heading", { name: "History" });
   expect(view.container.textContent).not.toMatch(/can.t tell yet|isn.t available on this install/i);
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
@@ -99,18 +94,17 @@ describe("How we work: rules read cleanly", () => {
  });
 });
 
-describe("How we work: one page, with a section for every old view", () => {
+describe("How we work: one page, with a part for every old view", () => {
  it("has no pills: the old Rules, Learned, Models by stage, History and Skills views are sections of one page", async () => {
   mount(HOW);
-  await screen.findByRole("heading", { name: "How a task runs here" });
+  await screen.findByRole("heading", { name: "1. Rules" });
   expect(screen.queryByRole("navigation", { name: "How we work" })).toBeNull();
-  expect(await screen.findByRole("heading", { name: "What Rovara has learned here" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "3. Lessons" })).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "History" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "History" }).getAttribute("href")).toContain("#history");
  });
  it("shows no model line and no error box when the model read is not offered", async () => {
   const view = mount(HOW, refusing({ [ROOT + "/stage-models"]: notYet }));
-  await screen.findByRole("heading", { name: "How a task runs here" });
+  await screen.findByRole("heading", { name: "1. Rules" });
   await screen.findByText(/Claude Sonnet 4|sonnet/i, undefined, { timeout: 200 }).catch(() => undefined);
   expect(screen.queryByRole("button", { name: "Load again" })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
@@ -122,19 +116,19 @@ describe("How we work: Learned when lessons are off", () => {
  it("does not tell the owner access was lost when the repeats read answers 404 Lessons are off", async () => {
   const data = bodies();data.weekly.weekly.needLook = [];
   const view = mount(HOW, refusing({ [ROOT + "/lessons/repeats"]: off }, data));
-  await screen.findByTestId("learned");
+  await screen.findByRole("heading", { name: "3. Lessons" });
   expect(view.container.textContent).not.toMatch(/ACCESS-LOST|no longer have access|Ask an owner to share/);
   expect(screen.queryByText("No weekly items were returned.")).toBeNull();
  });
  it("shows no 'Nothing new this week' line and no read time when the week is empty", async () => {
   const data = bodies();data.weekly.weekly.needLook = [];
   const view = mount(HOW, responder(data));
-  await screen.findByTestId("learned");
+  await screen.findByRole("heading", { name: "3. Lessons" });
   expect(view.container.textContent).not.toMatch(/Nothing new this week|Read at /);
  });
  it("draws no weekly block and no error when both of the weekly reads are off", async () => {
   mount(HOW, refusing({ [ROOT + "/lessons/repeats"]: off, [ROOT + "/lessons/weekly"]: off }));
-  await screen.findByTestId("learned");
+  await screen.findByRole("heading", { name: "3. Lessons" });
   await waitFor(() => expect(screen.queryByRole("heading", { name: "This week" })).toBeNull());
   expect(screen.queryByRole("alert")).toBeNull();
  });

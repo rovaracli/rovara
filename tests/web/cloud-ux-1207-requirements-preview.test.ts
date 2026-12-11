@@ -57,8 +57,8 @@ it("at the requirements approval the preview says the requirements are ready and
   expect(screen.queryByText(/The latest plan couldn't be read/u)).toBeNull();
   expect(screen.queryByRole("button", { name: "Read the plan again" })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  // The decision itself is still on offer: the approval does not wait for a plan read.
-  expect(await screen.findByRole("button", { name: /Approve and build/u })).toBeTruthy();
+  // The decision is made on the task page (owner pick 6, 12-11): the peek offers no Approve button, only the Open link above, and a plan that cannot be read changes nothing about that.
+  expect(screen.queryByRole("button", { name: /Approve and build/u })).toBeNull();
   ui.unmount(); closers.pop();
  }
 });

@@ -41,8 +41,8 @@ test("the Proof section and the Proof panel list every requirement Code counted,
   await project.open(PROJECT);
   await project.startWork(`Requirements proof ${String(Date.now())}`);
   const rail = page.getByRole("complementary", { name: "About this session" });
-  await page.getByTestId("stage-row").getByRole("tab", { name: /^Proof/u }).click();
-  const panel = rail.getByRole("region", { name: "Proof", exact: true });
+  await page.getByTestId("stage-row").getByRole("tab", { name: /^Check/u }).click();
+  const panel = rail.getByRole("region", { name: "Check", exact: true });
   await expect(panel).toContainText("1 of 3 requirements proven by Rovara's checks");
   await expect(panel.locator("li[data-requirement]")).toHaveCount(3);
   await expect(panel.locator("li[data-requirement='2']")).toContainText("No check covered it");

@@ -255,9 +255,9 @@ export declare const DeveloperTaskListItemSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
@@ -447,9 +447,9 @@ export declare const DeveloperTaskDetailedListItemSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
@@ -582,9 +582,9 @@ export declare const DeveloperTaskDetailedListResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
+            INTERRUPTED: "INTERRUPTED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
-            INTERRUPTED: "INTERRUPTED";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
@@ -719,9 +719,9 @@ export declare const DeveloperTaskListResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
+            INTERRUPTED: "INTERRUPTED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
-            INTERRUPTED: "INTERRUPTED";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
@@ -755,9 +755,9 @@ export declare const DeveloperPullRequestResponseSchema: z.ZodObject<{
     operationStatus: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";

@@ -1,7 +1,9 @@
 // ONE-PLAN 1210 (PLAN.md 5.2 and 5.7): the task page's ONE read, Code's task view, and its ONE write, the action door.
 // The read is conditional: the page names the tag of the view it shows (`?since=<etag>`, exactly as Code gave it, which Cloud sends to Code as If-None-Match; Code's tag is not the version alone) and an unchanged task answers a bodiless 304. A visible page asks every 3 s, a hidden
 // one every 30 s (open tabs caused the 429s before, G1204-190). The view is read TOLERANTLY (`parseTaskView`): a malformed decoration is left out, never the action with it.
-// A Code that does not serve the view yet answers 501 NOT_ON_CODE_YET (or the read fails before any view was read): the read says `absent` and the page keeps its earlier task screen.
+// A Code that does not serve the view yet answers 501 NOT_ON_CODE_YET: the read says `absent` and the page keeps its earlier task screen. Only that answer (and a refusal that is final, 401, 403 or 404, which the earlier screen words
+// itself) sends the page to the earlier screen; any other failure of the FIRST read (a 500, a 502, a timeout, a lost connection) is tried again 3 times with a growing wait, and if it still fails the page says it could not read
+// the task and offers to try again, never the earlier screen (N1: one failed read no longer swapped the person onto the old page for the visit).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
@@ -38,34 +40,61 @@ export async function readTaskView(host: AppHost, sessionId: string, shown: OneT
  return view;
 }
 
-export type TaskViewRead = { state: "loading" } | { state: "absent" } | { state: "ready"; view: OneTaskView; behind: boolean; refresh: () => void };
+/** How many more times the FIRST read is tried after it fails, and the wait before each (milliseconds). */
+export const VIEW_FIRST_READ_RETRIES = 3;
+export const VIEW_FIRST_READ_BACKOFF_MS: readonly number[] = [500, 1_500, 3_000];
+/** True when Code answered that it does not serve the view (501), or refused for good (401, 403, 404): the earlier page is the one to show. Everything else is a failure to read, which is tried again. */
+export const viewNotServed = (error: unknown): boolean => error instanceof ApiError && (error.status === 501 || error.status === 401 || error.status === 403 || error.status === 404);
 
-/** The task view of a session, kept fresh. `absent` once the first read fails (Code does not serve the view): nothing is asked again on this page. */
+export type TaskViewRead = { state: "loading" } | { state: "absent" } | { state: "unreadable"; retry: () => void } | { state: "ready"; view: OneTaskView; behind: boolean; refresh: () => void };
+
+/** The task view of a session, kept fresh. `absent` when Code does not serve the view (nothing is asked again on this page); `unreadable` when the first read still failed after its retries. */
 export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
  const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId);
  const read = useQuery({
-  queryKey: key, retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503), staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  queryKey: key, staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  // The first read (no view held yet) is tried again 3 times with a growing wait, unless Code answered that it does not serve the view. A later poll keeps its earlier rule: twice, and not for an answer that is final.
+  retry: (count, error) => client.getQueryData(key) === undefined ? count < VIEW_FIRST_READ_RETRIES && !viewNotServed(error) : count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503),
+  retryDelay: attempt => client.getQueryData(key) === undefined ? VIEW_FIRST_READ_BACKOFF_MS[Math.min(attempt, VIEW_FIRST_READ_BACKOFF_MS.length - 1)]! : Math.min(1_000 * 2 ** attempt, 30_000),
   queryFn: () => readTaskView(host, sessionId, client.getQueryData<OneTaskView>(key)),
   refetchInterval: query => (query.state.data === undefined ? false : visible ? VIEW_POLL_VISIBLE_MS : VIEW_POLL_HIDDEN_MS),
  });
  if (read.data !== undefined) return { state: "ready", view: read.data, behind: read.failureCount >= VIEW_BEHIND_AFTER || (read.isError && read.errorUpdateCount >= VIEW_BEHIND_AFTER), refresh: () => { void read.refetch(); } };
- return read.isError ? { state: "absent" } : { state: "loading" };
+ if (read.isError) return viewNotServed(read.error) ? { state: "absent" } : { state: "unreadable", retry: () => { void read.refetch(); } };
+ return { state: "loading" };
 }
 
 /** Said when a press's answer reads as neither done nor held. */
 export const UNCONFIRMED_WORDS = "Rovara couldn't confirm that. Refresh to check.";
 
 /** A press Code holds: until the person confirms (Code's sentence), or until an admin or the owner approves (who can, when Code names them). The press stays available. */
-export type PressPending = { kind: "confirm"; words?: string | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+/** The confirm as lines (Code `confirmLines`): the title, one line each (the risk and each reason), the button's own word. Absent from an older Code, which sends the one sentence. */
+export interface ConfirmLines { title?: string | undefined; lines: string[]; button?: string | undefined; danger?: boolean | undefined }
+export type PressPending = { kind: "confirm"; words?: string | undefined; lines?: ConfirmLines | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+/** What a press adds to the door's body beyond the press itself (Code API 1.46): the digest of the confirm the person said yes to, and the move's form (a plan approval's reason, its run limit acceptance, the parts it leaves out). */
+export interface PressExtras { confirmDigest?: string | undefined; values?: Readonly<Record<string, string | readonly string[]>> | undefined }
 /** What a press of the action door answered: a newer view to show at once, an address to open, a held press, or done (the view is read again). */
 export interface PressAnswer { view?: OneTaskView | undefined; href?: string | undefined; pending?: PressPending | undefined; done?: boolean | undefined }
 
+const DIGEST = /^[a-f0-9]{16,64}$/u;
 const text = (value: unknown, max: number): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
+/** Cloud's `lines` member of a held confirm, read again tolerantly (the page never trusts the shape it was sent). */
+function confirmLinesOf(raw: unknown): ConfirmLines | undefined {
+ if (typeof raw !== "object" || raw === null || !Array.isArray((raw as Record<string, unknown>)["lines"])) return undefined;
+ const record = raw as Record<string, unknown>, lines = (record["lines"] as unknown[]).flatMap(line => { const said = text(line, 600); return said === undefined ? [] : [said]; }).slice(0, 20);
+ if (lines.length === 0) return undefined;
+ const title = text(record["title"], 120), button = text(record["button"], 30);
+ return { lines, ...(title === undefined ? {} : { title }), ...(button === undefined ? {} : { button }), ...(record["danger"] === true ? { danger: true } : {}) };
+}
 /** Cloud's `pending` member, read tolerantly: anything else is no held press. */
 export function pressPendingOf(raw: unknown): PressPending | undefined {
  if (typeof raw !== "object" || raw === null) return undefined;
- const record = raw as Record<string, unknown>, said = text(record["words"], 600);
- if (record["kind"] === "confirm") return { kind: "confirm", ...(said === undefined ? {} : { words: said }) };
+ const record = raw as Record<string, unknown>, said = text(record["words"], 1200);
+ if (record["kind"] === "confirm") {
+  const digest = typeof record["digest"] === "string" && DIGEST.test(record["digest"]) ? record["digest"] : undefined;
+  const lines = confirmLinesOf(record["lines"]);
+  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }), ...(record["changed"] === true ? { changed: true } : {}) };
+ }
  if (record["kind"] !== "approval") return undefined;
  const approvers = (Array.isArray(record["approvers"]) ? record["approvers"] : []).flatMap(one => { const name = text(one, 120); return name === undefined ? [] : [name]; }).slice(0, 5);
  return { kind: "approval", approver: record["approver"] === "owner" ? "owner" : "admin", ...(said === undefined ? {} : { words: said }), approvers };
@@ -76,8 +105,8 @@ export function useActionDoor(sessionId: string) {
  const host = useAppHost(), client = useQueryClient();
  return useMemo(() => {
   const api = createApiClient(sessionWriteHost(host));
-  return async (actionId: string, version: number, requestId: string, confirmed = false): Promise<PressAnswer> => {
-   const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version, ...(confirmed ? { confirmed: true } : {}) }, {
+  return async (actionId: string, version: number, requestId: string, confirmed = false, extras: PressExtras = {}): Promise<PressAnswer> => {
+   const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version, ...(confirmed ? { confirmed: true } : {}), ...(extras.confirmDigest === undefined ? {} : { confirmDigest: extras.confirmDigest }), ...(extras.values === undefined ? {} : { values: extras.values }) }, {
     parse: (body: unknown): PressAnswer | undefined => {
      if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
      const record = body as Record<string, unknown>;

@@ -1,7 +1,6 @@
 // The calls of the second opinion's settings screen (lane cr-settings): the company's mode, the reviewer model and what it sees, the track record, and a lowering that waits for a different admin. The server decides who may and
 // what each means; this file only sends and reads. Every write is sent once from the browser session (`retry: "never"`); a 202 (a lowering waits for a different admin) is an answer of its own, read with `sendAnswer`.
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { SecondReviewAnswerReaderSchema, SecondReviewBodySchema, SecondReviewStateReaderSchema, type SecondReviewBody } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
@@ -31,4 +30,3 @@ export function createSecondReviewApi(host: AppHost) {
 }
 export function useSecondReviewApi() { const host = useAppHost();return useMemo(() => createSecondReviewApi(host), [host]); }
 export const secondReviewKey = ["admin", "second-review"] as const;
-export function useSecondReview() { const api = useSecondReviewApi();return useQuery({ queryKey: secondReviewKey, queryFn: () => api.state(), refetchOnWindowFocus: false }); }

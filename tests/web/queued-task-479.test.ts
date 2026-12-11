@@ -152,8 +152,8 @@ it("says why a queued task was stopped before it started, and that a task starte
  const notice = await screen.findByTestId("task-queue-stopped");
  expect(notice.textContent).toContain("Didn't start: the project's spending limit is reached");
  expect(notice.textContent).toContain("Nothing was spent.");
- // Start again opens the project's start box with the task's text.
- expect(within(notice).getByRole("link", { name: "Start again" }).getAttribute("href")).toMatch(/^\/app\/projects\/[^?]+\?text=/u);
+ // Start again opens the project's start box; Code does not send the request text, so nothing is filled in.
+ expect(within(notice).getByRole("link", { name: "Start again" }).getAttribute("href")).toMatch(/^\/app\/projects\/[^?]+$/u);
  expect(screen.queryByTestId("task-queued")).toBeNull();
  // The header says it did not start, not that it was stopped; nothing was made, so no link to changes, proof or a pull request, and the stage row's plan, changes and proof have nothing.
  expect(screen.getByTestId("session-status").textContent).toContain("Didn't start");

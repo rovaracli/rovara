@@ -14,9 +14,6 @@ import { ApiError } from "./errors.js";
 
 export type LessonsView = ReturnType<typeof LessonsViewReaderSchema.parse>;
 export type LessonItem = LessonsView["waiting"][number];
-export type LessonsDigest = ReturnType<typeof LessonsDigestReaderSchema.parse>;
-export type LessonSources = ReturnType<typeof LessonSourcesReaderSchema.parse>;
-export type LessonHistory = ReturnType<typeof LessonHistoryReaderSchema.parse>;
 export type LoadedLessons = ReturnType<typeof LoadedLessonsReaderSchema.parse>;
 export type LoadedLessonRow = LoadedLessons["lessons"][number];
 
@@ -47,9 +44,6 @@ export function createLessonsApi(host: AppHost) {
 }
 export function useLessonsApi() { const host = useAppHost();return useMemo(() => createLessonsApi(host), [host]); }
 export const lessonsKey = (project: string) => ["lessons", project] as const;
-export function useLessons(project: string) { const api = useLessonsApi();return useQuery({ queryKey: [...lessonsKey(project), "view"], queryFn: () => api.view(project) }); }
 export function useLessonMeasure(project: string) { const api = useLessonsApi();return useQuery({ queryKey: [...lessonsKey(project), "measure"], retry: false, queryFn: () => api.measure(project) }); }
-export function useLessonsDigest(project: string, enabled: boolean) { const api = useLessonsApi();return useQuery({ queryKey: [...lessonsKey(project), "digest"], enabled, queryFn: () => api.digest(project) }); }
 export function useLessonSources(project: string) { const api = useLessonsApi();return useQuery({ queryKey: [...lessonsKey(project), "sources"], queryFn: () => api.sources(project) }); }
-export function useLessonHistory(project: string, id: string, enabled: boolean) { const api = useLessonsApi();return useQuery({ queryKey: [...lessonsKey(project), "history", id], enabled, queryFn: () => api.history(project, id) }); }
 export function useLoadedLessons(project: string, taskId: string, enabled: boolean) { const api = useLessonsApi();return useQuery({ queryKey: ["task", taskId, "lessons"], enabled, retry: false, queryFn: () => api.loaded(project, taskId) }); }

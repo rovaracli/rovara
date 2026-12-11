@@ -60,17 +60,16 @@ declare const ROWS: {
         readonly task: readonly ["owner"];
         readonly words: "Stop a task";
     };
+    readonly "task.plan.decide": {
+        readonly company: readonly ["owner", "admin"];
+        readonly project: readonly ["project_admin"];
+        readonly task: readonly ["owner"];
+        readonly words: "Approve, ask for changes on or reject a task's plan";
+    };
     readonly "task.people_view": {
         readonly company: readonly ["owner", "admin"];
         readonly task: readonly ["owner", "commenter", "viewer", "reader"];
         readonly words: "See a task's people";
-    };
-    readonly "task.mark_ready_anyway": {
-        readonly company: readonly ["owner", "admin"];
-        readonly project: readonly ["project_admin"];
-        readonly task: readonly ["owner"];
-        readonly taskWith: readonly ["contributor"];
-        readonly words: "Mark a held pull request ready anyway";
     };
     readonly "company.records.read": {
         readonly company: readonly ["owner", "admin"];

@@ -84,8 +84,7 @@ function schemaIdentifiers(file: string, source: string): string[] {
  */
 export const HAND_WRITTEN_EXACT_READERS: readonly string[] = [
   "DecisionOutcomeReaderSchema", "LoadedKnowledgeResponseReaderSchema", "LoadedKnowledgeTextReaderSchema", "ModelSelectionPolicyResponseReaderSchema",
-  "OrgSlackWorkspaceEvidenceResponseReaderSchema", "ProjectSlackDecisionReaderSchema",
-  "ProjectSlackInventoryReaderSchema", "ProjectSlackProposalReaderSchema", "ProjectSlackReceiptReaderSchema", "ProjectSlackTargetReaderSchema", "ProjectWorkingBranchContextReaderSchema", "ProjectWorkingBranchPageReaderSchema",
+  "OrgSlackWorkspaceEvidenceResponseReaderSchema", "ProjectWorkingBranchContextReaderSchema", "ProjectWorkingBranchPageReaderSchema",
   "ProjectWorkingBranchPreviewReaderSchema", "ProjectWorkingBranchSaveResultReaderSchema", "ReviewedProjectArchiveOutcomeReaderSchema", "ReviewedProjectArchivePreviewReaderSchema", "ReviewedProjectRestoreOutcomeReaderSchema",
   "ReviewedProjectRestorePreviewReaderSchema",
 ];

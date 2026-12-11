@@ -40,7 +40,7 @@ function checklist(extra: Record<string, unknown> = {}) {
   };
 }
 
-interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown }
+interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown; run?: unknown }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request) => {
     if (request.path === "/v1/app/projects/web/setup-status") return options.status?.() ?? { status: 200, body: checklist() };
@@ -54,6 +54,7 @@ function mount(element: ReactElement, options: Options = {}) {
     if (request.path === "/v1/app/nav") { const nav = navFixture(); return { status: 200, body: { ...nav, me: { ...nav.me, orgRole: options.role ?? "owner" }, projects: (options.projects ?? ["web"]).map((name) => ({ name, agents: [] })) } }; }
     if (request.path === "/v1/app/me") { const me = meFixture(); me.developer.orgRole = options.role ?? "owner"; return { status: 200, body: me }; }
     if (request.path === "/v1/app/projects/web/environment" && options.environment !== undefined) return { status: 200, body: options.environment };
+    if (request.path === "/v1/app/projects/web/environment/session" && options.run !== undefined) return { status: 200, body: options.run };
     if (request.path === "/v1/app/projects/web/lifecycle") return { status: 200, body: { status: options.archived ? "archived" : "active", actions: options.role === "member" ? [] : [options.archived ? "restore" : "archive"] } };
     return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
@@ -117,11 +118,49 @@ describe("the project checklist", () => {
   it("Repos says what the Environment tab says about the install setup, and never blocks on it", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { environment: { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] } });
     const line = await screen.findByTestId("checklist-environment");
-    expect(line.textContent).toContain("Install setup: not saved yet. Tasks still run.");
+    expect(line.textContent).toContain("Install setup: not saved yet. Last run: failed. It cost $0.31. Tasks still run.");
     expect(within(line).getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/app/projects/web?tab=setup");
     expect(screen.getByTestId("checklist-row-repos").getAttribute("data-state")).toBe("done");
     f.close();
   });
+  // Row 139: Code now sends the run's real status, and the page says what the run did instead of "Rovara has not run it yet".
+  const notSaved = { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] };
+  const firstTaskOpen = { firstTask: { state: "needs_you", hasTask: false, canStart: true } };
+  it.each([
+    ["ready", "Last run: ready. It cost $0.31."], ["failed", "Last run: failed. It cost $0.31."], ["running", "Rovara is getting the project ready now."], ["none", "No setup is saved yet."],
+  ])("with a %s setup run and nothing saved, the first-task step and the Repos line say %s and never that Rovara has not run it", async (status, words) => {
+    const run = { state: status === "running" ? "running" : "needs_you", status, approval: "none", ...(status === "ready" || status === "failed" ? { costCents: 31 } : {}), ...(status === "failed" ? { failure: "A test command failed." } : {}) };
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => ({ status: 200, body: checklist({ setupRun: run, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, progress: { done: 4, total: 8, percent: 50, nextRequired: "firstTask" }, evalConfirm: { state: "done", report: "none" }, ...firstTaskOpen }) }) });
+    const next = await screen.findByTestId("checklist-next-setup");
+    expect(next.textContent).toContain(words);
+    expect((await screen.findByTestId("checklist-environment")).textContent).toContain(words);
+    expect(document.body.textContent ?? "").not.toMatch(/has not run it yet/iu);
+    if (status === "failed") expect(next.textContent).toContain("A test command failed.");
+    f.close();
+  });
+
+  it("while the setup run is going, the checklist links to its live view; with no run going it does not", async () => {
+    const running = { state: "running", status: "running", approval: "none" }, body = (setupRun: object) => ({ status: 200, body: checklist({ setupRun, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, firstTask: { state: "needs_you", hasTask: false, canStart: true } }) });
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => body(running), run: { status: "running", sessionId: "ses_abcde12345abcde12345", taskId: "t1" } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe("/app/sessions/ses_abcde12345abcde12345");
+    f.close();
+    const g = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => body({ state: "needs_you", status: "failed", approval: "none" }) });
+    await screen.findByTestId("checklist-next-setup");
+    expect(screen.queryByRole("link", { name: "Watch it" })).toBeNull();
+    g.close();
+  });
+
+  it("a run that names only its task (or a session id that is not one) links to the task's own address, never a task id as a session id", async () => {
+    const running = { state: "running", status: "running", approval: "none" }, body = () => ({ status: 200, body: checklist({ setupRun: running, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, firstTask: { state: "needs_you", hasTask: false, canStart: true } }) });
+    const task = "11111111-1111-4111-8111-111111111111";
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    f.close();
+    const g = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", sessionId: task, taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    g.close();
+  });
+
   it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null }, aiAndSpend: { state: "needs_you", source: "default", companyModelSaved: false, modelBudgetUsd: null } }) }) });
     expect((await screen.findByTestId("checklist-progress")).textContent).toContain("25% done (1 of 4)");
@@ -203,15 +242,16 @@ describe("Project settings", () => {
     f.close();
   });
 
-  it("the sections come in the mock's order, with Archive last and the optional extras before it", async () => {
+  it("the sections come in the mock's order (12-11), with Archive last and the optional extras before it", async () => {
     const f = mount(h(MantineDesktopArea, { children: h(ProjectSettingsTab, { project: "web", canEdit: true }) }));
     await screen.findByRole("button", { name: "Review archive" });
     const order = (heading: string) => screen.getByRole("heading", { name: heading });
     const before = (a: string, b: string) => expect(order(a).compareDocumentPosition(order(b)) & Node.DOCUMENT_POSITION_FOLLOWING, a + " before " + b).toBeTruthy();
-    before("General", "Money");
-    before("Money", "Where tasks can start");
-    before("Where tasks can start", "People in this project");
-    before("People in this project", "Also set up");
+    // Mocks 12-11 frame 08: People, Where tasks can start, the limit for one task, then the extras, with Archive last.
+    before("People in this project", "Where tasks can start");
+    before("Where tasks can start", "Limit for one task");
+    before("Limit for one task", "General");
+    before("General", "Also set up");
     before("Also set up", "Archive or restore");
     expect(document.getElementById("people")?.textContent).toContain("People in this project");
     f.close();

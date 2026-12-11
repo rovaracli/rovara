@@ -5,7 +5,7 @@ import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
  * A finding is fixed codes and IDs only; both of its sentences are built here from fixed text and those IDs, so model
  * text (a label, a command, an expected value) can never reach Slack or the next planner prompt through a finding.
  */
-export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "plan-too-big"];
+export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "test-needs-new-files", "claim-names-path", "plan-too-big"];
 export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
 /** The forms of command `check-command-lint` knows. */
 export declare const PLAN_QUALITY_LINTS: readonly ["reads-code-text", "text-by-script", "grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "base-sha-literal", "script-escaped-quote", "script-split-argument", "exit-ignores-match", "quoted-literal"];
@@ -28,6 +28,11 @@ export declare const PlanQualityFindingSchema: z.ZodObject<{
         "check-broken-on-base": "check-broken-on-base";
         "check-base-mismatch": "check-base-mismatch";
         "scenario-base-mismatch": "scenario-base-mismatch";
+        "permission-server-claim-missing": "permission-server-claim-missing";
+        "page-check-missing": "page-check-missing";
+        "page-check-not-naming": "page-check-not-naming";
+        "test-needs-new-files": "test-needs-new-files";
+        "claim-names-path": "claim-names-path";
         "plan-too-big": "plan-too-big";
     }>;
     revisable: z.ZodBoolean;

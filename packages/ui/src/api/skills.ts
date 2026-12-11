@@ -14,7 +14,6 @@ const NEVER = { retry: "never" } as const;
 // ---- Limits (Code's, repeated: the screen cannot import them) and words ----
 export const SKILL_LIMITS = { description: 200, when: 2_000, step: 4_000, steps: 12, note: 2_000, textBytes: 32_768, longBytes: 8_192, approversRequired: 2 } as const;
 export const SKILL_LONG_NOTE = "This skill is long. Consider splitting it into smaller skills.";
-export const SKILLS_TAB = "Skills";
 export const SKILLS_TITLE = "Skills";
 export const SKILLS_INTRO = "A skill is a procedure your team proved. Rovara gives its text to agents at the steps where it fits. A skill grants no tools. Each version needs two different people to approve it before it is used.";
 export const SKILLS_EMPTY_TITLE = "No skills yet";

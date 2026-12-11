@@ -5,6 +5,11 @@
  */
 export declare function textRequirementFiles(text: string, ancestors?: readonly string[]): string[];
 /**
+ * Whether a requirement is about the TEXT of a document or file and not about what code does or what a person can do: the only kind of requirement that reading a file's contents may prove ("Proven: file contents read", the weakest
+ * way a requirement is proven). The words outside quoted text decide, with the same behaviour words `textRequirementFiles` uses: "users can sign in" and "the page loads in two seconds" are behaviour and are not proven by reading a file.
+ */
+export declare function requirementIsAboutFileText(text: string): boolean;
+/**
  * The files a requirement names when it is about the text of a file that is not code: a document or a config file "ends with the line ...", "contains ...", "does not contain ...", a line "appended to the end of README.md". The
  * built-in file check (`file-ends-with`, `file-contains`, `file-not-contains`) is the proof of such a requirement, so the plan check sends back a plan that proves one with a script (owner, 2026-12-08). Empty for a requirement about
  * behaviour (a user, a return value, a "when"), for one that names no file, and for one that names only code files (what code does is proved by running it; a comment or a constant has `textRequirementFiles`).

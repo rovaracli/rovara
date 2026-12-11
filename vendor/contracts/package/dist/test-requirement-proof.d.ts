@@ -1,0 +1,112 @@
+import type { TestProofItem } from "./test-proof.js";
+import { type TestReviewOutcome } from "./test-review-verdict.js";
+/**
+ * The proof rule for a requirement carried by a test in the task's own change ("Rung 1" of the zero-setup design). A pure function: it reads no file, no store and no clock.
+ *
+ * The worker's TESTPROOF already runs the change's new or changed tests on the original code and says, per check, what happened there. That verdict is informational for the check's own
+ * result and stays so. What changes is the proof LEVEL of the requirement a check is linked to (`plan.checks.proves`):
+ *
+ *  T1. The check passed on the candidate. A failure there fails the claim; no result is "could not check".
+ *  T2. TESTPROOF measured an ASSERTION failing on the original code (`proves_change`). A load failure (`load_failure_on_old`, `test_missing_on_old`) never proves: a test of a brand-new
+ *      component fails to load whatever it asserts. A failure TESTPROOF could not tell (`unrecognized_failure_on_old`), a timeout, a stop or no proof at all is "could not check".
+ *      A test that passed on the original code too proves nothing ("it passes without the change"). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
+ *      "the suite passed and the tests could not load there" reading no longer proves it. ONE WEAK LINK BLOCKS: the checks linked to a claim are read one by one and the claim is as proven as its weakest
+ *      (a test that also passes without the change makes the claim "checked, not proven" even when another linked check does fail on the original code).
+ *  T3. Weakening blocks: a skip that rose among the tests the change did not touch, or a test that ran on the original code and is gone from the new run (TestProofWeakening), is "checked, not
+ *      proven". A check TESTPROOF could not compare says nothing here: only a weakening it MEASURED blocks.
+ *  T4. (Visual requirements only.) Rule N, names the thing: a changed test file names what the requirement names inside a role, text, label or test-id query or an expectation (a quoted text of
+ *      the requirement, else a word of three letters or more that is not a generic one) and imports a source file the change touched.
+ *  T5. (Visual requirements only.) A negative alone never proves: "member does not see it" passes on the original code. The naming test file needs a positive expectation or query beside it.
+ *  T5b. (Refusal requirements only, `isRefusalRequirement`: "a member is refused when they call it directly", the server half of a permission requirement.) The changed test must call the action as a member
+ *      and expect a refusal (a role word and a refusal expectation, in a file that imports a source file the change touched). It is proven only when that test also fails on the original code and passes now (T1 to T3),
+ *      and only with the review (T6). A test that renders the screen does not prove it, and this test does not prove the screen's half ("a member does not see it"), which is proven separately by T4 and T5.
+ *  T6. (Every requirement a test Rovara wrote carries.) The independent review (`test-review-verdict.ts`): a separate model call, not the builder, answers three questions about the test, and all three
+ *      must pass. A failed question is "Not proven: Rovara's test didn't pass review (<fixed sentence for that question>)". Not yet asked is `review_not_asked` (the caller asks, then runs the rule again); a review that could not
+ *      run is `review_not_checked`, never proven. The coder wrote both the code and the test, so someone else reads the test.
+ *
+ * Only a requirement that a check carrying Rovara's own tests is linked to has a verdict here: a check with no changed test behind it (the project's existing tests, CI, a linter) is none of this rule's
+ * business and its proof is unchanged (the proof table's own reading).
+ *
+ * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
+ * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
+ */
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "review_not_asked", "review_not_checked", "review_failed"];
+export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
+/** The fixed sentences. Each is plain words with no test, claim or file text in it. */
+export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
+export type TestRequirementResult = "proven" | "checked_not_proven" | "failed" | "could_not_check";
+export interface TestRequirementClaim {
+    claimId: string;
+    text: string;
+    /** The requirement is about what a person sees: rules T4 to T6 apply. */
+    visual: boolean;
+    /** The requirement is the server half of a permission requirement (a member is refused when calling the action): rules T5b and T6 apply instead of T4 and T5. */
+    refusal?: boolean | undefined;
+}
+/**
+ * The server half of a permission requirement (plan-side requirement (b)): the planner's proof sentence says "expects a refusal", or the requirement's own words are about being refused or about calling the action
+ * directly. A requirement that says something is NOT SEEN is the screen's half (a), never this.
+ */
+export declare function isRefusalRequirement(text: string, proofSentence?: string): boolean;
+/** A requirement about what a person sees or does not see on a screen. A refusal requirement is not one. */
+export declare function isVisualRequirement(text: string, proofSentence?: string): boolean;
+/**
+ * The requirement's own words name a role or a permission. ONE-PLAN 1210 UX: this word match alone no longer labels a proof "sign-in simulated" ("The owner field is required" is not about who may do what): the proof table also requires the
+ * plan's permission split (`permissionKindOf`: the claim is a permission requirement, a not-visible or refused half) before it says so.
+ */
+export declare const simulatesSignIn: (claimText: string) => boolean;
+export interface TestRequirementCheckResult {
+    /** The plan's check id. */
+    checkId: string;
+    status: "PASS" | "FAILED" | "UNKNOWN";
+}
+/** A TESTPROOF item, under the plan's check id (the caller maps `readiness:<n>` to it, as the proof table does). */
+export type TestRequirementItem = Pick<TestProofItem, "verdict" | "reason"> & {
+    checkId: string;
+};
+/** What TESTPROOF measured of a check's untouched tests (`TestProofWeakening`), under the plan's check id. */
+export interface TestRequirementWeakening {
+    checkId: string;
+    skippedBefore: number;
+    skippedAfter: number;
+    absentOnNewCount: number;
+}
+export interface ChangedTestSource {
+    path: string;
+    /** The file's text on the candidate, cut to a sane size by the caller. */
+    source: string;
+}
+export interface TestRequirementInput {
+    claims: readonly TestRequirementClaim[];
+    /** The plan's `checks.proves`: check id to the claim ids it proves. */
+    checkProves: Readonly<Record<string, readonly string[]>>;
+    checkResults: readonly TestRequirementCheckResult[];
+    proofItems: readonly TestRequirementItem[];
+    weakening: readonly TestRequirementWeakening[];
+    /** The test files the change added or changed. */
+    changedTests: readonly ChangedTestSource[];
+    /** The non-test files the change touched. */
+    changedSources: readonly string[];
+    /** The independent review of the test per claim id (`reviewRovaraTest`); a claim with no entry was not asked. */
+    reviews: Readonly<Record<string, TestReviewOutcome | undefined>>;
+    /**
+     * The proof is stamped with the rules but no review (and no test text) is kept for this code yet, or it could not be kept: the rules that read the test's text (T4, T5, T5b) cannot be judged, so they are left to the
+     * review, and a claim that passed T1 to T3 reads "review not asked", never Proven. Fails closed: this only ever lowers a reading.
+     */
+    reviewPending?: boolean | undefined;
+}
+export interface TestRequirementVerdict {
+    claimId: string;
+    result: TestRequirementResult;
+    reason: TestRequirementReason;
+    checkIds: string[];
+    /** The review this verdict rests on, kept on the proof record: present when a review ran or could not run. */
+    review?: TestReviewOutcome | undefined;
+}
+/** The sentence of a verdict: the fixed one, and for a review that failed, the reviewer's own one line. */
+export declare function testRequirementSentence(verdict: Pick<TestRequirementVerdict, "reason" | "review">): string;
+/**
+ * One verdict per claim that a check carrying Rovara's own tests is linked to, in the order of `claims`. Any other claim has none here (its proof is the proof table's own reading). The checks of one
+ * claim are judged together: the claim is only as proven as its weakest link (`measuredVerdict`), and a failure of any is the claim's failure.
+ */
+export declare function testRequirementProofOf(input: TestRequirementInput): TestRequirementVerdict[];

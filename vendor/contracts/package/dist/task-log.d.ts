@@ -1,6 +1,6 @@
 import { z } from "zod";
 /** The kinds of entry, closed: a new kind is a contract change. */
-export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr"];
+export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder"];
 export type TaskLogKind = (typeof TASK_LOG_KINDS)[number];
 /** Where an answer or an approval was given. */
 export declare const TASK_LOG_SURFACES: readonly ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
@@ -50,6 +50,91 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         high: "high";
     }>;
     estimate: z.ZodOptional<z.ZodString>;
+    card: z.ZodOptional<z.ZodObject<{
+        kind: z.ZodEnum<{
+            plan: "plan";
+            design: "design";
+            requirements: "requirements";
+        }>;
+        label: z.ZodString;
+        title: z.ZodString;
+        asked: z.ZodString;
+        willDo: z.ZodString;
+        requirements: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            text: z.ZodString;
+            subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                text: z.ZodString;
+            }, z.core.$strict>>>;
+            proof: z.ZodEnum<{
+                check: "check";
+                api: "api";
+                test: "test";
+                browser: "browser";
+                not_planned: "not_planned";
+            }>;
+            how: z.ZodString;
+            baseExpectation: z.ZodEnum<{
+                none: "none";
+                fails_today: "fails_today";
+                keeps_passing: "keeps_passing";
+            }>;
+            countsWith: z.ZodOptional<z.ZodString>;
+            noCheck: z.ZodOptional<z.ZodEnum<{
+                other: "other";
+                appearance: "appearance";
+                hosted_auth: "hosted_auth";
+            }>>;
+            signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+            permission: z.ZodOptional<z.ZodEnum<{
+                refused: "refused";
+                not_visible: "not_visible";
+            }>>;
+        }, z.core.$strict>>;
+        requirementsMore: z.ZodNumber;
+        requirementsTotal: z.ZodNumber;
+        files: z.ZodArray<z.ZodString>;
+        filesMore: z.ZodNumber;
+        wontTouch: z.ZodArray<z.ZodString>;
+        notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        risk: z.ZodObject<{
+            word: z.ZodEnum<{
+                Low: "Low";
+                Medium: "Medium";
+                High: "High";
+            }>;
+            reason: z.ZodString;
+        }, z.core.$strict>;
+        limitUsd: z.ZodOptional<z.ZodNumber>;
+        cost: z.ZodOptional<z.ZodObject<{
+            lowUsd: z.ZodNumber;
+            highUsd: z.ZodNumber;
+        }, z.core.$strict>>;
+        minutes: z.ZodOptional<z.ZodObject<{
+            low: z.ZodNumber;
+            high: z.ZodNumber;
+        }, z.core.$strict>>;
+        rows: z.ZodObject<{
+            changes: z.ZodString;
+            wontTouch: z.ZodOptional<z.ZodString>;
+            risk: z.ZodString;
+            cost: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        planCheck: z.ZodOptional<z.ZodObject<{
+            lines: z.ZodArray<z.ZodObject<{
+                text: z.ZodString;
+                blocking: z.ZodBoolean;
+            }, z.core.$strict>>;
+            ranAt: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+        nextStep: z.ZodString;
+        characters: z.ZodNumber;
+        fullCharacters: z.ZodNumber;
+        tooBig: z.ZodBoolean;
+    }, z.core.$strict>>;
+    adminWait: z.ZodOptional<z.ZodLiteral<true>>;
     key: z.ZodString;
     at: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
@@ -109,6 +194,21 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     urls: z.ZodArray<z.ZodString>;
     key: z.ZodString;
     at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"reminder">;
+    what: z.ZodLiteral<"admins">;
+    by: z.ZodString;
+    surface: z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        jira: "jira";
+        linear: "linear";
+        mcp: "mcp";
+        web: "web";
+        cli: "cli";
+    }>;
+    key: z.ZodString;
+    at: z.ZodString;
 }, z.core.$strict>], "kind">;
 export type TaskLogEntry = z.infer<typeof TaskLogEntrySchema>;
 export type TaskLogEntryOf<Kind extends TaskLogKind> = Extract<TaskLogEntry, {
@@ -148,6 +248,91 @@ export declare const TaskLogViewSchema: z.ZodObject<{
             high: "high";
         }>;
         estimate: z.ZodOptional<z.ZodString>;
+        card: z.ZodOptional<z.ZodObject<{
+            kind: z.ZodEnum<{
+                plan: "plan";
+                design: "design";
+                requirements: "requirements";
+            }>;
+            label: z.ZodString;
+            title: z.ZodString;
+            asked: z.ZodString;
+            willDo: z.ZodString;
+            requirements: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                text: z.ZodString;
+                subs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    id: z.ZodString;
+                    text: z.ZodString;
+                }, z.core.$strict>>>;
+                proof: z.ZodEnum<{
+                    check: "check";
+                    api: "api";
+                    test: "test";
+                    browser: "browser";
+                    not_planned: "not_planned";
+                }>;
+                how: z.ZodString;
+                baseExpectation: z.ZodEnum<{
+                    none: "none";
+                    fails_today: "fails_today";
+                    keeps_passing: "keeps_passing";
+                }>;
+                countsWith: z.ZodOptional<z.ZodString>;
+                noCheck: z.ZodOptional<z.ZodEnum<{
+                    other: "other";
+                    appearance: "appearance";
+                    hosted_auth: "hosted_auth";
+                }>>;
+                signedIn: z.ZodOptional<z.ZodLiteral<true>>;
+                permission: z.ZodOptional<z.ZodEnum<{
+                    refused: "refused";
+                    not_visible: "not_visible";
+                }>>;
+            }, z.core.$strict>>;
+            requirementsMore: z.ZodNumber;
+            requirementsTotal: z.ZodNumber;
+            files: z.ZodArray<z.ZodString>;
+            filesMore: z.ZodNumber;
+            wontTouch: z.ZodArray<z.ZodString>;
+            notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            risk: z.ZodObject<{
+                word: z.ZodEnum<{
+                    Low: "Low";
+                    Medium: "Medium";
+                    High: "High";
+                }>;
+                reason: z.ZodString;
+            }, z.core.$strict>;
+            limitUsd: z.ZodOptional<z.ZodNumber>;
+            cost: z.ZodOptional<z.ZodObject<{
+                lowUsd: z.ZodNumber;
+                highUsd: z.ZodNumber;
+            }, z.core.$strict>>;
+            minutes: z.ZodOptional<z.ZodObject<{
+                low: z.ZodNumber;
+                high: z.ZodNumber;
+            }, z.core.$strict>>;
+            rows: z.ZodObject<{
+                changes: z.ZodString;
+                wontTouch: z.ZodOptional<z.ZodString>;
+                risk: z.ZodString;
+                cost: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>;
+            problems: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            planCheck: z.ZodOptional<z.ZodObject<{
+                lines: z.ZodArray<z.ZodObject<{
+                    text: z.ZodString;
+                    blocking: z.ZodBoolean;
+                }, z.core.$strict>>;
+                ranAt: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            nextStep: z.ZodString;
+            characters: z.ZodNumber;
+            fullCharacters: z.ZodNumber;
+            tooBig: z.ZodBoolean;
+        }, z.core.$strict>>;
+        adminWait: z.ZodOptional<z.ZodLiteral<true>>;
         key: z.ZodString;
         at: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
@@ -205,6 +390,21 @@ export declare const TaskLogViewSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"pr">;
         urls: z.ZodArray<z.ZodString>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"reminder">;
+        what: z.ZodLiteral<"admins">;
+        by: z.ZodString;
+        surface: z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>;
         key: z.ZodString;
         at: z.ZodString;
     }, z.core.$strict>], "kind">>;

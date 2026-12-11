@@ -5,7 +5,7 @@ import { z } from "zod";
 import { estimateWords } from "./money-words.js";
 /** The most a single run may be limited to, whoever approves it. (The limit itself is the task ceiling, `task-ceiling.ts`; it is no longer derived from the estimate.) */
 export const MAX_RUN_LIMIT_USD = 1000;
-/** The estimate words every surface says: the one function in money-words.ts ("usually about $1.20, up to $2.80"), kept under this name for the plan card and the plan one-screen. */
+/** The estimate words every surface says: the one function in money-words.ts ("about $1.20 to $2.80"), kept under this name for the plan card and the plan one-screen. */
 export const estimateMoneyWords = estimateWords;
 /** The longest time an estimate of a task's duration may show, in minutes: a task that sat waiting for a person is counted as no more than this. */
 export const RUN_MINUTES_MAX = 480;

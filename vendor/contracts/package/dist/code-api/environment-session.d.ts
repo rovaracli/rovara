@@ -102,8 +102,8 @@ export declare const SessionReadinessSchema: z.ZodObject<{
         failed: "failed";
         ready: "ready";
         not_started: "not_started";
-        works_with_limits: "works_with_limits";
         needs_you: "needs_you";
+        works_with_limits: "works_with_limits";
         getting_ready: "getting_ready";
     }>>;
     words: z.ZodString;
@@ -125,8 +125,8 @@ export declare const SessionRepoSchema: z.ZodObject<{
             failed: "failed";
             ready: "ready";
             not_started: "not_started";
-            works_with_limits: "works_with_limits";
             needs_you: "needs_you";
+            works_with_limits: "works_with_limits";
             getting_ready: "getting_ready";
         }>>;
         words: z.ZodString;
@@ -416,8 +416,8 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
     status: z.ZodCatch<z.ZodEnum<{
         none: "none";
         failed: "failed";
-        stopped: "stopped";
         done: "done";
+        stopped: "stopped";
         running: "running";
     }>>;
     sessionId: z.ZodOptional<z.ZodString>;
@@ -453,8 +453,8 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
                 failed: "failed";
                 ready: "ready";
                 not_started: "not_started";
-                works_with_limits: "works_with_limits";
                 needs_you: "needs_you";
+                works_with_limits: "works_with_limits";
                 getting_ready: "getting_ready";
             }>>;
             words: z.ZodString;

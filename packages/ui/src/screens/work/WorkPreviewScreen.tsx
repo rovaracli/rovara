@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Group } from "@mantine/core";
+import { ActionIcon, Anchor, Box, Group } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Search } from "lucide-react";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
@@ -30,7 +30,9 @@ import "./work.css";
 import "./work-preview.css";
 
 const FILTERS = [["all", "All"], ["running", "Running"], ["waiting", "Waiting to start"], ["needs-someone", "Needs someone"], ["finished", "Finished"]] as const;
-const isRunning = (row: WorkRow) => row.group === "run" && row.task.detailUnread !== true && row.task.status !== "STARTING" && (row.task.workflow?.state === "RUNNING" || row.task.status === "RUNNING");
+// A task whose machine is starting counts under Running, labelled "Starting" (owner decision 2026-12-11, G1203-62): it is never in no tab. One that waits in a line is under "Waiting to start" alone.
+const isStarting = (row: WorkRow) => row.group === "run" && row.task.detailUnread !== true && row.task.status === "STARTING" && !waitsInLine(row.task);
+const isRunning = (row: WorkRow) => isStarting(row) || (row.group === "run" && row.task.detailUnread !== true && row.task.status !== "STARTING" && (row.task.workflow?.state === "RUNNING" || row.task.status === "RUNNING"));
 // "Waiting to start": the tasks Code says wait for a place in line (its queue block), whatever their status; an older Code that sends no block says it through a STARTING task's queue line.
 const isWaiting = (row: WorkRow) => waitsInLine(row.task);
 const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
@@ -84,12 +86,14 @@ function WorkPreviewContent() {
  const counted = tasksFresh && decisionsFresh && inbox.isSuccess && inbox.failureCount === 0;
  const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? tabCount(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0), hasMore) : undefined }));
  const updated = tasksFresh && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
- const shown = visible.length + visibleBatches.length, all = rows.length + batches.length;
+ const shown = visible.length + visibleBatches.length, all = rows.length + batches.length, startingCount = rows.filter(isStarting).length, emptyWaiting = filter === "waiting" && search === "";
  const summary = [counted ? (hasMore ? (shown === all ? `Showing ${String(all)} ${all === 1 ? "task" : "tasks"}, more available` : `${String(shown)} of ${String(all)} loaded tasks shown, more available`) : shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
  const listBody = tasks.isPending || (decisions.isPending && !tasks.isError) ? <Skeleton label="Loading your work" />
   : error !== undefined && keptTasks.data === undefined ? <ErrorBlock live="alert" testId="load-error" title={error instanceof ApiError && error.status === 501 ? "Work isn't available yet." : "Rovara couldn't load your tasks."} onRetry={() => { void tasks.refetch(); }} refCode="WORK-LIST-UNREAD" todo={readFailureTodo(error)}><VisibleText text={routeUnavailable ? "The Work page is not available on this installation. This does not stop existing tasks. Contact your Rovara administrator." : readFailureWords(error, "The work list could not be refreshed. This read failure does not stop the tasks.")} /></ErrorBlock>
   : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">Start a task from a project and it shows up here.</QueueEmpty>
-  : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status"><h2>No tasks match this filter</h2><p>Clear the filter to see every task shown.</p><Button onClick={() => { const next = new URLSearchParams(params);next.delete("filter");next.delete("q");setParams(next, { replace: true }); }}>Clear filters</Button></section>
+  : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status" data-testid={emptyWaiting ? "work-empty-tab" : undefined}>{emptyWaiting
+    ? <><h2>Nothing is waiting to start.</h2>{startingCount > 0 && <p>{startingCount === 1 ? "1 task is" : `${String(startingCount)} tasks are`} starting right now. <Anchor component="button" type="button" fz="inherit" onClick={() => { updateFilter("filter", "running"); }}>See {startingCount === 1 ? "it" : "them"} in Running</Anchor></p>}</>
+    : <><h2>No tasks match this filter</h2><p>Clear the filter to see every task shown.</p><Button onClick={() => { const next = new URLSearchParams(params);next.delete("filter");next.delete("q");setParams(next, { replace: true }); }}>Clear filters</Button></>}</section>
   : <WorkPreviewList rows={visible} now={now} selectedId={tasksFresh && shownBatch !== undefined ? batchId(shownBatch.project) : selected?.id} onSelect={select} onOpen={id => { const row = rows.find(entry => entry.id === id), page = row === undefined ? undefined : fullPage(row);if (page !== undefined) void navigate(page); }} lessonBatches={visibleBatches} current={tasksFresh} />;
  const peek = keptTasks.data !== undefined && shownBatch !== undefined ? <QueuePeek key={"lessons:" + shownBatch.project} label="Selected lessons" backLabel="Back to Work" onBack={back} project={shownBatch.project} updated="" title="Review lessons" status={null}><fieldset disabled={!inbox.isSuccess || inbox.failureCount > 0} className="rv-qp-action-fields"><LessonBatchCard batch={shownBatch} frozen={!inbox.isSuccess || inbox.failureCount > 0} onDone={() => { back();void query.invalidateQueries({ queryKey: ["learned", "inbox"] }); }} /></fieldset></QueuePeek>
   : keptTasks.data !== undefined && selected !== undefined ? <WorkPeek key={selected.id} row={selected} now={now} back={back} current={tasksFresh && decisionsFresh} onDecided={onDecided} decisionsError={decisions.isError ? decisions.error : undefined} />

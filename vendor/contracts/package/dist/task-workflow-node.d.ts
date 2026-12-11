@@ -1,4 +1,5 @@
 import { type BranchSyncReason, type WorkflowBranchSync, type PlanCritique, type WorkflowCritique, type IntentAssessment, type NoChangeNeeded, type WorkflowIntent, type FixSource, type WorkflowFixRounds, FEEDBACK_AUTONOMY_ACTOR_ID, type FeedbackCiFailures, type WorkflowFeedbackAutonomy } from "./rovara-code.js";
+import type { TypedStop } from "./typed-stop.js";
 import type { WorkflowFeedbackShownSchema, WorkflowAcceptedFindingSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackApprovalBindingSchema, WorkflowFeedbackThreadObservationSchema, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramSchema, WorkflowCheckPolicySchema, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WorkflowReviewBaseSchema } from "./task-workflow.js";
 import { type WORKFLOW_AUTO_STAGES } from "./task-workflow.js";
 import { CandidateRepositorySchema, CandidateManifestSchema, VerificationResultsSchema, WorkflowPullRequestSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowArtifactSchema, WorkflowDecisionSchema, WorkflowCheckProposalSchema, type WorkflowCheck, type WorkflowCheckPolicy, type WorkflowDefinitionVersion } from "./task-workflow.js";
@@ -377,9 +378,9 @@ export declare const WorkflowFeedbackReviewReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        COMPLETE: "COMPLETE";
         INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
+        COMPLETE: "COMPLETE";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
     bundleDigests: z.ZodArray<z.ZodString>;
@@ -525,6 +526,7 @@ export declare const AppNoteSchema: z.ZodObject<{
     liveDeliveredAt: z.ZodOptional<z.ZodString>;
     channel: z.ZodOptional<z.ZodEnum<{
         slack: "slack";
+        github: "github";
         linear: "linear";
         web: "web";
     }>>;
@@ -573,6 +575,7 @@ export declare const WorkflowThreadNoteSchema: z.ZodUnion<readonly [z.ZodObject<
     liveDeliveredAt: z.ZodOptional<z.ZodString>;
     channel: z.ZodOptional<z.ZodEnum<{
         slack: "slack";
+        github: "github";
         linear: "linear";
         web: "web";
     }>>;
@@ -779,9 +782,9 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
+        BLOCKED: "BLOCKED";
         RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
-        BLOCKED: "BLOCKED";
         READY: "READY";
         WAITING: "WAITING";
     }>;
@@ -792,6 +795,15 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         spentMicros: z.ZodOptional<z.ZodNumber>;
         limitMicros: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>>;
+    blockStop: z.ZodOptional<z.ZodObject<{
+        reason: z.ZodString;
+        stop: z.ZodType<TypedStop, unknown, z.core.$ZodTypeInternals<TypedStop, unknown>>;
+    }, z.core.$strip>>;
+    reviewStarts: z.ZodOptional<z.ZodObject<{
+        candidateDigest: z.ZodString;
+        sameChange: z.ZodNumber;
+        total: z.ZodNumber;
+    }, z.core.$strict>>;
     regressedChecks: z.ZodOptional<z.ZodArray<z.ZodString>>;
     testChanges: z.ZodOptional<z.ZodObject<{
         turnGiven: z.ZodBoolean;
@@ -845,6 +857,20 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             }>;
             why: z.ZodString;
         }, z.core.$strict>>>;
+    }, z.core.$strict>>;
+    loginBypass: z.ZodOptional<z.ZodObject<{
+        candidateDigest: z.ZodString;
+        files: z.ZodArray<z.ZodObject<{
+            path: z.ZodString;
+            kind: z.ZodEnum<{
+                auth_skip_flag: "auth_skip_flag";
+                dev_sign_in_route: "dev_sign_in_route";
+                session_signing_import: "session_signing_import";
+                session_helper_file: "session_helper_file";
+                stand_in_switch: "stand_in_switch";
+            }>;
+        }, z.core.$strict>>;
+        turnGiven: z.ZodBoolean;
     }, z.core.$strict>>;
     flakyOnChange: z.ZodOptional<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -1185,6 +1211,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             neverStarted: z.ZodOptional<z.ZodLiteral<true>>;
             alreadyFailing: z.ZodOptional<z.ZodLiteral<true>>;
             reason: z.ZodOptional<z.ZodString>;
+            missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
             outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
@@ -1210,9 +1237,9 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
+            INTERRUPTED: "INTERRUPTED";
             PASS: "PASS";
             FINDINGS: "FINDINGS";
-            INTERRUPTED: "INTERRUPTED";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
             TIMEOUT: "TIMEOUT";
@@ -1414,9 +1441,9 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                COMPLETE: "COMPLETE";
                 INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
+                COMPLETE: "COMPLETE";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
             bundleDigests: z.ZodArray<z.ZodString>;
@@ -1497,9 +1524,9 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            COMPLETE: "COMPLETE";
             INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
         bundleDigests: z.ZodArray<z.ZodString>;
@@ -2056,8 +2083,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
                     action: z.ZodOptional<z.ZodEnum<{
                         fixed: "fixed";
                         declined: "declined";
-                        contested: "contested";
                         asked: "asked";
+                        contested: "contested";
                     }>>;
                     settled: z.ZodOptional<z.ZodBoolean>;
                 }, z.core.$strict>>;
@@ -2213,8 +2240,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
                 action: z.ZodEnum<{
                     fixed: "fixed";
                     declined: "declined";
-                    contested: "contested";
                     asked: "asked";
+                    contested: "contested";
                 }>;
                 evidence: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
                     kind: z.ZodLiteral<"design">;
@@ -2558,6 +2585,11 @@ export declare const WorkflowDecisionRequestSchema: z.ZodObject<{
     closeAsAnswered: z.ZodOptional<z.ZodLiteral<true>>;
     acknowledgedRunLimitUsd: z.ZodOptional<z.ZodNumber>;
     acknowledgedNotInPlan: z.ZodOptional<z.ZodLiteral<true>>;
+    overridePlanCheck: z.ZodOptional<z.ZodObject<{
+        reason: z.ZodString;
+        problemCount: z.ZodNumber;
+        problemsDigest: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WorkflowDecisionRequest = z.infer<typeof WorkflowDecisionRequestSchema>;
 export declare class WorkflowTransitionError extends Error {
@@ -2575,19 +2607,6 @@ export declare function recordWorkflowVerification(currentInput: unknown, input:
         ids: readonly string[];
     } | undefined;
 }): WorkflowSnapshot;
-/**
- * TE-C6 -> B5: the tests the workflow's current code has as flaky on the change (they failed once and passed on the rerun, and the base was not already flaky on them), as `ProofHoldFacts.flakyOnChange` takes them.
- * Undefined when there are none or the fact is for other code. B5's host adds this one call to its `ProofHoldSource.facts`: `flakyOnChange: flakyOnChangeHoldInput(task.workflow)`.
- */
-export declare function flakyOnChangeHoldInput(workflow: {
-    candidate?: {
-        digest: string;
-    } | undefined;
-    flakyOnChange?: {
-        candidateDigest: string;
-        ids: readonly string[];
-    } | undefined;
-} | undefined): string[] | undefined;
 /**
  * A coding step of a program ends and another coding step follows it, so the code is not checked yet (a first build
  * may leave tests that fail on purpose): the workflow is ready for the next build, with no candidate recorded. A build
@@ -3021,6 +3040,8 @@ export declare function blockWorkflow(currentInput: unknown, reason: string, now
         admissionSha256: string;
         evidenceSha256: string;
     };
+    /** The typed stop of this block (code, cause, who can fix it, action), kept beside its reason; an earlier block's typed stop never carries over. */
+    typedStop?: TypedStop | undefined;
 }): WorkflowSnapshot;
 /** The owner's retry after AgentX gave up opening the draft pull request: ready to publish again. */
 export declare function unblockWorkflowPublication(currentInput: unknown, now: string): WorkflowSnapshot;

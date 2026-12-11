@@ -18,7 +18,7 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`Learned opens by code area, picks a folder, and lists where Rovara learns from, in ${scheme}`, async ({ page }) => {
+  test(`The Lessons page opens by code area, picks a folder, and lists where Rovara learns from, in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     const lessons = new LessonsPage(page);
     await lessons.openHowWeWork(PROJECT);
@@ -71,6 +71,7 @@ test("on a phone the tree and the sources list do not scroll sideways", async ({
   const lessons = new LessonsPage(page);
   await lessons.openHowWeWork(PROJECT);
   await lessons.openAreas();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await lessons.openSources();
   await expect(lessons.learned.getByTestId("learning-sources")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

@@ -66,7 +66,7 @@ const heldClick = (element: Element): (() => unknown) => { const key = Object.ke
 const RECONNECT = /Reconnecting; try again when the page is up to date/u;
 const down = () => refuse(503, "UNAVAILABLE", "Try later.");
 const ACCEPT = /^(Accept as new version|Request approval)$/u;
-const learned = "/app/projects/payments?tab=how-we-work&view=learned";
+const waiting = "/app/projects/payments/how-we-work/lessons?tab=waiting", inUse = "/app/projects/payments/how-we-work/lessons?tab=in-use";
 const stale = () => screen.findAllByText(/Updated .* · Reconnecting/u, {}, { timeout: 8000 });
 
 /** The control's group is disabled (or the control itself is). */
@@ -157,41 +157,41 @@ describe("Suggested rules (own list AND identity)", () => {
 
 describe("Learned and Work lesson controls: the identity read", () => {
  const reply = (request: ApiRequest) => request.method === "GET" ? undefined : request.path.endsWith("/approve") ? ok({ status: "active" }) : ok({});
- it("Keep (Proposed): disabled on a stale identity, an in-flight click sends nothing; fresh sends one [M1, M2]", async () => {
+ it("Approve (Waiting): disabled on a stale identity, an in-flight click sends nothing; fresh sends one [M1, M2]", async () => {
   const { meDown, me } = withMe();
-  const f = mount({ me, path: learned, send: reply });
-  await identityFreezes(f, meDown, () => findR("button", { name: /^Keep:/u }));
+  const f = mount({ me, path: waiting, send: reply });
+  await identityFreezes(f, meDown, () => findR("button", { name: /^Approve:/u }));
  });
- it("Keep (Proposed): fresh sends one approve", async () => {
-  const f = mount({ path: learned, send: reply });
-  fireEvent.click(await findR("button", { name: /^Keep:/u }));
+ it("Approve (Waiting): fresh sends one approve", async () => {
+  const f = mount({ path: waiting, send: reply });
+  fireEvent.click(await findR("button", { name: /^Approve:/u }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
  });
- it("Drop (Proposed) and Retire (Approved): the reasoned send is disabled on a stale identity and sends nothing [M1, M2]", async () => {
+ it("Remove (In use): the reasoned send is disabled on a stale identity and sends nothing [M1, M2]", async () => {
   const { meDown, me } = withMe();
-  const f = mount({ me, path: learned, send: reply });
-  fireEvent.click(await findR("button", { name: /^Retire: Log request ids/u }));
-  const reason = await findR("combobox", { name: /Why retire/u });
+  const f = mount({ me, path: inUse, send: reply });
+  fireEvent.click(await findR("button", { name: /^Remove: Log request ids/u }));
+  const reason = await findR("combobox", { name: /Why remove/u });
   fireEvent.change(reason, { target: { value: "outdated" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Retire lesson" })).toHaveProperty("disabled", false));
-  await identityFreezes(f, meDown, () => findR("button", { name: "Retire lesson" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Remove lesson" })).toHaveProperty("disabled", false));
+  await identityFreezes(f, meDown, () => findR("button", { name: "Remove lesson" }));
  });
- it("Ask to retire: disabled on a stale identity and sends nothing [M1, M2]", async () => {
+ it("Ask to remove: disabled on a stale identity and sends nothing [M1, M2]", async () => {
   const { meDown, me } = withMe();
-  const f = mount({ me, path: learned, approved: [lesson("les_appr0001", { status: "active", title: "Log request ids", canRetire: false })], send: reply });
-  await identityFreezes(f, meDown, () => findR("button", { name: "Ask to retire: Log request ids" }));
+  const f = mount({ me, path: inUse, approved: [lesson("les_appr0001", { status: "active", title: "Log request ids", canRetire: false })], send: reply });
+  await identityFreezes(f, meDown, () => findR("button", { name: "Ask to remove: Log request ids" }));
  });
- it("the learning mode: the radios are disabled on a stale identity and a change in flight sends nothing [M1, M2]", async () => {
+ it("the learning switch is disabled on a stale identity and a change in flight sends nothing [M1, M2]", async () => {
   const { meDown, me } = withMe();
-  const f = mount({ me, path: learned, send: request => request.method === "PUT" ? ok({ project: "payments", mode: "auto", effective: "auto", lockedByCompany: false, canChange: true }) : undefined });
-  await identityFreezes(f, meDown, async () => (await screen.findByTestId("learning-mode", {}, { timeout: 8000 })).querySelectorAll("input")[2] as HTMLElement);
+  const f = mount({ me, path: waiting, send: request => request.method === "PUT" ? ok({ project: "payments", mode: "auto", effective: "auto", lockedByCompany: false, canChange: true }) : undefined });
+  await identityFreezes(f, meDown, async () => (await screen.findByTestId("learning-switch", {}, { timeout: 8000 })).querySelector("input") as HTMLElement);
  });
 });
 
 describe("remaining controls", () => {
- it("Asked to retire: Retire is hidden on a stale identity and a held click sends nothing [mutant M10 identity dropped from RetireRequests]", async () => {
+ it("Asked to retire: Remove is hidden on a stale identity and a held click sends nothing [mutant M10 identity dropped from RetireRequests]", async () => {
   const { meDown, me } = withMe();
-  const f = mount({ me, path: learned, requests: [{ lessonId: "les_appr0001", title: "Log request ids", status: "active", by: "Sam", at: NOW - DAY }], send: () => ok({}) });
+  const f = mount({ me, path: inUse, requests: [{ lessonId: "les_appr0001", title: "Log request ids", status: "active", by: "Sam", at: NOW - DAY }], send: () => ok({}) });
   const section = await screen.findByTestId("retire-requests", {}, { timeout: 8000 });
   fireEvent.change(section.querySelector("select, [role=combobox]") as HTMLElement, { target: { value: "outdated" } });
   const inFlight = heldClick(await findR("button", { name: "Retire lesson" }));
@@ -217,7 +217,7 @@ describe("Team rules Retire and the Trial offer: their OWN reads", () => {
  const refetchLessons = (f: { query: Q }, part: string) => refetch(f, key => key[0] === "learned" && key.includes(part));
  it("Team rules Retire: fresh = one send; a stale graduation read disables it and a held click sends nothing [mutants M12 own read dropped from the region, M13 send-time check dropped]", async () => {
   let down = false;
-  const f = mount({ path: learned, rules: [RULE], lessonsDown: path => down && path.endsWith("/lessons/graduation"), send: () => ok({ status: "retired" }) });
+  const f = mount({ path: inUse, rules: [RULE], lessonsDown: path => down && path.endsWith("/lessons/graduation"), send: () => ok({ status: "retired" }) });
   const retire = await findR("button", { name: /^Retire rule:/u }), inFlight = heldClick(retire);
   fireEvent.click(retire);
   const confirm = await findR("button", { name: "Retire rule" }), held = heldClick(confirm);
@@ -228,14 +228,14 @@ describe("Team rules Retire and the Trial offer: their OWN reads", () => {
   expect(f.sends()).toHaveLength(0);
  });
  it("Team rules Retire: fresh sends exactly one", async () => {
-  const f = mount({ path: learned, rules: [RULE], send: () => ok({ status: "retired" }) });
+  const f = mount({ path: inUse, rules: [RULE], send: () => ok({ status: "retired" }) });
   fireEvent.click(await findR("button", { name: /^Retire rule:/u }));
   fireEvent.click(await findR("button", { name: "Retire rule" }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
  });
  it("Trial offer: fresh = one send; a stale mode read disables Not now and a held click sends nothing [mutants M14 own read dropped from the region, M15 send-time check dropped]", async () => {
   let down = false;
-  const f = mount({ path: learned, mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } }, lessonsDown: path => down && path.endsWith("/lessons/mode"), send: () => ok({ project: "payments" }) });
+  const f = mount({ path: waiting, mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } }, lessonsDown: path => down && path.endsWith("/lessons/mode"), send: () => ok({ project: "payments" }) });
   const button = await findR("button", { name: "Not now" }), inFlight = heldClick(button);
   down = true;await refetchLessons(f, "mode");
   await waitFor(() => expect(off(button)).toBe(true));
@@ -244,7 +244,7 @@ describe("Team rules Retire and the Trial offer: their OWN reads", () => {
   expect(f.sends()).toHaveLength(0);
  });
  it("Trial offer: fresh sends exactly one", async () => {
-  const f = mount({ path: learned, mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } }, send: () => ok({ project: "payments" }) });
+  const f = mount({ path: waiting, mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } }, send: () => ok({ project: "payments" }) });
   fireEvent.click(await findR("button", { name: "Not now" }));
   await waitFor(() => expect(f.sends()).toHaveLength(1));
  });

@@ -15,28 +15,8 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
         kind: z.ZodLiteral<"not_judged">;
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"proceed">;
-        warns: z.ZodBoolean;
-        relaxed: z.ZodBoolean;
-        provenCount: z.ZodNumber;
-        reasons: z.ZodArray<z.ZodEnum<{
-            proof_failed: "proof_failed";
-            changed_code_not_run: "changed_code_not_run";
-            test_absent_on_new: "test_absent_on_new";
-            flaky_on_change: "flaky_on_change";
-        }>>;
-    }, z.core.$strict>, z.ZodObject<{
-        kind: z.ZodLiteral<"held">;
-        reasons: z.ZodArray<z.ZodEnum<{
-            proof_failed: "proof_failed";
-            changed_code_not_run: "changed_code_not_run";
-            test_absent_on_new: "test_absent_on_new";
-            flaky_on_change: "flaky_on_change";
-        }>>;
         provenCount: z.ZodNumber;
     }, z.core.$strict>], "kind">;
-    override: z.ZodOptional<z.ZodObject<{
-        by: z.ZodString;
-    }, z.core.$strict>>;
     problem: z.ZodOptional<z.ZodEnum<{
         not_run: "not_run";
         rovara_problem: "rovara_problem";

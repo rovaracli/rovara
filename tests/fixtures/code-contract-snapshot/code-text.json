@@ -2,8 +2,8 @@
   "format": 1,
   "source": {
     "repository": "PrepLabsAI/Rovara",
-    "ref": "95718fb6ed6f93d71a90493f3a06016dbda6732b",
-    "sha": "95718fb6ed6f93d71a90493f3a06016dbda6732b"
+    "ref": "9720a682a79f316768fb1268690add262b66fc8c",
+    "sha": "9720a682a79f316768fb1268690add262b66fc8c"
   },
   "values": {
     "member-refusal-words/not-admin": "not found",

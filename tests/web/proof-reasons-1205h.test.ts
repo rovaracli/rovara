@@ -145,10 +145,10 @@ it("RailChecks: the badge reads Couldn't run or Already failing, not Failed, and
   expect(f.container.querySelector("li[data-requirement='2']")!.textContent).toContain("Its check couldn't run.");
 });
 
-it("the rail's headline reads '2 recorded results' when every check gave a verdict, and counts each kind when some did not", () => {
+it("the rail's headline reads 'Checks that ran: 2' when every check gave a verdict, and counts each kind when some did not", () => {
   const item = (over: Record<string, unknown>) => ({ id: "x", title: "t", kind: "check_result", criterionIds: [], verdict: "pass", ...over }) as never;
-  expect(recordedResultsWords([item({}), item({ verdict: "fail" })])).toBe("2 recorded results");
-  expect(recordedResultsWords([item({})])).toBe("1 recorded result");
+  expect(recordedResultsWords([item({}), item({ verdict: "fail" })])).toBe("Checks that ran: 2");
+  expect(recordedResultsWords([item({})])).toBe("Checks that ran: 1");
   expect(recordedResultsWords([item({}), item({ verdict: "fail", couldntRun: REASON }), item({ verdict: "fail", alreadyFailing: true }), item({ verdict: "fail" })])).toBe("4 checks: 1 passed, 1 failed, 1 couldn't run, 1 already failing");
   expect(recordedResultsWords([item({ verdict: "fail", couldntRun: REASON })])).toBe("1 check: 1 couldn't run");
 });

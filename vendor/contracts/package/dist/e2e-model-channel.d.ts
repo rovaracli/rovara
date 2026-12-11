@@ -587,8 +587,8 @@ export declare const E2EAgentActionLedgerSchema: z.ZodObject<{
             uncounted: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
         stopCode: z.ZodNullable<z.ZodEnum<{
-            CANCELLED: "CANCELLED";
             MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";
+            CANCELLED: "CANCELLED";
             AUTH_CREDENTIAL_UNAVAILABLE: "AUTH_CREDENTIAL_UNAVAILABLE";
             AUTH_CREDENTIAL_INVALID: "AUTH_CREDENTIAL_INVALID";
             SECRET_UNAVAILABLE: "SECRET_UNAVAILABLE";

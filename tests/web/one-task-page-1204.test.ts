@@ -4,7 +4,6 @@ import { defaultStage, stageOfDetailsHash, stageStates, stagesOf, FULL_STAGES, Q
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { isRealReason } from "../../packages/ui/src/design/DecisionProblems.js";
 import { factWords } from "../../packages/ui/src/design/DecisionCard.js";
-import { receiptOf, type AttentionItem } from "../../packages/ui/src/screens/inbox/InboxAttention.js";
 
 const art = (...types: string[]) => types.map(type => ({ type }));
 const full = (workflow: NonNullable<StageFacts["workflow"]>, extra: Partial<StageFacts> = {}): StageFacts => ({ workflow: { path: "FULL", ...workflow }, approved: {}, ...extra });
@@ -67,23 +66,11 @@ describe("an older ?view=details link", () => {
  });
 });
 
-describe("the Inbox receipt", () => {
- const item = (kind: string): AttentionItem => ({ detail: "", next: undefined, id: "t1", title: "Add a guide", project: "pyweather", status: "Approve the plan", summary: "", at: "", href: "/s/ses_aaaaaaaaaaaaaaaaaaaa",
-  work: { decision: { card: { kind, next: { text: "Builds in about 25 minutes, about $3.10" } } } } as unknown as AttentionItem["work"] });
- it("says what the person did and what Rovara does next, in the card's own words", () => {
-  expect(receiptOf(item("approve_plan"), "approved")).toMatchObject({ receipt: true, id: "t1", status: "Decided", summary: "You approved the plan just now. Next: Builds in about 25 minutes, about $3.10." });
-  expect(receiptOf(item("approve_requirements"), "changes_requested")?.summary).toContain("You asked for changes to the requirements just now.");
- });
- it("makes none for a row with no decision", () => {
-  expect(receiptOf({ ...item("approve_plan"), work: undefined }, "approved")).toBeUndefined();
- });
-});
-
 describe("the fixes sent back on the first review", () => {
  it("the build time is said once in the Next line", () => {
   expect(nextWords("Builds in 12 to 25 minutes, about $1.20 to $3.10, 12 to 25 minutes, and opens a pull request.")).toBe("Builds in 12 to 25 minutes, about $1.20 to $3.10, and opens a pull request.");
   expect(nextWords("Builds in about 25 minutes, about $2.10, then opens a pull request.")).toBe("Builds in about 25 minutes, about $2.10, then opens a pull request.");
-  expect(nextWords("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request");
+  expect(nextWords("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request");
  });
  it("\"The pull request is low risk.\" is the risk, not a reason to look", () => {
   expect(isRealReason("The pull request is low risk.")).toBe(false);

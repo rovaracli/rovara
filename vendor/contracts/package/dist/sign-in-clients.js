@@ -189,3 +189,8 @@ export const RepositoryChoicesQuerySchema = z.object({
     limit: z.coerce.number().int().min(1).max(REPOSITORY_CHOICES_PAGE_MAX).optional(),
     after: z.string().min(3).max(201).regex(/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/).optional(),
 }).strict();
+export const PROJECT_MEMBER_ROLE_WORDS = {
+    maintainer: { label: "Maintainer", help: "Can add people to the project, change its settings and decide its tasks' plans." },
+    contributor: { label: "Contributor", help: "Can start tasks in the project and work on their own." },
+};
+export const projectMemberRoleOf = (grant) => (grant === "administrator" ? "maintainer" : "contributor");

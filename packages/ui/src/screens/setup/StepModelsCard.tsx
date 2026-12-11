@@ -31,7 +31,7 @@ export const STEP_MODELS_WORDS = Object.freeze({
 });
 const W = STEP_MODELS_WORDS;
 // Not a model name (the gateway names never hold "@"), so it can never stand for one.
-const SAME = "@company";
+export const SAME = "@company";
 /** The two steps that sit under another step's picker: the same names as the project's How we work page. */
 const COMPANION_LABEL: Record<string, string> = { understand: "Understand", security_review: "Security review" };
 /** Code applies a model choice to a whole edit group (Understand with Plan, Code review with Security review): each picker of a group says so, and a save moves both. */
@@ -63,8 +63,9 @@ function ScopedStepModels({ developerId, role, companyModel, orgId, compact }: {
 
 function DesignReviewRow() { return <section id="design-review-model" aria-label="Design review model"><h3>Design review</h3><p>{defaultModelText(null)}. Automatic. Chosen when the design is reviewed, when enabled for the project. Reviewer, source and price are unavailable here.</p></section>; }
 
-function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload: () => void; scope: ReturnType<typeof useModelScope>; compact: boolean }) {
- const { api, active } = scope, names = useContext(ModelNames);
+/** The drafts of the step pickers and their one Save, shared by this card and the Models page's "Model for each step" rows: a pick is a draft until Save, each save moves against the revision Code answered. */
+export function useStepChanges({ data, reload, scope }: { data: AgentModelsRead; reload: () => void; scope: ReturnType<typeof useModelScope> }) {
+ const { api, active } = scope;
   const [busy, setBusy] = useState(false);
  const [notice, setNotice] = useState<{ ok: boolean; text: string }>();
  // What the person picked but has not saved, by step. A step is changed only when its pick differs from what is saved.
@@ -97,6 +98,11 @@ function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload
    setNotice({ ok: false, text: (done > 0 ? `${String(done)} saved, then it stopped. ` : "") + (error instanceof ApiError ? error.message : "Couldn't save that. Try again.") });
   } finally { if (active()) { setBusy(false); reload(); } }
  }
+ return { busy, notice, drafts, valueOf, pick, changed, save, savedOf };
+}
+
+function Steps({ data, reload, scope, compact }: { data: AgentModelsRead; reload: () => void; scope: ReturnType<typeof useModelScope>; compact: boolean }) {
+ const names = useContext(ModelNames), { busy, notice, valueOf, pick, changed, save } = useStepChanges({ data, reload, scope });
  return <>
   {!data.canChange && <p data-testid="step-models-read-only">{W.readOnly}</p>}
   <ul className="rv-step-models-list">{STEP_GROUPS.map(group => {

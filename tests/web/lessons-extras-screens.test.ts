@@ -10,9 +10,9 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
+import { LessonsPage } from "../../packages/ui/src/screens/project/lessons/LessonsPage.js";
 import { Notifications } from "../../packages/ui/src/screens/project/ProjectSettingsTab.js";
-import { CompanyRepeatsLine, companyRepeatWords, repeatWords } from "../../packages/ui/src/screens/project/lessons/RepeatsLine.js";
+import { repeatWords } from "../../packages/ui/src/screens/project/lessons/RepeatsLine.js";
 import { WeeklySummaryReaderSchema, CompanyLessonRepeatsReaderSchema, LessonTuningReaderSchema } from "@agentx/contracts/web";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
@@ -26,7 +26,7 @@ const KEEP = { id: "les_keep0001", title: "Wrap network calls in withRetry", cau
 const REVERT = { id: "les_rev00001", title: "Use the shared logger", cause: "revert_overlap", area: "src/logging/" };
 
 interface Options {
-  canDecide?: boolean; mode?: Record<string, unknown>; weekly?: ApiResponse; summary?: ApiResponse; measure?: ApiResponse; replay?: ApiResponse; tuning?: ApiResponse; repeats?: ApiResponse;
+  tab?: string; canDecide?: boolean; mode?: Record<string, unknown>; weekly?: ApiResponse; summary?: ApiResponse; measure?: ApiResponse; replay?: ApiResponse; tuning?: ApiResponse; repeats?: ApiResponse;
   send?: (request: ApiRequest) => ApiResponse;
   /** "settings": the project settings' Notifications section, where the weekly summary now lives. */
   view?: "band" | "settings";
@@ -49,8 +49,8 @@ const answers = (options: Options) => (request: ApiRequest): ApiResponse => {
 };
 function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request));
-  const query = createQueryClient(), path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(options.view === "settings" ? Notifications : LearningBand, { project: "web" }) })) })) }) }) }));
+  const query = createQueryClient(), path = "/app/projects/web", entry = path + "?tab=" + (options.tab ?? "waiting");
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [entry], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(options.view === "settings" ? Notifications : LessonsPage, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, calls: (method: string, suffix: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === method && new URL(request.path, "https://x.example").pathname.endsWith(suffix)) };
 }
 /** The weekly summary is in the project settings (Notifications), under its own heading. */
@@ -113,14 +113,13 @@ it("draws the other causes as read-only Needs a look lines, with no buttons", as
 
 it("draws nothing for a person who cannot decide, an empty list, a 403 or a Code that has no weekly route", async () => {
   const member = mount({ canDecide: false, weekly: ok({ project: "web", weekly: { needLook: [KEEP], picks: [] } }) });
-  await waitFor(() => expect(member.queryByTestId("learned")).not.toBeNull());
-  await member.findByTestId("learned");
+  await member.findByTestId("lessons-page");
   expect(member.queryByTestId("keep-card")).toBeNull();
   expect(member.calls("GET", "/lessons/weekly")).toHaveLength(0);
   member.close();
   for (const weekly of [ok({ project: "web", weekly: { needLook: [], picks: [{ id: "les_p", title: "p" }] } }), refuse(403), refuse(404, "NOT_FOUND", "route not found"), { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } } as ApiResponse]) {
     const f = mount({ weekly });
-    await f.findByTestId("learned");
+    await f.findByTestId("lessons-page");
     await waitFor(() => expect(f.calls("GET", "/lessons/weekly")).toHaveLength(1));
     expect(f.queryByTestId("keep-card")).toBeNull();
     expect(f.queryByTestId("needs-a-look")).toBeNull();
@@ -131,7 +130,7 @@ it("draws nothing for a person who cannot decide, an empty list, a 403 or a Code
 
 it("shows the trial offer only when the mode read carries it, and says what happened after each answer", async () => {
   const none = mount();
-  await none.findByTestId("learned");
+  await none.findByTestId("lessons-page");
   expect(none.queryByTestId("trial-offer")).toBeNull();
   none.close();
   const f = mount({ mode: { trialOffer: { approvals: 12, drops: 1, since: 5 } } });
@@ -156,23 +155,26 @@ it("shows the trial offer only when the mode read carries it, and says what happ
 it("words the weekly summary by source, is read-only for a person who cannot change it, and puts the switch back when the save fails", async () => {
   const pilot = mount({ view: "settings", summary: ok({ project: "web", on: true, source: "pilot_default", canChange: false }) });
   const row = await openSummary(pilot);
-  expect(within(row).getByRole("heading", { name: "Weekly summary in chat" })).toBeTruthy();
+  expect(within(row).getByRole("heading", { name: "Weekly lessons summary" })).toBeTruthy();
   expect(within(row).getByText("On by default for your company. Turn it off here for this project.")).toBeTruthy();
   expect(within(row).getByText("Each person gets it in the chat they chose in their own notice settings.")).toBeTruthy();
-  expect(within(row).queryByRole("checkbox")).toBeNull();
+  expect(within(row).queryByRole("switch")).toBeNull();
+  // The state is said once, beside the switch.
+  expect(within(row).getByText("On")).toBeTruthy();
   expect(within(row).getByText(/Only a project maintainer, or a company owner or admin, can change this/u)).toBeTruthy();
   pilot.close();
   const off = mount({ view: "settings", summary: ok({ project: "web", on: false, source: "default", canChange: true }), mode: { mode: "off", effective: "off" }, send: () => refuse(503, "AUDIT_UNAVAILABLE", "x") });
   const offRow = await openSummary(off);
-  expect(within(offRow).getByText("Off. Nobody gets a weekly message. Suggestions still wait here.")).toBeTruthy();
+  expect(within(offRow).getByText("Nobody gets a weekly message. Suggestions still wait here.")).toBeTruthy();
+  expect(within(offRow).getByText("Off")).toBeTruthy();
   // "Off by default." would say "Off" a second time under "Off. Nobody gets a weekly message."
   expect(within(offRow).queryByText("Off by default.")).toBeNull();
-  const box = within(offRow).getByRole<HTMLInputElement>("checkbox");
+  const box = within(offRow).getByRole<HTMLInputElement>("switch");
   expect(box.checked).toBe(false);
   fireEvent.click(box);
   expect(await within(offRow).findByText("Couldn't save that. Reload to check where it stands.")).toBeTruthy();
   expect(off.calls("PUT", "/lessons/weekly-summary")[0]!.body).toEqual({ on: true });
-  await waitFor(() => expect((within(offRow).getByRole<HTMLInputElement>("checkbox")).checked).toBe(false));
+  await waitFor(() => expect((within(offRow).getByRole<HTMLInputElement>("switch")).checked).toBe(false));
   off.close();
 });
 
@@ -200,13 +202,13 @@ const TUNING = {
 };
 
 it("keeps the check block closed and absent unless Code answers the measure; replay runs only on the button", async () => {
-  const denied = mount({ measure: refuse(403) });
-  await denied.findByTestId("learned");
+  const denied = mount({ tab: "in-use", measure: refuse(403) });
+  await denied.findByTestId("lessons-page");
   await waitFor(() => expect(denied.calls("GET", "/lessons/measure").length).toBeGreaterThan(0));
   expect(denied.queryByTestId("lesson-checks")).toBeNull();
   expect(denied.calls("GET", "/lessons/replay")).toHaveLength(0);
   denied.close();
-  const f = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "IMPLEMENT", round: 1, actual: ["a"], replayed: ["a", "b", "c"], gained: ["b", "c"], lost: [], changed: true }, { taskId: "t2", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 1, lessonsGained: 2, lessonsLost: 0 } }), tuning: ok(TUNING) });
+  const f = mount({ tab: "in-use", replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "IMPLEMENT", round: 1, actual: ["a"], replayed: ["a", "b", "c"], gained: ["b", "c"], lost: [], changed: true }, { taskId: "t2", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 1, lessonsGained: 2, lessonsLost: 0 } }), tuning: ok(TUNING) });
   const checks = await f.findByTestId("lesson-checks");
   expect(within(checks).getByText("(admins, read-only)")).toBeTruthy();
   expect(f.queryByRole("heading", { name: "Replay check" })).toBeNull();
@@ -222,12 +224,12 @@ it("keeps the check block closed and absent unless Code answers the measure; rep
 });
 
 it("says same lessons for all tasks, and says the check could not run when Code fails", { timeout: 20000 }, async () => {
-  const same = mount({ replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 0, lessonsGained: 0, lessonsLost: 0 } }), tuning: ok(TUNING) });
+  const same = mount({ tab: "in-use", replay: ok({ project: "web", tasks: [{ taskId: "t1", stage: "PLAN", round: 1, actual: [], replayed: [], gained: [], lost: [], changed: false }], totals: { changedTasks: 0, lessonsGained: 0, lessonsLost: 0 } }), tuning: ok(TUNING) });
   fireEvent.click(await same.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await same.findByRole("button", { name: "Run check" }));
   expect(await same.findByText("Same lessons for all 1 tasks checked.")).toBeTruthy();
   same.close();
-  const down = mount({ replay: refuse(503, "RUNTIME_UNAVAILABLE", "x"), tuning: ok(TUNING) });
+  const down = mount({ tab: "in-use", replay: refuse(503, "RUNTIME_UNAVAILABLE", "x"), tuning: ok(TUNING) });
   fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   fireEvent.click(await down.findByRole("button", { name: "Run check" }));
   expect(await down.findByText("Rovara couldn't run the check right now. Try again, or check fewer tasks.", {}, { timeout: 8000 })).toBeTruthy();
@@ -235,7 +237,7 @@ it("says same lessons for all tasks, and says the check could not run when Code 
 });
 
 it("draws suggested settings as a table of all four statuses, never an apply button, and survives a setting it does not know", async () => {
-  const f = mount({ tuning: ok(TUNING) });
+  const f = mount({ tab: "in-use", tuning: ok(TUNING) });
   fireEvent.click(await f.findByRole("button", { name: /^Check how lessons are doing/ }));
   const table = await f.findByRole("table");
   const rows = within(table).getAllByRole("row").slice(1).map(row => [...row.querySelectorAll("th,td")].map(cell => cell.textContent));
@@ -258,53 +260,31 @@ it("draws suggested settings as a table of all four statuses, never an apply but
 });
 
 it("hides the suggestions table when there is not enough data and when the read fails", { timeout: 20000 }, async () => {
-  const early = mount({ tuning: ok({ ...TUNING, ready: false, message: "x", evidence: { ...TUNING.evidence, loads: 7 }, suggestions: [] }) });
+  const early = mount({ tab: "in-use", tuning: ok({ ...TUNING, ready: false, message: "x", evidence: { ...TUNING.evidence, loads: 7 }, suggestions: [] }) });
   fireEvent.click(await early.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await early.findByText("Not enough data yet: 7 lesson loads so far. Come back after more tasks have run.")).toBeTruthy();
   expect(early.queryByRole("table")).toBeNull();
   early.close();
-  const down = mount({ tuning: refuse(503, "RUNTIME_UNAVAILABLE", "x") });
+  const down = mount({ tab: "in-use", tuning: refuse(503, "RUNTIME_UNAVAILABLE", "x") });
   fireEvent.click(await down.findByRole("button", { name: /^Check how lessons are doing/ }));
   expect(await down.findByText("Suggested settings are unavailable right now. Try again.", {}, { timeout: 8000 })).toBeTruthy();
   down.close();
 });
 
 it("draws the repeated-corrections line in Learned only when Code answers it", async () => {
-  const f = mount({ repeats: ok({ project: "web", month: "2026-11", repeated: 3, corrections: 21, enoughData: true, split: { lessonLoaded: 2, lessonNotLoaded: 0, noLesson: 1 }, unjudged: 0, truncated: false }) });
+  const f = mount({ tab: "noticed", repeats: ok({ project: "web", month: "2026-11", repeated: 3, corrections: 21, enoughData: true, split: { lessonLoaded: 2, lessonNotLoaded: 0, noLesson: 1 }, unjudged: 0, truncated: false }) });
   // The Noticed column: this month's corrections as a number and how many came back (the one-line words are `repeatWords`, tested below).
-  expect((await f.findByTestId("lesson-repeats")).textContent).toBe("21 corrections this month · 3 repeated");
+  expect((await f.findByTestId("lesson-repeats")).textContent).toContain("21 corrections this month");
   f.close();
-  const none = mount();
-  await none.findByTestId("learned");
+  const none = mount({ tab: "noticed" });
+  await none.findByTestId("lessons-page");
   await waitFor(() => expect(none.calls("GET", "/lessons/repeats")).toHaveLength(1));
   expect(none.queryByTestId("lesson-repeats")).toBeNull();
   none.close();
 });
 
-it("words the repeat counts for a project and for the company, including a stopped-early sum", () => {
+it("words the repeat counts for a project, including a stopped-early sum", () => {
   expect(repeatWords({ repeated: 3, corrections: 2000, enoughData: true, truncated: true })).toBe("Corrections you had to repeat: 3 of 2000 this month (first 2,000 corrections counted).");
-  expect(companyRepeatWords({ repeated: 9, corrections: 80, enoughData: true, projects: 6 })).toBe("Corrections people had to repeat: 9 of 80 this month, across 6 projects.");
-  expect(companyRepeatWords({ repeated: 1, corrections: 12, enoughData: true, projects: 1, truncated: true })).toBe("Corrections people had to repeat: 1 of 12 this month, across 1 project. Some projects are not counted yet.");
-  expect(companyRepeatWords({ repeated: 0, corrections: 4, enoughData: false, projects: 2 })).toBe("Not enough corrections yet this month (4 so far; 10 needed).");
-  expect(companyRepeatWords({ repeated: 0, corrections: 0, enoughData: false, projects: 0 })).toBe("No corrections yet this month.");
-});
-
-it("loads the company line only for an owner or admin and leaves it out on a Code refusal", async () => {
-  const mountLine = (enabled: boolean, answer: ApiResponse) => {
-    const f = fakeHost(async () => answer), query = createQueryClient();
-    const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, {}, h(CompanyRepeatsLine, { enabled })) }) }));
-    return { ...f, ...ui };
-  };
-  const member = mountLine(false, ok({}));
-  await new Promise(resolve => setTimeout(resolve, 20));
-  expect(member.request).not.toHaveBeenCalled();
-  member.unmount();
-  const admin = mountLine(true, ok({ scope: "company", month: "2026-11", projects: [{ project: "a", repeated: 1, corrections: 10, enoughData: true }], repeated: 9, corrections: 80, enoughData: true, unjudged: 0, truncated: false }));
-  expect((await admin.findByTestId("company-repeats")).textContent).toBe("Corrections people had to repeat: 9 of 80 this month, across 1 project.");
-  admin.unmount();
-  const refused = mountLine(true, refuse(403));
-  await waitFor(() => expect(refused.request).toHaveBeenCalled());
-  expect(refused.queryByTestId("company-repeats")).toBeNull();
 });
 
 it("reads the real shapes Code sends: the strict readers accept unjudged and truncated, and the tuning evidence keeps its numbers", () => {

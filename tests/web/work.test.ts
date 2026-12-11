@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import type { ApiResponse } from "../../packages/ui/src/host.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -12,13 +11,12 @@ import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { BudgetBanner } from "../../packages/ui/src/design/BudgetBanner.js";
 import { EvalResult } from "../../packages/ui/src/design/EvalResult.js";
-import { StepMini, StepRail } from "../../packages/ui/src/design/StepRail.js";
+import { StepRail } from "../../packages/ui/src/design/StepRail.js";
 import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
 import { CriterionRow } from "../../packages/ui/src/screens/session/CriterionRow.js";
 import { FailingTests, ProofStep } from "../../packages/ui/src/screens/session/ProofStep.js";
 import { PullRequestCard } from "../../packages/ui/src/screens/session/PullRequestCard.js";
 import { SpecStep } from "../../packages/ui/src/screens/session/SpecStep.js";
-import { HomeScreen } from "../../packages/ui/src/screens/home/HomeScreen.js";
 import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
@@ -110,11 +108,10 @@ it("draws a finished mark only where the served stage is past the section in the
   f.unmount();
   wrap(h(StepRail, { step: "merged", tone: "ok" }));expect(screen.getAllByRole("listitem").every(item => item.getAttribute("data-state") === "todo")).toBe(true);
 });
-it("makes each step a button when it can be selected, and tells the mini bars apart for a screen reader", () => {
-  const onSelect = vi.fn();wrap(h("div", {}, h(StepRail, { step: "spec", tone: "wait", onSelect, selected: "spec" }), h(StepMini, { step: "proof", tone: "ok" })));
+it("makes each step a button when it can be selected", () => {
+  const onSelect = vi.fn();wrap(h("div", {}, h(StepRail, { step: "spec", tone: "wait", onSelect, selected: "spec" })));
   fireEvent.click(screen.getByRole("button", { name: /Build/u }));expect(onSelect).toHaveBeenCalledWith("build");
   expect(screen.getByRole("button", { name: /Spec/u }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByRole("img", { name: "Proof, done" })).toBeTruthy();
 });
 it("draws an eval box only from what Code sent, red when it failed, and refuses nonsense", () => {
   const f = wrap(h(EvalResult, { passed: 405, total: 420, bar: 0.97, failed: true }));
@@ -169,20 +166,6 @@ it("shows the budget banner only when the month's budget is used up, with the ra
   const b = wrap(h(BudgetBanner, { remainingUsd: -1.5, canRaise: false }));expect(b.container.textContent).toContain("$1.50 over");expect(screen.queryByRole("link")).toBeNull();expect(b.container.textContent).toContain("Ask a company administrator");
 });
 
-// ---- The screen ----
-function homeSetup(cards: ApiResponse) {
-  const f = fakeHost(async request => request.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : request.path === "/v1/app/decisions" ? cards : request.path === "/v1/app/sessions" ? { status: 200, body: { tasks: [] } } : request.path === "/v1/app/me" ? { status: 200, body: { developer: { id: "a".repeat(64), name: "Member", orgRole: "owner" }, org: { orgId: "o-aaaaaaaaaaaaaaaaaaaa", name: "Example", plan: "starter" }, identities: [] } } : { status: 200, body: { notices: [], next: "settled" } });
-  const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(Announcer, { children: h(HomeScreen, {}) }) }) }) }));
-  return { ...ui, close() { ui.unmount();query.clear(); } };
-}
-it("Home does not say nothing needs you while decision cards are waiting", async () => {
-  const f = homeSetup({ status: 200, body: decisionsView() });
-  await screen.findByRole("list", { name: "Decisions waiting for you" });expect(screen.queryByTestId("home-empty")).toBeNull();expect(screen.queryByText(/Nothing needs you/u)).toBeNull();
-  f.close();
-  const g = homeSetup({ status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
-  expect(await screen.findByTestId("home-empty")).toBeTruthy();g.close();
-});
 // ---- Involved tasks (web task channel K4) ----
 const INVOLVED_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", INVOLVED_STOPPED = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", INVOLVED_OLD = "cccccccc-cccc-4ccc-8ccc-cccccccccccc", INVOLVED_DONE_OLD = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const INVOLVED = [
@@ -198,31 +181,8 @@ it("makes involved rows a group of their own: newest first, nothing asked of the
   // A stopped task reads as what it is, in its line, never as a request for the person.
   expect(rows[1]).toMatchObject({ line: "Stopped", tone: "bad" });
   // A task at spec review is not a request the person can act on: its line says where it is.
-  expect(involvedRows(readTaskList({ tasks: [task(INVOLVED_ID, "At review", {}, "PLAN_REVIEW", "WAITING", 10)] }), NOW)[0]).toMatchObject({ group: "involved", need: undefined, line: "Spec ready for review" });
+  expect(involvedRows(readTaskList({ tasks: [task(INVOLVED_ID, "At review", {}, "PLAN_REVIEW", "WAITING", 10)] }), NOW)[0]).toMatchObject({ group: "involved", need: undefined, line: "Plan ready for review" });
   expect(rows[0]).toMatchObject({ line: "Building", tone: "run" });
-});
-it("Home lists the tasks the person was added to, each opening in Work, and draws nothing when there are none or Code does not serve them", async () => {
-  const home = (involved: ApiResponse) => {
-    const f = fakeHost(async request => {
-      const path = request.path.split("?")[0]!;
-      if (path === "/v1/app/home") return { status: 200, body: { cards: [], total: 0 } };
-      if (path === "/v1/app/involved") return involved;
-      return { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } };
-    });
-    const query = createQueryClient();
-    const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(Announcer, { children: h(HomeScreen, {}) }) }) }) }));
-    return { ...ui, close() { ui.unmount();query.clear(); } };
-  };
-  const f = home({ status: 200, body: { tasks: INVOLVED } });
-  const section = await screen.findByTestId("home-involved");
-  expect(within(section).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual([`/app/live?task=${INVOLVED_ID}`, `/app/live?task=${INVOLVED_STOPPED}`]);
-  expect(section.textContent).toContain("Migrate the invoices table");
-  f.close();
-  for (const involved of [{ status: 200, body: { tasks: [] } }, { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: "Your access ended." } } }]) {
-    const g = home(involved);await screen.findByTestId("home-empty");
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(screen.queryByTestId("home-involved")).toBeNull();g.close();
-  }
 });
 void act;
 

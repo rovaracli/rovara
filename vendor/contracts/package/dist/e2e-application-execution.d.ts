@@ -462,6 +462,8 @@ export declare const E2EApplicationPortableProjectionSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }[];
     }, unknown>>;
 }, z.core.$strict>;
@@ -1048,6 +1050,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }, unknown>>>;
         semanticExportDeltas: z.ZodArray<z.ZodObject<{
             applicationId: z.ZodString;
@@ -1396,6 +1400,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }, unknown>>>;
         selectedTargetIds: z.ZodArray<z.ZodString>;
         sandboxAvailability: z.ZodNullable<z.ZodObject<{
@@ -1733,6 +1739,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                     relativePath: string;
                     sha256: string;
                 })[];
+                sessionPath?: "a" | "b" | "c" | undefined;
+                role?: string | undefined;
             }, unknown>>>;
             semanticExportDeltas: z.ZodArray<z.ZodObject<{
                 applicationId: z.ZodString;
@@ -2079,6 +2087,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                     relativePath: string;
                     sha256: string;
                 })[];
+                sessionPath?: "a" | "b" | "c" | undefined;
+                role?: string | undefined;
             }, unknown>>>;
             sources: z.ZodArray<z.ZodObject<{
                 path: z.ZodString;
@@ -3783,6 +3793,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 relativePath: string;
                 sha256: string;
             })[];
+            sessionPath?: "a" | "b" | "c" | undefined;
+            role?: string | undefined;
         }[];
     }, unknown>>;
     executionPlan: z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -4289,6 +4301,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                     relativePath: string;
                     sha256: string;
                 })[];
+                sessionPath?: "a" | "b" | "c" | undefined;
+                role?: string | undefined;
             }[];
         }, unknown>>;
     }, z.core.$strict>>;

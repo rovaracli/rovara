@@ -6,6 +6,8 @@
 //   (DEC 254zzz104: the heads and risk level the person was shown go back with the press, so Code merges only what they saw.)
 //   PR-SYNC-2: the readiness read also carries `branch`: the one status line of each open pull request about keeping it up to date, and whether "Update now" is offered (Code's fixed words, shown as they come); and
 //   POST /v1/app/sessions/{id}/merge/update { expectedHeads } -> Code POST /v1/app/tasks/{taskId}/merge/update { status: "UPDATE_REQUESTED", pullRequests }: asks Rovara to bring the branch up to date at once. Code decides who may and what holds it.
+//   G1204-168 (row 9): the readiness read also carries `draft`: why each open draft pull request is still a draft, in Code's words, the head the reason was read for, and whether "Mark ready for review" is offered (or why not); and
+//   POST /v1/app/sessions/{id}/merge/ready { expectedHeads } -> Code POST /v1/app/tasks/{taskId}/merge/ready { status: "MARKED_READY", pullRequests }: takes the named draft pull requests out of draft. It never merges. Code decides who may.
 //
 // Rules:
 //   - The task id is Cloud's own session record's, never the request's. A session this Cloud does not hold is "not found" and Code is not asked.
@@ -19,6 +21,7 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SESSION_PATH = /^\/sessions\/(ses_[0-9a-z]{20})\/merge$/u;
 const UPDATE_PATH = /^\/sessions\/(ses_[0-9a-z]{20})\/merge\/update$/u;
+const READY_PATH = /^\/sessions\/(ses_[0-9a-z]{20})\/merge\/ready$/u;
 const REPOSITORY = /^[A-Za-z0-9._/-]{1,200}$/u;
 const MAX_PULLS = 32;
 const SHA = /^[a-f0-9]{40}$/u;
@@ -40,8 +43,10 @@ export const MERGE_WORDS = {
   sessionNotFound: "That session doesn't exist, or you can't see it.",
   invalid: "Send a request id and, if you were shown them, the heads and the risk level; nothing else.",
   invalidUpdate: "Send the heads you were shown, and nothing else.",
+  invalidReady: "Send the heads you were shown, and nothing else.",
   notYet: "Merging from Rovara isn't available on this Rovara yet. Merge the pull request on GitHub.",
   updateNotYet: "Update now isn't available on this Rovara yet. Update the branch on GitHub.",
+  readyNotYet: "Mark ready for review isn't available on this Rovara yet. Mark the pull request ready on GitHub.",
   unreadable: "Rovara answered Merge in an unexpected way. Reload this page.",
   /** An answer Cloud cannot read as Code's own refusal (a fault, a timeout): it does not say what GitHub did, so the words never say "nothing was merged". */
   failed: "We couldn't confirm the result yet; checking GitHub. Reload this page in a moment.",
@@ -95,8 +100,31 @@ function branchLinesOf(value: unknown): BranchLine[] | undefined {
   return lines;
 }
 
+/** G1204-168: why one open draft pull request is still a draft, as Code words it, the head that reason was read for, and whether "Mark ready for review" is offered beside it (or why not). */
+export interface DraftLine { repositoryId: string; number: number; headSha: string; code: string; words: string; canMarkReady: boolean; whyNot?: string }
+
+/**
+ * The draft lines of a readiness answer, rebuilt. Like the status lines they are advice for the page (Code decides what a press does), so a line that does not read is left out, a list that does not read is left out whole,
+ * and neither is ever a reason to refuse the readiness answer. A line needs the head it was read for: the press names it.
+ */
+function draftLinesOf(value: unknown): DraftLine[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_PULLS) return undefined;
+  const lines: DraftLine[] = [];
+  for (const entry of value) {
+    if (!plain(entry)) continue;
+    const { repositoryId, number, headSha, code, words, canMarkReady, whyNot } = entry;
+    if (typeof repositoryId !== "string" || !REPOSITORY.test(repositoryId) || typeof number !== "number" || !Number.isSafeInteger(number) || number <= 0) continue;
+    if (typeof headSha !== "string" || !SHA.test(headSha) || typeof code !== "string" || !/^[a-z_]{1,60}$/u.test(code) || typeof canMarkReady !== "boolean") continue;
+    const said = sentence(words);
+    if (said === undefined) continue;
+    const why = whyNot === undefined ? undefined : sentence(whyNot);
+    lines.push({ repositoryId, number, headSha, code, words: said, canMarkReady, ...(why === undefined ? {} : { whyNot: why }) });
+  }
+  return lines;
+}
+
 /** Code's readiness answer, rebuilt: exactly mayMerge, ready, an optional sentence, the pull requests, and (PR-SYNC-2) the status lines. A press that may not happen is never `ready`. */
-export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; reason?: "ci_unreadable"; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }>; branch?: BranchLine[] } {
+export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready: boolean; message?: string; reason?: "ci_unreadable"; risk?: string; heads?: Array<{ repositoryId: string; number: number; headSha: string }>; pullRequests: Array<{ repositoryId: string; number: number; url?: string }>; branch?: BranchLine[]; draft?: DraftLine[] } {
   need(plain(value), value);
   const f = value as Record<string, unknown>;
   const mayMerge = need(typeof f["mayMerge"] === "boolean", f["mayMerge"]) as boolean;
@@ -110,7 +138,14 @@ export function mergeReadinessAnswer(value: unknown): { mayMerge: boolean; ready
   const knownRisk = risk !== undefined && RISKS.has(risk) ? risk : undefined;
   const heads = f["heads"] === undefined || (Array.isArray(f["heads"]) && f["heads"].length === 0) ? undefined : headsOf(f["heads"]);
   const branch = branchLinesOf(f["branch"]);
-  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(reason === undefined ? {} : { reason }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true), ...(branch === undefined || branch.length === 0 ? {} : { branch }) };
+  const draft = draftLinesOf(f["draft"]);
+  return { mayMerge, ready, ...(message === undefined ? {} : { message }), ...(reason === undefined ? {} : { reason }), ...(knownRisk === undefined ? {} : { risk: knownRisk }), ...(heads === undefined ? {} : { heads }), pullRequests: pullsOf(f["pullRequests"], true), ...(branch === undefined || branch.length === 0 ? {} : { branch }), ...(draft === undefined || draft.length === 0 ? {} : { draft }) };
+}
+
+/** Code's answer to "Mark ready for review", rebuilt. */
+export function mergeReadyAnswer(value: unknown): { status: "MARKED_READY"; pullRequests: Array<{ repositoryId: string; number: number }> } {
+  need(plain(value) && value["status"] === "MARKED_READY", value);
+  return { status: "MARKED_READY", pullRequests: pullsOf((value as Record<string, unknown>)["pullRequests"], false) };
 }
 
 /** Code's answer to "Update now", rebuilt. */
@@ -207,8 +242,35 @@ async function forwardUpdate(context: RouteContext): Promise<RouteAnswer> {
   }
 }
 
+/** "Mark ready for review": the heads the person was shown, exactly; Code decides who may, and refuses a head that moved or a draft it did not offer. It never merges. */
+async function forwardReady(context: RouteContext): Promise<RouteAnswer> {
+  if ([...context.query.keys()].length > 0) return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidReady);
+  const body = context.body;
+  if (!plain(body) || Object.keys(body).some((key) => key !== "expectedHeads")) return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidReady);
+  let expectedHeads: Array<{ repositoryId: string; number: number; headSha: string }>;
+  try { expectedHeads = headsOf(body["expectedHeads"]); } catch { return answer(400, "CONFIG_INVALID", MERGE_WORDS.invalidReady); }
+  const record = await context.work.get(context.params[0]!);
+  if (record === undefined) return answer(404, "SESSION_NOT_FOUND", MERGE_WORDS.sessionNotFound);
+  let value: unknown;
+  try {
+    value = await context.client.json<unknown>(context.session, `/v1/app/tasks/${encodeURIComponent(record.taskId)}/merge/ready`, { method: "POST", body: { expectedHeads } });
+  } catch (error) {
+    if (error instanceof CodeError) return mergeRefusal(error, CODE_REFUSALS, MERGE_WORDS.readyNotYet);
+    throw error;
+  }
+  try {
+    const result = mergeReadyAnswer(value);
+    console.log(JSON.stringify({ event: "cloud.merge", action: "marked_ready" }));
+    return { status: 200, body: result };
+  } catch (error) {
+    if (error instanceof Unreadable) return answer(502, "INVALID_RESPONSE", MERGE_WORDS.unreadable);
+    throw error;
+  }
+}
+
 export const MERGE_ROUTES: Route[] = [
   { method: "GET", path: SESSION_PATH, answer: async (context) => forward(context, "GET") },
   { method: "POST", path: SESSION_PATH, answer: async (context) => forward(context, "POST") },
   { method: "POST", path: UPDATE_PATH, answer: async (context) => forwardUpdate(context) },
+  { method: "POST", path: READY_PATH, answer: async (context) => forwardReady(context) },
 ];

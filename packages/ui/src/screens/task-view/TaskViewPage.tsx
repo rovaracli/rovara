@@ -2,6 +2,7 @@
 // in one line), what was asked and what changed, and is it proven (the Proof tab). Activity comes last. The page computes no status, stage or action of its own (P1); it renders the view.
 import { MachineStartNote } from "./MachineStartNote.js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Anchor, Box, Flex, Stack, Text, Title } from "@mantine/core";
 import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
 import { Tabs } from "../../design/Tabs.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
@@ -11,12 +12,31 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { ActionBox, StageTrack, StatusPill, actionLinkOf, needsWords, useSafeLink, type Presser } from "./parts.js";
+import { ASK_FOR_CHANGES_LABEL, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
+import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
+import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
+import { PlanCardBox } from "./PlanCard.js";
+import { DraftReady } from "./DraftReady.js";
+import { cardUnavailableOf, planCardOf } from "./plan-card.js";
+import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
-import { agoWords, moneyLine, sourceWords } from "./words.js";
-import "./task-view.css";
+import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 
+/** The page: at most 1200 px wide, the page's own type and the one text colour. */
+const page = (phone: boolean) => ({ maw: 1200, mx: "auto", p: phone ? 12 : "16px 16px 32px", c: "var(--rv-text)", ff: "var(--rv-font-ui)", fz: "sm", lh: 1.5 }) as const;
+/** A line the person must see (a card that is unavailable, a task that cannot be read): a thin amber frame. */
+const notice = { component: "p", inherit: true, role: "alert", p: "8px 12px", bg: "var(--rv-bg-raised)", bd: "1px solid var(--rv-status-needs-you)", bdrs: "md" } as const;
 type Tab = "change" | "proof" | "plan" | "activity";
+/**
+ * The tab a task opens on (mocks 01, 06, 08): the activity while a plan card waits (the card above already holds the plan) and while the task works (nothing to decide, so the activity fills the page); the plan when a plan waits and Code
+ * sent no card (not while the machine starts); the proof when the pull request is ready to merge or the task stopped on its proof; else what changed.
+ */
+export function firstTab(view: OneTaskView): Tab {
+ if (planCardOf(view) !== undefined || (view.status === "working" && !decidesHere(view))) return "activity";
+ if (view.stage === "plan" && !startingMachine(view)) return "plan";
+ if (view.wait?.code === "READY_TO_MERGE" || (view.status === "stopped" && view.stage === "proof")) return "proof";
+ return "change";
+}
 
 /**
  * The address a press that only opens something goes to. Any action that carries an `href` is a link (add a secret, reconnect GitHub, open the pull request): it opens that address and never posts. An action with no
@@ -50,55 +70,70 @@ export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boo
 export const offersMessage = (view: Pick<OneTaskView, "status">): boolean => flag(view, "canMessage") ?? (view.status === "working" || view.status === "needs_you");
 
 export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
- const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink();
+ const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink(), phone = useBelow(640);
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
- const [tab, setTab] = useState<Tab>(view.stage === "plan" && !startingMachine(view) ? "plan" : "change");
+ const [tab, setTab] = useState<Tab>(() => firstTab(view)), [picture, setPicture] = useState<number>();
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
   refuses: action => action.href !== undefined && actionLinkOf(action.href, host.origin) === undefined,
-  press: async (action, confirmed) => {
+  press: async (action, confirmed, extras) => {
    const href = openOnly(action, view, host.origin);
    if (href !== undefined) { host.openExternal(href);return undefined; }
-   const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true);
+   const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true, extras);
    const next = answer.href === undefined ? undefined : link(answer.href);
    if (next !== undefined) host.openExternal(next);
    return answer;
   },
  };
  // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
- const toWords = useCallback(() => { box.current?.querySelector("textarea")?.focus(); }, []);
+ // While a card asks for a decision the box is not on the page until "Ask for changes" (or another press that needs words) is pressed; it then opens under the card and takes focus.
+ const [asked, setAsked] = useState(false), focusBox = useRef(false);
+ const toWords = useCallback(() => { focusBox.current = true;setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
+ const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
+ const card = planCardOf(view), unavailable = cardUnavailableOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
- return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
-  <header className="rv-tv-head">
-   <div className="rv-tv-titles">
-    <p className="rv-tv-project"><VisibleText text={view.project.name} /></p>
-    <h1 id="task-view-title" tabIndex={-1}><VisibleText text={view.title} /></h1>
-   </div>
+ // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
+ const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
+ useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
+ const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? ASK_FOR_CHANGES_LABEL : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></Box>;
+ return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
+  <Flex component="header" direction={phone ? "column" : "row"} align="flex-start" justify="space-between" gap={phone ? 8 : 16}>
+   <Box miw={0}>
+    <Text component="p" size="xs" c="dimmed"><VisibleText text={view.project.name} /></Text>
+    <Title order={1} fz="xl" fw={600} lh={1.3} id="task-view-title" tabIndex={-1} style={{ overflowWrap: "anywhere", letterSpacing: "-.025em" }}><VisibleText text={view.title} /></Title>
+   </Box>
    <StatusPill view={view} />
-  </header>
-  <p className="rv-tv-meta">
-   Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <a href={sourceLink} target="_blank" rel="noopener noreferrer">{from}</a>}</>}
+  </Flex>
+  <Text component="p" size="xs" c="dimmed">
+   Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <Anchor href={sourceLink} target="_blank" rel="noopener noreferrer" {...linkProps}>{from}</Anchor>}</>}
    <span aria-hidden="true"> · </span><time dateTime={view.updatedAt}>updated {agoWords(view.updatedAt, now)}</time>
-   {money !== undefined && <><span aria-hidden="true"> · </span><span className="rv-tv-num">{money}</span></>}
-  </p>
-  {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
-  <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} />
+   {money !== undefined && <><span aria-hidden="true"> · </span><span style={tabular}>{money}</span></>}
+   {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
+   {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
+  </Text>
+  {overridesOf(view).map((record, index) => <Text inherit key={index} component="p" c="dimmed" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></Text>)}
+  {behind && <Text inherit component="p" c="dimmed" role="status" data-testid="task-view-behind">Showing the last update. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onRefresh}>Check again</Anchor></Text>}
+  {unavailable !== undefined && <Text {...notice} role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={toPlan}>Read the full plan</Anchor></Text>}
+  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  <DraftReady view={view} sessionId={sessionId} />
+  {decides && showBox && messageBox}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
-  <div ref={tabsRef} className="rv-tv-tabs">
+  <Box ref={tabsRef} style={{ scrollMarginTop: 16 }}>
    <Tabs label="Task details" value={tab} onValueChange={value => { setTab(value as Tab); }} items={[
-    { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} /> },
-    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} /> },
+    { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} onPicture={setPicture} /> },
+    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} onPicture={setPicture} /> },
     { value: "plan", label: "Plan", content: tab === "plan" ? <PlanPanel taskId={view.id} /> : null },
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
    ]} />
-  </div>
-  {writes && <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>}
- </article>;
+  </Box>
+  {!decides && showBox && messageBox}
+  {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
+ </Stack>;
 }
 
 /**
@@ -106,8 +141,9 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  * earlier page and Cloud's own status rules are deleted). While the first read is out the page says it is loading; it never draws the earlier page first and then swaps.
  */
 export function OneTaskPage({ sessionId, legacy }: { sessionId: string; legacy: ReactNode }) {
- const visible = usePageVisible(), read = useTaskView(sessionId, visible);
+ const visible = usePageVisible(), read = useTaskView(sessionId, visible), phone = useBelow(640);
  if (read.state === "absent") return legacy;
- if (read.state === "loading") return <section className="rv-tv" data-testid="task-view-loading" aria-busy="true"><p className="rv-tv-muted" role="status">Loading the task…</p></section>;
+ if (read.state === "unreadable") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-unreadable"><Text {...notice}>The task couldn't be read just now. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={read.retry}>Try again</Anchor></Text></Stack>;
+ if (read.state === "loading") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-loading" aria-busy="true"><Text inherit component="p" c="dimmed" role="status">Loading the task…</Text></Stack>;
  return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} />;
 }

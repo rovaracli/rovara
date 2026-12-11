@@ -48,9 +48,6 @@
 .rv-stream-fold summary::-webkit-details-marker,.rv-stream-tool summary::-webkit-details-marker{display:none}
 .rv-stream-fold summary:hover,.rv-stream-tool summary:hover{color:var(--rv-text)}
 .rv-stream-fold pre,.rv-stream-tool pre{margin:var(--rv-space-2) 0;padding:var(--rv-space-3);max-height:320px;overflow:auto;border-radius:var(--rv-radius-md);background:var(--rv-bg-sunken);font:var(--rv-font-sm)/1.55 var(--rv-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--rv-text-muted)}
-.rv-stream-tool-name{flex:none;color:var(--rv-text)}
-.rv-stream-tool-args{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--rv-font-mono)}
-.rv-stream-tool-meta{flex:none;margin-left:auto}
 .rv-stream-tool[data-status=failed] .rv-stream-tool-meta{color:var(--rv-status-failed)}
 .rv-stream-tool-label{margin:var(--rv-space-2) 0 0;color:var(--rv-text-muted);font-size:var(--rv-font-xs)}
 .rv-stream-note{color:var(--rv-text-muted);font-size:var(--rv-font-sm)}

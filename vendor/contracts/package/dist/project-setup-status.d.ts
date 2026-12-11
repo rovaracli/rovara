@@ -63,8 +63,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         count: z.ZodNumber;
         items: z.ZodArray<z.ZodObject<{
@@ -83,8 +83,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         status: z.ZodEnum<{
             none: "none";
@@ -149,8 +149,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         report: z.ZodEnum<{
             none: "none";
@@ -174,8 +174,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         source: z.ZodEnum<{
             default: "default";
@@ -196,8 +196,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         channels: z.ZodArray<z.ZodObject<{
             channelId: z.ZodString;
@@ -211,8 +211,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         team: z.ZodNullable<z.ZodObject<{
             id: z.ZodString;
@@ -225,8 +225,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
     }, z.core.$loose>;
     firstTask: z.ZodObject<{
@@ -235,8 +235,8 @@ export declare const ProjectSetupChecklistSchema: z.ZodObject<{
             skipped: "skipped";
             failed: "failed";
             done: "done";
-            running: "running";
             needs_you: "needs_you";
+            running: "running";
         }>;
         hasTask: z.ZodBoolean;
         canStart: z.ZodBoolean;

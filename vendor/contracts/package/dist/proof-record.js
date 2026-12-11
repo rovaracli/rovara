@@ -2,7 +2,10 @@
 // requirement) links to its evidence, and the "Not checked" list says honestly what was not checked and why (P5). The level is DERIVED from the requirements (`proofLevelFor`), so
 // "Ready to merge" beside "0 of 2 proven" cannot be rendered. Display contract, read TOLERANTLY (P4). Pure zod, browser-safe.
 import { z } from "zod";
+import { SignInMarkSchema } from "./sign-in-mark.js";
 import { TaskViewActionSchema } from "./task-view-action.js";
+import { TestReviewVerdictSchema } from "./test-review-verdict.js";
+import { BrowserTraceSchema } from "./browser-evidence-trace.js";
 import { listOf, maybe, shortText } from "./tolerant-read.js";
 export const PROOF_LEVELS = ["proven", "partly_proven", "not_proven", "could_not_run"];
 export const REQUIREMENT_STATUSES = ["proven", "not_proven", "not_checked"];
@@ -10,12 +13,31 @@ export const REQUIREMENT_STATUSES = ["proven", "not_proven", "not_checked"];
 export const CHECK_RESULTS = ["pass", "fail", "failing_before", "could_not_run"];
 export const EVIDENCE_KINDS = ["check", "picture", "file", "browser", "log", "link"];
 export const EvidenceRefSchema = z.looseObject({ kind: z.enum(EVIDENCE_KINDS), label: shortText(120), link: z.string().max(2048) });
+/**
+ * HOW a requirement was proven (owner 2026-12-10): every "Proven" says it, on every surface, in the words of `PROVEN_BY_WORDS`. A real browser check run signed in, a real browser check run signed out, a test that renders as a role with a mocked
+ * session ("sign-in simulated"), a plain test, or (the WEAKEST, last) reading the file's contents for a requirement about a document's or file's text. Written once by the code that proves the requirement, so the words
+ * come from data. The order is strongest first. `browser-signed-in-standin` is a signed-in browser check that signed in through a Rovara stand-in for a hosted sign-in service (the requirement then carries `signIn`): weaker than a
+ * real signed-in check, and it says so.
+ */
+export const PROVEN_BY = ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "file-read"];
+/**
+ * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
+ * (`status`, the proof levels, the table's results) are unchanged. Defined here so the record can carry it; the words and the mapping are in proof-words.ts.
+ */
+export const PROOF_SHOWN_STATES = ["proven", "not_proven", "could_not_check", "failed"];
 const count = z.number().int().nonnegative();
 const beforeAfter = z.looseObject({ before: count, after: count });
-const RequirementSchema = z.looseObject({ id: z.string().min(1).max(128), text: shortText(500), status: z.enum(REQUIREMENT_STATUSES), evidence: listOf(EvidenceRefSchema, 20) });
+const TestReviewSchema = z.union([z.object({ ran: z.literal(true), verdict: TestReviewVerdictSchema }).strict(), z.object({ ran: z.literal(false), failure: z.string().min(1).max(40) }).strict()]);
+const RequirementSchema = z.looseObject({ id: z.string().min(1).max(128), text: shortText(500), status: z.enum(REQUIREMENT_STATUSES), evidence: listOf(EvidenceRefSchema, 20), provenBy: maybe(z.enum(PROVEN_BY)), signIn: maybe(SignInMarkSchema), testReview: maybe(TestReviewSchema), state: maybe(z.enum(PROOF_SHOWN_STATES)), reason: maybe(shortText(300)) });
 const CheckSchema = z.looseObject({ name: shortText(120), command: maybe(shortText(1000)), result: z.enum(CHECK_RESULTS), reason: maybe(shortText(300)), link: z.string().max(2048) });
-const PictureSchema = z.looseObject({ page: shortText(300), before: maybe(z.string().max(2048)), after: z.string().max(2048), consoleErrors: beforeAfter, failedRequests: beforeAfter });
+const PictureTraceSchema = z.looseObject({ before: BrowserTraceSchema, after: BrowserTraceSchema });
+const PictureSchema = z.looseObject({
+    page: shortText(300), before: maybe(z.string().max(2048)), after: z.string().max(2048), consoleErrors: beforeAfter, failedRequests: beforeAfter,
+    signedInAs: maybe(shortText(80)), bytes: maybe(beforeAfter), capturedAt: maybe(z.string().max(64)), trace: maybe(PictureTraceSchema),
+});
 const NotCheckedSchema = z.looseObject({ what: shortText(200), why: shortText(300), fix: maybe(TaskViewActionSchema) });
+const ShownCountsSchema = z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count });
+const SummaryLineSchema = z.looseObject({ counts: ShownCountsSchema, changed: maybe(shortText(300)), safe: shortText(400), tone: z.enum(["safe", "check", "blocked"]) });
 const CandidateSchema = z.looseObject({ repos: listOf(z.string().max(256), 50), files: count, plus: count, minus: count, setupFilesExcluded: count });
 /** Tolerant: a malformed requirement, check, picture or gap is dropped, not the whole proof. The level is required (a proof without a level is not a proof). */
 export const ProofSummarySchema = z.looseObject({
@@ -25,6 +47,7 @@ export const ProofSummarySchema = z.looseObject({
     pictures: listOf(PictureSchema, 30),
     notChecked: listOf(NotCheckedSchema, 50),
     candidate: maybe(CandidateSchema),
+    summary: maybe(SummaryLineSchema),
 });
 export const ProofRecordSchema = ProofSummarySchema;
 /** What a view shows when the proof it was sent does not read: nothing proven, nothing claimed. Never a false "proven". */
@@ -32,9 +55,11 @@ export const EMPTY_PROOF = Object.freeze({ level: "not_proven", requirements: []
 /**
  * The level, derived from the requirements and the checks (section 5.5): every requirement proven is `proven`; some is `partly_proven`; none proven and no check could run
  * (or no check at all and nothing to prove) is `could_not_run`; otherwise `not_proven`. No requirements and at least one passing check, none failing, is still not `proven`:
- * a claim needs a requirement.
+ * a claim needs a requirement. A failed check always makes it `not_proven` (the change broke something), whatever else is proven: nothing is "Proven" or "Partly proven" beside a failing check.
  */
 export function proofLevelFor(requirements, checks) {
+    if (checks.some((check) => check.result === "fail"))
+        return "not_proven";
     const proven = requirements.filter((requirement) => requirement.status === "proven").length;
     if (requirements.length > 0 && proven === requirements.length)
         return "proven";

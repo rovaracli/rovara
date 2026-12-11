@@ -14,5 +14,7 @@ export const TaskViewActionSchema = z.looseObject({
     whyNot: maybe(shortText(200)),
     confirm: maybe(shortText(300)),
     href: maybe(z.string().max(2048)),
+    binding: maybe(z.looseObject({ revision: z.number().int().min(0), digest: maybe(z.string().regex(/^[a-f0-9]{16,64}$/u)) })),
+    needsDialog: maybe(z.boolean()),
 });
 export const PersonRefSchema = z.looseObject({ id: z.string().min(1).max(256), name: shortText(120) });

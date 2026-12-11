@@ -48,6 +48,7 @@ it("lists the company's repositories with 'In project X' marks, private tags and
   await pick("web");
   expect(screen.getByText("In project web-app")).toBeTruthy();
   expect(screen.getAllByText("private").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("public").length).toBeGreaterThan(0);
   fireEvent.change(screen.getByLabelText("Search repositories"), { target: { value: "pay" } });
   await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^acme\/api/ })).toBeNull());
   await screen.findByRole("checkbox", { name: /^acme\/payments/ });

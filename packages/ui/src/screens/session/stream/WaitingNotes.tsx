@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { Text } from "@mantine/core";
 import { MACHINE_SLOW_WORDS, MACHINE_START_WORDS, machineStartWords } from "../../../text/machine-start.js";
 
-/** A new worker machine takes about three minutes to start; after five the page says this is taking longer than usual. */
-export const MACHINE_START_MS = 180_000;
+/** After five minutes the page says a new worker machine is taking longer than usual. */
 export const MACHINE_LATE_MS = 300_000;
 /** The empty stream of a task whose machine is starting says the one machine-start line (text/machine-start.ts); after 10 minutes, that it is taking longer than usual. */
 export const FIRST_UPDATE_WORDS = MACHINE_START_WORDS;
 export const FIRST_UPDATE_LATE_WORDS = MACHINE_SLOW_WORDS;
-export const RESTART_WORDS = "Your decision is in. The task's machine may have stopped while it waited for you, so a new one may need to start to carry on. That usually takes about 3 minutes.";
+export const RESTART_WORDS = "Your decision is in. The task's machine may have stopped while it waited for you, so a new one may need to start to carry on.";
 /** A task that waited this long for a person may have lost its machine meanwhile (the worker stops after about 8 minutes idle). */
 export const RESTART_AFTER_WAIT_MS = 300_000;
 
@@ -18,7 +17,7 @@ function useNow(everyMs = 10_000): number {
  return now;
 }
 
-/** Said while a task that has just started shows no line yet: a machine is starting, and about how long that takes. */
+/** Said while a task that has just started shows no line yet: a machine is starting. */
 export function FirstUpdateNote({ startedAt }: { startedAt: string }) {
  const now = useNow();
  return <Text size="sm" c="dimmed" role="status" mt="sm" data-testid="session-stream-empty">{machineStartWords(startedAt, now).slow ? FIRST_UPDATE_LATE_WORDS : FIRST_UPDATE_WORDS}</Text>;

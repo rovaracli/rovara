@@ -28,8 +28,8 @@ export declare const DecisionTabSchema: z.ZodObject<{
         value: z.ZodString;
         state: z.ZodEnum<{
             unknown: "unknown";
-            good: "good";
             warning: "warning";
+            good: "good";
             bad: "bad";
         }>;
         href: z.ZodOptional<z.ZodString>;
@@ -61,8 +61,8 @@ export declare const DecisionTabsSchema: z.ZodArray<z.ZodObject<{
         value: z.ZodString;
         state: z.ZodEnum<{
             unknown: "unknown";
-            good: "good";
             warning: "warning";
+            good: "good";
             bad: "bad";
         }>;
         href: z.ZodOptional<z.ZodString>;
@@ -215,8 +215,8 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
             value: z.ZodString;
             state: z.ZodEnum<{
                 unknown: "unknown";
-                good: "good";
                 warning: "warning";
+                good: "good";
                 bad: "bad";
             }>;
             href: z.ZodOptional<z.ZodString>;
@@ -336,8 +336,8 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
             value: z.ZodString;
             state: z.ZodEnum<{
                 unknown: "unknown";
-                good: "good";
                 warning: "warning";
+                good: "good";
                 bad: "bad";
             }>;
             href: z.ZodOptional<z.ZodString>;
@@ -414,7 +414,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
-            state: "unknown" | "good" | "warning" | "bad";
+            state: "unknown" | "warning" | "good" | "bad";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -516,7 +516,7 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
-            state: "unknown" | "good" | "warning" | "bad";
+            state: "unknown" | "warning" | "good" | "bad";
             href?: string | undefined;
         } & {
             [other: string]: unknown;

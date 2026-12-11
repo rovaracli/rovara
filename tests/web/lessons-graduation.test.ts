@@ -14,7 +14,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { GraduationReader, SAME_CHOICE_WORDS, TARGET_BUTTON_WORDS, TARGET_WORDS, WAITING_WORDS, becameWords, bothPlacesWords, graduatedWords, needsWords, parsePaths, plainPath, provenWords, taskIdFrom, tidyUseWords, whereWords } from "../../packages/ui/src/api/graduation.js";
-import { LearningBand } from "../../packages/ui/src/screens/rules-lessons-read/LearningBand.js";
+import { LessonsPage } from "../../packages/ui/src/screens/project/lessons/LessonsPage.js";
 import { renderUi } from "./support/render.js";
 import { expectNoAxeViolations } from "./support/axe.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -33,7 +33,7 @@ const DRAFT = { id: "chk_0123456789abcdef", lessonId: "les_old00001", title: "Ch
 const RULE = { id: "rule_0123456789abcdef", text: "Every error log carries the request id.", paths: ["src/logging/**"], repos: ["acme/web"], fromLesson: "les_logs0001", createdAt: NOW - DAY };
 const TASK = "123e4567-e89b-42d3-a456-426614174000";
 
-interface Options { canDecide?: boolean; graduation?: Record<string, unknown> | ApiResponse; proposed?: LessonItem[]; approved?: LessonItem[]; retired?: LessonItem[]; send?: (request: ApiRequest) => ApiResponse }
+interface Options { tab?: "noticed" | "waiting" | "in-use" | "removed"; canDecide?: boolean; graduation?: Record<string, unknown> | ApiResponse; proposed?: LessonItem[]; approved?: LessonItem[]; retired?: LessonItem[]; send?: (request: ApiRequest) => ApiResponse }
 const answers = (options: Options = {}) => (request: ApiRequest): ApiResponse | undefined => {
   if (request.method !== "GET") return options.send?.(request);
   const url = new URL(request.path, "https://x.example"), path = url.pathname;
@@ -52,12 +52,12 @@ function mount(options: Options = {}) {
   const f = fakeHost(async request => answers(options)(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } });
   const query = createQueryClient();
   const path = "/app/projects/web";
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LearningBand, { project: "web" }) })) })) }) }) }));
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [path + "?tab=" + (options.tab ?? "in-use")], children: h(MantineAppearance, null, h(Announcer, { children: h(Routes, {}, h(Route, { path, element: h(LessonsPage, { project: "web" }) })) })) }) }) }));
   return { ...f, ...ui, close() { ui.unmount();query.clear(); }, sends: () => f.request.mock.calls.map(([request]) => request).filter(request => request.method !== "GET") };
 }
-const week = () => screen.findByTestId("this-week");
+const week = () => screen.findByTestId("permanent-card");
 /** "Make permanent" is a button on the lesson's card in In use; it opens the same card in place. */
-const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make permanent" })); return week(); };
+const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make it a rule" })); return week(); };
 /** "N used least: review" is a link in the In use header; it opens the same checklist in place. */
 const openTidy = async () => { fireEvent.click(await screen.findByRole("button", { name: /least used: retire\? Review$/u })); return screen.findByTestId("tidy-card"); };
 /** Every card keeps its longer notes behind a "Details" button; open them all. */
@@ -117,9 +117,9 @@ it("reads the graduation answer only for a person who decides, one card with the
 // ---- This week ----
 it("draws the one Make this permanent card for a person who decides: the proof in words, where it applies, the suggestion first and the paths filled in", async () => {
   const f = mount();
-  const thisWeek = await openWeek();
-  const card = within(thisWeek).getByTestId("permanent-card");
-  expect(within(thisWeek).getAllByTestId("permanent-card")).toHaveLength(1);
+  await openWeek();
+  const card = screen.getByTestId("permanent-card");
+  expect(screen.getAllByTestId("permanent-card")).toHaveLength(1);
   expect(within(card).getByRole("heading", { name: "Make this permanent?" })).toBeTruthy();
   expect(card.textContent).toContain("Log request ids with every error");
   expect(within(card).getByTestId("permanent-proven").textContent).toBe("Used in 12 tasks over 41 days");
@@ -164,7 +164,7 @@ it("sends the chosen target once: a rule with the paths still chosen, a draft ta
   expect(sent).toHaveLength(1);
   expect(sent[0]!.body).toEqual({ target: "rule", paths: ["src/logging/**"] });
   expect((await screen.findByTestId("permanent-result")).textContent).toBe("Done. It is now a team rule for this code area.");
-  expect(screen.queryByRole("button", { name: "Make it a rule" })).toBeNull();
+  expect(within(screen.getByTestId("permanent-card")).queryByRole("button", { name: "Make it a rule" })).toBeNull();
   f.close();
   sent.length = 0;
   const g = mount({ send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_logs0001", target: "skill", state: "drafted", name: "log-request-ids", version: 1 }); } });
@@ -220,7 +220,7 @@ it("says how many people it needs, who has asked, and disables the button for a 
   let f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 0, you: false } } } });
   expect((await permanentCard(), await screen.findByTestId("permanent-needs")).textContent).toBe("Needs two people");
   expect(screen.queryByTestId("permanent-same-choice")).toBeNull();
-  expect(screen.getByRole("button", { name: "Make it a rule" }).hasAttribute("disabled")).toBe(false);
+  expect(within(screen.getByTestId("permanent-card")).getByRole("button", { name: "Make it a rule" }).hasAttribute("disabled")).toBe(false);
   f.close();
   f = mount({ graduation: { card: { ...CARD, tier: 2, needs: { required: 2, have: 1, you: false } } } });
   expect((await permanentCard(), await screen.findByTestId("permanent-needs")).textContent).toBe("One person asked; needs one more");
@@ -243,7 +243,7 @@ it("says how many people it needs, who has asked, and disables the button for a 
 });
 it("shows Waiting for a second person when Code says so, and Not now puts the lesson on hold once", async () => {
   let f = mount({ send: () => ok({ project: "web", lessonId: "les_logs0001", target: "rule", state: "waiting", needs: "second_person" }) });
-  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
+  await act(async () => { fireEvent.click((await permanentCard(), await within(screen.getByTestId("permanent-card")).findByRole("button", { name: "Make it a rule" }))); });
   expect((await screen.findByTestId("permanent-result")).textContent).toContain("Waiting for a second person");
   expect(screen.getByTestId("permanent-result").textContent).toContain("choose the same target and the same paths");
   f.close();
@@ -258,22 +258,22 @@ it("shows Waiting for a second person when Code says so, and Not now puts the le
 });
 it("shows Code's own words when it refuses, and leaves the card to try again", async () => {
   const f = mount({ send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });
-  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
+  await act(async () => { fireEvent.click((await permanentCard(), await within(screen.getByTestId("permanent-card")).findByRole("button", { name: "Make it a rule" }))); });
   expect((await screen.findByRole("alert")).textContent).toBe("Only a maintainer of this project, or an admin, can decide what becomes permanent.");
-  expect(screen.getByRole("button", { name: "Make it a rule" })).toBeTruthy();
+  expect(within(screen.getByTestId("permanent-card")).getByRole("button", { name: "Make it a rule" })).toBeTruthy();
   f.close();
 });
 it("draws no This week for a person who may not decide, and asks Code nothing about it, whatever the graduation answer would carry", async () => {
   const f = mount({ canDecide: false });
-  await screen.findByTestId("learned");
+  await screen.findByTestId("lessons-page");
   await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path.includes("list=approved"))).toBe(true));
-  expect(screen.queryByTestId("this-week")).toBeNull();
+  expect(screen.queryByTestId("permanent-card")).toBeNull();
   expect(screen.queryByTestId("permanent-card")).toBeNull();
   expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/lessons/graduation"))).toBe(false);
   f.close();
   const g = mount({ graduation: { canDecide: false } });
   await waitFor(() => expect(g.request.mock.calls.some(([request]) => request.path.endsWith("/lessons/graduation"))).toBe(true));
-  expect(screen.queryByTestId("this-week")).toBeNull();
+  expect(screen.queryByTestId("permanent-card")).toBeNull();
   expect(screen.queryByTestId("permanent-card")).toBeNull();
   expect(screen.queryByTestId("tidy-card")).toBeNull();
   expect(screen.queryByTestId("draft-tasks")).toBeNull();
@@ -282,8 +282,8 @@ it("draws no This week for a person who may not decide, and asks Code nothing ab
 it("draws nothing for an empty week, for Lessons are off and for an older Code, and says a real failure", async () => {
   let f = mount({ graduation: { card: undefined, tidy: undefined, drafts: [] } });
   await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path.endsWith("/lessons/graduation"))).toBe(true));
-  await screen.findByTestId("learned");
-  expect(screen.queryByTestId("this-week")).toBeNull();
+  await screen.findByTestId("lessons-page");
+  expect(screen.queryByTestId("permanent-card")).toBeNull();
   f.close();
   for (const status of [{ status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } }, { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "not yet" } } }, { status: 403, body: { error: { code: "FORBIDDEN", message: "No." } } }]) {
     f = mount({ graduation: status });
@@ -291,7 +291,7 @@ it("draws nothing for an empty week, for Lessons are off and for an older Code, 
     expect(screen.queryByRole("alert")).toBeNull();
     f.close();
   }
-  f = mount({ graduation: { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Rovara is busy." } } } });
+  f = mount({ tab: "waiting", graduation: { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Rovara is busy." } } } });
   expect((await screen.findByRole("alert")).textContent).toBe("Rovara is busy.");
   f.close();
 });
@@ -412,7 +412,7 @@ const CONFLICT = lesson("les_new00001", { title: "Put tests in a tests folder", 
 const OLDER = lesson("les_logs0001", { status: "active", title: "Put tests next to the module" });
 it("offers Both, in different places only on a proposed lesson that contradicts another and that the person may keep, and validates both fields", async () => {
   const sent: ApiRequest[] = [];
-  const f = mount({ proposed: [CONFLICT, lesson("les_plain0001", { title: "No conflict here" }), lesson("les_nokeep001", { title: "Cannot keep", contradicts: "les_logs0001", canApprove: false })], approved: [OLDER],
+  const f = mount({ tab: "waiting", proposed: [CONFLICT, lesson("les_plain0001", { title: "No conflict here" }), lesson("les_nokeep001", { title: "Cannot keep", contradicts: "les_logs0001", canApprove: false })], approved: [OLDER],
     send: request => { sent.push(request);return ok({ project: "web", lessonId: "les_new00001", otherId: "les_logs0001", cardPaths: ["tests/**"], otherPaths: ["src/**"], version: 1, status: "pending", needs: "second_person" }); } });
   await openDetails();
   expect(await screen.findAllByRole("button", { name: /^Both, in different places:/u })).toHaveLength(1);
@@ -446,7 +446,7 @@ it("offers Both, in different places only on a proposed lesson that contradicts 
   f.close();
 });
 it("names the older lesson plainly when it is not in view and shows Code's words when it refuses", async () => {
-  const f = mount({ proposed: [CONFLICT], approved: [], send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "This lesson changed since you read it. Read it again and decide again." } } }) });
+  const f = mount({ tab: "waiting", proposed: [CONFLICT], approved: [], send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "This lesson changed since you read it. Read it again and decide again." } } }) });
   await openDetails();
   fireEvent.click(await screen.findByRole("button", { name: /^Both, in different places:/u }));
   const form = await screen.findByRole("form", { name: /^Both, in different places:/u });
@@ -460,17 +460,16 @@ it("names the older lesson plainly when it is not in view and shows Code's words
 
 // ---- Retired ----
 it("shows what a lesson became in the retired list instead of a plain Retired, and the plain words when it became nothing", async () => {
-  const f = mount({ retired: [
+  const f = mount({ tab: "removed", retired: [
     lesson("les_rule00001", { status: "retired", title: "R", became: { kind: "rule", ref: "rule_1", at: NOW - DAY } }), lesson("les_chk000001", { status: "retired", title: "C", became: { kind: "check", ref: "chk_0123456789abcdef", at: NOW } }),
     lesson("les_skill0001", { status: "retired", title: "S", became: { kind: "skill", ref: "s", at: 0 } }), lesson("les_other0001", { status: "retired", title: "O", became: { kind: "playbook" as never, ref: "p", at: NOW } }),
     lesson("les_plain0001", { status: "retired", title: "P", rejectedReason: "outdated" }) ] });
-  fireEvent.click(await screen.findByRole("button", { name: "Retired and dropped lessons" }));
   const items = await screen.findAllByTestId("lesson-became");
   expect(items.map(item => item.firstChild!.textContent)).toEqual(["Became a team rule", "Became a draft task to add a check", "Became a skill", "Made permanent"]);
-  const plain = screen.getByRole("article", { name: "P" });
+  const plain = screen.getByText("P").closest("li")!;
   expect(plain.textContent).toContain("Retired: out of date");
   expect(plain.textContent).not.toContain("Became");
-  expect(screen.getByRole("article", { name: "R" }).textContent).not.toContain("Retired");
+  expect(screen.getByText("R").closest("li")!.textContent).not.toContain("Retired");
   f.close();
 });
 
@@ -499,7 +498,7 @@ it("lists the live team rules for a person who decides with their words and wher
 });
 it("draws no team rules for a person who may not decide, nor when there are none, and shows Code's words when a retire is refused", async () => {
   let f = mount({ canDecide: false, graduation: { rules: [RULE] } });
-  await screen.findByTestId("learned");
+  await screen.findByTestId("lessons-page");
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { canDecide: false, rules: [RULE] } });
@@ -507,7 +506,7 @@ it("draws no team rules for a person who may not decide, nor when there are none
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [] } });
-  await screen.findByRole("button", { name: "Make permanent" });
+  await screen.findByRole("button", { name: "Make it a rule" });
   expect(screen.queryByTestId("team-rules")).toBeNull();
   f.close();
   f = mount({ graduation: { rules: [RULE] }, send: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Only a maintainer of this project, or an admin, can decide what becomes permanent." } } }) });
@@ -519,8 +518,7 @@ it("draws no team rules for a person who may not decide, nor when there are none
 
 // ---- What review found ----
 it("draws a retired lesson whose time no date can hold without a time, and never throws", async () => {
-  const f = mount({ retired: [lesson("les_huge00001", { status: "retired", title: "H", became: { kind: "rule", ref: "r", at: 1e18 } })] });
-  fireEvent.click(await screen.findByRole("button", { name: "Retired and dropped lessons" }));
+  const f = mount({ tab: "removed", retired: [lesson("les_huge00001", { status: "retired", title: "H", became: { kind: "rule", ref: "r", at: 1e18 } })] });
   expect((await screen.findByTestId("lesson-became")).textContent).toBe("Became a team rule");
   f.close();
 });
@@ -539,7 +537,7 @@ it("does not open the link form after a failed Drop it, and reads the cards agai
 it("reads the cards again after Code says a Make permanent is out of date (409), keeping Code's sentence", async () => {
   const f = mount({ send: () => ({ status: 409, body: { error: { code: "IDEMPOTENCY_CONFLICT", message: "The first person asked for something else (another target or other paths)." } } }) });
   const reads = () => f.request.mock.calls.filter(([request]) => request.method === "GET" && request.path.endsWith("/lessons/graduation")).length;
-  await act(async () => { fireEvent.click((await permanentCard(), await screen.findByRole("button", { name: "Make it a rule" }))); });
+  await act(async () => { fireEvent.click((await permanentCard(), await within(screen.getByTestId("permanent-card")).findByRole("button", { name: "Make it a rule" }))); });
   const before = reads();
   expect((await screen.findByRole("alert")).textContent).toContain("The first person asked for something else");
   await waitFor(() => expect(reads()).toBeGreaterThanOrEqual(before));

@@ -19,9 +19,9 @@ export declare const TaskClosePreviewSchema: z.ZodObject<{
     taskStatus: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
@@ -82,9 +82,9 @@ export declare const TaskClosePreviewResponseSchema: z.ZodUnion<readonly [z.ZodO
         taskStatus: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
+            INTERRUPTED: "INTERRUPTED";
             RUNNING: "RUNNING";
             CANCELLED: "CANCELLED";
-            INTERRUPTED: "INTERRUPTED";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;

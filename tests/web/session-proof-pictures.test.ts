@@ -40,10 +40,10 @@ function mount(browser: (taskId: string) => unknown[]) {
 }
 async function openProof() {
  const row = await screen.findByTestId("stage-row");
- fireEvent.click(within(row).getByRole("tab", { name: /^Proof/u }));
+ fireEvent.click(within(row).getByRole("tab", { name: /^Check/u }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- const panel = await within(rail).findByRole("region", { name: "Proof" });
- await waitFor(() => expect(panel.textContent).toContain("recorded result"));
+ const panel = await within(rail).findByRole("region", { name: "Check" });
+ await waitFor(() => expect(panel.textContent).toContain("Checks that ran"));
  return panel;
 }
 

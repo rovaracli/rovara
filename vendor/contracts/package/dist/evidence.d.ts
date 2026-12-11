@@ -846,8 +846,8 @@ export declare function evidencePackShape<A extends z.ZodType>(artifact: A, read
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -1240,8 +1240,8 @@ export declare const EvidencePackSchema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -1634,8 +1634,8 @@ export declare const EvidencePackReadSchema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -2065,8 +2065,8 @@ export declare const EvidenceViewSchema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -2495,8 +2495,8 @@ export declare const EvidenceViewReadSchema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -2775,7 +2775,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         }) | undefined;
         consoleErrors?: number | undefined;
         withheld?: ({
-            artifact: "unknown" | "video" | "trace";
+            artifact: "unknown" | "trace" | "video";
             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
         } & {
             [other: string]: unknown;
@@ -3044,7 +3044,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
         }) | undefined;
         consoleErrors?: number | undefined;
         withheld?: ({
-            artifact: "unknown" | "video" | "trace";
+            artifact: "unknown" | "trace" | "video";
             reason: "unknown" | "account_not_run_scoped" | "tier_not_allowed" | "data_not_synthetic" | "company_setting_off" | "revocation_not_confirmed" | "size_over_cap" | "upload_failed";
         } & {
             [other: string]: unknown;
@@ -3443,8 +3443,8 @@ export declare const EvidenceRawSchema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -4175,8 +4175,8 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
         consoleErrors: z.ZodOptional<z.ZodNumber>;
         withheld: z.ZodOptional<z.ZodArray<z.ZodObject<{
             artifact: z.ZodEnum<{
-                video: "video";
                 trace: "trace";
+                video: "video";
             }>;
             reason: z.ZodEnum<{
                 account_not_run_scoped: "account_not_run_scoped";
@@ -4403,6 +4403,35 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                 }>;
             }, z.core.$strict>>;
         }, z.core.$strict>>>;
+        traces: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            before: z.ZodType<import("./browser-evidence-trace.js").BrowserTrace, unknown, z.core.$ZodTypeInternals<import("./browser-evidence-trace.js").BrowserTrace, unknown>>;
+            after: z.ZodType<import("./browser-evidence-trace.js").BrowserTrace, unknown, z.core.$ZodTypeInternals<import("./browser-evidence-trace.js").BrowserTrace, unknown>>;
+        }, z.core.$strict>>>;
+        assertions: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            before: z.ZodEnum<{
+                not_run: "not_run";
+                pass: "pass";
+                fail: "fail";
+                needs_sign_in: "needs_sign_in";
+            }>;
+            after: z.ZodEnum<{
+                not_run: "not_run";
+                pass: "pass";
+                fail: "fail";
+                needs_sign_in: "needs_sign_in";
+            }>;
+        }, z.core.$strict>>>;
+        assertionsFor: z.ZodOptional<z.ZodString>;
+        signedIn: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            claimId: z.ZodString;
+            status: z.ZodEnum<{
+                not_run: "not_run";
+                ran: "ran";
+            }>;
+        }, z.core.$loose>>>;
+        signedInFor: z.ZodOptional<z.ZodString>;
         attribution: z.ZodOptional<z.ZodEnum<{
             none: "none";
             per_test: "per_test";

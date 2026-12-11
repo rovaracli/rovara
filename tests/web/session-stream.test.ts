@@ -147,20 +147,20 @@ it("shows the agent's own work in the stream: its step, its words, its thinking 
 it("shows the stage row under the Now bar; a stage opens its panel beside the story, and the address keeps it", async () => {
  const f = mount(workspaceFixture({ status: "running" }, { status: "RUNNING" }));
  const row = await screen.findByTestId("stage-row");
- expect(within(within(row).getByRole("tablist", { name: "Stages of this task" })).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Plan: not started", "Changes: not started", "Proof: not started", "Pull request: not started"]);
+ expect(within(within(row).getByRole("tablist", { name: "Stages of this task" })).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Plan: not started", "Changes: not started", "Check: not started", "Review: not started"]);
  expect(within(row).getAllByRole("button").map(item => item.textContent)).toEqual(["People", "Activity"]);
  expect(screen.queryByTestId("session-details-link")).toBeNull();
- fireEvent.click(within(row).getByRole("tab", { name: /^Pull request/u }));
+ fireEvent.click(within(row).getByRole("tab", { name: /^Review/u }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
- const panel = await within(rail).findByRole("region", { name: "Pull request" });
+ const panel = await within(rail).findByRole("region", { name: "Review" });
  expect(panel.textContent).toContain("acme/payments #42");
  expect(f.router.state.location.hash).toBe("#pull-request");
- expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("true");
+ expect(within(row).getByRole("tab", { name: /^Review/u }).getAttribute("aria-selected")).toBe("true");
  // The panel can be closed so the story has the whole width, and picking a stage opens it again.
- fireEvent.click(within(rail).getByRole("button", { name: "Close the Pull request panel" }));
+ fireEvent.click(within(rail).getByRole("button", { name: "Close the Review panel" }));
  await waitFor(() => { expect(screen.queryByRole("complementary", { name: "About this session" })).toBeNull(); });
- expect(within(row).getByRole("tab", { name: /^Pull request/u }).getAttribute("aria-selected")).toBe("false");
- fireEvent.click(within(row).getByRole("tab", { name: /^Pull request/u }));
+ expect(within(row).getByRole("tab", { name: /^Review/u }).getAttribute("aria-selected")).toBe("false");
+ fireEvent.click(within(row).getByRole("tab", { name: /^Review/u }));
  expect(await screen.findByRole("complementary", { name: "About this session" })).toBeTruthy();
  f.close();
 });
@@ -407,12 +407,12 @@ it("does not say 'Now understanding the request' once the task waits at plan app
 it("greys out Plan, Changes and Proof with 'none' when a stopped task made nothing, and keeps them when it made something", async () => {
  const none = mount(limitStopped(false));
  const row = await screen.findByTestId("stage-row");
- for (const name of ["Plan", "Changes", "Proof", "Pull request"]) { const tab = within(row).getByRole("tab", { name: new RegExp("^" + name) });expect([name, tab.hasAttribute("data-unserved"), tab.getAttribute("title")]).toEqual([name, true, name + ", none"]); }
+ for (const name of ["Plan", "Changes", "Check", "Review"]) { const tab = within(row).getByRole("tab", { name: new RegExp("^" + name) });expect([name, tab.hasAttribute("data-unserved"), tab.getAttribute("title")]).toEqual([name, true, name + ", none"]); }
  none.close();
  const made = mount(limitStopped(true));
  const rowMade = await screen.findByTestId("stage-row");
  expect(within(rowMade).getByRole("tab", { name: /^Changes/u }).hasAttribute("data-unserved")).toBe(false);
- expect(within(rowMade).getByRole("tab", { name: /^Proof/u }).hasAttribute("data-unserved")).toBe(false);
+ expect(within(rowMade).getByRole("tab", { name: /^Check/u }).hasAttribute("data-unserved")).toBe(false);
  made.close();
 });
 // A spend of 0 is only "nothing" once the stop has settled (the task is over, every call counted final, none held or awaiting usage); before that usage may still be arriving.

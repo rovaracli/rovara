@@ -2,9 +2,8 @@
 // Wiring pending on the broker side (the controller adds the routes): `POST /v1/app/tasks/{taskId}/design-review/first`, `POST /v1/app/tasks/{taskId}/design-review/skip` and, already built,
 // `POST /v1/app/tasks/{taskId}/design-review/spend/{choice}`. The setting uses the existing playbook routes (`GET` and `PUT /v1/app/projects/{p}/playbook`). Nothing here decides who may do what: the
 // broker re-checks the caller on every press, and the page only shows what the task view's `designActions` said.
-import { useMemo } from "react";
 import { ProjectOverviewProjectSchema, ProjectPlaybookResponseReaderSchema, ProjectPlaybookResponseSchema, type DefaultProcess, type DesignReviewSetting, type ProjectPlaybookResponse } from "@agentx/contracts/web";
-import { useAppHost, type AppHost } from "../host.js";
+import type { AppHost } from "../host.js";
 import { createApiClient, type SendResult } from "./client.js";
 import { ApiError } from "./errors.js";
 import { runDecisionAction, type ReadDecision, type ReadDecisionCard } from "./decisions.js";
@@ -55,5 +54,3 @@ export function createDesignReviewApi(host: AppHost) {
   },
  };
 }
-export function useDesignReviewApi() { const host = useAppHost();return useMemo(() => createDesignReviewApi(host), [host]); }
-export const designReviewKey = (project: string) => ["how-we-work", project, "design-review"] as const;

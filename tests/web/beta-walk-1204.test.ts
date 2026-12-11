@@ -429,7 +429,7 @@ describe("G1204-08 the cost words", () => {
   expect(costLine(money("measured"), undefined, planApproved(card, { stage: "IMPLEMENT" }))).toBe("Cost: About $1.00 so far · limit $5.00");
  });
  it("reads Code's Next line as one sentence", () => {
-  expect(nextWords("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request");
+  expect(nextWords("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request");
   expect(nextWords("Builds in a few minutes, This plan: about $3.00, and opens a pull request")).toBe("Builds in a few minutes, about $3.00, and opens a pull request");
   expect(nextWords("Builds in a few minutes and opens a pull request")).toBe("Builds in a few minutes and opens a pull request");
  });

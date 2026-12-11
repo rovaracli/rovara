@@ -5,7 +5,7 @@
 const PLAIN = [
  "session", "sessions", "candidate", "claim", "claims", "criterion", "criteria", "tier", "dispatch", "fence", "pathspec", "digest", "schemaVersion", "head Rovara has checked", "revision",
  "install lines", "install script", "dev container", "readiness", "recipe", "meta repo", "operator", "operator records", "Rovara Code", "core engine", "Rovara's task engine", "execute-api",
- "Understand step", "Plan check", "Behind the scenes", "Switched AI model", "tool call", "memory search", "search team knowledge", "Full text",
+ "Understand step", "Behind the scenes", "Switched AI model", "tool call", "memory search", "search team knowledge", "Full text",
 ];
 /** Words that are banned only as written (the product names and the old run modes): "cloud" in a sentence about the weather is fine, "Cloud" as a product is not. */
 const EXACT = ["Cloud", "Quick", "Full"];

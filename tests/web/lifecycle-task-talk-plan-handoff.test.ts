@@ -14,7 +14,6 @@ afterEach(cleanup);
 const raw = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, { cards: Array<Record<string, unknown>> }> };
 const card = structuredClone(raw.views.approve_plan_with_choices!.cards[0]!);
 delete card.runLimit;
-delete card.planFeature;
 card.evidence = [];
 card.next = { text: "The plan is ready to review." };
 const decision = readDecisions(DecisionCardsViewReaderSchema.parse({ cards: [card], total: 1, digests: { [String(card.id)]: "a".repeat(64) } }))[0]!;

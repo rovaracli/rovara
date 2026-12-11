@@ -4,7 +4,7 @@ import { useAppHost } from "../../host.js";
 import { IconButton } from "../../design/IconButton.js";
 import { Button } from "../../design/Button.js";
 import { Money } from "../../design/Money.js";
-import { CRITIC_NOT_CHECKED_LINE, PLAN_PROOF_WORDS, estimateWords, formatMinutes, limitWords, microsOfUsd, planEstimateWords } from "@agentx/contracts/web";
+import { CRITIC_NOT_CHECKED_LINE, planTooBigSentence, estimateWords, formatMinutes, limitWords, microsOfUsd, planEstimateWords } from "@agentx/contracts/web";
 import { LIMIT_IF_APPROVED_WORDS, pricedFromPlan } from "./stream/StreamCostLine.js";
 import type { MarkdownComment } from "../../design/SafeMarkdown.js";
 import { planParts } from "./plan-parts.js";
@@ -13,18 +13,18 @@ import { VisibleText } from "../../design/VisibleText.js";
 import type { ReadSession } from "./SessionHeader.js";
 import { visibleAnchor, workflowStateWords, type ReadTask, type CommentOnPart } from "./workspace-types.js";
 const Markdown = lazy(async () => ({ default: (await import("../../design/SafeMarkdown.js")).SafeMarkdown }));
-/** The plan on one screen (Decisions D5): the broker built it from the plan document, so this only shows it. A plan too big for one screen says so. */
+/** The plan on one screen (Decisions D5): Code built it from the plan document (the plan card's shape), so this only shows it. A plan too big for one screen says so. */
 export function OneScreen({ one }: { one: NonNullable<ReadTask["planOneScreen"]> }) {
  return <section className="rv-plan-one" aria-label="Plan on one screen">
   <h2>Plan on one screen</h2>
-  {one.tooBig && <p role="status">This plan is too big for one screen. Consider splitting it into smaller tasks.</p>}
-  <dl><dt>Problem</dt><dd><VisibleText text={one.problem} /></dd>
-   <dt>Approach</dt><dd><ul>{one.approach.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></dd>
+  {one.tooBig && <p role="status">{planTooBigSentence()}</p>}
+  <dl><dt>Problem</dt><dd><VisibleText text={one.asked} /></dd>
+   <dt>Approach</dt><dd><ul><li><VisibleText text={one.willDo} /></li>{one.requirements.map(item => <li key={item.id}><VisibleText text={item.text} /></li>)}</ul></dd>
    {one.notInPlan !== undefined && one.notInPlan.length > 0 && <><dt>Not in this plan</dt><dd data-testid="plan-not-in-plan"><List size="sm" withPadding>{one.notInPlan.map((line, index) => <List.Item key={index}><VisibleText text={line} /></List.Item>)}</List></dd></>}
-   <dt>Files that change</dt><dd>{one.files.length === 0 ? "None named" : <VisibleText text={one.files.join(", ") + (one.filesMore > 0 ? " and " + one.filesMore + " more" : "")} />}</dd>
-   {one.risks.length > 0 && <><dt>Biggest risks</dt><dd><ul>{one.risks.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></dd></>}
-   {one.cost !== undefined && <><dt>Cost and time</dt><dd><VisibleText text={one.cost} /></dd></>}
-   <dt>How we'll know</dt><dd><ul>{one.proof.map((entry, index) => <li key={index}><VisibleText text={entry.claim + ": " + (PLAN_PROOF_WORDS[entry.how as keyof typeof PLAN_PROOF_WORDS] ?? "not stated")} /></li>)}</ul></dd></dl>
+   <dt>Files that change</dt><dd><VisibleText text={one.rows.changes} /></dd>
+   <dt>Biggest risk</dt><dd><VisibleText text={one.rows.risk} /></dd>
+   {one.rows.cost !== undefined && <><dt>Cost and time</dt><dd><VisibleText text={one.rows.cost} /></dd></>}
+   <dt>How we'll know</dt><dd><ul>{one.requirements.map(item => <li key={item.id}><VisibleText text={item.text + ": " + item.how} /></li>)}</ul></dd></dl>
  </section>;
 }
 export function PlanTab({ session, task, onComment }: { session: ReadSession; task: ReadTask; onComment?: CommentOnPart | undefined }) {
@@ -45,7 +45,7 @@ export function PlanTab({ session, task, onComment }: { session: ReadSession; ta
  const awaiting = workflow.state === "WAITING" && (workflow.stage === "PLAN" || workflow.stage === "PLAN_REVIEW"), review = session.you.owner && awaiting;
  // The plan's own price is the task's `runEstimateFromPlan` (the one-screen plan's cost words, "This plan: ...", say the same for a Code that does not serve the field yet). Before the plan is approved the limit is what approving sets: spent so far plus up to.
  // The plan above $25 notice (owner or admin approves) will sit beside these lines once Code's decision-item shape is final.
- const fromPlan = pricedFromPlan(task, one?.cost);
+ const fromPlan = pricedFromPlan(task, one?.rows.cost);
  const costWords = estimate === undefined || estimate.highUsd === undefined || Number.isNaN(microsOfUsd(estimate.highUsd)) ? undefined : fromPlan ? planEstimateWords(estimate.lowUsd, estimate.highUsd) : undefined;
  const limitUsd = estimate?.runLimitUsd;
  // The session's own approval page for this plan (Cloud's /v1/app/approve/plan-<session>); Code's task page only when there is none.

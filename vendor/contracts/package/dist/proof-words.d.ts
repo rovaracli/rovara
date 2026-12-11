@@ -1,0 +1,122 @@
+import type { RequirementEvidenceKind } from "./requirement-proof-rule.js";
+import type { MergeProofStanding } from "./merge-proof-rules.js";
+import { type CheckResult, type ProofLevel, type ProofRequirement, type ProofShownCounts, type ProofShownState, type ProofSummary, type ProofSummaryLine, type ProvenBy } from "./proof-record.js";
+/**
+ * The four words a person meets on EVERY surface (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): Proven (how), Not proven (why), Couldn't check (why), Failed. One spelling: "Couldn't check", never "Could not check". Every internal
+ * state maps to one of them (`SHOWN_PROOF_STATE_OF`) and carries its reason as a sentence; the internal codes themselves never change.
+ */
+export declare const PROOF_SHOWN_WORDS: Readonly<Record<ProofShownState, string>>;
+/**
+ * The one table from every internal proof state a surface used to say to the four it says now. The keys are the internal codes of the requirement status (`proven`, `not_proven`, `not_checked`), the proof level (`partly_proven`,
+ * `could_not_run`), the proof table's result (`passed` = checked, not proven; `partly_tested`; `not_tested`; `failed`), the one rule's result (`checked_not_proven`, `could_not_check`) and a check's result (`fail`, `failing_before`).
+ * A check that `pass`ed is not a state of a requirement (it proves nothing alone): the sentence says "ran, but does not prove a requirement" with the reason, under Not proven.
+ */
+export declare const SHOWN_PROOF_STATE_OF: Readonly<Record<string, ProofShownState>>;
+/** The state a person reads for any internal proof state; an unknown one reads Not proven (never a false Proven). */
+export declare const shownProofStateOf: (internal: string) => ProofShownState;
+/** "Proven", "Not proven: no check covers it", "Couldn't check: the test did not run on the change". The reason is Code's own fixed sentence (a leading state word of its own is dropped, so a word is never said twice). */
+export declare function proofShownWords(state: ProofShownState, reason?: string): string;
+/** A reason without a state word of its own at its start ("Not proven: no check covers it" is the reason "no check covers it"), or undefined when nothing is left: the row carries the state and the reason apart. */
+export declare function proofReasonOf(words: string | undefined): string | undefined;
+/** Every state a person can meet, for a surface that lists them. */
+export declare const PROOF_SHOWN_ORDER: readonly ProofShownState[];
+/** The proof level in the four words (a partly proven task and a task whose checks all ran clean are both Not proven; the reason is the sentence beside it). */
+export declare const PROOF_LEVEL_WORDS: Readonly<Record<ProofLevel, string>>;
+/** HOW a requirement was proven, in the owner's exact words (2026-12-10). Every surface says one of these beside every "Proven". */
+export declare const PROVEN_BY_WORDS: Readonly<Record<ProvenBy, string>>;
+/** How one method reads for these requirements: a stand-in sign-in names the service when the requirements agree on one (read from the record's `signIn`), else says "the sign-in service". */
+export declare function provenByWordFor(method: ProvenBy, requirements?: readonly Pick<ProofRequirement, "signIn">[]): string;
+/**
+ * THE one mapping from the kinds of evidence the one rule says proved a requirement (`RequirementProofVerdict.provenBy`) to how it was proven. Every surface that says "Proven: <how>" reads this: the proof table, the proof record, the
+ * pull request verdict line, the task page, Slack, Linear and the GitHub check. A test is "test" (or "test, sign-in simulated" when the requirement is about a role); a signed-out page check is "browser check (signed out)"; a browser scenario is
+ * signed in or out by the scenario's own session path; a signed-in page check is "signed-in browser check". When several kinds prove it, the WEAKEST label wins (the last of `PROVEN_BY`), never more than every kind behind it shows.
+ */
+export declare function provenByOfRuleKinds(kinds: readonly RequirementEvidenceKind[], facts?: {
+    simulatedSignIn?: boolean | undefined;
+    scenarioSignedIn?: boolean | undefined;
+    signedInStandIn?: boolean | undefined;
+}): ProvenBy;
+/** The distinct methods, in the fixed order of `PROVEN_BY` (strongest first), so the same record always reads the same. */
+export declare const distinctProvenBy: (methods: Iterable<ProvenBy>) => ProvenBy[];
+/** One sentence per method: "Proven: signed-in browser check. Proven: test." (the verdict line's way of saying how, without the check names). */
+export declare const provenByWordsOf: (methods: Iterable<ProvenBy>) => string[];
+export interface ProofCounts {
+    /** All requirements. */
+    total: number;
+    /** A requirement a passed check, a file read, a picture or a browser assertion covers. */
+    proven: number;
+    /** A check ran for it and it is not proven (a check failed, or only read files, or a mock stood behind the pass). */
+    notProven: number;
+    /** No check covers it. */
+    notChecked: number;
+    /** Requirements no check covers that have a picture attached (a picture is evidence beside a requirement, never its proof). */
+    pictureOnly: number;
+}
+/**
+ * The record made consistent, so that no contradiction can be rendered from it: a requirement marked proven with no evidence behind it, or that does not say how it was proven, is not proven ("no check covers it"), and the level is always derived from the requirements and
+ * the checks (`proofLevelFor`), never taken from what the record says. A record that was consistent is returned as it is (same object).
+ */
+export declare function consistentProof(proof: ProofSummary): ProofSummary;
+export declare function proofCounts(proof: ProofSummary): ProofCounts;
+/** A requirement a picture is attached to and no check asserts: the one sentence every surface says (FABLE-VISUAL-PROOF-1210). A picture is evidence beside a requirement, never what proves it. */
+export declare const PICTURE_ONLY_WORDS = "Not proven: no check asserts this. Picture attached.";
+/** How many checks ended each way, for the one-line checks summary. */
+export declare function checkCounts(proof: ProofSummary): Record<CheckResult, number>;
+/**
+ * The sentence about the requirements: "Proven: 2 of 2 requirements.", "Not proven: 1 of 3 requirements proven. No check covers 2 requirements.", "Not proven: no check covers 2 requirements." It never says "passed" and
+ * never says "proven" with a number that is not the count of proven requirements, because both come from `proofCounts`.
+ */
+export declare function proofRequirementsSentence(proof: ProofSummary): string;
+/** The one-line summary of the checks: "Checks: 4 passed, 1 already failing before this change, 1 failed, 1 couldn't run." Nothing for a record with no check. With no requirement proven, passed checks read "3 checks ran, but none of them proves a requirement." (the requirements sentence beside it says Not proven) */
+export declare function proofChecksSentence(proof: ProofSummary): string | undefined;
+/**
+ * How and by which checks the requirements were proven: "Proven: signed-in browser check - Export CSV button is visible for an admin. Proven: test - pytest unit tests, 2 more." One sentence per method, in the owner's words
+ * (`PROVEN_BY_WORDS`), then the labels of the evidence behind the requirements it proved (a picture is evidence beside a requirement, never what proves it). Undefined when nothing is proven or any check failed. The label is data; the caller makes it inert.
+ */
+export declare function provedByWords(proof: ProofSummary): string | undefined;
+/**
+ * The proof for a surface everyone in a channel or on a ticket reads (UX lane I): the level and the method, never the names of checks or files. "Proven: 1 of 1 requirement. Proven: file contents read." The requirements
+ * sentence, then one sentence per method that proved a requirement (none when any check failed: the requirements sentence already says so). No evidence label, no check count, nothing from the repository.
+ */
+export declare function proofLineForChannels(proof: ProofSummary): string;
+/** The proof in one line, for a list row, a Slack or Linear message and the GitHub check: the requirements sentence, which checks proved them, then the checks sentence when there is one. */
+export declare function proofLine(proof: ProofSummary): string;
+/** The requirements that are not proven, with the plain reason each carries (data: the caller makes the text inert for where it is shown). */
+export declare function unprovenRequirements(proof: ProofSummary): Array<{
+    id: string;
+    text: string;
+    status: "not_proven" | "not_checked";
+    why?: string;
+}>;
+/**
+ * The words the merge box puts beside "Ready to merge" (PLAN.md C.8 moment 2): "Proven 2 of 2", or "Not proven: no check covers 2 requirements" and the two choices. One record, one sentence, so "Ready to merge. Everything required is in" can never
+ * stand beside "0 of 2 proven".
+ */
+export declare function mergeBoxProofWords(proof: ProofSummary): {
+    sentence: string;
+    canAskForChecks: boolean;
+};
+/** The state a requirement row shows: its own `state` when it carries one, else what its status maps to. A requirement made not proven by `consistentProof` reads Not proven, never Proven. */
+export declare const requirementShownState: (requirement: Pick<ProofRequirement, "status" | "state">) => ProofShownState;
+/**
+ * The four counts a person reads, over EVERY requirement line of the record (`total` is 3 for 1, 1.1 and 2). A requirement with no own state reads from its status; the record is made consistent first, so a "Proven" with no evidence counts
+ * as Not proven. The four always add up to `total`.
+ */
+export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
+/**
+ * What Merge asks of a proof: the requirements that "Couldn't check" and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
+ * The one function the task view, the action door and the merge core's own read all use, so none counts differently.
+ */
+export declare function mergeProofStandingOf(proof: ProofSummary): MergeProofStanding;
+/** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
+export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
+/**
+ * Why the change is, or is not, safe to merge, in one or two sentences built from the counts and the checks, never from a model. `safe`: every requirement proven and no check failed. `blocked`: a requirement or a check failed (Merge then
+ * needs the person's reason). `check`: nothing failed, but something is not proven or could not be checked, so the person looks first (Merge then needs their yes to what could not be checked).
+ */
+export declare function proofSafeSentence(proof: ProofSummary): {
+    tone: ProofSummaryLine["tone"];
+    sentence: string;
+};
+/** The summary box of a record: counts, what changed (when the record knows) and why it is or is not safe. Pure; the same record always gives the same box. */
+export declare function proofSummaryLineOf(proof: ProofSummary): ProofSummaryLine;

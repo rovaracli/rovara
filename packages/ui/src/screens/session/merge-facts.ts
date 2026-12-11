@@ -155,4 +155,3 @@ export function taskBasisOf(task: ReadTask): string {
  */
 export const pressBound = (view: MergeReadiness): boolean => headsBound(view) && view.risk !== undefined && view.risk !== "unknown";
 
-export const pullsMergedOf = (rows: readonly PullRow[]): PullRow[] => rows.filter(row => row.state === "merged");

@@ -6,7 +6,7 @@ export declare const TEST_ENV_BASELINE_FEATURE: "task.testEnvBaseline.v1";
 export declare const BASELINE_ANCESTOR_MAX = 50;
 /** The most candidates a plan carries. */
 export declare const BASELINE_CANDIDATES_MAX = 5;
-/** Who wrote a row. Only `nightly` is written today (readiness per-test ids need TE-D5, a final round needs TE-B1). */
+/** Who wrote a row: `nightly` (the nightly run), `readiness` (the project's Get ready run, setup-baseline.ts); a final round is reserved (it needs TE-B1). */
 export declare const BASELINE_WRITERS: readonly ["nightly", "readiness", "final_round"];
 export declare const BaselineWriterSchema: z.ZodEnum<{
     nightly: "nightly";
@@ -42,6 +42,20 @@ export declare const BaselineRowSchema: z.ZodObject<{
 export type BaselineRow = z.infer<typeof BaselineRowSchema>;
 /** The nightly baseline's rule for a failing set that may excuse failures: every failing test is listed or counted (see `failingSetIsWhole` in the nightly). Truncated or inconsistent sets excuse nothing. */
 export declare const baselineSetIsWhole: (baseline: Pick<NightlyBaseline, "failed" | "failedUnlisted" | "tests">) => boolean;
+/**
+ * ONE-PLAN 1210 M6a: what a Get ready run says about the test check it ran at its pinned commit, in counts and ids only (no output, no message). It comes from the check's own test report, read by the worker right after the
+ * check ran. It is a CLAIM: the broker trusts none of it until `recordSetupBaseline` has checked the run, the commit, the branch and this arithmetic (setup-baseline.ts). The failing set is whole or absent: a run
+ * with more failing tests than a baseline lists sends nothing, and a test whose id is not valid is counted in `unlisted`, as the nightly counts it.
+ */
+export declare const SetupTestSummarySchema: z.ZodObject<{
+    total: z.ZodNumber;
+    passed: z.ZodNumber;
+    failed: z.ZodNumber;
+    skipped: z.ZodNumber;
+    failedIds: z.ZodArray<z.ZodString>;
+    unlisted: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+export type SetupTestSummary = z.infer<typeof SetupTestSummarySchema>;
 /** A commit the engine offers the worker to look for among the task's ancestors. A sha and nothing else. */
 export declare const BaselineCandidateSchema: z.ZodObject<{
     sha: z.ZodString;

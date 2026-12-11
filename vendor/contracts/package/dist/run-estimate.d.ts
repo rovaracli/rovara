@@ -5,7 +5,7 @@ export interface RunEstimateRange {
     lowUsd: number;
     highUsd: number;
 }
-/** The estimate words every surface says: the one function in money-words.ts ("usually about $1.20, up to $2.80"), kept under this name for the plan card and the plan one-screen. */
+/** The estimate words every surface says: the one function in money-words.ts ("about $1.20 to $2.80"), kept under this name for the plan card and the plan one-screen. */
 export declare const estimateMoneyWords: (typicalUsd: number | undefined, upToUsd: number) => string;
 /** The longest time an estimate of a task's duration may show, in minutes: a task that sat waiting for a person is counted as no more than this. */
 export declare const RUN_MINUTES_MAX = 480;

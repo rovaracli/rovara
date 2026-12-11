@@ -61,8 +61,8 @@ test("a check that could not run says why, never FAILED, and Add opens the secre
   await project.open(PROJECT);
   await project.startWork(`Proof reasons ${String(Date.now())}`);
   const rail = page.getByRole("complementary", { name: "About this session" });
-  await page.getByTestId("stage-row").getByRole("tab", { name: /^Proof/u }).click();
-  const panel = rail.getByRole("region", { name: "Proof", exact: true });
+  await page.getByTestId("stage-row").getByRole("tab", { name: /^Check/u }).click();
+  const panel = rail.getByRole("region", { name: "Check", exact: true });
   const checks = panel.locator("li[data-check-state]");
   await expect(checks).toHaveCount(3);
   await expect(checks.nth(0)).toContainText("npm test");

@@ -102,15 +102,15 @@ export function QueuedTaskNotice({ sessionId, position, words, reason, holders, 
 
 /**
  * A task that waited and was stopped at the re-check instead of starting: why, in Code's own words, that nothing was spent, who can change the limit (with a link to the project's Settings for someone who can), and Start again (the
- * project's start box with the task's text filled in, to read and send). Code closed the task when it stopped it, so there is nothing left to close.
+ * project's start box, empty: Code does not send the request text). Code closed the task when it stopped it, so there is nothing left to close.
  */
-export function QueueStoppedNotice({ reason, project, title }: { reason: string; project: string | undefined; title: string }) {
+export function QueueStoppedNotice({ reason, project }: { reason: string; project: string | undefined }) {
  const overview = useProject(project), canEdit = overview.data?.you.canEditSettings === true;
  return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task did not start" data-testid="task-queue-stopped">
   <Stack gap="xs">
    <Text fw={600}>Didn't start: <VisibleText text={reason.replace(/[.\s]+$/u, "")} /></Text>
    <Text size="sm" c="dimmed">Nothing was spent. The task was closed. {RAISE_LIMIT_WORDS}{canEdit && project !== undefined ? <Link to={paths.project(project) + "?tab=settings"} data-testid="queue-settings-link">Settings</Link> : "Settings"}.</Text>
-   {project !== undefined && <Group gap="sm"><MantineButton component={Link} to={paths.project(project) + "?text=" + encodeURIComponent(title.slice(0, 300))} variant="default" data-testid="queue-start-again">Start again</MantineButton></Group>}
+   {project !== undefined && <Group gap="sm"><MantineButton component={Link} to={paths.project(project)} variant="default" data-testid="queue-start-again">Start again</MantineButton></Group>}
   </Stack>
  </Paper>;
 }

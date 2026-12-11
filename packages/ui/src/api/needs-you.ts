@@ -43,18 +43,6 @@ export function needsYouOf({ tasks, decisions, homeCards, homeTotal, batches, no
  return { rows, cards, hidden, batches: [...batches], decisions: unpaired, count: rows.length + cards.length + hidden + unpaired.length + batches.length };
 }
 
-/** The decision cards waiting on the person, the one that started waiting most recently first (an old test task never sits above today's, G1204-107). Equal times keep the order Code sent. */
-export const newestDecisionsFirst = (decisions: readonly ReadDecision[]): ReadDecision[] => [...decisions].sort((a, b) => Date.parse(b.card.createdAt) - Date.parse(a.card.createdAt) || 0);
-/** The Home cards that still show as Home's own cards: a task that has a decision card or an open question is shown by that card, so its Home card is not drawn a second time. */
-export function homeCardsToDraw(cards: readonly ReadHomeCard[], rows: readonly WorkRow[]): ReadHomeCard[] {
- return cards.filter(card => !rows.some(row => row.task.sessionId !== undefined && row.task.sessionId === card.sessionId && (row.decision !== undefined || row.need === "Answer questions")));
-}
-
-/** The rows Home draws as plain lines (the ones its decision cards, questions and Home cards do not already show). */
-export function otherRowsToDraw(rows: readonly WorkRow[], homeCards: readonly ReadHomeCard[]): WorkRow[] {
- return rows.filter(row => row.decision === undefined && row.need !== "Answer questions" && !homeCards.some(card => card.sessionId !== undefined && card.sessionId === row.task.sessionId));
-}
-
 /** A task list that failed for a reason other than "this install does not serve it" (404, or Cloud's 501 NOT_ON_CODE_YET): that one is not an error the person can act on, any other is. */
 export const tasksUnread = (tasks: { isError: boolean; error: unknown }): boolean => tasks.isError && !(tasks.error instanceof ApiError && (tasks.error.status === 404 || tasks.error.status === 501));
 

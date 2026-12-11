@@ -74,7 +74,7 @@ export const SESSION_LEVELS = ["view", "use", "edit"];
 /** What a status says in one or two words on a tile, with no colour or icon to carry it: the fixed words of `STATUS_WORDS` where there are some, else the status plainly. */
 export const SESSION_STATUS_WORDS = {
     starting: "Starting", running: "Running", needs_person: STATUS_WORDS.needs_person, paused: STATUS_WORDS.paused, waiting: STATUS_WORDS.waiting, stopped: STATUS_WORDS.stopped,
-    succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled",
+    succeeded: "Succeeded", failed: "Stopped", cancelled: "Cancelled",
 };
 export const LEVEL_WORDS = { view: "can view", use: "can use", edit: "can edit" };
 /** What a person may do on a session (`sessionActionsFor` in the broker decides who gets which; `make_agent` is added when the person may create agents in the session's project, checked live as the route checks it; `close` is the task owner's, on a task session that is still open). */

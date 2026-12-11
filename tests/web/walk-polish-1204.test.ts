@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { createElement as h } from "react";
 import { readTask, workRow, workRows, involvedRows, endedWords, type ReadTask } from "../../packages/ui/src/api/work-read.js";
-import { homeCardsToDraw, needsYouOf, otherRowsToDraw } from "../../packages/ui/src/api/needs-you.js";
+import { needsYouOf } from "../../packages/ui/src/api/needs-you.js";
 import { plainEngineText, withoutKindWord } from "../../packages/ui/src/text/engine-words.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { WorkRowStatus } from "../../packages/ui/src/screens/work/WorkRowStatus.js";
@@ -22,7 +22,7 @@ const waitingForMerge = (id: string, state = "open") => task(id, { status: "RUNN
 it("a task whose pull request is open waits for the person: it is in Needs you, like Inbox and Home list it", () => {
  const row = workRow(waitingForMerge("pr1"), undefined, now);
  expect(row).toMatchObject({ group: "you", need: "Review the pull request" });
- expect(row.line).toContain("Waiting for you to review and merge");
+ expect(row.line).toBe("Pull request open");
  expect(workRow(waitingForMerge("pr2", "merged"), undefined, now).group).toBe("done");
  expect(workRow(waitingForMerge("pr3", "closed"), undefined, now).group).toBe("others");
 });
@@ -76,9 +76,6 @@ it("Needs you is one list: tasks that ask, Code's own cards about anything else,
  expect(needs.cards.map(item => item.cardId)).toEqual(["failure:two", "offer:three"]);
  expect(needs.hidden).toBe(2);
  expect(needs.count).toBe(2 + 2 + 2 + 1);
- // Home draws the stopped task's own card (it has no decision or question), and lists the PR row as a plain line; the stopped task is not listed twice.
- expect(homeCardsToDraw(sent, needs.rows).map(item => item.cardId)).toEqual(["failure:one", "failure:two", "offer:three"]);
- expect(otherRowsToDraw(needs.rows, sent).map(row => row.id)).toEqual(["pr4"]);
 });
 
 it("Needs you has the same rows as the Work list's own Needs you group", () => {

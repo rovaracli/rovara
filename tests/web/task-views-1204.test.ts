@@ -99,7 +99,7 @@ describe("G1204-144 the Plan panel shows the whole plan", () => {
   expect(req3.textContent).toContain("Runs npx vitest run");
   expect(req3.textContent).toContain("Should fail now and pass after the change");
   expect(panel.querySelector("[data-requirement='1']")!.textContent).not.toContain("Unit tests");
-  expect(panel.textContent).toContain("Other checks");
+  expect(panel.textContent).toContain("Also checked");
   expect(panel.textContent).toContain("Repo lint");
   const steps = within(panel).getByRole("list", { name: "Steps" });
   expect(steps.textContent).toContain("Add the retry loop: Wrap the charge call.");
@@ -309,7 +309,7 @@ describe("limits, over-estimate note and plain words (G1204-123/126/129/132/138/
   const after = costLine(money(0, 5_000_000), undefined, true, false, false, { planningLimit: "$1.00" });
   expect(after).toContain("limit $5.00 (raised from $1.00 when you approved the plan)");
   expect(costLine(money(0, 5_000_000), undefined, true, false, false, { planningLimit: "$5.00" })).not.toContain("raised");
-  expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: usually about $1.00, up to $3.00 · Planning limit $6.00");
+  expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: about $1.00 to $3.00 · Planning limit $6.00");
  });
  it("says in one line when the cost passed the top of the estimate", async () => {
   const { overEstimateNote } = await import("../../packages/ui/src/screens/session/stream/StreamCostLine.js");

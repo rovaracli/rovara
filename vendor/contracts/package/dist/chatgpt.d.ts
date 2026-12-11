@@ -37,8 +37,8 @@ export declare const ChatGptConnectionViewSchema: z.ZodObject<{
     connected: z.ZodBoolean;
     status: z.ZodOptional<z.ZodEnum<{
         connected: "connected";
-        revoked: "revoked";
         "limit-reached": "limit-reached";
+        revoked: "revoked";
     }>>;
     email: z.ZodOptional<z.ZodString>;
     connectedAt: z.ZodOptional<z.ZodString>;

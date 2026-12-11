@@ -293,11 +293,6 @@ export function designTabModel(review: DesignReviewView, options: { note?: strin
   };
 }
 
-/** The Design tab appears only when the task view carries a design review (Rovara Code version 2 reads). Every other task page is exactly as it was. */
-export function hasDesignReview(workflow: { designReview?: DesignReviewView | undefined } | undefined): workflow is { designReview: DesignReviewView } {
-  return workflow?.designReview !== undefined;
-}
-
 /**
  * The design review of a task view, read exactly: the task view comes through a tolerant reader (an unknown word becomes "unknown"), and a review with one is NOT guessed at. A record this version of the app
  * cannot read exactly is `"unreadable"`; the tab then says so instead of showing words Rovara did not mean.

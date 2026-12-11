@@ -70,6 +70,10 @@ export type TypedStop = {
     attempts?: number | undefined;
     /** Only on `PLATFORM_ERROR`: the ref support looks up. */
     incidentRef?: string | undefined;
+    /** The stop in a few words for a pill or a list row ("a check still fails"): Code's fixed phrase for the code (`stopShortWords`), beside the long `cause`. */
+    short?: string | undefined;
+    /** What Rovara tried before it stopped, one fixed line each ("Rovara tried 3 times."): only where the record holds the attempts. Absent otherwise: never a made-up line. */
+    tried?: string[] | undefined;
 };
 /** Tolerant: a code this reader does not know reads as `PLATFORM_ERROR` (the cause and the action, written by Code, are kept); malformed parameters read as none. */
 export declare const TypedStopSchema: z.ZodType<TypedStop, unknown>;

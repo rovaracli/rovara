@@ -27,6 +27,6 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, selection }: Da
  }
  return <div className="rv-table-wrap rv-table-v2-wrap"><Table className="rv-table rv-table-v2"><caption>{caption}</caption><thead><tr>{columns.map(column => <th key={column.key} scope="col">{column.title}</th>)}</tr></thead><tbody>{rows.map(row => {
   const key = rowKey(row), selected = selection?.selectedKey === key;
-  return <tr key={key} {...(selection ? { tabIndex: tabKey === key ? 0 : -1, "aria-current": selected ? true as const : undefined, onFocus: (event) => { if (event.target === event.currentTarget) setFocusedKey(key); }, onKeyDown: (event) => onKeyDown(event, key), onClick: (event) => { if (!event.defaultPrevented && !isControl(event.target)) select(key, event.currentTarget); } } : {})}>{columns.map(column => <td key={column.key}>{column.render(row)}</td>)}</tr>;
+  return <tr key={key} {...(selection ? { tabIndex: tabKey === key ? 0 : -1, "aria-current": selected ? true as const : undefined, onFocus: (event) => { if (event.target === event.currentTarget) setFocusedKey(key); }, onKeyDown: (event) => onKeyDown(event, key), onClick: (event) => { if (!event.defaultPrevented && !isControl(event.target)) select(key, event.currentTarget); } } : {})}>{columns.map(column => <td key={column.key} data-label={column.title}>{column.render(row)}</td>)}</tr>;
  })}</tbody></Table></div>;
 }

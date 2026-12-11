@@ -34,13 +34,10 @@ interface Waiting { confirmUrl: string; expiresAt: string; revision: number }
  * Rovara Code decides who may do each of these (the list says what this person may), and a change it asks the person to confirm waits here until Code shows it.
  * The list is read only while the panel is open.
  */
-export function PeoplePanel({ id, shareRequest = 0 }: { id: string; /** D8: goes up each time Share asks the panel to open to add a viewer. */ shareRequest?: number }) {
+export function PeoplePanel({ id }: { id: string }) {
  const page = useTaskPagePolicy(), host = useAppHost(), api = useMemo(() => createPeopleApi(host), [host]), shares = useMemo(() => createSessionApi(host), [host]), query = useQueryClient();
  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState<string>(), [error, setError] = useState<PeopleFailure>();
  const [waiting, setWaitingState] = useState<Waiting>(), [candidateId, setCandidateId] = useState<string>(), [addRole, setAddRole] = useState<"owner" | "commenter" | "viewer">("commenter");
- // Share asked for the panel (D8): it opens, set to add a viewer, and the add form takes focus once its people are in.
- const [seenShare, setSeenShare] = useState(shareRequest), groupRef = useRef<HTMLDivElement>(null), focusedFor = useRef(shareRequest);
- if (shareRequest !== seenShare) { setSeenShare(shareRequest);setOpen(true);setAddRole("viewer"); }
  const inFlight = useRef(false), waitingRef = useRef<Waiting>(undefined), key = ["session", id, "people"];
  const setWaiting = useCallback((next: Waiting | undefined) => { waitingRef.current = next;setWaitingState(next); }, []);
  // A change waits until Code's list shows it (its revision moved), or its time ends: each read of the list checks.
@@ -62,10 +59,6 @@ export function PeoplePanel({ id, shareRequest = 0 }: { id: string; /** D8: goes
   const timer = setTimeout(() => { setWaiting(undefined);setMessage("This change wasn't confirmed in time. Check before making another change."); }, Math.min(Math.max(left, 0), 2_000_000_000));
   return () => { clearTimeout(timer); };
  }, [waiting, setWaiting]);
- useEffect(() => {
-  if (seenShare === focusedFor.current || candidates.data === undefined) return;
-  focusedFor.current = seenShare;groupRef.current?.scrollIntoView({ block: "nearest" });groupRef.current?.querySelector("select")?.focus();
- }, [seenShare, candidates.data]);
  async function checkPeople(): Promise<boolean> {
   if (action.request?.action === "unshare") return action.check(() => shares.listShares(id), (answer, request) => !answer.shares.some(share => share.principal.kind === "member" && share.principal.developerId === request.body.developerId));
   return action.check(() => api.list(id), (answer, request) => {
@@ -153,7 +146,7 @@ export function PeoplePanel({ id, shareRequest = 0 }: { id: string; /** D8: goes
      {canManage && <Button variant={page === undefined ? "quiet" : "secondary"} disabled={locked} aria-label={"Remove " + shared.name} onClick={() => { void removeShared(shared.developerId); }}>Remove</Button>}
     </li>)}</ul>
    {view.canTakeOwnership && <div className="rv-people-ownership"><Button disabled={locked} onClick={() => { void run("ownership", { requestId: crypto.randomUUID(), expectedPeopleRevision: view.revision }); }}>Take ownership</Button></div>}
-   {canManage && <div className="rv-people-add" role="group" aria-label="Add a person" ref={groupRef}>
+   {canManage && <div className="rv-people-add" role="group" aria-label="Add a person">
     {page !== undefined && <h4 className="rv-people-add-title">Add someone</h4>}
     {candidates.isPending && <Skeleton label="Loading people you can add" />}
     {candidates.isError && (notServed(candidates.error)

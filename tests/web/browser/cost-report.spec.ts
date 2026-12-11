@@ -152,7 +152,7 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("at the narrowest admin width the page does not scroll sideways, and on a phone the whole admin area asks for a larger screen", async ({ page }) => {
+test("at the narrowest admin width the page does not scroll sideways, and on a phone the same page has a phone layout", async ({ page }) => {
   await setReport(page, NORMAL_TASKS, FEATURES);
   const admin = new AdminPage(page);
   await page.setViewportSize({ width: 1024, height: 800 });
@@ -161,11 +161,11 @@ test("at the narrowest admin width the page does not scroll sideways, and on a p
   await expect(admin.table("Cost and time by feature")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.emulateMedia({ colorScheme: "dark" });
-  // Every admin page is for a larger screen (AdminLayout): at phone width Cost and time is not drawn and no amount is read.
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(ROUTES.admin.costReport);
-  await expect(page.getByTestId("admin-narrow")).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByTestId("admin-phone-menu")).toBeVisible();
+  await expect(page.getByText("Open this on a larger screen")).toHaveCount(0);
+  await expect(admin.table("Cost and time by feature")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

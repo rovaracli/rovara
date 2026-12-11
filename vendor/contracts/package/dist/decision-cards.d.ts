@@ -109,8 +109,8 @@ export declare const EvidenceChipSchema: z.ZodObject<{
     value: z.ZodString;
     state: z.ZodEnum<{
         unknown: "unknown";
-        good: "good";
         warning: "warning";
+        good: "good";
         bad: "bad";
     }>;
     href: z.ZodOptional<z.ZodString>;
@@ -221,8 +221,8 @@ export declare const DecisionCardSchema: z.ZodObject<{
         value: z.ZodString;
         state: z.ZodEnum<{
             unknown: "unknown";
-            good: "good";
             warning: "warning";
+            good: "good";
             bad: "bad";
         }>;
         href: z.ZodOptional<z.ZodString>;
@@ -342,7 +342,7 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
         kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
         label: string;
         value: string;
-        state: "unknown" | "good" | "warning" | "bad";
+        state: "unknown" | "warning" | "good" | "bad";
         href?: string | undefined;
     } & {
         [other: string]: unknown;
@@ -444,7 +444,7 @@ export declare const DecisionCardReaderSchema: z.ZodType<{
         kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
         label: string;
         value: string;
-        state: "unknown" | "good" | "warning" | "bad";
+        state: "unknown" | "warning" | "good" | "bad";
         href?: string | undefined;
     } & {
         [other: string]: unknown;
@@ -588,8 +588,8 @@ export declare const DecisionCardsResponseSchema: z.ZodObject<{
             value: z.ZodString;
             state: z.ZodEnum<{
                 unknown: "unknown";
-                good: "good";
                 warning: "warning";
+                good: "good";
                 bad: "bad";
             }>;
             href: z.ZodOptional<z.ZodString>;
@@ -712,7 +712,7 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
             kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
-            state: "unknown" | "good" | "warning" | "bad";
+            state: "unknown" | "warning" | "good" | "bad";
             href?: string | undefined;
         } & {
             [other: string]: unknown;
@@ -819,7 +819,7 @@ export declare const DecisionCardsResponseReaderSchema: z.ZodType<{
             kind: "checks" | "unknown" | "other" | "environment" | "review" | "cost" | "risk" | "test_proof" | "track_record" | "thumbnail";
             label: string;
             value: string;
-            state: "unknown" | "good" | "warning" | "bad";
+            state: "unknown" | "warning" | "good" | "bad";
             href?: string | undefined;
         } & {
             [other: string]: unknown;

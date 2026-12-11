@@ -97,8 +97,8 @@ describe('G2 screens are composed from the shared design system, in the approved
  });
  it('AI page: numbered sources with a chip each, models in plain names, one section-level error for a failed read', async () => {
   mount('/app/admin/ai-spending', async request => request.path.includes('agent-models') ? failed : reply(request));
-  await waitFor(() => expect(Array.from(document.querySelectorAll('ol.g2-rows li strong')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your own endpoint']));
-  expect(screen.getByRole('heading', { name: 'Sources, in the order Rovara tries them' })).toBeTruthy();
+  await waitFor(() => expect(Array.from(document.querySelectorAll('#ai-connections tbody td:nth-child(2) b')).map(node => node.textContent)).toEqual(['Your Anthropic key', 'Your own endpoint']));
+  expect(screen.getByRole('heading', { name: 'AI sources' })).toBeTruthy();
   await waitFor(() => expect(document.querySelectorAll('.rv-outcome')).toHaveLength(1));
   expect(screen.getAllByText("Rovara couldn't read this section").length).toBe(1);
   expect(screen.queryByText(/Connected credentials do not verify/u)).toBeNull();

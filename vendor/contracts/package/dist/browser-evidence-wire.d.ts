@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { BrowserEvidenceSignInValuesSchema, type BrowserEvidenceCaptured, type BrowserEvidenceOutcome, type BrowserEvidenceRecipe } from "./browser-evidence.js";
+import { BrowserEvidenceSignInValuesSchema, type BrowserEvidenceAssertionResult, type BrowserEvidenceCaptured, type BrowserEvidenceOutcome, type BrowserEvidenceRecipe } from "./browser-evidence.js";
+import { type SignedInUnitRow } from "./signed-in-plan.js";
+import { type BrowserTracePanelRow } from "./browser-evidence-trace.js";
 import type { ArtifactRef, EvidencePackV2, EvidencePackV2Read } from "./evidence.js";
 /** The worker feature that runs browser evidence in a CHECKS run (it reads `browserEvidence`). The broker sends the field only to a worker whose /ping lists it, and never drops it: an older worker is refused the step. */
 export declare const BROWSER_EVIDENCE_FEATURE: "task.browserEvidence.v1";
@@ -11,6 +13,248 @@ export declare const BROWSER_EVIDENCE_VIDEO_FEATURE: "task.browserEvidenceVideo.
  * sent without them and goes on as it always did). Withheld with the browser evidence feature when the executor image is not ready.
  */
 export declare const BROWSER_EVIDENCE_CODING_FEATURE: "task.browserEvidenceCoding.v1";
+/**
+ * Rung 2 of the zero-setup browser proof: a verification (CHECKS) run that carries `browserEvidencePageChecks` also evaluates the approved plan's page assertions on the base code and on the change, in the run that takes the
+ * pictures, and reports one verdict per assertion. Sent only to a worker whose /ping lists this feature; an older worker is sent the run without the field (its strict parse would refuse it) and the assertions read "not run".
+ */
+export declare const BROWSER_EVIDENCE_ASSERTIONS_FEATURE: "task.browserEvidenceAssertions.v1";
+/** The label the executor image carries when its capture program evaluates page assertions (`environments/e2e-executor/Dockerfile`). The worker lists the feature above only while the image on its host has it: a new worker with an older image would otherwise send a plan that image refuses whole, and lose the pictures too. */
+export declare const BROWSER_EVIDENCE_ASSERTIONS_IMAGE_LABEL: "io.rovara.browser-evidence.assertions";
+export declare const BROWSER_EVIDENCE_ASSERTIONS_IMAGE_LABEL_VALUE: "v1";
+/** The approved plan's `pageChecks`, as the dispatch carries them (the plan's own words, frozen with its digest). Needs the recipe beside it, and a recipe with no sign-in: assertions are for signed-out pages only. */
+export declare const BrowserEvidencePageChecksPayloadSchema: z.ZodArray<z.ZodObject<{
+    id: z.ZodString;
+    proves: z.ZodArray<z.ZodString>;
+    route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+    expect: z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            text: "text";
+            visible: "visible";
+            hidden: "hidden";
+        }>;
+        by: z.ZodUnion<readonly [z.ZodObject<{
+            role: z.ZodEnum<{
+                code: "code";
+                region: "region";
+                time: "time";
+                search: "search";
+                link: "link";
+                none: "none";
+                status: "status";
+                note: "note";
+                table: "table";
+                row: "row";
+                list: "list";
+                option: "option";
+                form: "form";
+                group: "group";
+                strong: "strong";
+                banner: "banner";
+                alert: "alert";
+                document: "document";
+                button: "button";
+                definition: "definition";
+                application: "application";
+                log: "log";
+                directory: "directory";
+                heading: "heading";
+                checkbox: "checkbox";
+                paragraph: "paragraph";
+                alertdialog: "alertdialog";
+                article: "article";
+                blockquote: "blockquote";
+                caption: "caption";
+                cell: "cell";
+                columnheader: "columnheader";
+                combobox: "combobox";
+                complementary: "complementary";
+                contentinfo: "contentinfo";
+                deletion: "deletion";
+                dialog: "dialog";
+                emphasis: "emphasis";
+                feed: "feed";
+                figure: "figure";
+                generic: "generic";
+                grid: "grid";
+                gridcell: "gridcell";
+                img: "img";
+                insertion: "insertion";
+                listbox: "listbox";
+                listitem: "listitem";
+                main: "main";
+                marquee: "marquee";
+                math: "math";
+                meter: "meter";
+                menu: "menu";
+                menubar: "menubar";
+                menuitem: "menuitem";
+                menuitemcheckbox: "menuitemcheckbox";
+                menuitemradio: "menuitemradio";
+                navigation: "navigation";
+                presentation: "presentation";
+                progressbar: "progressbar";
+                radio: "radio";
+                radiogroup: "radiogroup";
+                rowgroup: "rowgroup";
+                rowheader: "rowheader";
+                scrollbar: "scrollbar";
+                searchbox: "searchbox";
+                separator: "separator";
+                slider: "slider";
+                spinbutton: "spinbutton";
+                subscript: "subscript";
+                superscript: "superscript";
+                switch: "switch";
+                tab: "tab";
+                tablist: "tablist";
+                tabpanel: "tabpanel";
+                term: "term";
+                textbox: "textbox";
+                timer: "timer";
+                toolbar: "toolbar";
+                tooltip: "tooltip";
+                tree: "tree";
+                treegrid: "treegrid";
+                treeitem: "treeitem";
+            }>;
+            name: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            text: z.ZodString;
+        }, z.core.$strict>]>;
+        equals: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strict>>;
+/** Rung 3: the approved plan's signed-in checks with the verified app and its auth facts (names only), as the dispatch carries them. Needs the recipe beside it, as the page checks do. */
+export declare const BrowserEvidenceSignedInPayloadSchema: z.ZodObject<{
+    schemaVersion: z.ZodLiteral<"signed-in-dispatch/v1">;
+    checks: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        proves: z.ZodArray<z.ZodString>;
+        role: z.ZodEnum<{
+            member: "member";
+            admin: "admin";
+        }>;
+        route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+        expect: z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                text: "text";
+                visible: "visible";
+                hidden: "hidden";
+            }>;
+            by: z.ZodUnion<readonly [z.ZodObject<{
+                role: z.ZodEnum<{
+                    code: "code";
+                    region: "region";
+                    time: "time";
+                    search: "search";
+                    link: "link";
+                    none: "none";
+                    status: "status";
+                    note: "note";
+                    table: "table";
+                    row: "row";
+                    list: "list";
+                    option: "option";
+                    form: "form";
+                    group: "group";
+                    strong: "strong";
+                    banner: "banner";
+                    alert: "alert";
+                    document: "document";
+                    button: "button";
+                    definition: "definition";
+                    application: "application";
+                    log: "log";
+                    directory: "directory";
+                    heading: "heading";
+                    checkbox: "checkbox";
+                    paragraph: "paragraph";
+                    alertdialog: "alertdialog";
+                    article: "article";
+                    blockquote: "blockquote";
+                    caption: "caption";
+                    cell: "cell";
+                    columnheader: "columnheader";
+                    combobox: "combobox";
+                    complementary: "complementary";
+                    contentinfo: "contentinfo";
+                    deletion: "deletion";
+                    dialog: "dialog";
+                    emphasis: "emphasis";
+                    feed: "feed";
+                    figure: "figure";
+                    generic: "generic";
+                    grid: "grid";
+                    gridcell: "gridcell";
+                    img: "img";
+                    insertion: "insertion";
+                    listbox: "listbox";
+                    listitem: "listitem";
+                    main: "main";
+                    marquee: "marquee";
+                    math: "math";
+                    meter: "meter";
+                    menu: "menu";
+                    menubar: "menubar";
+                    menuitem: "menuitem";
+                    menuitemcheckbox: "menuitemcheckbox";
+                    menuitemradio: "menuitemradio";
+                    navigation: "navigation";
+                    presentation: "presentation";
+                    progressbar: "progressbar";
+                    radio: "radio";
+                    radiogroup: "radiogroup";
+                    rowgroup: "rowgroup";
+                    rowheader: "rowheader";
+                    scrollbar: "scrollbar";
+                    searchbox: "searchbox";
+                    separator: "separator";
+                    slider: "slider";
+                    spinbutton: "spinbutton";
+                    subscript: "subscript";
+                    superscript: "superscript";
+                    switch: "switch";
+                    tab: "tab";
+                    tablist: "tablist";
+                    tabpanel: "tabpanel";
+                    term: "term";
+                    textbox: "textbox";
+                    timer: "timer";
+                    toolbar: "toolbar";
+                    tooltip: "tooltip";
+                    tree: "tree";
+                    treegrid: "treegrid";
+                    treeitem: "treeitem";
+                }>;
+                name: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                text: z.ZodString;
+            }, z.core.$strict>]>;
+            equals: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+    claims: z.ZodArray<z.ZodObject<{
+        claimId: z.ZodString;
+        text: z.ZodString;
+    }, z.core.$strict>>;
+    app: z.ZodObject<{
+        start: z.ZodString;
+        port: z.ZodNumber;
+        health: z.ZodString;
+        pages: z.ZodArray<z.ZodString>;
+        services: z.ZodArray<z.ZodString>;
+        env: z.ZodArray<z.ZodObject<{
+            name: z.ZodString;
+            kind: z.ZodEnum<{
+                person: "person";
+                rovara_makes: "rovara_makes";
+                safe_fake: "safe_fake";
+            }>;
+        }, z.core.$strict>>;
+        framework: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>;
+    auth: z.ZodType<import("./project-profile.js").AuthFacts, unknown, z.core.$ZodTypeInternals<import("./project-profile.js").AuthFacts, unknown>>;
+}, z.core.$strict>;
 /** The invocation payload's field: the project's recipe, as the owner set it. Strict, so a worker that reads it reads exactly what was validated. */
 export declare const BrowserEvidencePayloadSchema: z.ZodObject<{
     repository: z.ZodOptional<z.ZodString>;
@@ -72,6 +316,22 @@ export declare function browserEvidenceServableImages(pack: PackLike | undefined
 /** The ref a request for `sha256` may be served, or undefined (see `browserEvidenceServableImages`). */
 export declare function servableBrowserEvidenceImage(pack: PackLike | undefined, candidateDigest: string | undefined, sha256: string): ArtifactRef | undefined;
 /**
+ * Rung 2: the verdicts of the plan's page assertions a v2 pack holds for exactly this code, from the browser-evidence check Rovara ran (`runBy: "rovara"`), strictly: a row whose id is not an assertion id, or whose verdict is not one of the three, makes
+ * the whole answer undefined (never a guess), as does a pack for other code or with no such check. A run that was sent no assertions has none: undefined.
+ * The verdicts answer one set of page checks, named by the digest the pack stored with them (`assertionsFor`): they are read only when it equals `pageChecksDigest`, the digest of the CURRENT approved plan's checks. A plan
+ * re-approved with other checks on the same code, or a pack that stored no digest, has no verdicts (they read as "not run", never as proof).
+ */
+export declare function pageAssertionOutcomesOfPack(pack: PackLike | undefined, candidateDigest: string | undefined, pageChecksDigest: string | undefined): Array<{
+    id: string;
+    before: BrowserEvidenceAssertionResult;
+    after: BrowserEvidenceAssertionResult;
+}> | undefined;
+/**
+ * Rung 3: the signed-in units' rows a v2 pack holds for exactly this code, from the browser-evidence check Rovara ran, and only for the signed-in checks with this digest (`signedInFor`). Every row is read through `SignedInUnitRowSchema`
+ * (verdicts and fixed reasons, nothing else): a row that does not read, or a claim twice, makes the whole answer undefined (never a guess).
+ */
+export declare function signedInRowsOfPack(pack: PackLike | undefined, candidateDigest: string | undefined, signedInChecksDigest: string | undefined): SignedInUnitRow[] | undefined;
+/**
  * The videos the task's CURRENT v2 pack names as the `after` of its browser-evidence video check, and nothing else (the download rule, as for pictures): only for exactly this candidate, only WebM refs within the video cap,
  * only the check of that id and kind. A video the store happens to hold, or one another check names, is never served by this answer.
  */
@@ -91,6 +351,8 @@ export type BrowserEvidencePanel = {
         route: string;
         sha256: string;
     }>;
+    /** M10: what each page printed and what its requests answered, before and after, with the new findings in words ("1 new console error"). Present only for pages that have a trace. */
+    traces?: BrowserTracePanelRow[];
     /** Rows of "not shown" and "not run", each one fixed line. */
     notes: string[];
 };
@@ -138,6 +400,105 @@ export declare const BrowserEvidenceExecutorPlanSchema: z.ZodObject<{
     }, z.core.$strict>>;
     routes: z.ZodArray<z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>>;
     maskSelectors: z.ZodArray<z.ZodString>;
+    assertions: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+        kind: z.ZodEnum<{
+            text: "text";
+            visible: "visible";
+            hidden: "hidden";
+        }>;
+        by: z.ZodUnion<readonly [z.ZodObject<{
+            role: z.ZodEnum<{
+                code: "code";
+                region: "region";
+                time: "time";
+                search: "search";
+                link: "link";
+                none: "none";
+                status: "status";
+                note: "note";
+                table: "table";
+                row: "row";
+                list: "list";
+                option: "option";
+                form: "form";
+                group: "group";
+                strong: "strong";
+                banner: "banner";
+                alert: "alert";
+                document: "document";
+                button: "button";
+                definition: "definition";
+                application: "application";
+                log: "log";
+                directory: "directory";
+                heading: "heading";
+                checkbox: "checkbox";
+                paragraph: "paragraph";
+                alertdialog: "alertdialog";
+                article: "article";
+                blockquote: "blockquote";
+                caption: "caption";
+                cell: "cell";
+                columnheader: "columnheader";
+                combobox: "combobox";
+                complementary: "complementary";
+                contentinfo: "contentinfo";
+                deletion: "deletion";
+                dialog: "dialog";
+                emphasis: "emphasis";
+                feed: "feed";
+                figure: "figure";
+                generic: "generic";
+                grid: "grid";
+                gridcell: "gridcell";
+                img: "img";
+                insertion: "insertion";
+                listbox: "listbox";
+                listitem: "listitem";
+                main: "main";
+                marquee: "marquee";
+                math: "math";
+                meter: "meter";
+                menu: "menu";
+                menubar: "menubar";
+                menuitem: "menuitem";
+                menuitemcheckbox: "menuitemcheckbox";
+                menuitemradio: "menuitemradio";
+                navigation: "navigation";
+                presentation: "presentation";
+                progressbar: "progressbar";
+                radio: "radio";
+                radiogroup: "radiogroup";
+                rowgroup: "rowgroup";
+                rowheader: "rowheader";
+                scrollbar: "scrollbar";
+                searchbox: "searchbox";
+                separator: "separator";
+                slider: "slider";
+                spinbutton: "spinbutton";
+                subscript: "subscript";
+                superscript: "superscript";
+                switch: "switch";
+                tab: "tab";
+                tablist: "tablist";
+                tabpanel: "tabpanel";
+                term: "term";
+                textbox: "textbox";
+                timer: "timer";
+                toolbar: "toolbar";
+                tooltip: "tooltip";
+                tree: "tree";
+                treegrid: "treegrid";
+                treeitem: "treeitem";
+            }>;
+            name: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            text: z.ZodString;
+        }, z.core.$strict>]>;
+        equals: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
     runMs: z.ZodNumber;
     pageMs: z.ZodNumber;
     video: z.ZodOptional<z.ZodLiteral<true>>;
@@ -152,6 +513,15 @@ export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.Z
         sign_in_failed: "sign_in_failed";
     }>;
 }, z.core.$strict>, z.ZodObject<{
+    t: z.ZodLiteral<"assertion">;
+    id: z.ZodString;
+    result: z.ZodEnum<{
+        not_run: "not_run";
+        pass: "pass";
+        fail: "fail";
+        needs_sign_in: "needs_sign_in";
+    }>;
+}, z.core.$strict>, z.ZodObject<{
     videoBase64: z.ZodOptional<z.ZodString>;
     videoNotKept: z.ZodOptional<z.ZodEnum<{
         over_size_cap: "over_size_cap";
@@ -163,6 +533,7 @@ export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.Z
     route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
     ok: z.ZodLiteral<true>;
     consoleErrors: z.ZodNumber;
+    trace: z.ZodOptional<z.ZodType<import("./browser-evidence-trace.js").BrowserTrace, unknown, z.core.$ZodTypeInternals<import("./browser-evidence-trace.js").BrowserTrace, unknown>>>;
     jpegBase64: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
     videoBase64: z.ZodOptional<z.ZodString>;

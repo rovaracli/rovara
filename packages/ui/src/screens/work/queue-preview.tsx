@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ActionIcon, Box, Button as MantineButton, Flex, Group, Paper, Stack } from "@mantine/core";
+import { ActionIcon, Box, Button as MantineButton, Flex, Group, Stack } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { ChevronLeft } from "lucide-react";
 import { useDesktopControls } from "../../design/desktop-controls.js";
@@ -64,10 +64,12 @@ export function clockTime(at: string): string {
 export interface QueueTab { key: string; label: string; /** Shown only when the read behind it was current; absent means Rovara cannot count it. */ count?: string | undefined }
 /** Filters show counts only when the reads behind them are current. */
 export function QueueTabs({ label, value, items, onSelect }: { label: string; value: string; items: readonly QueueTab[]; onSelect: (key: string) => void }) {
- return <Paper withBorder className="rv-qp-tabs" p={5} mb="md"><Group gap={4} role="group" aria-label={label}>
-  {items.map(item => <MantineButton key={item.key} type="button" size="compact-sm" variant={value === item.key ? "light" : "subtle"}
+ // Plain tabs with an underline on the chosen one (mocks 12-11 frame 03), still buttons that say which is pressed.
+ return <Group className="rv-qp-tabs" gap={4} role="group" aria-label={label} mb="md" style={{ borderBottom: "2px solid var(--rv-border)", flexWrap: "wrap" }}>
+  {items.map(item => <MantineButton key={item.key} type="button" size="compact-md" variant="subtle" color="gray" radius={0} fw={value === item.key ? 600 : 400} c="var(--rv-text)"
+   style={{ borderBottom: value === item.key ? "2px solid var(--rv-accent)" : "2px solid transparent", marginBottom: -2 }}
    aria-pressed={value === item.key} onClick={() => onSelect(item.key)}>{item.count === undefined ? item.label : `${item.label} · ${item.count}`}</MantineButton>)}
- </Group></Paper>;
+ </Group>;
 }
 
 /** The reference of a failed read, with a Copy that never needs anything but the page. */

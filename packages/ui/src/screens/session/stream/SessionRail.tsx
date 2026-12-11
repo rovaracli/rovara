@@ -39,8 +39,8 @@ export const RAIL_PANELS = [
  { id: "design", label: "Design", served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "" },
  { id: "plan", label: "Plan", served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
  { id: "changes", label: "Changes", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
- { id: "checks", label: "Proof", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
- { id: "pull-request", label: "Pull request", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
+ { id: "checks", label: "Check", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "pull-request", label: "Review", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
  { id: "activity", label: "Activity", served: () => true, empty: "" },
  { id: "people", label: "People", served: () => true, empty: "" },
 ] as const;

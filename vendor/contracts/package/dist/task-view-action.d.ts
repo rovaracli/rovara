@@ -13,6 +13,13 @@ export type TaskViewAction = {
     whyNot?: string | undefined;
     confirm?: string | undefined; /** A link action opens this address instead of sending a press (reconnect GitHub, open the pull request). */
     href?: string | undefined;
+    /** The revision and digest of what the offer is about (the registry's own binding): a chat button carries them back so the door can tell the press is of what was shown. Absent: the surface cannot press it. */
+    binding?: {
+        revision: number;
+        digest?: string | undefined;
+    } | undefined;
+    /** The press opens a form or a confirm first (layout only; the door judges the press again). */
+    needsDialog?: boolean | undefined;
 };
 export declare const TaskViewActionSchema: z.ZodType<TaskViewAction, unknown>;
 /** A person as a view names them: a stable id and the name to show. */

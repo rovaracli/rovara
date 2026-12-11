@@ -136,8 +136,8 @@ export declare const AgentRunStateSchema: z.ZodObject<{
         status: z.ZodEnum<{
             failed: "failed";
             pending: "pending";
-            waiting: "waiting";
             done: "done";
+            waiting: "waiting";
             running: "running";
         }>;
         operationIds: z.ZodArray<z.ZodString>;

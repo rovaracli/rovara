@@ -16,4 +16,11 @@ type Json = Record<string, unknown>;
 export declare function planFromWire(args: unknown): Json;
 /** The text the planner's reader reads, from the answer tool's arguments: the fenced block of the document. */
 export declare function planBlockFromWire(args: unknown): string;
+/** The sentence a planner's prompt opens with when the plan is typed into a fenced block: how the block is written and that nothing else is read. The broker's prompt and `planPromptForAnswerTool` share it. */
+export declare const PLAN_FENCED_BLOCK_LEAD = "End your answer with exactly one fenced block whose info string is agentx-plan: its opening line is exactly ```agentx-plan (three backticks, then agentx-plan, never json), and its closing line is three backticks. It holds one JSON object of this shape, and Rovara reads nothing else from your answer.";
+/**
+ * The planner's prompt for a step that has the answer tool (C-PLANTOOL): the document shape stays and the instruction to end the answer with a fenced block goes, so the prompt does not ask for the block and the tool in
+ * the same breath (G1206-280 leftover). A prompt that does not open with the lead (any other step's) is returned as it was.
+ */
+export declare function planPromptForAnswerTool(prompt: string): string;
 export {};

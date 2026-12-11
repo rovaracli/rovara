@@ -11,8 +11,11 @@ const MergeHead = z.object({ repositoryId: z.string().min(1).max(200), number: z
 /** PR-SYNC-2: the one status line of an open pull request about keeping it up to date (Code's fixed words, shown as they come), and whether "Update now" is offered beside it. */
 const BranchLine = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u).optional(), kind: z.string().min(1).max(40), text: z.string().min(1).max(600), updateNow: z.boolean() }).strict();
 export type BranchLineView = z.output<typeof BranchLine>;
+/** G1204-168: why one open draft pull request is still a draft (Code's words), the head the reason was read for, and whether "Mark ready for review" is offered beside it (or why not). */
+const DraftLine = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u), code: z.string().min(1).max(60), words: z.string().min(1).max(600), canMarkReady: z.boolean(), whyNot: z.string().min(1).max(600).optional() }).strict();
+export type DraftLineView = z.output<typeof DraftLine>;
 const MergeReadinessStrict = z.object({
- mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(), branch: z.array(BranchLine).max(32).optional(),
+ mayMerge: z.boolean(), ready: z.boolean(), message: z.string().max(400).optional(), reason: z.literal("ci_unreadable").optional(), risk: z.enum(["low", "medium", "high"]).optional(), heads: z.array(MergeHead).max(32).optional(), branch: z.array(BranchLine).max(32).optional(), draft: z.array(DraftLine).max(32).optional(),
  pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), url: z.string().url().max(2048).optional() }).strict()).max(32),
 }).strict();
 /** T2: a forward reader. A field a newer Cloud server adds is kept and ignored, and a risk word this page does not know reads as "unknown", which offers no Merge (`pressBound`; the page falls back to GitHub). */
@@ -21,6 +24,9 @@ export type MergeReadiness = z.output<typeof MergeReadinessReader>;
 /** PR-SYNC-2: what Code answers when it took an "Update now" press. */
 const MergeUpdateDone = z.object({ status: z.literal("UPDATE_REQUESTED"), pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive() }).strict()).max(32) }).strict();
 export const MergeUpdateDoneReader = forwardReader(MergeUpdateDone);
+/** G1204-168: what Code answers when it took a "Mark ready for review" press. */
+const MergeReadyDone = z.object({ status: z.literal("MARKED_READY"), pullRequests: z.array(z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive() }).strict()).max(32) }).strict();
+export const MergeReadyDoneReader = forwardReader(MergeReadyDone);
 export function createSessionActions(host: AppHost) {
  const api = createApiClient(sessionWriteHost(host)), path = (id: string) => "/v1/app/sessions/" + encodeURIComponent(SessionIdSchema.parse(id));
  // Only a structured confirmation may pass through a 202; an outcome-shaped
@@ -45,6 +51,12 @@ export function createSessionActions(host: AppHost) {
   mergeUpdate: (id: string, expectedHeads: ReadonlyArray<{ repositoryId: string; number: number; headSha: string }>) => {
    if (expectedHeads.length === 0) throw new Error("An update is never sent without the heads the person saw.");
    return postWithTimeout(() => api.send("POST", path(id) + "/merge/update", { expectedHeads: expectedHeads.map(({ repositoryId, number, headSha }) => ({ repositoryId, number, headSha })) }, MergeUpdateDoneReader, { retry: "never" }));
+  },
+  // G1204-168: "Mark ready for review" beside a draft pull request's reason: takes the named drafts out of draft (never merges). It names the heads the person was shown (Code refuses one that moved) and nothing else; Code decides who may.
+  // The same press twice is the same ask (a draft already ready is answered by Code), so no request id and nothing kept across a reload.
+  markReady: (id: string, expectedHeads: ReadonlyArray<{ repositoryId: string; number: number; headSha: string }>) => {
+   if (expectedHeads.length === 0) throw new Error("Mark ready is never sent without the heads the person saw.");
+   return postWithTimeout(() => api.send("POST", path(id) + "/merge/ready", { expectedHeads: expectedHeads.map(({ repositoryId, number, headSha }) => ({ repositoryId, number, headSha })) }, MergeReadyDoneReader, { retry: "never" }));
   },
   // Understand's questions: `round` and `revision` are the ones the page read, so a stale form is refused by the server (INTENT_NOT_WAITING) rather than answered late.
   answer: (id: string, body: { requestId: string; round: number; revision: number; answers: Array<{ questionId: string; optionId?: string; text?: string }> }) => api.send("POST", path(id) + "/answers", body, SessionResponseReaderSchema, { retry: "never" }),

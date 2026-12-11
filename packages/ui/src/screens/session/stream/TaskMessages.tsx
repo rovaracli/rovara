@@ -28,7 +28,7 @@ export function MessageLine({ message, viewerId }: { message: ShownMessage; view
  * The box a person writes to Rovara in while it builds (Batch 1204AE). It sends a message, never a stop: Rovara keeps working and reads it at its next step (or live, if a step is running). Stop is a separate
  * button in the Now bar. Offered only by the page, and only while the task builds, Code takes messages and Code says this person may send (`canMessage`).
  */
-export function TaskMessageBox({ sessionId, onSent }: { sessionId: string; onSent: (message: TaskMessageView | undefined) => void }) {
+export function TaskMessageBox({ sessionId, onSent, label = MESSAGE_LABEL }: { sessionId: string; onSent: (message: TaskMessageView | undefined) => void; /** The box's name; the task view passes "Ask for changes" where that button opens it. */ label?: string }) {
  const host = useAppHost(), query = useQueryClient(), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
  // One request id per message: a press that is repeated (a slow answer, a second click) is the same message, which Code saves once.
  const requestId = useRef<string | undefined>(undefined), pending = useRef(false);
@@ -44,9 +44,9 @@ export function TaskMessageBox({ sessionId, onSent }: { sessionId: string; onSen
   } catch (failure) { setError(failure instanceof ApiError && failure.message !== "" ? failure.message : MESSAGE_FAILED_WORDS); }
   finally { pending.current = false;setBusy(false); }
  }
- return <Paper component="form" withBorder p="sm" aria-label={MESSAGE_LABEL} data-testid="message-box" onSubmit={(event: React.FormEvent) => { event.preventDefault();void send(); }}>
+ return <Paper component="form" withBorder p="sm" aria-label={label} data-testid="message-box" onSubmit={(event: React.FormEvent) => { event.preventDefault();void send(); }}>
   <Stack gap="xs">
-   <TextArea label={MESSAGE_LABEL} value={text} rows={2} placeholder={MESSAGE_PLACEHOLDER} disabled={busy} onChange={event => { setText(event.target.value);requestId.current = undefined; }}
+   <TextArea label={label} value={text} rows={2} placeholder={MESSAGE_PLACEHOLDER} disabled={busy} onChange={event => { setText(event.target.value);requestId.current = undefined; }}
     {...(tooLong ? { error: "Too long. A message can be up to " + TASK_MESSAGE_MAX_CHARS.toLocaleString("en-US") + " characters." } : {})} />
    <Group gap="sm" wrap="wrap" align="center">
     <Text size="xs" c="dimmed" data-testid="message-size" data-over={tooLong ? "" : undefined}>{sizeWords(text.length, TASK_MESSAGE_MAX_CHARS)}</Text>

@@ -5,7 +5,11 @@
 import { useMemo, useState } from "react";
 import type { OneTaskView, TaskViewAction, TaskViewStatus } from "@agentx/contracts/web";
 import { useNeedsYou, type NeedsYou } from "./needs-you.js";
-import { useWorkTasks, type ReadTask } from "./work-read.js";
+import { useWorkTasks, waitsInLine, type ReadTask } from "./work-read.js";
+import { homeExtras, type ApprovedBy } from "./home-extras.js";
+import { taskMerged } from "./task-merged.js";
+import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
+import { MACHINE_START_WORDS } from "../text/machine-start.js";
 
 /** How long a finished task stays under "Recently done". */
 export const RECENTLY_DONE_DAYS = 7;
@@ -20,8 +24,30 @@ export const STATUS_WORDS: Readonly<Record<TaskViewStatus, string>> = Object.fre
 const OUTCOME_WORDS: Readonly<Record<string, string>> = Object.freeze({ merged: "Merged", answered: "Answered", closed: "Closed" });
 const PROOF_WORDS: Readonly<Record<string, string>> = Object.freeze({ proven: "Proven", partly_proven: "Partly proven", not_proven: "Not proven", could_not_run: "Couldn't check" });
 
+/** The four proof states a merge row counts (mocks 12-11 frame 01): Proven, Not proven, Couldn't check, Failed. */
+export interface ProofCounts { proven: number; notProven: number; couldNotCheck: number; failed: number }
 export interface TodayRow {
  id: string;
+ /** What is asked, in a few words ("Approve the plan", "Merge pull request #41", "Stopped: the pull request conflicts with main"): from the gate or stop Code sent. Absent on a row that asks nothing. */
+ ask?: string | undefined;
+ /** Why it came to this reader (Code's sentence, when it sends one). */
+ reason?: string | undefined;
+ /** Who decided (the Tasks list says who can decide; Home does not). */
+ approvedBy?: ApprovedBy | undefined;
+ /** A task waiting in line: its place and why, as one line. */
+ queue?: QueueRowLine | undefined;
+ /** The machine is starting: the row counts under Running and says "Starting". */
+ starting?: boolean | undefined;
+ /** The one action may be pressed on the row (Code says it is low risk); else it opens the task. */
+ direct?: boolean | undefined;
+ /** The other actions Code offers (at most two), each opens the task at that action. */
+ secondary?: readonly TaskViewAction[] | undefined;
+ proofCounts?: ProofCounts | undefined;
+ /** Cloud's session id and the view's version: what pressing the one action on the row sends. */
+ sessionId?: string | undefined;
+ version?: number | undefined;
+ /** The pull request this row asks about, for its address. */
+ pullRequest?: { number: number; url: string } | undefined;
  title: string;
  project: string;
  status: TaskViewStatus;
@@ -30,6 +56,8 @@ export interface TodayRow {
  headline: string;
  /** The one primary action Code offers this reader, if any. */
  action?: TaskViewAction | undefined;
+ /** A question's answer options, when Code sends them (`needs.options`): the row shows them as buttons. Without them the row keeps "Answer the question". */
+ answers?: readonly string[] | undefined;
  /** The proof in one line, on a row that asks for a merge ("Proven 2 of 2 · 1 not checked"). */
  proofLine?: string | undefined;
  updatedAt: string;
@@ -64,13 +92,51 @@ function legacyRow(task: ReadTask, need: string | undefined, line: string): Toda
  return { id: task.taskId, title: task.title, project: task.project, status: "needs_you", word: "Needs you", headline: need === undefined ? line : line === "" ? need : `${need} · ${line}`, updatedAt: task.updatedAt, to: taskPath(task) };
 }
 
+/** The proof as four counts: requirements proven and not proven, what could not be checked, and checks that failed. Undefined when there is nothing to count. */
+export function proofCounts(view: Pick<OneTaskView, "proof">): ProofCounts | undefined {
+ const { requirements, checks, notChecked } = view.proof;
+ const counts = { proven: requirements.filter(one => one.status === "proven").length, notProven: requirements.filter(one => one.status === "not_proven").length, couldNotCheck: notChecked.length + requirements.filter(one => one.status === "not_checked").length, failed: checks.filter(check => check.result === "fail" || check.result === "failing_before").length };
+ return counts.proven + counts.notProven + counts.couldNotCheck + counts.failed === 0 ? undefined : counts;
+}
+
+const lowerFirst = (value: string) => value.slice(0, 1).toLowerCase() + value.slice(1);
+const WAIT_ASK: Readonly<Record<string, string>> = Object.freeze({ PLAN_APPROVAL: "Approve the plan", QUESTION: "Answer a question", REVIEW_FINDINGS: "Look at the review findings", RISK_ACCEPT: "Decide about a risk", TASK_LIMIT_REACHED: "Raise the limit or stop the task", TEAMMATE_REVIEW: "Review the pull request on GitHub" });
+/** What a row asks, in a few words, from the gate or the stop Code sent. A merge names its pull request. */
+export function askOf(view: OneTaskView): string | undefined {
+ if (view.status === "stopped") return view.stop === undefined ? "Stopped" : `Stopped: ${lowerFirst(view.stop.cause.trim().replace(/\.$/u, ""))}`;
+ if (view.status !== "needs_you") return undefined;
+ const pull = view.prs.find(one => one.state === "open" || one.state === "draft");
+ if (view.wait?.code === "READY_TO_MERGE") return pull === undefined ? "Merge the pull request" : `Merge pull request #${String(pull.number)}`;
+ if (view.wait?.code === "TEAMMATE_REVIEW" && pull !== undefined) return `Review pull request #${String(pull.number)} on GitHub`;
+ return view.wait === undefined ? undefined : WAIT_ASK[view.wait.code];
+}
+/** The sentence under the ask: Code's headline without the ask repeated at its start ("Approve the plan · 3 files" under "Approve the plan" reads "3 files"). */
+export function bodyOf(headline: string, ask: string | undefined): string {
+ const trimmed = headline.trim();
+ if (ask === undefined || !trimmed.toLowerCase().startsWith(ask.toLowerCase())) return trimmed;
+ return trimmed.slice(ask.length).replace(/^[\s.\u00b7:,-]+/u, "");
+}
+
 function rowOf(task: ReadTask, view: OneTaskView): TodayRow {
- const word = view.status === "done" && view.outcome !== undefined ? `${STATUS_WORDS.done} · ${OUTCOME_WORDS[view.outcome] ?? ""}` : STATUS_WORDS[view.status];
+ const extras = homeExtras(view), starting = (task.status === "STARTING" || extras.starting === true) && !waitsInLine(task) && view.status !== "needs_you" && view.status !== "stopped" && view.status !== "done";
+ const word = view.status === "done" && view.outcome !== undefined ? `${STATUS_WORDS.done} · ${OUTCOME_WORDS[view.outcome] ?? ""}` : starting ? "Starting" : view.status === "queued" ? "Waiting to start" : STATUS_WORDS[view.status];
  const merging = view.wait?.code === "READY_TO_MERGE" || view.prs.some(pr => pr.state === "open");
+ const ask = askOf(view), queue = view.status === "queued" || waitsInLine(task) ? queueRowLine(task) ?? queueNoteLine(extras.queue) : undefined, pull = view.prs.find(one => one.state === "open" || one.state === "draft"), counts = view.status === "needs_you" && merging ? proofCounts(view) : undefined;
  return {
-  id: task.taskId, title: view.title.trim() === "" ? task.title : view.title, project: view.project.name, status: view.status, word, headline: view.headline,
+  id: task.taskId, title: view.title.trim() === "" ? task.title : view.title, project: view.project.name, status: view.status, word, headline: starting ? MACHINE_START_WORDS : bodyOf(view.headline, ask),
+  ...(ask === undefined ? {} : { ask }),
   ...(view.action === undefined ? {} : { action: view.action }),
+  ...(view.secondary.length === 0 ? {} : { secondary: view.secondary }),
   ...(view.status === "needs_you" && merging ? { proofLine: proofLine(view) } : {}),
+  ...(counts === undefined ? {} : { proofCounts: counts }),
+  ...(view.wait?.code === "QUESTION" && extras.needs?.options !== undefined ? { answers: extras.needs.options } : {}),
+  ...(extras.reason === undefined ? {} : { reason: extras.reason }),
+  ...(extras.approvedBy === undefined ? {} : { approvedBy: extras.approvedBy }),
+  ...(extras.direct === true ? { direct: true } : {}),
+  ...(queue === undefined ? {} : { queue }),
+  ...(starting ? { starting: true } : {}),
+  ...(task.sessionId === undefined ? {} : { sessionId: task.sessionId, version: view.version }),
+  ...(pull === undefined ? {} : { pullRequest: { number: pull.number, url: pull.url } }),
   updatedAt: view.updatedAt, to: taskPath(task),
  };
 }
@@ -102,13 +168,22 @@ export function todayOf(tasks: readonly ReadTask[], now: Date, legacy?: NeedsYou
 }
 
 /**
+ * Whether any row still lacks Code's task view and could still need a person. A finished task (closed, cancelled, merged, succeeded, failed or interrupted) has no view and nothing to ask, so it never brings the old reads in.
+ */
+export function lackingView(tasks: readonly ReadTask[] | undefined): boolean {
+ const finished = new Set<string | undefined>(["CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "INTERRUPTED"]);
+ return tasks?.some(task => task.view === undefined && !finished.has(task.status) && !taskMerged(task)) ?? false;
+}
+
+/**
  * Today's lists from the one task-list read. `poll` (the Today page only) reads it again every TODAY_REFRESH_MS while visible; the sidebar reads it once and shares the result.
  * `count` is the one "Needs you" number the sidebar says too. While a row lacks a view, the old count's reads join in (and only then), and the lists wait for them.
  */
 export function useToday(enabled = true, poll = false) {
  const [legacy, setLegacy] = useState(false);
  const tasks = useWorkTasks(enabled, poll ? (legacy ? TODAY_LEGACY_REFRESH_MS : TODAY_REFRESH_MS) : undefined);
- const lacking = tasks.data?.some(task => task.view === undefined) ?? false;
+ // A finished task has no view (Code sends none for it) and nothing to ask: only a row that could still need a person brings the old reads in.
+ const lacking = lackingView(tasks.data);
  if (lacking !== legacy) setLegacy(lacking);
  const old = useNeedsYou(enabled && lacking);
  const today = useMemo(() => tasks.data === undefined || (lacking && old.needs === undefined) ? undefined : todayOf(tasks.data, new Date(), lacking ? old.needs : undefined), [tasks.data, lacking, old.needs]);

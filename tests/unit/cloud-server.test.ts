@@ -40,6 +40,8 @@ function fakeCode() {
   const mergeAnswers = new Map<string, { status: number; body: unknown }>();
   // PR-SYNC-2: what Code answers on "Update now" (unset: Code's unknown-route 404).
   let updateAnswer: { status: number; body: unknown } | undefined;
+  // G1204-168: what Code answers on "Mark ready for review" (unset: Code's unknown-route 404).
+  let readyAnswer: { status: number; body: unknown } | undefined;
   let revokeFails = false;
   // A legacy Code install: its API gateway answers 401 on paths Code does not serve, whatever the token (Rovara-cloud: the sign-in loop of 2026-11-19).
   let gatewayRefused: string | undefined;
@@ -143,6 +145,7 @@ function fakeCode() {
       if (decisionReplyLost) return respond(401, { error: { code: "AUTH_REQUIRED" } });
       return respond(200, { task });
     }
+    if (url.pathname === `/v1/app/tasks/${TASK_ID}/merge/ready` && call.method === "POST" && readyAnswer !== undefined) return respond(readyAnswer.status, readyAnswer.body);
     if (url.pathname === `/v1/app/tasks/${TASK_ID}/merge/update` && call.method === "POST" && updateAnswer !== undefined) return respond(updateAnswer.status, updateAnswer.body);
     if (url.pathname === `/v1/app/tasks/${TASK_ID}/merge` && mergeAnswers.has(call.method)) { const a = mergeAnswers.get(call.method)!; return respond(a.status, a.body); }
     if (url.pathname === `/v1/dev/tasks/${TASK_ID}/people` && call.method === "GET") return respond(200, { view: { revision: peopleRevision } });
@@ -175,6 +178,7 @@ function fakeCode() {
     loseDecisionReply: () => { decisionReplyLost = true; },
     answerMerge: (method: "GET" | "POST", status: number, body: unknown) => { mergeAnswers.set(method, { status, body }); },
     answerMergeUpdate: (status: number, body: unknown) => { updateAnswer = { status, body }; },
+    answerMergeReady: (status: number, body: unknown) => { readyAnswer = { status, body }; },
     failRevoke: () => { revokeFails = true; },
     /** Code's gateway answers 401 on every path under this prefix from now on, as a legacy install does for /v1/app/*. */
     refuseAtGateway: (prefix: string) => { gatewayRefused = prefix; },
@@ -1558,6 +1562,70 @@ describe("the status line and Update now through Code (PR-SYNC-2)", () => {
     code.answerMergeUpdate(200, { status: "SOMETHING_ELSE", pullRequests: [] });
     expect((await send())!.status).toBe(502);
     code.answerMergeUpdate(500, { oops: true });
+    expect((JSON.parse((await send())!.body) as { error: { code: string } }).error.code).toBe("MERGE_FAILED");
+  });
+});
+
+describe("the draft reasons and Mark ready for review through Code (G1204-168)", () => {
+  const PULL = { repositoryId: "payments-api", number: 42, url: "https://github.com/acme/payments-api/pull/42" };
+  const HEAD = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40) };
+  const DRAFT = { repositoryId: "payments-api", number: 42, headSha: "a".repeat(40), code: "autonomy_suggest", words: "This pull request is a draft because this project's agents only suggest changes.", canMarkReady: true };
+  const begin = async () => {
+    const world = setUp();
+    const auth = await world.signIn();
+    const started = await world.call("POST", "/v1/web/projects/payments/code", { ...auth, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the README typo" } } });
+    const { sessionId } = JSON.parse(started!.body) as { sessionId: string };
+    return { ...world, auth, sessionId, readyCalls: () => world.code.calls.filter((entry) => entry.path.endsWith("/merge/ready")) };
+  };
+
+  it("passes Code's draft list through on the readiness read, each line checked; a line that does not read is left out, never a reason to refuse the answer", async () => {
+    const { call, auth, sessionId, code } = await begin();
+    const blocked = { ...DRAFT, number: 43, canMarkReady: false, whyNot: "Rovara is still waiting for its checks to finish." };
+    const bad = [{ ...DRAFT, words: "<b>hi</b>" }, { ...DRAFT, code: "Has Caps" }, { ...DRAFT, canMarkReady: "yes" }, { ...DRAFT, headSha: "zz" }, { ...DRAFT, number: -1 }, { ...DRAFT, repositoryId: "no way" }, null, "x"];
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], draft: [DRAFT, blocked, ...bad] });
+    const read = await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie });
+    expect(read!.status).toBe(200);
+    expect(JSON.parse(read!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL], draft: [DRAFT, blocked] });
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], draft: "nonsense" });
+    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).toEqual({ mayMerge: true, ready: false, pullRequests: [PULL] });
+    code.answerMerge("GET", 200, { mayMerge: true, ready: false, pullRequests: [PULL], draft: Array.from({ length: 40 }, () => DRAFT) });
+    expect(JSON.parse((await call("GET", `/v1/web/sessions/${sessionId}/merge`, { cookie: auth.cookie }))!.body)).not.toHaveProperty("draft");
+  });
+
+  it("forwards Mark ready for review with exactly the heads the person was shown, as the person", async () => {
+    const { call, auth, sessionId, code, readyCalls } = await begin();
+    code.answerMergeReady(200, { status: "MARKED_READY", pullRequests: [{ repositoryId: "payments-api", number: 42 }] });
+    const pressed = await call("POST", `/v1/web/sessions/${sessionId}/merge/ready`, { ...auth, body: { expectedHeads: [HEAD] } });
+    expect(pressed!.status).toBe(200);
+    expect(JSON.parse(pressed!.body)).toEqual({ status: "MARKED_READY", pullRequests: [{ repositoryId: "payments-api", number: 42 }] });
+    expect(readyCalls().map((entry) => [entry.method, entry.path])).toEqual([["POST", `/v1/app/tasks/${code.taskId}/merge/ready`]]);
+    expect(JSON.parse(readyCalls()[0]!.body!)).toEqual({ expectedHeads: [HEAD] });
+  });
+
+  it("refuses a body that names anything but the heads, a query, and a session that is not the person's, without asking Code", async () => {
+    const { call, auth, sessionId, readyCalls } = await begin();
+    for (const body of [{}, { expectedHeads: [] }, { expectedHeads: [HEAD], requestId: "x" }, { expectedHeads: [{ ...HEAD, headSha: "zz" }] }, { expectedHeads: [{ ...HEAD, extra: 1 }] }, [HEAD]]) {
+      expect((await call("POST", `/v1/web/sessions/${sessionId}/merge/ready`, { ...auth, body }))!.status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call("POST", `/v1/web/sessions/${sessionId}/merge/ready?as=admin`, { ...auth, body: { expectedHeads: [HEAD] } }))!.status).toBe(400);
+    expect((await call("POST", "/v1/web/sessions/ses_00000000000000000000/merge/ready", { ...auth, body: { expectedHeads: [HEAD] } }))!.status).toBe(404);
+    expect((await call("GET", `/v1/web/sessions/${sessionId}/merge/ready`, { cookie: auth.cookie }))!.status).toBeGreaterThanOrEqual(400);
+    expect(readyCalls()).toEqual([]);
+  });
+
+  it("says Code's own words for its refusals, an old Code's unknown route as not available yet, and never claims a result it cannot read", async () => {
+    const { call, auth, sessionId, code } = await begin();
+    const send = () => call("POST", `/v1/web/sessions/${sessionId}/merge/ready`, { ...auth, body: { expectedHeads: [HEAD] } });
+    const notYet = await send();
+    expect([notYet!.status, (JSON.parse(notYet!.body) as { error: { message: string } }).error.message]).toEqual([501, "Mark ready for review isn't available on this Rovara yet. Mark the pull request ready on GitHub."]);
+    code.answerMergeReady(409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } });
+    const moved = await send();
+    expect([moved!.status, JSON.parse(moved!.body)]).toEqual([409, { error: { code: "MERGE_NOT_READY", message: "This pull request changed since you looked. Reload the page and try again." } }]);
+    code.answerMergeReady(403, { error: { code: "FORBIDDEN", message: "Only the task's owner, a co-owner, a project admin or a company admin can merge this task." } });
+    expect((await send())!.status).toBe(403);
+    code.answerMergeReady(200, { status: "SOMETHING_ELSE", pullRequests: [] });
+    expect((await send())!.status).toBe(502);
+    code.answerMergeReady(500, { oops: true });
     expect((JSON.parse((await send())!.body) as { error: { code: string } }).error.code).toBe("MERGE_FAILED");
   });
 });

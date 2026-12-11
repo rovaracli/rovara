@@ -13,6 +13,7 @@ import { nextWords } from "../text/task-words.js";
 import { startedFromText } from "./started-from.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 import { endedWords } from "./ended-words.js";
+import { MACHINE_START_WORDS } from "../text/machine-start.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -293,7 +294,7 @@ const STAGE_STEP: Record<string, Step> = {
  UNDERSTAND: "request", PLAN: "spec", PLAN_CRITIQUE: "spec", PLAN_REVIEW: "spec", IMPLEMENT: "build", VERIFY: "proof", REVIEW: "proof", PULL_REQUEST: "pull_request", WAIT_FOR_MERGE: "pull_request", MERGED: "merged",
 };
 const STAGE_WORDS: Record<string, string> = {
- UNDERSTAND: "Reading the request", PLAN: "Writing the spec", PLAN_CRITIQUE: "Checking the spec", PLAN_REVIEW: "Spec ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
+ UNDERSTAND: "Reading the request", PLAN: "Writing the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
 };
 /** A Quick task has no spec: it writes a plan from the request, so its stages are worded as a plan and its work as "working". */
 const QUICK_STAGE_WORDS: Record<string, string> = { PLAN: "Working on the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review" };
@@ -355,9 +356,9 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
   if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
   return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
- if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: "Review plan", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  // A task whose pull request is open waits for a person to review and merge it: it needs the person, and Home and Inbox list it the same way.
- if (state === "WAITING" && stage === "WAIT_FOR_MERGE" && pullOpen(task)) return { ...base, group: "you", tone: "ok", need: "Review the pull request", line: "Pull request open. Waiting for you to review and merge", waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING" && stage === "WAIT_FOR_MERGE" && pullOpen(task)) return { ...base, group: "you", tone: "ok", need: "Review the pull request", line: "Pull request open", waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task Rovara answered without changing code is "Answered", never "Finished" (Code outcome ANSWERED on the old shape: status SUCCEEDED; or its own ANSWERED status).
  if (task.outcome === "ANSWERED" || task.workflow?.outcome === "ANSWERED" || (task.status as string | undefined) === "ANSWERED") return { ...base, ...none, group: "done", tone: "ok", line: ANSWERED_ROW_WORDS };
@@ -522,9 +523,11 @@ export function useOrgSpend(admin: boolean = true) { const api = useWorkReads();
 /** Where a row with Code's task view is listed, and how it reads: the six status words map to the list's groups one to one; the line is Code's headline; "needs" is the view's own action for this person. */
 const VIEW_GROUPS: Readonly<Record<OneTaskView["status"], Group>> = { needs_you: "you", working: "run", queued: "run", waiting: "others", done: "done", stopped: "others" };
 function viewRow(view: OneTaskView, base: Omit<WorkRow, "group" | "tone" | "need" | "line" | "waitingSince" | "stale">, now: Date): WorkRow {
+ // A task whose machine is starting says only that (never Code's "Building. Running tests" headline, which is about a step that has not begun).
+ const starting = base.task.status === "STARTING" && !waitsInLine(base.task) && (view.status === "working" || view.status === "queued");
  const mine = view.status === "needs_you" || (view.status === "stopped" && view.move.who === "you");
  const group: Group = mine ? "you" : VIEW_GROUPS[view.status];
  const tone: Tone = view.status === "needs_you" ? "wait" : view.status === "stopped" ? (mine ? "bad" : "idle") : view.status === "done" ? (view.outcome === "closed" ? "idle" : "ok") : view.status === "working" ? "run" : "idle";
  const waitingSince = view.wait?.since ?? view.updatedAt;
- return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: starting ? MACHINE_START_WORDS : view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
 }

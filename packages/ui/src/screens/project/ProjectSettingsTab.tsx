@@ -3,7 +3,7 @@
 // the AI and spend limit. Code decides who may do each; every control shows only what Code offers this person.
 import { useEffect } from "react";
 import { useLocation } from "react-router";
-import { Stack, Title } from "@mantine/core";
+import { Paper, Stack, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppProjectLifecycleSchema, PROJECT_LIFECYCLE_WORDS } from "@agentx/contracts/web";
@@ -30,12 +30,16 @@ import { WeeklySummaryRow } from "./lessons/WeeklySummaryRow.js";
 function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
  return <Stack component="section" gap="md" miw={0} aria-label={title} {...(id === undefined ? {} : { id })}><Title order={2} size="h3">{title}</Title>{children}</Stack>;
 }
+/** The card of the mocks (12-11 frame 08): a heading and its controls in one bordered box, one box per kind of setting, all the same width. */
+function Card({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
+ return <Paper component="section" withBorder p="lg" radius="md" miw={0} aria-label={title} {...(id === undefined ? {} : { id })} data-testid={id === undefined ? undefined : "settings-card-" + id}><Stack gap="md"><Title order={2} size="h4" fw={600}>{title}</Title>{children}</Stack></Paper>;
+}
 
 /** Notifications: the weekly summary of lessons in chat (it used to sit under What Rovara has learned). The same control and the same permissions; nothing is drawn where Code does not serve it. */
 export function Notifications({ project }: { project: string }) {
  const summary = useWeeklySummary(project), mode = useLessonMode(project);
  if (!summary.isSuccess) return null;
- return <Section title="Notifications" id="notifications"><WeeklySummaryRow project={project} mode={mode.data?.effective ?? "off"} /></Section>;
+ return <Card title="Notifications" id="notifications"><WeeklySummaryRow project={project} mode={mode.data?.effective ?? "off"} /></Card>;
 }
 
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
@@ -65,23 +69,22 @@ export function ProjectSettingsTab({ project, canEdit, repositories = [] }: { pr
  useEffect(() => { if (me.data !== undefined && hash.length > 1) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.(); }, [me.data, hash]);
  if (me.data === undefined) return me.isError ? <p role="alert">Couldn't load your account. Reload this page.</p> : <Skeleton label="Loading Project settings" />;
  const scope: AdminContext = { orgId: me.data.org.orgId, company: me.data.org.name, developerId: me.data.developer.id, role: me.data.developer.orgRole === "owner" || me.data.developer.orgRole === "admin" ? me.data.developer.orgRole : "member", checking: me.isFetching };
- // The order of the approved mock: General, Money, Where tasks can start, People, then the optional extras, and Archive last (a quiet section at the foot).
+ // The order of the mock (12-11 frame 08): People, Where tasks can start, the limit for one task, Notifications. Then the optional extras, and Archive last (a quiet section at the foot).
  return <ProjectScopeContext.Provider value={scope}><Stack gap="xl" className="rv-project-settings" data-testid="project-settings">
+  <Card title="People in this project" id="people">
+   <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
+  </Card>
+  <Card title="Where tasks can start">
+   <ProjectIntegrations project={project} canEdit={canEdit} />
+   <TicketUpdatesSettings project={project} />
+  </Card>
+  {/* The limit has its own heading and is the card's whole content; the monthly limits and the company's "AI models for each step" link are elsewhere (Spending limits, How we work). */}
+  <Paper component="div" withBorder p="lg" radius="md" miw={0} data-testid="settings-card-limit"><ProjectSpendLimits key={`spend:${scope.orgId}:${scope.developerId}:${project}`} project={project} developerId={scope.developerId} /></Paper>
+  <Notifications project={project} />
   <Section title="General">
    {canEdit && <AiForAppCard project={project} companyAdmin={scope.role !== "member"} />}
    <LocalToolsSetting key={`local-tools:${scope.orgId}:${scope.developerId}:${project}`} project={project} />
   </Section>
-  <Section title="Money">
-   {/* The company's "AI models for each step" link is in How we work, further down this same tab (one-plan C.3), for owners and admins only. */}<ProjectSpendLimits key={`spend:${scope.orgId}:${scope.developerId}:${project}`} project={project} developerId={scope.developerId} />
-  </Section>
-  <Section title="Where tasks can start">
-   <ProjectIntegrations project={project} canEdit={canEdit} />
-   <TicketUpdatesSettings project={project} />
-  </Section>
-  <Section title="People in this project" id="people">
-   <ProjectPeople key={`people:${scope.orgId}:${scope.developerId}:${project}`} name={project} />
-  </Section>
-  <Notifications project={project} />
   {canEdit && <AlsoSetUp project={project} companyAdmin={scope.role !== "member"} repositories={repositories} />}
   <Lifecycle project={project} scope={scope} />
  </Stack></ProjectScopeContext.Provider>;

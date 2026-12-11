@@ -215,9 +215,9 @@ export declare const ChannelActionSchema: z.ZodObject<{
                     person: "person";
                     select: "select";
                     multiline: "multiline";
+                    radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
-                    radio: "radio";
                 }>;
                 label: z.ZodString;
                 optional: z.ZodOptional<z.ZodBoolean>;
@@ -242,9 +242,9 @@ export declare const ChannelActionSchema: z.ZodObject<{
                 person: "person";
                 select: "select";
                 multiline: "multiline";
+                radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
-                radio: "radio";
             }>;
             value: z.ZodOptional<z.ZodString>;
             values: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -318,9 +318,9 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         person: "person";
                         select: "select";
                         multiline: "multiline";
+                        radio: "radio";
                         multiselect: "multiselect";
                         checkboxes: "checkboxes";
-                        radio: "radio";
                     }>;
                     label: z.ZodString;
                     optional: z.ZodOptional<z.ZodBoolean>;
@@ -345,9 +345,9 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     person: "person";
                     select: "select";
                     multiline: "multiline";
+                    radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
-                    radio: "radio";
                 }>;
                 value: z.ZodOptional<z.ZodString>;
                 values: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -1808,9 +1808,9 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 person: "person";
                 select: "select";
                 multiline: "multiline";
+                radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
-                radio: "radio";
             }>;
             label: z.ZodString;
             optional: z.ZodOptional<z.ZodBoolean>;

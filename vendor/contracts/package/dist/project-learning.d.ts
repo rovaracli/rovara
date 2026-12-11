@@ -293,8 +293,8 @@ export declare const LearningCompanySettingsBodySchema: z.ZodObject<{
 }, z.core.$strict>;
 export declare const LearningProposalDecisionBodySchema: z.ZodObject<{
     decision: z.ZodEnum<{
-        approve: "approve";
         decline: "decline";
+        approve: "approve";
     }>;
     soleOwnerAcknowledged: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;

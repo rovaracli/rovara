@@ -292,6 +292,28 @@ export declare const ACTION_WORDS: Readonly<Record<TaskActionId, {
     label: string;
     done: string;
 }>>;
+/**
+ * THE ONE table of "not allowed" refusals (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): what a person who may not take a move is told, on every surface that refuses it: the web's action door, the Slack buttons, the Slack Stop button and Linear's
+ * Stop and messages. The same refusal reads the same on all four. Keyed by the action's id (`task.message` is a message to Rovara while it works). Fixed words, no name, no model text.
+ */
+export declare const NOT_ALLOWED_WORDS: Readonly<Record<TaskActionId | "task.message", string>>;
+/** What a person who may not take this move is told; any other (or no) move is the owner's plain refusal. */
+export declare const notAllowedWords: (actionId?: string) => string;
+/** What the asker, the co-owners and every other reader are told while a plan waits at the admin-only spending rule. Never a dollar figure: a channel's text is read by more people than the task. */
+export declare const ADMIN_WAIT_WORDS = "Waiting for a company admin to approve. It's over the company's spending limit for one task.";
+/** The most admin names a view or a message lists; the rest are counted ("and 3 more"). */
+export declare const ADMIN_NAMES_MAX = 5;
+/** The admins as one phrase: "Ana, Ben and Cy", or the first five and a count. Empty for none. The names are display names the caller has already made safe. */
+export declare function adminNamesPhrase(names: readonly string[], more?: number): string;
+/** The line the view, Slack and the ticket add under the words: who the admins are. Empty when none is known. */
+export declare const adminWaitNamesLine: (names: readonly string[], more?: number) => string;
+/** The "Remind the admins" action: once an hour per task. */
+export declare const REMIND_ADMINS_EVERY_MINUTES = 60;
+export declare const remindAdminsTooSoonWords: (nextAtIso: string) => string;
+/** What each admin is sent: the asker's name and why it needs an admin, no dollar figure. The task's title and link ride on the line the notice carries. */
+export declare const adminReminderWords: (askerName: string) => string;
+/** What the task's timeline says once the admins were reminded. */
+export declare const REMINDED_ADMINS_WORDS = "Reminded the admins";
 /** The retry's label, by the step that stopped. */
 export declare function stepRetryLabel(stage: string): string;
 /** LOST-RUN-ACTUAL-SPEND: the stable code of a run that was lost (its machine stopped, or it was stopped before its usage arrived), through no fault of the person. */

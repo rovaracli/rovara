@@ -1,6 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.2, Appendix C.1 and C.2): how the task page SAYS what Code's task view already decided. Nothing here chooses a status, an action or who must move (P1): each
 // function turns one field of the view into words, and the six status words are the only status words the page uses. Pure, so the list, the page and the tests share one table.
-import type { NotCheckedItem, OneTaskView, ProofCheck, ProofLevel, ProofSummary, StopFixer, TaskSourceKind, TaskViewStage, TaskViewStatus } from "@agentx/contracts/web";
+import { PROOF_SHOWN_WORDS, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage, type TaskViewStatus } from "@agentx/contracts/web";
 
 /** The six status words (section 5.3). Nothing else is ever a task's status on screen. */
 export const STATUS_WORDS: Readonly<Record<TaskViewStatus, string>> = {
@@ -17,6 +17,9 @@ export function statusTone(view: Pick<OneTaskView, "status" | "outcome" | "move"
  return "neutral";
 }
 
+/** The status colour of a tone (colour is never alone: every tone also has its words). */
+export const TONE_COLOR: Record<string, string | undefined> = { attention: "var(--rv-status-needs-you)", ok: "var(--rv-status-done)", bad: "var(--rv-status-failed)" };
+
 /** Who a gate or a stop waits on, as a phrase ("an admin", "Dana"), from the view's `move`. Undefined when it is this reader, Rovara or nobody. */
 export function waitingOn(move: OneTaskView["move"]): string | undefined {
  if (move.who === "person") return move.person?.name;
@@ -24,10 +27,13 @@ export function waitingOn(move: OneTaskView["move"]): string | undefined {
  return undefined;
 }
 
-/** The status line as the pill shows it: "Done · Merged", "Stopped · waiting on an admin", "Waiting on Dana", or the word alone. */
-export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move">): string {
+/** The status line as the pill shows it: "Done · Merged", "Stopped · a check still fails" (the stop's short reason), "Stopped · waiting on an admin", "Waiting on Dana", or the word alone. */
+export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"> & { stop?: Pick<NonNullable<OneTaskView["stop"]>, "short"> | undefined }): string {
  const word = STATUS_WORDS[view.status];
  if (view.status === "done" && view.outcome !== undefined) return `${word} · ${OUTCOME_WORDS[view.outcome]}`;
+ // A stop says why in the pill ("Stopped · a check still fails", mock 09): Code's own short reason, as sent.
+ const why = view.status === "stopped" ? view.stop?.short?.trim() : undefined;
+ if (why !== undefined && why !== "") return `${word} · ${why}`;
  const other = waitingOn(view.move);
  if (view.status === "stopped" && other !== undefined) return `${word} · waiting on ${other}`;
  if (view.status === "waiting" && other !== undefined) return `Waiting on ${other}`;
@@ -59,19 +65,53 @@ export function moneyLine(cost: OneTaskView["cost"]): string | undefined {
  return cost === undefined ? undefined : `${usd(cost.spentUsd)} of ${usd(cost.limitUsd)}`;
 }
 
-/** The four proof words (7.2). */
-export const PROOF_WORDS: Readonly<Record<ProofLevel, string>> = { proven: "Proven", partly_proven: "Partly proven", not_proven: "Not proven", could_not_run: "Couldn't check" };
+/** The four words a person meets on every surface (Code's `PROOF_SHOWN_WORDS`): Proven, Not proven, Couldn't check, Failed. "Partly proven" is no longer a word: a record some of whose requirements are proven reads by its counts. */
+export const PROOF_WORDS: Readonly<Record<ProofShownState, string>> = PROOF_SHOWN_WORDS;
 
 const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
-/** The proof in one line: "Proven 3 of 3", "Not proven: no check covers 2 requirements". Counts come from the record's own requirements; the word is the record's level. */
-export function proofLine(proof: ProofSummary): string {
- const total = proof.requirements.length, proven = proof.requirements.filter(item => item.status === "proven").length;
- if (proof.level === "not_proven" && total > 0 && proven === 0) return `Not proven: no check covers ${plural(total, "requirement", "requirements")}`;
- if (proof.level === "could_not_run") return total === 0 ? "Couldn't check" : `Couldn't check ${plural(total, "requirement", "requirements")}`;
- return total === 0 ? PROOF_WORDS[proof.level] : `${PROOF_WORDS[proof.level]} ${String(proven)} of ${String(total)}`;
+/** The state of one requirement: Code's own `state` when it says (a newer Code), else read from the record's `status` (an older Code: `not_checked` and `not_proven` are both Not proven). */
+export const shownStateOf = (requirement: Pick<ProofRequirement, "status" | "state">): ProofShownState => requirement.state ?? shownProofStateOf(requirement.status);
+/** The proof level in the four words (a partly proven or a not proven record both read Not proven). */
+export const levelWord = (level: ProofLevel): string => PROOF_SHOWN_WORDS[shownProofStateOf(level)];
+
+/** How many requirements are in each of the four states. Every numbered line counts, a sub-requirement like any other (owner 2026-12-11). */
+export type ProofCounts = Readonly<Record<ProofShownState, number>> & { total: number };
+export function proofCounts(proof: Pick<ProofSummary, "requirements">): ProofCounts {
+ const counts: Record<ProofShownState, number> = { proven: 0, not_proven: 0, could_not_check: 0, failed: 0 };
+ for (const requirement of proof.requirements) counts[shownStateOf(requirement)] += 1;
+ return { ...counts, total: proof.requirements.length };
 }
+/** "1 failed · 1 not proven · 1 couldn't check", the states that are not Proven, those with a count, in the order a reader looks for trouble first; empty when every requirement is proven. */
+export function otherCountsLine(counts: ProofCounts, joiner = " · "): string {
+ return [counts.failed > 0 ? `${String(counts.failed)} failed` : undefined, counts.not_proven > 0 ? `${String(counts.not_proven)} not proven` : undefined, counts.could_not_check > 0 ? `${String(counts.could_not_check)} couldn't check` : undefined].filter((part): part is string => part !== undefined).join(joiner);
+}
+/** The proof in one line: "Proven 4 of 5 · 1 couldn't check", "Proven 2 of 5 · 1 failed · 1 not proven · 1 couldn't check". With no requirements, the level's word. */
+export function proofLine(proof: ProofSummary): string {
+ const counts = proofCounts(proof);
+ if (counts.total === 0) return levelWord(proof.level);
+ return [`${PROOF_SHOWN_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, otherCountsLine(counts)].filter(part => part !== "").join(" · ");
+}
+/** The tone of the proof banner: red when any requirement failed, green when all are proven, amber otherwise. */
+export const proofTone = (proof: Pick<ProofSummary, "requirements" | "level">): "ok" | "bad" | "attention" | "neutral" => {
+ const counts = proofCounts(proof);
+ if (counts.total === 0) return "neutral";
+ return counts.failed > 0 ? "bad" : counts.proven === counts.total ? "ok" : "attention";
+};
 /** "2 things not checked", or undefined when the list is empty. */
 export const notCheckedLine = (items: readonly NotCheckedItem[]): string | undefined => (items.length === 0 ? undefined : `${plural(items.length, "thing", "things")} not checked`);
+
+/** A requirement's number as the plan gave it ("1", "1.1"): Code's id when it is one, else its place in the list (an older Code has no plan number on the proof rows). */
+const PLAN_NUMBER = /^\d+(?:\.\d+)*$/u;
+export const requirementNumber = (requirement: Pick<ProofRequirement, "id">, index: number): string => (PLAN_NUMBER.test(requirement.id) ? requirement.id : String(index + 1));
+/** A sub-requirement ("1.1") sits inside its parent's row. */
+export const isSubNumber = (number: string): boolean => number.includes(".");
+/** "1", "1, 1.1 and 2": numbers said as a list. */
+export function numberList(numbers: readonly string[]): string {
+ if (numbers.length <= 1) return numbers.join("");
+ return `${numbers.slice(0, -1).join(", ")} and ${numbers[numbers.length - 1]!}`;
+}
+/** A sentence with its full stop. */
+export const stopped = (words: string): string => (/[.!?]$/u.test(words) ? words : `${words}.`);
 
 /** One check's result in plain words. Without a stored baseline Code sends `fail` for an old failure too: its `reason` says so. */
 export const CHECK_WORDS: Readonly<Record<ProofCheck["result"], string>> = { pass: "Passed", fail: "Failed", failing_before: "Failing before", could_not_run: "Couldn't run" };
@@ -111,3 +151,65 @@ export function agoWords(iso: string, now: Date = new Date()): string {
 /** The proof line is worth showing beside the action: from Build on, or whenever the record has something in it. A plan waiting for approval has nothing proven yet, and says so by saying nothing. */
 export const showsProof = (view: Pick<OneTaskView, "stage" | "proof">): boolean =>
  view.stage === "proof" || view.stage === "pull_request" || view.stage === "done" || view.proof.requirements.length > 0 || view.proof.checks.length > 0;
+
+/** One line of the proof a decision column carries: a mark (state, never colour alone) and a finished sentence. */
+export interface ProofLine { key: string; mark: "ok" | "bad" | "attention" | "unknown"; text: string }
+const LINES_PER_STATE = 3;
+/**
+ * The proof as lines for the decision column (the mock's "Proof" list): the proven requirements together, then one line for each requirement that failed, is not proven or could not be checked, with Code's reason when it sent one, then
+ * one line about the checks. Every number is the plan's number (or the row's place), every count includes sub-requirements. Nothing here says a reason Code did not send.
+ */
+export function proofLinesOf(proof: ProofSummary): ProofLine[] {
+ const lines: ProofLine[] = [];
+ const rows = proof.requirements.map((requirement, index) => ({ requirement, number: requirementNumber(requirement, index), state: shownStateOf(requirement) }));
+ const proven = rows.filter(row => row.state === "proven");
+ if (proven.length > 0) lines.push({ key: "proven", mark: "ok", text: `${proven.length === 1 ? "Requirement" : "Requirements"} ${numberList(proven.map(row => row.number))} ${proven.length === 1 ? "is" : "are"} proven.` });
+ const trouble: Array<[ProofShownState, ProofLine["mark"], string]> = [["failed", "bad", "failed"], ["not_proven", "attention", "is not proven"], ["could_not_check", "unknown", "couldn't be checked"]];
+ for (const [state, mark, words] of trouble) {
+  const here = rows.filter(row => row.state === state);
+  for (const row of here.slice(0, LINES_PER_STATE)) {
+   const reason = proofReasonOf(row.requirement.reason);
+   lines.push({ key: `${state}-${row.number}`, mark, text: stopped(`Requirement ${row.number} ${words}${reason === undefined ? "" : `: ${reason}`}`) });
+  }
+  if (here.length > LINES_PER_STATE) lines.push({ key: `${state}-more`, mark, text: `${String(here.length - LINES_PER_STATE)} more ${here.length - LINES_PER_STATE === 1 ? "requirement" : "requirements"} ${words}.` });
+ }
+ if (proof.checks.length > 0) {
+  const passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
+  const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
+  const said = passed === proof.checks.length ? `All ${String(passed)} ${passed === 1 ? "check" : "checks"} passed.` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}.`;
+  lines.push({ key: "checks", mark: failed > 0 ? "bad" : passed === proof.checks.length ? "ok" : "attention", text: clean ? `${said} No new console errors or failed requests.` : said });
+ }
+ return lines;
+}
+/** "3 files, +84 −2" for the change a pull request carries; undefined when nothing changed or the view says nothing. */
+export function changedWords(candidate: ProofSummary["candidate"]): string | undefined {
+ return candidate === undefined || candidate.files === 0 ? undefined : `${String(candidate.files)} ${candidate.files === 1 ? "file" : "files"}, +${String(candidate.plus)} −${String(candidate.minus)}`;
+}
+/** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
+export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
+ const counts = proofCounts(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
+ const figures: Array<{ key: string; big: string; small: string }> = [];
+ if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: otherCountsLine(counts) === "" ? "nothing left" : otherCountsLine(counts) });
+ if (proof.checks.length > 0) figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : "0 failed" });
+ if (proof.pictures.length > 0) {
+  const worse = proof.pictures.some(picture => picture.consoleErrors.after > picture.consoleErrors.before || picture.failedRequests.after > picture.failedRequests.before);
+  figures.push({ key: "pictures", big: `${String(proof.pictures.length)} ${proof.pictures.length === 1 ? "page" : "pages"} pictured`, small: worse ? "new errors" : "no new errors" });
+ }
+ const changed = changedWords(proof.candidate), pr = prs[0];
+ if (changed !== undefined) figures.push({ key: "change", big: changed, small: pr === undefined ? "" : `${pr.state === "draft" ? "draft " : ""}pull request #${String(pr.number)}` });
+ return figures;
+}
+/** The one sentence above the figures: "4 of 5 requirements are proven. 1 couldn't be checked." Counts only; the sentence on why it is or is not safe is Code's and drawn beside it when sent. */
+export function proofSummaryWords(proof: ProofSummary): string | undefined {
+ const counts = proofCounts(proof);
+ if (counts.total === 0) return undefined;
+ const rest = [counts.failed > 0 ? `${String(counts.failed)} failed` : undefined, counts.not_proven > 0 ? `${String(counts.not_proven)} ${counts.not_proven === 1 ? "is" : "are"} not proven` : undefined, counts.could_not_check > 0 ? `${String(counts.could_not_check)} couldn't be checked` : undefined].filter((part): part is string => part !== undefined);
+ return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}`;
+}
+
+/** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`) or a login-bypass hold released (`login_bypass`). */
+export type OverrideRecord = NonNullable<OneTaskView["overrides"]>[number];
+/** The overrides the view carries (Code's tolerant reader already drops an entry that does not read); one with no reason is left out. */
+export const overridesOf = (view: OneTaskView): OverrideRecord[] => (view.overrides ?? []).filter(record => record.reason.trim() !== "");
+/** The line a recorded override reads as, in Code's own words: "Approved anyway by Dana: <reason>" or "Hold released by Dana: <reason>". */
+export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by.trim() === "" ? "a team member" : record.by.trim()}: ${record.reason.trim()}`;

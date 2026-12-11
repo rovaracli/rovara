@@ -80,7 +80,7 @@ test("each side panel tab and details section shows its own document, the plan s
   await expect(panel.getByText("What it will do")).toBeVisible();
   await expect(panel.getByText("Checks for requirement 1")).toBeVisible();
   await expect(panel.getByText("Retry unit tests", { exact: false }).first()).toBeVisible();
-  await expect(panel.getByText("Other checks")).toBeVisible();
+  await expect(panel.getByText("Also checked")).toBeVisible();
   await expect(panel.getByTestId("plan-steps")).toContainText("Carry the idempotency key");
   await expect(panel.getByTestId("plan-versions")).toContainText("What changed from v1");
   await expect(panel.getByTestId("plan-versions")).toContainText("Added requirement 3");

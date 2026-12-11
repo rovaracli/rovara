@@ -34,7 +34,7 @@ const ACTIVITY = { operations: [OP], active: true, events: [
  act(6, "tool_end", { type: "tool_execution_end", toolCallId: "t3", toolName: "submit_plan_check", result: "{\"accepted\":true}" }),
 ] };
 
-function mount(options: { path?: string; people?: boolean; activity?: boolean; events?: unknown[] } = {}) {
+function mount(options: { path?: string; people?: boolean; activity?: boolean; events?: unknown[]; plan?: unknown; evidence?: unknown } = {}) {
  const live = session();
  const f = fakeHost(async r => {
   const path = r.path.split("?", 1)[0]!;
@@ -44,8 +44,8 @@ function mount(options: { path?: string; people?: boolean; activity?: boolean; e
   if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
   if (path.endsWith("/events")) return { status: 200, body: { events: options.events ?? [] } };
   if (path === "/v1/app/decisions") return { status: 404, body: {} };
-  if (path === "/v1/app/tasks/" + TASK_ID + "/documents/plan") return { status: 200, body: PLAN };
-  if (path === "/v1/app/tasks/" + TASK_ID + "/evidence") return { status: 200, body: PROOF };
+  if (path === "/v1/app/tasks/" + TASK_ID + "/documents/plan") return { status: 200, body: options.plan ?? PLAN };
+  if (path === "/v1/app/tasks/" + TASK_ID + "/evidence") return { status: 200, body: options.evidence ?? PROOF };
   if (path.endsWith("/people")) return options.people === false ? { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } } : { status: 200, body: PEOPLE };
   return { status: 200, body: { session: live } };
  });
@@ -85,8 +85,8 @@ it("Changes lists each file the agent edited once, repo-relative, with the pull 
 
 it("Proof lists the recorded results the task page counts", async () => {
  const f = mount();
- const panel = await open("Proof");
- await waitFor(() => expect(panel.textContent).toContain("2 recorded results"));
+ const panel = await open("Check");
+ await waitFor(() => expect(panel.textContent).toContain("Checks that ran: 2"));
  expect(panel.textContent).toContain("Unit tests");
  expect(panel.textContent).toContain("Plan review");
  expect(panel.textContent).not.toContain("No checks");
@@ -189,4 +189,30 @@ it("a failed tool call says why on its line, outside Details", async () => {
  expect(log.textContent).toContain("tsc exit 2: Cannot find name 'refund'");
  expect(log.textContent).not.toContain("more output");
  f.close();
+});
+
+// G1204-116: the rail says how many checks ran in one place, once, never as a second count above the requirements' count.
+it("Proof says how many checks ran once, beside the checks, when Code counts the requirements", async () => {
+ const f = mount({ evidence: { ...PROOF, requirements: { total: 3, proven: 1, results: [{ id: "R1", result: "proven", basis: "file_content" }, { id: "R2", result: "not_tested" }, { id: "R3", result: "not_tested" }] } } });
+ const panel = await open("Check");
+ await waitFor(() => expect(panel.textContent).toContain("Checks that ran: 2"));
+ expect(panel.textContent).not.toContain("recorded results");
+ expect(panel.textContent.split("Checks that ran: 2")).toHaveLength(2);
+ expect(panel.textContent.indexOf("1 of 3 requirements")).toBeLessThan(panel.textContent.indexOf("Checks that ran: 2"));
+ f.close();
+});
+
+// G1204-164: right after the plan is approved nothing has run, and the tab lists the checks the plan says it will run.
+it("Proof lists the planned checks before any result is recorded", async () => {
+ const checkPlan = [{ id: "c1", label: "Unit tests", does: "runs npx vitest run", direction: "should fail now and pass after the change", builtin: false, claims: ["R1"], other: [] }];
+ const f = mount({ plan: { ...PLAN, checkPlan }, evidence: { items: [] } });
+ const panel = await open("Check");
+ await waitFor(() => expect(within(panel).getByLabelText("Planned checks")).toBeTruthy());
+ expect(within(panel).getByLabelText("Planned checks").textContent).toContain("Unit tests");
+ f.close();
+ const none = mount({ evidence: { items: [] } });
+ const quiet = await open("Check");
+ await waitFor(() => expect(quiet.textContent).toContain("No checks have run yet."));
+ expect(within(quiet).queryByLabelText("Planned checks")).toBeNull();
+ none.close();
 });

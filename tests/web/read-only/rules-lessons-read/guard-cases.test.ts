@@ -18,7 +18,6 @@ it("keeps the page header above a first identity failure", async () => {
 });
 for (const [route, queryPart, fact] of [
  ["/app/admin/how-we-work/recipes", "recipes", "1 recipe"],
- ["/app/projects/payments?tab=lessons", "weekly", "New"],
  ["/app/projects/payments?tab=how-we-work", "playbook", "On for new tasks"],
 ] as const) {
  it("hides " + queryPart + " metadata immediately on a refusal during retry", async () => {

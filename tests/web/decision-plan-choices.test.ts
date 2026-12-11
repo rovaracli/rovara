@@ -387,13 +387,24 @@ describe("requirements and design cards", () => {
   });
 });
 
+// G1204-159: the card's "open" recommendation reads as advice a person can follow, never as the action's code word.
+describe("The recommended line", () => {
+  it("says 'Look before you approve' for the open action", () => {
+    const decisions = decisionsOf(view("approve_plan"));
+    (decisions[0]!.card as { recommended: { action: string; why: string } }).recommended = { action: "open", why: "It touches billing." };
+    show(decisions);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Recommended: Look before you approve. It touches billing.");
+    expect(text).not.toMatch(/Recommended: open\b/u);
+  });
+});
+
 describe("Request changes", () => {
   it("sends the reason and the ticked comments to the card's own request-changes route", async () => {
     const f = show(decisionsOf(view("approve_plan_with_choices")), () => ({ status: 200, body: { cardId: "approve_plan:plan2", outcome: "rejected", remainingTabs: [] } }));
     fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
     const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
-    expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: " Cover the refund path. " } });
+    fireEvent.change(screen.getByRole("textbox", { name: /What should change\?/u }), { target: { value: " Cover the refund path. " } });
     fireEvent.click(screen.getByRole("checkbox", { name: "What about timeouts?" }));
     fireEvent.click(send);
     await waitFor(() => expect(f.posts()).toHaveLength(1));
@@ -401,6 +412,23 @@ describe("Request changes", () => {
     expect((f.posts()[0]!.body as { shownDigest: string }).shownDigest).toMatch(/^[a-f0-9]{64}$/u);
     expect(f.posts()[0]!.body).toMatchObject({ reason: "Cover the refund path.", includedCommentIds: [COMMENTS[0]] });
     expect((await screen.findByRole("status")).textContent).toContain("Sent back for changes");
+  });
+  // G1207-289: a step comment alone is enough; the second "What should change?" box is optional once a comment goes with it.
+  it("sends the open comments alone, with no reason typed, and says the box is optional; with none ticked a reason is needed", async () => {
+    const f = show(decisionsOf(view("approve_plan_with_choices")), () => ({ status: 200, body: { cardId: "approve_plan:plan2", outcome: "rejected", remainingTabs: [] } }));
+    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
+    expect(screen.getByRole("textbox", { name: /What should change\? \(optional/u })).toBeTruthy();
+    expect(send.disabled).toBe(false);
+    const comments = [screen.getByRole<HTMLInputElement>("checkbox", { name: "Please cover the refund path" }), screen.getByRole<HTMLInputElement>("checkbox", { name: "What about timeouts?" })];
+    for (const comment of comments) if (comment.checked) fireEvent.click(comment);
+    expect(send.disabled).toBe(true);
+    expect(screen.getByRole("textbox", { name: "What should change?" })).toBeTruthy();
+    for (const comment of comments) if (!comment.checked) fireEvent.click(comment);
+    fireEvent.click(send);
+    await waitFor(() => expect(f.posts()).toHaveLength(1));
+    expect(f.posts()[0]!.body).toMatchObject({ reason: "See the comments on the plan." });
+    expect(f.posts()[0]!.body).toMatchObject({ includedCommentIds: COMMENTS });
   });
   it("sends no comment list when the card has no open comments", async () => {
     const f = show(decisionsOf(view("approve_plan")), () => ({ status: 200, body: { cardId: "approve_plan:plan1", outcome: "rejected", remainingTabs: [] } }));

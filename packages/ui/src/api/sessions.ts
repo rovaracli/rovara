@@ -4,7 +4,7 @@ import { mergeTaskMoney, PendingConfirmationReaderSchema, PendingAdminApprovalRe
 import { useEffect, useMemo } from "react";
 import { z } from "zod";
 import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { SessionMakeAgentBodySchema, SessionMakeAgentResponseReaderSchema, TaskResponseReaderSchema, DeveloperTaskViewSchema, SessionIdSchema, SessionMessageIdSchema, SessionResponseReaderSchema, SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema, SessionSharesResponseReaderSchema, SessionSharePutResponseReaderSchema, SessionShareDeleteResponseReaderSchema, type SessionAnchorInput, type AgentPrincipalSchema } from "@agentx/contracts/web";
+import { SessionMakeAgentBodySchema, SessionMakeAgentResponseReaderSchema, TaskResponseReaderSchema, DeveloperTaskViewSchema, SessionIdSchema, SessionMessageIdSchema, SessionResponseReaderSchema, SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema, SessionSharesResponseReaderSchema, SessionShareDeleteResponseReaderSchema, type SessionAnchorInput } from "@agentx/contracts/web";
 import { talkRead, reconcileTalkMessages } from "../screens/session/talk-lifecycle.js";
 import { ApiError } from "./errors.js";
 import { useAppHost, type AppHost } from "../host.js";
@@ -13,7 +13,6 @@ import { tolerantReader } from "./tolerant-reader.js";
 import { allowPathKeys } from "./response-shape.js";
 import type { ReadSession } from "../screens/session/SessionHeader.js";
 export type ReadMessage = ReturnType<typeof SessionMessageReaderSchema.parse>;
-type Principal = ReturnType<typeof AgentPrincipalSchema.parse>;
 allowPathKeys(SessionResponseReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema);
 const TASK_ID = z.string().uuid(), TolerantSessionResponse = tolerantReader(SessionResponseReaderSchema), TolerantMessagePage = tolerantReader(SessionMessagePageReaderSchema), TolerantEventPage = tolerantReader(SessionEventPageReaderSchema), OpenedTaskSchema = z.object({ sessionId: SessionIdSchema, sessionUrl: z.string() });
 const sessionPath = (id: string) => "/v1/app/sessions/" + encodeURIComponent(SessionIdSchema.parse(id));
@@ -51,7 +50,6 @@ export function createSessionApi(host: AppHost) {
  setFollowing(id: string, following: boolean) { return api.send(following ? "POST" : "DELETE", sessionPath(id) + "/follow", undefined, SessionFollowResponseReaderSchema); },
  presence(id: string) { return api.send("POST", sessionPath(id) + "/presence", undefined, SessionPresenceResponseReaderSchema); },
  listShares(id: string) { return api.get(sessionPath(id) + "/shares", SessionSharesResponseReaderSchema); },
- share(id: string, principal: Principal, level: "view" | "use" | "edit") { return sharing.send("PUT", sessionPath(id) + "/shares", { requestId: crypto.randomUUID(), principal, level }, SessionSharePutResponseReaderSchema); },
  unshare(id: string, principalKey: string) { return sharing.send("DELETE", sessionPath(id) + "/shares/" + encodeURIComponent(principalKey), undefined, SessionShareDeleteResponseReaderSchema); },
  };
 }

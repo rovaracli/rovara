@@ -15,7 +15,9 @@ export const CAPABILITY_LABELS: Readonly<Record<CapabilityName, string>> = Objec
 export const CAPABILITY_STATE_WORDS: Readonly<Record<CapabilityState | "unknown", string>> = Object.freeze({ verified: "Works", missing: "Not checked", not_needed: "Not needed", unknown: "Not checked yet" });
 export const CAPABILITIES_WORDS = Object.freeze({
  title: "What Rovara can check here",
- never: "Rovara checks these the first time a task runs here. Nothing here stops a task: what is not checked is listed on the task's proof.",
+ never: "Rovara checks these when it gets the project ready, which starts when the project is created. Nothing here stops a task: what is not checked is listed on the task's proof.",
+ needsLead: "Needs a value from you:",
+ addIt: "Add it",
  gapsLead: "To check more:",
  failed: "Couldn't read what Rovara can check here.",
 });
@@ -26,8 +28,8 @@ function marksOf(unit: UnitProfile | undefined): Mark[] {
   const capability = unit?.[name];
   if (capability === undefined) return { name, state: "unknown" };
   let detail: string | undefined;
-  if (name === "test" && unit?.test?.value !== undefined) detail = `${String(unit.test.value.tests)} tests`;
-  if (name === "app" && unit?.app?.value !== undefined) detail = `port ${String(unit.app.value.port)}`;
+  if (name === "test" && unit?.test?.value !== undefined) detail = `${unit.test.value.command} · ${String(unit.test.value.tests)} tests`;
+  if (name === "app" && unit?.app?.value !== undefined) detail = `${unit.app.value.start} on port ${String(unit.app.value.port)}`;
   if (name === "ci" && unit?.ci?.value !== undefined && unit.ci.value.required.length > 0) detail = `${String(unit.ci.value.required.length)} required`;
   return { name, state: capability.stale === true && capability.state === "verified" ? "unknown" : capability.state, detail };
  });
@@ -40,7 +42,7 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
   <Group gap={8} wrap="nowrap" align="baseline">
    <Text span aria-hidden="true" c={mark.state === "verified" ? "var(--rv-status-done)" : "dimmed"}>{SYMBOL[mark.state]}</Text>
    <Box miw={0}><Text size="sm" fw={600}>{CAPABILITY_LABELS[mark.name]}</Text>
-    <Text size="sm" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>{CAPABILITY_STATE_WORDS[mark.state]}{mark.detail === undefined ? "" : " · " + mark.detail}</Text></Box>
+    <Text size="sm" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>{CAPABILITY_STATE_WORDS[mark.state]}{mark.detail === undefined ? null : <> · <VisibleText text={mark.detail} /></>}</Text></Box>
   </Group>
  </Paper>)}</Group>;
 }
@@ -52,6 +54,17 @@ function Gaps({ unit, canEdit }: { unit: UnitProfile; canEdit: boolean }) {
  return <Box mt="sm"><Text size="sm" c="dimmed" mb="xs">{CAPABILITIES_WORDS.gapsLead}</Text><Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: "none" }}>{gaps.map(({ name, gap }) => <Group component="li" key={name} justify="space-between" wrap="wrap" gap="sm" fz="sm" data-testid={"capability-gap-" + name}>
   <span><strong>{CAPABILITY_LABELS[name]}:</strong> <VisibleText text={gap.why} /></span>
   {canEdit && gap.fix.allowed ? <Anchor href="#project-secrets" fz="sm" fw={600}>{gap.fix.label}</Anchor> : gap.fix.whyNot !== undefined ? <Text span size="sm" c="dimmed"><VisibleText text={gap.fix.whyNot} /></Text> : null}
+ </Group>)}</Stack></Box>;
+}
+
+/** The environment variables the app needs a person to supply (the profile's `person` kind), each with one link to where a secret is added on this tab. Rovara-made and safe-fake values are not asked of anyone. */
+export function personEnvOf(unit: UnitProfile): string[] { return (unit.app?.value?.env ?? []).filter(entry => entry.kind === "person").map(entry => entry.name); }
+function NeedsFromYou({ unit, canEdit }: { unit: UnitProfile; canEdit: boolean }) {
+ const names = personEnvOf(unit);
+ if (names.length === 0) return null;
+ return <Box mt="sm"><Text size="sm" c="dimmed" mb="xs">{CAPABILITIES_WORDS.needsLead}</Text><Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: "none" }}>{names.map(name => <Group component="li" key={name} justify="space-between" wrap="wrap" gap="sm" fz="sm" data-testid={"capability-env-" + name}>
+  <code><VisibleText text={name} /></code>
+  {canEdit && <Anchor href="#project-secrets" fz="sm" fw={600} aria-label={`${CAPABILITIES_WORDS.addIt}: ${name}`}>{CAPABILITIES_WORDS.addIt}</Anchor>}
  </Group>)}</Stack></Box>;
 }
 
@@ -71,6 +84,7 @@ export function Capabilities({ project, canEdit }: { project: string; canEdit: b
    {profile.units.length > 1 || unit.path !== "." ? <Title order={3} fz="sm" mb="xs"><VisibleText text={unit.path} />{unit.language.length > 0 && <Text span c="dimmed" fz="sm" fw={400}> · <VisibleText text={unit.language.join(", ")} /></Text>}</Title> : unit.language.length > 0 ? <Text size="sm" c="dimmed" mb="xs"><VisibleText text={unit.language.join(", ")} /></Text> : null}
    <Marks marks={marksOf(unit)} />
    <Gaps unit={unit} canEdit={canEdit} />
+   <NeedsFromYou unit={unit} canEdit={canEdit} />
   </Box>)}</Stack>}
  </Paper>;
 }

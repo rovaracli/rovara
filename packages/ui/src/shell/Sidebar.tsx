@@ -14,7 +14,7 @@ import { ApiError } from "../api/errors.js";
 import { tasksUnread } from "../api/needs-you.js";
 import { useToday } from "../api/today.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
-import { homeCountWords, inboxCountWords } from "./count-words.js";
+import { homeCountWords, inboxCountShown, inboxCountWords } from "./count-words.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
 import { NewSessionLink } from "./NewSessionLink.js";
@@ -52,7 +52,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
   { name: "Today", label: !homeKnown ? "Today" : unchecked && shownHome === 0 ? "Today, couldn't check what needs you" : `Today, ${String(shownHome)} need${shownHome === 1 ? "s" : ""} you`, hint: homeKnown ? homeCountWords(shownHome) : undefined, to: paths.home, icon: House, count: shownHome },
   { name: "Tasks", label: "Tasks", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
   // The link stays while the badge read is on its way and when it failed for a passing reason: only Code saying it has no inbox, or refusing this person, removes it (G1204-77).
-  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${String(unread)} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
+  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${inboxCountShown(unread)} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}
@@ -65,7 +65,7 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
       rightSection={item.name === "Today" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Today" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
-       {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })} {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.count || ""}</Badge> : undefined} />)}
+       {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })} {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.name === "Inbox" && item.count > 0 ? inboxCountShown(item.count) : item.count || ""}</Badge> : undefined} />)}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">

@@ -4,8 +4,8 @@
 // for a READER (`checkKindInfo` gives undefined and `checkKindWords` gives generic words); only the pack WRITER's strict schema refuses it.
 // Browser-safe and pure: the only module imported here is the scripted-reply provenance (`model-reply-provenance.ts`), which is itself pure and imports nothing.
 import { replyCountsTowardProof } from "./model-reply-provenance.js";
-/** The result parts a check can carry. The first four are v1's; `measures` and `pairs` are new in v2. */
-export const CHECK_PARTS = ["tests", "coverage", "findings", "migrations", "measures", "pairs"];
+/** The result parts a check can carry. The first four are v1's; `measures` and `pairs` are new in v2, and `traces` (what a page printed and what its requests answered, before and after) and `assertions` (the verdicts of the plan's page checks, ids and results only) are the visual check's own. */
+export const CHECK_PARTS = ["tests", "coverage", "findings", "migrations", "measures", "pairs", "traces", "assertions"];
 /** A kind id: lower-case words joined by underscores, so it is safe to print and to use as a key. */
 export const CHECK_KIND_ID_PATTERN = /^[a-z][a-z0-9_]{0,39}$/u;
 const ALL_PARTS = CHECK_PARTS;
@@ -24,7 +24,7 @@ const REGISTRY_ROWS = [
     { id: "build", words: "Build", parts: V1_PARTS, countsTowardProof: false },
     { id: "smoke", words: "Smoke test", parts: [...V1_PARTS, "pairs"], countsTowardProof: false },
     { id: "benchmark", words: "Benchmark", parts: ["measures"], countsTowardProof: false },
-    { id: "visual", words: "Visual check", parts: ["pairs", "measures"], countsTowardProof: false },
+    { id: "visual", words: "Visual check", parts: ["pairs", "measures", "traces", "assertions"], countsTowardProof: false },
     // TE-F10: old vs new prompt answers on the same inputs, judged by an independent judge. It shows a difference; it never proves that a change works.
     { id: "prompt_side_by_side", words: "Old vs new prompt", parts: ["pairs"], countsTowardProof: false },
     { id: "other", words: "Check", parts: ALL_PARTS, countsTowardProof: false },

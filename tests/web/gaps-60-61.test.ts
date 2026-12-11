@@ -3,12 +3,11 @@
 // and says the plan step's retry lines once, not again for every step.
 import { expect, it } from "vitest";
 import { screen } from "@testing-library/react";
-import { MantineProvider } from "@mantine/core";
 import type { ActivityEvent, ActivityOperation, SessionActivityItem } from "@agentx/contracts/web";
 import { rovaraWords } from "../../packages/ui/src/text/rovara-words.js";
 import { taskWords } from "../../packages/ui/src/text/task-words.js";
 import { messageParts, plainAgentWords, plainNote, withoutRepeatedPlanNotes } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { StreamActivityItem, StreamMetaGroup } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
+import { StreamActivityItem } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -64,13 +63,10 @@ it("leaves fenced code, paths, addresses and package names alone when it rewords
   expect(plainAgentWords("It ends with `agentx-plan`.")).toBe("It ends with plan.");
 });
 
-it("draws no agentx name in the stream's message or its behind-the-scenes group", () => {
+it("draws no agentx name in the stream's message", () => {
   const message: SessionActivityItem = { kind: "message", role: "assistant", operationId: "op-1", sequence: 3, at: AT, text: "Fixing it now and ending with the agentx-plan block." };
   renderUi(h("ul", {}, h(StreamActivityItem, { item: message })));
   expect(screen.getByText("Fixing it now and ending with the plan.")).toBeTruthy();
-  const meta = { kind: "message" as const, role: "user" as const, operationId: "op-1", sequence: 4, at: AT, text: "Return the complete answer again, ending with the agentx-plan block." };
-  renderUi(h(MantineProvider, {}, h("ul", {}, h(StreamMetaGroup, { items: [meta, { ...meta, sequence: 5 }] }))));
-  expect(document.body.textContent).not.toMatch(/agentx-plan/u);
 });
 
 it("the activity panel says a step's repeated retry line once and keeps each step's own", async () => {

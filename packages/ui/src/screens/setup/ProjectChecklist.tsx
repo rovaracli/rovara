@@ -7,14 +7,15 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ProjectSetupChecklist, SetupRowState, SetupSkippableRow } from "@agentx/contracts/web";
-import { useEnvironment } from "../../api/environment.js";
+import { SessionIdSchema, type ProjectSetupChecklist, type SetupRowState, type SetupSkippableRow } from "@agentx/contracts/web";
+import { useEnvironment, useEnvironmentRun } from "../../api/environment.js";
 import { checklistAbsent, checklistProgress, fixedSetupWords, setupChecklistKey, useSetupChecklistApi, type ChecklistRow } from "../../api/setup-checklist.js";
 import { Button } from "../../design/Button.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { CompanySetupLine } from "./CompanySetupLine.js";
+import { lastRunFailure, lastRunLine } from "./setup-run-words.js";
 import { useSlackRowBody } from "../connect/SlackConnect.js";
 import "./checklist.css";
 
@@ -46,6 +47,18 @@ export function SlackRow() {
  return body === null ? null : <Row name="slack" state="optional" open={false}>{body}</Row>;
 }
 
+/**
+ * While the project's Get ready run is going, a link to its live view: the run's session page (`/app/sessions/<id>`) when Code names a session id that is one, else the task's own address (`/t/<taskId>`, which finds the
+ * task's session). A task id is never put where a session id goes: that address opens nothing. Mounted only while the checklist says the run is running, so a finished project reads nothing extra. Nothing is drawn
+ * until the run names an id, or when Code does not serve the run.
+ */
+function WatchSetup({ project }: { project: string }) {
+ const run = useEnvironmentRun(project), going = run.data?.status === "running" ? run.data : undefined;
+ const session = going?.sessionId !== undefined && SessionIdSchema.safeParse(going.sessionId).success ? going.sessionId : undefined;
+ const to = session !== undefined ? `/app/sessions/${encodeURIComponent(session)}` : going?.taskId === undefined ? undefined : `/t/${encodeURIComponent(going.taskId)}`;
+ return to === undefined ? null : <p><Link data-testid="checklist-watch-setup" to={to}>Watch it</Link></p>;
+}
+
 /** Shown to a person who can't change the project: no admin is named, because the company member list is admin-only on Code (a plain member is answered 404 by design) and is never asked for. */
 function AdminNames() {
  return <p data-testid="checklist-ask-admins">Ask your company's admins to finish setup.</p>;
@@ -73,8 +86,8 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
  }
  const next = progress.next, saved = environment.data?.repos.filter(repo => repo.state === "set_up").length, repoCount = environment.data?.repos.length;
  // Repos is Done once they are connected; whether their install setup is saved is the Environment tab's story, said here in its words and never a step that blocks the first task (tasks run without it).
- const environmentLine = saved === undefined || repoCount === undefined || repoCount === 0 ? undefined : saved === repoCount ? "Install setup: saved." : saved === 0 ? "Install setup: not saved yet. Tasks still run." : `Install setup: saved for ${String(saved)} of ${String(repoCount)} repos.`;
- // Creating a project does not run its setup (Code starts none): until a setup is saved the page says so, never "Everything needed is done" beside an Environment that says "Not saved".
+ const environmentLine = saved === undefined || repoCount === undefined || repoCount === 0 ? undefined : saved === repoCount ? "Install setup: saved." : saved === 0 ? `Install setup: not saved yet. ${lastRunLine(data.setupRun)} Tasks still run.` : `Install setup: saved for ${String(saved)} of ${String(repoCount)} repos.`;
+ // Code starts Get ready when a project is created, so until a setup is saved the page says what that run did (its real result), never "Everything needed is done" beside an Environment that says "Not saved".
  const needsSetup = saved !== undefined && repoCount !== undefined && repoCount > 0 && saved === 0;
  const startable = data.firstTask.canStart || (canStartWork === true && next === "firstTask");
  const open = (row: ShownRow) => row === next || (row === "invites" && data.invites.state === "optional" && canChange);
@@ -103,7 +116,7 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
      : <><p>Bring teammates in with an invite link.</p><div className="rv-connect-actions">{admin && <Link className="rv-button" to="/app/admin/invites">Invite teammates</Link>}{canChange && data.invites.state === "optional" && <Button busy={busy === "invites"} data-testid="checklist-skip-invites" onClick={() => { void skip("invites", true); }}>Set up later</Button>}</div></>}
    </Row>
    <Row name="firstTask" state={data.firstTask.state} open={open("firstTask")}>
-    {data.firstTask.hasTask ? <p>Work has started here.</p> : startable ? <>{needsSetup ? <><p data-testid="checklist-next-setup">Next: set up the project. Rovara has not run it yet. Setup installs the repos' dependencies so tasks can run checks.</p><div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}><Button variant="primary" data-testid="checklist-set-up" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}?tab=setup`); }}>Set up the project</Button><Button data-testid="checklist-start-task" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}#start-work`); }}>Start a task without setup</Button></div></> : <><p>Everything needed is done.</p><Link className="rv-button rv-button-primary" data-testid="checklist-start-task" to={`/app/projects/${encodeURIComponent(project)}#start-work`}>Start your first task</Link></>}</> : <p>Finish the steps above first.</p>}
+    {data.firstTask.hasTask ? <p>Work has started here.</p> : startable ? <>{needsSetup ? <><p data-testid="checklist-next-setup">Next: set up the project. {lastRunLine(data.setupRun)}{lastRunFailure(data.setupRun) === undefined ? null : <> <VisibleText text={lastRunFailure(data.setupRun)!} /></>} Setup installs the repos' dependencies so tasks can run checks.</p><div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}><Button variant="primary" data-testid="checklist-set-up" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}?tab=setup`); }}>Set up the project</Button><Button data-testid="checklist-start-task" onClick={() => { void navigate(`/app/projects/${encodeURIComponent(project)}#start-work`); }}>Start a task without setup</Button></div>{data.setupRun.status === "running" && <WatchSetup project={project} />}</> : <><p>Everything needed is done.</p><Link className="rv-button rv-button-primary" data-testid="checklist-start-task" to={`/app/projects/${encodeURIComponent(project)}#start-work`}>Start your first task</Link></>}</> : <p>Finish the steps above first.</p>}
    </Row>
   </ol>
  </section>;

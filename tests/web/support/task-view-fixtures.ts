@@ -22,6 +22,30 @@ const NOT_CHECKED = [
  { what: "Large tables", why: "tests use 3 rows" },
 ];
 const PROVEN = { level: "proven", requirements: REQUIREMENTS, checks: CHECKS, pictures: [PICTURE], notChecked: NOT_CHECKED, candidate: { repos: ["orders-web"], files: 3, plus: 84, minus: 2, setupFilesExcluded: 1 } };
+// ONE-PLAN 1210 (Code #2062): every proven requirement says HOW it was proven (`provenBy`); a requirement a picture sits beside and no check asserts is Not proven with the picture attached.
+const PROVEN_HOW = { ...PROVEN, requirements: [
+ { ...REQUIREMENTS[0], provenBy: "browser-signed-in" },
+ { ...REQUIREMENTS[1], provenBy: "test" },
+ { ...REQUIREMENTS[2], provenBy: "test-simulated-sign-in" },
+ { id: "r4", text: "A signed-out visitor is sent to sign in", status: "proven", provenBy: "browser-signed-out", evidence: [{ kind: "browser", label: "browser check /orders (signed out)", link: evidenceLink("c") }] },
+ { id: "r5", text: "The button matches the page's other buttons", status: "not_checked", evidence: [{ kind: "picture", label: "picture (after)", link: evidenceLink("b") }] },
+], level: "partly_proven" };
+// The plan card Code serves while a plan waits (Code API 1.47, the task view's `card`; FABLE-ZERO-SETUP-AND-PLAN-UI-1210 3.5): the page draws it as sent.
+const NO_CHECK_APPEARANCE = "No check can prove this. You'll get before and after pictures to judge.";
+const PLAN_CARD = {
+ kind: "plan", label: "Plan to approve", title: "Add CSV export to the orders page", asked: "Add a CSV export to the orders page, admins only.",
+ willDo: "Add an Export CSV button to the orders page that downloads the table. Only admins see it.",
+ requirements: [
+  { id: "1", text: "An admin sees an \"Export CSV\" button on the orders page", proof: "test", how: "Test: shows the orders page to an admin and finds the button.", baseExpectation: "fails_today" },
+  { id: "2", text: "The file has the table's columns and one row per order", proof: "test", how: "Test: builds the file from 3 orders and compares it.", baseExpectation: "fails_today" },
+  { id: "3", text: "The button matches the page's other buttons", proof: "not_planned", how: NO_CHECK_APPEARANCE, baseExpectation: "none", noCheck: "appearance" },
+  { id: "4", text: "A member does not see the button", proof: "browser", how: "Browser check on /orders: the button is not there.", baseExpectation: "fails_today", countsWith: "1", signedIn: true },
+ ],
+ requirementsMore: 0, requirementsTotal: 4, files: ["web/src/pages/Orders.tsx", "web/src/lib/csv.ts", "web/src/lib/csv.test.ts"], filesMore: 0, wontTouch: ["The refund flow", "the orders API", "who counts as an admin"],
+ risk: { word: "Medium", reason: "it changes what a role can see" }, limitUsd: 5, cost: { lowUsd: 0.4, highUsd: 0.9 }, minutes: { low: 10, high: 20 },
+ rows: { changes: "3 files: web/src/pages/Orders.tsx, web/src/lib/csv.ts, web/src/lib/csv.test.ts", wontTouch: "The refund flow · the orders API · who counts as an admin", risk: "Medium: it changes what a role can see", cost: "About $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes" },
+ nextStep: "After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.", characters: 900, fullCharacters: 900, tooBig: false, approval: { state: "needs_you" },
+};
 const NOTHING = { level: "not_proven", requirements: [], checks: [], pictures: [], notChecked: [] };
 const PR = { repo: "orders-web", url: "https://github.com/acme/orders-web/pull/8", number: 8, state: "open", checks: "pass" };
 
@@ -113,3 +137,70 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
   prs: [{ repo: "orders-api", url: "https://github.com/acme/orders-api/pull/12", number: 12, state: "open", checks: "pass" }, PR],
  },
 };
+
+// Plan card: the plan waiting for approval, drawn as ONE card with the way each requirement will be proved (Code serves `card`).
+VIEWS["plan-approval-card"] = { ...VIEWS["plan-approval"]!, card: PLAN_CARD, headline: "Approve the plan · 3 files · risk Medium · est. $0.40-0.90" };
+// Someone else must approve: the same card, no buttons.
+VIEWS["plan-waiting-card"] = { ...VIEWS["waiting-on-someone"]!, card: { ...PLAN_CARD, approval: { state: "waiting_on", waitingOn: "Waiting on an admin to approve. You can read the plan." } } };
+// 7.2 and Code #2062: how each requirement was proven, in the owner's words.
+VIEWS["ready-to-merge-how"] = { ...VIEWS["ready-to-merge"]!, headline: "Ready to merge. Partly proven 4 of 5.", proof: PROVEN_HOW };
+// A high risk plan: Code's card lists what its approval asks first (`approval.fields`, the same list the door validates), here a line on why and the tick for the parts left out.
+VIEWS["plan-approval-card-high"] = { ...VIEWS["plan-approval-card"], card: { ...PLAN_CARD, risk: { word: "High", reason: "it changes who can sign in" }, rows: { ...PLAN_CARD.rows, risk: "High: it changes who can sign in" }, notInPlan: ["Excel export: not asked for by the request"], approval: { state: "needs_you", fields: [{ id: "reason", kind: "text", label: "A line on why you approve this high risk plan", required: true }, { id: "left_out_ack", kind: "tick", label: "I accept that these parts are left out", required: true, value: "yes" }] } } };
+
+// ---- The mocks (mocks-1211/task-page, 12-11): the sample is a made-up store admin app, "Orders web" at Example Co, asked for by Dana. Each name is a frame of board.html; the screenshots of the built page are saved beside the PNGs.
+const MOCK_BASE = { ...baseView, title: "Add CSV export to the orders page", asked: "Admins need to download the orders table as a CSV. Members shouldn't see it.", updatedAt: "2026-12-11T15:57:00.000Z" };
+const MOCK_NO_CHECK = "No check planned. The test data has 3 orders, so speed can't be measured here.";
+const MOCK_REQUIREMENTS = [
+ { id: "1", text: "An admin sees an Export CSV button on the orders page.", proof: "browser", how: "Signed-in browser check: opens the orders page as an admin and finds the button.", baseExpectation: "fails_today", signedIn: true , subs: [{ id: "1.1", text: "Pressing it downloads a file named orders-2026-12-11.csv." }] },
+ { id: "2", text: "The file has the same columns as the table, in the same order.", proof: "test", how: "Test: exports 3 sample orders and compares the first row with the table headings.", baseExpectation: "fails_today" },
+ { id: "3", text: "A member does not see the button, and cannot export by calling the address directly.", proof: "browser", how: "Signed-in browser check as a member. A test calls the export address as a member and expects a refusal.", baseExpectation: "fails_today", signedIn: true },
+ { id: "4", text: "An export of 10,000 orders finishes in under 5 seconds.", proof: "not_planned", noCheck: "other", how: MOCK_NO_CHECK, baseExpectation: "none" },
+];
+const MOCK_CARD = {
+ kind: "plan", label: "Plan to approve", title: "Add an Export CSV button for admins on the orders page", asked: "Admins need to download the orders table as a CSV. Members shouldn't see it.",
+ willDo: "Add the button for admins only and a new export address. The file has the same columns as the table.", requirements: MOCK_REQUIREMENTS, requirementsMore: 0, requirementsTotal: 5,
+ files: ["web/src/pages/Orders.tsx", "api/src/export.ts", "api/src/export.test.ts"], filesMore: 0, wontTouch: ["The orders table", "refunds", "billing"], risk: { word: "Low", reason: "One new button and one new address. Nothing that exists today changes." },
+ limitUsd: 5, cost: { lowUsd: 0.4, highUsd: 0.9 }, minutes: { low: 10, high: 20 },
+ rows: { changes: "3 files: the orders page, a new export address, and its test.", wontTouch: "The orders table, refunds and billing.", risk: "Low. One new button and one new address. Nothing that exists today changes.", cost: "About $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes" },
+ nextStep: "After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.", characters: 1100, fullCharacters: 1100, tooBig: false, approval: { state: "needs_you" },
+};
+const MOCK_NEEDS_YOU = { ...MOCK_BASE, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "PLAN_APPROVAL" }, headline: "Approve the plan · 3 files · risk Low · about $0.40 to $0.90", cost: { spentUsd: 0.12, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } },
+ action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }] };
+VIEWS["mock-01-plan-approval"] = { ...MOCK_NEEDS_YOU, card: MOCK_CARD };
+// Blocking plan-check problems: Code sends no approve action, and the card says "Ask for changes" is the way on.
+VIEWS["mock-02-plan-check-blocking"] = { ...MOCK_NEEDS_YOU, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }], cost: { spentUsd: 0.14, limitUsd: 5 },
+ card: { ...MOCK_CARD, problems: ["Requirement 3 is a permission rule and has no check. A member could still export.", "The plan edits billing/charge.ts. Dana asked to leave billing alone."], requirements: [...MOCK_REQUIREMENTS.slice(0, 2), { ...MOCK_REQUIREMENTS[2], proof: "not_planned", noCheck: "other", how: "No check planned. Blocking: a permission rule must have one.", signedIn: undefined }, MOCK_REQUIREMENTS[3]] } };
+// The same blocked plan with Code's "Approve anyway" (owner decision 12-11): Ask for changes is the first move, "Approve anyway" is beside it, and the card's approval inputs hold the reason and the tick of how many problems the person saw.
+VIEWS["mock-02b-approve-anyway"] = { ...VIEWS["mock-02-plan-check-blocking"], action: { id: "plan.request-changes", label: "Request changes", allowed: true }, secondary: [{ id: "plan.approve-anyway", label: "Approve anyway", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }],
+ card: { ...(VIEWS["mock-02-plan-check-blocking"]["card"] as object), approval: { state: "needs_you", approveOffered: false, fields: [
+  { id: "override_reason", kind: "text", label: "Why go past this? (at least 10 characters; your name and this reason go on the record)", required: true, min: 10 },
+  { id: "problems_seen", kind: "tick", label: "I saw 2 problems from the plan check", required: true, value: "2" }] } } };
+VIEWS["mock-03-requirements-approval"] = { ...MOCK_NEEDS_YOU, headline: "Is this what you want built?", cost: { spentUsd: 0.05, limitUsd: 5 },
+ card: { ...MOCK_CARD, kind: "requirements", label: "Requirements to approve", title: "Is this what you want built?", requirements: MOCK_REQUIREMENTS, requirementsMore: 2, requirementsTotal: 7, cost: { lowUsd: 0.6, highUsd: 1.4 }, nextStep: "After you approve, Rovara moves on to the design. Nothing merges without you." } };
+VIEWS["mock-04-design"] = { ...MOCK_NEEDS_YOU, card: { ...MOCK_CARD, kind: "design", label: "Design to approve", cost: { lowUsd: 0.6, highUsd: 1.4 }, nextStep: "After you approve, Rovara writes the plan. Nothing merges without you." } };
+VIEWS["mock-04-cant-approve"] = { ...MOCK_NEEDS_YOU, status: "waiting", move: { who: "person", person: { id: "d-dana", name: "Dana" } }, action: undefined, secondary: [{ id: "task.message", label: "Message Dana and Rovara", allowed: true }], card: { ...MOCK_CARD, approval: { state: "waiting_on", waitingOn: "Waiting on Dana to approve. You can read the plan." } } };
+// A high risk plan: the press is held for a confirm that lists each reason on its own line (the spec answers the door with `confirmLines`).
+VIEWS["mock-05-high-risk"] = { ...MOCK_NEEDS_YOU, title: "Retry failed card payments", project: { id: "p-billing", name: "Billing api" }, asked: "Payments that time out should retry instead of failing the order.", cost: { spentUsd: 0.21, limitUsd: 10, estimate: { lowUsd: 1.8, highUsd: 3.2 } },
+ card: { ...MOCK_CARD, title: "Try a timed-out card payment again, without charging twice", asked: "Payments that time out should retry instead of failing the order.", willDo: "Add up to 3 more tries to the charge step, each waiting longer, with a key that stops a second charge.", limitUsd: 10, cost: { lowUsd: 1.8, highUsd: 3.2 }, risk: { word: "High", reason: "It changes how customers are charged." },
+  requirements: [{ id: "1", text: "A card payment that fails with a time-out is tried again, up to 3 times.", proof: "test", how: "Test: makes the payment service time out twice, then answer, and expects one charge.", baseExpectation: "fails_today" }, { id: "2", text: "A customer is never charged twice for one order.", proof: "test", how: "Test: sends the same payment twice and expects one charge.", baseExpectation: "keeps_passing" }, { id: "3", text: "A payment declined by the bank is not tried again.", proof: "not_planned", noCheck: "other", how: "No check planned. The test payment service can't decline a card.", baseExpectation: "none" }],
+  rows: { changes: "2 files: the charge step and its test.", wontTouch: "Refunds, invoices and saved cards.", risk: "High. See the three reasons beside Approve." } } };
+const MOCK_PROOF_REQS = [
+ { id: "1", text: "An admin sees an Export CSV button on the orders page.", status: "proven", provenBy: "browser-signed-in", state: "proven", evidence: [{ kind: "picture", label: "Picture: orders page", link: evidenceLink("b") }] },
+ { id: "1.1", text: "Pressing it downloads a file named orders-2026-12-11.csv.", status: "proven", provenBy: "browser-signed-in", state: "proven", evidence: [{ kind: "browser", label: "Browser check", link: evidenceLink("c") }] },
+ { id: "2", text: "The file has the same columns as the table, in the same order.", status: "proven", provenBy: "test", state: "proven", evidence: [{ kind: "check", label: "Test: export columns", link: "https://github.com/acme/orders-web/blob/rovara/csv/api/src/export.test.ts" }] },
+ { id: "3", text: "A member does not see the button, and cannot export by calling the address directly.", status: "proven", provenBy: "browser-signed-in", state: "proven", evidence: [{ kind: "picture", label: "Picture: member view", link: evidenceLink("a") }, { kind: "check", label: "Test: member refused", link: "https://github.com/acme/orders-web/blob/rovara/csv/api/src/export.test.ts" }] },
+ { id: "4", text: "An export of 10,000 orders finishes in under 5 seconds.", status: "not_checked", state: "could_not_check", reason: "the test data has 3 orders, so 10,000 can't be timed here", evidence: [] },
+];
+const MOCK_CHECKS = ["Unit tests", "Type check", "Lint", "Pictures of /orders"].map((name, index) => ({ name, command: index === 0 ? "npm test" : undefined, result: "pass", reason: index === 0 ? "314 tests · 41 s" : "no new console errors", link: `https://github.com/acme/orders-web/actions/runs/${String(index + 1)}` }));
+const MOCK_PROOF = { level: "partly_proven", requirements: MOCK_PROOF_REQS, checks: MOCK_CHECKS, pictures: [{ ...PICTURE, page: "/orders" }, { page: "/orders (member)", before: evidenceLink("a"), after: evidenceLink("a"), consoleErrors: { before: 0, after: 0 }, failedRequests: { before: 0, after: 0 } }],
+ notChecked: [{ what: "Very large exports", why: "the test data has 3 orders" }, { what: "Opening the file in a spreadsheet app", why: "only the file's text was read" }], candidate: { repos: ["orders-web"], files: 3, plus: 84, minus: 2, setupFilesExcluded: 0 } };
+VIEWS["mock-06-ready-to-merge"] = { ...MOCK_BASE, stage: "pull_request", status: "needs_you", move: { who: "you" }, wait: { code: "READY_TO_MERGE" }, headline: "The Export CSV button is built. 4 of 5 requirements are proven.", updatedAt: "2026-12-11T15:59:00.000Z",
+ action: { id: "task.merge", label: "Merge pull request #8", allowed: true, confirm: "Merging puts the code in main. It does not deploy it." }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }],
+ proof: MOCK_PROOF, prs: [PR], cost: { spentUsd: 0.62, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } } };
+VIEWS["mock-08-working"] = { ...MOCK_BASE, stage: "build", status: "working", headline: "Writing the export address. Step 3 of 5. Nothing needs you. Rovara will ask when the pull request is ready, in about 10 minutes.", updatedAt: "2026-12-11T16:14:00.000Z", cost: { spentUsd: 0.31, limitUsd: 5 },
+ secondary: [{ id: "task.stop", label: "Stop the task", allowed: true, confirm: "Stop this task? The change so far is kept." }] };
+VIEWS["mock-09-stopped"] = { ...MOCK_BASE, stage: "proof", status: "stopped", move: { who: "you" }, headline: "Stopped: the export file is missing a column, and 3 tries didn't fix it.", updatedAt: "2026-12-11T16:05:00.000Z",
+ stop: { code: "CHECK_STILL_FAILING", params: {}, cause: "Rovara tried 3 times and stopped so it wouldn't spend more. Nothing was merged. Pull request #8 is a draft.", short: "a check still fails", tried: ["Try 1: added the Status column to the file. The test still failed.", "Try 2: read the column list from the table instead. The test still failed.", "Try 3: the table's Status column comes from a second place Rovara could not find."], fixer: "requester", action: { id: "step.retry", label: "Try again with a note", allowed: true }, attempts: 3 },
+ secondary: [{ id: "task.close", label: "Close the task", allowed: true, confirm: "Close this task? Nothing more runs on it." }], cost: { spentUsd: 1.38, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } }, prs: [{ ...PR, state: "draft" }],
+ proof: { ...MOCK_PROOF, level: "not_proven", requirements: [MOCK_PROOF_REQS[0], { ...MOCK_PROOF_REQS[1], status: "not_proven", state: "not_proven", reason: "the check ran but no file was downloaded in the test browser", provenBy: undefined }, { ...MOCK_PROOF_REQS[2], status: "not_proven", state: "failed", reason: "the file has 5 columns and the table has 6. Status is missing.", provenBy: undefined }, MOCK_PROOF_REQS[3], MOCK_PROOF_REQS[4]],
+  checks: [{ name: "Unit tests", command: "npm test", result: "fail", reason: "1 of 314 failed: \"export has the table's columns\". Expected 6 columns, got 5.", link: "https://github.com/acme/orders-web/actions/runs/9" }, ...MOCK_CHECKS.slice(1)] } };

@@ -146,7 +146,8 @@ for (const [state, retryOffered] of [["BLOCKED", false], ["RUNNING", true]] as c
  const row = { ...workRow(readTask(session.body.task)!, undefined, new Date(session.updatedAt)), group: "you" as const };
  const ui = renderUi(h(QuietCard, { row, decisionsError: undefined, retryOffered }));try {
   expect(screen.getByTestId("decision-quiet").textContent).not.toContain("Rovara stopped while");
-  expect(screen.getByTestId("decision-quiet").textContent).toContain("decision card isn't available yet");
+  // A stopped task says where it stopped, Code's reason and what to do (G1204-47); a running one keeps the decision-card line.
+  expect(screen.getByTestId("decision-quiet").textContent).toContain(state === "BLOCKED" ? "Open the task to try again or close it." : "decision card isn't available yet");
  } finally { ui.unmount(); }
 });
 for (const retryOffered of [true, false]) for (const withSession of [true, false]) it(`stopped guidance names retry only when served, preserving age and the reason: ${retryOffered}/${withSession}`, () => {

@@ -133,9 +133,9 @@ export declare const WorkspaceCloseStartResultSchema: z.ZodDiscriminatedUnion<[z
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
-        INTERRUPTED: "INTERRUPTED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";
