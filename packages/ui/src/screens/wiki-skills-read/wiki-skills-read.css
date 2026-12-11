@@ -7,17 +7,6 @@
 .rv-wiki-skills-read .rv-page-meta{margin-top:var(--rv-space-3);font-size:var(--rv-font-lg)}
 .rv-wsr-page{display:flex;flex-direction:column;gap:var(--rv-space-5);min-width:0;max-width:var(--rv-reading-width)}
 /* Project frame: the sections row and the How we work pills, as on every board */
-.rv-wsr-tabs{display:flex;gap:var(--rv-space-5);border-bottom:1px solid var(--rv-border);margin-bottom:calc(var(--rv-space-2) * -1);overflow-x:auto;scrollbar-width:none}
-.rv-wsr-tabs a{flex:none;padding:var(--rv-space-1) 0 var(--rv-space-3);color:var(--rv-text-muted);font-size:var(--rv-font-md);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
-.rv-wsr-tabs a[aria-current=page]{color:var(--rv-text);font-weight:600;border-bottom-color:var(--rv-text)}
-.rv-wsr-pills{display:flex;flex-wrap:wrap;gap:var(--rv-space-2)}
-.rv-wsr-pills a{font-size:var(--rv-font-sm);font-weight:600;line-height:1.4;border:1px solid var(--rv-border-strong);border-radius:20px;padding:var(--rv-space-1) var(--rv-space-3);text-decoration:none;color:var(--rv-text-muted);background:var(--rv-bg-raised)}
-.rv-wsr-pills a[aria-current=page]{background:var(--rv-bg-sunken);color:var(--rv-text);border-color:transparent}
-.rv-wsr-tabs .mantine-NavLink-root,.rv-wsr-pills .mantine-NavLink-root{width:auto}
-.rv-wsr-tabs .mantine-NavLink-root{border-radius:0}
-.rv-wsr-tabs .mantine-NavLink-root[aria-current=page]{background:transparent;border-bottom-color:var(--mantine-primary-color-filled)}
-.rv-wsr-pills .mantine-NavLink-root{border-radius:var(--rv-radius-sm);min-height:34px}
-.rv-wsr-pills .mantine-NavLink-root[aria-current=page]{background:var(--mantine-primary-color-light);color:var(--mantine-primary-color-light-color)}
 /* Two columns: reading column and a side rail, one column on narrower screens */
 .rv-wsr-railcard{display:flex;flex-direction:column;gap:var(--rv-space-2)}
 .rv-wsr-railcard>h2{font-size:var(--rv-font-sm);font-weight:600}
@@ -161,7 +150,6 @@
 .rv-wsr-results{padding:var(--rv-space-3)}
 }
 .rv-wsr-back .rv-button{min-height:0;padding-inline:0;text-decoration:underline;text-underline-offset:3px;font-weight:400}
-:root[data-theme=dark] .rv-wsr-pills a[aria-current=page]{background:var(--rv-bg-raised);border-color:var(--rv-border-strong)}
 .rv-wsr-back .rv-button{border-width:0}
 /* Round-1 review fixes: unbroken values, bounded row meta, phone tabs, version rail icons */
 .rv-wsr-meta>span{white-space:nowrap}
@@ -173,14 +161,10 @@
 .rv-wsr-vicon[data-tone=attention]{color:var(--rv-status-needs-you)}
 .rv-wsr-vicon svg{width:var(--rv-space-4);height:var(--rv-space-4)}
 .rv-wsr-claim-meta code{white-space:normal}
-@media(max-width:639px){.rv-wsr-tabs{gap:var(--rv-space-3)}
-.rv-wsr-tabs a{font-size:var(--rv-font-sm)}
+@media(max-width:639px){
 .rv-wsr-facts>div{grid-template-columns:minmax(0,96px) minmax(0,1fr);gap:var(--rv-space-3)}
 .rv-wsr-table td:not(:first-child)+td::before{content:"·";margin-right:var(--rv-space-3)}
 .rv-wsr-row-side{max-width:100%}
-}
-@media(max-width:359px){.rv-wsr-tabs{gap:var(--rv-space-2)}
-.rv-wsr-tabs a{font-size:var(--rv-font-xs)}
 }
 .rv-wsr-row-main .rv-wsr-meta{margin-top:var(--rv-space-1)}
 @media(max-width:639px){.rv-wsr-row-side{flex-wrap:wrap}
@@ -190,8 +174,6 @@
 .rv-wsr-row-side .rv-wsr-meta{white-space:nowrap}
 }
 /* Phone project tabs scroll sideways; a fade on the right edge says there is more, and end padding lets the last tab clear it */
-@media(max-width:479px){.rv-wsr-tabs{padding-inline-end:var(--rv-space-6);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--rv-space-6)),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--rv-space-6)),transparent)}
-}
 /* G3 mount: the live actions the old pages had, drawn inside the new cards. */
 .rv-wsr-actionline{margin-top:calc(-1 * var(--rv-space-1));display:flex;flex-wrap:wrap;gap:var(--rv-space-2);align-items:center}
 /* A quiet action reads as a line of text: its label lines up with the text above it. */

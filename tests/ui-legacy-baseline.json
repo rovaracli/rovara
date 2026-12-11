@@ -1089,7 +1089,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/parts.tsx": {
-      "rvClassNames": 33,
+      "rvClassNames": 32,
       "cssImports": 0
     },
     "packages/ui/src/screens/work/AgentsRow.tsx": {

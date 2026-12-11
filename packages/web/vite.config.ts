@@ -25,9 +25,7 @@ export default defineConfig({
     codeSplitting: { groups: [
      { name: "react", test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/, priority: 90 },
      { name: "markdown", test: /react-markdown|remark-|micromark|mdast|hast/, priority: 80, includeDependenciesRecursively: false },
-     { name: "builder", test: "/screens/builder/", includeDependenciesRecursively: false },
      { name: "admin", test: "/screens/admin/", includeDependenciesRecursively: false },
-     { name: "chains", test: "/screens/chains/", includeDependenciesRecursively: false },
     ] },
    },
   },

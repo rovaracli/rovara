@@ -11,11 +11,6 @@ export function Section({ title, aside, children, label }: { title: string; asid
  return <section className="rv-wsr-section" aria-label={label ?? title}><div className="rv-wsr-section-head"><h2>{title}</h2>{aside}</div>{children}</section>;
 }
 
-/** The lead of a page body: one heading and one plain paragraph. */
-export function Intro({ title, children }: { title: string; children?: ReactNode }) {
- return <div className="rv-wsr-intro"><h2>{title}</h2>{children !== undefined && <p>{children}</p>}</div>;
-}
-
 /** 4e list rows: a bordered group with one row per item. */
 export function Rows({ label, children }: { label: string; children: ReactNode }) {
  const { List } = useDesktopControls();
