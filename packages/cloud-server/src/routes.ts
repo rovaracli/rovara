@@ -474,14 +474,21 @@ const LIVE_SESSIONS_READ = 100;
 
 /**
  * The Live wall (`GET /v1/app/live`): the tasks the person started that are still open, newest first, each as a tile with what they may do (the Close button reads `close`). Only their own
- * sessions are listed (Cloud indexes sessions by who started them), so the "team" filter is empty. One list read from Code gives the tasks; a task the list lacks is read on its own, and
- * a task Code no longer lets them see is left out. A task that is closed (Code's CLOSED status) is not on the wall.
+ * sessions are listed (Cloud indexes sessions by who started them), so the "team" filter is empty. One list read from Code gives the tasks, each tile drawn from its list row (a task the list does not hold is left out; a plan
+ * that waits shows no Approve button here, the session page has it). A task that is closed (Code's CLOSED status) is not on the wall.
  */
 async function liveWall(context: RouteContext, filter: string, project: string | undefined): Promise<{ tiles: ReturnType<typeof liveTile>[] }> {
   if (filter === "team") return { tiles: [] };
   const sessions = (await context.work.startedBy(context.session.access.developerId)).filter((record) => project === undefined || record.project === project).slice(0, LIVE_SESSIONS_READ);
   const listed = sessions.length === 0 ? undefined : await listedTasks(context);
-  const read = await sessionTasksOf(context, sessions, listed);
+  // The tiles are drawn from the list rows (no whole-task read each). Only a Code that does not serve the list is read task by task, as before. The list is one page (the newest LIST_PAGE tasks), so an open session it does not
+  // hold (an older one still waiting) is read on its own, at most UNLISTED_TASK_READS_MAX of them (`sessionTasksOf`): it is never silently missing from the wall.
+  let read: Array<{ record: WorkSession; task: CodeTask }>;
+  if (listed === undefined) read = await sessionTasksOf(context, sessions, listed);
+  else {
+    const unlisted = new Map((await sessionTasksOf(context, sessions.filter((record) => !listed.has(record.taskId.toLowerCase())), listed)).map((entry) => [entry.record.sessionId, entry]));
+    read = sessions.flatMap((record) => { const task = listed.get(record.taskId.toLowerCase()), entry = task === undefined ? unlisted.get(record.sessionId) : { record, task }; return entry === undefined ? [] : [entry]; });
+  }
   const open = read.filter((entry) => sessionStatus(entry.task) !== "stopped")
     .filter(({ task }) => filter === "needs_me" ? ["needs_person", "paused"].includes(sessionStatus(task)) : filter === "failed" ? sessionStatus(task) === "failed" : true);
   const tiles = await mapLimit(open, TASK_READ_CONCURRENCY, async ({ record, task }) => liveTile(record, task, viewer(context), context.origin, await peopleOf(context, record), await extrasOf(context, record, task)));
