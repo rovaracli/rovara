@@ -150,6 +150,17 @@ describe("the project checklist", () => {
     g.close();
   });
 
+  it("a run that names only its task (or a session id that is not one) links to the task's own address, never a task id as a session id", async () => {
+    const running = { state: "running", status: "running", approval: "none" }, body = () => ({ status: 200, body: checklist({ setupRun: running, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, firstTask: { state: "needs_you", hasTask: false, canStart: true } }) });
+    const task = "11111111-1111-4111-8111-111111111111";
+    const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    f.close();
+    const g = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: body, run: { status: "running", sessionId: task, taskId: task } });
+    expect((await screen.findByRole("link", { name: "Watch it" })).getAttribute("href")).toBe(`/t/${task}`);
+    g.close();
+  });
+
   it("the progress counts only the rows shown: a project whose AI is not ready is not 100% however Code counts its own rows", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { status: () => ({ status: 200, body: checklist({ progress: { done: 8, total: 8, percent: 100, nextRequired: null }, aiAndSpend: { state: "needs_you", source: "default", companyModelSaved: false, modelBudgetUsd: null } }) }) });
     expect((await screen.findByTestId("checklist-progress")).textContent).toContain("25% done (1 of 4)");

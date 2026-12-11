@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ProjectSetupChecklist, SetupRowState, SetupSkippableRow } from "@agentx/contracts/web";
+import { SessionIdSchema, type ProjectSetupChecklist, type SetupRowState, type SetupSkippableRow } from "@agentx/contracts/web";
 import { useEnvironment, useEnvironmentRun } from "../../api/environment.js";
 import { checklistAbsent, checklistProgress, fixedSetupWords, setupChecklistKey, useSetupChecklistApi, type ChecklistRow } from "../../api/setup-checklist.js";
 import { Button } from "../../design/Button.js";
@@ -48,12 +48,15 @@ export function SlackRow() {
 }
 
 /**
- * While the project's Get ready run is going, a link to its live view: the run's session page (`/app/sessions/<id>`), the id read from the run itself (Code's `sessionId`, else its `taskId`). Mounted only while
- * the checklist says the run is running, so a finished project reads nothing extra. Nothing is drawn until the run names an id, or when Code does not serve the run.
+ * While the project's Get ready run is going, a link to its live view: the run's session page (`/app/sessions/<id>`) when Code names a session id that is one, else the task's own address (`/t/<taskId>`, which finds the
+ * task's session). A task id is never put where a session id goes: that address opens nothing. Mounted only while the checklist says the run is running, so a finished project reads nothing extra. Nothing is drawn
+ * until the run names an id, or when Code does not serve the run.
  */
 function WatchSetup({ project }: { project: string }) {
- const run = useEnvironmentRun(project), id = run.data?.status === "running" ? run.data.sessionId ?? run.data.taskId : undefined;
- return id === undefined ? null : <p><Link data-testid="checklist-watch-setup" to={`/app/sessions/${encodeURIComponent(id)}`}>Watch it</Link></p>;
+ const run = useEnvironmentRun(project), going = run.data?.status === "running" ? run.data : undefined;
+ const session = going?.sessionId !== undefined && SessionIdSchema.safeParse(going.sessionId).success ? going.sessionId : undefined;
+ const to = session !== undefined ? `/app/sessions/${encodeURIComponent(session)}` : going?.taskId === undefined ? undefined : `/t/${encodeURIComponent(going.taskId)}`;
+ return to === undefined ? null : <p><Link data-testid="checklist-watch-setup" to={to}>Watch it</Link></p>;
 }
 
 /** Shown to a person who can't change the project: no admin is named, because the company member list is admin-only on Code (a plain member is answered 404 by design) and is never asked for. */
