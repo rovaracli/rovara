@@ -11,6 +11,7 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
+import { ASK_FOR_CHANGES_LABEL, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
 import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
 import { actionLinkOf, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
@@ -94,7 +95,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
- const messageBox = <div ref={box} className="rv-tv-message" data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} onSent={() => { setAsked(false);onRefresh(); }} /></div>;
+ const messageBox = <div ref={box} className="rv-tv-message" data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? ASK_FOR_CHANGES_LABEL : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></div>;
  return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
   <header className="rv-tv-head">
    <div className="rv-tv-titles">

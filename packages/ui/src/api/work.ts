@@ -477,7 +477,7 @@ export function stepStatesFromRows(rows: readonly TaskStepRow[]): Partial<Record
 /** The sections the served stage proves finished and clean (in the order of STEPS). */
 export function finishedSections(task: ReadTask | undefined, failed?: ReadonlySet<Step>): ReadonlyArray<(typeof STEPS)[number]> { return STEPS.filter(entry => sectionState(task, entry.step, failed) === "done"); }
 const STAGE_WORDS: Record<string, string> = {
- UNDERSTAND: "Reading the request", PLAN: "Writing the spec", PLAN_CRITIQUE: "Checking the spec", PLAN_REVIEW: "Spec ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
+ UNDERSTAND: "Reading the request", PLAN: "Writing the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review", IMPLEMENT: "Building", VERIFY: "Checking the change", REVIEW: "Reviewing the change", PULL_REQUEST: "Opening the pull request", WAIT_FOR_MERGE: "Pull request open",
 };
 /** A Quick task has no spec: it writes a plan from the request, so its stages are worded as a plan and its work as "working". */
 const QUICK_STAGE_WORDS: Record<string, string> = { PLAN: "Working on the plan", PLAN_CRITIQUE: "Checking the plan", PLAN_REVIEW: "Plan ready for review" };
@@ -532,7 +532,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
   if (waited >= STOPPED_TO_EARLIER_DAYS * DAY_MS) return { ...base, ...none, group: "stopped", tone: "bad", line: ended.word + " " + ageLabel(waitingSince, now) + " ago" };
   return { ...base, group: "you", tone: "bad", need: ended.word, line: ended.line, waitingSince, stale: waited >= DAY_MS };
  }
- if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: "Review plan", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task Rovara answered without changing code is "Answered", never "Finished" (Code outcome ANSWERED on the old shape: status SUCCEEDED; or its own ANSWERED status).
  if (task.outcome === "ANSWERED" || task.workflow?.outcome === "ANSWERED" || (task.status as string | undefined) === "ANSWERED") return { ...base, ...none, group: "done", tone: "ok", line: ANSWERED_ROW_WORDS };

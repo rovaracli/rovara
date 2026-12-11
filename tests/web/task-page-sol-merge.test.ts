@@ -36,11 +36,11 @@ function mount({ readOnly = false, compact = false, decision = false, failed = f
  return { ...ui, query, row, async refreshFailure() { fail = true;await act(async () => { await query.invalidateQueries({ queryKey: ["work", "plan", row.id] }); }); }, close() { ui.unmount();query.clear(); } };
 }
 
-it.each([false, true])("merged TaskPane readOnly=%s gates plan decisions", async readOnly => {
+it.each([false, true])("merged TaskPane readOnly=%s draws no plan decision in the short peek (it is decided on the task page)", async readOnly => {
  const ui = mount({ decision: true, readOnly, compact: true });
  try {
   await waitFor(() => expect(ui.query.isFetching()).toBe(0));
-  expect(screen.queryByRole("button", { name: "Approve plan v1" }) !== null).toBe(!readOnly);
+  expect(screen.queryByRole("button", { name: "Approve plan v1" })).toBeNull();
  } finally { ui.close(); }
 });
 

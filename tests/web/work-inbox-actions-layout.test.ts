@@ -28,22 +28,22 @@ function mount(route: string, scene = "work-all", outcome: ApiResponse = { statu
 }
 const precedes = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-it("the decision controls sit flat inside the peek: Approve, Not now and the evidence row, with no card of their own", async () => {
+it("the peek says what is asked and opens the task page: no Approve, Not now or evidence row (owner pick 6)", async () => {
  mount("/app/live?task=" + ID.plan);
  const peek = await screen.findByLabelText("Selected task");
- const approve = await within(peek).findByRole("button", { name: "Approve plan v1" });
- expect(approve.closest(".rv-decision-actions")).not.toBeNull();
- expect(within(peek).getByText("Not now", { selector: "summary" }).closest("details")?.className).toContain("rv-decision-reject");
- expect(peek.querySelector(".rv-decision-pane .rv-card")).toBeNull();
- expect(peek.querySelectorAll(".rv-decision-pane").length).toBe(1);
+ const asked = await within(peek).findByTestId("peek-decision");
+ expect(within(asked).getByRole("link", { name: "Open the task to decide" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
+ expect(within(peek).queryByRole("button", { name: /^Approve/u })).toBeNull();
+ expect(within(peek).queryByText("Not now", { selector: "summary" })).toBeNull();
+ expect(peek.querySelector(".rv-decision-pane")).toBeNull();
 });
-it("the medium-risk merge card puts the evidence disclosure before its locked Merge button", async () => {
+it("a merge decision is not drawn in the peek either: its question and the link to the task page", async () => {
  mount("/app/live?task=" + ID.merge);
  const peek = await screen.findByLabelText("Selected task");
- const evidence = await within(peek).findByText("Open the evidence to approve", { selector: "summary" });
- const merge = within(peek).getByRole("button", { name: /Merge/u });
- expect(evidence.closest("details")?.className).toContain("rv-decision-panel");
- expect(precedes(evidence, merge)).toBe(true);
+ await within(peek).findByTestId("peek-decision");
+ expect(within(peek).queryByRole("button", { name: /Merge/u })).toBeNull();
+ expect(within(peek).queryByText("Open the evidence to approve", { selector: "summary" })).toBeNull();
+ expect(within(peek).getByRole("link", { name: "Open the task to decide" })).toBeTruthy();
 });
 it("a task that asks nothing shows its quiet step above the lessons used, never after them", async () => {
  mount("/app/live?filter=running&task=" + ID.running);
@@ -58,7 +58,7 @@ it("the lesson batch asks for the wide peek, and an ordinary task does not", asy
  expect(screen.getByTestId("work").getAttribute("data-peek-wide")).toBe("true");
  closes.splice(0).forEach(close => close());
  mount("/app/live?task=" + ID.plan);
- await screen.findByRole("button", { name: "Approve plan v1" });
+ await screen.findByTestId("peek-decision");
  expect(screen.getByTestId("work").getAttribute("data-peek-wide")).toBe("false");
 });
 it("each lesson's Keep, Edit and Drop are one radio group in one row, with Undo after a choice and Send at the foot", async () => {

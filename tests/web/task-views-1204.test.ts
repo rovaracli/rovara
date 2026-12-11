@@ -99,7 +99,7 @@ describe("G1204-144 the Plan panel shows the whole plan", () => {
   expect(req3.textContent).toContain("Runs npx vitest run");
   expect(req3.textContent).toContain("Should fail now and pass after the change");
   expect(panel.querySelector("[data-requirement='1']")!.textContent).not.toContain("Unit tests");
-  expect(panel.textContent).toContain("Other checks");
+  expect(panel.textContent).toContain("Also checked");
   expect(panel.textContent).toContain("Repo lint");
   const steps = within(panel).getByRole("list", { name: "Steps" });
   expect(steps.textContent).toContain("Add the retry loop: Wrap the charge call.");

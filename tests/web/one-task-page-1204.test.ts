@@ -4,7 +4,6 @@ import { defaultStage, stageOfDetailsHash, stageStates, stagesOf, FULL_STAGES, Q
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { isRealReason } from "../../packages/ui/src/design/DecisionProblems.js";
 import { factWords } from "../../packages/ui/src/design/DecisionCard.js";
-import { receiptOf, type AttentionItem } from "../../packages/ui/src/screens/inbox/InboxAttention.js";
 
 const art = (...types: string[]) => types.map(type => ({ type }));
 const full = (workflow: NonNullable<StageFacts["workflow"]>, extra: Partial<StageFacts> = {}): StageFacts => ({ workflow: { path: "FULL", ...workflow }, approved: {}, ...extra });
@@ -64,18 +63,6 @@ describe("the stage row", () => {
 describe("an older ?view=details link", () => {
  it("names the stage the old tab named", () => {
   expect(["#plan", "#design", "#tests", "#changes", "#pull-request", "#step-2-plan", "#pipeline", "", "#nonsense"].map(stageOfDetailsHash)).toEqual(["plan", "design", "checks", "changes", "pull-request", "plan", undefined, undefined, undefined]);
- });
-});
-
-describe("the Inbox receipt", () => {
- const item = (kind: string): AttentionItem => ({ detail: "", next: undefined, id: "t1", title: "Add a guide", project: "pyweather", status: "Approve the plan", summary: "", at: "", href: "/s/ses_aaaaaaaaaaaaaaaaaaaa",
-  work: { decision: { card: { kind, next: { text: "Builds in about 25 minutes, about $3.10" } } } } as unknown as AttentionItem["work"] });
- it("says what the person did and what Rovara does next, in the card's own words", () => {
-  expect(receiptOf(item("approve_plan"), "approved")).toMatchObject({ receipt: true, id: "t1", status: "Decided", summary: "You approved the plan just now. Next: Builds in about 25 minutes, about $3.10." });
-  expect(receiptOf(item("approve_requirements"), "changes_requested")?.summary).toContain("You asked for changes to the requirements just now.");
- });
- it("makes none for a row with no decision", () => {
-  expect(receiptOf({ ...item("approve_plan"), work: undefined }, "approved")).toBeUndefined();
  });
 });
 

@@ -162,7 +162,7 @@ it("the old design's files and cited code lose the repo/<name>/ prefix too", asy
  const { done } = draw({ ...base, cited: ["repo/shop/src/charge.ts:10-24"] });
  await screen.findByTestId("plan-files");
  expect(screen.getByTestId("plan-files").textContent).toBe("Files that changesrc/retry.ts");
- expect(screen.getByTestId("plan-cited").textContent).toBe("Code it points tosrc/charge.ts:10-24");
+ expect(screen.getByTestId("plan-cited").textContent).toBe("Files it touchessrc/charge.ts:10-24");
  done();
 });
 

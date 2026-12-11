@@ -4,7 +4,6 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  // Rebuilt Work/Inbox styles (WIRING-3: mounted on the real /app/work and /app/inbox routes).
  "screens/work/work-preview.css",
  "screens/session/pr-feedback-card.css",
- "screens/inbox/inbox-preview.css",
  // Shared part styles of the design components.
  "design/parts/chips-buttons.css",
  "design/parts/decision-timeline.css",

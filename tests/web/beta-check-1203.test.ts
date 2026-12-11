@@ -122,7 +122,7 @@ it("G1203-31 words a Quick task's plan as a plan, never as a spec", () => {
  expect(quick("PLAN_REVIEW", "WAITING").need).toBe("Review plan");
  expect(quick("PLAN", "RUNNING").line).toBe("Working on the plan");
  const full = workRows(readTaskList({ tasks: [task("22222222-2222-4222-8222-222222222222", "Rebuild it", {}, "PLAN_REVIEW", "WAITING")] }), [], NOW)[0]!;
- expect(full.line).toBe("Spec ready for review");
+ expect(full.line).toBe("Plan ready for review");
 });
 
 it("G1203-32 gives each sidebar task two lines and its whole title on hover", async () => {

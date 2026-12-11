@@ -181,7 +181,7 @@ it("makes involved rows a group of their own: newest first, nothing asked of the
   // A stopped task reads as what it is, in its line, never as a request for the person.
   expect(rows[1]).toMatchObject({ line: "Stopped", tone: "bad" });
   // A task at spec review is not a request the person can act on: its line says where it is.
-  expect(involvedRows(readTaskList({ tasks: [task(INVOLVED_ID, "At review", {}, "PLAN_REVIEW", "WAITING", 10)] }), NOW)[0]).toMatchObject({ group: "involved", need: undefined, line: "Spec ready for review" });
+  expect(involvedRows(readTaskList({ tasks: [task(INVOLVED_ID, "At review", {}, "PLAN_REVIEW", "WAITING", 10)] }), NOW)[0]).toMatchObject({ group: "involved", need: undefined, line: "Plan ready for review" });
   expect(rows[0]).toMatchObject({ line: "Building", tone: "run" });
 });
 void act;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text } from "@mantine/core";
 import { nextWords } from "../../text/task-words.js";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -32,7 +32,7 @@ import { rowDetail } from "../work/WorkPreviewList.js";
 import { ErrorBlock, QueueEmpty, readFailureTodo, readFailureWords, QuietNote, QueuePeek, QueueTabs, shortAge, updatedWords, useNow, type QueueTab } from "../work/queue-preview.js";
 
 type Tab = "needs" | "waiting" | "setup" | "hidden";
-export interface AttentionItem { /** Set on the receipt that takes the place of a row once the person decided it here. */ receipt?: true; detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string; /** Where to find the inbox update about this row's task, so it can be snoozed here (a row that still waits for the person allows Snooze only, as Code says on the update). */ hideRef?: HideRef }
+export interface AttentionItem { detail: string; next: string | undefined; id: string; title: string; project: string; status: string; summary: string; at: string; work: WorkRow | undefined; href: string; /** Where to find the inbox update about this row's task, so it can be snoozed here (a row that still waits for the person allows Snooze only, as Code says on the update). */ hideRef?: HideRef }
 const NEXT: Readonly<Record<string, string>> = { repos: "add a repo", aiAndSpend: "set up AI and spending", firstTask: "start a task" };
 
 /** A Home card that is not about one of the person's listed tasks, as an item of the list: its words, the project of the task it names when the task list has it, and where its Open button goes. */
@@ -41,17 +41,6 @@ function cardItem(card: ReadHomeCard, tasks: readonly { sessionId: string | unde
  const project = tasks.find(task => task.sessionId !== undefined && task.sessionId === card.sessionId)?.project ?? "";
  const href = target !== undefined && safeAppPath(target) ? target : card.sessionId !== undefined ? paths.session(card.sessionId) : paths.home;
  return { detail: plainEngineText(card.reason), next: undefined, id: "card:" + card.cardId, title: card.title, project, status: "Needs you", summary: plainEngineText(card.reason), at: card.at, work: undefined, href, hideRef: { sessionIds: card.sessionId === undefined ? [] : [card.sessionId], opens: [href] } };
-}
-const InboxDecision = lazy(() => import("./InboxDecision.js"));
-type DecidedOutcome = "approved" | "rejected" | "changes_requested";
-const WHAT: Readonly<Record<string, string>> = { approve_requirements: "the requirements", approve_design: "the design", approve_plan: "the plan" };
-/** What a row says once the person decided it in the preview: what they did, and what Rovara does next (the card's own words). */
-export function receiptOf(item: AttentionItem, outcome: DecidedOutcome): AttentionItem | undefined {
- const card = item.work?.decision?.card;
- if (card === undefined) return undefined;
- const what = WHAT[card.kind] ?? "this", did = outcome === "approved" ? "You approved " + what : outcome === "changes_requested" ? "You asked for changes to " + what : "You turned down " + what;
- const words = did + " just now. Next: " + nextWords(card.next.text).replace(/\.$/u, "") + ".";
- return { receipt: true, detail: words, next: undefined, id: item.id, title: item.title, project: item.project, status: "Decided", summary: words, at: "", work: undefined, href: item.href };
 }
 /** Attention is a bounded projection of current personal reads, never a company-wide queue or an all-clear. The preview only navigates. */
 export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly InboxNotice[] = []) {
@@ -64,8 +53,6 @@ export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly I
  const checks = useQueries({ queries: projects.map(project => ({ queryKey: setupChecklistKey(project.name), retry: false, queryFn: () => setup.status(project.name) })) });
  const [params, setParams] = useSearchParams(), tab: Tab = params.get("tab") === "waiting" ? "waiting" : params.get("tab") === "setup" ? "setup" : params.get("tab") === "hidden" ? "hidden" : "needs";
  const selectedId = params.get("item");
- // A row decided in the preview leaves the list at the next read; until the person leaves, a receipt stands in its place, so they see it took.
- const [receipts, setReceipts] = useState<readonly AttentionItem[]>([]);
  const currentTasks = tasks.isSuccess && tasks.failureCount === 0, currentDecisions = decisions.isSuccess && decisions.failureCount === 0;
  const rows = useMemo(() => keptTasks.data !== undefined ? workRows(keptTasks.data, keptDecisions.data ?? [], new Date()) : [], [keptTasks.data, keptDecisions.data]);
  const needs = keptDecisions.data !== undefined ? rows.filter(row => row.group === "you") : [];
@@ -79,7 +66,6 @@ export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly I
  const many = new Set(rows.map(row => row.project)).size > 1;
  const attention: AttentionItem[] = (tab === "waiting" ? waiting : tab === "needs" ? needs : []).map(toItem);
  if (tab === "needs") for (const card of unified.cards) attention.push(cardItem(card, keptTasks.data ?? []));
- if (tab === "needs") attention.unshift(...receipts.filter(receipt => !attention.some(item => item.id === receipt.id)));
  if (tab === "needs" && unified.hidden > 0) attention.push({ detail: `${String(unified.hidden)} more waiting for you, shown in Home`, next: undefined, id: "home-more", title: `${String(unified.hidden)} more ${unified.hidden === 1 ? "item" : "items"} waiting`, project: "", status: "Needs you", summary: "Home lists what Rovara could not show here.", at: "", work: undefined, href: paths.home });
  // Decision cards about a task beyond the loaded task list (or about no task) are counted in the tab, so they are listed too: Home draws each card.
  const unpaired = unified.decisions.length;
@@ -101,7 +87,7 @@ export function useInboxAttention(noticesFailed: boolean, inboxItems: readonly I
  ];
  function update(key: string, value: string | null) { const next = new URLSearchParams(params);if (value === null) next.delete(key);else next.set(key, value);setParams(next, { replace: true }); }
  function setTab(key: string) { const next = new URLSearchParams(params);next.set("tab", key);next.delete("item");setParams(next, { replace: true }); }
- return { hide, hiddenList, inboxItems, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams, decided: (item: AttentionItem, outcome: DecidedOutcome) => { const receipt = receiptOf(item, outcome);if (receipt !== undefined) setReceipts(old => [receipt, ...old.filter(entry => entry.id !== receipt.id)]); } };
+ return { hide, hiddenList, inboxItems, retainedReads: [keptTasks, keptDecisions, keptLessons, keptNav, ...checks.map(read => servedReadState(read))], tasks, decisions, lessons, home, nav, checks, navFresh, projects, tab, tabs, setTab, selected, selectedId, attention, pending, reading, unfinished, update, now, needsCount, params, setParams };
 }
 export type InboxAttentionState = ReturnType<typeof useInboxAttention>;
 
@@ -122,7 +108,7 @@ export function InboxAttentionSection({ state, noticesFailed, retryNotices, mark
  ];
  // A row that still waits for the person offers Snooze when Code's update about its task allows it; once snoozed the row stays (the work still waits and still counts) and says until when the update is hidden.
  // A limit stop on the same task wins over any other update about it: paused rows can never be hidden, so no Snooze is offered while one is in Code's list.
- const noticeOf = (row: AttentionItem) => { if (row.hideRef === undefined || row.receipt === true) return undefined;const same = inboxItems.filter(item => sameTask(item, row.hideRef!));return same.some(item => item.kind === "paused") ? undefined : same.find(item => item.kind === "needs_you"); };
+ const noticeOf = (row: AttentionItem) => { if (row.hideRef === undefined) return undefined;const same = inboxItems.filter(item => sameTask(item, row.hideRef!));return same.some(item => item.kind === "paused") ? undefined : same.find(item => item.kind === "needs_you"); };
  const snoozedOf = (row: AttentionItem) => row.hideRef === undefined ? undefined : hiddenList.items.find(entry => entry.kind === "needs_you" && entry.hidden.mode === "snooze" && sameTask(entry, row.hideRef!));
  const hideColumn: Column<AttentionItem> = { key: "hide", title: "Snooze", render: row => {
   const snoozed = snoozedOf(row), notice = noticeOf(row);
@@ -173,10 +159,10 @@ export function InboxPeek({ state }: { state: InboxAttentionState }) {
  if (selected === undefined) return null;
  const isLesson = selected.id.startsWith("lessons:"), decision = selected.work?.decision;
  return <QueuePeek label="Inbox preview" backLabel="Back to Inbox" onBack={() => update("item", null)} project={selected.project} updated={selected.at !== "" ? updatedWords(selected.at, now) : ""} title={selected.title} titleRef={element => { title.current = element; }}
-  status={selected.receipt === true ? <Text component="span" c="green.9" fw={600}><span aria-hidden="true">{"\u2713\u00a0"}</span>Decided</Text> : selected.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={selected.work} />} openTo={selected.href} openLabel={isLesson ? "Open lessons" : "Open task"} footnote="Back returns you to this row in Inbox.">
-  {/* A row with a decision shows the decision itself, the card Home and the task page draw, with its buttons: it can be decided here. */}
-  {decision !== undefined ? <Suspense fallback={<Text size="sm" c="dimmed" role="status">Opening the decision…</Text>}><InboxDecision decision={decision} onDecided={outcome => { state.decided(selected, outcome); }} /></Suspense>
-   : <><section className="rv-qp-step" {...(selected.receipt === true ? { "data-testid": "inbox-receipt" } : {})}><h3><VisibleText text={selected.status} /></h3><p><VisibleText text={selected.summary} /></p></section>
-    {selected.next !== undefined && selected.next !== selected.summary && <p className="rv-qp-step-next"><VisibleText text={selected.next} /></p>}</>}
+  status={selected.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={selected.work} />} openTo={selected.href} openLabel={isLesson ? "Open lessons" : "Open task"} footnote="Back returns you to this row in Inbox.">
+  {/* A row with a decision says what is asked and points to the task page, where it is decided (owner pick 6, 12-11): the Inbox never draws the decision card. */}
+  <section className="rv-qp-step"><h3><VisibleText text={selected.status} /></h3><p><VisibleText text={selected.summary} /></p></section>
+  {selected.next !== undefined && selected.next !== selected.summary && <p className="rv-qp-step-next"><VisibleText text={selected.next} /></p>}
+  {decision !== undefined && <p className="rv-qp-step-next" data-testid="inbox-open-to-decide"><Link to={selected.href}>Open the task to decide</Link></p>}
  </QueuePeek>;
 }
