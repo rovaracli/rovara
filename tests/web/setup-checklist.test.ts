@@ -117,7 +117,7 @@ describe("the project checklist", () => {
   it("Repos says what the Environment tab says about the install setup, and never blocks on it", async () => {
     const f = mount(h(ProjectChecklist, { project: "web" }), { environment: { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] } });
     const line = await screen.findByTestId("checklist-environment");
-    expect(line.textContent).toContain("Install setup: not saved yet. Last run: failed. Tasks still run.");
+    expect(line.textContent).toContain("Install setup: not saved yet. Last run: failed. It cost $0.31. Tasks still run.");
     expect(within(line).getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/app/projects/web?tab=setup");
     expect(screen.getByTestId("checklist-row-repos").getAttribute("data-state")).toBe("done");
     f.close();
@@ -126,9 +126,9 @@ describe("the project checklist", () => {
   const notSaved = { repos: [{ repo: "web", state: "not_set_up", words: "No setup is saved for this repository." }] };
   const firstTaskOpen = { firstTask: { state: "needs_you", hasTask: false, canStart: true } };
   it.each([
-    ["ready", "Last run: ready."], ["failed", "Last run: failed."], ["running", "Rovara is getting the project ready now."], ["none", "No setup is saved yet."],
+    ["ready", "Last run: ready. It cost $0.31."], ["failed", "Last run: failed. It cost $0.31."], ["running", "Rovara is getting the project ready now."], ["none", "No setup is saved yet."],
   ])("with a %s setup run and nothing saved, the first-task step and the Repos line say %s and never that Rovara has not run it", async (status, words) => {
-    const run = { state: status === "running" ? "running" : "needs_you", status, approval: "none", ...(status === "failed" ? { failure: "A test command failed." } : {}) };
+    const run = { state: status === "running" ? "running" : "needs_you", status, approval: "none", ...(status === "ready" || status === "failed" ? { costCents: 31 } : {}), ...(status === "failed" ? { failure: "A test command failed." } : {}) };
     const f = mount(h(ProjectChecklist, { project: "web", canStartWork: true }), { environment: notSaved, status: () => ({ status: 200, body: checklist({ setupRun: run, repos: { state: "done", count: 1, items: [{ name: "web", defaultBranch: "main" }] }, progress: { done: 4, total: 8, percent: 50, nextRequired: "firstTask" }, evalConfirm: { state: "done", report: "none" }, ...firstTaskOpen }) }) });
     const next = await screen.findByTestId("checklist-next-setup");
     expect(next.textContent).toContain(words);
