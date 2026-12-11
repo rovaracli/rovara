@@ -179,12 +179,13 @@ describe("the parts Code lane M adds are read tolerantly", () => {
 describe("What Rovara writes on the Linear issue: three choices over the old level and comments settings", () => {
  const base = { comments: true, changeStatus: false, statuses: {} };
  it("reads and writes every saved setting without losing it", () => {
-  expect(choiceOf({ ...base })).toBe("short");
+  expect(choiceOf({ ...base })).toBe("full");
   expect(choiceOf({ ...base, level: "full" })).toBe("full");
   expect(choiceOf({ ...base, level: "decisions" })).toBe("decisions");
   expect(choiceOf({ ...base, comments: false, level: "full" })).toBe("nothing");
   expect(settingsOf({ ...base, level: "full" }, "nothing")).toMatchObject({ comments: false, level: "full" });
   expect(settingsOf({ ...base, comments: false }, "short")).toMatchObject({ comments: true, level: "status_only" });
   expect(settingsOf(base, "full")).toMatchObject({ comments: true, level: "full" });
+  expect(choiceOf({ ...base, level: "status_only" })).toBe("short");
  });
 });

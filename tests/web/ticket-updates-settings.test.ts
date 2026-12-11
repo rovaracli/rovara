@@ -24,11 +24,11 @@ function mount(canEdit = true, saved: (request: ApiRequest) => void = () => {}, 
 }
 
 describe("Linear ticket sharing settings", () => {
- it("is one list of three choices; a missing level reads as Short updates, and the loose Post comments box is gone", async () => {
+ it("is one list of three choices; a missing level reads as Full updates (Code's own default), and the loose Post comments box is gone", async () => {
   const f = mount();
   const section = await screen.findByTestId("ticket-updates-settings");
   expect(screen.getAllByRole("radio").map(radio => radio.closest("label")?.textContent ?? radio.getAttribute("value"))).toHaveLength(3);
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Short updates/ }).checked).toBe(true);
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: /Full updates/ }).checked).toBe(true);
   for (const title of ["Nothing", "Short updates", "Full updates"]) expect(screen.getByRole("radio", { name: new RegExp(title) })).toBeTruthy();
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(section.textContent).not.toContain("Post comments");
@@ -36,15 +36,15 @@ describe("Linear ticket sharing settings", () => {
   f.close();
  });
 
- it("saves Full updates as comments on at the full level, and Nothing as comments off, keeping everything else the person saved", async () => {
+ it("saves Short updates as comments on at the status-only level, and Nothing as comments off, keeping everything else the person saved", async () => {
   let put: ApiRequest | undefined;
   const f = mount(true, request => { put = request; });
-  fireEvent.click(await screen.findByRole("radio", { name: /Full updates/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Short updates/ }));
   fireEvent.click(screen.getByRole("button", { name: "Save sharing settings" }));
   await waitFor(() => expect(put).toBeDefined());
   expect(put!.method).toBe("PUT");
   expect(put!.path).toBe("/v1/app/projects/web/intake/updates");
-  expect(put!.body).toMatchObject({ settings: { comments: true, changeStatus: false, level: "full", statuses: { started: "In Progress" } } });
+  expect(put!.body).toMatchObject({ settings: { comments: true, changeStatus: false, level: "status_only", statuses: { started: "In Progress" } } });
   expect((put!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/iu);
   f.close();
 
