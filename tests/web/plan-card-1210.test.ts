@@ -75,6 +75,8 @@ describe("the card on the task page (mock 01)", () => {
   expect(text(screen.getByTestId("fact-limit"))).toBe("Limit$5.00 for this task");
   expect([...box().querySelectorAll("[data-testid=task-view-actions] [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve and build", "Ask for changes"]);
   expect(text(screen.getByTestId("plan-card-after"))).toBe("After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.");
+  // The line under the buttons is muted, as the earlier page drew it (rv-tv-muted), not the page's full text colour.
+  expect(screen.getByTestId("plan-card-after").getAttribute("style") ?? "").toMatch(/dimmed/u);
  });
  it("is one card in the page's flow: the decision column is a sibling of the list, nothing scrolls inside it, and the column comes before the list for a phone", () => {
   draw(view("plan-approval-card"));

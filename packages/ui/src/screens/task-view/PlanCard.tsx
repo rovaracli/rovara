@@ -214,7 +214,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
      ? <><ActionButton wide action={anyway} presser={presser} primary={false} onWords={onWords} form={anywayForm} />{overriding && <Button variant="quiet" onClick={() => { setOverriding(false); }} data-testid="plan-card-approve-anyway-cancel" style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>}</>
      : <Button variant="quiet" onClick={() => { setOverriding(true); }} data-testid="plan-card-approve-anyway-open" aria-expanded={false} style={{ width: "100%" }}>{anyway.label}</Button>)}
    </ActionRow>}
-   {!waiting && <Text component="p" size="xs" data-testid="plan-card-after">
+   {!waiting && <Text component="p" size="xs" c="dimmed" data-testid="plan-card-after">
     {total > listed(card) && <strong>{planCardApprovalCovers(total)} </strong>}
     <VisibleText text={blocked ? PLAN_CARD_WORDS.blockedNextStep : card.nextStep} />
    </Text>}
