@@ -34,9 +34,9 @@ export declare const ChannelTurnSchema: z.ZodObject<{
 export declare const DeveloperTaskStatusSchema: z.ZodEnum<{
     SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
-    CANCELLED: "CANCELLED";
     INTERRUPTED: "INTERRUPTED";
     RUNNING: "RUNNING";
+    CANCELLED: "CANCELLED";
     CLOSED: "CLOSED";
     STARTING: "STARTING";
 }>;
@@ -99,11 +99,11 @@ export declare const PullRequestSummarySchema: z.ZodObject<{
 export declare const DeveloperTaskRunViewSchema: z.ZodObject<{
     state: z.ZodEnum<{
         FAILED: "FAILED";
-        CANCELLED: "CANCELLED";
         RUNNING: "RUNNING";
         WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
         PAUSED_BUDGET: "PAUSED_BUDGET";
         COMPLETE: "COMPLETE";
+        CANCELLED: "CANCELLED";
     }>;
     currentStep: z.ZodOptional<z.ZodObject<{
         id: z.ZodString;
@@ -233,9 +233,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        CANCELLED: "CANCELLED";
         INTERRUPTED: "INTERRUPTED";
         RUNNING: "RUNNING";
+        CANCELLED: "CANCELLED";
         CLOSED: "CLOSED";
         STARTING: "STARTING";
     }>;
@@ -381,10 +381,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
         }>;
         state: z.ZodEnum<{
-            READY: "READY";
             BLOCKED: "BLOCKED";
             RUNNING: "RUNNING";
             COMPLETE: "COMPLETE";
+            READY: "READY";
             WAITING: "WAITING";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -506,10 +506,10 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }, z.core.$strip>>;
         outcome: z.ZodOptional<z.ZodEnum<{
             MERGED: "MERGED";
-            PASSED: "PASSED";
             CLOSED: "CLOSED";
             CHANGES_REQUESTED: "CHANGES_REQUESTED";
             ANSWERED: "ANSWERED";
+            PASSED: "PASSED";
             SKIPPED: "SKIPPED";
             REJECTED: "REJECTED";
         }>>;
@@ -836,8 +836,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                PASS: "PASS";
                 INTERRUPTED: "INTERRUPTED";
+                PASS: "PASS";
                 FINDINGS: "FINDINGS";
             }>;
             failureReason: z.ZodOptional<z.ZodEnum<{
@@ -2415,11 +2415,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     run: z.ZodOptional<z.ZodObject<{
         state: z.ZodEnum<{
             FAILED: "FAILED";
-            CANCELLED: "CANCELLED";
             RUNNING: "RUNNING";
             WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
             PAUSED_BUDGET: "PAUSED_BUDGET";
             COMPLETE: "COMPLETE";
+            CANCELLED: "CANCELLED";
         }>;
         currentStep: z.ZodOptional<z.ZodObject<{
             id: z.ZodString;

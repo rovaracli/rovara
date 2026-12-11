@@ -9,7 +9,7 @@ import { z } from "zod";
 import { PlanOneScreenSchema } from "./plan-one-screen.js";
 import { TICKET_UPDATE_MOMENTS } from "./ticket-updates.js";
 /** The kinds of entry, closed: a new kind is a contract change. */
-export const TASK_LOG_KINDS = ["status", "plan_summary", "question", "answer", "approval", "pr"];
+export const TASK_LOG_KINDS = ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder"];
 /** Where an answer or an approval was given. */
 export const TASK_LOG_SURFACES = ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
 export const TaskLogSurfaceSchema = z.enum(TASK_LOG_SURFACES);
@@ -42,6 +42,8 @@ export const TaskLogEntrySchema = z.discriminatedUnion("kind", [
         lines: z.array(PlainText(TASK_LOG_PLAN_LINE_MAX)).min(1).max(TASK_LOG_PLAN_LINES_MAX), risk: z.enum(["low", "medium", "high"]), estimate: PlainText(80).optional(),
         /** The plan card (`PlanOneScreen`, built without file names or cost): the one shape a ticket draws (FABLE-ZERO-SETUP-AND-PLAN-UI-1210 3.5). An entry written before it has none and is drawn from `needed` and `lines`. */
         card: PlanOneScreenSchema.optional(),
+        /** True while the plan waits on a company admin (over the spending limit for one task): the ticket says so in the same words as the chat card (ADMIN_WAIT_WORDS), with no button. */
+        adminWait: z.literal(true).optional(),
     }).strict(),
     z.object({
         ...Base, kind: z.literal("question"), questionId: IdSchema, round: z.number().int().min(0), text: PlainText(TASK_LOG_TEXT_MAX),
@@ -56,6 +58,8 @@ export const TaskLogEntrySchema = z.discriminatedUnion("kind", [
         code: z.string().regex(/^[0-9a-f]{8}$/u).optional(), revision: z.number().int().min(0).optional(), by: PlainText(TASK_LOG_PERSON_MAX), surface: TaskLogSurfaceSchema,
     }).strict(),
     z.object({ ...Base, kind: z.literal("pr"), urls: z.array(z.string().url().max(2048)).min(1).max(TASK_LOG_PULL_REQUESTS_MAX) }).strict(),
+    /** The asker or a co-owner reminded the company's admins of a plan that waits on one ("Reminded the admins"). */
+    z.object({ ...Base, kind: z.literal("reminder"), what: z.literal("admins"), by: PlainText(TASK_LOG_PERSON_MAX), surface: TaskLogSurfaceSchema }).strict(),
 ]);
 /** The row of one entry in the task's partition (the same layout as the task's other rows: `DEVTASK#<task>`). */
 export function taskLogKey(taskId, entryKey) {

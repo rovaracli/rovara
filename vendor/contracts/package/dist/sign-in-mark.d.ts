@@ -9,10 +9,10 @@ export declare const SignInMarkSchema: z.ZodObject<{
         standin: "standin";
     }>;
     provider: z.ZodOptional<z.ZodEnum<{
-        clerk: "clerk";
-        auth0: "auth0";
         supabase: "supabase";
         firebase: "firebase";
+        auth0: "auth0";
+        clerk: "clerk";
     }>>;
 }, z.core.$strict>;
 export type SignInMark = z.infer<typeof SignInMarkSchema>;

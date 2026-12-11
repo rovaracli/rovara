@@ -38,8 +38,8 @@ export declare const PluginPointSchema: z.ZodEnum<{
     channel: "channel";
     monitoring: "monitoring";
     storage: "storage";
-    admission: "admission";
     learning: "learning";
+    admission: "admission";
     approvers: "approvers";
     "code-host": "code-host";
     "check-runner": "check-runner";
@@ -258,8 +258,8 @@ export declare const PluginConfigEntrySchema: z.ZodObject<{
         channel: "channel";
         monitoring: "monitoring";
         storage: "storage";
-        admission: "admission";
         learning: "learning";
+        admission: "admission";
         approvers: "approvers";
         "code-host": "code-host";
         "check-runner": "check-runner";
@@ -357,8 +357,8 @@ export declare const PluginConfigSchema: z.ZodObject<{
             channel: "channel";
             monitoring: "monitoring";
             storage: "storage";
-            admission: "admission";
             learning: "learning";
+            admission: "admission";
             approvers: "approvers";
             "code-host": "code-host";
             "check-runner": "check-runner";

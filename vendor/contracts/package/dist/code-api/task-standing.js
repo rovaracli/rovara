@@ -25,14 +25,14 @@ export const STANDING_NEEDS_ROLE_WORDS = { task_owner: "Needs the task owner", p
 export const STANDING_ROLE_WORDS = { task_owner: "task owner", co_owner: "co-owner", project_admin: "project admin", company_admin: "company admin" };
 /** The action ids Code offers today. An offer whose id is not in the reader's list is skipped, never a failure. */
 export const STANDING_ACTION_IDS = [
-    "plan.approve", "plan.request-changes", "plan.reject",
+    "plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release",
     "step.retry", "work.send-back", "findings.resolve",
     "feedback.fix", "feedback.dismiss", "feedback.answer",
     "feedback.retry-review", "pull-request.keep", "task.close",
     "task.stop", "task.merge", "task.continue",
     "task.review", "pull-request.open", "task.answer",
     "people.view", "people.add", "people.set-role",
-    "people.take-ownership",
+    "people.take-ownership", "task.remind-admins",
 ];
 const Binding = z.object({ revision: z.number().int().min(0), digest: z.string().optional() }).passthrough();
 /** One offer as a client reads it: ids and risks are plain strings, unknown keys pass through. */

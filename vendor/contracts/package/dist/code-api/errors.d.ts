@@ -200,9 +200,11 @@ export type ErrorReason = TaskActionRefusalReason | GeneralErrorReason;
 /** Whether a reason is one of the task actions' (a surface that words task-action refusals reads only these). */
 export declare function isTaskActionRefusalReason(reason: string | undefined): reason is TaskActionRefusalReason;
 export declare function isKnownReason(reason: string): reason is ErrorReason;
+/** `said`: words for the person that say more than the reason's fixed line (a refused reminder says when the next is allowed); in-process only (never put on the wire by `errorShapeOf`): a surface that draws a refusal shows them instead of the reason's line, and the door sends them as the sentence. */
 export interface AgentXErrorDetail {
     reason?: ErrorReason;
     writes?: TaskActionWrites;
+    said?: string;
 }
 export declare class AgentXError extends Error {
     readonly code: AgentXErrorCode;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 /** The kinds of entry, closed: a new kind is a contract change. */
-export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr"];
+export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder"];
 export type TaskLogKind = (typeof TASK_LOG_KINDS)[number];
 /** Where an answer or an approval was given. */
 export declare const TASK_LOG_SURFACES: readonly ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
@@ -134,6 +134,7 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         fullCharacters: z.ZodNumber;
         tooBig: z.ZodBoolean;
     }, z.core.$strict>>;
+    adminWait: z.ZodOptional<z.ZodLiteral<true>>;
     key: z.ZodString;
     at: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
@@ -191,6 +192,21 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"pr">;
     urls: z.ZodArray<z.ZodString>;
+    key: z.ZodString;
+    at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"reminder">;
+    what: z.ZodLiteral<"admins">;
+    by: z.ZodString;
+    surface: z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        jira: "jira";
+        linear: "linear";
+        mcp: "mcp";
+        web: "web";
+        cli: "cli";
+    }>;
     key: z.ZodString;
     at: z.ZodString;
 }, z.core.$strict>], "kind">;
@@ -316,6 +332,7 @@ export declare const TaskLogViewSchema: z.ZodObject<{
             fullCharacters: z.ZodNumber;
             tooBig: z.ZodBoolean;
         }, z.core.$strict>>;
+        adminWait: z.ZodOptional<z.ZodLiteral<true>>;
         key: z.ZodString;
         at: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
@@ -373,6 +390,21 @@ export declare const TaskLogViewSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"pr">;
         urls: z.ZodArray<z.ZodString>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"reminder">;
+        what: z.ZodLiteral<"admins">;
+        by: z.ZodString;
+        surface: z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>;
         key: z.ZodString;
         at: z.ZodString;
     }, z.core.$strict>], "kind">>;

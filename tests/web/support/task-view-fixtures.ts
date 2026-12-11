@@ -1,8 +1,5 @@
 // ONE-PLAN 1210: task views in every state the task page draws (PLAN.md 5.3, 7.6, 7.7, 7.12, Appendix C.4 and C.5), shaped as Code's view (Appendix A.1). Shared by the page's component tests, the
 // banned-words test and the pretend Code's `/v1/dev/tasks/{id}/view` (the screen captures). Plain data: a test that wants a variant spreads over one.
-import { existsSync, readFileSync } from "node:fs";
-/** Whether the vendored contracts already know "Approve anyway" (Code lane O: `override_reason` and `problems_seen` as plan-card approval inputs). Until the re-vendor they do not, and a card carrying them is not read. */
-export const VENDORED_HAS_OVERRIDE = ((): boolean => { const file = new URL("../../../vendor/contracts/package/dist/plan-one-screen.js", import.meta.url); return existsSync(file) && readFileSync(file, "utf8").includes("override_reason"); })();
 export const VIEW_TASK_ID = "33333333-3333-4333-8333-333333333333";
 const at = "2026-12-10T19:35:00.000Z";
 const dana = { id: "d-dana", name: "Dana" };
@@ -174,7 +171,7 @@ VIEWS["mock-01-plan-approval"] = { ...MOCK_NEEDS_YOU, card: MOCK_CARD };
 VIEWS["mock-02-plan-check-blocking"] = { ...MOCK_NEEDS_YOU, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }], cost: { spentUsd: 0.14, limitUsd: 5 },
  card: { ...MOCK_CARD, problems: ["Requirement 3 is a permission rule and has no check. A member could still export.", "The plan edits billing/charge.ts. Dana asked to leave billing alone."], requirements: [...MOCK_REQUIREMENTS.slice(0, 2), { ...MOCK_REQUIREMENTS[2], proof: "not_planned", noCheck: "other", how: "No check planned. Blocking: a permission rule must have one.", signedIn: undefined }, MOCK_REQUIREMENTS[3]] } };
 // The same blocked plan with Code's "Approve anyway" (owner decision 12-11): Ask for changes is the first move, "Approve anyway" is beside it, and the card's approval inputs hold the reason and the tick of how many problems the person saw.
-if (VENDORED_HAS_OVERRIDE) VIEWS["mock-02b-approve-anyway"] = { ...VIEWS["mock-02-plan-check-blocking"], action: { id: "plan.request-changes", label: "Request changes", allowed: true }, secondary: [{ id: "plan.approve-anyway", label: "Approve anyway", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }],
+VIEWS["mock-02b-approve-anyway"] = { ...VIEWS["mock-02-plan-check-blocking"], action: { id: "plan.request-changes", label: "Request changes", allowed: true }, secondary: [{ id: "plan.approve-anyway", label: "Approve anyway", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }],
  card: { ...(VIEWS["mock-02-plan-check-blocking"]["card"] as object), approval: { state: "needs_you", approveOffered: false, fields: [
   { id: "override_reason", kind: "text", label: "Why go past this? (at least 10 characters; your name and this reason go on the record)", required: true, min: 10 },
   { id: "problems_seen", kind: "tick", label: "I saw 2 problems from the plan check", required: true, value: "2" }] } } };

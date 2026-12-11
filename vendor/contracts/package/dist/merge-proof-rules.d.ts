@@ -1,4 +1,6 @@
 import type { PlanCardApprovalField } from "./plan-one-screen.js";
+/** The audit action written, in the merge's own claim transaction, when a press accepted requirements that couldn't be checked or merged with a failed one (with the count and the typed reason). */
+export declare const MERGE_PROOF_ACCEPTED_AUDIT = "task.merge_proof_accepted";
 /** The fewest characters of a reason for merging with a failed requirement. */
 export declare const MERGE_FAILED_REASON_MIN = 10;
 /** The most characters of that reason the audit keeps. */
@@ -15,6 +17,8 @@ export declare const MERGE_PROOF_WORDS: {
     /** The refusals, in the words a person reads. */
     readonly needsAccept: (count: number) => string;
     readonly needsReason: `Say why it is OK to merge with a failed requirement (at least ${string} characters), or ask Rovara to fix it.`;
+    /** The proof could not be read now: nothing is merged on a proof nobody read. */
+    readonly unreadable: "Rovara could not read the proof for this task, so it did not merge. Try again in a moment.";
     /** The proof is not what the person was shown (a count moved, or they accepted a count that is not the count now). */
     readonly changed: "The proof changed after you looked. Reload the page and check it again before you merge.";
     /** Slack cannot type a reason: the person goes to the task page for a failed requirement. */

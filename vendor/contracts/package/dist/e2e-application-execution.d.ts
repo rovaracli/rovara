@@ -758,8 +758,8 @@ export declare const E2ECreatorAuthoritySchema: z.ZodDiscriminatedUnion<[z.ZodOb
     developerId: z.ZodString;
     project: z.ZodString;
     role: z.ZodEnum<{
-        developer: "developer";
         administrator: "administrator";
+        developer: "developer";
     }>;
     grantId: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
@@ -3920,8 +3920,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
         developerId: z.ZodString;
         project: z.ZodString;
         role: z.ZodEnum<{
-            developer: "developer";
             administrator: "administrator";
+            developer: "developer";
         }>;
         grantId: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{

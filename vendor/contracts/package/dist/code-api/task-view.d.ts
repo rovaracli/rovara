@@ -148,11 +148,13 @@ export declare const TaskRowViewWireSchema: z.ZodObject<{
         place: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
-    needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    adminWait: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        admins: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+        moreAdmins: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+        adminsLine: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        taskLink: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        lastRemindedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
     id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     version: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -188,6 +190,12 @@ export declare const TaskViewWireSchema: z.ZodObject<{
             source: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             usd: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         }, z.core.$loose>>>>;
+    }, z.core.$loose>>>;
+    needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
     approvedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         by: z.ZodOptional<z.ZodNullable<z.ZodObject<{
@@ -375,11 +383,13 @@ export declare const TaskViewWireSchema: z.ZodObject<{
         place: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
-    needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    adminWait: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        admins: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+        moreAdmins: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+        adminsLine: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        taskLink: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        lastRemindedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
     id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     version: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -430,6 +440,12 @@ export declare const TaskViewReadSchema: z.ZodObject<{
                 source: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 usd: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
             }, z.core.$loose>>>>;
+        }, z.core.$loose>>>;
+        needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
         approvedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             by: z.ZodOptional<z.ZodNullable<z.ZodObject<{
@@ -617,11 +633,13 @@ export declare const TaskViewReadSchema: z.ZodObject<{
             place: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
             words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
-        needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-            reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        adminWait: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            admins: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            moreAdmins: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+            adminsLine: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            taskLink: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            lastRemindedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
         id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         version: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -747,6 +765,12 @@ export declare const TaskActionPressReadSchema: z.ZodObject<{
                 usd: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
             }, z.core.$loose>>>>;
         }, z.core.$loose>>>;
+        needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>;
         approvedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             by: z.ZodOptional<z.ZodNullable<z.ZodObject<{
                 id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -933,11 +957,13 @@ export declare const TaskActionPressReadSchema: z.ZodObject<{
             place: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
             words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
-        needs: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-            reason: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        adminWait: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            words: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            admins: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>;
+            moreAdmins: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+            adminsLine: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            taskLink: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            lastRemindedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
         id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         version: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;

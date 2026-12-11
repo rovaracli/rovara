@@ -49,7 +49,7 @@ export const TypedStopSchema = z.looseObject({
     attempts: maybe(z.number().int().nonnegative()),
     incidentRef: maybe(z.string().max(128)),
     short: maybe(shortText(80)),
-    tried: listOf(shortText(160), 6),
+    tried: listOrAbsent(shortText(160), 6),
 });
 /** Raised at the source by the worker, the gateway and the broker. The code is fixed at construction; nothing downstream rewrites it. */
 export class StopError extends Error {

@@ -20,8 +20,8 @@ export declare const MetaSkillSkipReasonSchema: z.ZodEnum<{
     digest_mismatch: "digest_mismatch";
     unreadable: "unreadable";
     not_pinned: "not_pinned";
-    symlink: "symlink";
     over_cap: "over_cap";
+    symlink: "symlink";
     bad_front_matter: "bad_front_matter";
     bad_name: "bad_name";
     duplicate_name: "duplicate_name";

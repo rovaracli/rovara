@@ -99,7 +99,7 @@ export const SIGNED_IN_ROW_NOT_RUN_REASONS = [
     "worker_cannot_run", "check_shape", "too_many_checks",
 ];
 export const SignedInUnitRowSchema = z.discriminatedUnion("status", [
-    z.object({ claimId: ClaimRef, status: z.literal("ran"), sessionPath: SessionPathSchema, /** How the run signed in (a Rovara stand-in for a hosted service, or the app's own). Absent: the app's own. */ signIn: SignInMarkSchema.optional(), sides: z.object({ base: SignedInSideSchema, candidate: SignedInSideSchema }).strict() }).strict(),
+    z.object({ claimId: ClaimRef, status: z.literal("ran"), sessionPath: SessionPathSchema, /** How the run signed in (a Rovara stand-in for a hosted service, or the app's own). REQUIRED: a "ran" row with no mark is refused, because an older executor's stand-in run would otherwise read as the app's real sign-in. */ signIn: SignInMarkSchema, sides: z.object({ base: SignedInSideSchema, candidate: SignedInSideSchema }).strict() }).strict(),
     z.object({ claimId: ClaimRef, status: z.literal("not_run"), reason: z.enum(SIGNED_IN_ROW_NOT_RUN_REASONS) }).strict(),
 ]);
 export const SIGNED_IN_ROWS_MAX = SIGNED_IN_CHECKS_MAX;
@@ -125,7 +125,7 @@ function verdictOfRow(entry, row) {
     const input = { claimText: unit.claimText, recipe: { roles: unit.roles }, assertions: unit.assertions, roleChecks: unit.roleChecks, base: row.sides.base, candidate: row.sides.candidate };
     const proof = signedInProofOf(input);
     if (proof.status === "proven")
-        return { result: "proven", reason: "proven", ...(row.signIn?.by === "standin" ? { signIn: row.signIn } : {}) };
+        return { result: "proven", reason: "proven", ...(row.signIn.by === "standin" ? { signIn: row.signIn } : {}) };
     if (proof.status === "not_proven")
         return { result: proof.reason === "candidate_fails" ? "failed" : "checked_not_proven", reason: proof.reason };
     return { result: "could_not_check", reason: COULDNT.has(proof.reason) ? proof.reason : "no_verdict" };

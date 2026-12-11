@@ -782,10 +782,10 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
-        READY: "READY";
         BLOCKED: "BLOCKED";
         RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
+        READY: "READY";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -907,10 +907,10 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     }, z.core.$strip>>;
     outcome: z.ZodOptional<z.ZodEnum<{
         MERGED: "MERGED";
-        PASSED: "PASSED";
         CLOSED: "CLOSED";
         CHANGES_REQUESTED: "CHANGES_REQUESTED";
         ANSWERED: "ANSWERED";
+        PASSED: "PASSED";
         SKIPPED: "SKIPPED";
         REJECTED: "REJECTED";
     }>>;
@@ -1237,8 +1237,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            PASS: "PASS";
             INTERRUPTED: "INTERRUPTED";
+            PASS: "PASS";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
@@ -2585,6 +2585,11 @@ export declare const WorkflowDecisionRequestSchema: z.ZodObject<{
     closeAsAnswered: z.ZodOptional<z.ZodLiteral<true>>;
     acknowledgedRunLimitUsd: z.ZodOptional<z.ZodNumber>;
     acknowledgedNotInPlan: z.ZodOptional<z.ZodLiteral<true>>;
+    overridePlanCheck: z.ZodOptional<z.ZodObject<{
+        reason: z.ZodString;
+        problemCount: z.ZodNumber;
+        problemsDigest: z.ZodString;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WorkflowDecisionRequest = z.infer<typeof WorkflowDecisionRequestSchema>;
 export declare class WorkflowTransitionError extends Error {

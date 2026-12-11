@@ -3161,8 +3161,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
             developerId: z.ZodString;
             project: z.ZodString;
             role: z.ZodEnum<{
-                developer: "developer";
                 administrator: "administrator";
+                developer: "developer";
             }>;
             grantId: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{

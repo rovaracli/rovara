@@ -7,7 +7,6 @@
 //     them by role; until then the caller passes them.
 //   - N3 (m2/op-n3-1210, `project-profile.ts`, `browser-evidence-derived.ts`): the derived recipe does not carry a `SignedInRecipe` yet. TODO(N3): store it next to the browser-evidence recipe and read it through
 //     `SignedInRecipeSchema`; `buildSignedInRecipe` (verifier/src/host/signed-in-host-run.ts) derives it from the profile in the meantime.
-//   - `signedInSessionPathFor` below is superseded by `sessionPathOf` (R3-3, verifier/src/executor/signed-in-minters.ts) and `chooseSignedInPath` (verifier/src/host/signed-in-host-hooks.ts); kept for the recipe schema's own tests.
 // Browser-safe and pure: nothing here imports a Node module.
 import { PAGE_ASSERTION_ID, pageAssertionsNameTheClaim, isPositivePageExpectation } from "./page-checks.js";
 // Rung 2's own exports, under the names this lane's files use.
@@ -19,18 +18,3 @@ export const SIGNED_IN_ASSERTION_RESULTS = ["pass", "fail", "not_run"];
 export const isPositiveSignedInAssertion = (assertion) => isPositivePageExpectation(assertion.kind);
 /** Rung 2's naming rule (G8). */
 export const assertionsNameTheClaimLike = pageAssertionsNameTheClaim;
-/**
- * The session path R3-2 runs for what the auth scan found, or null when none can be run (a hosted provider is rung 4's sentence; a memory store cannot be minted and needs the app's own sign-up).
- *   a  the app's own seeded accounts, signed in through its own form.
- *   b  the app's own sign-up in the sandbox (R3-4 supplies the driver).
- *   c  a session Rovara mints with the run's secret (R3-3 supplies one helper per stack).
- */
-export function signedInSessionPathFor(input) {
-    switch (input.sessionKind) {
-        case "hosted": return null;
-        case "jwt":
-        case "db": return input.hasSecretEnv ? "c" : input.hasSeededAccounts ? "a" : input.hasSignUp ? "b" : null;
-        case "cookie-store":
-        case "memory": return input.hasSeededAccounts ? "a" : input.hasSignUp ? "b" : null;
-    }
-}

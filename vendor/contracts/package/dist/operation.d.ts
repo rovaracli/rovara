@@ -40,11 +40,11 @@ export declare const OperationKindSchema: z.ZodEnum<{
 export declare const OperationStatusSchema: z.ZodEnum<{
     SUCCEEDED: "SUCCEEDED";
     FAILED: "FAILED";
+    INTERRUPTED: "INTERRUPTED";
+    RUNNING: "RUNNING";
     CANCELLED: "CANCELLED";
     ACCEPTED: "ACCEPTED";
     DISPATCHING: "DISPATCHING";
-    INTERRUPTED: "INTERRUPTED";
-    RUNNING: "RUNNING";
     CANCEL_REQUESTED: "CANCEL_REQUESTED";
 }>;
 /** A task request's prompt limit, in UTF-8 bytes. */
@@ -410,11 +410,11 @@ export declare const OperationSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
+        RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
-        INTERRUPTED: "INTERRUPTED";
-        RUNNING: "RUNNING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";
     }>;
     fence: z.ZodNumber;
@@ -438,7 +438,7 @@ export declare const OperationSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>]>>;
 }, z.core.$strict>;
-export declare const TERMINAL_OPERATION_STATUSES: Set<"SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED">;
+export declare const TERMINAL_OPERATION_STATUSES: Set<"SUCCEEDED" | "FAILED" | "INTERRUPTED" | "CANCELLED">;
 export type Operation = z.infer<typeof OperationSchema>;
 export type OperationRequest = z.infer<typeof OperationRequestSchema>;
 export type OperationStatus = z.infer<typeof OperationStatusSchema>;

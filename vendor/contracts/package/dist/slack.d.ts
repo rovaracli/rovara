@@ -75,13 +75,13 @@ export declare const SlackThreadWorkspaceResultSchema: z.ZodDiscriminatedUnion<[
     outcome: z.ZodLiteral<"WORKSPACE">;
     workspaceId: z.ZodString;
     status: z.ZodEnum<{
-        READY: "READY";
-        STOPPED: "STOPPED";
         CLOSED: "CLOSED";
+        READY: "READY";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
+        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -152,13 +152,13 @@ export declare const SlackThreadPrepareResultSchema: z.ZodDiscriminatedUnion<[z.
     outcome: z.ZodLiteral<"WORKSPACE">;
     workspaceId: z.ZodString;
     status: z.ZodEnum<{
-        READY: "READY";
-        STOPPED: "STOPPED";
         CLOSED: "CLOSED";
+        READY: "READY";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
+        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -201,11 +201,11 @@ export declare const SlackWorkspaceCloseStartResultSchema: z.ZodDiscriminatedUni
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
+        INTERRUPTED: "INTERRUPTED";
+        RUNNING: "RUNNING";
         CANCELLED: "CANCELLED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
-        INTERRUPTED: "INTERRUPTED";
-        RUNNING: "RUNNING";
         CANCEL_REQUESTED: "CANCEL_REQUESTED";
     }>;
 }, z.core.$strict>, z.ZodObject<{

@@ -39,6 +39,9 @@ const MergeApprovalSchema = z.looseObject({
  * Everything else (the action, the stop, the wait, cost, pull requests, secondary actions) is left out or dropped item by item when malformed; a proof that does not read is
  * `EMPTY_PROOF` (nothing proven, never a false "proven").
  */
+export const TaskAdminWaitSchema = z.looseObject({
+    words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
+});
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
@@ -70,6 +73,7 @@ export const TaskViewSchema = z.looseObject({
     starting: maybe(z.boolean()),
     mergeApproval: maybe(MergeApprovalSchema),
     needs: maybe(TaskViewNeedsSchema),
+    adminWait: maybe(TaskAdminWaitSchema),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

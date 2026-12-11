@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AgentXErrorCode, TaskActionRefusalReason, TaskActionWrites } from "./errors.js";
 /** Every action a person may take on a task from any surface (the web offers the same set). `people.add` and `people.set-role` are declared and held for the second cut (`TASK_ACTION_NOTES`). */
-export declare const TASK_ACTION_IDS: readonly ["plan.approve", "plan.request-changes", "plan.reject", "step.retry", "work.send-back", "findings.resolve", "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep", "task.close", "task.stop", "task.merge", "task.continue", "task.review", "pull-request.open", "task.answer", "people.view", "people.add", "people.set-role", "people.take-ownership"];
+export declare const TASK_ACTION_IDS: readonly ["plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "step.retry", "work.send-back", "findings.resolve", "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep", "task.close", "task.stop", "task.merge", "task.continue", "task.review", "pull-request.open", "task.answer", "people.view", "people.add", "people.set-role", "people.take-ownership", "task.remind-admins"];
 export type TaskActionId = (typeof TASK_ACTION_IDS)[number];
 export declare const TaskActionIdSchema: z.ZodEnum<{
     "step.retry": "step.retry";
@@ -9,8 +9,10 @@ export declare const TaskActionIdSchema: z.ZodEnum<{
     "task.merge": "task.merge";
     "task.close": "task.close";
     "plan.approve": "plan.approve";
+    "plan.approve-anyway": "plan.approve-anyway";
     "plan.request-changes": "plan.request-changes";
     "plan.reject": "plan.reject";
+    "hold.release": "hold.release";
     "work.send-back": "work.send-back";
     "findings.resolve": "findings.resolve";
     "feedback.fix": "feedback.fix";
@@ -26,6 +28,7 @@ export declare const TaskActionIdSchema: z.ZodEnum<{
     "people.add": "people.add";
     "people.set-role": "people.set-role";
     "people.take-ownership": "people.take-ownership";
+    "task.remind-admins": "task.remind-admins";
 }>;
 /** What a move costs or risks; Code decides, a surface only obeys: `money` starts paid work, `high` moves plan authority or review gates, `irreversible` cannot be taken back. */
 export declare const TASK_ACTION_RISKS: readonly ["routine", "money", "high", "irreversible"];
@@ -37,6 +40,7 @@ export declare const InputFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     label: z.ZodString;
     required: z.ZodBoolean;
     max: z.ZodNumber;
+    min: z.ZodOptional<z.ZodNumber>;
     multiline: z.ZodOptional<z.ZodBoolean>;
     initial: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
@@ -89,6 +93,7 @@ export declare const InputSpecSchema: z.ZodObject<{
         label: z.ZodString;
         required: z.ZodBoolean;
         max: z.ZodNumber;
+        min: z.ZodOptional<z.ZodNumber>;
         multiline: z.ZodOptional<z.ZodBoolean>;
         initial: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>, z.ZodObject<{
@@ -158,8 +163,10 @@ export declare const ActionOfferSchema: z.ZodObject<{
         "task.merge": "task.merge";
         "task.close": "task.close";
         "plan.approve": "plan.approve";
+        "plan.approve-anyway": "plan.approve-anyway";
         "plan.request-changes": "plan.request-changes";
         "plan.reject": "plan.reject";
+        "hold.release": "hold.release";
         "work.send-back": "work.send-back";
         "findings.resolve": "findings.resolve";
         "feedback.fix": "feedback.fix";
@@ -175,6 +182,7 @@ export declare const ActionOfferSchema: z.ZodObject<{
         "people.add": "people.add";
         "people.set-role": "people.set-role";
         "people.take-ownership": "people.take-ownership";
+        "task.remind-admins": "task.remind-admins";
     }>;
     label: z.ZodString;
     risk: z.ZodEnum<{

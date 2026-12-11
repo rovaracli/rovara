@@ -37,8 +37,8 @@ export declare const LoadedKnowledgeSkipReasonSchema: z.ZodEnum<{
     too_large: "too_large";
     unreadable: "unreadable";
     not_requested: "not_requested";
-    symlink: "symlink";
     duplicate: "duplicate";
+    symlink: "symlink";
     bad_front_matter: "bad_front_matter";
     not_matched: "not_matched";
     excluded_stage: "excluded_stage";
@@ -99,8 +99,8 @@ export declare const LoadedKnowledgeItemSchema: z.ZodObject<{
         too_large: "too_large";
         unreadable: "unreadable";
         not_requested: "not_requested";
-        symlink: "symlink";
         duplicate: "duplicate";
+        symlink: "symlink";
         bad_front_matter: "bad_front_matter";
         not_matched: "not_matched";
         excluded_stage: "excluded_stage";
@@ -189,8 +189,8 @@ export declare const LoadedKnowledgeManifestSchema: z.ZodObject<{
             too_large: "too_large";
             unreadable: "unreadable";
             not_requested: "not_requested";
-            symlink: "symlink";
             duplicate: "duplicate";
+            symlink: "symlink";
             bad_front_matter: "bad_front_matter";
             not_matched: "not_matched";
             excluded_stage: "excluded_stage";
@@ -219,8 +219,8 @@ export declare const LoadedKnowledgeManifestSchema: z.ZodObject<{
             digest_mismatch: "digest_mismatch";
             unreadable: "unreadable";
             not_pinned: "not_pinned";
-            symlink: "symlink";
             over_cap: "over_cap";
+            symlink: "symlink";
             bad_front_matter: "bad_front_matter";
             bad_name: "bad_name";
             duplicate_name: "duplicate_name";
@@ -335,8 +335,8 @@ export declare const LoadedKnowledgeStageRecordSchema: z.ZodObject<{
                 too_large: "too_large";
                 unreadable: "unreadable";
                 not_requested: "not_requested";
-                symlink: "symlink";
                 duplicate: "duplicate";
+                symlink: "symlink";
                 bad_front_matter: "bad_front_matter";
                 not_matched: "not_matched";
                 excluded_stage: "excluded_stage";
@@ -365,8 +365,8 @@ export declare const LoadedKnowledgeStageRecordSchema: z.ZodObject<{
                 digest_mismatch: "digest_mismatch";
                 unreadable: "unreadable";
                 not_pinned: "not_pinned";
-                symlink: "symlink";
                 over_cap: "over_cap";
+                symlink: "symlink";
                 bad_front_matter: "bad_front_matter";
                 bad_name: "bad_name";
                 duplicate_name: "duplicate_name";
@@ -478,8 +478,8 @@ export declare const LoadedKnowledgeResponseReaderSchema: z.ZodObject<{
                     too_large: "too_large";
                     unreadable: "unreadable";
                     not_requested: "not_requested";
-                    symlink: "symlink";
                     duplicate: "duplicate";
+                    symlink: "symlink";
                     bad_front_matter: "bad_front_matter";
                     not_matched: "not_matched";
                     excluded_stage: "excluded_stage";
@@ -508,8 +508,8 @@ export declare const LoadedKnowledgeResponseReaderSchema: z.ZodObject<{
                     digest_mismatch: "digest_mismatch";
                     unreadable: "unreadable";
                     not_pinned: "not_pinned";
-                    symlink: "symlink";
                     over_cap: "over_cap";
+                    symlink: "symlink";
                     bad_front_matter: "bad_front_matter";
                     bad_name: "bad_name";
                     duplicate_name: "duplicate_name";

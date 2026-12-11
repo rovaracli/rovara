@@ -284,8 +284,8 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        PASS: "PASS";
         INTERRUPTED: "INTERRUPTED";
+        PASS: "PASS";
         FINDINGS: "FINDINGS";
     }>;
     failureReason: z.ZodOptional<z.ZodEnum<{
@@ -1089,10 +1089,10 @@ export declare const WorkflowStageSchema: z.ZodEnum<{
     WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
 }>;
 export declare const WorkflowStateSchema: z.ZodEnum<{
-    READY: "READY";
     BLOCKED: "BLOCKED";
     RUNNING: "RUNNING";
     COMPLETE: "COMPLETE";
+    READY: "READY";
     WAITING: "WAITING";
 }>;
 /** One step of a workflow program: the same step kinds a coding recipe has, in the order the engine follows them. */
@@ -1635,10 +1635,10 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
-        READY: "READY";
         BLOCKED: "BLOCKED";
         RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
+        READY: "READY";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -1760,10 +1760,10 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
     }, z.core.$strip>>;
     outcome: z.ZodOptional<z.ZodEnum<{
         MERGED: "MERGED";
-        PASSED: "PASSED";
         CLOSED: "CLOSED";
         CHANGES_REQUESTED: "CHANGES_REQUESTED";
         ANSWERED: "ANSWERED";
+        PASSED: "PASSED";
         SKIPPED: "SKIPPED";
         REJECTED: "REJECTED";
     }>>;
@@ -2090,8 +2090,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            PASS: "PASS";
             INTERRUPTED: "INTERRUPTED";
+            PASS: "PASS";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
@@ -3449,10 +3449,10 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
     }>;
     state: z.ZodEnum<{
-        READY: "READY";
         BLOCKED: "BLOCKED";
         RUNNING: "RUNNING";
         COMPLETE: "COMPLETE";
+        READY: "READY";
         WAITING: "WAITING";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -3574,10 +3574,10 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
     }, z.core.$strip>>;
     outcome: z.ZodOptional<z.ZodEnum<{
         MERGED: "MERGED";
-        PASSED: "PASSED";
         CLOSED: "CLOSED";
         CHANGES_REQUESTED: "CHANGES_REQUESTED";
         ANSWERED: "ANSWERED";
+        PASSED: "PASSED";
         SKIPPED: "SKIPPED";
         REJECTED: "REJECTED";
     }>>;
@@ -3904,8 +3904,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            PASS: "PASS";
             INTERRUPTED: "INTERRUPTED";
+            PASS: "PASS";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{

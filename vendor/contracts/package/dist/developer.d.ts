@@ -265,13 +265,13 @@ export declare const DeveloperWorkspaceSchema: z.ZodObject<{
     projectName: z.ZodString;
     projectRevision: z.ZodNumber;
     status: z.ZodEnum<{
-        READY: "READY";
-        STOPPED: "STOPPED";
         CLOSED: "CLOSED";
+        READY: "READY";
         PREPARING: "PREPARING";
         PREPARATION_FAILED: "PREPARATION_FAILED";
         BUSY: "BUSY";
         UNHEALTHY: "UNHEALTHY";
+        STOPPED: "STOPPED";
         RESUMING: "RESUMING";
         CLOSING: "CLOSING";
         UNPREPARED: "UNPREPARED";
@@ -373,13 +373,13 @@ export declare const DeveloperWorkspacesResponseSchema: z.ZodObject<{
         projectName: z.ZodString;
         projectRevision: z.ZodNumber;
         status: z.ZodEnum<{
-            READY: "READY";
-            STOPPED: "STOPPED";
             CLOSED: "CLOSED";
+            READY: "READY";
             PREPARING: "PREPARING";
             PREPARATION_FAILED: "PREPARATION_FAILED";
             BUSY: "BUSY";
             UNHEALTHY: "UNHEALTHY";
+            STOPPED: "STOPPED";
             RESUMING: "RESUMING";
             CLOSING: "CLOSING";
             UNPREPARED: "UNPREPARED";

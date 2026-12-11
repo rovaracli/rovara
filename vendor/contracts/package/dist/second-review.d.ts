@@ -108,8 +108,8 @@ export declare const SecondOpinionSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            PASS: "PASS";
             INTERRUPTED: "INTERRUPTED";
+            PASS: "PASS";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
@@ -452,8 +452,8 @@ export declare const SecondReviewResultSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            PASS: "PASS";
             INTERRUPTED: "INTERRUPTED";
+            PASS: "PASS";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{

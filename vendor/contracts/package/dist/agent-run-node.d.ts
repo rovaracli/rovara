@@ -103,11 +103,11 @@ export declare const AgentRunStateSchema: z.ZodObject<{
     revision: z.ZodNumber;
     state: z.ZodEnum<{
         FAILED: "FAILED";
-        CANCELLED: "CANCELLED";
         RUNNING: "RUNNING";
         WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
         PAUSED_BUDGET: "PAUSED_BUDGET";
         COMPLETE: "COMPLETE";
+        CANCELLED: "CANCELLED";
     }>;
     spendingAdmission: z.ZodOptional<z.ZodObject<{
         requestId: z.ZodString;
@@ -123,8 +123,8 @@ export declare const AgentRunStateSchema: z.ZodObject<{
                 pull_request: "pull_request";
                 report: "report";
                 deploy: "deploy";
-                alert: "alert";
                 ticket: "ticket";
+                alert: "alert";
             }>;
             ref: z.ZodString;
             title: z.ZodOptional<z.ZodString>;

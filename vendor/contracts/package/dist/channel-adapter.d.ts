@@ -214,8 +214,8 @@ export declare const ChannelActionSchema: z.ZodObject<{
                     text: "text";
                     person: "person";
                     select: "select";
-                    radio: "radio";
                     multiline: "multiline";
+                    radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
                 }>;
@@ -241,8 +241,8 @@ export declare const ChannelActionSchema: z.ZodObject<{
                 text: "text";
                 person: "person";
                 select: "select";
-                radio: "radio";
                 multiline: "multiline";
+                radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
             }>;
@@ -317,8 +317,8 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         text: "text";
                         person: "person";
                         select: "select";
-                        radio: "radio";
                         multiline: "multiline";
+                        radio: "radio";
                         multiselect: "multiselect";
                         checkboxes: "checkboxes";
                     }>;
@@ -344,8 +344,8 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     text: "text";
                     person: "person";
                     select: "select";
-                    radio: "radio";
                     multiline: "multiline";
+                    radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
                 }>;
@@ -1807,8 +1807,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 text: "text";
                 person: "person";
                 select: "select";
-                radio: "radio";
                 multiline: "multiline";
+                radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
             }>;

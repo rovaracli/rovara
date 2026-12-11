@@ -104,6 +104,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "context_source.proposed": "context_source.proposed";
         "context_source.rejected": "context_source.rejected";
         "decision.approved": "decision.approved";
+        "decision.approved_anyway": "decision.approved_anyway";
         "decision.changes_requested": "decision.changes_requested";
         "decision.rejected": "decision.rejected";
         "environment.saved": "environment.saved";
@@ -257,6 +258,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "slack.workspace_removed": "slack.workspace_removed";
         "system_run.not_started": "system_run.not_started";
         "system_run.requested": "system_run.requested";
+        "task.admins_reminded": "task.admins_reminded";
         "task.asked": "task.asked";
         "task.closed": "task.closed";
         "task.continued": "task.continued";
@@ -264,10 +266,12 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.feedback_decided": "task.feedback_decided";
         "task.feedback_kept": "task.feedback_kept";
         "task.findings_resolved": "task.findings_resolved";
+        "task.hold_released": "task.hold_released";
         "task.limit_lifted": "task.limit_lifted";
         "task.mark_ready_pressed": "task.mark_ready_pressed";
         "task.merge_approval_waived": "task.merge_approval_waived";
         "task.merge_pressed": "task.merge_pressed";
+        "task.merge_proof_accepted": "task.merge_proof_accepted";
         "task.merge_result": "task.merge_result";
         "task.merge_update_pressed": "task.merge_update_pressed";
         "task.model_changed": "task.model_changed";

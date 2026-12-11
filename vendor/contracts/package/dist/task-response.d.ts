@@ -50,9 +50,9 @@ export declare const TaskResponseSchema: z.ZodObject<{
         status: z.ZodEnum<{
             SUCCEEDED: "SUCCEEDED";
             FAILED: "FAILED";
-            CANCELLED: "CANCELLED";
             INTERRUPTED: "INTERRUPTED";
             RUNNING: "RUNNING";
+            CANCELLED: "CANCELLED";
             CLOSED: "CLOSED";
             STARTING: "STARTING";
         }>;
@@ -198,10 +198,10 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 WAIT_FOR_MERGE: "WAIT_FOR_MERGE";
             }>;
             state: z.ZodEnum<{
-                READY: "READY";
                 BLOCKED: "BLOCKED";
                 RUNNING: "RUNNING";
                 COMPLETE: "COMPLETE";
+                READY: "READY";
                 WAITING: "WAITING";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -323,10 +323,10 @@ export declare const TaskResponseSchema: z.ZodObject<{
             }, z.core.$strip>>;
             outcome: z.ZodOptional<z.ZodEnum<{
                 MERGED: "MERGED";
-                PASSED: "PASSED";
                 CLOSED: "CLOSED";
                 CHANGES_REQUESTED: "CHANGES_REQUESTED";
                 ANSWERED: "ANSWERED";
+                PASSED: "PASSED";
                 SKIPPED: "SKIPPED";
                 REJECTED: "REJECTED";
             }>>;
@@ -653,8 +653,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    PASS: "PASS";
                     INTERRUPTED: "INTERRUPTED";
+                    PASS: "PASS";
                     FINDINGS: "FINDINGS";
                 }>;
                 failureReason: z.ZodOptional<z.ZodEnum<{
@@ -2232,11 +2232,11 @@ export declare const TaskResponseSchema: z.ZodObject<{
         run: z.ZodOptional<z.ZodObject<{
             state: z.ZodEnum<{
                 FAILED: "FAILED";
-                CANCELLED: "CANCELLED";
                 RUNNING: "RUNNING";
                 WAITING_FOR_APPROVAL: "WAITING_FOR_APPROVAL";
                 PAUSED_BUDGET: "PAUSED_BUDGET";
                 COMPLETE: "COMPLETE";
+                CANCELLED: "CANCELLED";
             }>;
             currentStep: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -3341,7 +3341,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "RUNNING" | "CLOSED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -3773,7 +3773,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             stop?: ({
-                code: "unknown" | "RATE_LIMITED" | "MODEL_UNAVAILABLE" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
                 params: {
                     [x: string]: string | number | boolean;
                 } & {
@@ -3826,7 +3826,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             proof: {
-                level: "unknown" | "proven" | "partly_proven" | "not_proven" | "could_not_run";
+                level: "unknown" | "proven" | "could_not_run" | "partly_proven" | "not_proven";
                 requirements: ({
                     id: string;
                     text: string;
@@ -3841,7 +3841,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
-                        provider?: "unknown" | "clerk" | "auth0" | "supabase" | "firebase" | undefined;
+                        provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -3877,7 +3877,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "could_not_check" | "not_proven" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
@@ -4048,7 +4048,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     state: "unknown" | "needs_you" | "waiting_on";
                     waitingOn?: string | undefined;
                     fields?: ({
-                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason";
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
                         kind: "unknown" | "text" | "tick" | "pick_many";
                         label: string;
                         required: boolean;
@@ -4170,7 +4170,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 couldNotCheck: number;
                 failed: number;
                 fields: ({
-                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason";
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
                     kind: "unknown" | "text" | "tick" | "pick_many";
                     label: string;
                     required: boolean;
@@ -4205,6 +4205,16 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 actionId?: string | undefined | undefined;
                 actionLabel?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            adminWait?: ({
+                words: string;
+                admins: string[];
+                moreAdmins?: number | undefined | undefined;
+                adminsLine?: string | undefined | undefined;
+                taskLink?: string | undefined | undefined;
+                lastRemindedAt?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4256,7 +4266,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "READY" | "BLOCKED" | "RUNNING" | "COMPLETE" | "WAITING";
+            state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -4321,7 +4331,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             blockStop?: ({
                 reason: string;
                 stop: {
-                    code: "unknown" | "RATE_LIMITED" | "MODEL_UNAVAILABLE" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                    code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
                     params: {
                         [x: string]: string | number | boolean;
                     } & {
@@ -4444,7 +4454,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            outcome?: "unknown" | "MERGED" | "PASSED" | "CLOSED" | "CHANGES_REQUESTED" | "ANSWERED" | "SKIPPED" | "REJECTED" | undefined;
+            outcome?: "unknown" | "MERGED" | "CLOSED" | "CHANGES_REQUESTED" | "ANSWERED" | "PASSED" | "SKIPPED" | "REJECTED" | undefined;
             checkPolicy?: ({
                 required: ({
                     id: string;
@@ -4725,7 +4735,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -5996,7 +6006,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         run?: ({
-            state: "unknown" | "FAILED" | "CANCELLED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE";
+            state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
             steps: ({
                 id: string;
                 name: string;
@@ -6815,7 +6825,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         taskId: string;
         title: string;
         project: string;
-        status: "unknown" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "INTERRUPTED" | "RUNNING" | "CLOSED" | "STARTING";
+        status: "unknown" | "SUCCEEDED" | "FAILED" | "INTERRUPTED" | "RUNNING" | "CANCELLED" | "CLOSED" | "STARTING";
         startingRevision: number;
         client: string;
         shared: boolean;
@@ -7247,7 +7257,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             })[];
             stop?: ({
-                code: "unknown" | "RATE_LIMITED" | "MODEL_UNAVAILABLE" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
                 params: {
                     [x: string]: string | number | boolean;
                 } & {
@@ -7300,7 +7310,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             proof: {
-                level: "unknown" | "proven" | "partly_proven" | "not_proven" | "could_not_run";
+                level: "unknown" | "proven" | "could_not_run" | "partly_proven" | "not_proven";
                 requirements: ({
                     id: string;
                     text: string;
@@ -7315,7 +7325,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
-                        provider?: "unknown" | "clerk" | "auth0" | "supabase" | "firebase" | undefined;
+                        provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -7351,7 +7361,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "could_not_check" | "not_proven" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
@@ -7522,7 +7532,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     state: "unknown" | "needs_you" | "waiting_on";
                     waitingOn?: string | undefined;
                     fields?: ({
-                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason";
+                        id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
                         kind: "unknown" | "text" | "tick" | "pick_many";
                         label: string;
                         required: boolean;
@@ -7644,7 +7654,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 couldNotCheck: number;
                 failed: number;
                 fields: ({
-                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason";
+                    id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
                     kind: "unknown" | "text" | "tick" | "pick_many";
                     label: string;
                     required: boolean;
@@ -7679,6 +7689,16 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 actionId?: string | undefined | undefined;
                 actionLabel?: string | undefined | undefined;
                 href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            adminWait?: ({
+                words: string;
+                admins: string[];
+                moreAdmins?: number | undefined | undefined;
+                adminsLine?: string | undefined | undefined;
+                taskLink?: string | undefined | undefined;
+                lastRemindedAt?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7730,7 +7750,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
             stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
-            state: "unknown" | "READY" | "BLOCKED" | "RUNNING" | "COMPLETE" | "WAITING";
+            state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
             artifacts: ({
@@ -7795,7 +7815,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             blockStop?: ({
                 reason: string;
                 stop: {
-                    code: "unknown" | "RATE_LIMITED" | "MODEL_UNAVAILABLE" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                    code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
                     params: {
                         [x: string]: string | number | boolean;
                     } & {
@@ -7918,7 +7938,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            outcome?: "unknown" | "MERGED" | "PASSED" | "CLOSED" | "CHANGES_REQUESTED" | "ANSWERED" | "SKIPPED" | "REJECTED" | undefined;
+            outcome?: "unknown" | "MERGED" | "CLOSED" | "CHANGES_REQUESTED" | "ANSWERED" | "PASSED" | "SKIPPED" | "REJECTED" | undefined;
             checkPolicy?: ({
                 required: ({
                     id: string;
@@ -8199,7 +8219,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -9470,7 +9490,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         run?: ({
-            state: "unknown" | "FAILED" | "CANCELLED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE";
+            state: "unknown" | "FAILED" | "RUNNING" | "WAITING_FOR_APPROVAL" | "PAUSED_BUDGET" | "COMPLETE" | "CANCELLED";
             steps: ({
                 id: string;
                 name: string;

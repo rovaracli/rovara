@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NO_CHECK_KINDS } from "./plan-no-check-kinds.js";
 import { type WorkflowCheck } from "./task-workflow.js";
 import { type WorkflowCheckProposal } from "./task-workflow-node.js";
 import { type TaskGraphV1 } from "./workflow-dependencies-node.js";
@@ -146,8 +147,7 @@ export interface PlanDocument {
 export declare const PROOF_IN_WORDS_MAX_CHARS = 90;
 /** The most characters a "no check" reason holds. */
 export declare const NO_CHECK_REASON_MAX_CHARS = 120;
-/** Why a claim has no check: it is about how something looks (a person judges the before and after pictures), or another reason (the claim then reads Not proven). */
-export declare const NO_CHECK_KINDS: readonly ["appearance", "other", "hosted_auth"];
+export { NO_CHECK_KINDS };
 export interface PlanNoCheck {
     kind: (typeof NO_CHECK_KINDS)[number];
     reason: string;

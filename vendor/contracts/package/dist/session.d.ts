@@ -16,10 +16,10 @@ export declare const WorkspaceSessionStateSchema: z.ZodEnum<{
     FAILED: "FAILED";
     DELETED: "DELETED";
     READY: "READY";
+    STOPPED: "STOPPED";
     NONE: "NONE";
     PROVISIONING: "PROVISIONING";
     STOPPING: "STOPPING";
-    STOPPED: "STOPPED";
     DELETING: "DELETING";
 }>;
 /** The most features, and the longest name, a session records for its worker (a worker lists a few dozen; the bounds only keep a damaged answer out of the table). */
@@ -44,10 +44,10 @@ export declare const WorkspaceSessionSchema: z.ZodObject<{
         FAILED: "FAILED";
         DELETED: "DELETED";
         READY: "READY";
+        STOPPED: "STOPPED";
         NONE: "NONE";
         PROVISIONING: "PROVISIONING";
         STOPPING: "STOPPING";
-        STOPPED: "STOPPED";
         DELETING: "DELETING";
     }>;
     generation: z.ZodNumber;
@@ -78,8 +78,8 @@ export declare const ProjectSetupSessionSchema: z.ZodObject<{
     state: z.ZodEnum<{
         FAILED: "FAILED";
         READY: "READY";
-        PROVISIONING: "PROVISIONING";
         STOPPED: "STOPPED";
+        PROVISIONING: "PROVISIONING";
     }>;
     generation: z.ZodNumber;
     privateIp: z.ZodOptional<z.ZodIPv4>;
@@ -129,9 +129,9 @@ export declare const ProjectSetupExecutionSchema: z.ZodObject<{
     state: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        PARKED: "PARKED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
+        PARKED: "PARKED";
     }>;
     operationId: z.ZodString;
     outboxId: z.ZodString;
@@ -156,9 +156,9 @@ export declare const ProjectSetupOperationSchema: z.ZodObject<{
     status: z.ZodEnum<{
         SUCCEEDED: "SUCCEEDED";
         FAILED: "FAILED";
-        PARKED: "PARKED";
         ACCEPTED: "ACCEPTED";
         DISPATCHING: "DISPATCHING";
+        PARKED: "PARKED";
         DELIVERED: "DELIVERED";
     }>;
     createdAt: z.ZodString;

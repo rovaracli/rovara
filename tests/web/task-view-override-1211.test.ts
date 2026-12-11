@@ -11,7 +11,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { apiError } from "../../packages/ui/src/api/errors.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
 import { statusLine } from "../../packages/ui/src/screens/task-view/words.js";
-import { VENDORED_HAS_OVERRIDE, VIEWS } from "./support/task-view-fixtures.js";
+import { VIEWS } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -118,8 +118,7 @@ describe("the recorded override lines and Code's own refusal words", () => {
  });
 });
 
-// Runs once the vendored contracts hold Code's override inputs (the re-vendor from op-integ-1211); until then the card cannot be read.
-describe.skipIf(!VENDORED_HAS_OVERRIDE)("Approve anyway", () => {
+describe("Approve anyway", () => {
  it("is offered beside Ask for changes while the plan check locks Approve; its reason and tick open on press, then Code's danger confirm lists the problems", async () => {
   const confirm = { status: 200, body: { pending: { kind: "confirm", words: "Approve anyway", digest: "b".repeat(32), lines: { title: "Approve anyway", lines: ["The plan check found problems that would stop the build.", "- Requirement 3 is a permission rule and has no check."], button: "Approve anyway", danger: true } } } };
   const fake = draw(view("mock-02b-approve-anyway"), [confirm, { status: 200, body: { done: true } }]);

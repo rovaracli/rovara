@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NO_CHECK_KINDS } from "./workflow-plan-document.js";
+import { NO_CHECK_KINDS } from "./plan-no-check-kinds.js";
 /** The most characters the card's text holds. */
 export declare const PLAN_ONE_SCREEN_MAX_CHARS = 1500;
 /** The most plan-check lines (problems and notes) the card carries. */
@@ -169,7 +169,7 @@ export declare const PLAN_CARD_APPROVAL_STATES: readonly ["needs_you", "waiting_
  * One input the approve door will require of THIS plan before it approves (`reason` for a high risk plan, `left_out_ack` when the plan leaves a request out, `limit_ack` when approving raises the run limit). Derived from the same function the door
  * validates with, so the card cannot ask for more or less than the door does. `text` is a line of words, `tick` is a box to tick (or an amount to accept).
  */
-export declare const PLAN_CARD_APPROVAL_FIELD_IDS: readonly ["reason", "left_out_ack", "limit_ack", "checks", "trust_checks", "accept_unchecked", "failed_reason"];
+export declare const PLAN_CARD_APPROVAL_FIELD_IDS: readonly ["reason", "left_out_ack", "limit_ack", "checks", "trust_checks", "accept_unchecked", "failed_reason", "override_reason", "problems_seen"];
 /**
  * `pick_many` (ONE-PLAN 1210 UX): a list of options to tick, sent as a list of the option values. `checks` is "Optional checks to run" (an unticked one does not run; `selected` is what the plan chose) and `trust_checks` is "Checks the plan
  * check doubted: trust any of these" (a ticked one counts as proof; `selected` is always false). Neither is required. The web can offer exactly what Slack offers, from the same list the door validates with.
@@ -188,6 +188,8 @@ export declare const PlanCardApprovalFieldSchema: z.ZodObject<{
         trust_checks: "trust_checks";
         accept_unchecked: "accept_unchecked";
         failed_reason: "failed_reason";
+        override_reason: "override_reason";
+        problems_seen: "problems_seen";
     }>;
     kind: z.ZodEnum<{
         text: "text";
@@ -221,6 +223,8 @@ export declare const PlanCardApprovalSchema: z.ZodObject<{
             trust_checks: "trust_checks";
             accept_unchecked: "accept_unchecked";
             failed_reason: "failed_reason";
+            override_reason: "override_reason";
+            problems_seen: "problems_seen";
         }>;
         kind: z.ZodEnum<{
             text: "text";
@@ -259,6 +263,8 @@ export declare const PlanCardViewSchema: z.ZodObject<{
                 trust_checks: "trust_checks";
                 accept_unchecked: "accept_unchecked";
                 failed_reason: "failed_reason";
+                override_reason: "override_reason";
+                problems_seen: "problems_seen";
             }>;
             kind: z.ZodEnum<{
                 text: "text";

@@ -287,7 +287,7 @@ export const DISPATCH_GAVE_UP_WORDS = {
 // ---- the decision moves
 /** The action ids that make the pill "Needs you" for a person who is offered one. NOT `task.merge` (a pull request that waits is "In review"), `task.stop`, `task.close`, `task.continue`, `people.*` or `pull-request.keep`. */
 export const DECISION_MOVES = [
-    "plan.approve", "plan.request-changes", "plan.reject", "task.answer", "step.retry", "task.review", "work.send-back", "findings.resolve",
+    "plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "task.answer", "step.retry", "task.review", "work.send-back", "findings.resolve",
     "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.open",
 ];
 // ---- the status model's words (legacy column: the old "one status model" keys stay until the CLI, MCP and inbox move, step 4)
@@ -323,8 +323,10 @@ export const TASK_STATUS_WORDS = {
  */
 export const ACTION_WORDS = {
     "plan.approve": { label: "Approve and build", done: "Approved." },
+    "plan.approve-anyway": { label: "Approve anyway", done: "Approved anyway, with your reason on the record." },
     "plan.request-changes": { label: "Ask for changes", done: "Changes requested." },
     "plan.reject": { label: "Reject", done: "Rejected." },
+    "hold.release": { label: "Release the hold", done: "Hold released, with your reason on the record." },
     "step.retry": { label: "Retry", done: "Retrying." },
     "work.send-back": { label: "Send back with instructions", done: "Sent back to coding." },
     "findings.resolve": { label: "Resolve findings", done: "Findings resolved." },
@@ -344,6 +346,7 @@ export const ACTION_WORDS = {
     "people.add": { label: "Add person", done: "Person added." },
     "people.set-role": { label: "Change role", done: "Role changed." },
     "people.take-ownership": { label: "Take ownership", done: "You are now the owner." },
+    "task.remind-admins": { label: "Remind the admins", done: "Reminded the admins." },
 };
 /**
  * THE ONE table of "not allowed" refusals (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): what a person who may not take a move is told, on every surface that refuses it: the web's action door, the Slack buttons, the Slack Stop button and Linear's
@@ -351,8 +354,10 @@ export const ACTION_WORDS = {
  */
 export const NOT_ALLOWED_WORDS = {
     "plan.approve": "Only the person who asked, a project maintainer or a company admin can approve this plan.",
-    "plan.request-changes": "Only the task's owner can ask for changes to this plan.",
-    "plan.reject": "Only the task's owner can reject this plan.",
+    "plan.approve-anyway": "Only the person who asked, a project maintainer or a company admin can approve this plan anyway.",
+    "plan.request-changes": "Only the person who asked, a project maintainer or a company admin can ask for changes to this plan.",
+    "plan.reject": "Only the person who asked, a project maintainer or a company admin can reject this plan.",
+    "hold.release": "Only the person who asked, a project maintainer or a company admin can release this hold.",
     "step.retry": "Only the task's owner can retry this step.",
     "work.send-back": "Only the task's owner can send this work back.",
     "findings.resolve": "Only the task's owner can resolve these findings.",
@@ -372,10 +377,35 @@ export const NOT_ALLOWED_WORDS = {
     "people.add": "Only the task's owner can add people to this task.",
     "people.set-role": "Only the task's owner can change a person's role on this task.",
     "people.take-ownership": "Only a person on this task's People list can take ownership of it.",
+    "task.remind-admins": "Only the person who asked, or a co-owner, can remind the admins.",
     "task.message": "Only the task's owner can message Rovara while it works.",
 };
 /** What a person who may not take this move is told; any other (or no) move is the owner's plain refusal. */
 export const notAllowedWords = (actionId) => (actionId !== undefined && Object.hasOwn(NOT_ALLOWED_WORDS, actionId) ? NOT_ALLOWED_WORDS[actionId] : "Only the task's owner can do that.");
+// ---- a plan that only a company admin may approve (the spending limit for one task, owner decision 2026-12-11)
+/** What the asker, the co-owners and every other reader are told while a plan waits at the admin-only spending rule. Never a dollar figure: a channel's text is read by more people than the task. */
+export const ADMIN_WAIT_WORDS = "Waiting for a company admin to approve. It's over the company's spending limit for one task.";
+/** The most admin names a view or a message lists; the rest are counted ("and 3 more"). */
+export const ADMIN_NAMES_MAX = 5;
+/** The admins as one phrase: "Ana, Ben and Cy", or the first five and a count. Empty for none. The names are display names the caller has already made safe. */
+export function adminNamesPhrase(names, more = 0) {
+    const shown = names.slice(0, ADMIN_NAMES_MAX);
+    const rest = more + Math.max(0, names.length - shown.length);
+    if (shown.length === 0)
+        return "";
+    if (rest > 0)
+        return `${shown.join(", ")} and ${String(rest)} more`;
+    return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
+/** The line the view, Slack and the ticket add under the words: who the admins are. Empty when none is known. */
+export const adminWaitNamesLine = (names, more = 0) => (adminNamesPhrase(names, more) === "" ? "" : `Admins: ${adminNamesPhrase(names, more)}.`);
+/** The "Remind the admins" action: once an hour per task. */
+export const REMIND_ADMINS_EVERY_MINUTES = 60;
+export const remindAdminsTooSoonWords = (nextAtIso) => `The admins were reminded less than an hour ago. You can remind them again at ${nextAtIso.slice(11, 16)} UTC.`;
+/** What each admin is sent: the asker's name and why it needs an admin, no dollar figure. The task's title and link ride on the line the notice carries. */
+export const adminReminderWords = (askerName) => `${askerName === "" ? "Someone" : askerName} asked for your approval of a plan. It needs a company admin because it's over the company's spending limit for one task.`;
+/** What the task's timeline says once the admins were reminded. */
+export const REMINDED_ADMINS_WORDS = "Reminded the admins";
 /** The retry's label, by the step that stopped. */
 export function stepRetryLabel(stage) {
     switch (stage) {

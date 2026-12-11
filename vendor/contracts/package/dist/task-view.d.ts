@@ -64,6 +64,18 @@ export type TaskViewNeeds = {
     actionLabel?: string | undefined;
     href?: string | undefined;
 };
+/**
+ * A plan that waits on a company admin because it is over the spending limit for one task (ADMIN_WAIT_WORDS): for the asker, a co-owner and every reader who is not an admin. `admins` are display names only, at most `ADMIN_NAMES_MAX`, and
+ * `moreAdmins` counts the rest ("and N more"); `taskLink` is the task's own page for "Copy task link"; `lastRemindedAt` is when the admins were last reminded (the action "task.remind-admins" is in the reader's offers while they may remind them).
+ */
+export type TaskAdminWait = {
+    words: string;
+    admins: string[];
+    moreAdmins?: number | undefined;
+    adminsLine?: string | undefined;
+    taskLink?: string | undefined;
+    lastRemindedAt?: string | undefined;
+};
 export type TaskView = {
     id: string;
     /** Rises on every change; the ETag is this number. */
@@ -131,8 +143,10 @@ export type TaskView = {
     starting?: boolean | undefined;
     /** What the merge asks of this reader before it goes: the inputs (a tick for requirements that couldn't be checked, a reason for a failed one) and the counts they answer. Present only while Merge is the move. */
     mergeApproval?: TaskViewMergeApproval | undefined;
-    /** Why this task needs this reader and the main move, for Home's "needs you" list. Present only while the status is Needs you. */
+    /** Why this task needs this reader and the main move, for Home's "needs you" list. Present only on the full view, only while the status is Needs you. */
     needs?: TaskViewNeeds | undefined;
+    /** Only while a plan waits at the admin-only spending rule and this reader is not an admin: who the admins are, the task's link and when they were last reminded. Absent in every other state. */
+    adminWait?: TaskAdminWait | undefined;
 };
 /** The merge inputs of a task now: the same list the action door and Slack offer (`mergeProofInputsOf`), with the counts they answer. */
 export type TaskViewMergeApproval = {
@@ -147,6 +161,7 @@ export declare const TaskViewNeedsSchema: z.ZodType<TaskViewNeeds, unknown>;
  * Everything else (the action, the stop, the wait, cost, pull requests, secondary actions) is left out or dropped item by item when malformed; a proof that does not read is
  * `EMPTY_PROOF` (nothing proven, never a false "proven").
  */
+export declare const TaskAdminWaitSchema: z.ZodType<TaskAdminWait, unknown>;
 export declare const TaskViewSchema: z.ZodType<TaskView, unknown>;
 /** Reads a task view; `undefined` when its required core does not read. */
 export declare function parseTaskView(input: unknown): TaskView | undefined;

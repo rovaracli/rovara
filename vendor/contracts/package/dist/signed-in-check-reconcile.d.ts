@@ -13,15 +13,3 @@ export declare const isPositiveSignedInAssertion: (assertion: Pick<SignedInPageA
 export declare const assertionsNameTheClaimLike: typeof pageAssertionsNameTheClaim;
 /** How the app keeps a session: R3-1's `app.auth.sessionKind` of the profile. */
 export type SignedInAuthKind = AuthSessionKind;
-/**
- * The session path R3-2 runs for what the auth scan found, or null when none can be run (a hosted provider is rung 4's sentence; a memory store cannot be minted and needs the app's own sign-up).
- *   a  the app's own seeded accounts, signed in through its own form.
- *   b  the app's own sign-up in the sandbox (R3-4 supplies the driver).
- *   c  a session Rovara mints with the run's secret (R3-3 supplies one helper per stack).
- */
-export declare function signedInSessionPathFor(input: {
-    sessionKind: SignedInAuthKind;
-    hasSecretEnv: boolean;
-    hasSignUp: boolean;
-    hasSeededAccounts: boolean;
-}): "a" | "b" | "c" | null;

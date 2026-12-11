@@ -34,8 +34,8 @@ export declare const CodeIntentRequestSchema: z.ZodObject<{
                 pull_request: "pull_request";
                 report: "report";
                 deploy: "deploy";
-                alert: "alert";
                 ticket: "ticket";
+                alert: "alert";
             }>;
             ref: z.ZodString;
             title: z.ZodOptional<z.ZodString>;
@@ -109,8 +109,8 @@ export declare const CodeIntentBodySchema: z.ZodObject<{
                 pull_request: "pull_request";
                 report: "report";
                 deploy: "deploy";
-                alert: "alert";
                 ticket: "ticket";
+                alert: "alert";
             }>;
             ref: z.ZodString;
             title: z.ZodOptional<z.ZodString>;

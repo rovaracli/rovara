@@ -7,6 +7,8 @@ export declare const LOGIN_BYPASS_SENT_BACK_WORDS = "This change adds a way to s
 export declare const LOGIN_BYPASS_STOPPED_WORDS = "This change adds a way to skip sign-in outside tests. Rovara will not open it. It was sent back once and still has it. Send it back to coding to remove it, or close the task.";
 /** The block reason when the change could not be read to check it: held for a person, never a pass (and nothing was opened). */
 export declare const LOGIN_BYPASS_UNCHECKED_WORDS = "Rovara couldn't check this change for a way to skip sign-in, so it is held for a person. Send it back to coding for a fresh look, or close the task.";
+/** Whether a block reason is the gate holding a build for a person (the final stop, or a change that could not be read): the two holds a person may release. The first stop (the coder's one turn) is not a hold. */
+export declare const isLoginBypassHold: (blockReason: string | undefined) => boolean;
 /**
  * The second layer: the question the code and security reviewers are asked beside the deterministic scan, for the ways it cannot read (an aliased environment object, a flag built from pieces, a language it has no pattern for). A
  * "yes" is an ordinary blocking finding that goes back to coding through the usual review loop; the first words of the finding say what it is.
@@ -21,6 +23,8 @@ export interface LoginBypassFinding {
 }
 /** The most findings one diff reports (a change with more is stopped just the same; the list is for the coder's send back). */
 export declare const LOGIN_BYPASS_FINDINGS_MAX = 20;
+/** What one finding says of a file, in one phrase (the release of a hold lists these for the person to read). */
+export declare const loginBypassKindWords: (kind: LoginBypassKind) => string;
 export declare function loginBypassProblem(finding: LoginBypassFinding): string;
 export declare const isShippedRoute: (path: string) => boolean;
 /**

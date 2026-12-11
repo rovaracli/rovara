@@ -81,11 +81,11 @@ export declare const SettingRowSchema: z.ZodObject<{
         gateway: "gateway";
         web: "web";
         cli: "cli";
-        stack: "stack";
         broker: "broker";
         dispatcher: "dispatcher";
         worker: "worker";
         "cloud-server": "cloud-server";
+        stack: "stack";
     }>;
     store: z.ZodEnum<{
         "stack-parameter": "stack-parameter";

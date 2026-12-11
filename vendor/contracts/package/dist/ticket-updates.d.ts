@@ -26,8 +26,8 @@ export type TicketStatusMap = z.infer<typeof TicketStatusMapSchema>;
 export declare const TICKET_UPDATE_LEVELS: readonly ["status_only", "decisions", "plan_decisions", "full"];
 export declare const TicketUpdateLevelSchema: z.ZodEnum<{
     full: "full";
-    decisions: "decisions";
     status_only: "status_only";
+    decisions: "decisions";
     plan_decisions: "plan_decisions";
 }>;
 export type TicketUpdateLevel = z.infer<typeof TicketUpdateLevelSchema>;
@@ -51,8 +51,8 @@ export declare const TicketUpdatesSettingsSchema: z.ZodObject<{
     }, z.core.$strict>;
     level: z.ZodOptional<z.ZodEnum<{
         full: "full";
-        decisions: "decisions";
         status_only: "status_only";
+        decisions: "decisions";
         plan_decisions: "plan_decisions";
     }>>;
 }, z.core.$strict>;
@@ -84,8 +84,8 @@ export declare const TicketUpdatesPutBodySchema: z.ZodObject<{
         }, z.core.$strict>;
         level: z.ZodOptional<z.ZodEnum<{
             full: "full";
-            decisions: "decisions";
             status_only: "status_only";
+            decisions: "decisions";
             plan_decisions: "plan_decisions";
         }>>;
     }, z.core.$strict>;
@@ -119,8 +119,8 @@ export declare const TicketUpdatesViewSchema: z.ZodObject<{
         }, z.core.$strict>;
         level: z.ZodOptional<z.ZodEnum<{
             full: "full";
-            decisions: "decisions";
             status_only: "status_only";
+            decisions: "decisions";
             plan_decisions: "plan_decisions";
         }>>;
     }, z.core.$strict>;
