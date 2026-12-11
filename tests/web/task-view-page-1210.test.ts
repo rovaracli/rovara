@@ -181,12 +181,32 @@ describe("an action with an address is a link (task-view-action href)", () => {
   await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://github.com/apps/acme/installations/new"); });
   expect(pressed(fake)).toEqual([]);
  });
- it("an address the page may not follow is said, never posted", async () => {
-  const fake = draw(withHref("javascript:alert(1)"));
+ it("a github pull request address is allowed", async () => {
+  const fake = draw(withHref("https://github.com/acme/orders-web/pull/8"));
   fireEvent.click(within(box()).getByRole("button", { name: "Add DATABASE_URL" }));
-  expect(await within(box()).findByRole("alert")).toBeTruthy();
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://github.com/acme/orders-web/pull/8"); });
+  expect(pressed(fake)).toEqual([]);
+ });
+ it("a path of this app on this origin is allowed", async () => {
+  const fake = draw(withHref("/app/projects/orders?tab=setup#project-secrets"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Add DATABASE_URL" }));
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://cell.example/app/projects/orders?tab=setup#project-secrets"); });
+  expect(pressed(fake)).toEqual([]);
+ });
+ it.each([
+  ["an off-site https address", "https://evil.example/steal"],
+  ["a protocol-relative address", "//evil.example/app/x"],
+  ["a javascript: address", "javascript:alert(1)"],
+  ["a path outside the app", "/v1/app/sessions"],
+  ["a github look-alike host", "https://github.com.evil.example/x"],
+ ])("%s is refused: the button is turned off, nothing opens, nothing posts", (_name, href) => {
+  const fake = draw(withHref(href));
+  const button = within(box()).getByRole("button", { name: "Add DATABASE_URL" });
+  expect((button as HTMLButtonElement).disabled || button.getAttribute("aria-disabled") === "true").toBe(true);
+  fireEvent.click(button);
   expect(fake.host.openExternal).not.toHaveBeenCalled();
   expect(pressed(fake)).toEqual([]);
+  expect(within(box()).queryByRole("link")).toBeNull();
  });
 });
 
