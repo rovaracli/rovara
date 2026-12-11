@@ -48,7 +48,7 @@ function planView(options: { viewerMay: boolean; risk?: "low" | "high"; shown?: 
  const view = JSON.parse(JSON.stringify(views["approve_plan"])) as ViewJson;
  const card = view.cards[0]!, high = options.risk === "high";
  card.evidence.push({ kind: "other", label: "Who approves", value: "A company owner or admin", state: "warning" });
- card.next = { text: "Builds in 12 to 25 minutes, This plan: usually about $20.00, up to $30.00, and opens a pull request.", ...(options.shown === false ? {} : { costUsd: 30 }) };
+ card.next = { text: "Builds in 12 to 25 minutes, This plan: about $20.00 to $30.00, and opens a pull request.", ...(options.shown === false ? {} : { costUsd: 30 }) };
  if (high) { card.risk = "high"; card.friction = { expandEvidenceFirst: true, secondPerson: false }; }
  card.actions = card.actions.filter((action) => action.kind === "open" || action.kind === "request_changes" || (action.kind === "approve" && options.viewerMay && !high));
  return view;
@@ -210,7 +210,7 @@ it("a plan below $25 keeps the older card: no chip, no line, a plain Approve", (
 });
 
 // The plan priced from its own plan: the task's `runEstimateFromPlan` (outside runEstimate); the card's words only for a Code that does not serve the field.
-const PLAIN_NEXT = "Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request";
+const PLAIN_NEXT = "Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request";
 function approvalOf(nextText: string, task: Json) {
  const decision = { card: { kind: "approve_plan", next: { text: nextText, costUsd: 2.8 } }, tabs: undefined, details: [], choices: undefined } as never;
  const f = fakeHost(async () => ({ status: 404, body: {} }));
@@ -220,16 +220,16 @@ const ESTIMATE = { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, 
 it("the task's runEstimateFromPlan makes the plan card say 'This plan' even when the card's words do not", () => {
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE, runEstimateFromPlan: true });
  const text = screen.getByTestId("approval-cost").textContent ?? "";
- expect(text).toContain("This plan: usually about $1.20, up to $2.80");
+ expect(text).toContain("This plan: about $1.20 to $2.80");
  expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
 });
 it("without the field and without the words, the older whole-task Estimate line stays", () => {
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: usually about $1.20, up to $2.80 · Planning limit $3.90");
+ expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: about $1.20 to $2.80 · Planning limit $3.90");
 });
 it("an older build with the words only still reads as the plan's price (the fallback)", () => {
- approvalOf("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request", { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toContain("This plan: usually about $1.20, up to $2.80");
+ approvalOf("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request", { runEstimate: ESTIMATE });
+ expect(screen.getByTestId("approval-cost").textContent).toContain("This plan: about $1.20 to $2.80");
 });
 it("pricedFromPlan prefers the field and falls back to the words", () => {
  expect(pricedFromPlan({ runEstimateFromPlan: true }, undefined)).toBe(true);
@@ -239,10 +239,10 @@ it("pricedFromPlan prefers the field and falls back to the words", () => {
 });
 it("the plan panel reads the field too", () => {
  const task = { taskId: "11111111-1111-4111-8111-111111111111", runEstimate: ESTIMATE, runEstimateFromPlan: true, workflow: { state: "WAITING", stage: "PLAN_REVIEW", planContent: "# Plan\n\nDo it.", artifacts: [], path: "FULL" },
-  planOneScreen: { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost: "usually about $1.20, up to $2.80, 20 to 45 minutes" }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false } } as never;
+  planOneScreen: { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost: "about $1.20 to $2.80, 20 to 45 minutes" }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false } } as never;
  const f = fakeHost(async () => ({ status: 404, body: {} }));
  renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session: { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never, task }) }));
- expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: usually about $1.20, up to $2.80");
+ expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
  expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90 (spent so far plus up to)");
 });
 it("the task reader keeps runEstimateFromPlan, and reads an unreadable one as absent", () => {

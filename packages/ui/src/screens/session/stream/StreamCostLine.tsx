@@ -1,25 +1,24 @@
 import { useEffect } from "react";
 import { Text } from "@mantine/core";
 import { useAppHost } from "../../../host.js";
-import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, spentWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
 
 /** The task's own estimate, as the plan carried it (dollars). */
 export interface CostEstimate { lowUsd?: number | undefined; highUsd?: number | undefined; runLimitUsd?: number | undefined }
 
 /**
- * "usually about $0.50, up to $2.00" (the owner's wording: the usual cost, then the most it should cost): the low end to the nearest cent, the high end rounded up, so the range never promises less than the
- * estimate. Rovara serves a low and a high end, not a median and a 90th percentile, so they stand in for them. Both ends equal reads "about $2.00".
+ * "about $0.50 to $2.00" (Code's one range form, N2 and review C7; the same function says it everywhere): the low end to the nearest cent, the high end rounded up, so the range never promises less than the
+ * estimate. Both ends equal reads "about $2.00".
  */
-export function usuallyUpToWords(lowMicros: number, highMicros: number): string {
- if (lowMicros >= highMicros) return estimateWords(highMicros, highMicros);
- return "usually about " + spentWords(lowMicros) + ", up to " + estimateWords(highMicros, highMicros).replace(/^about /u, "");
+export function rangeWords(lowMicros: number, highMicros: number): string {
+ return estimateWords(lowMicros, highMicros);
 }
 /** The estimate of the plan as dollars, in the same words. */
 export function estimateRange(estimate: CostEstimate | undefined): string | undefined {
  if (estimate?.lowUsd === undefined || estimate.highUsd === undefined) return undefined;
  const low = microsOfUsd(estimate.lowUsd), high = microsOfUsd(estimate.highUsd);
  if (Number.isNaN(low) || Number.isNaN(high)) return undefined;
- return usuallyUpToWords(Math.min(low, high), Math.max(low, high));
+ return rangeWords(Math.min(low, high), Math.max(low, high));
 }
 
 /**
@@ -65,7 +64,7 @@ const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefi
  const limitMicros = money === undefined ? undefined : taskMoneyValue(money.stop.taskMaximumMicros);
  return limitMicros !== undefined ? limitWords(limitMicros) : estimate?.runLimitUsd !== undefined && !Number.isNaN(microsOfUsd(estimate.runLimitUsd)) ? limitWords(microsOfUsd(estimate.runLimitUsd)) : undefined;
 };
-/** What an approval card says about cost, so the person sees it where they decide: "Estimate: usually about $1.00, up to $3.00 · limit $6.00". Only what was served; undefined when neither is. */
+/** What an approval card says about cost, so the person sees it where they decide: "Estimate: about $1.00 to $3.00 · limit $6.00". Only what was served; undefined when neither is. */
 export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, quick = false): string | undefined {
  const limit = limitOf(money, estimate), range = estimateRange(estimate);
  if (limit === undefined && range === undefined) return undefined;
@@ -81,7 +80,7 @@ export const pricedFromPlan = (task: { runEstimateFromPlan?: true | undefined } 
 /** The limit line on a plan priced from its own plan: what is spent so far plus the up-to figure, which is the limit approving freezes. */
 export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";
 /**
- * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: usually about $1.20, up to $2.80", then
+ * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: about $1.20 to $2.80", then
  * "Limit if you approve: $4.00 (spent so far plus up to)". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
  */
 export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined; /** The card's own choices state the limit: leave this line out so it is said once. */ omitLimit?: boolean | undefined }): string[] {

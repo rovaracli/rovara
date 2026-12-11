@@ -14,6 +14,7 @@ import { TaskMessageBox } from "../session/stream/TaskMessages.js";
 import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
 import { actionLinkOf, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
+import { DraftReady } from "./DraftReady.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
@@ -113,6 +114,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
   {unavailable !== undefined && <p className="rv-tv-notice" role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <button type="button" className="rv-tv-link" onClick={toPlan}>Read the full plan</button></p>}
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  <DraftReady view={view} sessionId={sessionId} />
   {decides && showBox && messageBox}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
@@ -136,6 +138,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
 export function OneTaskPage({ sessionId, legacy }: { sessionId: string; legacy: ReactNode }) {
  const visible = usePageVisible(), read = useTaskView(sessionId, visible);
  if (read.state === "absent") return legacy;
+ if (read.state === "unreadable") return <section className="rv-tv" data-testid="task-view-unreadable"><p className="rv-tv-notice" role="alert">The task couldn't be read just now. <button type="button" className="rv-tv-link" onClick={read.retry}>Try again</button></p></section>;
  if (read.state === "loading") return <section className="rv-tv" data-testid="task-view-loading" aria-busy="true"><p className="rv-tv-muted" role="status">Loading the task…</p></section>;
  return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} />;
 }

@@ -78,11 +78,11 @@ const money = (spent: number, limit: number | undefined) => ({ version: 1, taskI
  spentMicros: { state: "available", value: spent }, stop: { taskMaximumMicros: limit === undefined ? { state: "unavailable" } : { state: "available", value: limit } }, unpricedCalls: { state: "available", value: 0 }, coverage: { awaitingUsageCalls: 0 } }) as never;
 
 it("GAP-4 tells spent so far, the limit and the estimate on one line, and only what was served", () => {
- expect(estimateRange({ lowUsd: 0.5, highUsd: 2 })).toBe("usually about $0.50, up to $2.00");
+ expect(estimateRange({ lowUsd: 0.5, highUsd: 2 })).toBe("about $0.50 to $2.00");
  expect(estimateRange({ lowUsd: 0.5 })).toBeUndefined();
- expect(costLine(money(1_230_000, 5_000_000), { lowUsd: 0.5, highUsd: 2 })).toBe("Cost: About $1.23 so far · limit $5.00 (estimate usually about $0.50, up to $2.00)");
+ expect(costLine(money(1_230_000, 5_000_000), { lowUsd: 0.5, highUsd: 2 })).toBe("Cost: About $1.23 so far · limit $5.00 (estimate about $0.50 to $2.00)");
  expect(costLine(money(1_230_000, 5_000_000), undefined)).toBe("Cost: About $1.23 so far · limit $5.00");
- expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toBe("Cost unavailable · limit $4.00 (estimate usually about $1.00, up to $3.00)");
+ expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toBe("Cost unavailable · limit $4.00 (estimate about $1.00 to $3.00)");
  expect(costLine(undefined, undefined)).toBeUndefined();
  expect(costLine(money(20_000, undefined), undefined)).toBe("Cost: About $0.02 so far");
 });
@@ -123,7 +123,7 @@ it("GAP-2 GAP-4 the session page shows the cost line and a finished review's lin
  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  const cost = await screen.findByTestId("session-cost-line");
- expect(cost.textContent).toMatch(/^Cost: .* · limit \$6\.00 \(estimate usually about \$0\.50, up to \$2\.00\)$/u);
+ expect(cost.textContent).toMatch(/^Cost: .* · limit \$6\.00 \(estimate about \$0\.50 to \$2\.00\)$/u);
  const log = await screen.findByTestId("session-stream-log");
  await vi.waitFor(() => { expect(log.textContent).toContain("Rovara ran the code review on the change."); });
  expect(log.textContent).not.toContain("AgentX");

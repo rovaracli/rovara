@@ -16,8 +16,8 @@ export function taskWords(text: string, hasThread: boolean): string {
 }
 
 /**
- * Code's "Next" line for a plan priced from its own plan reads "Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request": a comma and a capital in the middle of one sentence.
- * It is said as one sentence ("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request"). Any other line is returned as it was. Display only: the marked text is what tells a priced plan.
+ * Code's "Next" line for a plan priced from its own plan reads "Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request": a comma and a capital in the middle of one sentence.
+ * It is said as one sentence ("Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request"). Any other line is returned as it was. Display only: the marked text is what tells a priced plan.
  */
 export const nextWords = (text: string): string => onceTime(text.replace(/,\s*This plan:\s*/u, ", "));
 const TIME_PHRASE = /\b(?:about )?\d+(?: to \d+)? minutes?\b/u;
