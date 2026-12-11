@@ -1,6 +1,6 @@
 import { reviewWaiting } from "../session/plan-comment.js";
 import { stageLineWords } from "../session/stream/rail-words.js";
-import { failedTaskWords } from "./work-read-cards.js";
+import { failedTaskWords, stoppedTaskWords } from "./work-read-cards.js";
 import { taskEnding } from "../../api/task-ending.js";
 import { Box, Flex } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -132,8 +132,9 @@ export function QuietCard({ row, decisionsError, wide = false, retryOffered = fa
  const { Panel } = useDesktopControls();
  const page = useTaskPagePolicy() !== undefined;
  let title: string, body: ReactNode, extra: ReactNode;
- const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined, failedWords = failedTaskWords(row);
- if (failedWords !== undefined && row.group === "you") { title = failedWords.title; body = <>{failedWords.reason !== undefined && <><VisibleText text={failedWords.reason} /> </>}{failedWords.next}</>; }
+ const failedRow = row.task.status === "FAILED" && row.task.advisoryPlanFailure === undefined, failedWords = failedTaskWords(row), stoppedWords = retryOffered ? undefined : stoppedTaskWords(row);
+ if (stoppedWords !== undefined) { title = stoppedWords.title; body = <>{stoppedWords.reason !== undefined && <><VisibleText text={stoppedWords.reason} /> </>}{stoppedWords.next}</>; }
+ else if (failedWords !== undefined && row.group === "you") { title = failedWords.title; body = <>{failedWords.reason !== undefined && <><VisibleText text={failedWords.reason} /> </>}{failedWords.next}</>; }
  else if (row.group === "you") {
   title = row.need ?? "Needs you";
   // Understand's questions (Code #1057's round on the row) are answered under the row in the list, or on the task's page: no decision card is coming for them.

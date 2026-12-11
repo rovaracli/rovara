@@ -29,10 +29,10 @@ export function checkBadge(item: CheckWhy & { verdict: "pass" | "fail" | "unknow
  return item.verdict === "pass" ? { label: "Passed", color: "green" } : item.verdict === "fail" ? { label: "Failed", color: "red" } : { label: "Not decided", color: "gray" };
 }
 
-/** What a list of checks says about itself, so the words add up: "2 recorded results" when every one gave a verdict, else "3 checks: 1 passed, 1 couldn't run, 1 already failing". */
+/** What a list of checks says about itself, so the words add up: "Checks that ran: 2" when every one gave a verdict, else "3 checks: 1 passed, 1 couldn't run, 1 already failing". */
 export function recordedResultsWords(items: ReadonlyArray<CheckWhy & { verdict: "pass" | "fail" | "unknown" }>): string {
  const count = items.length, noted = items.filter(item => item.couldntRun !== undefined || item.alreadyFailing === true);
- if (noted.length === 0) return count === 1 ? "1 recorded result" : String(count) + " recorded results";
+ if (noted.length === 0) return "Checks that ran: " + String(count);
  const plain = items.filter(item => !noted.includes(item)), parts: Array<[number, string]> = [
   [plain.filter(item => item.verdict === "pass").length, "passed"], [plain.filter(item => item.verdict === "fail").length, "failed"], [plain.filter(item => item.verdict === "unknown").length, "not decided"],
   [items.filter(item => item.couldntRun !== undefined).length, "couldn't run"], [items.filter(item => item.couldntRun === undefined && item.alreadyFailing === true).length, "already failing"],

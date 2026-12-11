@@ -357,7 +357,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  }
  if (state === "WAITING" && stage === "PLAN_REVIEW") return { ...base, group: "you", tone: "wait", need: quick ? "Review plan" : "Review spec", line: stageLine("PLAN_REVIEW", quick)!, waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  // A task whose pull request is open waits for a person to review and merge it: it needs the person, and Home and Inbox list it the same way.
- if (state === "WAITING" && stage === "WAIT_FOR_MERGE" && pullOpen(task)) return { ...base, group: "you", tone: "ok", need: "Review the pull request", line: "Pull request open. Waiting for you to review and merge", waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
+ if (state === "WAITING" && stage === "WAIT_FOR_MERGE" && pullOpen(task)) return { ...base, group: "you", tone: "ok", need: "Review the pull request", line: "Pull request open", waitingSince, stale: now.getTime() - Date.parse(waitingSince) >= DAY_MS };
  if (state === "WAITING") return { ...base, ...none, group: "others", tone: "idle", line: stage === undefined ? "Waiting" : stageLine(stage, quick) ?? "Waiting" };
  // A task Rovara answered without changing code is "Answered", never "Finished" (Code outcome ANSWERED on the old shape: status SUCCEEDED; or its own ANSWERED status).
  if (task.outcome === "ANSWERED" || task.workflow?.outcome === "ANSWERED" || (task.status as string | undefined) === "ANSWERED") return { ...base, ...none, group: "done", tone: "ok", line: ANSWERED_ROW_WORDS };

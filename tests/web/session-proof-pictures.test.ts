@@ -43,7 +43,7 @@ async function openProof() {
  fireEvent.click(within(row).getByRole("tab", { name: /^Proof/u }));
  const rail = await screen.findByRole("complementary", { name: "About this session" });
  const panel = await within(rail).findByRole("region", { name: "Proof" });
- await waitFor(() => expect(panel.textContent).toContain("recorded result"));
+ await waitFor(() => expect(panel.textContent).toContain("Checks that ran"));
  return panel;
 }
 

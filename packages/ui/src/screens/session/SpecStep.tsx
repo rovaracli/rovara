@@ -20,7 +20,7 @@ export function SpecStep({ plan, comments, onAnswer, onComment }: { plan: ReadPl
  return <section aria-label="Spec" className="rv-spec">
   <div className="rv-section-head"><h3>Spec</h3><span>{plan.version === undefined ? "" : "v" + String(plan.version) + " · "}{plan.requirements.length === 0 && page ? "No requirements listed" : <>{plan.requirements.length} {plan.requirements.length === 1 ? "requirement" : "requirements"}, {criteria} {criteria === 1 ? "criterion" : "criteria"}</>}</span></div>
   {plan.headline !== undefined && <p className="rv-spec-headline"><VisibleText text={plan.headline} /></p>}
-  {plan.requirements.length > 0 && <p className="rv-muted rv-spec-help">Each criterion gets its own test or eval, shown one by one under Proof.</p>}
+  {plan.requirements.length > 0 && <p className="rv-muted rv-spec-help">Each requirement is checked on its own, shown one by one under Proof.</p>}
   {plan.requirements.map(requirement => <div key={requirement.id}>
    <div className="rv-requirement"><span className="rv-id-chip">{requirement.id}</span><VisibleText text={requirement.title} /></div>
    {requirement.criteria.map(criterion => {

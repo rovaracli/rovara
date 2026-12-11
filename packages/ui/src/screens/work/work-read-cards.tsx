@@ -23,10 +23,21 @@ export function failedTaskWords(row: WorkRow): { title: string; next: string; re
  return { title: stage === undefined ? endedWords(task).word : stageLineWords("Now at " + stage, "failed"), next: "Open the task to try again or close it.", ...(reason === undefined ? {} : { reason }) };
 }
 
+/**
+ * What a task that STOPPED (blocked, or interrupted, with no failed status) and waits for a person says in the Work list's panel (G1204-47): "Stopped at <the step's plain name>", Code's own reason when it is a real sentence (never the engine's
+ * "operation ended failed" line), and what to do next. Never "this needs you, but its decision isn't available". Undefined for any other task.
+ */
+export function stoppedTaskWords(row: WorkRow): { title: string; next: string; reason?: string } | undefined {
+ const task = row.task;
+ if (row.group !== "you" || row.tone !== "bad" || row.need !== "Stopped" || task.detailUnread === true || (task as ReadTask).advisoryPlanFailure !== undefined) return undefined;
+ const stage = task.workflow?.stage, why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : taskWords(why, task.hasThread);
+ return { title: stage === undefined ? "Stopped" : stageLineWords("Now at " + stage, "stopped"), next: "Open the task to try again or close it.", ...(reason === undefined ? {} : { reason }) };
+}
+
 /** The quiet step of the peek: a task that asks nothing of the person says why, in fixed words. */
 export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsError: unknown }) {
  let title: string, body: ReactNode, extra: ReactNode;
- const failed = failedTaskWords(row);
+ const failed = failedTaskWords(row) ?? stoppedTaskWords(row);
  if (failed !== undefined) { title = failed.title; body = <>{failed.reason !== undefined && <><VisibleText text={failed.reason} /> </>}{failed.next}</>; }
  else if (row.task.detailUnread === true) { title = "Task details aren't available"; body = <>Rovara can't tell yet which step this task is in. Open the task to check.</>; }
  else if (row.group === "you") {

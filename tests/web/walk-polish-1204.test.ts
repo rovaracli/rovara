@@ -22,7 +22,7 @@ const waitingForMerge = (id: string, state = "open") => task(id, { status: "RUNN
 it("a task whose pull request is open waits for the person: it is in Needs you, like Inbox and Home list it", () => {
  const row = workRow(waitingForMerge("pr1"), undefined, now);
  expect(row).toMatchObject({ group: "you", need: "Review the pull request" });
- expect(row.line).toContain("Waiting for you to review and merge");
+ expect(row.line).toBe("Pull request open");
  expect(workRow(waitingForMerge("pr2", "merged"), undefined, now).group).toBe("done");
  expect(workRow(waitingForMerge("pr3", "closed"), undefined, now).group).toBe("others");
 });

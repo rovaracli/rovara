@@ -13,11 +13,11 @@ import { useAnnounce } from "../../design/Announcer.js";
 import { Button } from "../../design/Button.js";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
 import { PageHeader } from "../../design/PageHeader.js";
-import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { CountChip } from "../../design/CountChip.js";
 import { homeCountWords } from "../../shell/count-words.js";
 import { HomeCard } from "./HomeCard.js";
+import { LoadingYourWork } from "./LoadingYourWork.js";
 import { useNav } from "../account/use-nav.js";
 // Decision cards load after the first paint: they bring the cards, the tabs and their contracts, which no other first-page view needs.
 const NeedsYou = lazy(async () => ({ default: (await import("./NeedsYou.js")).NeedsYou }));
@@ -59,7 +59,7 @@ function HomeContent() {
    <Box flex={wide ? "1 1 0" : undefined} w={wide ? undefined : "100%"} miw={0} className="rv-home-attention">
     <Suspense fallback={null}><NeedsYou showRetry={!home.isError} /></Suspense>
     <Suspense fallback={null}><HomeQuestions /></Suspense>
-    {home.isPending && <div data-testid="home-loading"><Text size="sm" c="dimmed" role="status" mb="xs">Loading your work…</Text><Skeleton label="Loading what needs you" /></div>}
+    {home.isPending && <LoadingYourWork onRetry={() => { void home.refetch(); }} />}
     {home.isError && <div className="rv-home-error" role="alert" data-testid="load-error"><p><VisibleText text={home.error instanceof ApiError ? home.error.message : "Couldn't load what needs you. Try again."} /></p><Button onClick={() => { void home.refetch(); }}>Try again</Button></div>}
     {tasksUnread(tasks) && <Stack gap="xs" align="flex-start" role="alert" data-testid="tasks-load-error"><Text size="sm">Couldn't load your tasks, so this list may be missing some. It is not a confirmed all-clear.</Text><Button onClick={() => { void tasks.refetch(); }}>Try again</Button></Stack>}
     {lessons.isError && !lessonsOff(lessons.error) && !notServed(lessons.error) && <Group gap="xs" data-testid="lessons-load-note"><Text size="sm" c="dimmed">Lessons needing your review could not be loaded. This does not mean there are none.</Text><Button variant="quiet" onClick={() => { void lessons.refetch(); }}>Reload lessons</Button></Group>}

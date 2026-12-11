@@ -44,7 +44,7 @@ function CheckLine({ check }: { check: ReadPlannedCheck }) {
  const does = check.does === undefined || check.does === "" ? "" : check.does.charAt(0).toUpperCase() + check.does.slice(1) + ".";
  return <List.Item data-check={check.id}><Text size="xs" component="span"><strong><VisibleText text={check.label} /></strong>{does !== "" && <>: <VisibleText text={does} /></>}{check.direction !== undefined && <> <VisibleText text={check.direction.charAt(0).toUpperCase() + check.direction.slice(1) + "."} /></>}{check.other.length > 0 && <> Also covers <VisibleText text={check.other.join(", ")} />.</>}</Text></List.Item>;
 }
-function CheckList({ checks, label }: { checks: readonly ReadPlannedCheck[]; label: string }) {
+export function CheckList({ checks, label }: { checks: readonly ReadPlannedCheck[]; label: string }) {
  if (checks.length === 0) return null;
  return <Stack gap={2} data-testid="plan-checks-for"><Text size="xs" c="dimmed">{label}</Text><List size="xs" spacing={2} aria-label={label}>{checks.map((check, index) => <CheckLine key={(check.id ?? "") + ":" + String(index)} check={check} />)}</List></Stack>;
 }
