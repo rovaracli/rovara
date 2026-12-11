@@ -20,7 +20,6 @@
   "packages/contracts/src/app-package-tokens.ts",
   "packages/contracts/src/app-project-rules.ts",
   "packages/contracts/src/app-project-secrets.ts",
-  "packages/contracts/src/app-project-slack.ts",
   "packages/contracts/src/app-projects.ts",
   "packages/contracts/src/app-saved-env.ts",
   "packages/contracts/src/app-second-review.ts",

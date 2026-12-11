@@ -152,7 +152,6 @@ export * from "./stage-models.js";
 
 // V3: the fixed line a refused process publish carries.
 export * from "./stage-model-publish-refusal.js";
-export * from "./app-project-slack.js";
 
 export { TaskStopEditablePolicySchema, type TaskStopEditablePolicy, TaskStopPendingChangeSchema, TaskStopEditingContextSchema, TaskStopEditBodySchema, TaskStopDecisionBodySchema, TaskStopEditResultSchema, taskStopEditKind } from "./task-stop-editing.js";
 export * from "./app-service-status.js";

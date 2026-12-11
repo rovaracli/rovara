@@ -137,7 +137,6 @@ export { SoleOwnerConfirmationSchema } from "./session-views.js";
 
 // V3: the fixed line a refused process publish carries.
 export * from "./stage-model-publish-refusal.js";
-export * from "./app-project-slack.js";
 
 export { TaskStopEditablePolicySchema, type TaskStopEditablePolicy, TaskStopPendingChangeSchema, TaskStopEditingContextSchema, TaskStopEditBodySchema, TaskStopDecisionBodySchema, TaskStopEditResultSchema, taskStopEditKind } from "./task-stop-editing.js";
 // Three modules that no browser code reads stay in the browser import graph: Code's pinned snapshot lists them (contract-drift requires web-safe-files.json to equal its file list), so
