@@ -125,6 +125,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 words: z.ZodString;
             }, z.core.$loose>>;
         }, z.core.$loose>>>;
+        view: z.ZodCatch<z.ZodOptional<z.ZodType<import("./task-view.js").TaskView, unknown, z.core.$ZodTypeInternals<import("./task-view.js").TaskView, unknown>>>>;
         messages: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
             messageId: z.ZodString;
             source: z.ZodEnum<{
@@ -3051,8 +3052,8 @@ export declare const TaskResponseSchema: z.ZodObject<{
             reason: z.ZodEnum<{
                 timed_out: "timed_out";
                 exited: "exited";
-                killed: "killed";
                 could_not_run: "could_not_run";
+                killed: "killed";
             }>;
             exitCode: z.ZodOptional<z.ZodNumber>;
             command: z.ZodOptional<z.ZodString>;
@@ -3626,6 +3627,216 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        view?: ({
+            id: string;
+            version: number;
+            project: {
+                id: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            source: {
+                kind: import("./task-view.js").TaskSourceKind | typeof import("./forward-reader.js").UNKNOWN;
+                link?: string | undefined | undefined;
+                requestedBy: {
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+            } & {
+                [other: string]: unknown;
+            };
+            asked: string;
+            title: string;
+            stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
+            status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+            outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            headline: string;
+            move: {
+                who: "unknown" | "rovara" | "person" | "role" | "you" | "nobody";
+                person?: ({
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                role?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            action?: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            secondary: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            stop?: ({
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                params: {
+                    [x: string]: string | number | boolean;
+                } & {
+                    [other: string]: unknown;
+                };
+                cause: string;
+                fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                action: {
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                evidence?: string | undefined | undefined;
+                attempts?: number | undefined | undefined;
+                incidentRef?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            wait?: ({
+                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "QUEUED_CAPACITY";
+                who?: ({
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                role?: string | undefined | undefined;
+                since?: string | undefined | undefined;
+                questions?: ({
+                    id: string;
+                    text: string;
+                    options?: ({
+                        id: string;
+                        label: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    recommended?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            proof: {
+                level: "unknown" | "proven" | "could_not_run" | "partly_proven" | "not_proven";
+                requirements: ({
+                    id: string;
+                    text: string;
+                    status: "unknown" | "proven" | "not_checked" | "not_proven";
+                    evidence: ({
+                        kind: "check" | "unknown" | "file" | "link" | "browser" | "log" | "picture";
+                        label: string;
+                        link: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                } & {
+                    [other: string]: unknown;
+                })[];
+                checks: ({
+                    name: string;
+                    command?: string | undefined | undefined;
+                    result: "unknown" | "pass" | "fail" | "could_not_run" | "failing_before";
+                    reason?: string | undefined | undefined;
+                    link: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                pictures: ({
+                    page: string;
+                    before?: string | undefined | undefined;
+                    after: string;
+                    consoleErrors: {
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    failedRequests: {
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                })[];
+                notChecked: ({
+                    what: string;
+                    why: string;
+                    fix?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                candidate?: ({
+                    repos: string[];
+                    files: number;
+                    plus: number;
+                    minus: number;
+                    setupFilesExcluded: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            cost?: ({
+                spentUsd: number;
+                limitUsd: number;
+                estimate?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            prs: ({
+                repo: string;
+                url: string;
+                number: number;
+                state: "unknown" | "draft" | "open" | "merged" | "closed";
+                checks: "unknown" | "none" | "pass" | "fail" | "pending";
+            } & {
+                [other: string]: unknown;
+            })[];
+            proofHere: string;
+            updatedAt: string;
+            canMessage?: boolean | undefined | undefined;
+            firstStepStarted?: boolean | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         messages?: ({
             messageId: string;
             source: "slack" | "unknown" | "linear" | "web";
@@ -5938,7 +6149,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "could_not_run" | "killed";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -6493,6 +6704,216 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        view?: ({
+            id: string;
+            version: number;
+            project: {
+                id: string;
+                name: string;
+            } & {
+                [other: string]: unknown;
+            };
+            source: {
+                kind: import("./task-view.js").TaskSourceKind | typeof import("./forward-reader.js").UNKNOWN;
+                link?: string | undefined | undefined;
+                requestedBy: {
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                };
+            } & {
+                [other: string]: unknown;
+            };
+            asked: string;
+            title: string;
+            stage: "unknown" | "plan" | "build" | "pull_request" | "proof" | "done";
+            status: "unknown" | "queued" | "stopped" | "waiting" | "done" | "working" | "needs_you";
+            outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            headline: string;
+            move: {
+                who: "unknown" | "rovara" | "person" | "role" | "you" | "nobody";
+                person?: ({
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                role?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            action?: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            secondary: ({
+                id: import("./task-view-action.js").TaskViewActionId;
+                label: string;
+                allowed: boolean;
+                whyNot?: string | undefined | undefined;
+                confirm?: string | undefined | undefined;
+                href?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            })[];
+            stop?: ({
+                code: "unknown" | "RATE_LIMITED" | "SECRET_MISSING" | "SERVICE_MISSING" | "INSTALL_FAILED" | "REPO_ACCESS_LOST" | "NETWORK_BLOCKED" | "PRIVATE_NETWORK_NEEDED" | "COMPANY_LIMIT_REACHED" | "AI_NOT_SET_UP" | "MODEL_UNAVAILABLE" | "MODEL_BAD_ANSWER" | "PROVIDER_ERROR" | "CHECK_FAILING_NEW" | "REVIEW_COULD_NOT_RUN" | "CHECKS_COULD_NOT_RUN" | "CI_FAILING_AFTER_FIXES" | "MERGE_CONFLICT" | "BRANCH_PROTECTED" | "CI_AWAITING_APPROVAL" | "ACCOUNT_NOT_LINKED" | "NOT_ALLOWED" | "NO_PROGRESS" | "PLATFORM_ERROR";
+                params: {
+                    [x: string]: string | number | boolean;
+                } & {
+                    [other: string]: unknown;
+                };
+                cause: string;
+                fixer: "unknown" | "rovara" | "owner" | "admin" | "requester" | "outside";
+                action: {
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                };
+                evidence?: string | undefined | undefined;
+                attempts?: number | undefined | undefined;
+                incidentRef?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            wait?: ({
+                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "QUEUED_CAPACITY";
+                who?: ({
+                    id: string;
+                    name: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                role?: string | undefined | undefined;
+                since?: string | undefined | undefined;
+                questions?: ({
+                    id: string;
+                    text: string;
+                    options?: ({
+                        id: string;
+                        label: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                    recommended?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            proof: {
+                level: "unknown" | "proven" | "could_not_run" | "partly_proven" | "not_proven";
+                requirements: ({
+                    id: string;
+                    text: string;
+                    status: "unknown" | "proven" | "not_checked" | "not_proven";
+                    evidence: ({
+                        kind: "check" | "unknown" | "file" | "link" | "browser" | "log" | "picture";
+                        label: string;
+                        link: string;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                } & {
+                    [other: string]: unknown;
+                })[];
+                checks: ({
+                    name: string;
+                    command?: string | undefined | undefined;
+                    result: "unknown" | "pass" | "fail" | "could_not_run" | "failing_before";
+                    reason?: string | undefined | undefined;
+                    link: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                pictures: ({
+                    page: string;
+                    before?: string | undefined | undefined;
+                    after: string;
+                    consoleErrors: {
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    failedRequests: {
+                        before: number;
+                        after: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                } & {
+                    [other: string]: unknown;
+                })[];
+                notChecked: ({
+                    what: string;
+                    why: string;
+                    fix?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+                candidate?: ({
+                    repos: string[];
+                    files: number;
+                    plus: number;
+                    minus: number;
+                    setupFilesExcluded: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            };
+            cost?: ({
+                spentUsd: number;
+                limitUsd: number;
+                estimate?: ({
+                    lowUsd: number;
+                    highUsd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            prs: ({
+                repo: string;
+                url: string;
+                number: number;
+                state: "unknown" | "draft" | "open" | "merged" | "closed";
+                checks: "unknown" | "none" | "pass" | "fail" | "pending";
+            } & {
+                [other: string]: unknown;
+            })[];
+            proofHere: string;
+            updatedAt: string;
+            canMessage?: boolean | undefined | undefined;
+            firstStepStarted?: boolean | undefined | undefined;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         messages?: ({
             messageId: string;
             source: "slack" | "unknown" | "linear" | "web";
@@ -8805,7 +9226,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
+            reason: "unknown" | "timed_out" | "exited" | "could_not_run" | "killed";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;

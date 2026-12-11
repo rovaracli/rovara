@@ -64,7 +64,8 @@ describe("Setup: what Rovara can check here", () => {
   expect(within(units[0]!).getByTestId("capability-test").textContent).toContain("Works · 312 tests");
   expect(within(units[0]!).getByTestId("capability-app").textContent).toContain("Not checked");
   expect(within(units[0]!).getByTestId("capability-gap-app").textContent).toContain("DATABASE_URL is read at start");
-  expect(within(units[0]!).getByRole("link", { name: "Add DATABASE_URL" })).toBeTruthy();
+  // The fix link goes to the project's secrets on the same tab (EnvironmentTab wraps them in #project-secrets), never to an empty anchor.
+  expect(within(units[0]!).getByRole("link", { name: "Add DATABASE_URL" }).getAttribute("href")).toBe("#project-secrets");
   expect(within(units[1]!).getByTestId("capability-app").textContent).toContain("Not needed");
   expect(within(units[1]!).getByTestId("capability-build").textContent).toContain("Not checked yet");
   const text = document.body.textContent ?? "";

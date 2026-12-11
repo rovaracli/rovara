@@ -105,7 +105,7 @@ export interface RouteContext {
 }
 
 /** `file`: the answer is one file's bytes (an evidence picture) with the route's own fixed headers; `body` is then unused. */
-export interface RouteAnswer { status: number; body: unknown; file?: { contentType: string; bytes: Uint8Array; headers: Record<string, string> } }
+export interface RouteAnswer { status: number; body: unknown; /** Headers the route chose to send (the task view's `etag`); never Code's headers as they came. */ headers?: Record<string, string>; file?: { contentType: string; bytes: Uint8Array; headers: Record<string, string> } }
 
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

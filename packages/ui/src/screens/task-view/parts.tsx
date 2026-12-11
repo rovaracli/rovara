@@ -6,7 +6,7 @@ import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
-import { safeExternalUrl } from "../../text/links.js";
+import { isGithubUrl, safeAppPath, safeExternalUrl } from "../../text/links.js";
 import { artifactUrl } from "../session/artifact-url.js";
 import type { PressAnswer, PressPending } from "../../api/task-view.js";
 import { STAGES, STAGE_MARK_WORDS, attemptsLine, fixerWords, notCheckedLine, proofLine, showsProof, stageMarks, statusLine, statusTone } from "./words.js";
@@ -25,6 +25,19 @@ export function useSafeLink(taskId?: string): (href: string | undefined) => stri
   return href.startsWith("/") ? artifactUrl(href, host.origin) : safeExternalUrl(href);
  };
 }
+
+/**
+ * Where a view action's `href` may take the person: a github.com address, or a path of this app on this origin (`/app/...`, `/s/...`). Anything else (another https host, `//host`, `javascript:`, a path outside the app)
+ * is refused: the action's button is shown turned off, with no link. Code writes the address, but the page never follows one it did not expect.
+ */
+export function actionLinkOf(href: string, origin: string): string | undefined {
+ if (href.startsWith("/")) {
+  if (href.startsWith("//") || !safeAppPath(href)) return undefined;
+  try { const url = new URL(href, origin);return url.origin === new URL(origin).origin ? url.href : undefined; } catch { return undefined; }
+ }
+ return isGithubUrl(href) ? safeExternalUrl(href) : undefined;
+}
+const LINK_REFUSED = "This link can't be opened from here.";
 
 /** The status: a dot and the word, never colour alone (7.11). A change is announced once, politely. */
 export function StatusPill({ view }: { view: OneTaskView }) {
@@ -53,6 +66,8 @@ export const approvalWords = (held: Extract<PressPending, { kind: "approval" }>)
 
 /** The press of one action: what the door is told, and what the page does for the few presses that need the person's own words (they go to the message box) or only open an address. */
 export interface Presser {
+ /** True for a link action whose address the page refuses to open: its button is drawn turned off. */
+ refuses?(action: TaskViewAction): boolean;
  /** `confirmed`: the person confirmed in the page's confirm step after Code held the press for it. */
  press(action: TaskViewAction, confirmed?: boolean): Promise<PressAnswer | undefined>;
 }
@@ -82,6 +97,7 @@ export function ActionButton({ action, presser, primary, onWords }: { action: Ta
  const confirmWords = held?.kind === "confirm" ? (held.words ?? action.confirm ?? "Confirm to go ahead.") : action.confirm ?? "";
  const confirmedPress = held?.kind === "confirm";
  const variant = primary ? "primary" : "quiet";
+ if (presser.refuses?.(action) === true) return <Button variant={variant} lockedReason={LINK_REFUSED} data-testid="task-view-action">{action.label}</Button>;
  if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action">{action.label}</Button>;
  return <span className="rv-tv-action" data-primary={primary || undefined}>
   {asking

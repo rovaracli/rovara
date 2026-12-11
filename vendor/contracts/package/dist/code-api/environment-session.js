@@ -159,6 +159,9 @@ export const EnvironmentSessionJournalSchema = z.object({
     entries: z.array(z.object({ n: z.number().int(), command: z.string(), exitCode: z.number().int().nullable().optional(), tail: z.string().optional(), /** The repository the command ran in (a Get ready run): the Terminal groups by it. Absent on commands of an older run. */ repo: z.string().optional() }).passthrough()),
     hosts: z.array(z.object({ host: z.string(), state: z.string() }).passthrough()).default([]),
 }).passthrough();
+/** The detail of a repository whose install lines passed on a clean copy but whose check did not. */
+export const SESSION_CHECK_FAILED_DETAIL = "The install lines passed on a clean copy of the code, but a check failed. Read the check before you save.";
+const anyCheckFailed = (checks) => (checks ?? []).some((check) => check?.result?.status === "failed");
 /**
  * How a repository stands, from its row and the run. ONE function: the session read and (later) the Environment read use it. A row with `ok` that was proved on a clean copy is `ready`; an `ok` that was not,
  * or `limits`, is `works_with_limits`; open asks or `needs_you` is `needs_you`; no row is `getting_ready` while the run goes and `not_started` otherwise.
@@ -172,8 +175,9 @@ export function repoReadiness(input) {
         return pick("failed");
     if (row.outcome === "needs_you" || (row.asks?.length ?? 0) > 0)
         return pick("needs_you");
+    // A check that failed on the clean copy is not "Ready": the words must not say every step passed while the page also says a check failed.
     if (row.outcome === "ok" && row.verified === true)
-        return pick("ready");
+        return anyCheckFailed(row.checks) ? { ...pick("works_with_limits"), detail: SESSION_CHECK_FAILED_DETAIL } : pick("ready");
     return pick("works_with_limits");
 }
 /** How many repositories stand how, and the headline, from the same readiness every repository's own words come from. ONE function: the run's read and the Environment's read both use it. */

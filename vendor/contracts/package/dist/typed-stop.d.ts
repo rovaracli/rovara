@@ -16,7 +16,6 @@ export type StopCode = (typeof STOP_CODE_GROUPS)[StopGroup][number];
 export declare const STOP_CODES: [StopCode, ...StopCode[]];
 export declare const StopCodeSchema: z.ZodEnum<{
     RATE_LIMITED: "RATE_LIMITED";
-    MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";
     SECRET_MISSING: "SECRET_MISSING";
     SERVICE_MISSING: "SERVICE_MISSING";
     INSTALL_FAILED: "INSTALL_FAILED";
@@ -25,6 +24,7 @@ export declare const StopCodeSchema: z.ZodEnum<{
     PRIVATE_NETWORK_NEEDED: "PRIVATE_NETWORK_NEEDED";
     COMPANY_LIMIT_REACHED: "COMPANY_LIMIT_REACHED";
     AI_NOT_SET_UP: "AI_NOT_SET_UP";
+    MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";
     MODEL_BAD_ANSWER: "MODEL_BAD_ANSWER";
     PROVIDER_ERROR: "PROVIDER_ERROR";
     CHECK_FAILING_NEW: "CHECK_FAILING_NEW";
@@ -95,11 +95,22 @@ export declare const WaitCodeSchema: z.ZodEnum<{
     CI_RUNNING: "CI_RUNNING";
     QUEUED_CAPACITY: "QUEUED_CAPACITY";
 }>;
+/** One question a person is asked at a QUESTION gate: its words, the options to pick from (two to four) and the one Rovara recommends. */
+export type TaskWaitQuestion = {
+    id: string;
+    text: string;
+    options?: Array<{
+        id: string;
+        label: string;
+    }> | undefined;
+    recommended?: string | undefined;
+};
 /** A planned gate and whose it is: a person, or a role ("an admin", "GitHub reviewers", "CI"). */
 export type TaskWait = {
     code: WaitCode;
     who?: PersonRef | undefined;
     role?: string | undefined;
-    since?: string | undefined;
+    since?: string | undefined; /** Only at the QUESTION gate: the open questions, with their options. */
+    questions?: TaskWaitQuestion[] | undefined;
 };
 export declare const TaskWaitSchema: z.ZodType<TaskWait, unknown>;

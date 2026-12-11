@@ -755,6 +755,8 @@ export declare const EnvironmentSessionJournalSchema: z.ZodObject<{
         state: z.ZodString;
     }, z.core.$loose>>>;
 }, z.core.$loose>;
+/** The detail of a repository whose install lines passed on a clean copy but whose check did not. */
+export declare const SESSION_CHECK_FAILED_DETAIL = "The install lines passed on a clean copy of the code, but a check failed. Read the check before you save.";
 /**
  * How a repository stands, from its row and the run. ONE function: the session read and (later) the Environment read use it. A row with `ok` that was proved on a clean copy is `ready`; an `ok` that was not,
  * or `limits`, is `works_with_limits`; open asks or `needs_you` is `needs_you`; no row is `getting_ready` while the run goes and `not_started` otherwise.
@@ -764,6 +766,7 @@ export declare function repoReadiness(input: {
         outcome?: string | undefined;
         verified?: boolean | undefined;
         asks?: readonly unknown[] | undefined;
+        checks?: readonly unknown[] | undefined;
     } | undefined;
     running: boolean;
 }): SessionReadiness;

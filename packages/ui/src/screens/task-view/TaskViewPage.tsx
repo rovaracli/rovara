@@ -7,18 +7,27 @@ import { Tabs } from "../../design/Tabs.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
 import { useActionDoor, useTaskView } from "../../api/task-view.js";
+import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { ActionBox, StageTrack, StatusPill, needsWords, useSafeLink, type Presser } from "./parts.js";
+import { ActionBox, StageTrack, StatusPill, actionLinkOf, needsWords, useSafeLink, type Presser } from "./parts.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { agoWords, moneyLine, sourceWords } from "./words.js";
 import "./task-view.css";
 
 type Tab = "change" | "proof" | "plan" | "activity";
 
-/** The address a press that only opens something goes to: the task's own pull request for "open the pull request". */
-function openOnly(action: TaskViewAction, view: OneTaskView): string | undefined {
+/**
+ * The address a press that only opens something goes to. Any action that carries an `href` is a link (add a secret, reconnect GitHub, open the pull request): it opens that address and never posts. An action with no
+ * `href` that is "open the pull request" (an older Code) opens the task's own pull request. `undefined`: this press is not a link.
+ */
+function openOnly(action: TaskViewAction, view: OneTaskView, origin: string): string | undefined {
+ if (action.href !== undefined) {
+  const href = actionLinkOf(action.href, origin);
+  if (href === undefined) throw new ApiError(400, "LINK_NOT_OPENED", "That link can't be opened from here.");
+  return href;
+ }
  if (action.id !== "pull-request.open") return undefined;
  const pr = view.prs.find(entry => entry.state === "open" || entry.state === "draft") ?? view.prs[0];
  return pr === undefined ? undefined : safeExternalUrl(pr.url);
@@ -47,8 +56,9 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
+  refuses: action => action.href !== undefined && actionLinkOf(action.href, host.origin) === undefined,
   press: async (action, confirmed) => {
-   const href = openOnly(action, view);
+   const href = openOnly(action, view, host.origin);
    if (href !== undefined) { host.openExternal(href);return undefined; }
    const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true);
    const next = answer.href === undefined ? undefined : link(answer.href);

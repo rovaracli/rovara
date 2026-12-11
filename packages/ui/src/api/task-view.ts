@@ -1,5 +1,5 @@
 // ONE-PLAN 1210 (PLAN.md 5.2 and 5.7): the task page's ONE read, Code's task view, and its ONE write, the action door.
-// The read is conditional: the page names the version it shows (`?since=N`, which Cloud sends to Code as If-None-Match) and an unchanged task answers a bodiless 304. A visible page asks every 3 s, a hidden
+// The read is conditional: the page names the tag of the view it shows (`?since=<etag>`, exactly as Code gave it, which Cloud sends to Code as If-None-Match; Code's tag is not the version alone) and an unchanged task answers a bodiless 304. A visible page asks every 3 s, a hidden
 // one every 30 s (open tabs caused the 429s before, G1204-190). The view is read TOLERANTLY (`parseTaskView`): a malformed decoration is left out, never the action with it.
 // A Code that does not serve the view yet answers 501 NOT_ON_CODE_YET (or the read fails before any view was read): the read says `absent` and the page keeps its earlier task screen.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,15 +19,22 @@ export const VIEW_BEHIND_AFTER = 2;
 export const taskViewKey = (sessionId: string) => ["task-view", sessionId] as const;
 const viewPath = (sessionId: string) => "/v1/app/sessions/" + encodeURIComponent(sessionId) + "/view";
 
+/** The tag Code gave each view this page holds, by the view object itself (the transport passes a body, not headers: Cloud repeats the tag as the body's `etag`). A view with no tag (one a press answered) is read in full next time. */
+const tags = new WeakMap<OneTaskView, string>();
+const tagOf = (body: unknown): string | undefined => { const tag = typeof body === "object" && body !== null && "etag" in body ? body.etag : undefined; return typeof tag === "string" && tag !== "" && tag.length <= 210 ? tag : undefined; };
+
 /** One conditional read: the new view, the same one (304), or an ApiError. A body that is not a view of a task throws, so it is never drawn. */
 export async function readTaskView(host: AppHost, sessionId: string, shown: OneTaskView | undefined): Promise<OneTaskView> {
- const path = viewPath(sessionId) + (shown === undefined ? "" : "?since=" + String(shown.version));
+ const shownTag = shown === undefined ? undefined : tags.get(shown);
+ const path = viewPath(sessionId) + (shownTag === undefined ? "" : "?since=" + encodeURIComponent(shownTag));
  const response = await host.transport.request({ method: "GET", path, retry: "never" });
  if (response.status === 304 && shown !== undefined) return shown;
  if (response.status !== 200) throw new ApiError(response.status, "VIEW_NOT_READ", "The task couldn't be read.");
  const body = response.body, raw = typeof body === "object" && body !== null && "view" in body ? body.view : body;
  const view = parseTaskView(raw);
  if (view === undefined) throw new ApiError(502, "INVALID_RESPONSE", "Rovara returned an unreadable task.");
+ const tag = tagOf(body);
+ if (tag !== undefined) tags.set(view, tag);
  return view;
 }
 

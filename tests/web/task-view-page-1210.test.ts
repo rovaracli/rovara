@@ -173,6 +173,43 @@ describe("the action box", () => {
  });
 });
 
+describe("an action with an address is a link (task-view-action href)", () => {
+ const withHref = (href: string) => view("working", { action: { id: "secret.add", label: "Add DATABASE_URL", allowed: true, href } });
+ it("opens its address and posts nothing: Add a secret, Reconnect GitHub, any id", async () => {
+  const fake = draw(withHref("https://github.com/apps/acme/installations/new"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Add DATABASE_URL" }));
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://github.com/apps/acme/installations/new"); });
+  expect(pressed(fake)).toEqual([]);
+ });
+ it("a github pull request address is allowed", async () => {
+  const fake = draw(withHref("https://github.com/acme/orders-web/pull/8"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Add DATABASE_URL" }));
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://github.com/acme/orders-web/pull/8"); });
+  expect(pressed(fake)).toEqual([]);
+ });
+ it("a path of this app on this origin is allowed", async () => {
+  const fake = draw(withHref("/app/projects/orders?tab=setup#project-secrets"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Add DATABASE_URL" }));
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith("https://cell.example/app/projects/orders?tab=setup#project-secrets"); });
+  expect(pressed(fake)).toEqual([]);
+ });
+ it.each([
+  ["an off-site https address", "https://evil.example/steal"],
+  ["a protocol-relative address", "//evil.example/app/x"],
+  ["a javascript: address", "javascript:alert(1)"],
+  ["a path outside the app", "/v1/app/sessions"],
+  ["a github look-alike host", "https://github.com.evil.example/x"],
+ ])("%s is refused: the button is turned off, nothing opens, nothing posts", (_name, href) => {
+  const fake = draw(withHref(href));
+  const button = within(box()).getByRole("button", { name: "Add DATABASE_URL" });
+  expect((button as HTMLButtonElement).disabled || button.getAttribute("aria-disabled") === "true").toBe(true);
+  fireEvent.click(button);
+  expect(fake.host.openExternal).not.toHaveBeenCalled();
+  expect(pressed(fake)).toEqual([]);
+  expect(within(box()).queryByRole("link")).toBeNull();
+ });
+});
+
 describe("a stopped task (7.7, C.5)", () => {
  it("says the cause, how many tries, who can fix it, and its button presses the door", async () => {
   const fake = draw(view("stopped-review"));
@@ -180,7 +217,7 @@ describe("a stopped task (7.7, C.5)", () => {
   expect(text(stop)).toMatch("The code review could not start: files changed while it started.");
   expect(text(stop)).toMatch("Rovara tried twice. Who can fix it: you.");
   expect(within(stop).getByRole("link", { name: /What happened/u }).getAttribute("href")).toEqual("https://github.com/acme/auth-api/actions/runs/9");
-  expect(actionLabels()).toEqual(["Retry review", "Stop"]);
+  expect(actionLabels()).toEqual(["Retry review", "Close the task"]);
   fireEvent.click(within(box()).getByRole("button", { name: "Retry review" }));
   await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
  });
@@ -276,11 +313,24 @@ describe("Change and Proof", () => {
 });
 
 describe("the read: conditional, tolerant, and the earlier page when Code has no view", () => {
- it("asks with the version it shows and keeps the view on a 304", async () => {
-  const shown = view("working");
+ it("asks with the exact tag Code gave for the view it shows (never the version) and keeps the view on a 304", async () => {
+  const etag = '"7-0123456789abcdef"';
+  const first = fakeHost(async () => ({ status: 200, body: { view: VIEWS["working"], etag } }));
+  const shown = await readTaskView(first.host, SESSION, undefined);
+  expect(first.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view`);
   const fake = fakeHost(async () => ({ status: 304, body: undefined }));
   await expect(readTaskView(fake.host, SESSION, shown)).resolves.toBe(shown);
-  expect(fake.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view?since=7`);
+  expect(fake.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view?since=${encodeURIComponent(etag)}`);
+  // A 304 keeps the view and its tag: the next ask names the same tag again.
+  const again = fakeHost(async () => ({ status: 304, body: undefined }));
+  await expect(readTaskView(again.host, SESSION, shown)).resolves.toBe(shown);
+  expect(again.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view?since=${encodeURIComponent(etag)}`);
+ });
+ it("a view that came with no tag (a press's answer) is read in full, not asked for by its version", async () => {
+  const shown = view("working");
+  const fake = fakeHost(async () => ({ status: 200, body: { view: VIEWS["working"] } }));
+  await readTaskView(fake.host, SESSION, shown);
+  expect(fake.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view`);
  });
  it("a body that is not a view is never drawn", async () => {
   const fake = fakeHost(async () => ({ status: 200, body: { view: { status: "done" } } }));
