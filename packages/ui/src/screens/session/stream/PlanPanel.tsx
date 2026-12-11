@@ -6,7 +6,7 @@ import { VisibleText } from "../../../design/VisibleText.js";
 import { CriterionRow } from "../CriterionRow.js";
 import { CommentScopeProvider } from "../CommentScopeProvider.js";
 import { COMMENTS_READ_ONLY, commentCount, commentHeader, commentsOn, useCommentScope, type CommentDocument, type PostComment } from "../plan-comment.js";
-import { PlanSection } from "./PlanSections.js";
+import { PlanSection, onlyCited } from "./PlanSections.js";
 import { planChanges } from "./plan-diff.js";
 import { DesignSections, OLD_DESIGN_NOTE } from "./DesignSections.js";
 import { repositoryRelative } from "../../../api/plan-design.js";
@@ -100,11 +100,11 @@ export function PlanBody({ plan, label = "Plan", document = "plan", comments = [
   <CheckList checks={others} label={plan.requirements.length === 0 ? "Checks planned" : "Also checked"} />
   {plan.requirements.length === 0 && plan.checkPlan === undefined && plan.checks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Checks planned</Text><List size="xs" spacing={2}>{plan.checks.map((check, index) => <List.Item key={index}><VisibleText text={check} /></List.Item>)}</List></Stack>}
   {plan.steps !== undefined && <Stack gap={2} data-testid="plan-steps"><Text size="xs" c="dimmed">Steps</Text><List type="ordered" size="xs" spacing={2} aria-label="Steps">{plan.steps.map((step, index) => <List.Item key={index}><strong><VisibleText text={step.title} /></strong>{step.description !== undefined && <>: <VisibleText text={step.description} /></>}</List.Item>)}</List></Stack>}
-  {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Steps</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
+  {plan.tasks.length > 0 && <Stack gap={2}><Text size="xs" c="dimmed">Progress</Text><List type="ordered" size="xs" spacing={2}>{plan.tasks.map(task => <List.Item key={task.id}><VisibleText text={task.title + " · " + ITEM_WORDS[task.status]} /></List.Item>)}</List></Stack>}
   {design === undefined && <PlanSection title="Files that change" items={(plan.files ?? []).map(repositoryRelative)} testId="plan-files" />}
   {plan.notChanging !== undefined && plan.notChanging.length > 0 && <Stack gap={2} data-testid="plan-not-changing"><Text size="xs" c="dimmed">Not changing</Text><List size="xs" spacing={2}>{plan.notChanging.map((item, index) => <List.Item key={index}><VisibleText text={item} /></List.Item>)}</List></Stack>}
   {design === undefined && <PlanSection title="Risks to know" items={plan.risks ?? []} testId="plan-risks" />}
-  <PlanSection title="Files it touches" items={(plan.cited ?? []).map(repositoryRelative)} testId="plan-cited" />
+  <PlanSection title="Files it touches" items={onlyCited(design === undefined ? plan.files : undefined, plan.cited).map(repositoryRelative)} testId="plan-cited" />
   {plan.estimate !== undefined && <Text size="xs" c="dimmed">Estimate: <VisibleText text={plan.estimate} /></Text>}
  </Stack>;
 }
