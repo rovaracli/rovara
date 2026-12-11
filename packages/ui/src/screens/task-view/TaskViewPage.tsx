@@ -17,7 +17,7 @@ import { PlanCardBox } from "./PlanCard.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
-import { agoWords, moneyLine, overrideLinesOf, sourceWords } from "./words.js";
+import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 import "./task-view.css";
 
 type Tab = "change" | "proof" | "plan" | "activity";
@@ -109,7 +109,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
    {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
   </p>
-  {overrideLinesOf(view).map(line => <p key={line} className="rv-tv-muted rv-tv-override-line" data-testid="task-view-override-line"><VisibleText text={line} /></p>)}
+  {overridesOf(view).map((record, index) => <p key={index} className="rv-tv-muted rv-tv-override-line" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></p>)}
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
   {unavailable !== undefined && <p className="rv-tv-notice" role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <button type="button" className="rv-tv-link" onClick={toPlan}>Read the full plan</button></p>}
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}

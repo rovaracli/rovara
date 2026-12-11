@@ -12,7 +12,7 @@ import { stepWords } from "../session/stream/rail-words.js";
 import { ActionButton, type Presser } from "./parts.js";
 import { useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
-import { CHECK_WORDS, agoWords, checkCounts, isOverrideLine, isSubNumber, proofFigures, proofSummaryWords, requirementNumber } from "./words.js";
+import { CHECK_WORDS, agoWords, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNumber } from "./words.js";
 import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-how.js";
 
 const ASKED_SHOWN = 600;
@@ -137,10 +137,10 @@ const stepStatus = (status: string): string => STEP_STATUS[status.trim().toLower
 /** Activity, last: Rovara's step sentences only, newest last. Tool lines and prompts are not shown here (7.6). */
 export function ActivityPanel({ sessionId, visible }: { sessionId: string; visible: boolean }) {
  const activity = useSessionActivity(sessionId, visible);
- const steps = activity.items.filter(item => item.kind === "step" || ((item.kind === "note" || item.kind === "status") && isOverrideLine(item.text)));
+ const steps = activity.items.filter(item => item.kind === "step");
  if (activity.state.load === "loading" && steps.length === 0) return <p className="rv-tv-muted" role="status">Loading the activity…</p>;
  if (steps.length === 0) return <p className="rv-tv-muted">No steps yet.</p>;
- return <ol className="rv-tv-activity" data-testid="task-view-activity">{steps.map((item, index) => item.kind !== "step" ? ("text" in item && <li key={index} data-testid="task-view-override-line"><VisibleText text={item.text} /><span className="rv-tv-muted rv-tv-when"> {agoWords(item.at)}</span></li>) : <li key={index}>
+ return <ol className="rv-tv-activity" data-testid="task-view-activity">{steps.map((item, index) => item.kind === "step" && <li key={index}>
   <span><VisibleText text={stepWords(item.label)} /></span>{item.status !== undefined && <span className="rv-tv-muted"> · {stepStatus(item.status)}</span>}<span className="rv-tv-muted rv-tv-when"> {agoWords(item.at)}</span>
  </li>)}</ol>;
 }

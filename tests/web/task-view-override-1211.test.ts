@@ -103,13 +103,20 @@ describe("Release the hold", () => {
 });
 
 describe("the recorded override lines and Code's own refusal words", () => {
- it("shows 'Approved anyway by ...' and 'Hold released by ...' where the approval shows", () => {
-  draw(view("mock-06-ready-to-merge", { approvedBy: { by: { id: "u1", name: "Dana" }, reason: "Approved anyway by Dana: the missing check is covered by the billing suite." }, overrideLines: ["Hold released by Dana: the flag is the staging switch."] }));
-  expect(screen.getAllByTestId("task-view-override-line").map(line => line.textContent)).toEqual(["Approved anyway by Dana: the missing check is covered by the billing suite.", "Hold released by Dana: the flag is the staging switch."]);
+ it("shows 'Approved anyway by ...' and 'Hold released by ...' from view.overrides, oldest first", () => {
+  draw(view("mock-06-ready-to-merge", { overrides: [
+   { kind: "plan_check", by: "Dana", at: "2026-12-11T18:00:00.000Z", reason: "The missing check is covered by the billing suite." },
+   { kind: "login_bypass", by: "Sam", at: "2026-12-11T19:00:00.000Z", reason: "The flag is the staging switch." },
+  ] }));
+  expect(screen.getAllByTestId("task-view-override-line").map(line => line.textContent)).toEqual(["Approved anyway by Dana: The missing check is covered by the billing suite.", "Hold released by Sam: The flag is the staging switch."]);
  });
- it("a line that is not an override line is not shown as one", () => {
-  draw(view("mock-06-ready-to-merge", { approvedBy: { by: { id: "u1", name: "Dana" }, reason: "Approved." } }));
+ it("the old fallbacks are gone: an approval reason or overrideLines that looks like an override line is not shown", () => {
+  draw(view("mock-06-ready-to-merge", { approvedBy: { by: { id: "u1", name: "Dana" }, reason: "Approved anyway by Dana: x reason here." }, overrideLines: ["Hold released by Dana: another reason."] }));
   expect(screen.queryByTestId("task-view-override-line")).toBeNull();
+ });
+ it("an override that does not read is left out, the rest are shown", () => {
+  draw(view("mock-06-ready-to-merge", { overrides: [{ kind: "something_else", by: "Dana", at: "x", reason: "no" }, { kind: "plan_check", by: "Dana", at: "2026-12-11T18:00:00.000Z", reason: "Covered elsewhere in the suite." }] }));
+  expect(screen.getAllByTestId("task-view-override-line").map(line => line.textContent)).toEqual(["Approved anyway by Dana: Covered elsewhere in the suite."]);
  });
  it("a refusal's `said` is the sentence shown, and the plain message is the fallback", () => {
   const body = (extra: object) => ({ error: { code: "TOO_MANY_REQUESTS", message: "the admins were reminded less than an hour ago", ...extra } });

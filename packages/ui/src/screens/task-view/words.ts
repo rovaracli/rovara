@@ -204,14 +204,18 @@ export function proofSummaryWords(proof: ProofSummary): string | undefined {
  return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}`;
 }
 
-/** The two lines Code records when a person goes past a safety check (owner decision 2026-12-11): "Approved anyway by Dana: <reason>" and "Hold released by Dana: <reason>". They are Code's own sentences, drawn as sent, never built here. */
-const OVERRIDE_LINE = /^(?:Approved anyway|Hold released) by .+?: .+$/u;
-export const isOverrideLine = (line: string): boolean => OVERRIDE_LINE.test(line.trim());
-/** The recorded override lines the task view carries: the decision's own words (`approvedBy.reason`, `note` or `line`) when they are such a line, then Code's `overrideLines` list when it sends one. Each once. */
-export function overrideLinesOf(view: OneTaskView): string[] {
- const found: string[] = [], seen = (value: unknown): void => { if (typeof value === "string" && isOverrideLine(value) && !found.includes(value.trim())) found.push(value.trim()); };
- const loose = view as unknown as { overrideLines?: unknown; approvedBy?: Record<string, unknown> | undefined };
- seen(loose.approvedBy?.["reason"]); seen(loose.approvedBy?.["note"]); seen(loose.approvedBy?.["line"]);
- if (Array.isArray(loose.overrideLines)) loose.overrideLines.forEach(seen);
- return found.slice(0, 4);
+/** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`) or a login-bypass hold released (`login_bypass`). */
+export interface OverrideRecord { kind: "plan_check" | "login_bypass"; by: string; at: string; reason: string }
+/** The overrides the view carries, read tolerantly (an entry that does not read is left out). */
+export function overridesOf(view: OneTaskView): OverrideRecord[] {
+ const raw = (view as unknown as { overrides?: unknown }).overrides;
+ if (!Array.isArray(raw)) return [];
+ return raw.slice(0, 20).flatMap((entry): OverrideRecord[] => {
+  const one = entry as Record<string, unknown> | null;
+  if (typeof one !== "object" || one === null || (one["kind"] !== "plan_check" && one["kind"] !== "login_bypass")) return [];
+  const { by, at, reason } = one;
+  return typeof by === "string" && typeof at === "string" && typeof reason === "string" && reason.trim() !== "" ? [{ kind: one["kind"], by: by.trim() === "" ? "a team member" : by.trim(), at, reason: reason.trim() }] : [];
+ });
 }
+/** The line a recorded override reads as, in Code's own words: "Approved anyway by Dana: <reason>" or "Hold released by Dana: <reason>". */
+export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by}: ${record.reason}`;
