@@ -3,7 +3,7 @@
 //   1. Retry and Close through the task's Code session, which every hosted core start now writes and the task read names; a task started before that names none (fixed words).
 //   2. Accepting findings that include a SECURITY finding on a core task: Code's web page route, `POST /v1/app/tasks/{taskId}/review-findings`, for the task's owner or a
 //      People co-owner (no step-up since owner DEC 254zzz73).
-//   3. Readers (shares), the events timeline, plan comments and People, now Code's for a core task, reach the app as Code answers them.
+//   3. The events timeline, plan comments and People, now Code's for a core task, reach the app as Code answers them.
 //   4. The test environment's proposal (with its body) and its approval, forwarded with Code's `{ requestId, revision, artifactDigest }`.
 //   5. Home reads Code's detailed list once instead of each session's task (the Work list is in code-answer-shapes.test.ts).
 // Every action has its auth negatives: a member of the company the task is not shared with, and a person of another company.
@@ -342,31 +342,12 @@ describe("3. Readers, the events timeline, comments and People of a core task re
   const ruleCode = (call: Call): Answer | undefined => {
     const who = call.who === "ada" ? "maya" : call.who === "sam" ? "sam" : call.who === "eve" ? "omar" : "tess";
     const pick = (owner: Answer, tess: Answer | undefined, sam: Answer, omar: Answer) => (who === "maya" ? owner : who === "tess" ? tess : who === "sam" ? sam : omar);
-    if (call.method === "GET" && call.path === `${base}/readers`) return pick(R.readers, R.readerReaders, R.samReaders, R.omarReaders);
-    if (call.method === "PUT" && call.path === `${base}/readers/${R.tess}`) return pick(R.share, undefined, R.samReaders, R.omarReaders);
-    if (call.method === "DELETE" && call.path === `${base}/readers/${R.tess}`) return pick(R.unshare, undefined, R.samReaders, R.omarReaders);
     if (call.method === "GET" && call.path === `${base}/events`) return pick(R.events, R.readerEvents, R.samEvents, R.omarEvents);
     if (call.method === "GET" && call.path === `${base}/comments`) return pick(R.comments, undefined, R.samComments, R.omarComments);
     if (call.method === "GET" && call.path === `${base}/people`) return pick(R.people, undefined, R.samPeople, R.omarPeople);
     if (call.method === "GET" && call.path === base) return pick(R.readerTask, R.readerTask, R.samTask, missingTask(R.taskId));
     return undefined;
   };
-
-  it("shares: the owner lists, adds and removes Code's readers; Sam and another company get Code's missing-task answer", async () => {
-    const w = setUp(R.taskId, ruleCode);
-    const ada = await w.signIn("ada");
-    const listed = await w.send("GET", web("/shares"), undefined, ada);
-    expect(listed.status).toBe(200);
-    expect(listed.body["shares"]).toEqual([{ principal: { kind: "member", developerId: R.tess }, level: "view", sharedBy: { developerId: ADA, name: "Ada" }, sharedAt: ((R.readers.body["readers"] as Obj[])[0]!)["grantedAt"] }]);
-    expect((await w.send("PUT", web("/shares"), { requestId: REQUEST_ID, principal: { kind: "member", developerId: R.tess }, level: "view" }, ada)).status).toBe(200);
-    expect(w.asked(/^PUT /u).map((call) => call.body)).toEqual([{ requestId: REQUEST_ID, role: "viewer" }]);
-    expect(await w.send("DELETE", web(`/shares/MEMBER%23${R.tess}`), undefined, ada)).toEqual({ status: 200, body: { removed: true } });
-    for (const who of ["sam", "eve"] as const) {
-      const refused = await w.send("GET", web("/shares"), undefined, await w.signIn(who));
-      expect(refused.status, who).toBe(404);
-      expect(refused.body["error"]).toMatchObject({ code: "TASK_NOT_FOUND" });
-    }
-  });
 
   it("the events timeline (session and Work page): Code's core events, oldest first; a member with no part and another company read none", async () => {
     const w = setUp(R.taskId, ruleCode);

@@ -6,7 +6,7 @@
 //   - Code's answers are read against the shape Cloud expects and projected to the fields the app reads (nothing else is passed on);
 //   - the address of the confirm page is built here from the app's own address, the task id and the proposal's id, never taken from Code's answer.
 // Every write is a non-GET under /v1/web, so the handler's CSRF check (the `x-rovara-csrf` header against the sign-in's token) covers it already.
-import { CodeError, SignInEnded } from "./code-client.js";
+import { SignInEnded } from "./code-client.js";
 import { peopleConfirmAddress } from "./people-confirm.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import type { WorkSession } from "./work-sessions.js";
@@ -101,30 +101,6 @@ async function change(context: RouteContext, record: WorkSession, suffix: string
 }
 
 /**
- * The task's readers (a Share made them, spec 067), as `{developerId, name, role}`. Only the owner may read them from Code, so this asks only when the People view says the
- * person manages People. Any refusal or unreadable answer gives none: the list is still the People list (a reader is an addition to it, never a reason it fails). A sign-in
- * that ended is not swallowed.
- */
-async function sharedReaders(context: RouteContext, record: WorkSession): Promise<Obj[]> {
-  let raw: unknown;
-  try {
-    raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers`);
-  } catch (error) {
-    if (error instanceof CodeError) return [];
-    throw error;
-  }
-  const list = isObj(raw) ? raw["readers"] : undefined;
-  if (!Array.isArray(list)) return [];
-  const readers: Obj[] = [];
-  for (const entry of list.slice(0, CANDIDATES_MAX) as unknown[]) {
-    if (!isObj(entry) || typeof entry["developerId"] !== "string" || !DEVELOPER_ID.test(entry["developerId"]) || !isName(entry["name"]) || !(oneOf(ADD_ROLES, entry["role"]) || nonEmptyWord(entry["role"]))) continue;
-    // A reader role Cloud does not know stays in the list as "unknown" (a person with access is never dropped from view).
-    readers.push({ developerId: entry["developerId"], name: entry["name"], role: oneOf(ADD_ROLES, entry["role"]) ? entry["role"] : UNKNOWN_ROLE });
-  }
-  return readers;
-}
-
-/**
  * Whether this person is a co-owner of the session's task by Code's People list now (DEC 254zzz39 (6), 254zzz44 (3)): an `owner` entry that is them (`you`). Asked only for someone
  * who is not the session's owner, before an owner's move Code itself checks again. A refusal or an answer that does not read is "no"; an ended sign-in is not swallowed.
  */
@@ -152,9 +128,7 @@ export const PEOPLE_ROUTES: Route[] = [
       const raw = await context.client.json<unknown>(context.session, peoplePath(record));
       const view = isObj(raw) ? projectView(raw["view"]) : undefined;
       if (view === undefined) return unreadable;
-      // D8: the people a Share made readers (Code's task readers) join the owner's list as viewers: one list of who is on the task.
-      const sharedWith = view.canManage ? await sharedReaders(context, record) : [];
-      return { status: 200, body: { people: view, ...(sharedWith.length === 0 ? {} : { sharedWith }) } };
+      return { status: 200, body: { people: view } };
     },
   },
   {

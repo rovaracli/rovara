@@ -95,7 +95,8 @@ describe("code contract v0 tables", () => {
     // LINEAR-ACCOUNT-LINK-1203: plus the person's own Linear account link (read, link, unlink) and the admin's list of who linked and Remove, passed to Code's /v1/dev/me/tracker-accounts/linear and /v1/dev/company/linear/people routes as the person: 5 rows (203 → 208).
     // SLACK-LINKING-1205F: plus the person's own Slack account link (read, the confirm page's preview and confirm, unlink), the admin's list of who linked and Remove, and the People confirm page's read and confirm (the never-built `identities/slack` rows are gone): 8 rows (208 → 216).
     // B2-SCREENS-1211: plus the Spending split (`GET /org/report/spend`) and the company's design review setting (read and change, listed as later rows before): 3 rows (216 → 219).
-    expect(counts.appCloudServerToday).toBe(219);
+    // LEFTOVERS-1211: minus the session shares routes (list, share, unshare; sharing is by project now): 3 rows (219 → 216).
+    expect(counts.appCloudServerToday).toBe(216);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

@@ -2,7 +2,7 @@ import { ApiError } from "../../api/errors.js";
 
 /** What the People panel says about a failed request. Server error words are NEVER shown; only these fixed sentences are. */
 export interface PeopleFailure { text: string; /** The server's fixed machine code (for example PROJECT_ACCESS_DENIED), shown only as a "Ref" detail for support. */ ref?: string }
-export type PeopleFailureKind = "read" | "candidates" | "write" | "remove";
+export type PeopleFailureKind = "read" | "candidates" | "write";
 
 /**
  * The action layer (task-action.ts, session-safety.ts) raises status-0 errors of its own; none of them is a connection problem.
@@ -33,9 +33,8 @@ const FALLBACK: Record<PeopleFailureKind, string> = {
  read: "Couldn't load who is on this task. Try again in a moment.",
  candidates: "Couldn't load the people you can add. Try again in a moment.",
  write: "Couldn't change who is on this task. Try again.",
- remove: "Couldn't remove this person. Try again.",
 };
-const ACTION: Record<PeopleFailureKind, string> = { read: "see who is on this task", candidates: "add people to this task", write: "change who is on this task", remove: "remove this person" };
+const ACTION: Record<PeopleFailureKind, string> = { read: "see who is on this task", candidates: "add people to this task", write: "change who is on this task" };
 
 /** Maps a failed People request to plain words: 401 sign in again, 403 access not confirmed, 404 not found, 409 changed, anything else (5xx, network) the neutral line. */
 export function peopleFailure(error: unknown, kind: PeopleFailureKind): PeopleFailure {
@@ -48,12 +47,12 @@ export function peopleFailure(error: unknown, kind: PeopleFailureKind): PeopleFa
  // Only the client's own NETWORK_ERROR means the connection failed; the action layer's status-0 codes have their own sentences.
  if (error.status === 0 && Object.hasOwn(CLIENT_SENTENCES, error.code)) return { text: CLIENT_SENTENCES[error.code]!, ref: error.code };
  // A dropped connection during a write means the change may or may not have gone through: check, never "try again".
- if (error.code === "NETWORK_ERROR" && (kind === "write" || kind === "remove")) return { text: CLIENT_SENTENCES["REQUEST_UNCONFIRMED"]! };
+ if (error.code === "NETWORK_ERROR" && kind === "write") return { text: CLIENT_SENTENCES["REQUEST_UNCONFIRMED"]! };
  if (error.code === "NETWORK_ERROR") return { text: "Couldn't reach Rovara. Check your connection and try again." };
  if (error.status === 401 || SIGNED_OUT.has(code)) return out("Sign in again to " + ACTION[kind] + ".");
  if (error.status === 403 || DENIED.has(code)) return out(kind === "read" || kind === "candidates" ? "Rovara couldn't confirm your access to this task's people." : "Rovara couldn't confirm you can " + ACTION[kind] + ".");
  if (error.status === 404 || NOT_FOUND.has(code)) return out("This task wasn't found, or you no longer have access.");
- if (error.status === 409 && (kind === "write" || kind === "remove")) return out("Who is on this task changed. Check the list, then try again.");
+ if (error.status === 409 && kind === "write") return out("Who is on this task changed. Check the list, then try again.");
  return out(FALLBACK[kind]);
 }
 

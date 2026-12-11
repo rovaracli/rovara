@@ -1160,9 +1160,6 @@ POST /v1/app/sessions/{id}/agent | k | later | | sessions |
 POST /v1/app/sessions/{id}/follow | c | session | | sessions | LT
 DELETE /v1/app/sessions/{id}/follow | c | session | | sessions | LT
 POST /v1/app/sessions/{id}/presence | c | session | | sessions | LT
-GET /v1/app/sessions/{id}/shares | k | session | tasks.readers.list | sessions | T
-PUT /v1/app/sessions/{id}/shares | k | session | tasks.readers.put | sessions | T
-DELETE /v1/app/sessions/{id}/shares/{principalKey} | k | session | tasks.readers.remove | sessions | T
 GET /v1/app/sessions/{id}/diff | k | session | tasks.diff | screens/session/ChangesTab |
 GET /v1/app/sessions/{id}/sections/{n}/task | k | later | tasks.get | screens/session/ChainSections |
 POST /v1/app/sessions/{id}/ask | k | later | | session-ask | L

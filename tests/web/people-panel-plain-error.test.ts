@@ -99,7 +99,7 @@ describe("People panel: a failed write is said in plain words", () => {
 describe("peopleFailure", () => {
   it("shows only the fixed sentence, never the error's own message", () => {
     for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 504]) {
-      for (const kind of ["read", "candidates", "write", "remove"] as const) expect(peopleFailure(new ApiError(status, "SOME_CODE", RAW), kind).text).not.toContain(RAW);
+      for (const kind of ["read", "candidates", "write"] as const) expect(peopleFailure(new ApiError(status, "SOME_CODE", RAW), kind).text).not.toContain(RAW);
     }
     expect(peopleFailure(new Error(RAW), "read").text).not.toContain(RAW);
     expect(peopleFailure(new ApiError(0, "NETWORK_ERROR", RAW), "read").text).toBe("Couldn't reach Rovara. Check your connection and try again.");
@@ -118,7 +118,7 @@ describe("peopleFailure", () => {
   // Mutant: treating every status-0 error as the network failure (or dropping the NETWORK_ERROR check) gives these the "connection" sentence.
   const clientCodes = ["REQUEST_UNCONFIRMED", "PERSISTENCE_UNAVAILABLE", "ACTION_CLAIM_UNAVAILABLE", "READ_REQUIRED", "READ_SUPERSEDED", "READ_FAILED", "IDENTITY_CHANGED"];
   it.each(clientCodes)("%s (the action layer, status 0) is not a connection problem and keeps its own truthful sentence", code => {
-    for (const kind of ["write", "remove"] as const) {
+    for (const kind of ["write"] as const) {
       const failure = peopleFailure(new ApiError(0, code, "Rovara didn't confirm this yet. Check before acting again. " + RAW), kind);
       expect(failure.text).not.toMatch(/connection|reach Rovara/iu);
       expect(failure.text).not.toContain(RAW);
@@ -134,7 +134,7 @@ describe("peopleFailure", () => {
     expect(peopleFailure(new ApiError(0, "NETWORK_ERROR", RAW), "read").text).toBe("Couldn't reach Rovara. Check your connection and try again.");
     expect(peopleFailure(new ApiError(0, "NETWORK_ERROR", RAW), "candidates").text).toBe("Couldn't reach Rovara. Check your connection and try again.");
     // On a write a dropped connection means the outcome is unknown: check, never "try again".
-    for (const kind of ["write", "remove"] as const) {
+    for (const kind of ["write"] as const) {
       const text = peopleFailure(new ApiError(0, "NETWORK_ERROR", RAW), kind).text;
       expect(text).toMatch(/^Rovara didn't confirm this change yet\. Check who is on this task/u);
       expect(text).not.toMatch(/try again|connection/iu);
@@ -162,6 +162,6 @@ describe("People panel: an action-layer failure and the panel's own words reach 
     expect(f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST")).toHaveLength(0);
   });
   it("a status-0 code the panel does not know never shows its message", async () => {
-    expect(peopleFailure(new ApiError(0, "UNHEARD_OF", RAW), "remove").text).toBe("Couldn't remove this person. Try again.");
+    expect(peopleFailure(new ApiError(0, "UNHEARD_OF", RAW), "write").text).toBe("Couldn't change who is on this task. Try again.");
   });
 });

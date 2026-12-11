@@ -11,13 +11,13 @@ import { h } from "./support/h.js";
 import { renderUi } from "./support/render.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
-const DAN = "d".repeat(64), EVE = "e".repeat(64);
+const EVE = "e".repeat(64);
 const PEOPLE = `/v1/app/sessions/${SESSION_FIXTURE_ID}/people`, KEY = ["session", SESSION_FIXTURE_ID, "people"];
 const view = { revision: 3, orphaned: false, canManage: true, canTakeOwnership: true, people: [
  { personId: "22222222-2222-4222-8222-222222222222", name: "Ada", role: "viewer", you: true, effectiveRole: "viewer" },
  { personId: "11111111-1111-4111-8111-111111111111", name: "Cal", role: "commenter", you: false, effectiveRole: "commenter" },
 ] };
-const success = (people = view): ApiResponse => ({ status: 200, body: { people, sharedWith: [{ developerId: DAN, name: "Dan", role: "viewer" }] } });
+const success = (people = view): ApiResponse => ({ status: 200, body: { people } });
 const refused = (status = 403, code = "TASK_ACCESS_DENIED"): ApiResponse => ({ status, body: { error: { code, message: "People read refused" } } });
 function mount(read: () => ApiResponse | Promise<ApiResponse>) {
  const f = fakeHost(async request => request.path === "/v1/app/me" ? { status: 200, body: meFixture() }
@@ -32,13 +32,13 @@ function mount(read: () => ApiResponse | Promise<ApiResponse>) {
 }
 const settled = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); }); };
 const enabledRemove = async () => {
- const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Dan" });
+ const remove = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cal" });
  await waitFor(() => expect(remove.disabled).toBe(false));return remove;
 };
 
 // Mutant: skipping the shared access-code wipe leaks private names after refusal/remount.
 function expectPeopleWiped() {
- for (const name of ["Ada", "Cal", "Dan", "Eve"]) expect(screen.queryByText(name, { exact: false })).toBeNull();
+ for (const name of ["Ada", "Cal", "Eve"]) expect(screen.queryByText(name, { exact: false })).toBeNull();
  expect(screen.queryByRole("button", { name: /^Remove /u })).toBeNull();
  expect(screen.queryByRole("combobox", { name: /^Role for /u })).toBeNull();
  expect(screen.queryByRole("button", { name: "Take ownership" })).toBeNull();
@@ -50,7 +50,7 @@ const accessFailures = [
  ...[401, 403, 404].map(status => ({ status, code: "REQUEST_FAILED" })),
  ...[200, 503].map(status => ({ status, code: "TASK_ACCESS_DENIED" })),
 ];
-it.each(accessFailures)("F4/R1: access refusal $status/$code wipes People and sends zero DELETEs after remount", async ({ status, code }) => {
+it.each(accessFailures)("F4/R1: access refusal $status/$code wipes People and sends zero writes after remount", async ({ status, code }) => {
  let failed = false;
  const { query, open, writes, ui, tree } = mount(() => failed ? refused(status, code) : success());
  await open();const remove = await enabledRemove();
@@ -64,17 +64,17 @@ it.each(accessFailures)("F4/R1: access refusal $status/$code wipes People and se
  expect(query.getQueryState(KEY)?.status).toBe("error");
  expectPeopleWiped();expect(query.getQueryData(KEY)).toBeUndefined();
  fireEvent.click(remove);await settled();expect(writes()).toEqual([]);
- expect(writes().filter(request => request.method === "DELETE")).toHaveLength(0);
+ expect(writes().filter(request => request.method === "POST")).toHaveLength(0);
  ui.unmount();const remounted = renderUi(tree());await open();
  await waitFor(() => expect(query.getQueryState(KEY)?.status).toBe("error"));
  expectPeopleWiped();expect(query.getQueryData(KEY)).toBeUndefined();
  fireEvent.click(remove);await settled();expect(writes()).toEqual([]);
- expect(writes().filter(request => request.method === "DELETE")).toHaveLength(0);
+ expect(writes().filter(request => request.method === "POST")).toHaveLength(0);
  remounted.unmount();query.clear();
 });
 
 // Mutant: retained 503 data must never grant destructive authority.
-it("F4/R1: pure 503 keeps People with one reconnecting line, disables every destructive control and sends zero DELETEs", async () => {
+it("F4/R1: pure 503 keeps People with one reconnecting line, disables every destructive control and sends zero writes", async () => {
  let failed = false;
  const { query, open, writes } = mount(() => failed ? refused(503, "SERVICE_UNAVAILABLE") : success());
  await open();await enabledRemove();
@@ -88,7 +88,7 @@ it("F4/R1: pure 503 keeps People with one reconnecting line, disables every dest
  expect(await screen.findAllByText(/^Updated \d{2}:\d{2} · Reconnecting$/u)).toHaveLength(1);
  expect(screen.queryByRole("alert")).toBeNull();
  const removes = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Remove /u });
- expect(removes.map(button => button.getAttribute("aria-label"))).toEqual(["Remove Ada", "Remove Cal", "Remove Dan"]);
+ expect(removes.map(button => button.getAttribute("aria-label"))).toEqual(["Remove Ada", "Remove Cal"]);
  for (const button of [...removes, screen.getByRole<HTMLButtonElement>("button", { name: "Take ownership" }), screen.getByRole<HTMLButtonElement>("button", { name: "Add person" })]) {
   expect(button.disabled).toBe(true);fireEvent.click(button);
  }
@@ -97,12 +97,12 @@ it("F4/R1: pure 503 keeps People with one reconnecting line, disables every dest
  for (const label of ["Role for Ada", "Role for Cal", "Person", "Add as"]) expect(screen.getByRole<HTMLSelectElement>("combobox", { name: label }).disabled).toBe(true);
  for (const select of roles) expect(select.disabled).toBe(true);
  await settled();expect(writes()).toEqual([]);
- expect(writes().filter(request => request.method === "DELETE")).toHaveLength(0);
+ expect(writes().filter(request => request.method === "POST")).toHaveLength(0);
  query.clear();
 });
 
-// Mutant: omitting the send-time authority read dispatches DELETE using the old list.
-it.each(["refused", "cannot manage", "revision changed"])("F4/R6c: shared-reader removal rechecks People at send time (%s)", async change => {
+// Mutant: omitting the send-time authority read dispatches the role change using the old list.
+it.each(["refused", "cannot manage", "revision changed"])("F4/R6c: removing a person rechecks People at send time (%s)", async change => {
  let changed = false;
  const { f, open, writes } = mount(() => !changed ? success() : change === "refused" ? refused() : success({ ...view, ...(change === "cannot manage" ? { canManage: false } : { revision: 4 }) }));
  await open();const remove = await enabledRemove();changed = true;
@@ -112,14 +112,14 @@ it.each(["refused", "cannot manage", "revision changed"])("F4/R6c: shared-reader
  expect(f.request.mock.calls.filter(([request]) => request.path === PEOPLE)).toHaveLength(2);
 });
 
-it("F4: a current successful People read still permits the exact shared-reader DELETE", async () => {
+it("F4: a current successful People read still permits the exact role change", async () => {
  const { f, open, writes } = mount(() => success());
  await open();fireEvent.click(await enabledRemove());
  await screen.findAllByRole("alert");
  expect(writes()).toHaveLength(1);
- expect(writes()[0]).toMatchObject({ method: "DELETE", path: `/v1/app/sessions/${SESSION_FIXTURE_ID}/shares/MEMBER%23${DAN}` });
+ expect(writes()[0]).toMatchObject({ method: "POST", path: `${PEOPLE}/role` });
  const requests = f.request.mock.calls.map(([request]) => request);
- const index = requests.findIndex(request => request.method === "DELETE");
+ const index = requests.findIndex(request => request.method === "POST");
  expect(requests[index - 1]).toMatchObject({ method: "GET", path: PEOPLE });
 });
 
@@ -133,10 +133,10 @@ it("F4/R6b: an older successful precheck cannot override a newer refused People 
  await act(async () => { finish!(success()); });await settled();
  expect(query.getQueryState(KEY)?.status).toBe("error");expect(writes()).toEqual([]);
  expectPeopleWiped();
- expect(writes().filter(request => request.method === "DELETE")).toHaveLength(0);
+ expect(writes().filter(request => request.method === "POST")).toHaveLength(0);
 });
 
-it("F4/R6c: a newer refusal during the exclusive claim blocks DELETE even after remount", async () => {
+it("F4/R6c: a newer refusal during the exclusive claim blocks the write even after remount", async () => {
  let failed = false, claim: (() => Promise<unknown>) | undefined;
  const { query, open, writes, ui, tree } = mount(() => failed ? refused() : success());
  await open();const remove = await enabledRemove();
@@ -154,7 +154,7 @@ it("F4/R6c: a newer refusal during the exclusive claim blocks DELETE even after 
   await act(async () => { await claim!(); });await settled();
   expect(writes()).toEqual([]);
   expectPeopleWiped();
-  expect(writes().filter(request => request.method === "DELETE")).toHaveLength(0);
+  expect(writes().filter(request => request.method === "POST")).toHaveLength(0);
   remounted.unmount();query.clear();
  } finally { Object.defineProperty(navigator, "locks", saved); }
 });
