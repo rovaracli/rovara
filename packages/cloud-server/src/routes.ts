@@ -323,16 +323,6 @@ async function changeComment(context: RouteContext, change: "edit" | "delete"): 
 }
 
 const FOLLOWERS_MAX = 200;
-const DEVELOPER_ID = /^[a-f0-9]{64}$/u;
-const MEMBER_KEY = /^MEMBER#([a-f0-9]{64})$/u;
-
-interface CodeReader { developerId: string; name: string; role: string; projectMember: boolean; grantedAt: string }
-
-/** A Code reader as one of the session's shares (SessionShareSchema): a person, at view, shared by the session's owner. */
-const shareOf = (record: WorkSession, reader: CodeReader) => ({
-  principal: { kind: "member", developerId: reader.developerId }, level: "view", sharedBy: record.owner, sharedAt: reader.grantedAt,
-});
-
 /** How many of the person's newest sessions Home reads from Code, and how many cards it answers (HOME_CARDS_MAX). */
 const HOME_SESSIONS_READ = 20;
 const HOME_CARDS_MAX = 10;
@@ -1278,48 +1268,6 @@ export const ROUTES: Route[] = [
       const record = await readableSession(context);
       if (record === undefined) return sessionNotFound;
       return ok({ viewingNow: await context.presence.heartbeat(record.sessionId, me(context), context.now().getTime()) });
-    },
-  },
-  {
-    // GET /v1/app/sessions/{id}/shares: the people Code lets read the task (its readers, spec 067). Code answers only the owner.
-    method: "GET", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const { readers } = await context.client.json<{ readers: CodeReader[] }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers`);
-      return ok({ shares: readers.map((reader) => shareOf(record, reader)) });
-    },
-  },
-  {
-    // PUT /v1/app/sessions/{id}/shares: share with a person, at view. Code makes them a reader (a member of the project only).
-    method: "PUT", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const input = (context.body ?? {}) as { requestId?: unknown; principal?: { kind?: unknown; developerId?: unknown }; level?: unknown };
-      if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
-      if (input.principal?.kind !== "member" || typeof input.principal.developerId !== "string" || !DEVELOPER_ID.test(input.principal.developerId)) {
-        return badRequest("A session can be shared with a person for now, not a project or the whole company.");
-      }
-      if (input.level !== "view") return badRequest("A session can be shared to view only, for now.");
-      const answer = await context.client.json<{ reader: CodeReader }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers/${input.principal.developerId}`, {
-        method: "PUT", body: { requestId: input.requestId, role: "viewer" },
-      });
-      return ok({ share: shareOf(record, answer.reader) });
-    },
-  },
-  {
-    // DELETE /v1/app/sessions/{id}/shares/{principalKey}: stop sharing with a person (`MEMBER#<developerId>`); they stop following too.
-    method: "DELETE", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares\/([^/]+)$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const key = MEMBER_KEY.exec(context.params[1]!);
-      if (key === null) return badRequest("Only a share with a person can be removed here.");
-      const answer = await context.client.json<{ removed: boolean }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers/${key[1]!}`, { method: "DELETE" });
-      const followers = record.followers ?? [];
-      if (followers.some((person) => person.developerId === key[1])) await context.work.put({ ...record, followers: followers.filter((person) => person.developerId !== key[1]) });
-      return ok({ removed: answer.removed });
     },
   },
   {

@@ -753,7 +753,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/session/PeoplePanel.tsx": {
-      "rvClassNames": 21,
+      "rvClassNames": 17,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/PipelineTab.tsx": {

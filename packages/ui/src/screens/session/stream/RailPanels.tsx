@@ -178,7 +178,6 @@ export function RailPeople({ session }: { session: ReadSession }) {
  if (list.isPending) return <Loading label="Loading who is on this task" />;
  const rows = list.data === undefined ? [] : [
   ...list.data.people.people.filter(person => person.role !== "denied").map(person => ({ key: person.personId, name: person.name, you: person.you, role: ROLE_WORDS[person.role] ?? "Access unavailable", via: person.method !== undefined && Object.hasOwn(SESSION_PEOPLE_METHOD_LABELS, person.method) ? SESSION_PEOPLE_METHOD_LABELS[person.method as keyof typeof SESSION_PEOPLE_METHOD_LABELS] : undefined })),
-  ...(list.data.sharedWith ?? []).map(shared => ({ key: "shared-" + shared.developerId, name: shared.name, you: false, role: ROLE_WORDS[shared.role] ?? "Access unavailable", via: undefined })),
  ];
  // Code serves no people list (or it names no one): the session still says who owns the task.
  const shown = rows.length > 0 ? rows : [{ key: "owner", name: session.owner.name, you: session.you.owner, role: "Owner", via: undefined }];

@@ -64,7 +64,7 @@ it("Continue re-reads the task before sending and sends nothing once the plan wa
   if (url === "/v1/app/sessions") return { status: 200, body: { tasks: tasks() } };
   if (url === "/v1/app/decisions") return { status: 200, body: decisionsView() };
   if (url === "/v1/app/sessions/" + SESSION_FIXTURE_ID) return { status: 200, body: { session } };
-  if (url.endsWith("/people")) return { status: 200, body: { people: { revision: 1, orphaned: false, canManage: true, canTakeOwnership: false, people: [{ personId: "22222222-2222-4222-8222-222222222222", name: "Priya", role: "owner", you: true, effectiveRole: "owner" }] }, sharedWith: [] } };
+  if (url.endsWith("/people")) return { status: 200, body: { people: { revision: 1, orphaned: false, canManage: true, canTakeOwnership: false, people: [{ personId: "22222222-2222-4222-8222-222222222222", name: "Priya", role: "owner", you: true, effectiveRole: "owner" }] } } };
   if (url.endsWith("/candidates")) return { status: 200, body: { candidates: [], complete: true } };
   if (url.endsWith("/documents/plan")) return { status: 200, body: PLAN };
   if (url.endsWith("/evidence")) return { status: 200, body: PROOF };

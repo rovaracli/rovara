@@ -1,10 +1,10 @@
 import { firstAnswer, type FirstAnswer } from "./first-answer.js";
 import { quietRetryDelay, quietRetry, sessionWriteHost, readSessionIdentity, sessionScope, beginSessionRead, finishSessionRead, isLatestSessionRead, assertSessionIdentity, bindSessionRead, isCurrentSessionRead, hasAcceptedSessionRead, useSessionIdentity } from "./session-safety.js";
-import { mergeTaskMoney, PendingConfirmationReaderSchema, PendingAdminApprovalReaderSchema } from "@agentx/contracts/web";
+import { mergeTaskMoney } from "@agentx/contracts/web";
 import { useEffect, useMemo } from "react";
 import { z } from "zod";
 import { useInfiniteQuery, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { SessionMakeAgentBodySchema, SessionMakeAgentResponseReaderSchema, TaskResponseReaderSchema, DeveloperTaskViewSchema, SessionIdSchema, SessionMessageIdSchema, SessionResponseReaderSchema, SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema, SessionSharesResponseReaderSchema, SessionShareDeleteResponseReaderSchema, type SessionAnchorInput } from "@agentx/contracts/web";
+import { SessionMakeAgentBodySchema, SessionMakeAgentResponseReaderSchema, TaskResponseReaderSchema, DeveloperTaskViewSchema, SessionIdSchema, SessionMessageIdSchema, SessionResponseReaderSchema, SessionMessageReaderSchema, SessionMessagePageReaderSchema, SessionEventPageReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema, type SessionAnchorInput } from "@agentx/contracts/web";
 import { talkRead, reconcileTalkMessages } from "../screens/session/talk-lifecycle.js";
 import { ApiError } from "./errors.js";
 import { useAppHost, type AppHost } from "../host.js";
@@ -28,13 +28,6 @@ export function mergeSessionMessages(pages: readonly (readonly ReadMessage[])[])
 }
 export function createSessionApi(host: AppHost) {
  const api = createApiClient(sessionWriteHost(host));
- // Sharing has a structured pending reply of its own. Keep it pending until the
- // shares read observes the requested principal and level; never call a 202 applied.
- const sharing = createApiClient({ ...host, transport: { async request(input) {
-  const response = await host.transport.request(input);
-  if (response.status === 202 && !PendingConfirmationReaderSchema.safeParse(response.body).success && !PendingAdminApprovalReaderSchema.safeParse(response.body).success) throw new ApiError(202, "PENDING", "Rovara didn't confirm this yet. Check its current status before acting again.");
-  return response;
- } } });
  return {
  makeAgent(id: string, input: { requestId: string; name?: string }) { return api.send("POST", sessionPath(id) + "/agent", SessionMakeAgentBodySchema.parse(input), SessionMakeAgentResponseReaderSchema, { retry: "never" }); },
  /** K2: the Cloud session of a Code task (made on the first open by anyone Code lets read it); a refusal reads as a missing session. */
@@ -49,8 +42,6 @@ export function createSessionApi(host: AppHost) {
  deleteMessage(id: string, messageId: string, rev: number) { return api.send("DELETE", sessionPath(id) + "/messages/" + encodeURIComponent(SessionMessageIdSchema.parse(messageId)) + "?rev=" + encodeURIComponent(String(rev)), undefined, SessionMessageReaderSchema, { retry: "never" }); },
  setFollowing(id: string, following: boolean) { return api.send(following ? "POST" : "DELETE", sessionPath(id) + "/follow", undefined, SessionFollowResponseReaderSchema); },
  presence(id: string) { return api.send("POST", sessionPath(id) + "/presence", undefined, SessionPresenceResponseReaderSchema); },
- listShares(id: string) { return api.get(sessionPath(id) + "/shares", SessionSharesResponseReaderSchema); },
- unshare(id: string, principalKey: string) { return sharing.send("DELETE", sessionPath(id) + "/shares/" + encodeURIComponent(principalKey), undefined, SessionShareDeleteResponseReaderSchema); },
  };
 }
 /** Task-page reads add their identity/fence without changing Merge's independent reader. */

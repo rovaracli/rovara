@@ -2,13 +2,13 @@ import { TaskCloseDigestSchema } from "./task-close-preview.js";
 import { TaskMoneyV1Schema } from "./task-money-schema.js";
 import { z } from "zod";
 import { OrgIdSchema } from "./browser-ids.js";
-import { AGENT_SESSION_CONTRACT_VERSION, SessionIdSchema, SESSION_KINDS, SESSION_MODES, SessionAgentSchema, SessionOwnerSchema, SessionStartedBySchema, SessionSummarySchema, SESSION_LEVELS, SessionActionSchema, SESSION_ACTIONS, SessionLegSchema, SESSION_LEGS_MAX, SessionAnchorRefSchema, SESSION_ANCHORS_MAX, LocalToolSchema, SESSION_SHARES_MAX, SessionWhereSchema, LIVE_FILTERS, LIVE_VIEWING_MAX, LIVE_PAGE_MAX, SessionEventSchema, SessionMessageSchema, SESSION_EVENTS_PAGE_MAX, SESSION_MESSAGES_PAGE_MAX } from "./agent-sessions.js";
+import { AGENT_SESSION_CONTRACT_VERSION, SessionIdSchema, SESSION_KINDS, SESSION_MODES, SessionAgentSchema, SessionOwnerSchema, SessionStartedBySchema, SessionSummarySchema, SESSION_LEVELS, SessionActionSchema, SESSION_ACTIONS, SessionLegSchema, SESSION_LEGS_MAX, SessionAnchorRefSchema, SESSION_ANCHORS_MAX, LocalToolSchema, SessionWhereSchema, LIVE_FILTERS, LIVE_VIEWING_MAX, LIVE_PAGE_MAX, SessionEventSchema, SessionMessageSchema, SESSION_EVENTS_PAGE_MAX, SESSION_MESSAGES_PAGE_MAX } from "./agent-sessions.js";
 import { AGENTX_NAME_PATTERN } from "./names.js";
 import { DeveloperTaskViewSchema } from "./developer-tasks.js";
 import { ChainRunViewSchema } from "./chain-session.js";
 import { forwardReader } from "./forward-reader.js";
 import { ErrorRefSchema } from "./live-interaction.js";
-import { AgentPrincipalSchema, AgentIdSchema } from "./agent.js";
+import { AgentIdSchema } from "./agent.js";
 import { ProjectStatusSchema, ProjectSetupStatusSchema, ProjectRoleSchema } from "./app-projects.js";
 
 export const InstantSchema = z.string().datetime();
@@ -153,35 +153,6 @@ export type SessionBoundCloseBody = z.infer<typeof SessionBoundCloseBodySchema>;
 export const SessionStepTaskResponseSchema = z.object({ task: DeveloperTaskViewSchema }).strict();
 
 export const SessionStepTaskResponseReaderSchema = forwardReader(SessionStepTaskResponseSchema);
-
-/** One share on a session, as `GET .../shares` lists it. */
-export const SessionShareSchema = z
-  .object({
-    principal: AgentPrincipalSchema,
-    level: z.enum(SESSION_LEVELS),
-    sharedBy: z.object({ developerId: z.string().regex(/^[a-f0-9]{64}$/), name: z.string().min(1) }).strict(),
-    sharedAt: InstantSchema,
-  })
-  .strict();
-
-export type SessionShare = z.infer<typeof SessionShareSchema>;
-
-export const SessionShareReaderSchema = forwardReader(SessionShareSchema);
-
-/** `GET /v1/app/sessions/{id}/shares`. */
-export const SessionSharesResponseSchema = z.object({ shares: z.array(SessionShareSchema).max(SESSION_SHARES_MAX) }).strict();
-
-export const SessionSharesResponseReaderSchema = forwardReader(SessionSharesResponseSchema);
-
-/** `PUT /v1/app/sessions/{id}/shares` when it applies at once (a person or a project); a company-wide share answers `NeedsConfirmationSchema` with 202. */
-export const SessionSharePutResponseSchema = z.object({ share: SessionShareSchema }).strict();
-
-export const SessionSharePutResponseReaderSchema = forwardReader(SessionSharePutResponseSchema);
-
-/** `DELETE /v1/app/sessions/{id}/shares/{principalKey}`. */
-export const SessionShareDeleteResponseSchema = z.object({ removed: z.boolean() }).strict();
-
-export const SessionShareDeleteResponseReaderSchema = forwardReader(SessionShareDeleteResponseSchema);
 
 /** `POST` and `DELETE /v1/app/sessions/{id}/follow`: whether the caller follows now (the session's owner always does, with no item). */
 export const SessionFollowResponseSchema = z.object({ following: z.boolean() }).strict();

@@ -34,7 +34,7 @@ function mount(decision?: string, pinned = true, hash = "", mode = "unknown") {
   if (path === "/v1/app/sessions") return { status: 200, body: { tasks: [] } };
   if (path === "/v1/app/decisions" && refused) return { status: 403, body: { error: { code: "FORBIDDEN", message: "Decision access ended" } } };
   if (path === "/v1/app/decisions") return { status: 200, body: decision === undefined ? { cards: [] } : decision === "approve_spend" ? spendView() : changed ? { ...(decisions.views[decision] as object), cards: [], total: 0 } : settled && decision === "fix_setup" ? { ...(decisions.views[decision] as object), cards: (decisions.views[decision] as {cards: object[]}).cards.map(card => ({ ...card, status: "rejected" })) } : decisions.views[decision] };
-  if (path?.endsWith("/people")) return { status: 200, body: { people: { revision: 3, orphaned: false, canManage: true, canTakeOwnership: false, people: [{ personId: "22222222-2222-4222-8222-222222222222", name: "Ada", role: "owner", you: true, effectiveRole: "owner" }] }, sharedWith: [{ developerId: "d".repeat(64), name: "Dan", role: "viewer" }] } };
+  if (path?.endsWith("/people")) return { status: 200, body: { people: { revision: 3, orphaned: false, canManage: true, canTakeOwnership: false, people: [{ personId: "22222222-2222-4222-8222-222222222222", name: "Ada", role: "owner", you: true, effectiveRole: "owner" }] } } };
   if (path?.endsWith("/candidates")) return { status: 200, body: { candidates: [], complete: true } };
   if (path?.endsWith("/messages")) return { status: 200, body: { messages: [], hasMore: false } };
   if (path?.endsWith("/events")) return { status: 200, body: { events: [] } };
