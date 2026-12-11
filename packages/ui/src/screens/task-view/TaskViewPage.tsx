@@ -12,6 +12,8 @@ import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
 import { ActionBox, StageTrack, StatusPill, actionLinkOf, needsWords, useSafeLink, type Presser } from "./parts.js";
+import { PlanCardBox } from "./PlanCard.js";
+import { planCardOf } from "./plan-card.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { agoWords, moneyLine, sourceWords } from "./words.js";
 import "./task-view.css";
@@ -57,10 +59,10 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
   refuses: action => action.href !== undefined && actionLinkOf(action.href, host.origin) === undefined,
-  press: async (action, confirmed) => {
+  press: async (action, confirmed, extras) => {
    const href = openOnly(action, view, host.origin);
    if (href !== undefined) { host.openExternal(href);return undefined; }
-   const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true);
+   const answer = await door(action.id, view.version, crypto.randomUUID(), confirmed === true, extras);
    const next = answer.href === undefined ? undefined : link(answer.href);
    if (next !== undefined) host.openExternal(next);
    return answer;
@@ -69,9 +71,13 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
  const toWords = useCallback(() => { box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
+ const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
+ const card = planCardOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
+ // The message box ("Ask for changes" opens it): under the plan card when the card is shown, so the words are written where the plan is read; else at the foot of the page.
+ const messageBox = <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>;
  return <article className="rv-tv" data-testid="task-view" aria-labelledby="task-view-title">
   <header className="rv-tv-head">
    <div className="rv-tv-titles">
@@ -86,7 +92,8 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    {money !== undefined && <><span aria-hidden="true"> · </span><span className="rv-tv-num">{money}</span></>}
   </p>
   {behind && <p className="rv-tv-muted" role="status" data-testid="task-view-behind">Showing the last update. <button type="button" className="rv-tv-link" onClick={onRefresh}>Check again</button></p>}
-  <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} />
+  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  {card !== undefined && writes && messageBox}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
   <div ref={tabsRef} className="rv-tv-tabs">
@@ -97,7 +104,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
    ]} />
   </div>
-  {writes && <div ref={box} className="rv-tv-message"><TaskMessageBox sessionId={sessionId} onSent={() => { onRefresh(); }} /></div>}
+  {card === undefined && writes && messageBox}
  </article>;
 }
 

@@ -8,7 +8,8 @@ import { ApiError } from "../../api/errors.js";
 import { useAppHost } from "../../host.js";
 import { isGithubUrl, safeAppPath, safeExternalUrl } from "../../text/links.js";
 import { artifactUrl } from "../session/artifact-url.js";
-import type { PressAnswer, PressPending } from "../../api/task-view.js";
+import type { PressAnswer, PressExtras, PressPending } from "../../api/task-view.js";
+import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
 import { STAGES, STAGE_MARK_WORDS, attemptsLine, fixerWords, notCheckedLine, proofLine, showsProof, stageMarks, statusLine, statusTone } from "./words.js";
 
 const EVIDENCE = /^evidence:([0-9a-f]{64})$/u;
@@ -37,6 +38,8 @@ export function actionLinkOf(href: string, origin: string): string | undefined {
  }
  return isGithubUrl(href) ? safeExternalUrl(href) : undefined;
 }
+/** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
+const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
 const LINK_REFUSED = "This link can't be opened from here.";
 
 /** The status: a dot and the word, never colour alone (7.11). A change is announced once, politely. */
@@ -64,18 +67,21 @@ export function StageTrack({ view }: { view: OneTaskView }) {
 export const approvalWords = (held: Extract<PressPending, { kind: "approval" }>): string =>
  `${held.approver === "owner" ? "The task's owner needs" : "An admin needs"} to approve this.${held.approvers.length > 0 ? ` Who can approve: ${held.approvers.join(", ")}.` : ""}`;
 
+/** The form a button sends with its press (a plan approval's reason, its acceptances), or what is still missing from it: the press is not made until it is whole, and says what is missing beside the button. */
+export type PressForm = () => { values: NonNullable<PressExtras["values"]> } | { missing: string };
+
 /** The press of one action: what the door is told, and what the page does for the few presses that need the person's own words (they go to the message box) or only open an address. */
 export interface Presser {
  /** True for a link action whose address the page refuses to open: its button is drawn turned off. */
  refuses?(action: TaskViewAction): boolean;
  /** `confirmed`: the person confirmed in the page's confirm step after Code held the press for it. */
- press(action: TaskViewAction, confirmed?: boolean): Promise<PressAnswer | undefined>;
+ press(action: TaskViewAction, confirmed?: boolean, extras?: PressExtras): Promise<PressAnswer | undefined>;
 }
 const WRITES_IN_THE_BOX = /(?:^|[._-])(?:request-changes|answer|send-back|message)$/u;
 export const needsWords = (action: TaskViewAction): boolean => WRITES_IN_THE_BOX.test(action.id);
 
 /** One button of the view. A press that needs a confirm sentence asks once, in place; the press shows at once ("Merging…"); a refusal is said beside the button and the button stays. */
-export function ActionButton({ action, presser, primary, onWords }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void }) {
+export function ActionButton({ action, presser, primary, onWords, form }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void; form?: PressForm | undefined }) {
  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), confirmRef = useRef<HTMLButtonElement>(null), errorId = useId();
  // Code held the last press: for the person's confirmation (its sentence, then the confirm step sends `confirmed`), or for an approval (who can approve; the button stays to press again).
  const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>();
@@ -83,9 +89,14 @@ export function ActionButton({ action, presser, primary, onWords }: { action: Ta
  useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
  async function go(confirmed = false) {
   if (needsWords(action)) { onWords();return; }
+  // The form (a plan approval's reason and acceptances) must be whole before anything is sent; what is missing is said beside the button.
+  const given = form?.();
+  if (given !== undefined && "missing" in given) { setError(given.missing);return; }
+  // The yes to a confirm counts only for the confirm Code showed: its digest goes back with the press.
+  const digest = confirmed && held?.kind === "confirm" ? held.digest : undefined;
   setBusy(true);setError(undefined);setAsking(false);setNote(undefined);
   try {
-   const answer = await presser.press(action, confirmed);
+   const answer = await presser.press(action, confirmed, { ...(digest === undefined ? {} : { confirmDigest: digest }), ...(given === undefined ? {} : { values: given.values }) });
    setHeld(answer?.pending);
    if (answer?.pending?.kind === "confirm") setAsking(true);
    // Accepted with no new view in the answer: the page reads the view again; say so instead of nothing.
@@ -102,6 +113,7 @@ export function ActionButton({ action, presser, primary, onWords }: { action: Ta
  return <span className="rv-tv-action" data-primary={primary || undefined}>
   {asking
    ? <span className="rv-tv-confirm" role="group" aria-label={"Confirm " + action.label}>
+    {held?.kind === "confirm" && held.changed === true && <span className="rv-tv-confirm-text" role="status" data-testid="task-view-confirm-changed">{CONFIRM_CHANGED_WORDS}</span>}
     <span className="rv-tv-confirm-text"><VisibleText text={confirmWords} /></span>
     <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm">{action.label}</Button>
     <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined); }}>Cancel</Button>
@@ -116,11 +128,13 @@ export function ActionButton({ action, presser, primary, onWords }: { action: Ta
 
 /** The proof in one line beside the action, with "Not checked" one click away (P5). */
 function ProofLine({ proof, onProof }: { proof: ProofSummary; onProof: () => void }) {
- const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId();
+ const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId(), how = howLine(proof);
  return <div className="rv-tv-proofline" data-level={proof.level}>
   <button type="button" className="rv-tv-link" onClick={onProof}>{proofLine(proof)}</button>
+  {how !== undefined && <span className="rv-tv-muted" data-testid="task-view-how"> · {how}</span>}
   {gaps !== undefined && <> · <button type="button" className="rv-tv-link" aria-expanded={open} aria-controls={listId} onClick={() => { setOpen(!open); }}>{gaps} {open ? "▾" : "▸"}</button></>}
   {open && <ul id={listId} className="rv-tv-gaps">{proof.notChecked.map((gap, index) => <li key={index}><VisibleText text={gap.what} /> <span className="rv-tv-muted">(<VisibleText text={gap.why} />)</span></li>)}</ul>}
+  {usedSandboxAccounts(proof) && <p className="rv-tv-muted rv-tv-sandbox" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</p>}
  </div>;
 }
 

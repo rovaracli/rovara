@@ -56,16 +56,22 @@ export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
 export const UNCONFIRMED_WORDS = "Rovara couldn't confirm that. Refresh to check.";
 
 /** A press Code holds: until the person confirms (Code's sentence), or until an admin or the owner approves (who can, when Code names them). The press stays available. */
-export type PressPending = { kind: "confirm"; words?: string | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+export type PressPending = { kind: "confirm"; words?: string | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+/** What a press adds to the door's body beyond the press itself (Code API 1.46): the digest of the confirm the person said yes to, and the move's form (a plan approval's reason, its run limit acceptance, the parts it leaves out). */
+export interface PressExtras { confirmDigest?: string | undefined; values?: Readonly<Record<string, string | readonly string[]>> | undefined }
 /** What a press of the action door answered: a newer view to show at once, an address to open, a held press, or done (the view is read again). */
 export interface PressAnswer { view?: OneTaskView | undefined; href?: string | undefined; pending?: PressPending | undefined; done?: boolean | undefined }
 
+const DIGEST = /^[a-f0-9]{16,64}$/u;
 const text = (value: unknown, max: number): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
 /** Cloud's `pending` member, read tolerantly: anything else is no held press. */
 export function pressPendingOf(raw: unknown): PressPending | undefined {
  if (typeof raw !== "object" || raw === null) return undefined;
  const record = raw as Record<string, unknown>, said = text(record["words"], 600);
- if (record["kind"] === "confirm") return { kind: "confirm", ...(said === undefined ? {} : { words: said }) };
+ if (record["kind"] === "confirm") {
+  const digest = typeof record["digest"] === "string" && DIGEST.test(record["digest"]) ? record["digest"] : undefined;
+  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(digest === undefined ? {} : { digest }), ...(record["changed"] === true ? { changed: true } : {}) };
+ }
  if (record["kind"] !== "approval") return undefined;
  const approvers = (Array.isArray(record["approvers"]) ? record["approvers"] : []).flatMap(one => { const name = text(one, 120); return name === undefined ? [] : [name]; }).slice(0, 5);
  return { kind: "approval", approver: record["approver"] === "owner" ? "owner" : "admin", ...(said === undefined ? {} : { words: said }), approvers };
@@ -76,8 +82,8 @@ export function useActionDoor(sessionId: string) {
  const host = useAppHost(), client = useQueryClient();
  return useMemo(() => {
   const api = createApiClient(sessionWriteHost(host));
-  return async (actionId: string, version: number, requestId: string, confirmed = false): Promise<PressAnswer> => {
-   const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version, ...(confirmed ? { confirmed: true } : {}) }, {
+  return async (actionId: string, version: number, requestId: string, confirmed = false, extras: PressExtras = {}): Promise<PressAnswer> => {
+   const sent = await api.send("POST", viewPath(sessionId).replace(/\/view$/u, "") + "/actions/" + encodeURIComponent(actionId), { requestId, version, ...(confirmed ? { confirmed: true } : {}), ...(extras.confirmDigest === undefined ? {} : { confirmDigest: extras.confirmDigest }), ...(extras.values === undefined ? {} : { values: extras.values }) }, {
     parse: (body: unknown): PressAnswer | undefined => {
      if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
      const record = body as Record<string, unknown>;

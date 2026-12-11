@@ -77,6 +77,8 @@
 .rv-tv-reqs td { border-bottom: 1px solid var(--rv-border); padding: 8px; vertical-align: top; overflow-wrap: anywhere; }
 .rv-tv-reqs tr[data-status="proven"] .rv-tv-req-word { color: var(--rv-status-done); font-weight: 600; }
 .rv-tv-reqs tr[data-status="not_proven"] .rv-tv-req-word { color: var(--rv-status-needs-you); font-weight: 600; }
+.rv-tv-reqs tr[data-status="not_checked"] .rv-tv-req-word { color: var(--rv-status-needs-you); font-weight: 600; }
+.rv-tv-req-why { display: block; font-weight: 400; }
 .rv-tv-evidence { display: inline-block; margin-right: 12px; }
 .rv-tv-checks { list-style: none; margin: 0; padding: 0; font-size: var(--rv-font-sm, 13px); }
 .rv-tv-check { display: grid; grid-template-columns: minmax(0, 2fr) 120px minmax(0, 2fr) 56px; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--rv-border); align-items: baseline; }
@@ -93,6 +95,30 @@
 .rv-tv-activity li { margin: 4px 0; }
 .rv-tv-message { margin-top: 8px; }
 
+/* The plan card (FABLE-ZERO-SETUP-AND-PLAN-UI-1210 3.5): the action box that carries the plan it asks you to approve. Two columns of requirement and proof, four labelled rows, two buttons. */
+.rv-tv-plan-card { gap: 12px; }
+.rv-tv-plan-label { margin: 0; font-size: var(--rv-font-sm, 13px); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--rv-text-muted); }
+.rv-tv-plan-say p { margin: 0 0 6px; display: flex; gap: 12px; align-items: baseline; }
+.rv-tv-plan-say .rv-tv-label { flex: none; min-width: 84px; }
+.rv-tv-plan-say q { quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
+.rv-tv-plan-reqs { width: 100%; border-collapse: collapse; font-size: var(--rv-font-md, 14px); }
+.rv-tv-plan-reqs th { text-align: left; font-weight: 600; color: var(--rv-text-muted); font-size: var(--rv-font-sm, 13px); border-bottom: 1px solid var(--rv-border); padding: 6px 8px; }
+.rv-tv-plan-reqs td { border-bottom: 1px solid var(--rv-border); padding: 8px; vertical-align: top; overflow-wrap: anywhere; }
+.rv-tv-plan-reqs td:first-child, .rv-tv-plan-reqs th:first-child { width: 28px; color: var(--rv-text-muted); }
+.rv-tv-plan-reqs td:nth-child(2) { width: 42%; }
+.rv-tv-plan-reqs .rv-tv-plan-group th { background: var(--rv-bg-sunken); text-transform: none; }
+.rv-tv-nocheck { color: var(--rv-status-needs-you); font-weight: 600; }
+.rv-tv-plan-facts { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--rv-font-md, 14px); }
+.rv-tv-plan-facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.rv-tv-plan-facts dt { color: var(--rv-text-muted); font-size: var(--rv-font-sm, 13px); }
+.rv-tv-plan-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rv-tv-plan-question { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; font-size: var(--rv-font-md, 14px); }
+.rv-tv-plan-question legend { padding: 0; font-weight: 600; }
+.rv-tv-plan-question textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--rv-border-strong); border-radius: var(--rv-radius-md, 6px); background: var(--rv-bg); color: var(--rv-text); resize: vertical; }
+.rv-tv-plan-option { display: flex; gap: 8px; align-items: flex-start; }
+.rv-tv-plan-full { margin-left: auto; }
+.rv-tv-plan-after { margin: 0; font-size: var(--rv-font-sm, 13px); }
+
 @media (max-width: 640px) {
   .rv-tv { padding: 12px; }
   .rv-tv-head { flex-direction: column; gap: 8px; }
@@ -101,6 +127,16 @@
   .rv-tv-pair-sides { grid-template-columns: 1fr; }
   .rv-tv-prs { margin-left: 0; }
   .rv-tv-check { grid-template-columns: minmax(0, 1fr) auto; }
+  .rv-tv-plan-say p { flex-direction: column; gap: 0; }
+  .rv-tv-plan-reqs thead { display: none; }
+  .rv-tv-plan-reqs tr { display: grid; grid-template-columns: 24px minmax(0, 1fr); border-bottom: 1px solid var(--rv-border); padding: 6px 0; }
+  .rv-tv-plan-reqs td { border: 0; padding: 2px 4px; }
+  .rv-tv-plan-reqs td:nth-child(2) { width: auto; }
+  .rv-tv-plan-reqs td:nth-child(3) { grid-column: 2; color: var(--rv-text-muted); }
+  .rv-tv-plan-reqs .rv-tv-plan-group { display: block; border: 0; padding: 0; }
+  .rv-tv-plan-reqs .rv-tv-plan-group th { display: block; }
+  .rv-tv-plan-facts div { grid-template-columns: 1fr; gap: 0; }
+  .rv-tv-plan-full { margin-left: 0; }
   .rv-tv-reqs thead { display: none; }
   .rv-tv-reqs tr { display: grid; grid-template-columns: 24px minmax(0, 1fr); border-bottom: 1px solid var(--rv-border); padding: 6px 0; }
   .rv-tv-reqs td { border: 0; padding: 2px 4px; }

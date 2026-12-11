@@ -7,6 +7,9 @@
 //   - a conditional read: Code's `etag` response header is passed to the browser (as the `etag` header and the `etag` member, which a page reads without headers), the browser names the tag it shows back as `since`
 //     EXACTLY as Code gave it (Code's tag is `"<version>-<16 hex>"` and Code compares it exactly: a tag built from the version alone never matches), Code is asked with `If-None-Match`, and Code's 304 goes back
 //     as a bodiless 304, so an unchanged task costs no body (a visible page asks every 3 s). An older page that sends a bare version number is asked as `"<version>"`, which Code answers with the whole view;
+//   - a press forwards what Code's door takes (Code API 1.46): `confirmed`, the `confirmDigest` of the confirm the person said yes to (Code's first answer to a held press is `{ confirm, confirmDigest }`; the yes counts only
+//     with that digest, so a merge made on heads that moved is refused and the new confirm comes back), and `values`, the move's form (a plan approval's reason, its run limit acceptance, the parts it leaves out). Both are
+//     validated here with Code's own bounds and sent as given; Cloud decides nothing from them;
 //   - a Code without the view (or the door) answers its "route not found": that is 501 NOT_ON_CODE_YET, and the app keeps its earlier task page until Code serves the view.
 // Code decides who may read the task and who may press what; its refusal passes through unchanged.
 import type { Route, RouteAnswer } from "./routes.js";
@@ -18,6 +21,22 @@ const SESSION = "(ses_[0-9a-z]{20})";
 const ACTION = "([a-z][a-z0-9_.-]{0,63})";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const VERSION_MAX = Number.MAX_SAFE_INTEGER;
+/** The digest of a confirm, as Code spells it (`TaskActionPressRequestSchema.confirmDigest`). */
+const DIGEST = /^[a-f0-9]{16,64}$/u;
+/** The form of a move, as Code bounds it (`TaskActionPressRequestSchema.values`): field ids to a text or a list of chosen values, at most 60. Anything else is refused before Code is asked; the values are never read here. */
+export function valuesOf(raw: unknown): Record<string, string | string[]> | undefined {
+  if (!isObj(raw)) return undefined;
+  const entries = Object.entries(raw);
+  if (entries.length > 60) return undefined;
+  const out: Record<string, string | string[]> = {};
+  for (const [key, value] of entries) {
+    if (key.length < 1 || key.length > 220) return undefined;
+    if (typeof value === "string" && value.length <= 3_000) out[key] = value;
+    else if (Array.isArray(value) && value.length <= 100 && value.every((one): one is string => typeof one === "string" && one.length <= 200)) out[key] = [...value];
+    else return undefined;
+  }
+  return out;
+}
 /** An entity tag as Code sends one (RFC 9110: optional `W/`, then a quoted run of printable characters without a quote). Anything else is never sent on to Code, and never passed on to the browser. */
 const ETAG = /^(?:W\/)?"[\x21\x23-\x7e]{1,200}"$/u;
 
@@ -69,16 +88,19 @@ export const TASK_VIEW_ROUTES: Route[] = [
     method: "POST", path: new RegExp(`^/sessions/${SESSION}/actions/${ACTION}$`, "u"),
     answer: async (context) => {
       const input = isObj(context.body) ? context.body : {};
-      const requestId = input["requestId"], version = input["version"], confirmed = input["confirmed"];
+      const requestId = input["requestId"], version = input["version"], confirmed = input["confirmed"], confirmDigest = input["confirmDigest"], rawValues = input["values"];
       if (typeof requestId !== "string" || !UUID.test(requestId)) return badRequest("requestId must be a UUID.");
       if (version !== undefined && (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0)) return badRequest("version must be a version number.");
       if (confirmed !== undefined && confirmed !== true) return badRequest("confirmed must be true when sent.");
+      if (confirmDigest !== undefined && (typeof confirmDigest !== "string" || !DIGEST.test(confirmDigest))) return badRequest("confirmDigest must be the digest Code sent with the confirm.");
+      const values = rawValues === undefined ? undefined : valuesOf(rawValues);
+      if (rawValues !== undefined && values === undefined) return badRequest("values must be the answers to the form, each a text or a list of texts.");
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
       let answer: unknown;
       try {
         answer = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/actions/${encodeURIComponent(context.params[1]!)}`, {
-          method: "POST", body: { requestId: requestId.toLowerCase(), ...(version === undefined ? {} : { version }), ...(confirmed === true ? { confirmed: true } : {}) },
+          method: "POST", body: { requestId: requestId.toLowerCase(), ...(version === undefined ? {} : { version }), ...(confirmed === true ? { confirmed: true } : {}), ...(typeof confirmDigest === "string" ? { confirmDigest } : {}), ...(values === undefined ? {} : { values }) },
         });
       } catch (error) {
         if (isCodeRouteMissing(error)) return notServed("action door");
@@ -86,7 +108,8 @@ export const TASK_VIEW_ROUTES: Route[] = [
         if (isCodeAnsweredWithoutBody(error)) return { status: 200, body: { done: true } };
         // Code refused until the person confirms, or until an admin approves: said to the page (a confirm step, or who can approve), never dropped.
         const held = error instanceof CodeError ? pendingOf(error.body) : undefined;
-        if (held !== undefined) return { status: 200, body: { pending: held } };
+        // A 409 that carries a confirm is Code saying the confirm the person said yes to is not the one it shows now (a merge's heads moved): the new confirm is shown, marked as changed. Nothing was done.
+        if (held !== undefined) return { status: 200, body: { pending: held.kind === "confirm" && error instanceof CodeError && error.status === 409 ? { ...held, changed: true } : held } };
         throw error;
       }
       // Code's answer: a press waiting for a confirmation or an approval, a new view of THIS task, an address to open, or an empty object. Only those count as done; any other
@@ -108,7 +131,7 @@ export const TASK_VIEW_ROUTES: Route[] = [
 const unconfirmed: RouteAnswer = { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara couldn't confirm that. Refresh to check." } } };
 
 /** A press Code holds: until the person confirms (with Code's sentence), or until someone approves (who, when Code names them). */
-export type PressPending = { kind: "confirm"; words?: string } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
+export type PressPending = { kind: "confirm"; words?: string; digest?: string; changed?: true } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
 const CONFIRM_CODES = new Set(["NEEDS_CONFIRMATION", "CONFIRMATION_REQUIRED", "CONFIRM_REQUIRED"]), ADMIN_CODES = new Set(["NEEDS_ADMIN_APPROVAL", "APPROVAL_REQUIRED", "ADMIN_APPROVAL_REQUIRED"]);
 const words = (value: unknown, max = 300): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined;
 /**
@@ -125,7 +148,11 @@ export function pendingOf(raw: unknown): PressPending | undefined {
     const approvers = list.flatMap(one => { const name = typeof one === "string" ? words(one, 120) : isObj(one) ? words(one["name"], 120) : undefined; return name === undefined ? [] : [name]; }).slice(0, 5);
     return { kind: "approval", approver: key === "NEEDS_OWNER_APPROVAL" ? "owner" : "admin", ...(said === undefined ? {} : { words: said }), approvers };
   }
-  if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"]) !== undefined) return { kind: "confirm", ...(said === undefined ? {} : { words: said }) };
+  if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"]) !== undefined) {
+    // The digest of THIS confirm (Code API 1.46): the yes counts only with it. A value that is not a digest is dropped, never passed on.
+    const digest = typeof raw["confirmDigest"] === "string" && DIGEST.test(raw["confirmDigest"]) ? raw["confirmDigest"] : undefined;
+    return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(digest === undefined ? {} : { digest }) };
+  }
   return undefined;
 }
 

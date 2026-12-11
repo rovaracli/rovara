@@ -22,6 +22,29 @@ const NOT_CHECKED = [
  { what: "Large tables", why: "tests use 3 rows" },
 ];
 const PROVEN = { level: "proven", requirements: REQUIREMENTS, checks: CHECKS, pictures: [PICTURE], notChecked: NOT_CHECKED, candidate: { repos: ["orders-web"], files: 3, plus: 84, minus: 2, setupFilesExcluded: 1 } };
+// ONE-PLAN 1210 (Code #2062): every proven requirement says HOW it was proven (`provenBy`); a requirement a picture sits beside and no check asserts is Not proven with the picture attached.
+const PROVEN_HOW = { ...PROVEN, requirements: [
+ { ...REQUIREMENTS[0], provenBy: "browser-signed-in" },
+ { ...REQUIREMENTS[1], provenBy: "test" },
+ { ...REQUIREMENTS[2], provenBy: "test-simulated-sign-in" },
+ { id: "r4", text: "A signed-out visitor is sent to sign in", status: "proven", provenBy: "browser-signed-out", evidence: [{ kind: "browser", label: "browser check /orders (signed out)", link: evidenceLink("c") }] },
+ { id: "r5", text: "The button matches the page's other buttons", status: "not_checked", evidence: [{ kind: "picture", label: "picture (after)", link: evidenceLink("b") }] },
+], level: "partly_proven" };
+// The plan card Code serves while a plan waits (FABLE-ZERO-SETUP-AND-PLAN-UI-1210 3.5): the page draws it as sent.
+const PLAN_CARD = {
+ label: "Plan to approve", asked: "Add a CSV export to the orders page, admins only.",
+ willDo: "Add an Export CSV button to the orders page that downloads the table. Only admins see it.",
+ requirements: [
+  { text: "An admin sees an \"Export CSV\" button on the orders page", how: "Test: shows the orders page to an admin and finds the button.", baseExpectation: "fails_today" },
+  { text: "The file has the table's columns and one row per order", how: "Test: builds the file from 3 orders and compares it.", baseExpectation: "fails_today" },
+  { text: "The button matches the page's other buttons", how: "", noCheck: "appearance" },
+  { text: "A member does not see the button", how: "Test: shows the same page to a member; the button is not there.", baseExpectation: "fails_today", countsWith: 1, access: "cannot_see" },
+  { text: "A member who calls the export directly is turned away", how: "Test: asks the export route as a member and gets a refusal.", baseExpectation: "fails_today", access: "is_refused" },
+ ],
+ changes: "3 files in orders-web: the orders page, the export, one test", wontTouch: ["The refund flow", "the orders API", "who counts as an admin"],
+ risk: { word: "Medium", reason: "it changes what a role can see" }, cost: { lowUsd: 0.4, highUsd: 0.9, limitUsd: 5, minutesLow: 10, minutesHigh: 20 },
+ nextStep: "After you approve, Rovara writes the code and opens a pull request.", tooBig: false,
+};
 const NOTHING = { level: "not_proven", requirements: [], checks: [], pictures: [], notChecked: [] };
 const PR = { repo: "orders-web", url: "https://github.com/acme/orders-web/pull/8", number: 8, state: "open", checks: "pass" };
 
@@ -113,3 +136,15 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
   prs: [{ repo: "orders-api", url: "https://github.com/acme/orders-api/pull/12", number: 12, state: "open", checks: "pass" }, PR],
  },
 };
+
+// Plan card: the plan waiting for approval, drawn as ONE card with the way each requirement will be proved (Code serves `planCard`).
+VIEWS["plan-approval-card"] = { ...VIEWS["plan-approval"]!, planCard: PLAN_CARD, headline: "Approve the plan · 3 files · risk Medium · est. $0.40-0.90" };
+// Someone else must approve: the same card, no buttons.
+VIEWS["plan-waiting-card"] = { ...VIEWS["waiting-on-someone"]!, planCard: PLAN_CARD };
+// 7.2 and Code #2062: how each requirement was proven, in the owner's words.
+VIEWS["ready-to-merge-how"] = { ...VIEWS["ready-to-merge"]!, headline: "Ready to merge. Partly proven 4 of 5.", proof: PROVEN_HOW };
+// A high risk plan: Code's approval asks for a line on why, and a run limit to accept, before it is made (Code API 1.46).
+VIEWS["plan-approval-card-high"] = { ...VIEWS["plan-approval-card"], planCard: { ...PLAN_CARD, risk: { word: "High", reason: "it changes who can sign in" }, form: [
+ { kind: "choice", id: "left_out_ack", label: "Left out of this plan", required: true, heading: "Left out of this plan", lines: ["Excel export: not asked for by the request"], options: [{ value: "yes", label: "I accept that these parts are left out" }] },
+ { kind: "choice", id: "limit_ack", label: "Run limit", required: true, options: [{ value: "5", label: "Accept a run limit of $5.00" }] },
+] } };

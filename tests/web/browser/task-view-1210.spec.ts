@@ -12,7 +12,7 @@ import { bannedWordsIn } from "../../../packages/ui/src/text/banned-words.js";
 const TASK = "44444444-4444-4444-8444-444444444444"; // the fake Code's task waiting to merge
 const SESSION = `ses_${createHash("sha256").update(`task-session\n${TASK}`, "utf8").digest("hex").slice(0, 20)}`;
 const SHOTS = process.env.TASKPAGE_SHOTS_DIR;
-const PHONE = new Set(["ready-to-merge", "stopped-review", "plan-approval", "starting"]);
+const PHONE = new Set(["ready-to-merge", "stopped-review", "plan-approval", "plan-approval-card", "starting"]);
 
 /** A page of a pretend orders app, pictured before and after the change, for the before and after pictures (the pretend Code's evidence files are not pictures). */
 const ordersPage = (after: boolean) => `<!doctype html><html><body style="margin:0;font:14px system-ui;background:#fff;color:#1d2530">
@@ -43,8 +43,10 @@ test.describe("the task page from Code's task view", () => {
    await page.goto(`/app/sessions/${session}`);
    const status = page.getByTestId("task-view-status");
    await expect(status).toBeVisible();
-   await expect(page.getByTestId("task-view-box").getByRole("heading", { level: 2 })).toHaveText(String(view["headline"]).slice(0, 140));
-   const label = (view["stop"] as { action?: { label?: string } } | undefined)?.action?.label ?? (view["action"] as { label?: string } | undefined)?.label;
+   // A plan card (Code's `planCard`) is the action box itself: it reads "Plan to approve", and its approve button reads "Approve and build".
+   const card = view["planCard"] !== undefined;
+   await expect(page.getByTestId("task-view-box").getByRole("heading", { level: 2 })).toHaveText(card ? "Plan to approve" : String(view["headline"]).slice(0, 140));
+   const label = card ? (view["status"] === "needs_you" ? "Approve and build" : undefined) : (view["stop"] as { action?: { label?: string } } | undefined)?.action?.label ?? (view["action"] as { label?: string } | undefined)?.label;
    if (label !== undefined) await expect(page.getByTestId("task-view-box").getByRole("button", { name: label, exact: true })).toBeVisible();
    if ((view["proof"] as { pictures?: unknown[] }).pictures?.length) await expect(page.getByRole("img", { name: /After the change/u })).toBeVisible();
    expect(bannedWordsIn(await page.getByTestId("task-view").innerText()), name).toEqual([]);

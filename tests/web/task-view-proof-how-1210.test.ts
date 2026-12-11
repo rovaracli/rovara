@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+// ONE-PLAN 1210 (owner 2026-12-10, Fable F2, Code #2062): the task page says HOW each requirement was proven, in the owner's exact words, and says "Not proven" with its picture and one sentence. The words are pinned here
+// until the vendored contracts carry Code's `PROVEN_BY_WORDS` (then this file compares the mirror with Code's list).
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
+import { createQueryClient } from "../../packages/ui/src/api/query.js";
+import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
+import { PICTURE_ONLY_WORDS, PROVEN_BY, PROVEN_BY_WORDS, SANDBOX_NOTE, howLine, provenByOf, requirementResult } from "../../packages/ui/src/screens/task-view/proof-how.js";
+import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
+import { VIEWS } from "./support/task-view-fixtures.js";
+import { fakeHost } from "./support/fake-host.js";
+import { renderUi } from "./support/render.js";
+import { h } from "./support/h.js";
+
+afterEach(cleanup);
+const SESSION = "ses_" + "a".repeat(20);
+const view = (name: string, over: Record<string, unknown> = {}): OneTaskView => { const read = parseTaskView({ ...VIEWS[name], ...over });if (read === undefined) throw new Error(name + " does not read");return read; };
+function draw(shown: OneTaskView) {
+ const fake = fakeHost(async () => ({ status: 200, body: {} }));
+ renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(TaskViewPage, { view: shown, sessionId: SESSION, visible: true, behind: false, onRefresh: () => undefined, now: new Date("2026-12-10T20:00:00.000Z") })))));
+}
+const openProof = () => { fireEvent.mouseDown(screen.getByRole("tab", { name: "Proof" }));fireEvent.click(screen.getByRole("tab", { name: "Proof" }));return screen.getByTestId("task-view-proof"); };
+const resultCells = (proof: HTMLElement) => within(within(proof).getByRole("table")).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[2]!);
+
+describe("the words of how a requirement was proven", () => {
+ it("are exactly the owner's four, strongest first", () => {
+  expect(PROVEN_BY).toEqual(["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test"]);
+  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way])).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test"]);
+  expect(SANDBOX_NOTE).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
+  expect(PICTURE_ONLY_WORDS).toBe("No check asserts this. Picture attached.");
+ });
+ it("read a value this page does not know as 'not said', never guessed", () => {
+  const read = view("ready-to-merge-how").proof.requirements;
+  expect(read.map(provenByOf)).toEqual(["browser-signed-in", "test", "test-simulated-sign-in", "browser-signed-out", undefined]);
+  expect(provenByOf({ ...read[0]!, provenBy: "magic" } as never)).toBeUndefined();
+  expect(howLine({ requirements: read })).toBe("Proven: signed-in browser check. Proven: browser check (signed out). Proven: test (sign-in simulated). Proven: test.");
+  expect(howLine({ requirements: view("ready-to-merge").proof.requirements })).toBeUndefined();
+ });
+ it("say Not proven with the picture and one sentence, and a plain Proven only for a Code that does not say how", () => {
+  const [signedIn, , , , picture] = view("ready-to-merge-how").proof.requirements;
+  expect(requirementResult(signedIn!)).toEqual({ word: "Proven: signed-in browser check" });
+  expect(requirementResult(picture!)).toEqual({ word: "Not proven", sentence: "No check asserts this. Picture attached." });
+  expect(requirementResult({ id: "x", text: "t", status: "not_checked", evidence: [] })).toEqual({ word: "Not proven" });
+  expect(requirementResult({ id: "x", text: "t", status: "proven", evidence: [] })).toEqual({ word: "Proven" });
+ });
+});
+
+describe("the Proof tab", () => {
+ it("shows beside every requirement how it was proven, in the owner's words", () => {
+  draw(view("ready-to-merge-how"));
+  const proof = openProof();
+  expect(resultCells(proof).map(cell => cell.textContent)).toEqual([
+   "Proven: signed-in browser check", "Proven: test", "Proven: test (sign-in simulated)", "Proven: browser check (signed out)", "Not proven No check asserts this. Picture attached.",
+  ]);
+ });
+ it("shows a requirement with a picture and no check as Not proven, with the picture and one sentence, never as proven", () => {
+  draw(view("ready-to-merge-how"));
+  const proof = openProof(), cell = resultCells(proof)[4]!;
+  expect(within(cell).getByTestId("requirement-why").textContent?.trim()).toBe("No check asserts this. Picture attached.");
+  const row = cell.closest("tr")!;
+  expect(row.getAttribute("data-status")).toBe("not_checked");
+  expect(within(row).getByRole("link", { name: /picture \(after\)/u }).getAttribute("href")).toContain("/evidence/");
+  expect(row.textContent).not.toMatch(/Proven/u);
+ });
+ it("says the sandbox line once a signed-in browser check proved something, and not before", () => {
+  draw(view("ready-to-merge-how"));
+  expect(text(openProof())).toContain("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
+  cleanup();
+  draw(view("ready-to-merge"));
+  expect(screen.queryByText(/sandbox/u)).toBeNull();
+ });
+ it("keeps a plain Proven for a Code that does not say how (the earlier record), with no sandbox line", () => {
+  draw(view("ready-to-merge"));
+  expect(resultCells(openProof()).map(cell => cell.textContent)).toEqual(["Proven", "Proven", "Proven"]);
+ });
+});
+
+describe("the action box", () => {
+ it("says how in one line beside the proof count, with the sandbox line under it", () => {
+  draw(view("ready-to-merge-how"));
+  const box = screen.getByTestId("task-view-box");
+  expect(within(box).getByTestId("task-view-how").textContent).toContain("Proven: signed-in browser check. Proven: browser check (signed out). Proven: test (sign-in simulated). Proven: test.");
+  expect(within(box).getByTestId("task-view-box-sandbox-note").textContent).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
+ });
+ it("says nothing of how for a record that does not say, and never says it on a plan waiting for approval", () => {
+  draw(view("ready-to-merge"));
+  expect(screen.queryByTestId("task-view-how")).toBeNull();
+  cleanup();
+  draw(view("plan-approval"));
+  expect(screen.queryByTestId("task-view-how")).toBeNull();
+ });
+ it("has no word a person must never see", () => {
+  draw(view("ready-to-merge-how"));
+  const seen = [document.body.textContent ?? "", openProof().textContent ?? ""];
+  expect(bannedWordsIn(seen.join("\n"))).toEqual([]);
+ });
+});
+
+function text(element: Element | null | undefined): string { return element?.textContent ?? ""; }

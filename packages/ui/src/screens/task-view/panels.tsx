@@ -11,6 +11,7 @@ import { useSessionActivity } from "../session/ActivityPanel.js";
 import { stepWords } from "../session/stream/rail-words.js";
 import { ActionButton, useSafeLink, type Presser } from "./parts.js";
 import { CHECK_WORDS, PROOF_WORDS, agoWords, checkCounts } from "./words.js";
+import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-how.js";
 
 const ASKED_SHOWN = 600;
 
@@ -79,7 +80,11 @@ function CheckRow({ check, taskId }: { check: ProofCheck; taskId: string }) {
  </li>;
 }
 
-const REQUIREMENT_WORDS = { proven: "Proven", not_proven: "Not proven", not_checked: "Not checked" } as const;
+/** The result cell: the word (how it was proven, for a proven requirement) and, for a requirement with a picture and no check, the one sentence that says so. */
+function RequirementResult({ requirement }: { requirement: ProofSummary["requirements"][number] }) {
+ const result = requirementResult(requirement);
+ return <><span className="rv-tv-req-word">{result.word}</span>{result.sentence !== undefined && <span className="rv-tv-muted rv-tv-req-why" data-testid="requirement-why"> {result.sentence}</span>}</>;
+}
 
 export function ProofPanel({ view, presser, onWords }: { view: OneTaskView; presser: Presser; onWords: () => void }) {
  const proof: ProofSummary = view.proof, link = useSafeLink(view.id);
@@ -94,10 +99,11 @@ export function ProofPanel({ view, presser, onWords }: { view: OneTaskView; pres
    <tbody>{proof.requirements.map((item, index) => <tr key={item.id} data-status={item.status}>
     <td className="rv-tv-num">{index + 1}</td>
     <td><VisibleText text={item.text} /></td>
-    <td><span className="rv-tv-req-word">{REQUIREMENT_WORDS[item.status]}</span></td>
+    <td><RequirementResult requirement={item} /></td>
     <td>{item.evidence.length === 0 ? <span className="rv-tv-muted">No check covers it</span> : item.evidence.map((evidence, at) => { const href = link(evidence.link);return <span key={at} className="rv-tv-evidence">{href === undefined ? <VisibleText text={evidence.label} /> : <a href={href} target="_blank" rel="noopener noreferrer"><VisibleText text={evidence.label} /> ↗</a>}</span>; })}</td>
    </tr>)}</tbody>
   </table>}
+  {usedSandboxAccounts(proof) && <p className="rv-tv-muted" data-testid="task-view-sandbox-note">{SANDBOX_NOTE}</p>}
   <h3 className="rv-tv-h3">Checks <span className="rv-tv-muted rv-tv-num">{checkCounts(proof.checks)}</span></h3>
   {proof.checks.length === 0 ? <p className="rv-tv-muted">No checks have run yet.</p> : <>
    {trouble.length > 0 && <ul className="rv-tv-checks">{trouble.map((check, index) => <CheckRow key={index} check={check} taskId={view.id} />)}</ul>}
