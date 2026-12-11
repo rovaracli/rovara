@@ -23,6 +23,8 @@ import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 
 /** The page: at most 1200 px wide, the page's own type and the one text colour. */
+/** The address of where the task was asked (a Slack message, an issue), when Code sends one: its contract no longer types it, so it is read as a string or not at all. */
+const sourceLinkOf = (source: object): string | undefined => { const said = (source as { link?: unknown }).link; return typeof said === "string" ? said : undefined; };
 const page = (phone: boolean) => ({ maw: 1200, mx: "auto", p: phone ? 12 : "16px 16px 32px", c: "var(--rv-text)", ff: "var(--rv-font-ui)", fz: "sm", lh: 1.5 }) as const;
 /** A line the person must see (a card that is unavailable, a task that cannot be read): a thin amber frame. */
 const notice = { component: "p", inherit: true, role: "alert", p: "8px 12px", bg: "var(--rv-bg-raised)", bd: "1px solid var(--rv-status-needs-you)", bdrs: "md" } as const;
@@ -93,7 +95,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view);
- const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(view.source.link);
+ const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(sourceLinkOf(view.source));
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.

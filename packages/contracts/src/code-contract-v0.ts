@@ -1466,6 +1466,7 @@ GET /v1/app/budget | g | budgets | | spending |
 GET /v1/app/org/spend | g | budgets | | spending |
 GET /v1/app/org/budget-status | g | shell | | work/BudgetBanner | T
 GET /v1/app/org/report | c | admin | | admin/report | T
+GET /v1/app/org/report/spend | c | budgets | | spending | T
 GET /v1/app/org/report/features/{featureId} | c | admin | | admin/report | T
 GET /v1/app/tasks/{t}/feature-choices | k | later | | design/PlanFeature | T
 POST /v1/app/org/report/features | c | admin | | admin/report | T
@@ -1511,8 +1512,8 @@ GET /v1/app/org/approval-window | c | settings | | approval-window |
 POST /v1/app/org/approval-window | c | settings | | approval-window |
 GET /v1/app/org/second-review | c | later | | second-review |
 POST /v1/app/org/second-review | c | later | | second-review |
-GET /v1/app/org/design-review | c | later | | design-review-company |
-POST /v1/app/org/design-review | c | later | | design-review-company |
+GET /v1/app/org/design-review | c | later | | design-review-company | T
+POST /v1/app/org/design-review | c | later | | design-review-company | T
 GET /v1/app/org/review-default-notice | c | later | | review-default-notice |
 POST /v1/app/org/review-default-notice | c | later | | review-default-notice |
 GET /v1/app/org/known-failing-policy | c | later | | known-failing |
