@@ -83,7 +83,7 @@ describe("the fixes sent back on the first review", () => {
  it("the build time is said once in the Next line", () => {
   expect(nextWords("Builds in 12 to 25 minutes, about $1.20 to $3.10, 12 to 25 minutes, and opens a pull request.")).toBe("Builds in 12 to 25 minutes, about $1.20 to $3.10, and opens a pull request.");
   expect(nextWords("Builds in about 25 minutes, about $2.10, then opens a pull request.")).toBe("Builds in about 25 minutes, about $2.10, then opens a pull request.");
-  expect(nextWords("Builds in 20 to 45 minutes, This plan: usually about $1.20, up to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, usually about $1.20, up to $2.80, and opens a pull request");
+  expect(nextWords("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request");
  });
  it("\"The pull request is low risk.\" is the risk, not a reason to look", () => {
   expect(isRealReason("The pull request is low risk.")).toBe(false);

@@ -23,7 +23,7 @@ import { AnswerView } from "../answers/AnswerView.js";
 import { A } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
-import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startUpTo } from "../project/StartEstimateComparison.js";
+import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startRange } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
@@ -270,14 +270,14 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  if (!page && cantStartHere) return null;
  const label = workflow === undefined ? "What should Rovara do?" : "What should " + workflow.label + " do?";
  const shownPath = chosen ?? suggested ?? "quick";
- // Once the estimate for this text is on screen, the button says the most the chosen path should cost ("Start, up to $9.86"): one clear step, no second look needed.
+ // Once the estimate for this text is on screen, the button says what the chosen path should cost, in Code's one form ("Start, about $4.00 to $9.86"): one clear step, no second look needed.
  const shownQuote = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? preview.quote : undefined;
- const upTo = shownQuote === undefined ? undefined : startUpTo(shownQuote, reviewPath ?? shownPath);
+ const upTo = shownQuote === undefined ? undefined : startRange(shownQuote, reviewPath ?? shownPath);
  // A project limit below the estimate: Start says so first and becomes a deliberate choice ("Start anyway", the secondary button), never the one obvious step.
  const limitBelow = shownQuote === undefined ? undefined : limitBelowEstimate(shownQuote, reviewPath ?? shownPath);
  // A Full quote prices only planning, so its button says that ("Start, planning up to $0.60"): both paths name a cost (G1204-83).
  const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
- const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, up to " + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
+ const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
  const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}

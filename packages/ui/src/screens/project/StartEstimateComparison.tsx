@@ -2,15 +2,15 @@ import { Alert, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { PLANNING_REST_LINE, estimateWords, limitWords, planningEstimateWords, plannedOnly, type PathQuote, type PreviewV2, type QuoteField, type QuoteRange, type RestrictedPathQuote } from "@agentx/contracts/web";
 import { paths } from "../../paths.js";
-import { usuallyUpToWords } from "../session/stream/StreamCostLine.js";
+import { rangeWords } from "../session/stream/StreamCostLine.js";
 const amount = (f: QuoteField<number>) => f.state === "available" ? limitWords(f.value) : "unavailable";
-const range = (f: QuoteField<QuoteRange>) => f.state === "available" ? usuallyUpToWords(f.value.lowMicros, f.value.highMicros) : "whole-task estimate unavailable";
-/** The most the chosen path should cost, as "$9.86" (for the Start button); undefined when the quote has no whole-task estimate. */
-export function startUpTo(quote: PreviewV2, path: "quick" | "full"): string | undefined {
+const range = (f: QuoteField<QuoteRange>) => f.state === "available" ? rangeWords(f.value.lowMicros, f.value.highMicros) : "whole-task estimate unavailable";
+/** The chosen path's whole-task estimate in Code's one form, "about $4.00 to $9.86" (for the Start button); undefined when the quote has no whole-task estimate. */
+export function startRange(quote: PreviewV2, path: "quick" | "full"): string | undefined {
  const option = quote.options[path === "full" ? 1 : 0], one = option.range;
  // A Full quote that prices only planning has no whole-task figure: the button says only "Start".
  if (plannedOnly(option)) return undefined;
- return one.state === "available" ? estimateWords(one.value.highMicros, one.value.highMicros).replace(/^about /u, "") : undefined;
+ return one.state === "available" ? estimateWords(one.value.lowMicros, one.value.highMicros) : undefined;
 }
 /** A Full quote prices only its planning: the figure Start shows for it, as "$0.60" (the button says "Start, planning up to $0.60", so Full names a cost as Quick does, G1204-83). Undefined when the path has no planning-only figure. */
 export function startPlanningUpTo(quote: PreviewV2, path: "quick" | "full"): string | undefined {

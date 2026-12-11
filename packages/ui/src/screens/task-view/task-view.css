@@ -249,3 +249,8 @@
 .rv-tv-deciders { margin: 0; font-size: var(--rv-font-sm, 13px); }
 .rv-tv-ran { font-weight: 400; margin-left: 4px; }
 .rv-tv-trace { margin: 0; padding-left: 18px; font-size: var(--rv-font-sm, 13px); }
+
+/* G1204-168: why a pull request is a draft, with "Mark ready for review" beside it. */
+.rv-tv-drafts { display: flex; flex-direction: column; gap: var(--rv-space-2, 8px); margin: var(--rv-space-3, 12px) 0; }
+.rv-tv-draft { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rv-space-2, 8px); }
+.rv-tv-draft p { margin: 0; }
