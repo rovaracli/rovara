@@ -34,7 +34,7 @@ function fakeCode() {
     "orders-web:8:2": { repository: "orders-web", number: 8, page: 2, more: false, files: [file({ path: "src/gone.ts", patch: "@@ -1,2 +0,0 @@\n-x\n-y" })] },
     "ledger:3:1": { repository: "ledger", number: 3, page: 1, more: false, files: [file({ path: "secret-of-b.ts" })] },
   };
-  const flags = { view: "ok" as "ok" | "missing" | "other", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href" | "confirm-digest" | "confirm-changed", calCanRead: true, noUrl: false };
+  const flags = { view: "ok" as "ok" | "missing" | "other" | "card", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href" | "confirm-digest" | "confirm-changed", calCanRead: true, noUrl: false };
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const refuse = (status: number, code: string, message: string) => respond(status, { error: { code, message } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -66,6 +66,7 @@ function fakeCode() {
       // Code's tag is `"<version>-<16 hex>"` and Code compares it exactly: a tag of the version alone never matches.
       if (headers["if-none-match"] === CODE_ETAG) return new Response(null, { status: 304, headers: { etag: CODE_ETAG } });
       if (flags.view === "other") return respond(200, { view: { ...VIEWS["working"], id: TASK_B } });
+      if (flags.view === "card") return respond(200, { view: { ...VIEWS["plan-approval-card-high"], id: viewed[1]! } });
       return new Response(JSON.stringify({ view: { ...VIEWS["working"], id: viewed[1]! } }), { status: 200, headers: { "content-type": "application/json", etag: CODE_ETAG } });
     }
     const pressed = /^\/v1\/dev\/tasks\/([^/]+)\/actions\/([^/]+)$/u.exec(url.pathname);
@@ -175,6 +176,14 @@ describe("the task view of a session (ONE-PLAN 1210)", () => {
     expect((await w.call("GET", `/v1/web/sessions/${SES_NONE}/view`, { cookie: w.ada.cookie })).status).toBe(404);
     w.code.flags.calCanRead = false;
     expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.cal.cookie })).status).toBe(404);
+  });
+  it("passes the plan card's approval fields, with their `value`, to the page untouched", async () => {
+    const w = await base();
+    w.code.flags.view = "card";
+    const answer = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    expect(answer.status).toBe(200);
+    const fields = ((json(answer)["view"] as { card: { approval: { fields: unknown[] } } }).card.approval.fields);
+    expect(fields).toEqual([expect.objectContaining({ id: "reason", kind: "text" }), expect.objectContaining({ id: "left_out_ack", kind: "tick", value: "yes" })]);
   });
   it("a view of another task is never passed on", async () => {
     const w = await base();

@@ -9,7 +9,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
-import { PLAN_CARD_WORDS, planCardOf, readPlanCard, tickValueOf } from "../../packages/ui/src/screens/task-view/plan-card.js";
+import { PLAN_CARD_WORDS, planCardOf, readPlanCard } from "../../packages/ui/src/screens/task-view/plan-card.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
@@ -217,7 +217,7 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
  });
  it("draws each field Code lists, in its order and its words, and reads the list as sent", () => {
   const read = planCardOf(view("plan-approval-card-high"))!;
-  expect(read.approval.fields).toEqual([{ id: "reason", kind: "text", label: "A line on why you approve this high risk plan", required: true }, { id: "left_out_ack", kind: "tick", label: "I accept that these parts are left out", required: true }]);
+  expect(read.approval.fields).toEqual([{ id: "reason", kind: "text", label: "A line on why you approve this high risk plan", required: true }, { id: "left_out_ack", kind: "tick", label: "I accept that these parts are left out", required: true, value: "yes" }]);
   draw(view("plan-approval-card-high"));
   expect(text(screen.getByTestId("plan-card-field-left_out_ack"))).toMatch("Excel export: not asked for by the request");
   expect(text(screen.getByTestId("plan-card-field-left_out_ack"))).toMatch("I accept that these parts are left out");
@@ -228,9 +228,8 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   expect(odd.approval.fields.map(field => field.id)).toEqual(["reason"]);
   expect(planCardOf(view("plan-waiting-card"))!.approval.fields).toEqual([]);
  });
- it("a run limit to accept is one tick that sends the amount its label names", async () => {
-  const limit = { id: "limit_ack", kind: "tick", label: "Accept a run limit of $7.50", required: true };
-  expect(tickValueOf({ ...limit, kind: "tick" } as never)).toBe("7.50");
+ it("a run limit to accept is one tick that sends the `value` Code gave, never a number read out of its label", async () => {
+  const limit = { id: "limit_ack", kind: "tick", label: "Accept a run limit of $7.50", required: true, value: "12.5" };
   const fake = draw(view("plan-approval-card", { card: { ...card(), approval: { state: "needs_you", fields: [limit] } } }));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
   expect(text(await screen.findByRole("alert"))).toBe("Answer first: Accept a run limit of $7.50");
@@ -238,7 +237,20 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   fireEvent.click(within(screen.getByTestId("plan-card-field-limit_ack")).getByRole("checkbox"));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
   await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
-  expect(pressed(fake)[0]!.body).toMatchObject({ values: { limit_ack: "7.50" } });
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { limit_ack: "12.5" } });
+ });
+ it("a tick Code gave no `value` sends nothing for it, so the door's own message asks", async () => {
+  const limit = { id: "limit_ack", kind: "tick", label: "Accept a run limit of $7.50", required: true };
+  expect(planCardOf(view("plan-approval-card", { card: { ...card(), approval: { state: "needs_you", fields: [limit] } } }))!.approval.fields[0]!.value).toBeUndefined();
+  const fake = draw(view("plan-approval-card", { card: { ...card(), approval: { state: "needs_you", fields: [limit] } } }), async request => request.method === "POST" ? { status: 400, body: { error: { code: "TASK_ACTION_NEEDS_INPUT", message: "accept the new run limit first" } } } : { status: 200, body: {} });
+  fireEvent.click(within(screen.getByTestId("plan-card-field-limit_ack")).getByRole("checkbox"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
+ });
+ it("a text field never carries a `value`, whatever Code sent", () => {
+  const read = readPlanCard({ ...card(), approval: { state: "needs_you", fields: [{ id: "reason", kind: "text", label: "Why", required: true, value: "yes" }] } })!;
+  expect(read.approval.fields[0]!.value).toBeUndefined();
  });
 });
 

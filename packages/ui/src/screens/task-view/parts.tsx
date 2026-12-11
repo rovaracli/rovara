@@ -96,7 +96,7 @@ export function ActionButton({ action, presser, primary, onWords, form }: { acti
   const digest = confirmed && held?.kind === "confirm" ? held.digest : undefined;
   setBusy(true);setError(undefined);setAsking(false);setNote(undefined);
   try {
-   const answer = await presser.press(action, confirmed, { ...(digest === undefined ? {} : { confirmDigest: digest }), ...(given === undefined ? {} : { values: given.values }) });
+   const answer = await presser.press(action, confirmed, { ...(digest === undefined ? {} : { confirmDigest: digest }), ...(given === undefined || "missing" in given || Object.keys(given.values).length === 0 ? {} : { values: given.values }) });
    setHeld(answer?.pending);
    if (answer?.pending?.kind === "confirm") setAsking(true);
    // Accepted with no new view in the answer: the page reads the view again; say so instead of nothing.

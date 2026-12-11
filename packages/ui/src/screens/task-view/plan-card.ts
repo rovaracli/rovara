@@ -22,7 +22,7 @@ export type PermissionKind = (typeof PERMISSION_KINDS)[number];
 export const APPROVAL_FIELD_IDS = ["reason", "left_out_ack", "limit_ack"] as const;
 export type ApprovalFieldId = (typeof APPROVAL_FIELD_IDS)[number];
 /** One input the approve door will require of THIS plan, from the same list the door validates with (so the card asks for no more and no less): a line of words (`text`) or a box to tick (`tick`, which for the run limit accepts the amount its label names). */
-export type ApprovalField = { id: ApprovalFieldId; kind: "text" | "tick"; label: string; required: boolean };
+export type ApprovalField = { id: ApprovalFieldId; kind: "text" | "tick"; label: string; required: boolean; /** For a tick: the exact value to send when it is ticked (`yes`, or the proposed run limit as a plain number string). Absent: nothing is sent, and the door says what it needs. */ value?: string | undefined };
 
 export type PlanCardRequirement = {
  /** The requirement's number as the plan has it ("1", "1.1"). */
@@ -80,7 +80,7 @@ function fieldOf(raw: unknown): ApprovalField | undefined {
  if (!isObj(raw)) return undefined;
  const id = oneOf(APPROVAL_FIELD_IDS, raw["id"]), label = text(raw["label"], 200);
  if (id === undefined || label === undefined || (raw["kind"] !== "text" && raw["kind"] !== "tick")) return undefined;
- return { id, kind: raw["kind"], label, required: raw["required"] !== false };
+ return { id, kind: raw["kind"], label, required: raw["required"] !== false, value: raw["kind"] === "tick" ? text(raw["value"], 40) : undefined };
 }
 
 /** Reads a card; undefined when its core (the restatement, the risk, the two rows that are always there and the approval state) does not read. */
@@ -117,9 +117,3 @@ export const PLAN_CARD_WORDS = {
 } as const;
 export const BASE_WORDS: Readonly<Record<BaseExpectation, string>> = { fails_today: "Fails today, must pass after.", keeps_passing: "Passes today, must keep passing.", none: "" };
 export const countsWithWords = (id: string): string => `Counts together with ${id}.`;
-
-/** The value a ticked box sends (Code's door): `yes` for the parts left out; for the run limit, the amount its label names ("Accept a run limit of $5.00" sends "5.00"). An amount that cannot be read sends `yes`, and Code's door then says what is wrong. */
-export function tickValueOf(field: ApprovalField): string {
- if (field.id !== "limit_ack") return "yes";
- return /\$(\d+(?:\.\d+)?)/u.exec(field.label)?.[1] ?? "yes";
-}

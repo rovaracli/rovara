@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ActionButton, needsWords, type PressForm, type Presser } from "./parts.js";
-import { BASE_WORDS, PLAN_CARD_WORDS, countsWithWords, tickValueOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
+import { BASE_WORDS, PLAN_CARD_WORDS, countsWithWords, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 
 const APPROVE = /(?:^|[._-])approve$/u;
@@ -53,19 +53,20 @@ function Facts({ card }: { card: PlanCard }) {
 }
 
 type Answers = Record<string, string>;
+/** What a ticked box holds in the page (never sent as it is: the field's own `value` is). */
+const TICKED = "ticked";
 
-/** One input the approve door asks for (from `approval.fields`, nothing derived): a line of words (`text`) or a box to tick (`tick`; ticking sends the value the door expects). The parts a plan leaves out are listed under their tick. */
+/** One input the approve door asks for (from `approval.fields`, nothing derived): a line of words (`text`) or a box to tick (`tick`; ticking sends the `value` Code gave it, or nothing when Code gave none). The parts a plan leaves out are listed under their tick. */
 function Question({ field, left, value, onChange }: { field: ApprovalField; left: string[] | undefined; value: string; onChange: (value: string) => void }) {
  const id = useId(), required = field.required && <span className="rv-tv-muted"> (required)</span>;
  if (field.kind === "text") return <div className="rv-tv-plan-question" data-testid={`plan-card-field-${field.id}`}>
   <label htmlFor={id}>{field.label}{required}</label>
   <textarea id={id} rows={2} maxLength={500} value={value} onChange={event => { onChange(event.target.value); }} />
  </div>;
- const sent = tickValueOf(field);
  return <fieldset className="rv-tv-plan-question" data-testid={`plan-card-field-${field.id}`}>
   {field.id === "left_out_ack" && left !== undefined && <><legend>{PLAN_CARD_WORDS.notInPlan}</legend><ul className="rv-tv-gaps">{left.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></>}
   <label className="rv-tv-plan-option">
-   <input type="checkbox" checked={value === sent} onChange={event => { onChange(event.target.checked ? sent : ""); }} /> <VisibleText text={field.label} />{required}
+   <input type="checkbox" checked={value !== ""} onChange={event => { onChange(event.target.checked ? TICKED : ""); }} /> <VisibleText text={field.label} />{required}
   </label>
  </fieldset>;
 }
@@ -84,7 +85,8 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const form: PressForm | undefined = fields.length === 0 ? undefined : () => {
   const missing = fields.find(field => field.required && (answers[field.id] ?? "").trim() === "");
   if (missing !== undefined) return { missing: `Answer first: ${missing.label}` };
-  return { values: Object.fromEntries(fields.flatMap(field => { const given = (answers[field.id] ?? "").trim(); return given === "" ? [] : [[field.id, given] as const]; })) };
+  // A ticked box sends the `value` Code gave it; with none, it sends nothing and the door's own message says what it needs.
+  return { values: Object.fromEntries(fields.flatMap(field => { const given = (answers[field.id] ?? "").trim(), sent = field.kind === "tick" ? (given === "" ? undefined : field.value) : given; return sent === undefined || sent === "" ? [] : [[field.id, sent] as const]; })) };
  };
  const fullPlan = <button type="button" className="rv-tv-link rv-tv-plan-full" onClick={onFullPlan}>{PLAN_CARD_WORDS.fullPlan} ▸</button>;
  return <section className="rv-tv-box rv-tv-plan-card" data-tone="attention" data-testid="task-view-box" data-plan-card aria-labelledby="task-view-headline">
