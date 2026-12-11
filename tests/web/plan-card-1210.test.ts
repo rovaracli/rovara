@@ -198,6 +198,20 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   await waitFor(() => { expect(pressed(fake)).toHaveLength(3); });
   expect(pressed(fake)[2]!.body).toMatchObject({ confirmed: true, confirmDigest: "fedcba9876543210" });
  });
+ it("approve arriving in `secondary` still goes through the form: its questions are drawn and a press is held until they are answered", async () => {
+  const high = view("plan-approval-card-high");
+  const moved = { ...high, action: undefined, secondary: [high.action!, ...high.secondary] } as unknown as OneTaskView;
+  const fake = draw(moved);
+  expect(screen.getByTestId("plan-card-field-reason")).toBeTruthy();
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  expect(text(await screen.findByRole("alert"))).toBe("Answer first: A line on why you approve this high risk plan");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(reason(), { target: { value: "Reviewed." } });
+  fireEvent.click(within(screen.getByTestId("plan-card-field-left_out_ack")).getByRole("checkbox"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { reason: "Reviewed.", left_out_ack: "yes" } });
+ });
  it("a card that lists no field sends no values and shows no question", async () => {
   const fake = draw(view("plan-approval-card"));
   expect(screen.queryByTestId("plan-card-field-reason")).toBeNull();

@@ -1,12 +1,12 @@
 // ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words. Code writes `provenBy` on every proven requirement of the proof record (Code #2062,
 // `PROVEN_BY` and `PROVEN_BY_WORDS` in its contracts `proof-record.ts` and `proof-words.ts`); this file MIRRORS those words so the page draws them without computing a verdict. The vendored
 // contracts (vendor/contracts) predate #2062, so `provenBy` is not in their types yet: the proof record is read with loose objects, the member arrives intact, and `provenByOf` reads it
-// tolerantly (a value this list does not know is "not said", never guessed). When Code's #2062 is merged and the vendor tree is updated (`npm run contracts:vendor`), replace this list with an import
+// tolerantly (a value this list does not know reads as the weakest way, never as a plain "Proven"). When Code's #2062 is merged and the vendor tree is updated (`npm run contracts:vendor`), replace this list with an import
 // from `@agentx/contracts/web` (`PROVEN_BY`, `PROVEN_BY_WORDS`) and delete the mirror; `tests/web/task-view-proof-how-1210.test.ts` pins the words until then.
 import type { ProofRequirement, ProofSummary } from "@agentx/contracts/web";
 
-/** The four ways a requirement is proven, strongest first (Code's `PROVEN_BY`). */
-export const PROVEN_BY = ["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test"] as const;
+/** The ways a requirement is proven, strongest first (Code's `PROVEN_BY`, #2062 43a7d1d48). The last is the weakest. */
+export const PROVEN_BY = ["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test", "file-read"] as const;
 export type ProvenBy = (typeof PROVEN_BY)[number];
 
 /** The words of each way, exactly as the owner said them (Code's `PROVEN_BY_WORDS`). */
@@ -15,7 +15,11 @@ export const PROVEN_BY_WORDS: Readonly<Record<ProvenBy, string>> = {
  "browser-signed-out": "Proven: browser check (signed out)",
  "test-simulated-sign-in": "Proven: test (sign-in simulated)",
  test: "Proven: test",
+ "file-read": "Proven: file contents read",
 };
+
+/** The weakest way: what a `provenBy` this page does not know reads as (never a plain "Proven", which would claim more than Code said). */
+export const WEAKEST_PROVEN_BY: ProvenBy = "file-read";
 
 /** The one muted line under a signed-in browser check: whose account signed in, and that the live site was never touched. */
 export const SANDBOX_NOTE = "Signed in with accounts Rovara made in its own sandbox. Not your live site.";
@@ -23,10 +27,11 @@ export const SANDBOX_NOTE = "Signed in with accounts Rovara made in its own sand
 /** The sentence beside "Not proven" for a requirement a picture is attached to and no check asserts (Code's `PICTURE_ONLY_WORDS` without its "Not proven:" lead, which the result word already says). */
 export const PICTURE_ONLY_WORDS = "No check asserts this. Picture attached.";
 
-/** How a requirement was proven, when Code said so with a value this page knows. */
+/** How a requirement was proven. Undefined when Code did not say at all (an older Code); a value this page does not know reads as the weakest way, never as nothing. */
 export function provenByOf(requirement: ProofRequirement): ProvenBy | undefined {
  const value = (requirement as unknown as Record<string, unknown>)["provenBy"];
- return PROVEN_BY.find(way => way === value);
+ if (value === undefined || value === null) return undefined;
+ return PROVEN_BY.find(way => way === value) ?? WEAKEST_PROVEN_BY;
 }
 
 /** The distinct ways the proven requirements were proven, strongest first, so the same record always reads the same. */

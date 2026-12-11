@@ -78,7 +78,7 @@ function Question({ field, left, value, onChange }: { field: ApprovalField; left
 export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view: OneTaskView; card: PlanCard; presser: Presser; onWords: () => void; onFullPlan: () => void }) {
  const actions = [view.action, ...view.secondary].filter((action): action is TaskViewAction => action !== undefined);
  const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.approve } : needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
- const primary = view.action !== undefined && APPROVE.test(view.action.id) ? view.action : undefined, others = actions.filter(action => action !== primary).slice(0, 2);
+ const primary = view.action !== undefined && APPROVE.test(view.action.id) ? view.action : undefined, approves = actions.some(action => APPROVE.test(action.id)), others = actions.filter(action => action !== primary).slice(0, 2);
  const waiting = card.approval.state === "waiting_on";
  const fields = card.approval.fields, [answers, setAnswers] = useState<Answers>({});
  // The approval's form, sent as the press's `values` (Code API 1.46): nothing is sent until every required question has an answer; what is missing is said beside the button.
@@ -97,13 +97,13 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
   </div>
   <Requirements card={card} />
   <Facts card={card} />
-  {!waiting && primary !== undefined && fields.map(field => <Question key={field.id} field={field} left={card.notInPlan} value={answers[field.id] ?? ""} onChange={value => { setAnswers(now => ({ ...now, [field.id]: value })); }} />)}
+  {!waiting && approves && fields.map(field => <Question key={field.id} field={field} left={card.notInPlan} value={answers[field.id] ?? ""} onChange={value => { setAnswers(now => ({ ...now, [field.id]: value })); }} />)}
   {card.tooBig && <p className="rv-tv-muted" data-testid="plan-card-too-big">{PLAN_CARD_WORDS.tooBig}</p>}
   {waiting
    ? <><p className="rv-tv-muted" data-testid="plan-card-waiting"><VisibleText text={card.approval.waitingOn ?? "Waiting on someone to approve. You can read the plan."} /></p>{fullPlan}</>
    : <div className="rv-tv-actions">
     {primary !== undefined && <ActionButton action={relabelled(primary)} presser={presser} primary onWords={onWords} form={form} />}
-    {others.map(action => <ActionButton key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} />)}
+    {others.map(action => <ActionButton key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} form={APPROVE.test(action.id) ? form : undefined} />)}
     {fullPlan}
    </div>}
   {!waiting && <p className="rv-tv-muted rv-tv-plan-after" data-testid="plan-card-after"><VisibleText text={card.nextStep ?? PLAN_CARD_WORDS.nextStep} /></p>}

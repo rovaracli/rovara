@@ -27,18 +27,25 @@ const openProof = () => { fireEvent.mouseDown(screen.getByRole("tab", { name: "P
 const resultCells = (proof: HTMLElement) => within(within(proof).getByRole("table")).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("cell")[2]!);
 
 describe("the words of how a requirement was proven", () => {
- it("are exactly the owner's four, strongest first", () => {
-  expect(PROVEN_BY).toEqual(["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test"]);
-  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way])).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test"]);
+ it("are exactly the owner's words, strongest first, file contents read the weakest (Code #2062 43a7d1d48)", () => {
+  expect(PROVEN_BY).toEqual(["browser-signed-in", "browser-signed-out", "test-simulated-sign-in", "test", "file-read"]);
+  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way])).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test", "Proven: file contents read"]);
   expect(SANDBOX_NOTE).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
   expect(PICTURE_ONLY_WORDS).toBe("No check asserts this. Picture attached.");
  });
- it("read a value this page does not know as 'not said', never guessed", () => {
+ it("read no value as not said, and a value this page does not know as the weakest way, never as a plain Proven", () => {
   const read = view("ready-to-merge-how").proof.requirements;
   expect(read.map(provenByOf)).toEqual(["browser-signed-in", "test", "test-simulated-sign-in", "browser-signed-out", undefined]);
-  expect(provenByOf({ ...read[0]!, provenBy: "magic" } as never)).toBeUndefined();
+  expect(provenByOf({ ...read[0]!, provenBy: "magic" } as never)).toBe("file-read");
   expect(howLine({ requirements: read })).toBe("Proven: signed-in browser check. Proven: browser check (signed out). Proven: test (sign-in simulated). Proven: test.");
   expect(howLine({ requirements: view("ready-to-merge").proof.requirements })).toBeUndefined();
+ });
+ it("show file-read as 'Proven: file contents read', and an unknown way the same weakest words", () => {
+  const [first] = view("ready-to-merge-how").proof.requirements;
+  expect(requirementResult({ ...first!, provenBy: "file-read" } as never)).toEqual({ word: "Proven: file contents read" });
+  expect(requirementResult({ ...first!, provenBy: "magic" } as never)).toEqual({ word: "Proven: file contents read" });
+  expect(requirementResult({ ...first!, provenBy: "" } as never)).toEqual({ word: "Proven: file contents read" });
+  expect(howLine({ requirements: [{ ...first!, provenBy: "file-read" }, { ...first!, id: "z", provenBy: "test" }] as never })).toBe("Proven: test. Proven: file contents read.");
  });
  it("say Not proven with the picture and one sentence, and a plain Proven only for a Code that does not say how", () => {
   const [signedIn, , , , picture] = view("ready-to-merge-how").proof.requirements;
