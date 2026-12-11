@@ -9,7 +9,7 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
-import { costWords, planCardOf, readPlanCard } from "../../packages/ui/src/screens/task-view/plan-card.js";
+import { approvalFields, planCardOf, readPlanCard } from "../../packages/ui/src/screens/task-view/plan-card.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
@@ -29,30 +29,33 @@ function draw(shown: OneTaskView, answer: (request: ApiRequest) => Promise<ApiRe
 const box = () => screen.getByTestId("task-view-box");
 const text = (element: Element | null | undefined): string => element?.textContent ?? "";
 const pressed = (fake: ReturnType<typeof fakeHost>) => fake.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST");
-const card = (): Record<string, unknown> => VIEWS["plan-approval-card"]!["planCard"] as Record<string, unknown>;
+const card = (): Record<string, unknown> => VIEWS["plan-approval-card"]!["card"] as Record<string, unknown>;
 
-describe("the card is read as Code sent it", () => {
- it("reads the whole card, in the order sent, and takes the request's own words from the view when the card has none", () => {
+describe("the card is read as Code sent it (Code API 1.47: the view's `card`)", () => {
+ it("reads the whole card, in the order sent", () => {
   const read = planCardOf(view("plan-approval-card"))!;
   expect(read.label).toBe("Plan to approve");
-  expect(read.requirements.map(item => item.text)).toHaveLength(5);
+  expect(read.requirements.map(item => item.id)).toEqual(["1", "2", "3", "4"]);
+  expect(read.requirements[3]).toMatchObject({ countsWith: "1", signedIn: true, baseExpectation: "fails_today" });
   expect(read.risk).toEqual({ word: "Medium", reason: "it changes what a role can see" });
-  expect(costWords(read.cost!)).toBe("About $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes");
-  expect(readPlanCard({ ...card(), asked: undefined })!.asked).toBeUndefined();
+  expect(read.rows.cost).toBe("About $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes");
+  expect(read.approval).toEqual({ state: "needs_you", waitingOn: undefined });
  });
- it("drops a malformed requirement, not the card, and reads no card without a restatement or a risk word", () => {
-  const read = readPlanCard({ ...card(), requirements: [{ text: "ok", how: "Test: x." }, { how: "no text" }, 7, { text: "bad enums", how: "", baseExpectation: "sometimes", access: "maybe", noCheck: "never" }] })!;
+ it("drops a malformed requirement, not the card, and reads no card without its restatement, risk, rows or approval state", () => {
+  const read = readPlanCard({ ...card(), requirements: [{ id: "1", text: "ok", how: "Test: x." }, { id: "2", how: "no text" }, 7, { id: "3", text: "bad enums", how: "", baseExpectation: "sometimes" }] })!;
   expect(read.requirements.map(item => item.text)).toEqual(["ok", "bad enums"]);
-  expect(read.requirements[1]).toMatchObject({ baseExpectation: undefined, access: undefined, noCheck: undefined });
+  expect(read.requirements[1]!.baseExpectation).toBe("none");
   expect(readPlanCard({ ...card(), willDo: "" })).toBeUndefined();
   expect(readPlanCard({ ...card(), risk: { word: "Spicy", reason: "x" } })).toBeUndefined();
+  expect(readPlanCard({ ...card(), rows: { changes: "x" } })).toBeUndefined();
+  expect(readPlanCard({ ...card(), approval: { state: "approved" } })).toBeUndefined();
   expect(readPlanCard("a card")).toBeUndefined();
  });
- it("is shown only while the task waits for an approval: no card on a stop, a later stage or a working task", () => {
+ it("is only the view's `card` member: no card on a view without one, whatever its stage", () => {
   expect(planCardOf(view("plan-approval-card"))).toBeDefined();
-  expect(planCardOf(view("plan-approval-card", { stage: "build" }))).toBeUndefined();
-  expect(planCardOf(view("plan-approval-card", { status: "working", move: { who: "rovara" } }))).toBeUndefined();
   expect(planCardOf(view("plan-approval"))).toBeUndefined();
+  expect(planCardOf(view("working"))).toBeUndefined();
+  expect(planCardOf(view("plan-approval-card", { card: undefined }))).toBeUndefined();
  });
 });
 
@@ -65,44 +68,42 @@ describe("the card on the task page", () => {
   expect(text(box())).toMatch("You asked");
   expect(text(box())).toMatch("Rovara will");
   const table = within(box()).getByRole("table");
-  expect(within(table).getAllByRole("columnheader").map(cell => text(cell)).filter(words => words !== "Number" && !words.startsWith("Permissions:"))).toEqual(["When it's done", "How we'll prove it"]);
-  expect(text(screen.getByTestId("plan-card-changes"))).toBe("Changes3 files in orders-web: the orders page, the export, one test");
+  expect(within(table).getAllByRole("columnheader").map(cell => text(cell)).filter(words => words !== "Number")).toEqual(["When it's done", "How we'll prove it"]);
+  expect(text(screen.getByTestId("plan-card-changes"))).toBe("Changes3 files: web/src/pages/Orders.tsx, web/src/lib/csv.ts, web/src/lib/csv.test.ts");
   expect(text(screen.getByTestId("plan-card-wont-touch"))).toBe("Won't touchThe refund flow · the orders API · who counts as an admin");
   expect(text(screen.getByTestId("plan-card-risk"))).toBe("RiskMedium: it changes what a role can see");
   expect(text(screen.getByTestId("plan-card-cost"))).toBe("CostAbout $0.40 to $0.90 of your $5.00 limit · 10 to 20 minutes");
   expect([...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve and build", "Ask for changes"]);
   expect(text(screen.getByTestId("plan-card-after"))).toBe("After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.");
  });
- it("pairs each requirement with how it will be proved, and says out loud when no check can", () => {
+ it("pairs each requirement with how it will be proved, as Code worded it, and says out loud when no check can", () => {
   draw(view("plan-approval-card"));
   const rows = screen.getAllByTestId("plan-card-requirement").map(row => within(row).getAllByRole("cell").map(cell => text(cell)));
   expect(rows[0]).toEqual(["1", "An admin sees an \"Export CSV\" button on the orders page", "Test: shows the orders page to an admin and finds the button. Fails today, must pass after."]);
-  expect(rows[2]![2]).toBe("⚠ No check can prove this. You'll get before and after pictures to judge.");
-  expect(screen.getByTestId("plan-card-no-check").textContent).toContain("No check can prove this.");
+  expect(rows[2]).toEqual(["3", "The button matches the page's other buttons", "⚠ No check can prove this. You'll get before and after pictures to judge."]);
+  expect(screen.getAllByTestId("plan-card-no-check")).toHaveLength(1);
  });
- it("splits permission requirements into 'can't see it' and 'is refused', numbered on from the rest, with the negative case counted together", () => {
+ it("counts a negative case together with the requirement it needs, and says the sandbox line once for a signed-in browser check", () => {
   draw(view("plan-approval-card"));
-  const groups = within(within(box()).getByRole("table")).getAllByRole("columnheader", { name: /Permissions/u }).map(cell => text(cell));
-  expect(groups).toEqual(["Permissions: can't see it", "Permissions: is refused"]);
   const rows = screen.getAllByTestId("plan-card-requirement").map(row => within(row).getAllByRole("cell").map(cell => text(cell)));
-  expect(rows[3]).toEqual(["4", "A member does not see the button", "Test: shows the same page to a member; the button is not there. Fails today, must pass after. Counts together with 1."]);
-  expect(rows[4]![0]).toBe("5");
-  expect(rows[4]![1]).toBe("A member who calls the export directly is turned away");
-  const order = [...within(box()).getByRole("table").querySelectorAll("tr")].map(row => text(row));
-  expect(order.findIndex(row => row.startsWith("Permissions: can't see it"))).toBeLessThan(order.findIndex(row => row.startsWith("Permissions: is refused")));
+  expect(rows[3]).toEqual(["4", "A member does not see the button", "Browser check on /orders: the button is not there. Counts together with 1."]);
+  expect(text(screen.getByTestId("plan-card-sandbox-note"))).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
+  cleanup();
+  draw(view("plan-approval-card", { card: { ...card(), requirements: [(card()["requirements"] as unknown[])[0]] } }));
+  expect(screen.queryByTestId("plan-card-sandbox-note")).toBeNull();
  });
- it("renders the keeps-holding and no-check-planned words from the card's fields, and the too-big line", () => {
-  const raw = { ...VIEWS["plan-approval-card"], planCard: { ...card(), tooBig: true, requirements: [{ text: "Existing exports still work", how: "Test: the old export test.", baseExpectation: "keeps_passing" }, { text: "Copy reads well", how: "", noCheck: "other" }, { text: "Nothing said", how: "" }] } };
-  draw(view("plan-approval-card", raw));
+ it("says the keeps-holding line, no line for 'no prediction', how many more requirements there are, and the too-big sentence", () => {
+  const requirements = [{ id: "1", text: "Existing exports still work", proof: "test", how: "Test: the old export test.", baseExpectation: "keeps_passing" }, { id: "2", text: "Copy reads well", proof: "not_planned", how: "No check planned. This will read Not proven.", baseExpectation: "none", noCheck: "other" }, { id: "3", text: "Nothing predicted", proof: "check", how: "Check: lint.", baseExpectation: "none" }];
+  draw(view("plan-approval-card", { card: { ...card(), tooBig: true, requirements, requirementsMore: 2 } }));
   const rows = screen.getAllByTestId("plan-card-requirement").map(row => text(within(row).getAllByRole("cell")[2]));
-  expect(rows).toEqual(["Test: the old export test. Passes today, must keep passing.", "⚠ No check planned. This will read Not proven.", "⚠ No check planned. This will read Not proven."]);
+  expect(rows).toEqual(["Test: the old export test. Passes today, must keep passing.", "⚠ No check planned. This will read Not proven.", "Check: lint."]);
+  expect(text(screen.getByTestId("plan-card-more"))).toBe("and 2 more");
   expect(text(screen.getByTestId("plan-card-too-big"))).toBe("This plan is longer than one screen. Consider asking for it in smaller pieces.");
  });
- it("says the promise once when Code's own sentence already carries it, and leaves out a row Code did not fill", () => {
-  const raw = { ...VIEWS["plan-approval-card"], planCard: { ...card(), nextStep: "After you approve, Rovara builds it. Nothing merges without you.", changes: "", wontTouch: [], cost: undefined } };
-  draw(view("plan-approval-card", raw));
-  expect(text(screen.getByTestId("plan-card-after"))).toBe("After you approve, Rovara builds it. Nothing merges without you.");
-  expect(screen.queryByTestId("plan-card-changes")).toBeNull();
+ it("draws the next step as Code sent it, and leaves out a row Code did not send", () => {
+  const raw = { ...card(), nextStep: "After you approve, Rovara moves on to the design. Nothing merges without you.", rows: { changes: "3 files", risk: "Medium: it changes what a role can see" } };
+  draw(view("plan-approval-card", { card: raw }));
+  expect(text(screen.getByTestId("plan-card-after"))).toBe("After you approve, Rovara moves on to the design. Nothing merges without you.");
   expect(screen.queryByTestId("plan-card-wont-touch")).toBeNull();
   expect(screen.queryByTestId("plan-card-cost")).toBeNull();
   expect(screen.getByTestId("plan-card-risk")).toBeTruthy();
@@ -158,14 +159,13 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   expect(text(await screen.findByRole("alert"))).toBe("Answer first: A line on why you approve this high risk plan");
   expect(pressed(fake)).toHaveLength(0);
  });
- it("sends the form's answers as the press's values: the reason, the parts left out and the run limit accepted", async () => {
+ it("sends the form's answers as the press's values: the reason and the parts left out", async () => {
   const fake = draw(view("plan-approval-card-high"));
   fireEvent.change(reason(), { target: { value: "Reviewed the risk with the team." } });
   fireEvent.click(within(screen.getByTestId("plan-card-field-left_out_ack")).getByRole("checkbox"));
-  fireEvent.click(within(screen.getByTestId("plan-card-field-limit_ack")).getByRole("checkbox"));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
   await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
-  expect(pressed(fake)[0]!.body).toMatchObject({ version: 7, values: { reason: "Reviewed the risk with the team.", left_out_ack: "yes", limit_ack: "5" } });
+  expect(pressed(fake)[0]!.body).toMatchObject({ version: 7, values: { reason: "Reviewed the risk with the team.", left_out_ack: "yes" } });
   expect(pressed(fake)[0]!.body).not.toHaveProperty("confirmed");
  });
  it("holds the press for the missing acceptance, naming it", async () => {
@@ -184,12 +184,11 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   });
   fireEvent.change(reason(), { target: { value: "Reviewed the risk." } });
   fireEvent.click(within(screen.getByTestId("plan-card-field-left_out_ack")).getByRole("checkbox"));
-  fireEvent.click(within(screen.getByTestId("plan-card-field-limit_ack")).getByRole("checkbox"));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
   expect(text(await screen.findByRole("group", { name: "Confirm Approve and build" }))).toMatch("Risk: high.");
   fireEvent.click(screen.getByTestId("task-view-confirm"));
   await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
-  expect(pressed(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: DIGEST, values: { reason: "Reviewed the risk.", left_out_ack: "yes", limit_ack: "5" } });
+  expect(pressed(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: DIGEST, values: { reason: "Reviewed the risk.", left_out_ack: "yes" } });
   expect(text(await screen.findByTestId("task-view-confirm-changed"))).toBe("What you were asked to confirm has changed. Read it again.");
   expect(text(screen.getByRole("group", { name: "Confirm Approve and build" }))).toMatch("a file changed");
   // Never auto-retried: the new confirm waits for the person's yes.
@@ -206,10 +205,17 @@ describe("the approval's form and the confirm's digest (Code API 1.46)", () => {
   await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
   expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
  });
- it("reads Code's form tolerantly: a malformed question drops itself, an option-less choice too", () => {
-  const read = readPlanCard({ ...card(), form: [{ kind: "text", id: "reason", label: "Why", required: true }, { kind: "choice", id: "x", label: "No options", required: true, options: [] }, { kind: "radio", id: "y", label: "?" }, 7, { kind: "choice", id: "z", label: "Z", required: false, options: [{ value: "1", label: "One" }, { value: 2 }] }] })!;
-  expect(read.form.map(field => field.id)).toEqual(["reason", "z"]);
-  expect(read.form[1]).toMatchObject({ options: [{ value: "1", label: "One" }] });
+ it("asks the line on why only of a High risk plan, and the tick only of a plan that leaves parts out (Code's field ids and words)", () => {
+  const fields = (name: string) => approvalFields(planCardOf(view(name))!).map(field => field.id);
+  expect(fields("plan-approval-card")).toEqual([]);
+  expect(fields("plan-approval-card-high")).toEqual(["reason", "left_out_ack"]);
+  const left = approvalFields(planCardOf(view("plan-approval-card-high"))!)[1]!;
+  expect(left).toMatchObject({ kind: "choice", required: true, lines: ["Excel export: not asked for by the request"], options: [{ value: "yes", label: "I accept that these parts are left out" }] });
+ });
+ it("a Medium plan that leaves parts out asks for the tick but no reason", () => {
+  draw(view("plan-approval-card", { card: { ...card(), notInPlan: ["Excel export: not asked for by the request"] } }));
+  expect(screen.queryByTestId("plan-card-field-reason")).toBeNull();
+  expect(screen.getByTestId("plan-card-field-left_out_ack")).toBeTruthy();
  });
 });
 
@@ -233,6 +239,7 @@ describe("when someone else must approve", () => {
   draw(view("plan-waiting-card"));
   expect(text(within(box()).getByRole("heading", { level: 2 }))).toBe("Plan to approve");
   expect(text(screen.getByTestId("plan-card-waiting"))).toBe("Waiting on an admin to approve. You can read the plan.");
+  expect(planCardOf(view("plan-waiting-card"))!.approval.state).toBe("waiting_on");
   expect(within(box()).queryByRole("button", { name: "Approve and build" })).toBeNull();
   expect(screen.queryByTestId("plan-card-after")).toBeNull();
   expect(within(box()).getByRole("button", { name: /Show the full plan/u })).toBeTruthy();
@@ -247,7 +254,7 @@ describe("a Code that does not serve the card", () => {
   expect(box().hasAttribute("data-plan-card")).toBe(false);
  });
  it("keeps the action box when the card does not read", () => {
-  draw(view("plan-approval-card", { planCard: { willDo: "", risk: {} } }));
+  draw(view("plan-approval-card", { card: { willDo: "", risk: {} } }));
   expect(box().hasAttribute("data-plan-card")).toBe(false);
  });
 });

@@ -43,8 +43,8 @@ test.describe("the task page from Code's task view", () => {
    await page.goto(`/app/sessions/${session}`);
    const status = page.getByTestId("task-view-status");
    await expect(status).toBeVisible();
-   // A plan card (Code's `planCard`) is the action box itself: it reads "Plan to approve", and its approve button reads "Approve and build".
-   const card = view["planCard"] !== undefined;
+   // A plan card (Code's `card`) is the action box itself: it reads "Plan to approve", and its approve button reads "Approve and build".
+   const card = view["card"] !== undefined;
    await expect(page.getByTestId("task-view-box").getByRole("heading", { level: 2 })).toHaveText(card ? "Plan to approve" : String(view["headline"]).slice(0, 140));
    const label = card ? (view["status"] === "needs_you" ? "Approve and build" : undefined) : (view["stop"] as { action?: { label?: string } } | undefined)?.action?.label ?? (view["action"] as { label?: string } | undefined)?.label;
    if (label !== undefined) await expect(page.getByTestId("task-view-box").getByRole("button", { name: label, exact: true })).toBeVisible();
