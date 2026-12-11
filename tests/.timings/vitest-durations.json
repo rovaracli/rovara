@@ -369,7 +369,6 @@
     "tests/web/blocking-progress.test.ts": 0.133,
     "tests/web/bootstrap.test.ts": 0.009,
     "tests/web/budget-pause-evidence-roles.test.ts": 0.009,
-    "tests/web/builder-steps.test.ts": 0.006,
     "tests/web/chain-sections.test.ts": 0.511,
     "tests/web/close-dialog-preview.test.ts": 2.269,
     "tests/web/close-task-dialog.test.ts": 0.584,

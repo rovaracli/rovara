@@ -57,7 +57,6 @@ export const COMPANY_JOIN_PATH = "/v1/app/company/join";
 export const COMPANY_JOIN_POLICY_PATH = COMPANY_JOIN_PATH + "/policy";
 export const companyJoinDecisionPath = (personId: string, decision: "approve" | "decline") => `${COMPANY_JOIN_PATH}/requests/${encodeURIComponent(personId)}/${decision}`;
 export const JOIN_REQUEST_PAGE = "/app/join-request";
-export const PEOPLE_JOINING_PAGE = "/app/admin/people/joining";
 
 export interface FoundCompany { companyId: string; companyName: string; status: "can_request" | "can_join" | "pending" | "wait"; askAgainAt?: string }
 export function readFound(body: unknown): { companies: FoundCompany[] } {
@@ -126,7 +125,6 @@ export const SESSIONS_REVOKE_OTHERS_PATH = MY_SESSIONS_PATH + "/revoke-others";
 export const SESSIONS_REVOKE_ALL_PATH = MY_SESSIONS_PATH + "/revoke-all";
 export const SIGN_IN_ALERTS_PATH = "/v1/app/me/sign-in-alerts";
 export const signInAlertPath = (id: string, action: "not-me" | "dismiss") => `${SIGN_IN_ALERTS_PATH}/${encodeURIComponent(id)}/${action}`;
-export const SECURITY_PAGE = "/app/account/security";
 export interface PersonSession { ref: string; kind: "browser" | "web" | "cli"; method: string; device?: string; createdAt: string; lastSeenAt: string; expiresAt: string; current: boolean }
 export function readSessions(body: unknown): { sessions: PersonSession[] } {
   if (!isRecord(body) || !Array.isArray(body["sessions"]) || body["sessions"].length > 100) throw new Error("not sessions");

@@ -147,27 +147,6 @@
   display: block;
 }
 
-.rv-auth-env-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--rv-auth-night-border);
-  background: var(--rv-auth-night-surface);
-  color: #d4d8de;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-
-.rv-auth-env-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--rv-auth-sun);
-}
-
 .rv-auth-brand-body {
   display: grid;
   gap: 20px;
