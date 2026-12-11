@@ -60,7 +60,7 @@ test("Spending shows company totals, provisional charges, links to people, and t
   await expect(stats).toContainText("$412.60");
   await expect(stats).toContainText("$38.20");
   await expect(stats).toContainText("$549.20");
-  await expect(page.getByText("Not yet confirmed: $1.23. It is already counted in Spent and Held above.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("unconfirmed-spend")).toHaveText("$1.23 of the $412.60 is still being counted and may change by a few cents. It is already in Spent.");
   await expect(page.getByRole("region", { name: "By project" })).toHaveCount(0);
   await expect(page.getByText(/Spending by project isn't connected/u)).toHaveCount(0);
   // Per-person spending is on People and limits only (owner rule D2): a link here, no table, no names.
