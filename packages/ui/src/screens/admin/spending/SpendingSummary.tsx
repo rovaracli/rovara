@@ -104,7 +104,7 @@ export function SpendingSummary({ read, onRefresh, locked = false }: { read: Use
   return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><div role="alert" className="rv-banner rv-banner-danger" data-testid="spend-error"><span><b>{forbidden ? "You don't have permission to view spending." : "Couldn't load spending."}</b> No amounts are shown.</span><Button disabled={read.isFetching} onClick={() => { void read.refetch(); }}>Try again</Button></div></AdminSection></>;
  }
  const data = read.data, s = summary!, month = monthName(data.month), at = timeOf(read.dataUpdatedAt);
- if (data.empty === true) return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><p className="rv-muted">No AI spending recorded yet this month</p></AdminSection></>;
+ if (data.empty === true) return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><Text inherit component="p" c="dimmed">No AI spending recorded yet this month</Text></AdminSection></>;
  if (s.state === "unknown") return <><GatewayReadinessBanner readiness={readiness} /><AdminSection title="This month"><NotConnected what="This month's spending numbers" /></AdminSection></>;
  return <>
   <GatewayReadinessBanner readiness={readiness} />
@@ -122,8 +122,8 @@ export function SpendingSummary({ read, onRefresh, locked = false }: { read: Use
    <StillCounting read={data} at={read.dataUpdatedAt} />
   </AdminSection>
   {(data.bySource !== undefined || data.byStep !== undefined) && <div data-spend-split="" data-testid="spend-split">{data.bySource !== undefined && <BySource rows={data.bySource} />}{data.byStep !== undefined && <ByStep rows={data.byStep} />}</div>}
-  {data.projects !== undefined && <AdminSection title="By project">{data.projects.length === 0 ? <p className="rv-muted">No project has spent anything this month.</p> : <DataTable caption="Spending by project" columns={projectColumns(data.projects)} rows={data.projects} rowKey={row => row.name} />}</AdminSection>}
-  <p className="rv-muted">Each person&apos;s spending against their own limit is on <Link to="/app/admin/money/people">People and limits</Link>. Every limit, from the company down, is on <Link to="/app/admin/money/limits">Limits</Link>.</p>
-  <p className="rv-muted"><Link to="/app/admin/audit">Changes to limits are recorded in the audit.</Link></p>
+  {data.projects !== undefined && <AdminSection title="By project">{data.projects.length === 0 ? <Text inherit component="p" c="dimmed">No project has spent anything this month.</Text> : <DataTable caption="Spending by project" columns={projectColumns(data.projects)} rows={data.projects} rowKey={row => row.name} />}</AdminSection>}
+  <Text inherit component="p" c="dimmed">Each person&apos;s spending against their own limit is on <Link to="/app/admin/money/people">People and limits</Link>. Every limit, from the company down, is on <Link to="/app/admin/money/limits">Limits</Link>.</Text>
+  <Text inherit component="p" c="dimmed"><Link to="/app/admin/audit">Changes to limits are recorded in the audit.</Link></Text>
  </>;
 }

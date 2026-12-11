@@ -162,7 +162,7 @@ export function InboxPeek({ state }: { state: InboxAttentionState }) {
   status={selected.work === undefined ? <StatusChip state="needs_you" /> : <WorkRowStatus row={selected.work} />} openTo={selected.href} openLabel={isLesson ? "Open lessons" : "Open task"} footnote="Back returns you to this row in Inbox.">
   {/* A row with a decision says what is asked and points to the task page, where it is decided (owner pick 6, 12-11): the Inbox never draws the decision card. */}
   <section className="rv-qp-step"><h3><VisibleText text={selected.status} /></h3><p><VisibleText text={selected.summary} /></p></section>
-  {selected.next !== undefined && selected.next !== selected.summary && <p className="rv-qp-step-next"><VisibleText text={selected.next} /></p>}
-  {decision !== undefined && <p className="rv-qp-step-next" data-testid="inbox-open-to-decide"><Link to={selected.href}>Open the task to decide</Link></p>}
+  {selected.next !== undefined && selected.next !== selected.summary && <p><VisibleText text={selected.next} /></p>}
+  {decision !== undefined && <p data-testid="inbox-open-to-decide"><Link to={selected.href}>Open the task to decide</Link></p>}
  </QueuePeek>;
 }

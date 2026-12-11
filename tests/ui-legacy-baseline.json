@@ -325,7 +325,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/spending/SpendingSummary.tsx": {
-      "rvClassNames": 9,
+      "rvClassNames": 7,
       "cssImports": 0
     },
     "packages/ui/src/screens/admin/waiting/WaitingScreen.tsx": {
@@ -453,12 +453,12 @@
       "cssImports": 1
     },
     "packages/ui/src/screens/inbox/InboxAttention.tsx": {
-      "rvClassNames": 13,
+      "rvClassNames": 12,
       "cssImports": 0
     },
     "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
       "rvClassNames": 12,
-      "cssImports": 2
+      "cssImports": 1
     },
     "packages/ui/src/screens/live/SessionTile.tsx": {
       "rvClassNames": 6,
@@ -1073,7 +1073,7 @@
       "cssImports": 2
     },
     "packages/ui/src/screens/work/WorkPeek.tsx": {
-      "rvClassNames": 4,
+      "rvClassNames": 3,
       "cssImports": 0
     },
     "packages/ui/src/screens/work/WorkPreviewList.tsx": {
