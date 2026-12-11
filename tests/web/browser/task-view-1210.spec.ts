@@ -71,6 +71,10 @@ test.describe("the task page from Code's task view", () => {
 
  // The mocks' interaction frames (task-page frames 05, 07, 10, 11): the high risk confirm, the picture viewer and the Proof tab, saved when TASKPAGE_SHOTS_DIR is set.
  test("the high risk confirm lists each reason, and the picture viewer opens and closes", async ({ page, browser, request }) => {
+  // The page and the Mantine picture viewer draw under the app's CSP and Trusted Types: nothing is refused (a refused style or script shows as a console error).
+  const refused: string[] = [];
+  page.on("console", message => { if (/Content Security Policy|Trusted Type/iu.test(message.text())) refused.push(message.text()); });
+  page.on("pageerror", error => { if (/Trusted Type/iu.test(error.message)) refused.push(error.message); });
   const before = await browser.newPage({ viewport: { width: 960, height: 600 } });
   await before.setContent(ordersPage(false));
   const beforePng = await before.screenshot();
@@ -105,6 +109,7 @@ test.describe("the task page from Code's task view", () => {
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, "taskpage-mock-07-viewer.png"), fullPage: true });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(refused).toEqual([]);
   await request.post(`${FAKE_CODE_URL}/__fake/task-view`, { data: { taskId: TASK, view: null } });
  });
 

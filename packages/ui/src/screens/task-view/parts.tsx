@@ -1,16 +1,18 @@
 // ONE-PLAN 1210 (PLAN.md 7.6, 7.7, Appendix C.4 and C.5): the pieces at the top of the task page, drawn from Code's task view only. The status pill, the four-stage row, and the ACTION BOX: the verdict
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Anchor, Box, Checkbox, Fieldset, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
 import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ApiError } from "../../api/errors.js";
-import { useSafeLink } from "./links.js";
+import { RULE, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
 import type { PressAnswer, PressExtras, PressPending } from "../../api/task-view.js";
 import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
 import { CARD_WORDS, OVERRIDE_REASON_LIMITS } from "./plan-card.js";
-import { STAGES, STAGE_MARK_WORDS, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, usd } from "./words.js";
+import { TaskStatusWord } from "./TaskStatusWord.js";
+import { STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -21,20 +23,23 @@ export function StatusPill({ view }: { view: OneTaskView }) {
  const line = statusLine(view), first = useRef(true), [said, setSaid] = useState("");
  useEffect(() => { if (first.current) { first.current = false;return; } setSaid("Status: " + line); }, [line]);
  return <>
-  <span className="rv-tv-pill" data-tone={statusTone(view)} data-status={view.status} data-testid="task-view-status"><span className="rv-tv-dot" aria-hidden="true" />{line}</span>
-  <span className="rv-tv-sr" role="status" aria-live="polite">{said}</span>
+  <TaskStatusWord view={view} small={false} testId="task-view-status" />
+  <VisuallyHidden role="status" aria-live="polite">{said}</VisuallyHidden>
  </>;
 }
 
 /** Plan ✓ ── Build ✓ ── Proof ✕ ── Pull request ○, with each mark said in words for a screen reader. */
 export function StageTrack({ view }: { view: OneTaskView }) {
- const marks = stageMarks(view), why = view.status === "stopped" && view.stop?.short !== undefined && view.stop.short.trim() !== "" ? view.stop.short.trim() : undefined;
- return <ol className="rv-tv-stages" aria-label="Where this task is">
-  {STAGES.map((entry, index) => <li key={entry.stage} data-mark={marks[index]} aria-current={marks[index] === "current" || marks[index] === "stopped" ? "step" : undefined}>
-   <span className="rv-tv-stage-mark" aria-hidden="true">{({ done: "✓", current: "●", stopped: "✕", next: "○" } as const)[marks[index]!]}</span>
-   <span>{entry.label}</span>{marks[index] === "stopped" && why !== undefined && <span className="rv-tv-muted rv-tv-stage-why" data-testid="task-view-stage-why"> · <VisibleText text={why} /></span>}<span className="rv-tv-sr">, {STAGE_MARK_WORDS[marks[index]!]}</span>
-  </li>)}
- </ol>;
+ const phone = useBelow(640), marks = stageMarks(view), why = view.status === "stopped" && view.stop?.short !== undefined && view.stop.short.trim() !== "" ? view.stop.short.trim() : undefined;
+ const markColor = { done: "var(--rv-status-done)", current: "var(--rv-status-running)", stopped: "var(--rv-status-failed)", next: "dimmed" } as const;
+ return <Group component="ol" aria-label="Where this task is" gap={0} m="4px 0" p={0} fz="xs" style={{ listStyle: "none", rowGap: 4 }}>
+  {STAGES.map((entry, index) => { const mark = marks[index]!;
+   return <Group component="li" key={entry.stage} gap={6} wrap="nowrap" c={mark === "next" ? "dimmed" : "var(--rv-text)"} fw={mark === "current" || mark === "stopped" ? 600 : 400} data-mark={mark} aria-current={mark === "current" || mark === "stopped" ? "step" : undefined}>
+    {index > 0 && <Box component="span" aria-hidden="true" w={phone ? 12 : 28} h={1} mx={phone ? 4 : 8} bg="var(--rv-border-strong)" />}
+    <Box component="span" w="1em" ta="center" c={markColor[mark]} aria-hidden="true">{({ done: "✓", current: "●", stopped: "✕", next: "○" } as const)[mark]}</Box>
+    <span>{entry.label}</span>{mark === "stopped" && why !== undefined && <Text span inherit c="dimmed" data-testid="task-view-stage-why"> · <VisibleText text={why} /></Text>}<VisuallyHidden>, {STAGE_MARK_WORDS[mark]}</VisuallyHidden>
+   </Group>; })}
+ </Group>;
 }
 
 /** Who must approve a held press, and who can, in one sentence: "An admin needs to approve this. Who can approve: Ada, Lin." */
@@ -63,17 +68,18 @@ function ConfirmList({ lines }: { lines: NonNullable<Extract<PressPending, { kin
   if (bullet !== undefined) { if (last !== undefined) last.bullets.push(bullet);else groups.push({ bullets: [bullet] }); }
   else groups.push({ plain: line, bullets: [] });
  }
- return <div className="rv-tv-confirm-lines" data-testid="task-view-confirm-lines">
-  {lines.title !== undefined && <p className="rv-tv-confirm-title"><VisibleText text={lines.title} /></p>}
+ return <div data-testid="task-view-confirm-lines">
+  {lines.title !== undefined && <Text inherit fw={600} c="var(--rv-status-needs-you)"><VisibleText text={lines.title} /></Text>}
   {groups.map((group, at) => <div key={at}>
-   {group.plain !== undefined && <p className="rv-tv-confirm-text"><VisibleText text={group.plain} /></p>}
-   {group.bullets.length > 0 && <ul>{group.bullets.map((bullet, index) => <li key={index}><VisibleText text={bullet} /></li>)}</ul>}
+   {group.plain !== undefined && <Text size="xs" mb={4}><VisibleText text={group.plain} /></Text>}
+   {group.bullets.length > 0 && <List size="xs" withPadding mt={4} spacing={2}>{group.bullets.map((bullet, index) => <List.Item key={index}><VisibleText text={bullet} /></List.Item>)}</List>}
   </div>)}
  </div>;
 }
 
 /** One button of the view. A press that needs a confirm sentence asks once, in place; the press shows at once ("Merging…"); a refusal is said beside the button and the button stays. */
-export function ActionButton({ action, presser, primary, onWords, form }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void; form?: PressForm | undefined }) {
+/** `wide`: the decision column's own buttons, one under the other and the full width. */
+export function ActionButton({ action, presser, primary, onWords, form, wide = false }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void; form?: PressForm | undefined; wide?: boolean }) {
  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), confirmRef = useRef<HTMLButtonElement>(null), errorId = useId();
  // Code held the last press: for the person's confirmation (its sentence, then the confirm step sends `confirmed`), or for an approval (who can approve; the button stays to press again).
  const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>();
@@ -99,25 +105,28 @@ export function ActionButton({ action, presser, primary, onWords, form }: { acti
  }
  const confirmWords = held?.kind === "confirm" ? (held.words ?? action.confirm ?? "Confirm to go ahead.") : action.confirm ?? "";
  const confirmedPress = held?.kind === "confirm";
- const variant = primary ? "primary" : "quiet";
- if (presser.refuses?.(action) === true) return <Button variant={variant} lockedReason={LINK_REFUSED} data-testid="task-view-action">{action.label}</Button>;
- if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action">{action.label}</Button>;
- return <span className="rv-tv-action" data-primary={primary || undefined}>
+ const variant = primary ? "primary" : "quiet", full = wide ? { style: { width: "100%" } } : {};
+ if (presser.refuses?.(action) === true) return <Button variant={variant} lockedReason={LINK_REFUSED} data-testid="task-view-action" {...full}>{action.label}</Button>;
+ if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action" {...full}>{action.label}</Button>;
+ const danger = held?.kind === "confirm" && held.lines?.danger === true;
+ return <Flex component="span" direction={wide ? "column" : "row"} wrap="wrap" align={wide ? "stretch" : "center"} gap={8} data-primary={primary || undefined}>
   {asking
-   ? <div className="rv-tv-confirm-box" role="group" aria-label={"Confirm " + action.label} data-danger={held?.kind === "confirm" && held.lines?.danger === true ? "" : undefined} data-testid="task-view-confirm-box">
-    {held?.kind === "confirm" && held.changed === true && <p className="rv-tv-confirm-text" role="status" data-testid="task-view-confirm-changed">{CONFIRM_CHANGED_WORDS}</p>}
-    {held?.kind === "confirm" && held.lines !== undefined ? <ConfirmList lines={held.lines} /> : <p className="rv-tv-confirm-text"><VisibleText text={confirmWords} /></p>}
-    <div className="rv-tv-confirm-actions">
-     <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm">{held?.kind === "confirm" ? held.lines?.button ?? action.label : action.label}</Button>
-     <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined); }}>{CARD_WORDS.goBack}</Button>
-    </div>
-   </div>
-   : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id}
+   ? <Paper withBorder p={12} bg="color-mix(in srgb, var(--rv-status-needs-you) 8%, var(--rv-bg-raised))" bd={`1px solid ${danger ? "var(--rv-status-failed)" : "var(--rv-status-needs-you)"}`} role="group" aria-label={"Confirm " + action.label} data-danger={danger ? "" : undefined} data-testid="task-view-confirm-box">
+    <Stack gap={8}>
+     {held?.kind === "confirm" && held.changed === true && <Text size="xs" role="status" data-testid="task-view-confirm-changed">{CONFIRM_CHANGED_WORDS}</Text>}
+     {held?.kind === "confirm" && held.lines !== undefined ? <ConfirmList lines={held.lines} /> : <Text size="xs"><VisibleText text={confirmWords} /></Text>}
+     <Stack gap={6}>
+      <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm" style={{ width: "100%" }}>{held?.kind === "confirm" ? held.lines?.button ?? action.label : action.label}</Button>
+      <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined); }} style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>
+     </Stack>
+    </Stack>
+   </Paper>
+   : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id} {...full}
     onClick={() => { if (action.confirm !== undefined && !needsWords(action)) { const given = form?.();if (given !== undefined && "missing" in given) { setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
-  {error !== undefined && <span id={errorId} role="alert" className="rv-tv-error"><VisibleText text={error} /></span>}
-  {held?.kind === "approval" && <span role="status" className="rv-tv-held" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</span>}
-  {note !== undefined && <span role="status" className="rv-tv-muted" data-testid="task-view-done">{note}</span>}
- </span>;
+  {error !== undefined && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><VisibleText text={error} /></Text>}
+  {held?.kind === "approval" && <Text span display="block" mt={6} size="sm" c="var(--rv-text)" role="status" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</Text>}
+  {note !== undefined && <Text span inherit c="dimmed" role="status" data-testid="task-view-done">{note}</Text>}
+ </Flex>;
 }
 
 /** One input of an override form as Code describes it on the action (`inputs`: a `text`, or a `choice` drawn as one tick box). Read tolerantly: an input this page cannot draw is left out. */
@@ -163,63 +172,103 @@ export function OverrideAction({ action, presser, onWords }: { action: TaskViewA
  };
  if (!action.allowed) return <ActionButton action={action} presser={presser} primary={false} onWords={onWords} />;
  if (!open) return <Button variant="quiet" onClick={() => { setOpen(true); }} aria-expanded={false} data-testid="hold-release-open">{action.label}</Button>;
- return <div className="rv-tv-override" data-testid="task-view-override-form">
-  {fields.map(field => <div key={field.id} className="rv-tv-plan-question" data-testid={`override-field-${field.id}`}>
+ return <Stack gap={8} data-testid="task-view-override-form">
+  {fields.map(field => <Stack key={field.id} gap={4} data-testid={`override-field-${field.id}`}>
    {field.kind === "text"
-    ? <><label htmlFor={`${ids}-${field.id}`}>{field.label}{field.required && <span className="rv-tv-muted"> (required)</span>}</label>
-     <textarea id={`${ids}-${field.id}`} rows={3} maxLength={field.max ?? OVERRIDE_REASON_LIMITS.max} value={typed[field.id] ?? ""} onChange={event => { setWords({ ...typed, [field.id]: event.target.value }); }} /></>
-    : <fieldset>{field.heading !== undefined && <legend>{field.heading}</legend>}{field.lines.length > 0 && <ul className="rv-tv-gaps">{field.lines.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul>}
-     <label className="rv-tv-plan-option"><input type="checkbox" checked={ticks[field.id] === true} onChange={event => { setTicks({ ...ticks, [field.id]: event.target.checked }); }} /> <VisibleText text={field.label} />{field.required && <span className="rv-tv-muted"> (required)</span>}</label></fieldset>}
-  </div>)}
-  <div className="rv-tv-actions"><ActionButton action={action} presser={presser} primary={false} onWords={onWords} form={form} /><Button variant="quiet" onClick={() => { setOpen(false); }} data-testid="hold-release-cancel">{CARD_WORDS.goBack}</Button></div>
- </div>;
+    ? <Textarea id={`${ids}-${field.id}`} label={<>{field.label}{field.required && <Text span inherit c="dimmed"> (required)</Text>}</>} rows={3} maxLength={field.max ?? OVERRIDE_REASON_LIMITS.max} value={typed[field.id] ?? ""} onChange={event => { setWords({ ...typed, [field.id]: event.target.value }); }} />
+    : <Fieldset variant="unstyled" p={0} {...(field.heading === undefined ? {} : { legend: field.heading })}>{field.lines.length > 0 && <Gaps lines={field.lines} />}
+     <Checkbox checked={ticks[field.id] === true} onChange={event => { setTicks({ ...ticks, [field.id]: event.currentTarget.checked }); }} label={<><VisibleText text={field.label} />{field.required && <Text span inherit c="dimmed"> (required)</Text>}</>} /></Fieldset>}
+  </Stack>)}
+  <ActionRow><ActionButton action={action} presser={presser} primary={false} onWords={onWords} form={form} /><Button variant="quiet" onClick={() => { setOpen(false); }} data-testid="hold-release-cancel">{CARD_WORDS.goBack}</Button></ActionRow>
+ </Stack>;
+}
+
+/** The row of a box's buttons; in the decision column (`wide`) they are one under the other. */
+export function ActionRow({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
+ return <Flex direction={wide ? "column" : "row"} wrap="wrap" align={wide ? "stretch" : "center"} rowGap={8} columnGap={12} mt={wide ? 0 : 4} data-testid="task-view-actions">{children}</Flex>;
+}
+
+/** A short bulleted list of Code's lines (what was not covered, what Rovara tried, what a plan leaves out). */
+export function Gaps({ lines }: { lines: ReactNode[] }) {
+ return <List size="xs" withPadding mt={4} spacing={4}>{lines.map((line, index) => <List.Item key={index}>{line}</List.Item>)}</List>;
 }
 
 /** The compact proof line (a box with nothing to decide): the proof in one line beside the action, with "Not checked" one click away (P5). */
 function ProofLine({ proof, onProof }: { proof: ProofSummary; onProof: () => void }) {
  const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId(), how = howLine(proof);
- return <div className="rv-tv-proofline" data-level={proof.level}>
-  <button type="button" className="rv-tv-link" onClick={onProof}>{proofLine(proof)}</button>
-  {how !== undefined && <span className="rv-tv-muted" data-testid="task-view-how"> · {how}</span>}
-  {gaps !== undefined && <> · <button type="button" className="rv-tv-link" aria-expanded={open} aria-controls={listId} onClick={() => { setOpen(!open); }}>{gaps} {open ? "▾" : "▸"}</button></>}
-  {open && <ul id={listId} className="rv-tv-gaps">{proof.notChecked.map((gap, index) => <li key={index}><VisibleText text={gap.what} /> <span className="rv-tv-muted">(<VisibleText text={gap.why} />)</span></li>)}</ul>}
-  {usedSandboxAccounts(proof) && <p className="rv-tv-muted rv-tv-sandbox" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</p>}
- </div>;
+ return <Text component="div" size="xs" style={tabular} data-level={proof.level}>
+  <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>{proofLine(proof)}</Anchor>
+  {how !== undefined && <Text span inherit c="dimmed" data-testid="task-view-how"> · {how}</Text>}
+  {gaps !== undefined && <> · <Anchor component="button" type="button" mih={24} {...linkProps} aria-expanded={open} aria-controls={listId} onClick={() => { setOpen(!open); }}>{gaps} {open ? "▾" : "▸"}</Anchor></>}
+  {open && <Box id={listId}><Gaps lines={proof.notChecked.map(gap => <><VisibleText text={gap.what} /> <Text span inherit c="dimmed">(<VisibleText text={gap.why} />)</Text></>)} /></Box>}
+  {usedSandboxAccounts(proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
+ </Text>;
 }
 
 /** The status banner at the top of a decision column: one line, its tone said by its colour AND its words. */
 export function Banner({ tone, children, testId }: { tone: "ok" | "bad" | "attention" | "neutral"; children: ReactNode; testId?: string }) {
- return <p className="rv-tv-banner" data-tone={tone} data-testid={testId}>{children}</p>;
+ const color = tone === "neutral" ? "var(--rv-text-muted)" : TONE_COLOR[tone]!;
+ return <Text component="p" size="sm" fw={600} p="8px 12px" c={color} bg={tone === "neutral" ? "var(--rv-bg-sunken)" : `color-mix(in srgb, ${color} ${tone === "bad" ? 12 : 14}%, var(--rv-bg-raised))`} style={{ borderRadius: "var(--rv-radius-md, 6px)", ...tabular }} data-tone={tone} data-testid={testId}>{children}</Text>;
+}
+
+/**
+ * One row of a requirements table (the plan card's and the Proof tab's): the number, then one cell for each of `ratios` (their widths in parts). A sub-requirement is indented behind a thin rule, its number small and grey. On a phone the
+ * number and the first cell share the first line and every other cell goes under it. `head` is the row of column names, left out on a phone.
+ */
+export function ReqRow({ ratios, num, sub = false, head = false, cellRole, children, ...rest }: { ratios: readonly number[]; num: ReactNode; sub?: boolean; head?: boolean; cellRole?: string; children: ReactNode } & Omit<ComponentProps<"div">, "children" | "ref" | "style" | "color">) {
+ const phone = useBelow(640), off = sub ? 48 : 32;
+ if (head && phone) return null;
+ return <Flex gap={phone ? "2px 8px" : 16} wrap={phone ? "wrap" : "nowrap"} align="flex-start" {...(head ? { fz: "xs", fw: 600, c: "dimmed", py: 6 } : {})} style={{ overflowWrap: "anywhere", ...(head ? { borderBottom: RULE } : {}) }} {...rest}>
+  <Box component="span" w={phone ? sub ? 40 : 24 : 40} flex="none" role={cellRole} {...(sub ? { fz: "xs", c: "dimmed" } : head ? { c: "transparent" } : { fw: 600 })}
+   style={{ ...tabular, ...(sub ? { whiteSpace: "nowrap", borderLeft: "2px solid var(--rv-border)", paddingLeft: 8 } : {}), ...(head ? { overflow: "hidden", whiteSpace: "nowrap" } : {}) }}>{num}</Box>
+  {Children.toArray(children).map((cell, at) => <Box key={at} role={cellRole} miw={0} {...(phone && at > 0 ? { flex: "none", w: `calc(100% - ${String(off)}px)`, ml: off } : { flex: phone ? "1 1 0" : `${String(ratios[at])} 1 0` })}>{cell}</Box>)}
+ </Flex>;
+}
+
+/** One labelled fact: the label in a narrow column and the words beside it (under it on a phone). */
+export function Facts({ label, testId, labelWidth = 72, children }: { label: string; testId: string; labelWidth?: number; children: ReactNode }) {
+ const phone = useBelow(640);
+ return <Flex direction={phone ? "column" : "row"} gap={phone ? 0 : labelWidth === 72 ? 12 : 16} data-testid={testId}>
+  <Text component="dt" inherit c="dimmed" {...(phone ? {} : { w: labelWidth })} flex="none">{label}</Text>
+  <Text component="dd" inherit m={0} flex={1} miw={0} style={{ overflowWrap: "anywhere", ...tabular }}>{children}</Text>
+ </Flex>;
 }
 
 /** The labelled facts of a decision column (Cost, Limit, Risk, Changed ...): a row is left out when it has no words, never guessed. */
 export function FactRows({ rows }: { rows: ReadonlyArray<readonly [label: string, words: ReactNode, key: string]> }) {
  const shown = rows.filter(([, words]) => words !== undefined && words !== null && words !== false && words !== "");
- return shown.length === 0 ? null : <dl className="rv-tv-facts">{shown.map(([label, words, key]) => <div key={key} data-testid={`fact-${key}`}><dt>{label}</dt><dd>{words}</dd></div>)}</dl>;
+ return shown.length === 0 ? null : <Stack component="dl" gap={4} m={0} pt={8} fz="xs" style={{ borderTop: RULE }}>{shown.map(([label, words, key]) => <Facts key={key} label={label} testId={`fact-${key}`}>{words}</Facts>)}</Stack>;
 }
 
-const MARKS = { ok: "\u2713", bad: "\u2715", attention: "\u26a0", unknown: "?" } as const;
+const MARKS = { ok: "\u2713", bad: "\u2715", attention: "\u26a0", unknown: "?", note: "\u2022" } as const;
+const MARK_COLOR = { ok: "var(--rv-status-done)", bad: "var(--rv-status-failed)", attention: "var(--rv-status-needs-you)" } as const;
+/** One mark and one sentence per line (a plan check, a proof column). */
+export function MarkList({ lines }: { lines: ReadonlyArray<{ key: string; mark: keyof typeof MARKS; text: string }> }) {
+ return <Stack component="ul" gap={6} m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{lines.map(line => <Flex component="li" key={line.key} gap={6} data-mark={line.mark}>
+  <Box component="span" w={16} flex="none" c={MARK_COLOR[line.mark as keyof typeof MARK_COLOR] ?? "var(--rv-text)"} aria-hidden="true">{MARKS[line.mark]}</Box><span><VisibleText text={line.text} /></span>
+ </Flex>)}</Stack>;
+}
 /** The proof in the decision column: the banner ("Proven 4 of 5 · 1 couldn't check"), then the lines, one mark and one sentence each, then the sandbox note when a signed-in browser check proved something. */
 export function ProofColumn({ proof }: { proof: ProofSummary }) {
  const lines = proofLinesOf(proof), counts = proofCounts(proof);
  if (counts.total === 0 && lines.length === 0) return null;
- return <div className="rv-tv-proof-col" data-testid="task-view-proof-column">
+ return <Stack gap={8} data-testid="task-view-proof-column">
   <Banner tone={proofTone(proof)} testId="task-view-proof-banner">{proofLine(proof)}</Banner>
-  {proof.summary !== undefined && <p className="rv-tv-safe" data-testid="task-view-proof-summary" data-tone={proof.summary.tone}><VisibleText text={proof.summary.safe} /></p>}
-  <h3 className="rv-tv-col-head">Proof</h3>
-  <ul className="rv-tv-marks">{lines.map(line => <li key={line.key} data-mark={line.mark}><span className="rv-tv-mark" aria-hidden="true">{MARKS[line.mark]}</span><span>{line.text}</span></li>)}</ul>
-  {usedSandboxAccounts(proof) && <p className="rv-tv-muted rv-tv-sandbox" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</p>}
- </div>;
+  {proof.summary !== undefined && <Text component="p" size="xs" c={proof.summary.tone === "blocked" ? "var(--rv-status-failed)" : "dimmed"} data-testid="task-view-proof-summary" data-tone={proof.summary.tone}><VisibleText text={proof.summary.safe} /></Text>}
+  <Text component="h3" size="xs" fw={600} mb={4}>Proof</Text>
+  <MarkList lines={lines} />
+  {usedSandboxAccounts(proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
+ </Stack>;
 }
 
 /** The stop's own lines: the cause, how many tries, who can fix it, and the evidence. */
 function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
  const link = useSafeLink(view.id), evidence = link(stop.evidence), tried = stop.tried ?? [], tries = tried.length > 0 ? undefined : attemptsLine(stop.attempts);
- return <div className="rv-tv-stop" data-testid="task-view-stop" data-code={stop.code}>
-  <p className="rv-tv-cause"><VisibleText text={stop.cause} /></p>
-  {tried.length > 0 && <div data-testid="task-view-tried"><h3 className="rv-tv-col-head">What Rovara tried</h3><ul className="rv-tv-gaps">{tried.map((line, index) => <li key={index}><VisibleText text={line} /></li>)}</ul></div>}
-  <p className="rv-tv-muted">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move)}.{stop.incidentRef !== undefined && <> Reference <span className="rv-tv-mono"><VisibleText text={stop.incidentRef} /></span>.</>}
-   {evidence !== undefined && <> <a href={evidence} target="_blank" rel="noopener noreferrer">What happened ↗</a></>}</p>
+ return <div data-testid="task-view-stop" data-code={stop.code}>
+  <Text component="p" size="sm"><VisibleText text={stop.cause} /></Text>
+  {tried.length > 0 && <div data-testid="task-view-tried"><Text component="h3" size="xs" fw={600} mb={4}>What Rovara tried</Text><Gaps lines={tried.map(line => <VisibleText text={line} />)} /></div>}
+  <Text inherit component="p" c="dimmed">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move)}.{stop.incidentRef !== undefined && <> Reference <Text span inherit ff="monospace" style={{ fontSize: "0.92em" }}><VisibleText text={stop.incidentRef} /></Text>.</>}
+   {evidence !== undefined && <> <Anchor href={evidence} target="_blank" rel="noopener noreferrer" {...linkProps}>What happened ↗</Anchor></>}</Text>
  </div>;
 }
 
@@ -247,15 +296,36 @@ const MERGE = /(?:^|[._-])merge$/u;
  * beside it. The press does not go until each is answered. Code is told nothing of them yet (it names no field for either): recording the tick and the reason with the person's name is Code's, and waits for its field.
  */
 export function MergeRules({ counts, ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
- const tick = useId(), why = useId();
  return <>
-  {counts.could_not_check > 0 && <label className="rv-tv-rule rv-tv-plan-option" htmlFor={tick} data-testid="merge-accept-unchecked"><input id={tick} type="checkbox" checked={ticked} onChange={event => { onTick(event.target.checked); }} /> {MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check)}<span className="rv-tv-muted"> (required)</span></label>}
-  {counts.failed > 0 && <div className="rv-tv-rule rv-tv-plan-question" data-testid="merge-failed-reason">
-   <label htmlFor={why}>{MERGE_PROOF_WORDS.failedReason}<span className="rv-tv-muted"> (required)</span></label>
-   <textarea id={why} rows={2} maxLength={500} value={reason} onChange={event => { onReason(event.target.value); }} />
+  {counts.could_not_check > 0 && <Box pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked"><Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check)}<Text span inherit c="dimmed"> (required)</Text></>} /></Box>}
+  {counts.failed > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-failed-reason">
+   <Textarea label={<>{MERGE_PROOF_WORDS.failedReason}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={reason} onChange={event => { onReason(event.target.value); }} />
    <span>{fixAction ?? <Button variant="quiet" onClick={onFix} data-testid="merge-ask-fix">Ask Rovara to fix</Button>}</span>
-  </div>}
+  </Stack>}
  </>;
+}
+
+/** The small upper-case word over a box's headline: where the task is (the colour only follows the tone). */
+export function Kicker({ tone, testId, children }: { tone: string; testId: string; children: ReactNode }) {
+ return <Text component="p" size="xs" fw={600} tt="uppercase" c={tone === "attention" || tone === "bad" ? TONE_COLOR[tone]! : "dimmed"} data-testid={testId} style={{ letterSpacing: ".06em" }}>{children}</Text>;
+}
+
+/** A box on the task page: a raised, bordered panel with a coloured edge for a tone that needs the reader. */
+const boxProps = (tone: string) => { const edge = TONE_COLOR[tone];return { bg: "var(--rv-bg-raised)", bdrs: "md", style: { border: RULE, borderLeft: edge === undefined ? RULE : `3px solid ${edge}` } } as const; };
+
+/**
+ * The two-column card of the mocks (01 to 06, 09, 10, 11): what is decided on the left (`head`, then `body`), the decision column on the right (`side`). In the page's normal flow: no max height, no scroll, nothing sticky. The column starts
+ * level with the title, so the buttons are on the first screen however long the left grows. On a phone the head comes first, then the decision column, then the long list.
+ */
+export function DecisionCard({ tone, head, body, side, ...props }: { tone: string; head: ReactNode; body: ReactNode; side: ReactNode; "aria-labelledby": string; "data-testid": string; "data-two-column": boolean; "data-plan-card"?: boolean }) {
+ const wide = !useBelow(900), box = boxProps(tone);
+ return <Box component="section" display="grid" bg={box.bg} bdrs={box.bdrs} data-tone={tone} {...props}
+  style={{ ...box.style, alignItems: "start", gap: "12px 0", gridTemplateColumns: wide ? "minmax(0, 1fr) 340px" : "minmax(0, 1fr)", gridTemplateAreas: wide ? "\"head side\" \"body side\"" : "\"head\" \"side\" \"body\"", gridTemplateRows: wide ? "auto 1fr" : "none" }}>
+  <Stack gap={8} miw={0} p={wide ? "16px 24px 0 20px" : "16px 16px 0"} data-part="head" style={{ gridArea: "head" }}>{head}</Stack>
+  <Stack gap={12} miw={0} p={wide ? "0 24px 20px 20px" : "0 16px 16px"} data-part="body" style={{ gridArea: "body" }}>{body}</Stack>
+  <Stack gap={12} miw={0} p={wide ? "16px 20px 20px" : 16} bg="var(--rv-bg-sunken)" data-part="side" data-testid="task-view-decision"
+   style={{ gridArea: "side", alignSelf: "stretch", ...(wide ? { borderLeft: RULE, borderRadius: "0 8px 8px 0" } : { borderTop: RULE, borderBottom: RULE, marginTop: 12 }) }}>{side}</Stack>
+ </Box>;
 }
 
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words and the pictures on the left, the decision column on the right (the proof, the facts, the buttons), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
@@ -276,36 +346,34 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
  };
  const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
- const actions = (primary !== undefined || quiet.length > 0) && <div className="rv-tv-actions">
-  {primary !== undefined && <ActionButton action={primary} presser={presser} primary onWords={onWords} form={form} />}
-  {quiet.map(action => isHoldRelease(action) ? <OverrideAction key={action.id} action={action} presser={presser} onWords={onWords} /> : <ActionButton key={action.id} action={merging && needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: CARD_WORDS.askForChanges } : action} presser={presser} primary={false} onWords={onWords} />)}
- </div>;
- const note = primary?.confirm !== undefined && view.stop === undefined && <p className="rv-tv-muted rv-tv-confirm-note"><VisibleText text={primary.confirm} /></p>;
+ const actions = (primary !== undefined || quiet.length > 0) && <ActionRow wide={wide}>
+  {primary !== undefined && <ActionButton action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} />}
+  {quiet.map(action => isHoldRelease(action) ? <OverrideAction key={action.id} action={action} presser={presser} onWords={onWords} /> : <ActionButton key={action.id} action={merging && needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: CARD_WORDS.askForChanges } : action} presser={presser} primary={false} onWords={onWords} wide={wide} />)}
+ </ActionRow>;
+ const note = primary?.confirm !== undefined && view.stop === undefined && <Text inherit component="p" c="dimmed"><VisibleText text={primary.confirm} /></Text>;
  const head = <>
-  {kicker !== undefined && <p className="rv-tv-plan-label" data-testid="task-view-kicker">{kicker}</p>}
-  <h2 id="task-view-headline" className="rv-tv-headline"><VisibleText text={view.headline} /></h2>
+  {kicker !== undefined && <Kicker tone={statusTone(view)} testId="task-view-kicker">{kicker}</Kicker>}
+  <Text component="h2" id="task-view-headline" size="md" fw={600} lh={1.4} style={{ overflowWrap: "anywhere" }}><VisibleText text={view.headline} /></Text>
   {view.stop !== undefined && <StopLines stop={view.stop} view={view} />}
  </>;
- if (!wide) return <section className="rv-tv-box" data-tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box">
+ if (!wide) return <Stack component="section" gap={8} p={16} {...boxProps(statusTone(view))} data-tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box">
   {head}
   {showsProof(view) && <ProofLine proof={view.proof} onProof={onProof} />}
   {note}{actions}
- </section>;
- return <section className="rv-tv-box rv-tv-card" data-tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column>
-  <div className="rv-tv-card-head">{head}</div>
-  <div className="rv-tv-card-body">
+ </Stack>;
+ return <DecisionCard tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column head={head}
+  body={<>
    {pictures && <>
     <PicturePair picture={picture} taskId={view.id} index={0} onOpen={onPicture} compact />
-    <p className="rv-tv-muted"><button type="button" className="rv-tv-link" onClick={onProof}>All pictures and each requirement are in Proof, below</button></p>
+    <Text inherit component="p" c="dimmed"><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>All pictures and each requirement are in Proof, below</Anchor></Text>
    </>}
-   {view.stop !== undefined && proof && <p className="rv-tv-muted">Each requirement, with its result and reason, is in Proof below.</p>}
-  </div>
-  <div className="rv-tv-card-side" data-testid="task-view-decision">
+   {view.stop !== undefined && proof && <Text inherit component="p" c="dimmed">Each requirement, with its result and reason, is in Proof below.</Text>}
+  </>}
+  side={<>
    {proof && <ProofColumn proof={view.proof} />}
    <FactRows rows={[["Changed", changedWords(view.proof.candidate), "changed"], ["Cost", costColumnWords(view.cost), "cost"]]} />
    {merging && <MergeRules counts={ask} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
    {actions}{note}
-   {view.deciders !== undefined && <p className="rv-tv-muted rv-tv-deciders" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></p>}
-  </div>
- </section>;
+   {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}
+  </>} />;
 }

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // ONE-PLAN 1210 and the 12-11 mocks (task-page frames 01 to 05, 10): the plan card. While a plan, design or requirements wait for approval the action box IS the card: two columns in the page's normal flow (the thing decided, and a
 // decision column level with the title), each requirement numbered beside how it will be proved, "Approve" or "Approve and build", "Ask for changes", and "Nothing merges without you.". Cloud draws what Code served and computes none of it.
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -74,24 +73,24 @@ describe("the card on the task page (mock 01)", () => {
   expect(text(screen.getByTestId("plan-card-risk"))).toBe("RiskMedium: it changes what a role can see");
   expect(text(screen.getByTestId("fact-cost"))).toBe("Costabout $0.40 to $0.90");
   expect(text(screen.getByTestId("fact-limit"))).toBe("Limit$5.00 for this task");
-  expect([...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve and build", "Ask for changes"]);
+  expect([...box().querySelectorAll("[data-testid=task-view-actions] [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve and build", "Ask for changes"]);
   expect(text(screen.getByTestId("plan-card-after"))).toBe("After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.");
+  // The line under the buttons is muted, as the earlier page drew it (rv-tv-muted), not the page's full text colour.
+  expect(screen.getByTestId("plan-card-after").getAttribute("style") ?? "").toMatch(/dimmed/u);
  });
  it("is one card in the page's flow: the decision column is a sibling of the list, nothing scrolls inside it, and the column comes before the list for a phone", () => {
   draw(view("plan-approval-card"));
-  const columns = [...box().children].map(child => child.className);
-  expect(columns).toEqual(["rv-tv-card-head", "rv-tv-card-body", "rv-tv-card-side"]);
-  expect(within(box()).getByTestId("task-view-decision")).toBe(box().querySelector(".rv-tv-card-side"));
-  const css = readFileSync("packages/ui/src/screens/task-view/task-view.css", "utf8");
-  for (const rule of css.match(/[^{}]*rv-tv-(?:plan-card|card-side|card-body|plan-reqs)[^{}]*\{[^}]*\}/gu) ?? []) expect(rule, rule).not.toMatch(/max-height|overflow(?:-y)?:\s*(?:auto|scroll)|position:\s*sticky/u);
+  expect([...box().children].map(child => child.getAttribute("data-part"))).toEqual(["head", "body", "side"]);
+  expect(within(box()).getByTestId("task-view-decision")).toBe(box().querySelector("[data-part=side]"));
+  for (const part of [box(), ...box().children]) expect(part.getAttribute("style") ?? "", part.getAttribute("data-part") ?? "box").not.toMatch(/max-height|overflow(?:-y)?:\s*(?:auto|scroll)|position:\s*sticky/u);
  });
  it("numbers each requirement, nests a sub-requirement under its parent, and pairs each with how it will be proved (a no-check line is marked)", () => {
   draw(view("mock-01-plan-approval"));
   const rows = screen.getAllByTestId("plan-card-requirement").map(row => [...row.children].map(cell => text(cell)));
   expect(rows.map(row => row[0])).toEqual(["1", "1.1", "2", "3", "4"]);
   expect(rows[0]![2]).toBe("Signed-in browser check: opens the orders page as an admin and finds the button. Fails today, must pass after.");
-  expect(screen.getAllByTestId("plan-card-requirement")[1]!.className).toContain("rv-tv-req-sub");
-  expect(screen.getAllByTestId("plan-card-requirement")[0]!.className).not.toContain("rv-tv-req-sub");
+  expect(screen.getAllByTestId("plan-card-requirement")[1]!.hasAttribute("data-sub")).toBe(true);
+  expect(screen.getAllByTestId("plan-card-requirement")[0]!.hasAttribute("data-sub")).toBe(false);
   expect(rows[4]![2]).toBe("⚠ No check planned. The test data has 3 orders, so speed can't be measured here.");
   expect(screen.getAllByTestId("plan-card-no-check")).toHaveLength(1);
   expect(text(screen.getByTestId("plan-card-count"))).toBe("5 requirements, each with how it will be proved");
@@ -138,7 +137,7 @@ describe("a plan the check found problems in (mock 02)", () => {
   expect(screen.getAllByTestId("plan-card-check")[0]!.querySelectorAll("li")).toHaveLength(2);
   expect(text(screen.getByTestId("plan-card-check"))).toMatch("A member could still export.");
   expect(within(box()).queryByRole("button", { name: /Approve/u })).toBeNull();
-  expect([...box().querySelectorAll(".rv-tv-actions [data-primary]")].map(button => button.textContent)).toEqual(["Ask for changes"]);
+  expect([...box().querySelectorAll("[data-testid=task-view-actions] [data-primary]")].map(button => button.textContent)).toEqual(["Ask for changes"]);
   expect(text(screen.getByTestId("plan-card-after"))).toBe(PLAN_CARD_WORDS.blockedNextStep);
  });
  it("an approve action that came anyway is not drawn, and the button is never relabelled into one", () => {
@@ -153,7 +152,7 @@ describe("the other documents and the reader who cannot decide (mocks 03 and 04)
   draw(view("mock-03-requirements-approval"));
   expect(text(screen.getByTestId("plan-card-label"))).toBe("Requirements to approve");
   expect(text(screen.getByTestId("plan-card-banner"))).toBe("7 requirements to approve");
-  expect([...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve", "Ask for changes"]);
+  expect([...box().querySelectorAll("[data-testid=task-view-actions] [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve", "Ask for changes"]);
   expect(text(screen.getByTestId("plan-card-after"))).toMatch("Approving covers all 7 requirements.");
   expect(text(screen.getByTestId("plan-card-after"))).toMatch("Rovara moves on to the design.");
  });
@@ -190,7 +189,7 @@ describe("the buttons are the view's own actions", () => {
   fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
   expect(pressed(fake)).toHaveLength(0);
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
-  expect(box().nextElementSibling?.className).toContain("rv-tv-message");
+  expect(box().nextElementSibling?.getAttribute("data-testid")).toBe("task-view-message");
  });
  it("a button this reader may not press stays, locked with Code's reason, and shows no button Code did not send", () => {
   draw(view("plan-approval-card", { action: { id: "plan.approve", label: "Approve", allowed: false, whyNot: "A requester may not approve their own plan." }, secondary: [] }));
@@ -350,7 +349,7 @@ describe("a Code that does not serve the card", () => {
  it("keeps the action box with Code's headline and its own buttons", () => {
   draw(view("plan-approval"));
   expect(text(within(box()).getByRole("heading", { level: 2 }))).toBe("Approve the plan · 3 files · 2 tests + 1 picture · risk Medium · est. $0.40-0.90");
-  expect([...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve", "Request changes"]);
+  expect([...box().querySelectorAll("[data-testid=task-view-actions] [data-testid=task-view-action]")].map(button => button.textContent)).toEqual(["Approve", "Request changes"]);
   expect(box().hasAttribute("data-plan-card")).toBe(false);
  });
  it("says so in Code's words when the card should be there and is not, and keeps the action box", () => {

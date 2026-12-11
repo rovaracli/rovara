@@ -1,4 +1,5 @@
 // The addresses the task page may follow (evidence files, pictures, a view action's `href`): one place, so a picture, a proof row and an action all apply the same rule.
+import { useMediaQuery } from "@mantine/hooks";
 import { useAppHost } from "../../host.js";
 import { isGithubUrl, safeAppPath, safeExternalUrl } from "../../text/links.js";
 import { artifactUrl } from "../session/artifact-url.js";
@@ -29,3 +30,12 @@ export function actionLinkOf(href: string, origin: string): string | undefined {
  }
  return isGithubUrl(href) ? safeExternalUrl(href) : undefined;
 }
+
+/** The look of every link and link-button on the task page (`linkProps`), the figures of money and counts (`tabular`) and the thin line between parts (`RULE`): the accent text colour, always underlined, in the surrounding type. */
+export const linkProps = { c: "var(--rv-accent-text)", underline: "always", inherit: true } as const;
+export const tabular = { fontVariantNumeric: "tabular-nums" } as const;
+export const RULE = "1px solid var(--rv-border)";
+/** True on a screen up to `px` wide: the page turns to its phone layout at 640 px, and the card and the figures at 900 px. Read in script because a media rule written in a style prop adds a style element to the page. */
+export const useBelow = (px: number): boolean => useMediaQuery(`(max-width: ${String(px)}px)`, false, { getInitialValueInEffect: false });
+/** `n` equal columns. Mantine's own SimpleGrid writes a style element, which this app's Trusted Types policy refuses. */
+export const gridCols = (n: number) => ({ display: "grid", gridTemplateColumns: `repeat(${String(n)}, minmax(0, 1fr))` }) as const;

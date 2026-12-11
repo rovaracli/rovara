@@ -1,6 +1,7 @@
 // G1204-168 (row 9): why a pull request is still a draft, and "Mark ready for review" beside it. Rovara Code says both (the readiness read's `draft` lines: its own words, the head each reason was read for, and whether the
 // press is offered to this person or why not); this draws them. The button is shown only for a draft the view lists and Code offers; a press names the head the person was shown and never merges. Code decides who may.
 import { useState } from "react";
+import { Stack, Text } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { OneTaskView } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
@@ -32,13 +33,13 @@ function DraftRow({ sessionId, line, several, onDone }: { sessionId: string; lin
    setFailed(true);setNote(failure instanceof ApiError && failure.status !== 0 && failure.status !== 502 && failure.message !== "" ? failure.message : MARK_READY_UNCONFIRMED);
   } finally { setBusy(false); }
  }
- return <div className="rv-tv-draft" data-testid="task-view-draft" data-code={line.code}>
-  <p className="rv-tv-muted">{several && <strong>#{String(line.number)} </strong>}<VisibleText text={line.words} /></p>
+ return <Stack gap={8} align="flex-start" data-testid="task-view-draft" data-code={line.code}>
+  <Text inherit component="p" c="dimmed">{several && <strong>#{String(line.number)} </strong>}<VisibleText text={line.words} /></Text>
   {line.canMarkReady
    ? <Button variant="quiet" pending={busy} pendingLabel={MARK_READY_LABEL + "…"} onClick={() => { void press(); }} data-testid="task-view-mark-ready">{several ? `${MARK_READY_LABEL} (#${String(line.number)})` : MARK_READY_LABEL}</Button>
-   : line.whyNot !== undefined && <p className="rv-tv-muted" data-testid="task-view-mark-ready-why"><VisibleText text={line.whyNot} /></p>}
-  {note !== undefined && <p role={failed ? "alert" : "status"} className={failed ? "rv-tv-error" : "rv-tv-muted"} data-testid="task-view-mark-ready-note"><VisibleText text={note} /></p>}
- </div>;
+   : line.whyNot !== undefined && <Text inherit component="p" c="dimmed" data-testid="task-view-mark-ready-why"><VisibleText text={line.whyNot} /></Text>}
+  {note !== undefined && <Text component="p" size={failed ? "xs" : "sm"} c={failed ? "var(--rv-danger)" : "dimmed"} role={failed ? "alert" : "status"} data-testid="task-view-mark-ready-note"><VisibleText text={note} /></Text>}
+ </Stack>;
 }
 
 /**
@@ -51,7 +52,7 @@ export function DraftReady({ view, sessionId }: { view: OneTaskView; sessionId: 
  const read = useQuery({ queryKey: key, enabled: drafts.length > 0, retry: false, refetchOnWindowFocus: false, staleTime: 20_000, queryFn: () => createSessionActions(host).mergeReadiness(sessionId) });
  const lines = drafts.length === 0 ? [] : read.data?.draft ?? [];
  if (lines.length === 0) return null;
- return <section className="rv-tv-drafts" aria-label="Draft pull requests" data-testid="task-view-drafts">
+ return <Stack component="section" gap={8} my={12} aria-label="Draft pull requests" data-testid="task-view-drafts">
   {lines.map(line => <DraftRow key={line.repositoryId + "#" + String(line.number) + "@" + line.headSha} sessionId={sessionId} line={line} several={lines.length > 1} onDone={() => { void client.invalidateQueries({ queryKey: taskViewKey(sessionId), exact: true });void client.invalidateQueries({ queryKey: ["task-view", sessionId, "drafts"] }); }} />)}
- </section>;
+ </Stack>;
 }
