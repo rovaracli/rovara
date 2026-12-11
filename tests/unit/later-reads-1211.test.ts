@@ -47,10 +47,13 @@ describe("the Live wall reads the list once and no task one by one", () => {
     expect(result.wholeReads).toBe(0);
   });
 
-  it("a session the list does not hold is left out, not read on its own", async () => {
+  it("an open session the list's one page does not hold (an older one) is read on its own, so it is never silently missing, and only a few are", async () => {
     const result = await wall([row(1)], 3);
-    expect(result.tiles.map((tile) => tile["title"])).toEqual(["Task 1"]);
-    expect(result.wholeReads).toBe(0);
+    expect(result.tiles.map((tile) => tile["title"]).sort()).toEqual(["Task 1", "Task 2", "Task 3"]);
+    expect(result.wholeReads).toBe(2);
+    const many = await wall([row(1)], 40);
+    expect(many.wholeReads).toBe(20);
+    expect(many.tiles).toHaveLength(21);
   });
 
   it("a Code that does not serve the list still gets the wall, read task by task as before", async () => {
