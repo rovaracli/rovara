@@ -17,6 +17,9 @@ export function statusTone(view: Pick<OneTaskView, "status" | "outcome" | "move"
  return "neutral";
 }
 
+/** The status colour of a tone (colour is never alone: every tone also has its words). */
+export const TONE_COLOR: Record<string, string | undefined> = { attention: "var(--rv-status-needs-you)", ok: "var(--rv-status-done)", bad: "var(--rv-status-failed)" };
+
 /** Who a gate or a stop waits on, as a phrase ("an admin", "Dana"), from the view's `move`. Undefined when it is this reader, Rovara or nobody. */
 export function waitingOn(move: OneTaskView["move"]): string | undefined {
  if (move.who === "person") return move.person?.name;

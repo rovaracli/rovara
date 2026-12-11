@@ -3,12 +3,14 @@
 // the record has and adds the rest when the view carries it.
 import { useState } from "react";
 import type { ProofPicture } from "@agentx/contracts/web";
-import { Dialog } from "../../design/Dialog.js";
+import { Anchor, AspectRatio, Box, Button, Center, Flex, Image, List, Modal, Stack, Text, UnstyledButton, VisuallyHidden } from "@mantine/core";
 import { VisibleText } from "../../design/VisibleText.js";
-import { useSafeLink } from "./links.js";
+import { RULE, gridCols, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 
 type Side = "before" | "after";
 const SIDE_WORDS: Record<Side, string> = { before: "Before", after: "After" };
+const Kicker = ({ children }: { children: string }) => <Text span size="xs" fw={600} tt="uppercase" c="dimmed" style={{ letterSpacing: ".06em" }}>{children}</Text>;
+const noPicture = (side: Side) => <Center bd="1px dashed var(--rv-border)" c="dimmed" fz="xs" style={{ borderRadius: "var(--rv-radius-md, 6px)" }}>No picture {side === "before" ? "before the change" : "after the change"}</Center>;
 
 /** "Console errors 0 → 0. Failed requests 0 → 0." The record's two counts, before and after the change. */
 export const pictureCountsWords = (picture: ProofPicture): string =>
@@ -16,62 +18,64 @@ export const pictureCountsWords = (picture: ProofPicture): string =>
 
 /** One page's before and after, the same size side by side (stacked on a phone), the page and the counts under them, each picture opening full size. The text description is on every picture (7.11). */
 export function PicturePair({ picture, taskId, index, onOpen, compact = false }: { picture: ProofPicture; taskId: string; index: number; onOpen: (index: number) => void; compact?: boolean }) {
- const link = useSafeLink(taskId), before = link(picture.before), after = link(picture.after);
+ const link = useSafeLink(taskId), phone = useBelow(640), before = link(picture.before), after = link(picture.after);
  if (after === undefined && before === undefined) return null;
- const side = (label: Side, src: string | undefined) => <div className="rv-tv-shot" data-side={label}>
-  <div className="rv-tv-shot-head"><span className="rv-tv-kicker">{SIDE_WORDS[label]}</span>{src !== undefined && <button type="button" className="rv-tv-link" onClick={() => { onOpen(index); }}>Open full size<span className="rv-tv-sr">: {SIDE_WORDS[label]}, {picture.page}</span></button>}</div>
-  {src === undefined ? <div className="rv-tv-shot-none">No picture {label === "before" ? "before the change" : "after the change"}</div>
-   : <button type="button" className="rv-tv-shot-open" onClick={() => { onOpen(index); }} aria-label={`${SIDE_WORDS[label]}: ${picture.page}, open full size`}><img src={src} alt={`${SIDE_WORDS[label]} the change: the page ${picture.page}`} loading="lazy" /></button>}
- </div>;
- return <figure className="rv-tv-pair" data-testid="task-view-pictures" data-compact={compact || undefined}>
-  <div className="rv-tv-pair-sides">{side("before", before)}{side("after", after)}</div>
-  <figcaption><strong className="rv-tv-mono"><VisibleText text={picture.page} /></strong> <span className="rv-tv-num">{pictureCountsWords(picture)}</span></figcaption>
- </figure>;
+ const side = (label: Side, src: string | undefined) => <Stack gap={4} miw={0} data-side={label}>
+  <Flex justify="space-between" align="baseline" gap={8}><Kicker>{SIDE_WORDS[label]}</Kicker>{src !== undefined && <Anchor component="button" type="button" mih={24} {...linkProps} onClick={() => { onOpen(index); }}>Open full size<VisuallyHidden>: {SIDE_WORDS[label]}, {picture.page}</VisuallyHidden></Anchor>}</Flex>
+  <AspectRatio ratio={16 / 10}>{src === undefined ? noPicture(label)
+   : <UnstyledButton bd={RULE} bg="var(--rv-bg-sunken)" onClick={() => { onOpen(index); }} aria-label={`${SIDE_WORDS[label]}: ${picture.page}, open full size`} style={{ borderRadius: "var(--rv-radius-md, 6px)", cursor: "zoom-in" }}><Image src={src} alt={`${SIDE_WORDS[label]} the change: the page ${picture.page}`} loading="lazy" h="100%" fit="cover" style={{ objectPosition: "top left" }} /></UnstyledButton>}</AspectRatio>
+ </Stack>;
+ return <Stack component="figure" gap={6} m={compact ? "0 0 4px" : "0 0 16px"} data-testid="task-view-pictures" data-compact={compact || undefined}>
+  <Box style={{ ...gridCols(phone ? 1 : 2), gap: compact ? 12 : 16 }}>{side("before", before)}{side("after", after)}</Box>
+  <Text component="figcaption" size="xs" c="dimmed" style={tabular}><Text component="strong" inherit fw={700} c="var(--rv-text)" ff="monospace" style={{ fontSize: "0.92em" }}><VisibleText text={picture.page} /></Text> {pictureCountsWords(picture)}</Text>
+ </Stack>;
 }
 
 /** What the page printed and requested on one visit, as the browser run kept it (never invented: drawn only when the record carries a trace). */
 function TraceLines({ side, trace }: { side: Side; trace: NonNullable<ProofPicture["trace"]>[Side] }) {
- if (trace.consoleLines.length === 0 && trace.requests.length === 0) return <p className="rv-tv-muted" data-testid="viewer-trace" data-side={side}>{SIDE_WORDS[side]}: nothing printed, no failed requests.</p>;
+ if (trace.consoleLines.length === 0 && trace.requests.length === 0) return <Text inherit component="p" c="dimmed" data-testid="viewer-trace" data-side={side}>{SIDE_WORDS[side]}: nothing printed, no failed requests.</Text>;
  return <div data-testid="viewer-trace" data-side={side}>
   <strong>{SIDE_WORDS[side]}</strong>
-  <ul className="rv-tv-trace rv-tv-mono">
-   {trace.consoleLines.map((line, index) => <li key={`c${String(index)}`}>{line.level}: <VisibleText text={line.text} />{line.count > 1 && <> ×{line.count}</>}</li>)}
-   {trace.requests.map((request, index) => <li key={`r${String(index)}`}>{request.method} <VisibleText text={request.path} /> {request.status === 0 ? "no answer" : request.status}{request.count > 1 && <> ×{request.count}</>}</li>)}
-  </ul>
-  {trace.truncated && <p className="rv-tv-muted">More happened than the list holds.</p>}
+  <List size="xs" withPadding ff="monospace">
+   {trace.consoleLines.map((line, index) => <List.Item key={`c${String(index)}`}>{line.level}: <VisibleText text={line.text} />{line.count > 1 && <> ×{line.count}</>}</List.Item>)}
+   {trace.requests.map((request, index) => <List.Item key={`r${String(index)}`}>{request.method} <VisibleText text={request.path} /> {request.status === 0 ? "no answer" : request.status}{request.count > 1 && <> ×{request.count}</>}</List.Item>)}
+  </List>
+  {trace.truncated && <Text inherit component="p" c="dimmed">More happened than the list holds.</Text>}
  </div>;
 }
 
 type View = "both" | Side;
 /** The picture full size over the page: side by side, before only or after only; Previous and Next walk the record's pictures. The console and network counts sit under the picture. */
 export function PictureViewer({ pictures, index, onIndex, onClose, taskId }: { pictures: readonly ProofPicture[]; index: number; onIndex: (index: number) => void; onClose: () => void; taskId: string }) {
- const link = useSafeLink(taskId), [view, setView] = useState<View>("both");
+ const link = useSafeLink(taskId), phone = useBelow(640), [view, setView] = useState<View>("both");
  const picture = pictures[index];
  if (picture === undefined) return null;
  const sources: Record<Side, string | undefined> = { before: link(picture.before), after: link(picture.after) };
  const sides: Side[] = view === "both" ? ["before", "after"] : [view];
- return <Dialog open onOpenChange={open => { if (!open) onClose(); }} title={picture.page} description={`Picture ${String(index + 1)} of ${String(pictures.length)}`} className="rv-tv-viewer">
-  <div className="rv-tv-viewer-bar">
-   <div role="group" aria-label="Which picture" className="rv-tv-seg">
-    {([["both", "Side by side"], ["before", "Before"], ["after", "After"]] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} onClick={() => { setView(value); }}>{label}</button>)}
-   </div>
-   <div className="rv-tv-seg">
-    <button type="button" disabled={index === 0} onClick={() => { onIndex(index - 1); }}>{"‹"} Previous</button>
-    <button type="button" disabled={index >= pictures.length - 1} onClick={() => { onIndex(index + 1); }}>Next {"›"}</button>
-   </div>
-  </div>
-  <div className="rv-tv-viewer-sides" data-view={view} data-testid="task-view-viewer">
-   {sides.map(side => <div key={side} className="rv-tv-shot" data-side={side}>
-    <span className="rv-tv-kicker">{SIDE_WORDS[side]}</span>
-    {sources[side] === undefined ? <div className="rv-tv-shot-none">No picture {side === "before" ? "before the change" : "after the change"}</div> : <img src={sources[side]} alt={`${SIDE_WORDS[side]} the change: the page ${picture.page}`} />}
-   </div>)}
-  </div>
-  <div className="rv-tv-viewer-counts">
-   <p><strong>Console</strong> <span className="rv-tv-num">{picture.consoleErrors.before} errors before, {picture.consoleErrors.after} after</span></p>
-   <p><strong>Network</strong> <span className="rv-tv-num">{picture.failedRequests.before} failed before, {picture.failedRequests.after} after</span></p>
-   {picture.signedInAs !== undefined && <p className="rv-tv-muted" data-testid="viewer-signed-in-as">Seen as <VisibleText text={picture.signedInAs} /></p>}
-   {picture.capturedAt !== undefined && <p className="rv-tv-muted" data-testid="viewer-captured-at">Taken <time dateTime={picture.capturedAt}>{picture.capturedAt}</time></p>}
+ const choice = (active: boolean) => ({ variant: "default", size: "sm", ...(active ? { bg: "var(--rv-text)", c: "var(--rv-bg)" } : {}) }) as const;
+ return <Modal opened onClose={onClose} title={picture.page} size="min(1360px, 96vw)" closeButtonProps={{ "aria-label": "Close" }}>
+  <Text size="xs" c="dimmed">{`Picture ${String(index + 1)} of ${String(pictures.length)}`}</Text>
+  <Flex wrap="wrap" justify="space-between" gap={8} m="8px 0 12px">
+   <Button.Group aria-label="Which picture">
+    {([["both", "Side by side"], ["before", "Before"], ["after", "After"]] as const).map(([value, label]) => <Button key={value} {...choice(view === value)} aria-pressed={view === value} onClick={() => { setView(value); }}>{label}</Button>)}
+   </Button.Group>
+   <Button.Group>
+    <Button {...choice(false)} disabled={index === 0} onClick={() => { onIndex(index - 1); }}>{"‹"} Previous</Button>
+    <Button {...choice(false)} disabled={index >= pictures.length - 1} onClick={() => { onIndex(index + 1); }}>Next {"›"}</Button>
+   </Button.Group>
+  </Flex>
+  <Box style={{ ...gridCols(view === "both" && !phone ? 2 : 1), gap: 16 }} data-view={view} data-testid="task-view-viewer">
+   {sides.map(side => <Stack key={side} gap={4} miw={0} data-side={side}>
+    <Kicker>{SIDE_WORDS[side]}</Kicker>
+    {sources[side] === undefined ? <AspectRatio ratio={16 / 10}>{noPicture(side)}</AspectRatio> : <Image src={sources[side]} alt={`${SIDE_WORDS[side]} the change: the page ${picture.page}`} bd={RULE} radius="md" />}
+   </Stack>)}
+  </Box>
+  <Box mt={12} pt={12} fz="xs" style={{ ...gridCols(phone ? 1 : 2), gap: 16, borderTop: RULE }}>
+   <Text component="p" inherit style={tabular}><strong>Console</strong> {picture.consoleErrors.before} errors before, {picture.consoleErrors.after} after</Text>
+   <Text component="p" inherit style={tabular}><strong>Network</strong> {picture.failedRequests.before} failed before, {picture.failedRequests.after} after</Text>
+   {picture.signedInAs !== undefined && <Text component="p" inherit c="dimmed" data-testid="viewer-signed-in-as">Seen as <VisibleText text={picture.signedInAs} /></Text>}
+   {picture.capturedAt !== undefined && <Text component="p" inherit c="dimmed" data-testid="viewer-captured-at">Taken <time dateTime={picture.capturedAt}>{picture.capturedAt}</time></Text>}
    {sides.map(side => picture.trace === undefined ? null : <TraceLines key={side} side={side} trace={picture.trace[side]} />)}
-  </div>
- </Dialog>;
+  </Box>
+ </Modal>;
 }

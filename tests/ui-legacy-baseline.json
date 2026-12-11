@@ -704,10 +704,6 @@
       "rvClassNames": 4,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/BrowserPictures.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/BuildStep.tsx": {
       "rvClassNames": 10,
       "cssImports": 0
@@ -1062,34 +1058,6 @@
     },
     "packages/ui/src/screens/signed-out/SignedOutRoute.tsx": {
       "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/task-view/MachineStartNote.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/task-view/PlanCard.tsx": {
-      "rvClassNames": 64,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/task-view/TaskStatusWord.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/task-view/TaskViewPage.tsx": {
-      "rvClassNames": 16,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/task-view/panels.tsx": {
-      "rvClassNames": 73,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/task-view/parts.tsx": {
-      "rvClassNames": 71,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/task-view/pictures.tsx": {
-      "rvClassNames": 28,
       "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/ProjectAnswerReadPanel.tsx": {

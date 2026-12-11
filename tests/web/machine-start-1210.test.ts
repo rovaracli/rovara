@@ -34,11 +34,11 @@ describe("the machine-start line", () => {
  });
  it("draws the screen's Stop beside the line only once the wait is longer than usual", () => {
   const stop = h("button", null, "Stop");
-  const early = renderUi(h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop }));
+  const early = renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop })));
   expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
   expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   early.unmount();
-  renderUi(h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop }));
+  renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop })));
   expect(screen.getByTestId("machine-start").getAttribute("data-slow")).toBe("true");
   expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_SLOW_WORDS);
   expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();

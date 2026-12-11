@@ -33,7 +33,7 @@ function draw(shown: OneTaskView, answer: (request: ApiRequest) => Promise<ApiRe
 /** The element's text; a string matcher reads as "contains". */
 const text = (element: Element | null | undefined): string => element?.textContent ?? "";
 const enabled = (element: HTMLElement): boolean => !(element as HTMLButtonElement).disabled;
-const actionLabels = (): string[] => [...box().querySelectorAll(".rv-tv-actions [data-testid=task-view-action]")].map(button => button.textContent ?? "");
+const actionLabels = (): string[] => [...box().querySelectorAll("[data-testid=task-view-actions] [data-testid=task-view-action]")].map(button => button.textContent ?? "");
 const pill = () => screen.getByTestId("task-view-status");
 const openTab = (name: string) => { fireEvent.mouseDown(screen.getByRole("tab", { name })); fireEvent.click(screen.getByRole("tab", { name })); };
 const box = () => screen.getByTestId("task-view-box");
@@ -151,13 +151,13 @@ describe("the action box", () => {
  });
  it("offers the message box by Code's canMessage when it says (Code #2061), and by the status word when it does not", () => {
   draw(view("working", { canMessage: false }));
-  expect(document.querySelector(".rv-tv-message")).toBeNull();
+  expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
   cleanup();
   draw(view("done-merged", { canMessage: true }));
-  expect(document.querySelector(".rv-tv-message")).not.toBeNull();
+  expect(document.querySelector("[data-testid=task-view-message]")).not.toBeNull();
   cleanup();
   draw(view("working"));
-  expect(document.querySelector(".rv-tv-message")).not.toBeNull();
+  expect(document.querySelector("[data-testid=task-view-message]")).not.toBeNull();
  });
  it("an action this reader may not press is locked with Code's reason, never hidden", () => {
   draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));
