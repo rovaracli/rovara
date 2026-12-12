@@ -648,10 +648,6 @@
       "rvClassNames": 3,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/ActivityPanel.tsx": {
-      "rvClassNames": 34,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/AnswerReceiptView.tsx": {
       "rvClassNames": 17,
       "cssImports": 1

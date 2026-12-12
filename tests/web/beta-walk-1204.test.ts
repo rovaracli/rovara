@@ -19,7 +19,7 @@ import { stageLineWords, promptWords, routeSwitchWords, routedModelName, plainEv
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { steerLookup, steerLead } from "../../packages/ui/src/screens/session/stream/steer-lines.js";
-import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { renderActivity } from "./support/live-activity.js";
 import { PlanDecisionView } from "../../packages/ui/src/screens/session/PlanDecisionView.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
 import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
@@ -218,20 +218,26 @@ describe("G1204-11 What the agent is doing", () => {
    ev(4, "progress", { message: "The plan was built on rovara-route/gpt-5 and continues on rovara-route/zai.glm-4.7." }),
   ] };
   const f = fakeHost(async request => (new URL(request.path, "https://cell.example").pathname === ACTIVITY ? { status: 200, body: page } : { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } }));
-  renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
+  renderActivity(f.host);
   const log = await screen.findByTestId("activity-log");
   const text = log.textContent ?? "";
   expect(text).toContain("Rovara gave the agent its instructions.");
   expect(text).toContain("Rovara asked the agent to fix the plan's format.");
-  expect(text).toContain("Switched AI model to GLM 4.7.");
-  // The label alone: the prompt's own first line is not drawn beside it.
-  for (const summary of log.querySelectorAll("details > summary")) expect(summary.textContent).not.toMatch(/information only|could not be read|^Show the plan as data \{|rovara-route/u);
+  expect(text).toContain("Continuing on GLM 4.7.");
+  expect(text).not.toContain("Switched AI model");
+  // The label alone: the prompt's own text is not drawn until its fold is pressed.
+  expect(text).not.toMatch(/information only|could not be read|schemaVersion|rovara-route/u);
   expect(log.textContent).not.toContain("Given to the agent");
-  expect(within(log).getAllByText("Full text").length).toBeGreaterThanOrEqual(2);
-  expect(within(log).getByText("Show the plan as data").closest("summary")!.textContent).toBe("Show the plan as data");
-  // The raw text is still there for an engineer, folded.
-  expect(log.querySelector('[data-kind="given"] details')).not.toBeNull();
-  expect((log.querySelector('[data-kind="given"] details') as HTMLDetailsElement).open).toBe(false);
+  expect(within(log).getAllByRole("button", { name: "Details" }).length).toBeGreaterThanOrEqual(2);
+  expect(text).not.toContain("Full text");
+  // The plan's JSON is the Plan tab's: the stream keeps only the agent's words around it.
+  expect(text).toContain("Here is the plan.");
+  expect(within(log).queryByRole("button", { name: "Show the plan as data" })).toBeNull();
+  // The raw text is still there for an engineer, folded: pressing the fold shows it.
+  const given = within(log.querySelector<HTMLElement>('[data-kind="given"]')!).getByRole("button", { name: "Details" });
+  expect(given.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(given);
+  expect(log.querySelector('[data-kind="given"]')!.textContent).toContain("information only");
  });
 });
 
@@ -255,12 +261,16 @@ describe("a person's message to the agent in Activity", () => {
    ev(2, "progress", say("user", mine.text)),
    ev(3, "progress", say("user", theirs.text)),
   ] };
+  // The page reads the session's messages (who wrote each steer) and who the viewer is, beside the activity.
   const f = fakeHost(async request => {
    const path = new URL(request.path, "https://cell.example").pathname;
    if (path === ACTIVITY) return { status: 200, body: page };
+   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+   if (path.endsWith("/messages")) return { status: 200, body: { messages: [mine, theirs] } };
+   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
    return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
-  renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID, steers: steerLookup([mine, theirs], "a".repeat(64)) })) }));
+  renderActivity(f.host);
   const log = await screen.findByTestId("activity-log");
   await waitFor(() => { expect(log.querySelectorAll('[data-kind="steer"]')).toHaveLength(2); });
   const steers = [...log.querySelectorAll('[data-kind="steer"]')];
@@ -269,7 +279,7 @@ describe("a person's message to the agent in Activity", () => {
   expect(steers[1]!.textContent).toContain("Sam Rivera told the agent:");
   expect(steers[1]!.textContent).toContain("Use the existing retry helper, do not add a new one.");
   // The person's words are in the open: no fold hides them.
-  for (const row of steers) expect(row.querySelector("details")).toBeNull();
+  for (const row of steers) expect(row.querySelector("[data-fold]")).toBeNull();
   // Rovara's own prompt is as before: a plain line and a folded technical detail.
   expect(log.querySelector('[data-kind="given"]')!.textContent).toContain("Rovara gave the agent its instructions.");
   expect(log.textContent).not.toContain("Priya told the agent");

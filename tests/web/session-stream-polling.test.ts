@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { nextWait, SESSION_ACTIVITY_LIVE_POLL_MIN_MS } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { nextWait, SESSION_ACTIVITY_LIVE_POLL_MIN_MS } from "../../packages/ui/src/screens/session/session-activity.js";
 import { SESSION_ACTIVITY_POLL_MIN_MS } from "@agentx/contracts/web";
 import { useSessionIdentity } from "../../packages/ui/src/api/session-safety.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";

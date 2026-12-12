@@ -1,19 +1,16 @@
 // @vitest-environment jsdom
-// #379: "What the agent is doing" on the session page, against a fake host that answers as Cloud's /activity route does: the pages recorded on beta (tests/fixtures/session-activity/beta-pages.json), each
+// The task page's Activity tab with Live on (was #379 "What the agent is doing" on the session page), against a fake host that answers as Cloud's /activity route does: the pages recorded on beta (tests/fixtures/session-activity/beta-pages.json), each
 // cut by Cloud's own projection, and hand-made pages for the rest. The panel polls with the cursor, rebuilds the items with the shared formatter, shows every text as text, keeps long arguments, results and
 // thinking collapsed, stops when the session ends, and catches up from the last cursor when the tab comes back.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ActivityEvent, ActivityOperation } from "@agentx/contracts/web";
-import { ACTIVITY_EVENTS_KEPT, ActivityPanel, keepEvents, nextWait, withEveryStep } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { ACTIVITY_EVENTS_KEPT, keepEvents, nextWait, withEveryStep } from "../../packages/ui/src/screens/session/session-activity.js";
 import { statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { projectActivity } from "../../packages/cloud-server/src/session-activity-routes.js";
-import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
-import { h } from "./support/h.js";
-import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
+import { renderActivity } from "./support/live-activity.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
 interface Page { operations: ActivityOperation[]; events: ActivityEvent[]; cursor?: string; active: boolean }
@@ -35,32 +32,33 @@ function setup(answers: Array<Answer | ((after: string | null) => Answer)>) {
     const next = answers[Math.min(asked.length - 1, answers.length - 1)]!;
     return typeof next === "function" ? next(after) : next;
   });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
+  const ui = renderActivity(f.host);
   return { f, ui, asked };
 }
 const ok = (page: Page): Answer => ({ status: 200, body: page });
 const hidden = (value: boolean) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value ? "hidden" : "visible" });document.dispatchEvent(new Event("visibilitychange")); };
 afterEach(() => { hidden(false); });
 
-describe("What the agent is doing", () => {
+describe("Activity, Live on: what the agent is doing", () => {
   it("shows the recorded run: a heading for each step, the agent's messages and each tool call with how it ended, reading the second page at once with the first page's cursor", async () => {
     const pages = RECORDED.map(page => projectActivity(page) as unknown as Page);
     const { asked } = setup([ok(pages[0]!), ok({ ...pages[1]!, active: false })]);
     await screen.findByText("The session has ended.");
     expect(asked).toEqual([null, RECORDED[0]!.cursor!]);
     const log = screen.getByTestId("activity-log");
-    const steps = [...log.querySelectorAll("h4")].map(step => step.textContent);
+    const steps = [...log.querySelectorAll('[data-kind="step"]')].map(step => (step.textContent ?? "").replace(/^\d\d:\d\d/u, ""));
     expect(steps[0]).toBe("Getting ready · done");
     expect(steps).toContain("Checking the plan · done");
     expect(log.querySelectorAll('[data-kind="tool"][data-status="done"]').length).toBeGreaterThan(10);
     expect(log.querySelectorAll('[data-kind="tool"][data-status="running"]').length).toBe(0);
     expect(log.querySelectorAll('[data-kind="message"]').length).toBeGreaterThan(5);
     // A heading for every step, including the one that sent no events (prepare), in the order they ran.
-    expect(steps).toEqual(RECORDED[1]!.operations.map(operation => `${stepWords(operation.step ?? operation.kind)} · ${statusWords(operation.status)}`));
-    // What the agent was given (a long prompt) starts collapsed.
-    const given = log.querySelector('[data-kind="given"] details');
-    expect(given).not.toBeNull();
-    expect((given as HTMLDetailsElement).open).toBe(false);
+    expect(steps).toHaveLength(RECORDED[1]!.operations.length);
+    expect(steps.map(step => step.split(" · ")[0])).toEqual(RECORDED[1]!.operations.map(operation => stepWords(operation.step ?? operation.kind)));
+    expect(statusWords("SUCCEEDED")).toBe("done");
+    // What the agent was given (a long prompt) starts folded: not drawn until its Details is pressed.
+    const given = log.querySelector<HTMLElement>('[data-kind="given"]')!;
+    expect(within(given).getByRole("button", { name: "Details" }).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("shows every text as text: markup, links and script from the model or the repository are never made into elements", async () => {
@@ -72,9 +70,11 @@ describe("What the agent is doing", () => {
       event(4, "progress", { message: "note \u001b[31mred\u001b[0m" }),
     ], active: false })]);
     const log = await screen.findByTestId("activity-log");
-    expect(log.querySelector("img, script, a, b, strong")).toBeNull();
-    expect(log.textContent).toContain("<img src=x onerror=alert(1)>");
-    expect(log.textContent).toContain("[click](javascript:alert(1))");
+    // The agent's prose is markdown without HTML: no image, script or unsafe link is made; the tool's own name and arguments are text behind Details.
+    expect(log.querySelector("img, script, a, b")).toBeNull();
+    expect(log.textContent).toContain("click");
+    for (const fold of within(log).getAllByRole("button", { name: "Details" })) fireEvent.click(fold);
+    expect(log.querySelector("img, script, a, b")).toBeNull();
     expect(log.textContent).toContain("<b>bash</b>");
     // A terminal escape is shown, not obeyed.
     expect(log.textContent).toContain("[U+001B][31mred");
@@ -90,19 +90,25 @@ describe("What the agent is doing", () => {
       event(5, "tool_end", { type: "tool_execution_end", toolCallId: "t2", toolName: "ls", isError: true, durationMs: 3, result: "ENOENT" }),
     ], active: false })]);
     const log = await screen.findByTestId("activity-log");
-    const thinking = log.querySelector(".rv-activity-thinking") as HTMLDetailsElement;
-    expect(thinking.open).toBe(false);
-    expect(thinking.textContent).toContain("I should read the file first.");
+    const thought = within(log).getByRole("button", { name: "Thought" });
+    expect(thought.getAttribute("aria-expanded")).toBe("false");
+    expect(log.textContent).not.toContain("I should read the file first.");
+    fireEvent.click(thought);
+    expect(log.textContent).toContain("I should read the file first.");
     expect(log.textContent).toContain("Reading the file.");
-    const [read, ls] = [...log.querySelectorAll('[data-kind="tool"]')];
+    const [read, ls] = [...log.querySelectorAll<HTMLElement>('[data-kind="tool"]')];
     expect(read!.getAttribute("data-status")).toBe("done");
+    expect(read!.textContent).toContain("Read src/aaaa");
     expect(read!.textContent).toContain("Done · 1.5 s");
-    expect([...read!.querySelectorAll("details")].map(details => details.open)).toEqual([false, false]);
+    // Raw arguments and the result stay behind Details until pressed.
+    expect(read!.textContent).not.toContain("line 1");
+    fireEvent.click(within(read!).getByRole("button", { name: "Details" }));
+    expect(read!.textContent).toContain("line 1");
     expect(ls!.getAttribute("data-status")).toBe("failed");
-    expect(ls!.textContent).toContain("Failed · 3 ms");
-    expect(ls!.querySelector("details")).toBeNull();
-    expect(ls!.textContent).toContain('{"path":"."}');
+    // A look-up that found nothing is the agent exploring, not a task error: grey, with its duration.
+    expect(ls!.textContent).toContain("Not found · 3 ms");
     expect(ls!.textContent).toContain("ENOENT");
+    expect(ls!.textContent).not.toContain('{"path":"."}');
   });
 
   it("shows a running tool call, then the same call ended when its end arrives, and stops asking once the session has ended", async () => {
@@ -115,10 +121,10 @@ describe("What the agent is doing", () => {
     const tools = screen.getByTestId("activity-log").querySelectorAll('[data-kind="tool"]');
     expect(tools).toHaveLength(1);
     expect(tools[0]!.getAttribute("data-status")).toBe("done");
-    expect(screen.getByTestId("activity-log").querySelector("h4")!.textContent).toBe("Build · done");
+    expect(screen.getByTestId("activity-log").querySelector('[data-kind="step"]')!.textContent).toMatch(/Build · done$/u);
     expect(asked).toEqual([null, "c1"]);
     await new Promise(resolve => setTimeout(resolve, 1_200));
-    expect(f.request).toHaveBeenCalledTimes(2);
+    expect(f.request.mock.calls.filter(([request]) => request.path.includes("/activity"))).toHaveLength(2);
   });
 
   it("pauses while the tab is in the background and catches up from the last cursor when it comes back", async () => {
@@ -140,7 +146,7 @@ describe("What the agent is doing", () => {
     older.ui.unmount();
     const theirs = setup([{ status: 404, body: { error: { code: "SESSION_NOT_FOUND", message: "That session doesn't exist, or you can't see it." } } }]);
     await waitFor(() => { expect(theirs.asked).toHaveLength(1); });
-    await waitFor(() => { expect(screen.queryByTestId("activity")).toBeNull(); });
+    await waitFor(() => { expect(screen.queryByTestId("task-view-activity")).toBeNull(); });
     theirs.ui.unmount();
     const refused = setup([{ status: 400, body: { error: { code: "CONFIG_INVALID", message: "the activity cursor is not valid" } } }, ok({ operations: [], events: [], active: true })]);
     await screen.findByText("Couldn't load what the agent is doing.");

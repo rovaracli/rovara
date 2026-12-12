@@ -1,19 +1,17 @@
 // ONE-PLAN 1210 (PLAN.md 7.6 and Appendix C.4): the task page's four tabs. Change first (what was asked, what changed, large before and after pictures, then the files, in the app with GitHub as the
-// fallback), then Proof (requirements with their evidence, checks with passes folded and failures open, and the honest "Not checked" list), the Plan, and Activity last (step sentences only).
+// fallback), then Proof (requirements with their evidence, checks with passes folded and failures open, and the honest "Not checked" list), the Plan, and Activity last (screens/task-view/activity.tsx: the step lines, or the full live stream).
 // Everything is drawn from Code's task view, except what the view points at: the plan document, the diff pages and the activity steps, each read through its existing route.
 import { useState, type ReactNode } from "react";
-import { Anchor, Box, Flex, List, Stack, Text } from "@mantine/core";
+import { Anchor, Box, Flex, Stack, Text } from "@mantine/core";
 import type { OneTaskView, ProofCheck, ProofSummary } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useTaskPlan } from "../../api/work.js";
 import { RequestedDiff } from "../session/ChangesTab.js";
 import { PlanBody } from "../session/stream/PlanPanel.js";
-import { useSessionActivity } from "../session/ActivityPanel.js";
-import { stepWords } from "../session/stream/rail-words.js";
 import { ActionButton, Gaps, ReqRow, type Presser } from "./parts.js";
 import { RULE, gridCols, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
-import { CHECK_WORDS, agoWords, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNumber } from "./words.js";
+import { CHECK_WORDS, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNumber } from "./words.js";
 import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-how.js";
 
 const ASKED_SHOWN = 600;
@@ -134,18 +132,4 @@ export function PlanPanel({ taskId }: { taskId: string }) {
  if (read.isPending) return <Text inherit component="p" c="dimmed" role="status">Loading the plan…</Text>;
  if (read.isError) return <Text inherit component="p" c="dimmed">There is no plan to show for this task.</Text>;
  return <Stack gap={12} pt={12} data-testid="task-view-plan"><PlanBody plan={read.data} readOnly /></Stack>;
-}
-
-const STEP_STATUS: Record<string, string> = { succeeded: "done", completed: "done", complete: "done", done: "done", failed: "didn't finish", interrupted: "didn't finish", running: "running", queued: "waiting", cancelled: "stopped" };
-const stepStatus = (status: string): string => STEP_STATUS[status.trim().toLowerCase()] ?? status.trim().toLowerCase();
-
-/** Activity, last: Rovara's step sentences only, newest last. Tool lines and prompts are not shown here (7.6). */
-export function ActivityPanel({ sessionId, visible }: { sessionId: string; visible: boolean }) {
- const activity = useSessionActivity(sessionId, visible);
-  const steps = activity.items.filter(item => item.kind === "step");
-  if (activity.state.load === "loading" && steps.length === 0) return <Text inherit component="p" c="dimmed" role="status">Loading the activity…</Text>;
-  if (steps.length === 0) return <Text inherit component="p" c="dimmed">No steps yet.</Text>;
-  return <List type="ordered" size="xs" withPadding mt={12} spacing={4} data-testid="task-view-activity">{steps.map((item, index) => item.kind === "step" && <List.Item key={index}>
-   <span><VisibleText text={stepWords(item.label, item.name)} /></span>{item.status !== undefined && <Text span inherit c="dimmed"> · {stepStatus(item.status)}</Text>}<Text span inherit c="dimmed"> {agoWords(item.at)}</Text>
-  </List.Item>)}</List>;
 }
