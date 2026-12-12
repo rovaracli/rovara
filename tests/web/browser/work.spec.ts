@@ -184,13 +184,21 @@ test("Compact density tightens the rows, and Work still loads", async ({ page })
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--rv-density-row-y-dense").trim())).toBe("5px");
 });
 
-// Last: it changes what the pretend Code holds (the plan is approved and its task starts building).
-test("approving the plan sends the decision and the list moves to the next task that needs you", async ({ page }) => {
+// A plan is decided on the task page (owner pick 6, 12-11): Work's peek says what is asked and points there. It draws no decision card and sends nothing.
+test("a plan that needs a decision is decided on the task page: Work's peek points there and offers no approve button", async ({ page }) => {
+  const decisions: string[] = [];
+  page.on("request", request => { if (request.method() !== "GET" && /\/decisions?\b|\/cards?\b/u.test(request.url())) decisions.push(request.method() + " " + request.url()); });
   const work = new WorkPage(page);
   await work.open();
   await work.select(PLAN_TASK);
-  await work.decision().getByRole("button", { name: /^Approve plan/u }).click();
-  await expect(work.paneTitle).not.toHaveText(PLAN_TASK);
-  await expect(work.status(PLAN_TASK, "Running")).toBeVisible();
-  await expect(work.status(PLAN_TASK, "Needs you")).toHaveCount(0);
+  const decision = page.getByTestId("peek-decision");
+  await expect(decision).toContainText("Approve this plan?");
+  await expect(decision.getByRole("button")).toHaveCount(0);
+  await expect(work.pane.getByRole("button", { name: /^Approve plan/u })).toHaveCount(0);
+  await page.getByTestId("peek-open-to-decide").getByRole("link", { name: "Open the task to decide" }).click();
+  await expect(page).toHaveURL(/\/(?:s|app\/sessions)\//u);
+  expect(decisions).toEqual([]);
+  // The list still shows the task as waiting on the person: nothing was decided from Work.
+  await work.open();
+  await expect(work.status(PLAN_TASK, "Needs you")).toBeVisible();
 });

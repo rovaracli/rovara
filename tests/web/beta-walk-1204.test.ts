@@ -506,3 +506,15 @@ describe("the failed card's log line and plan line", () => {
   expect(WORK_GROUPS.find(group => group.group === "stopped")!.label).toBe("Ended earlier");
  });
 });
+
+describe("the task read keeps Code's stop record", () => {
+ it("carries a blocked task's reason, next step and moves, so the page's blocked notice has them to say", async () => {
+  const { taskEnding } = await import("../../packages/ui/src/api/task-ending.js");
+  const task = readTask({ taskId: "11111111-1111-4111-8111-111111111111", title: "Blocked", project: "web", status: "RUNNING", updatedAt: "2026-12-12T10:00:00.000Z",
+   workflow: { stage: "VERIFY", state: "BLOCKED" }, blocked: { reason: "The change broke the check \"npm test\".", next: "Retry this step, or change the plan.", actions: ["step.retry", "plan.change"] } });
+  expect(task?.blocked?.reason).toBe("The change broke the check \"npm test\".");
+  expect(taskEnding("needs_person", task)?.blocked?.next).toBe("Retry this step, or change the plan.");
+  // A task Code did not block carries none.
+  expect(readTask({ taskId: "11111111-1111-4111-8111-111111111111", title: "Open", project: "web", status: "RUNNING", updatedAt: "2026-12-12T10:00:00.000Z" })?.blocked).toBeUndefined();
+ });
+});

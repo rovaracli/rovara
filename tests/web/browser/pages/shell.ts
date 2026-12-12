@@ -15,7 +15,7 @@ export class ShellPage {
     this.accountMenu = page.getByTestId("account-menu");
     this.accountSettings = page.getByRole("menuitem", { name: "Settings", exact: true });
     this.collapseSidebar = page.getByRole("button", { name: "Collapse sidebar" });
-    this.newSession = page.getByRole("link", { name: "Give work", exact: true });
+    this.newSession = page.getByRole("link", { name: "Give work", exact: true }).first();
     this.workspaceNewSession = page.getByRole("region", { name: "Workspace", exact: true }).getByRole("link", { name: "Give work", exact: true });
     this.expandSidebar = page.getByRole("button", { name: "Expand sidebar" });
     this.workShortcut = page.getByRole("navigation", { name: "Workspace shortcuts" }).getByRole("link", { name: "Tasks", exact: true });

@@ -76,10 +76,11 @@ test("Project Settings, light and dark", async ({ page }) => {
 
 test("the company page for the app's own AI is named apart from the company's AI and spending", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(ROUTES.admin.home);
-  await expect(page.getByRole("link", { name: "Your app's AI" }).first()).toBeVisible();
+  // Admin is five pages (one-plan C.9): the app's own AI is the "Keys your app needs" tab of Integrations.
+  await page.goto(ROUTES.admin.connections);
+  await expect(page.getByRole("tab", { name: "Keys your app needs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "AI for this app" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Your app's AI" }).first().click();
+  await page.getByRole("tab", { name: "Keys your app needs" }).click();
   await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
   await shot(page, "admin-ai-your-app-uses-light");
 });
@@ -97,8 +98,8 @@ test("G1204-50 the provider table keeps the Project column wide enough to read a
   const report = { range: {}, asOf: "2026-11-21T15:20:00Z", totals: numbers, projects: ["web"], byFeature: [], byProject: [{ ...numbers, key: "web", name: "web" }], canChange: true, features: [] };
   await page.route("**/v1/web/org/report*", route => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(report) }) : route.fallback()));
   await page.route("**/v1/web/projects/web/product-ai", route => (route.request().method() === "GET" ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WEB_PRODUCT_AI) }) : route.fallback()));
-  await page.goto(ROUTES.admin.home);
-  await page.getByRole("link", { name: "Your app's AI" }).first().click();
+  await page.goto(ROUTES.admin.connections);
+  await page.getByRole("tab", { name: "Keys your app needs" }).click();
   await expect(page.getByRole("heading", { name: "AI your app uses (for testing)" }).first()).toBeVisible();
   const cell = page.locator("[data-testid^='project-cell-']").first();
   await expect(cell).toBeVisible();

@@ -56,6 +56,8 @@ export interface ReadTask {
  setupRecheck?: string | undefined;
  /** The step that stopped the task's own setup (Code's `setupFailure`: number, command, how it ended, the scrubbed end of its output); absent when the setup finished or Code does not send it. */
  setupFailure?: NonNullable<z.infer<typeof DeveloperTaskViewSchema.shape.setupFailure>> | undefined;
+ /** Code's stop record for a task it blocked (why, what to do next, the moves it names, the failed check); the page's "This task is blocked" notice reads it. Absent when Code sends none. */
+ blocked?: NonNullable<z.infer<typeof DeveloperTaskViewSchema.shape.blocked>> | undefined;
  money?: TaskMoneyV1 | undefined;
  startupReason?: "own-machine-starting" | "unknown" | undefined;
  /** The task waits in its person's line (Code 1.21), in Code's words with its place ("Queued: starts when one of your tasks finishes (2nd in line)"). Absent on every other task. */
@@ -190,6 +192,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
  return {
   ...(raw["detail"] === "unread" ? { detailUnread: true as const } : {}),
   ...opt("setupFailure", DeveloperTaskViewSchema.shape.setupFailure.safeParse(raw["setupFailure"]).data),
+  ...opt("blocked", DeveloperTaskViewSchema.shape.blocked.safeParse(raw["blocked"]).data),
   ...opt("setupRecheck", ((line) => (line !== undefined && line.length > 0 && line.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(line) ? line : undefined))(str(raw["setupRecheck"]))),
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),

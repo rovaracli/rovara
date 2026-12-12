@@ -150,7 +150,7 @@ test("the admin AI page: Connect company AI opens the setup card's connection fo
   await page.getByRole("button", { name: "Connect company AI" }).click();
   const dialog = page.getByRole("dialog");
   // The pretend Code serves no learning-AI route, so the key section says so; Bedrock's own connection card is there; no write is made by opening it.
-  await expect(dialog.getByRole("region", { name: "Learning AI key" })).toContainText("isn't connected to Rovara Code yet");
+  await expect(dialog.getByRole("region", { name: "Learning AI key" })).toContainText("Learning AI keys isn't available on this Rovara yet");
   await dialog.getByLabel("AI provider").selectOption("bedrock");
   await expect(dialog.getByRole("region", { name: "Your own Bedrock" })).toBeVisible();
   expect(writes).toEqual([]);

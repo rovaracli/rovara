@@ -479,8 +479,9 @@ async function liveWall(context: RouteContext, filter: string, project: string |
   let read: Array<{ record: WorkSession; task: CodeTask }>;
   if (listed === undefined) read = await sessionTasksOf(context, sessions, listed);
   else {
-    const unlisted = new Map((await sessionTasksOf(context, sessions.filter((record) => !listed.has(record.taskId.toLowerCase())), listed)).map((entry) => [entry.record.sessionId, entry]));
-    read = sessions.flatMap((record) => { const task = listed.get(record.taskId.toLowerCase()), entry = task === undefined ? unlisted.get(record.sessionId) : { record, task }; return entry === undefined ? [] : [entry]; });
+    // A row that says its task waits in line but not its place (`queuedWithoutPlace`) is read whole too: the place is what the "line is full" list orders and cancels by.
+    const apart = new Map((await sessionTasksOf(context, sessions.filter((record) => { const row = listed.get(record.taskId.toLowerCase()); return row === undefined || queuedWithoutPlace(row); }), listed)).map((entry) => [entry.record.sessionId, entry]));
+    read = sessions.flatMap((record) => { const task = listed.get(record.taskId.toLowerCase()), entry = apart.get(record.sessionId) ?? (task === undefined ? undefined : { record, task }); return entry === undefined ? [] : [entry]; });
   }
   const open = read.filter((entry) => sessionStatus(entry.task) !== "stopped")
     .filter(({ task }) => filter === "needs_me" ? ["needs_person", "paused"].includes(sessionStatus(task)) : filter === "failed" ? sessionStatus(task) === "failed" : true);
