@@ -14,7 +14,7 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { ASK_CHANGES_WORDS, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
+import { ASK_CHANGES_WORDS, MESSAGE_LABEL, messageEchoWords } from "../session/stream/task-message-words.js";
 import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
@@ -101,8 +101,8 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  };
  // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
  // While a card asks for a decision the box is not on the page until "Ask for changes" (or another press that needs words) is pressed; it then opens under the card and takes focus.
- const [asked, setAsked] = useState(false), focusBox = useRef(false);
- const toWords = useCallback(() => { focusBox.current = true;setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
+ const [asked, setAsked] = useState(false), [echo, setEcho] = useState<string>(), focusBox = useRef(false);
+ const toWords = useCallback(() => { focusBox.current = true;setEcho(undefined);setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view);
@@ -110,12 +110,16 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
- const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
+ // A pull request that is ready to merge takes asks for changes (Code says so: `canMessage`) and nothing is running: Code offers no button that opens the box there, so the box sits under the card beside Merge.
+ // A card that does carry such a button keeps the usual pattern (the box opens on the press).
+ const merging = view.wait?.code === "READY_TO_MERGE", decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked || (merging && !asks));
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
- // An open pull request with nothing running takes no message (Code says so: `canMessage` false): the way to ask for changes is a comment on the pull request, said where the box would be, never nothing.
+ // An open pull request this person may not ask changes of in the app (Code says so: `canMessage` false): the way to ask is a comment on the pull request, said where the box would be, never nothing.
  const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
  const asksOnGitHub = !showBox && card === undefined && askPr !== undefined && flag(view, "canMessage") === false && view.status !== "done" && view.status !== "stopped" && view.status !== "queued";
- const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></Box>;
+ const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks || merging ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} pullRequest={merging} onSent={sent => { setAsked(false);setEcho(messageEchoWords(sent));onRefresh(); }} /></Box>;
+ // What was done with the last message sent: kept on the page after the box closes (a decision card closes it), so the person is never left without an answer.
+ const sentNote = echo !== undefined && <Text size="sm" role="status" data-testid="message-sent">{echo}</Text>;
  return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
   <Flex component="header" direction={phone ? "column" : "row"} align="flex-start" justify="space-between" gap={phone ? 8 : 16}>
    <Box miw={0}>
@@ -137,6 +141,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
   <DraftReady view={view} sessionId={sessionId} />
   {decides && showBox && messageBox}
+  {decides && sentNote}
   {asksOnGitHub && <Text inherit component="p" c="dimmed" data-testid="task-view-ask-changes">{ASK_CHANGES_WORDS} {askLink !== undefined && <Anchor href={askLink} target="_blank" rel="noopener noreferrer" {...linkProps}>Open the pull request</Anchor>}</Text>}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
@@ -149,6 +154,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    ]} />
   </Box>
   {!decides && showBox && messageBox}
+  {!decides && sentNote}
   {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
  </Stack>;
 }
