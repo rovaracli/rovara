@@ -35,6 +35,15 @@ export class WorkPage {
     this.notConnected = page.getByTestId("not-connected");
     this.fullPage = this.pane.getByRole("link", { name: "Open task", exact: true });
   }
+  /**
+   * "Open task" names the task (/app/sessions/<taskId>), which opens the task's session on the task page (12-12). The older details page these checks drive stays reachable only by
+   * its own address (&legacy=1) until it is removed: this goes there from the session the task opened.
+   */
+  async openDetails(): Promise<void> {
+    await this.fullPage.click();
+    await expect(this.page).toHaveURL(/\/(?:s|app\/sessions)\/ses_[0-9a-z]{20}$/u);
+    await this.page.goto(new URL(this.page.url()).pathname + "?view=details&legacy=1");
+  }
   async open(task?: string): Promise<void> {
     await this.page.goto(task === undefined ? ROUTES.work : `${ROUTES.work}?task=${task}`);
   }

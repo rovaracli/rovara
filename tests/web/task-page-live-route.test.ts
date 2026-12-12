@@ -43,7 +43,7 @@ function mount(path = "/app/sessions/" + ID.plan, lessonsOff = false, continuing
  const routes = appRoutes(nav.features), app = routes.find(route => route.path === "/app")!;
  const share = path.startsWith("/s/");
  const leaf = share ? routes.find(route => route.path === "/s/:id")!.children![0]! : app.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: share ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [path] });
+ const router = createMemoryRouter([{ path: share ? "/s/:id" : "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: [/\/ses_[0-9a-z]{20}(?:[?#]|$)/u.test(path) || path.includes("legacy=1") ? path : path + (path.includes("?") ? "&" : "?") + "view=details&legacy=1"] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
  return { ...f, ...ui, query, fail(status: number) { readStatus = status; }, close() { ui.unmount();router.dispose();query.clear(); } };

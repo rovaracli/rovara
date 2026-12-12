@@ -21,7 +21,8 @@ import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
-import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
+import { ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
+import { ActivityPanel } from "./activity.js";
 import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 
 /** Said when this Rovara Code does not serve the task page (Code answered "route not found"): the honest error, never Cloud's earlier page. */
@@ -134,7 +135,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
     { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} onPicture={setPicture} /> },
     { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} onPicture={setPicture} /> },
     { value: "plan", label: "Plan", content: tab === "plan" ? <PlanPanel taskId={view.id} /> : null },
-    { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} /> : null },
+    { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} version={view.version} repositories={view.prs.map(pr => pr.repo)} /> : null },
    ]} />
   </Box>
   {!decides && showBox && messageBox}

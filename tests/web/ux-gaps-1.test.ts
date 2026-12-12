@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { renderHook, screen, waitFor } from "@testing-library/react";
 import type { ActivityEvent, ActivityOperation } from "@agentx/contracts/web";
 import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
+import { onlyActivity, renderActivity } from "./support/live-activity.js";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { useAgents } from "../../packages/ui/src/api/agents.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -17,7 +17,6 @@ import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { projectFixture } from "./support/project-fixture.js";
 import { renderUi } from "./support/render.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
 afterEach(() => { vi.useRealTimers(); });
 const AT = "2026-12-01T10:00:00.000Z";
@@ -56,8 +55,8 @@ describe("the agent's activity in plain words", () => {
   it("the panel shows no 'Step running.' line and names its steps in words", async () => {
     const OP: ActivityOperation = { operationId: "op-1", kind: "prepare", status: "RUNNING", createdAt: AT };
     const events: ActivityEvent[] = [{ operationId: "op-1", sequence: 1, type: "lifecycle", timestamp: AT, payload: { status: "RUNNING" } }, { operationId: "op-1", sequence: 2, type: "progress", timestamp: AT, payload: { message: "Getting the repository ready." } }];
-    const f = fakeHost(async () => ({ status: 200, body: { operations: [OP], events, cursor: "c1", active: false } }));
-    renderUi(h(AppHostProvider, { host: f.host, children: h(ActivityPanel, { id: SESSION_FIXTURE_ID }) }));
+    const f = fakeHost(onlyActivity(async () => ({ status: 200, body: { operations: [OP], events, cursor: "c1", active: false } })));
+    renderActivity(f.host);
     const log = await screen.findByTestId("activity-log");
     await screen.findByText("Getting the repository ready.");
     expect(log.textContent).toContain("Getting ready · running");

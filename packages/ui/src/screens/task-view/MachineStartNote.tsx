@@ -11,8 +11,8 @@ function useMinuteClock(): number {
 
 export function MachineStartNote({ startedAt, stop, now }: { startedAt: string | number | undefined; stop?: ReactNode; now?: number }) {
  const clock = useMinuteClock(), line = machineStartWords(startedAt, now ?? clock);
- return <Group gap={8} my={8} fz="xs" c="var(--rv-muted, #5b6778)" role="status" data-testid="machine-start" data-slow={line.slow ? "true" : "false"}>
-  <Box component="span" w={8} h={8} bg="var(--rv-accent, #244fc2)" opacity={0.6} aria-hidden="true" style={{ borderRadius: "50%" }} />
+ return <Group gap={8} my={8} fz="xs" c="dimmed" role="status" data-testid="machine-start" data-slow={line.slow ? "true" : "false"}>
+  <Box component="span" w={8} h={8} bg="var(--rv-accent)" opacity={0.6} aria-hidden="true" style={{ borderRadius: "50%" }} />
   <span>{line.words}</span>
   {line.slow && stop}
  </Group>;

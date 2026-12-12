@@ -45,3 +45,20 @@ it("a refusal, a missing task and an unreadable answer all read as not found, an
   f.close();
  }
 });
+
+// 12-12: an older page address that names the task itself (`/app/sessions/<taskId>`, the sidebar's link for a task with no session yet) opens the task's session on the task page, never the old details page.
+it("an address of the task itself opens the task's session, as /t/<task> does; the old details page stays only behind its own &legacy=1", async () => {
+ const { SessionStreamScreen } = await import("../../packages/ui/src/screens/session/stream/SessionStreamScreen.js");
+ const f = fakeHost(async () => ({ status: 200, body: { sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } })), navigate = vi.spyOn(f.host, "navigate");
+ const router = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/app/sessions/" + TASK] });
+ const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(RouterProvider, { router }) }));
+ await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
+ expect(f.request.mock.calls.map(([request]) => request.method + " " + request.path)).toEqual(["POST /v1/app/tasks/" + TASK + "/open"]);
+ expect(screen.queryByTestId("task-page")).toBeNull();
+ ui.unmount();router.dispose();
+ // Anything that is neither a session nor a task reads as not found.
+ const other = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/app/sessions/not-a-task"] });
+ const second = renderUi(h(AppHostProvider, { host: fakeHost().host, children: h(RouterProvider, { router: other }) }));
+ await screen.findByTestId("not-found");
+ second.unmount();other.dispose();
+});

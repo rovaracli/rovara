@@ -7,12 +7,8 @@ import type { ActivityEvent, ActivityOperation, SessionActivityItem } from "@age
 import { rovaraWords } from "../../packages/ui/src/text/rovara-words.js";
 import { taskWords } from "../../packages/ui/src/text/task-words.js";
 import { messageParts, plainAgentWords, plainNote, withoutRepeatedPlanNotes } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
+import { onlyActivity, renderActivity } from "./support/live-activity.js";
 import { fakeHost } from "./support/fake-host.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { h } from "./support/h.js";
-import { renderUi } from "./support/render.js";
 
 const AT = "2026-12-04T10:00:00.000Z";
 const NEW_WORDS = "Some checks failed or couldn't be run.";
@@ -66,8 +62,8 @@ it("the activity panel says a step's repeated retry line once and keeps each ste
   const ops: ActivityOperation[] = [{ operationId: "op-1", kind: "plan", status: "SUCCEEDED", createdAt: AT }, { operationId: "op-2", kind: "plan_revision", status: "SUCCEEDED", createdAt: AT }];
   const progress = (operationId: string, sequence: number, message: string): ActivityEvent => ({ operationId, sequence, type: "progress", timestamp: AT, payload: { message } });
   const events = [progress("op-1", 1, ASKED), progress("op-1", 2, ASKED), progress("op-1", 3, GAVE_UP), progress("op-2", 1, ASKED), progress("op-2", 2, GAVE_UP)];
-  const f = fakeHost(async () => ({ status: 200, body: { operations: ops, events, cursor: "c1", active: false } }));
-  renderUi(h(AppHostProvider, { host: f.host, children: h(ActivityPanel, { id: SESSION_FIXTURE_ID }) }));
+  const f = fakeHost(onlyActivity(async () => ({ status: 200, body: { operations: ops, events, cursor: "c1", active: false } })));
+  renderActivity(f.host);
   const log = await screen.findByTestId("activity-log");
   await screen.findAllByText(ASKED);
   expect(screen.getAllByText(ASKED)).toHaveLength(2);

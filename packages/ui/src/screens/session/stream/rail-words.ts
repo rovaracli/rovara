@@ -45,6 +45,8 @@ export function stageLineWords(text: string, ended?: "failed" | "stopped"): stri
 
 const STEP_STATUS = /^([A-Za-z][\w ]*?) · (accepted|queued|running|succeeded|failed|cancelled|canceled)$/iu;
 const STEP_ALONE = /^Step (accepted|queued|running|succeeded|failed|cancelled|canceled)\.$/iu;
+/** A timeline line that only says how a step is going ("Prepare · running", "Step running."): the activity's own step line already says it. */
+export const isStepStatusLine = (text: string): boolean => STEP_STATUS.test(text.trim()) || STEP_ALONE.test(text.trim());
 /**
  * A line of the task's own timeline in plain words: "Prepare · accepted" reads "Getting the project ready · waiting to start", "Task · succeeded" reads "Working on the task · done",
  * and "Step running." reads "This step is running." A "Now at <stage>" line that is no longer the task's present (`past`) reads "Started <what>", never "Now". Any other line is returned as it was.
@@ -225,3 +227,74 @@ export function changedFileRows(served: readonly { repository: string; path: str
  }
  return [...rows.values()];
 }
+
+// The live stream on the task page (12-12, restored from 0069edb62^): what a tool call did in one plain line, and the words of a failed one. The arguments themselves stay behind Details.
+
+/** One activity item's key: its operation, its sequence and its kind. */
+export const activityKey = (item: SessionActivityItem): string => item.operationId + ":" + String(item.sequence) + ":" + item.kind;
+
+const fieldsOf = (args: string): Record<string, unknown> | undefined => {
+ try {
+  const value = JSON.parse(args) as unknown;
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+ } catch { return undefined; }
+};
+/** One string argument of a tool call; a call cut short by the clip is not valid JSON, so its first such field is still found. */
+function field(args: string, keys: readonly string[]): string | undefined {
+ const fields = fieldsOf(args);
+ for (const key of keys) {
+  const value = fields?.[key];
+  if (typeof value === "string" && value !== "") return value;
+  if (fields === undefined) {
+   const found = new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`, "u").exec(args)?.[1];
+   if (found !== undefined && found !== "") return found.replaceAll("\\/", "/");
+  }
+ }
+ return undefined;
+}
+const PATH_KEYS = ["path", "file_path", "filePath", "file", "filename"] as const;
+const EDIT = new Set(["edit", "str_replace", "str_replace_editor", "apply_patch", "multi_edit", "multiedit", "replace", "patch"]);
+const WRITE = new Set(["write", "create", "create_file", "write_file", "save"]);
+const READ = new Set(["read", "read_file", "view", "open", "cat"]);
+const RUN = new Set(["bash", "shell", "sh", "exec", "run", "command", "run_command", "execute", "terminal"]);
+const LIST = new Set(["ls", "list", "list_files"]);
+const SEARCH = new Set(["grep", "search", "find", "glob", "rg", "ripgrep", "find_files"]);
+/** What an agent's "submit ..." tool call means to a person: it handed its work to Rovara. */
+const SUBMIT_WORDS: Readonly<Record<string, string>> = { understanding: "Shared its understanding of the request", "plan check": "Reported what the plan check found", plan: "Handed in the plan" };
+const SHORT = 60;
+const short = (text: string): string => (text.length <= SHORT ? text : text.slice(0, SHORT - 1) + "…");
+
+/** The path a tool call is about, repo-relative, or undefined when its arguments name none. */
+export function toolPath(args: string, repos: RepoNames = NO_REPOS): string | undefined {
+ const path = field(args, PATH_KEYS);
+ return path === undefined ? undefined : repoRelative(path, repos);
+}
+
+/** What a tool call did, as one plain line a person reads ("Edited README.md", "Ran a command", "Submitted the plan check"). Never the arguments themselves. */
+export function toolSummary(name: string, args: string, repos: RepoNames = NO_REPOS): string {
+ const key = name.trim().toLowerCase(), path = toolPath(args, repos);
+ if (EDIT.has(key)) return path === undefined ? "Edited a file" : "Edited " + path;
+ if (WRITE.has(key)) return path === undefined ? "Wrote a file" : "Wrote " + path;
+ if (READ.has(key)) return path === undefined ? "Read a file" : "Read " + path;
+ if (RUN.has(key)) return "Ran a command";
+ if (LIST.has(key)) return path === undefined ? "Listed files" : "Listed " + path;
+ if (SEARCH.has(key)) {
+  const pattern = field(args, ["pattern", "query"]);
+  // A pattern with no letters or digits in it ("**/*") is "everything": say that, not the glob.
+  if (pattern === undefined) return "Searched the code";
+  return /[\p{L}\p{N}]/u.test(pattern) ? "Searched for " + short(repoRelative(pattern, repos)) : "Looked through the project's files";
+ }
+ const submitted = /^submit[\s_-]+(.+)$/u.exec(key)?.[1];
+ if (submitted !== undefined) { const what = submitted.replace(/[_-]+/gu, " ").trim();return SUBMIT_WORDS[what] ?? "Handed in the " + what; }
+ return "Used " + spaced(key).toLowerCase();
+}
+
+/** The words a failed tool call gives for its failure: an `error` or `message` field when the result is JSON, else its first line, clipped. */
+export function failureLine(result: string): string {
+ const fields = fieldsOf(result), said = fields === undefined ? undefined : [fields["error"], fields["message"]].find((value): value is string => typeof value === "string" && value !== "");
+ const line = (said ?? result).split(/\r?\n/u).find(each => each.trim() !== "")?.trim() ?? "";
+ return line.length <= 160 ? line : line.slice(0, 159) + "…";
+}
+
+/** The parts of a message the stream draws: `messageParts` without the plan's JSON, which only the Plan panel reads. */
+export function shownParts(text: string): MessagePart[] { return messageParts(text).filter(part => !(part.kind === "folded" && part.label === PLAN_AS_DATA)); }

@@ -4,13 +4,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import type { ActivityEvent } from "@agentx/contracts/web";
-import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
+import { onlyActivity, renderActivity } from "./support/live-activity.js";
 import { fakeHost } from "./support/fake-host.js";
-import { renderUi } from "./support/render.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { h } from "./support/h.js";
 
 afterEach(() => { vi.useRealTimers(); });
 const OP = { operationId: "op-1", kind: "task", step: "build", status: "RUNNING", createdAt: "2026-12-04T10:00:00.000Z" };
@@ -19,12 +14,12 @@ const message = (sequence: number, text: string): ActivityEvent => ({ operationI
 it("a read of the activity that never answers does not stop the feed: the next lines still show", async () => {
  vi.useFakeTimers();
  let reads = 0;
- const f = fakeHost(async () => {
+ const f = fakeHost(onlyActivity(async () => {
   reads++;
   if (reads === 2) return new Promise<never>(() => undefined);
   return { status: 200, body: { operations: [OP], events: reads === 1 ? [message(1, "Writing the first part")] : [message(1, "Writing the first part"), message(2, "Writing the second part")], cursor: "c" + String(reads), active: true } };
- });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
+ }));
+ const ui = renderActivity(f.host);
  try {
   await act(async () => { await vi.advanceTimersByTimeAsync(500); });
   expect(screen.queryByText("Writing the first part")).not.toBeNull();

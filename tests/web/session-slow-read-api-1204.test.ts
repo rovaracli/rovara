@@ -8,11 +8,7 @@ import { meFixture } from "./support/fixtures.js";
 import { createTaskSessionApi } from "../../packages/ui/src/api/sessions.js";
 import { readSessionIdentity, IDENTITY_JOIN_MAX_MS } from "../../packages/ui/src/api/session-safety.js";
 import { firstAnswer } from "../../packages/ui/src/api/first-answer.js";
-import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
-import { renderUi } from "./support/render.js";
-import { h } from "./support/h.js";
+import { onlyActivity, renderActivity } from "./support/live-activity.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 
@@ -127,13 +123,13 @@ const OP = { operationId: "op-1", kind: "task", step: "build", status: "RUNNING"
 const progress = (sequence: number, text: string) => ({ operationId: "op-1", sequence, type: "progress", timestamp: `2026-12-04T10:00:${String(sequence).padStart(2, "0")}.000Z`, payload: { type: "message_end", message: { role: "assistant", content: [{ type: "text", text }] } } });
 function panel(delay: (n: number) => number) {
  let reads = 0;
- const f = fakeHost(async () => {
+const f = fakeHost(onlyActivity(async () => {
   const n = reads++, ms = delay(n);
   if (ms === Infinity) return new Promise<never>(() => undefined);
   await wait(ms);
   return { status: 200, body: { operations: [OP], events: n === 0 ? [progress(1, "Writing the first part")] : [progress(1, "Writing the first part"), progress(2, "Writing the second part")], cursor: "c" + String(n), active: true } };
- });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(MantineAppearance, null, h(ActivityPanel, { id: SESSION_FIXTURE_ID })) }));
+ }));
+ const ui = renderActivity(f.host);
  return { ui, reads: () => reads };
 }
 

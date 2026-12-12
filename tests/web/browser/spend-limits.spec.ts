@@ -21,12 +21,15 @@ test("Spending limits shows nightly upkeep and the answers limit with their defa
   await serve(page);
   const admin = new AdminPage(page);
   await admin.open("/app/admin/money/limits");
-  await expect(admin.heading("Spending limits")).toBeVisible();
-  await expect(page.getByTestId("spend-upkeep-default")).toHaveText("Nightly upkeep, each project, each month: $25.00");
-  await expect(page.getByTestId("spend-answers-default")).toHaveText("Answers, the company, each month: $20.00");
-  await expect(page.getByTestId("spend-upkeep-about")).toContainText("This can only lower what the project's and the company's limits already allow.");
-  await expect(page.getByTestId("spend-answers-about")).toContainText("on the company's own AI key");
-  await expect(page.getByTestId("spend-upkeep-table").getByRole("row", { name: /evals-api/u })).toContainText("$10");
+  // The one Limits page (one-plan C.9): the defaults are rows of the one table "Every limit, from the company down", the two own-limit tables follow in their own sections.
+  await expect(admin.heading("Limits")).toBeVisible();
+  const table = page.getByRole("table", { name: "Every limit, from the company down" });
+  await expect(table.getByRole("row", { name: /^Nightly checks, each project, each month/u })).toContainText("$25.00");
+  await expect(table.getByRole("row", { name: /^Answers, each month/u })).toContainText("$20.00");
+  const upkeep = page.getByRole("region", { name: "Nightly upkeep: projects with their own limit" });
+  await expect(upkeep).toContainText("This can only lower what the project's and the company's limits already allow.");
+  await expect(upkeep.getByRole("row", { name: /evals-api/u })).toContainText("$10");
+  await expect(page.getByRole("region", { name: "Answers: the company's own limit" })).toContainText("on the company's own AI key");
   // The answers limit has no id to type: just the amount.
   const form = page.getByRole("form", { name: "Set the answers limit" });
   await expect(form.getByLabel(/Monthly limit for this company/u)).toBeVisible();

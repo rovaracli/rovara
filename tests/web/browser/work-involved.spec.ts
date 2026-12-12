@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./fixtures.js";
 import { HomePage, WorkPage } from "./pages/index.js";
 import { FAKE_CODE_URL } from "./pages/lessons.js";
 
-// The tasks the person was ADDED to (web task channel K4), on the pretend Code: their own rows on Work (the rebuilt table has no groups), and a short list on Home. The pretend Code keeps its state in memory,
+// The tasks the person was ADDED to (web task channel K4), on the pretend Code: their own rows on Work (the rebuilt table has no groups); Today does not list them. The pretend Code keeps its state in memory,
 // so every spec puts it back as it was.
 const INVOLVED_TASK = "Migrate the invoices table";
 const OWN_TASK = "Speed up the search index";
@@ -43,15 +43,18 @@ test("Work shows nothing extra and no error when Code does not serve the involve
   }
 });
 
-test("Home lists the tasks I was added to and each opens in Work", async ({ page }) => {
+test("Today is the person's own work: a task I was added to is not listed there, and Tasks in the sidebar opens it in Work", async ({ page }) => {
+  // One-plan Today (Needs you, Working, Recently done) replaced Home and its short list of involved tasks: those tasks live under Involved in Work.
   const added = await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
   const home = new HomePage(page);
   await home.open();
   await home.expectLoaded();
-  const section = page.getByTestId("home-involved");
-  await expect(section).toBeVisible();
-  await expect(section.getByRole("link", { name: new RegExp(INVOLVED_TASK, "u") })).toBeVisible();
-  await section.getByRole("link", { name: new RegExp(INVOLVED_TASK, "u") }).click();
+  await expect(home.root).not.toContainText(INVOLVED_TASK);
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Tasks", exact: true }).click();
+  const work = new WorkPage(page);
+  await work.expectLoaded();
+  await expect(work.rowByTitle(INVOLVED_TASK)).toBeVisible();
+  await work.rowByTitle(INVOLVED_TASK).click();
   await expect(page).toHaveURL(new RegExp(`/app/live\\?task=${added.taskId}`, "u"));
-  await expect(new WorkPage(page).paneTitle).toHaveText(INVOLVED_TASK);
+  await expect(work.paneTitle).toHaveText(INVOLVED_TASK);
 });
