@@ -32,6 +32,13 @@ describe("the machine-start line", () => {
   expect(machineStartWords("not a time", NOW.getTime()).slow).toBe(false);
   expect(bannedWordsIn(`${MACHINE_START_WORDS} ${MACHINE_SLOW_WORDS}`)).toEqual([]);
  });
+ it("is coloured by the app's muted-text token, which the dark theme sets (an unset token leaves light grey on a dark page)", () => {
+  renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime() })));
+  const note = screen.getByTestId("machine-start");
+  expect(note.getAttribute("style") ?? "").not.toContain("--rv-muted");
+  expect(note.getAttribute("style") ?? "").toContain("--mantine-color-dimmed");
+ });
+
  it("draws the screen's Stop beside the line only once the wait is longer than usual", () => {
   const stop = h("button", null, "Stop");
   const early = renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop })));
