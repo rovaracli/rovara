@@ -1,6 +1,6 @@
 import { z } from "zod";
 /** The kinds of entry, closed: a new kind is a contract change. */
-export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder"];
+export declare const TASK_LOG_KINDS: readonly ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder", "design_first"];
 export type TaskLogKind = (typeof TASK_LOG_KINDS)[number];
 /** Where an answer or an approval was given. */
 export declare const TASK_LOG_SURFACES: readonly ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
@@ -209,6 +209,20 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>;
     key: z.ZodString;
     at: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"design_first">;
+    by: z.ZodString;
+    surface: z.ZodEnum<{
+        slack: "slack";
+        github: "github";
+        jira: "jira";
+        linear: "linear";
+        mcp: "mcp";
+        web: "web";
+        cli: "cli";
+    }>;
+    key: z.ZodString;
+    at: z.ZodString;
 }, z.core.$strict>], "kind">;
 export type TaskLogEntry = z.infer<typeof TaskLogEntrySchema>;
 export type TaskLogEntryOf<Kind extends TaskLogKind> = Extract<TaskLogEntry, {
@@ -395,6 +409,20 @@ export declare const TaskLogViewSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         kind: z.ZodLiteral<"reminder">;
         what: z.ZodLiteral<"admins">;
+        by: z.ZodString;
+        surface: z.ZodEnum<{
+            slack: "slack";
+            github: "github";
+            jira: "jira";
+            linear: "linear";
+            mcp: "mcp";
+            web: "web";
+            cli: "cli";
+        }>;
+        key: z.ZodString;
+        at: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"design_first">;
         by: z.ZodString;
         surface: z.ZodEnum<{
             slack: "slack";

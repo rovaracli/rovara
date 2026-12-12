@@ -190,12 +190,12 @@ export declare const CHEAPER_PERCENT = 10;
 /** "New here": launched under this many days ago, or run on fewer than this many tasks. */
 export declare const NEW_HERE_DAYS = 30;
 export declare const NEW_HERE_TASKS = 20;
-/** A model's price for one Rovara call, in US dollars (a model with no cached-input or cache-write price pays its input price on those tokens). */
-export declare function callPriceOf(price: NonNullable<SlotCandidate["priceUsdPerMillion"]>): number;
+/** A model's price for one Rovara call, in US dollars (a model with no cached-input or cache-write price pays its input price on those tokens; so does one with no prompt cache, when `model` is named). */
+export declare function callPriceOf(price: NonNullable<SlotCandidate["priceUsdPerMillion"]>, model?: ModelIdentifier): number;
 /**
  * The same price in whole micro-dollars: tokens times dollars per million tokens IS micro-dollars, so the sum needs no division. The rule compares these integers, never floats (60% and 50% of a price are then exact).
  */
-export declare function callMicrosOf(price: NonNullable<SlotCandidate["priceUsdPerMillion"]>): number;
+export declare function callMicrosOf(price: NonNullable<SlotCandidate["priceUsdPerMillion"]>, model?: ModelIdentifier): number;
 /**
  * Whether a model is open-weight or from an own endpoint, which has no maker ladder and is placed by the probe alone (section 2.6): any model that is not a closed maker's own. Read from the maker (the model's id names it, over Anthropic's
  * and OpenAI's own keys, Bedrock or OpenRouter; else the list's `maker` word), never from a list of open model names. A model whose maker Rovara cannot tell is open: it stays out of a proposal until the probe has cleared it.

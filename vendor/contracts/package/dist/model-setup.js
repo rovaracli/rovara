@@ -9,7 +9,7 @@
 // Pure: no model id, rating or price table lives here. Every model in a setup is one a person set; every proposal is computed from the offered list the caller hands in.
 import { z } from "zod";
 import { ModelIdentifierSchema } from "./models.js";
-import { canonicalModelName, modelCompany } from "./models-node.js";
+import { canonicalModelName, modelCompany, modelHasPromptCache } from "./models-node.js";
 import { STAGE_IDS } from "./stage-model-shared.js";
 /** The slots of a setup. */
 export const SETUP_SLOTS = ["strong", "fast"];
@@ -95,16 +95,18 @@ export const CHEAPER_PERCENT = 10;
 /** "New here": launched under this many days ago, or run on fewer than this many tasks. */
 export const NEW_HERE_DAYS = 30;
 export const NEW_HERE_TASKS = 20;
-/** A model's price for one Rovara call, in US dollars (a model with no cached-input or cache-write price pays its input price on those tokens). */
-export function callPriceOf(price) {
-    return callMicrosOf(price) / 1_000_000;
+/** A model's price for one Rovara call, in US dollars (a model with no cached-input or cache-write price pays its input price on those tokens; so does one with no prompt cache, when `model` is named). */
+export function callPriceOf(price, model) {
+    return callMicrosOf(price, model) / 1_000_000;
 }
 /**
  * The same price in whole micro-dollars: tokens times dollars per million tokens IS micro-dollars, so the sum needs no division. The rule compares these integers, never floats (60% and 50% of a price are then exact).
  */
-export function callMicrosOf(price) {
+export function callMicrosOf(price, model) {
     const mix = PROPOSAL_CALL_MIX;
-    return Math.round(mix.input * price.input + mix.output * price.output + mix.cacheRead * (price.cacheRead ?? price.input) + mix.cacheWrite * (price.cacheWrite ?? price.input));
+    // The one per-model cache rule: a model with no prompt cache pays the full input price on the tokens a cached model reads or writes; a model not named keeps the listed cache prices.
+    const cached = model === undefined || modelHasPromptCache(model);
+    return Math.round(mix.input * price.input + mix.output * price.output + mix.cacheRead * (cached ? price.cacheRead ?? price.input : price.input) + mix.cacheWrite * (cached ? price.cacheWrite ?? price.input : price.input));
 }
 /** `price` is at or under `percent` of `of`, both in whole micro-dollars (integers only: no float boundary). */
 const atOrUnder = (price, of, percent) => price * 100 <= of * percent;
@@ -185,7 +187,7 @@ function referenceLadder(reference) {
     for (const candidate of reference) {
         if (candidate.priceUsdPerMillion === undefined || candidate.retired === true || candidate.open === true)
             continue;
-        const list = callMicrosOf(candidate.priceUsdPerMillion);
+        const list = callMicrosOf(candidate.priceUsdPerMillion, candidate.model);
         priced.push({ candidate, list, real: list, maker: makerOf(candidate) });
     }
     return priced;
@@ -196,7 +198,7 @@ function pricedCandidates(candidates, nowMs) {
     for (const candidate of candidates) {
         if (!isProposable(candidate, nowMs))
             continue;
-        const list = callMicrosOf(candidate.priceUsdPerMillion);
+        const list = callMicrosOf(candidate.priceUsdPerMillion, candidate.model);
         const entry = { candidate, list, real: Math.round(list * (1 + Math.max(0, candidate.extraRounds ?? 0))), maker: makerOf(candidate) };
         const seen = priced.get(nameKey(candidate));
         if (seen === undefined || entry.list < seen.list)

@@ -19,8 +19,8 @@ export declare const TASK_PR_STATES: readonly ["draft", "open", "merged", "close
 export declare const TASK_PR_CHECKS: readonly ["pass", "fail", "pending", "none"];
 export declare const TASK_VIEW_TITLE_MAX = 80;
 export declare const TASK_VIEW_HEADLINE_MAX = 140;
-/** At most this many secondary actions (e.g. Request changes, Stop). */
-export declare const TASK_VIEW_SECONDARY_MAX = 2;
+/** At most this many secondary actions (e.g. Request changes, Design first, Reject). Three, so Reject stays on a plan card that also offers Design first (Code API 1.47, still unreleased). */
+export declare const TASK_VIEW_SECONDARY_MAX = 3;
 export type TaskViewPullRequest = {
     repo: string;
     url: string;

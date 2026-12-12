@@ -18,8 +18,8 @@ export const TASK_PR_STATES = ["draft", "open", "merged", "closed"];
 export const TASK_PR_CHECKS = ["pass", "fail", "pending", "none"];
 export const TASK_VIEW_TITLE_MAX = 80;
 export const TASK_VIEW_HEADLINE_MAX = 140;
-/** At most this many secondary actions (e.g. Request changes, Stop). */
-export const TASK_VIEW_SECONDARY_MAX = 2;
+/** At most this many secondary actions (e.g. Request changes, Design first, Reject). Three, so Reject stays on a plan card that also offers Design first (Code API 1.47, still unreleased). */
+export const TASK_VIEW_SECONDARY_MAX = 3;
 const usd = z.number().finite().nonnegative();
 const PullRequestSchema = z.looseObject({
     repo: z.string().min(1).max(256), url: z.string().max(2048), number: z.number().int().positive(), state: z.enum(TASK_PR_STATES), checks: z.enum(TASK_PR_CHECKS).catch("none"),

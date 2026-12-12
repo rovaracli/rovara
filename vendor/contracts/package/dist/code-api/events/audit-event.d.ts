@@ -108,6 +108,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "decision.approved_anyway": "decision.approved_anyway";
         "decision.changes_requested": "decision.changes_requested";
         "decision.rejected": "decision.rejected";
+        "design.first_chosen": "design.first_chosen";
         "environment.saved": "environment.saved";
         "eval.approve_requested": "eval.approve_requested";
         "eval.health_claimed": "eval.health_claimed";

@@ -234,6 +234,15 @@ export declare function forbiddenModelMatcher(forbidden: readonly ModelIdentifie
 /** Whether two models read as the same one for an independence rule: equal canonical names, or either is an unrecognised Bedrock id, which can never be shown to differ. */
 export declare function sameModelOrUnrecognised(left: ModelIdentifier, right: ModelIdentifier): boolean;
 /**
+ * Whether calls to this model get a cache discount. Claude on the Anthropic key or Bedrock InvokeModel does (the gateway sends cache markers). OpenAI and OpenRouter cache automatically and the gateway bills their
+ * `cached_tokens` (model-gateway `agent-openai.ts`, `agent-openai-responses.ts`), so their models keep the discount too (priced at the cache-read price, else the input price). Every other model (Nova, GLM, Kimi
+ * and the rest on Bedrock Converse) gets none from us: `rovara-ai-call.ts` sends no cache marker. The one rule every cost mix prices by.
+ */
+export declare const modelHasPromptCache: (model: {
+    provider: string;
+    modelId: string;
+}) => boolean;
+/**
  * The company that trained a model, whichever route reaches it: an Anthropic id over Bedrock or OpenRouter is
  * still Anthropic's. Bedrock's own vendors (Amazon Nova, Meta, Mistral, DeepSeek, OpenAI, Qwen, Cohere) are read from the id, with or without a region prefix.
  * Anything unrecognised is `other`, so a "different company" check never treats two
