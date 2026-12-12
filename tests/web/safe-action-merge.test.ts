@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SessionViewReaderSchema } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { MergeSection } from "../../packages/ui/src/screens/session/MergeSection.js";
-import { withClaim } from "../../packages/ui/src/screens/session/merge-pending.js";
 import { workspaceTask } from "../../packages/ui/src/screens/session/workspace-types.js";
 import { workspaceFixture } from "./support/workspace-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -35,21 +34,6 @@ function setup(post: () => Promise<typeof success>, state: () => "open" | "close
 }
 async function confirm() { fireEvent.click(await screen.findByRole("button", { name: /^Merge #42/u }));return within(await screen.findByRole("dialog")).getByRole("button", { name: "Press Merge" }); }
 afterEach(() => { vi.useRealTimers();vi.restoreAllMocks();localStorage.clear(); });
-it("mounted Merge timeout retains pending across reload, releases claim/busy, ignores late success and never posts twice", async () => {
- let answer!: (response: typeof success) => void;
- const f = setup(() => new Promise(resolve => { answer = resolve; }));const first = f.mount(), button = await confirm();
- vi.useFakeTimers();fireEvent.click(button);
- await act(async () => { await vi.advanceTimersByTimeAsync(119_999); });
- expect(f.posts()).toHaveLength(1);expect(localStorage.getItem(key)).not.toBeNull();
- expect(await withClaim(subject, () => true)).toEqual({ kind: "busy" });
- await act(async () => { await vi.advanceTimersByTimeAsync(1); });
- expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false);
- const claim = await withClaim(subject, () => true);expect(claim.kind).toBe("done");if (claim.kind === "done") claim.release();
- await act(async () => { answer(success);await vi.advanceTimersByTimeAsync(0); });
- expect(localStorage.getItem(key)).not.toBeNull();expect(f.posts()).toHaveLength(1);
- first.unmount();vi.useRealTimers();f.mount();
- await screen.findByRole("button", { name: "Check again" });expect(screen.queryByRole("button", { name: /^Merge #42/u })).toBeNull();expect(f.posts()).toHaveLength(1);
-});
 it("mounted Merge cannot clear pending from an accepted record whose exact readback failed", async () => {
  const f = setup(async () => success);f.mount();const button = await confirm(), original = Storage.prototype.setItem.bind(localStorage);
  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name, value) { original(name, name.startsWith("rovara.merge.accepted.v1:") ? JSON.stringify({ ...JSON.parse(value) as Record<string, unknown>, words: "altered" }) : value); });
@@ -126,17 +110,6 @@ it.each(["changed request id", "unavailable pending", "unreadable pending"])("N1
   await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false));
  } else expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
  expect(read(key)).toBe(fault === "unreadable pending" ? "unreadable" : pendingRaw);expect(f.posts()).toHaveLength(1);
-});
-it("mounted Merge maps busy to another-tab words without a GitHub fallback", async () => {
- const f = setup(async () => success);f.mount();const button = await confirm();
- const held = await withClaim(subject, () => true);expect(held.kind).toBe("done");
- try {
-  fireEvent.click(button);
-  const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toBe("Another tab is merging this task right now. Nothing was sent here.");
-  expect(alert.textContent).not.toContain("GitHub");expect(screen.queryByRole("dialog")).toBeNull();
-  expect(f.posts()).toHaveLength(0);expect(localStorage.getItem(key)).toBeNull();
- } finally { if (held.kind === "done") held.release(); }
 });
 it.each(["unsupported", "failed"] as const)("mounted Merge maps %s claim to the existing closed GitHub path", async kind => {
  const f = setup(async () => success);f.mount();const button = await confirm();

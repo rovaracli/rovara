@@ -7,7 +7,6 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { renderHook, screen, waitFor } from "@testing-library/react";
 import type { ActivityEvent, ActivityOperation } from "@agentx/contracts/web";
 import { isTechnicalNote, messageParts, plainNote, statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { StreamActivityItem } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { useAgents } from "../../packages/ui/src/api/agents.js";
@@ -27,7 +26,6 @@ const PLAN = "Now I have what I need.\n\n```agentx-plan\n{\n  \"schemaVersion\":
 describe("the agent's activity in plain words", () => {
   it("names the steps and their status the way a person says them", () => {
     expect(stepWords("prepare")).toBe("Getting the project ready");
-    expect(stepWords("task")).toBe("Working on the task");
     expect(stepWords("plan_critic")).toBe("Checking the plan");
     expect(stepWords("deploy_check")).toBe("Deploy check");
     expect(statusWords("ACCEPTED")).toBe("waiting to start");
@@ -54,23 +52,6 @@ describe("the agent's activity in plain words", () => {
     expect(plainNote("The plan cites code that does not match the files; the agent is asked to answer again.")).toBe("The plan cites code that does not match the files; the agent is asked to answer again.");
   });
 
-  it("the stream draws the step in words, folds the plan, and folds the engineer note", () => {
-    const step = renderUi(h(StreamActivityItem, { item: { kind: "step", operationId: "o", sequence: 0, at: AT, label: "prepare", status: "ACCEPTED" } }));
-    expect(step.container.textContent).toBe("Getting the project ready · waiting to start");
-    step.unmount();
-    const message = renderUi(h(StreamActivityItem, { item: { kind: "message", role: "assistant", operationId: "o", sequence: 1, at: AT, text: PLAN } }));
-    // The plan's JSON is for the Plan panel's draft, not the feed: only the prose around it is drawn, and no fold or label for it.
-    expect(message.container.textContent).toContain("Now I have what I need.");
-    expect(message.container.textContent).toContain("That is the plan.");
-    expect(message.container.textContent).not.toContain("schemaVersion");
-    expect(message.container.textContent).not.toContain("Show the plan as data");
-    expect(message.container.querySelector("details")).toBeNull();
-    message.unmount();
-    const note = renderUi(h(StreamActivityItem, { item: { kind: "note", operationId: "o", sequence: 2, at: AT, text: "skipped the context file of the-app: no usable base commit" } }));
-    expect(note.container.querySelector("summary")!.textContent).toBe("What Rovara could read of the project");
-    expect(note.container.querySelector("details")!.open).toBe(false);
-    note.unmount();
-  });
 
   it("the panel shows no 'Step running.' line and names its steps in words", async () => {
     const OP: ActivityOperation = { operationId: "op-1", kind: "prepare", status: "RUNNING", createdAt: AT };

@@ -2,7 +2,7 @@
 // are Code's, never worked out here. It is built from ONE read, the person's task list (`/v1/app/sessions`, whose rows carry the row view): no per-row reads and no second count, so the page draws at once
 // and the sidebar's number is this list's (W1211-01/02/09: the old count's extra reads made the page wait about 12 s and let the badge say 15 while the page said 0). A row with no view is not listed.
 import { useMemo } from "react";
-import type { TaskRowView, TaskViewAction, TaskViewStatus } from "@agentx/contracts/web";
+import type { TaskRowProof, TaskRowView, TaskViewAction, TaskViewStatus } from "@agentx/contracts/web";
 import { useWorkTasks, waitsInLine, type ReadTask } from "./work-read.js";
 import { homeExtras, type ApprovedBy } from "./home-extras.js";
 import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
@@ -36,6 +36,8 @@ export interface TodayRow {
  /** Cloud's session id and the view's version: what pressing the one action on the row sends. */
  sessionId?: string | undefined;
  version?: number | undefined;
+ /** The proof of a row that waits to be merged (W1211 D5): Code's own counts, as the task page's proof summary has them. */
+ proof?: TaskRowProof["counts"] | undefined;
  /** The pull request this row asks about, for its address. */
  pullRequest?: { number: number; url: string } | undefined;
  title: string;
@@ -106,6 +108,7 @@ function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
   ...(starting ? { starting: true } : {}),
   ...(task.sessionId === undefined ? {} : { sessionId: task.sessionId, version: view.version }),
   ...(pull === undefined ? {} : { pullRequest: pull }),
+  ...(view.rowProof === undefined ? {} : { proof: view.rowProof.counts }),
   updatedAt: task.updatedAt, to: taskPath(task),
  };
 }

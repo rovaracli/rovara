@@ -7,7 +7,6 @@ import { createMemoryRouter, MemoryRouter, RouterProvider, Routes, Route } from 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { TILE_GROUP_VISIBLE } from "../../packages/ui/src/screens/project/CollapsibleTiles.js";
-import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
@@ -18,8 +17,6 @@ import { h } from "./support/h.js";
 import { projectFixture } from "./support/project-fixture.js";
 import { liveFixture } from "./support/live-fixture.js";
 import { meFixture } from "./support/fixtures.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
 import { readTask, workRows } from "../../packages/ui/src/api/work.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { NOW, task as workTaskFixture } from "./support/work-fixture.js";
@@ -111,41 +108,6 @@ it("a card of a task that started under a lowered limit says so in Code's short 
   const plain = tile({ status: "running", statusWords: "Running" });
   expect(screen.queryByTestId("tile-limit-lowered")).toBeNull();
   plain.close();
-});
-
-function mountTask(extra: Record<string, unknown>) {
-  const session = workspaceFixture({ status: "running" }, { status: "RUNNING", queuedStart: { queuedAt: "2026-12-03T10:00:00.000Z" }, ...extra });
-  const f = fakeHost(async r => {
-    if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
-    if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-    if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-    if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
-    if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
-    if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
-    return { status: 200, body: { session } };
-  });
-  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-  return { close() { ui.unmount();router.dispose();query.clear(); } };
-}
-
-it("the task page says the limit changed while it waited, in Code's own sentence, next to the started notice", async () => {
-  const words = "The limit changed to $2.50 while it waited; it runs under $2.50.";
-  const view = mountTask({ limitLoweredWhileQueued: { at: "2026-12-03T10:00:00.000Z", limitMicros: 2_500_000, words, cardWords: "Limit lowered to $2.50 while it waited" } });
-  expect((await screen.findByTestId("task-limit-lowered")).textContent).toBe(words);
-  expect(screen.getByTestId("task-queued-started")).toBeTruthy();
-  view.close();
-});
-
-it("the task page says nothing about a lowered limit when Code sent no sentence for it, or no field", async () => {
-  const none = mountTask({});
-  await screen.findByTestId("task-queued-started");
-  expect(screen.queryByTestId("task-limit-lowered")).toBeNull();
-  none.close();
-  const bare = mountTask({ limitLoweredWhileQueued: { at: "2026-12-03T10:00:00.000Z", limitMicros: 2_500_000 } });
-  await screen.findByTestId("task-queued-started");
-  expect(screen.queryByTestId("task-limit-lowered")).toBeNull();
-  bare.close();
 });
 
 it("a Work list row of a task that started under a lowered limit says so under its title: with the amount as Code sent it, without one for a reader who may not see money, and nothing otherwise", () => {

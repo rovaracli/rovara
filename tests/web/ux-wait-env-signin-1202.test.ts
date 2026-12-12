@@ -10,9 +10,7 @@ import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
-import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
-import { FIRST_UPDATE_LATE_WORDS, FIRST_UPDATE_WORDS, FirstUpdateNote, RESTART_WORDS, RestartNote, decidedWhile } from "../../packages/ui/src/screens/session/stream/WaitingNotes.js";
 
 afterEach(() => { vi.useRealTimers(); });
 
@@ -28,37 +26,5 @@ describe("the project page while its first read is on its way", () => {
     await vi.advanceTimersByTimeAsync(3_100);
     expect((await screen.findByRole("status")).textContent).toMatch(/Still loading\. Rovara is checking your access to this project/u);
     query.clear();
-  });
-});
-
-describe("a task that has no line yet, or whose worker restarts after an approval wait", () => {
-  const NOW = Date.parse("2026-12-02T12:00:00.000Z"), at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
-  it("says a new machine is starting, then that it is taking longer than usual", () => {
-    vi.useFakeTimers({ now: NOW });
-    const first = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(30_000) }) }));
-    expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
-    // The line names no number of minutes; it turns "longer than usual" only after 10.
-    expect(FIRST_UPDATE_WORDS).toBe("Starting a machine for this work.");
-    first.unmount();
-    const six = renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(6 * 60_000) }) }));
-    expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_WORDS);
-    six.unmount();
-    renderUi(h(MantineDesktopArea, { children: h(FirstUpdateNote, { startedAt: at(11 * 60_000) }) }));
-    expect(screen.getByTestId("session-stream-empty").textContent).toBe(FIRST_UPDATE_LATE_WORDS);
-  });
-
-  it("says a new machine may start after an approval that came after a long wait, until the next line arrives", () => {
-    vi.useFakeTimers({ now: NOW });
-    const decided = decidedWhile(at(8 * 60_000), 4, NOW);
-    const waiting = renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided, lines: 4 }) }));
-    expect(screen.getByTestId("session-stream-restarting").textContent).toBe(RESTART_WORDS);
-    waiting.unmount();
-    // A new line has come in: the worker is back.
-    const back = renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided, lines: 5 }) }));
-    expect(screen.queryByTestId("session-stream-restarting")).toBeNull();
-    back.unmount();
-    // A quick approval: the worker was still there.
-    renderUi(h(MantineDesktopArea, { children: h(RestartNote, { decided: decidedWhile(at(2 * 60_000), 4, NOW), lines: 4 }) }));
-    expect(screen.queryByTestId("session-stream-restarting")).toBeNull();
   });
 });

@@ -2,21 +2,13 @@
 // TASK-READ-FAILED that never went away (a beta task, 2026-12-04): every read answered 200, Cloud's strict shape check refused one field of the answer, and the whole page said "couldn't load".
 // A field Code sent in a shape Cloud does not know yet (a new state, a new enum value, a new key) is now left out, the rest of the page loads, and the log says which path (never which value).
 import { afterEach, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { AppMeResponseReaderSchema, SessionEventPageReaderSchema, SessionMessagePageReaderSchema, SessionResponseReaderSchema } from "@agentx/contracts/web";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
-import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { createTaskSessionApi } from "../../packages/ui/src/api/sessions.js";
 import { tolerantReader } from "../../packages/ui/src/api/tolerant-reader.js";
 import { logResponseShapeFailure } from "../../packages/ui/src/api/response-shape.js";
 import { meFixture } from "./support/fixtures.js";
 import { messageFixture, sessionFixture, SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
-import { renderUi } from "./support/render.js";
-import { h } from "./support/h.js";
 
 afterEach(() => { vi.restoreAllMocks(); });
 const CANARY = "canary-value-xyz";
@@ -68,26 +60,6 @@ it("the task read keeps working when a field of it is not in a shape Cloud accep
  const read = await createTaskSessionApi(f.host).read(SESSION_FIXTURE_ID);
  expect(read.title).toBe("Fix duplicate refunds");
  expect(read.you.chargedTo).toBeUndefined();
-});
-
-it("the live stream loads (it does not say TASK-READ-FAILED) when a field of it is not in a shape Cloud accepts", async () => {
- vi.spyOn(console, "warn").mockImplementation(() => undefined);
- const f = fakeHost(async r => {
-  const path = r.path.split("?", 1)[0]!;
-  if (path === "/v1/app/me") return { status: 200, body: meFixture() };
-  if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-  if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
-  if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
-  if (path.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-  if (path === "/v1/app/decisions") return { status: 200, body: { decisions: [] } };
-  return { status: 200, body: withChargedTo(tooLong) };
- });
- const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
- try {
-  expect(await screen.findByTestId("session-stream", {}, { timeout: 8000 })).toBeTruthy();
-  expect(screen.queryByText(/TASK-READ-FAILED/u)).toBeNull();
- } finally { ui.unmount();router.dispose();query.clear(); }
 });
 
 // Item 6 must never turn "unknown" into "nothing" or "allowed": a field whose absence would read as something else is refused with the whole answer, never left out.

@@ -11,7 +11,7 @@ import { readTask, waitsInLine, workRow } from "../../packages/ui/src/api/work.j
 import { readTask as readTaskLite, waitsInLine as waitsInLineLite, workRow as workRowLite } from "../../packages/ui/src/api/work-read.js";
 import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { QuietCard as PeekCard } from "../../packages/ui/src/screens/work/work-read-cards.js";
-import { QueueHolders, QueuedTaskNotice } from "../../packages/ui/src/screens/session/QueuedTask.js";
+import { QueueHolders } from "../../packages/ui/src/screens/session/QueuedTask.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -196,31 +196,6 @@ describe("the card and the page", () => {
     bare.unmount();
   });
 
-  it("the task page shows Code's words, the holders as links, and points an admin to Settings when the company limit is why", () => {
-    const view = inPage(h(QueuedTaskNotice, { sessionId: "ses_cccccccccccccccccccc", position: 2, words: FULL, reason: "company_full", holders: HOLDERS, aheadOf: [], canCancel: false, mine: true }));
-    expect(screen.getByTestId("task-queued-line").textContent).toBe(FULL);
-    expect(screen.getByTestId("queued-holder-open").getAttribute("href")).toBe("/app/sessions/" + HOLD_A);
-    expect(screen.getByTestId("queued-company-settings").getAttribute("href")).toBe("/app/admin/settings");
-    view.unmount();
-  });
 
-  it("does not point to Settings for another reason, and shows no holders to someone who does not own the task", () => {
-    const own = inPage(h(QueuedTaskNotice, { sessionId: "ses_cccccccccccccccccccc", position: 2, words: ALL, reason: "all_need_you", holders: HOLDERS, aheadOf: [], canCancel: false, mine: true }));
-    expect(screen.queryByTestId("queued-company-settings")).toBeNull();
-    own.unmount();
-    const other = inPage(h(QueuedTaskNotice, { sessionId: "ses_cccccccccccccccccccc", position: 2, words: ALL, reason: "all_need_you", holders: HOLDERS, aheadOf: [], canCancel: false, mine: false }));
-    expect(screen.queryByTestId("queued-holders")).toBeNull();
-    other.unmount();
-  });
 
-  it("lists at most five holders and says how many more, and never links a session id of another shape", () => {
-    const many = Array.from({ length: 8 }, (_, i) => ({ taskId: "t" + String(i), sessionId: i === 0 ? "../evil" : "ses_" + String(i).repeat(20), title: "Task " + String(i), needsPerson: true }));
-    const view = inPage(h(QueuedTaskNotice, { sessionId: "ses_cccccccccccccccccccc", position: 1, holders: many, aheadOf: [], canCancel: false, mine: true }));
-    expect(within(screen.getByTestId("queued-holders")).getAllByRole("listitem")).toHaveLength(5);
-    expect(screen.getByTestId("queued-holders").textContent).toContain("and 3 more");
-    expect(screen.getAllByTestId("queued-holder-open")).toHaveLength(4);
-    // With no words (an older Code), the page keeps its old line.
-    expect(screen.getByTestId("task-queued-line").textContent).toBe("Queued: starts when one of your tasks finishes (1st in line)");
-    view.unmount();
-  });
 });

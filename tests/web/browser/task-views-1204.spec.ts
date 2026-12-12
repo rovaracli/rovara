@@ -43,58 +43,14 @@ async function setUp(page: Page): Promise<() => string> {
   return () => taskId;
 }
 
-test("each side panel tab and details section shows its own document, the plan shows checks, steps and versions, and a comment box opens", async ({ page }, testInfo) => {
+test("each details section shows its own document", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1280, height: 900 });
-  const task = await setUp(page);
+  await setUp(page);
   await new ProjectPage(page).open(PROJECT);
   await new ProjectPage(page).startWork(`Task views ${String(Date.now())}`);
-  await expect.poll(task).not.toBe("");
-  await page.reload();
   const url = page.url().split("#")[0]!;
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(name + ".png") });
-  const entry = (tab: string) => page.getByTestId("stage-row").getByRole("tab", { name: new RegExp("^" + tab, "u") });
-
-  await entry("Requirements").click();
-  const panel = page.locator(".rv-rail-panel");
-  await expect(panel.getByText("Requirements v1", { exact: true })).toBeVisible();
-  await expect(panel.getByText("What it must do")).toBeVisible();
-  await expect(panel.getByText("it is tried again, up to three times", { exact: false })).toBeVisible();
-  await expect(panel.getByText("src/retry.ts")).toHaveCount(0);
-  await expect(panel.getByText("Retry unit tests")).toHaveCount(0);
-  await shot("panel-requirements");
-
-  await entry("Design").click();
-  await expect(panel.getByText("Design v1", { exact: true })).toBeVisible();
-  await expect(panel.getByText("How it will work")).toBeVisible();
-  await expect(panel.getByText("The wait before each retry doubles", { exact: false })).toBeVisible();
-  await expect(panel.getByText("src/retry.ts")).toBeVisible();
-  await expect(panel.getByText("The refund flow stays as it is.")).toBeVisible();
-  await expect(panel.getByText("A slow gateway could hold a retry open", { exact: false })).toBeVisible();
-  await expect(panel.getByText("it is tried again, up to three times", { exact: false })).toHaveCount(0);
-  await shot("panel-design");
-
-  await entry("Plan").click();
-  await expect(panel.getByText("Plan v2", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Not approved yet")).toBeVisible();
-  await expect(panel.getByText("What it will do")).toBeVisible();
-  await expect(panel.getByText("Checks for requirement 1")).toBeVisible();
-  await expect(panel.getByText("Retry unit tests", { exact: false }).first()).toBeVisible();
-  await expect(panel.getByText("Also checked")).toBeVisible();
-  await expect(panel.getByTestId("plan-steps")).toContainText("Carry the idempotency key");
-  await expect(panel.getByTestId("plan-versions")).toContainText("What changed from v1");
-  await expect(panel.getByTestId("plan-versions")).toContainText("Added requirement 3");
-  await expect(panel.getByText("The wait before each retry doubles", { exact: false })).toHaveCount(0);
-  await shot("panel-plan");
-  await panel.getByRole("button", { name: "Show v1" }).click();
-  await expect(panel.getByTestId("plan-earlier-version")).toContainText("A charge that times out is tried again");
-  await panel.getByTestId("plan-earlier-version").scrollIntoViewIfNeeded();
-  await shot("panel-plan-v1-open");
-  // A comment box opens on a requirement (the first Comment button of the plan itself, not the earlier version).
-  await panel.getByTestId("plan-body-plan").first().getByRole("button", { name: /Comment/u }).first().click();
-  await expect(panel.getByTestId("comment-who-reads")).toBeVisible();
-  await panel.getByTestId("comment-who-reads").scrollIntoViewIfNeeded();
-  await shot("panel-plan-comment-box");
 
   await page.goto(url + "?view=details&legacy=1");
   for (const [name, text, absent] of [["requirements", "it is tried again, up to three times", "src/retry.ts"], ["design", "The wait before each retry doubles", "it is tried again, up to three times"]] as const) {
@@ -105,37 +61,6 @@ test("each side panel tab and details section shows its own document, the plan s
     await section.scrollIntoViewIfNeeded();
     await shot("details-" + name);
   }
-});
-
-test("the approval card stays where it is while the activity grows, and stays on screen while the page scrolls (G1204-133)", async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const task = await setUp(page);
-  await new ProjectPage(page).open(PROJECT);
-  await new ProjectPage(page).startWork(`Card steady ${String(Date.now())}`);
-  await expect.poll(task).not.toBe("");
-  await page.reload();
-  const dock = page.getByTestId("session-dock");
-  const approve = dock.getByRole("button", { name: /^Approve/u }).first();
-  await expect(approve).toBeVisible();
-  const before = await approve.boundingBox();
-  // Grow the activity the way a long run does: the Now bar is above the story, so nothing that grows sits above it.
-  await page.evaluate(() => {
-    const story = document.querySelector(".rv-stream-main")!;
-    const filler = document.createElement("div");
-    filler.style.height = "1400px";
-    filler.setAttribute("data-testid", "test-filler");
-    story.insertBefore(filler, story.firstChild);
-  });
-  await page.waitForTimeout(300);
-  const after = await approve.boundingBox();
-  await page.screenshot({ path: testInfo.outputPath("card-after-growth.png") });
-  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1);
-  // Following the feed to its end (the page scrolls to the bottom) does not take the buttons off the screen: the bar stays at the top.
-  await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); for (const element of document.querySelectorAll("main, [data-scroll]")) element.scrollTop = element.scrollHeight; });
-  await page.waitForTimeout(300);
-  await expect(approve).toBeInViewport({ ratio: 1 });
-  await expect(page.getByTestId("stage-row")).toBeInViewport({ ratio: 1 });
 });
 
 test("the start box stays where it is while the options and the estimate open (G1204-119)", async ({ page }, testInfo) => {

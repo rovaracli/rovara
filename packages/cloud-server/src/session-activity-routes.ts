@@ -110,7 +110,9 @@ function projectOperation(value: unknown): Obj[] {
   if (operationId === undefined || kind === undefined || status === undefined || createdAt === undefined) return [];
   const step = value["step"] === undefined ? undefined : bounded(value["step"], 128);
   if (value["step"] !== undefined && step === undefined) return [];
-  return [compact({ operationId, kind, step, status, createdAt })];
+  // W1211-11: Code's name for the step (the stage it ran, in words); one that does not read is left out, never the step.
+  const name = bounded(value["name"], 80);
+  return [compact({ operationId, kind, step, name, status, createdAt })];
 }
 
 function projectEvent(value: unknown): Obj[] {

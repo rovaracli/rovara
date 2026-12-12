@@ -4,9 +4,8 @@ import { expect, test, type Page } from "./fixtures.js";
 import { PROJECT, ProjectPage, WorkPage } from "./pages/index.js";
 
 // Code 1.21 (queue), on the pretend Code: a start made while every open-task place is taken waits in line. The start box clears and keeps its Queued card (place, who is ahead, Cancel), the project page lists
-// "Waiting to start" in order, the task page says where the task stands (nothing spent, nothing made yet), the Work list says Queued with its time and has its own tab, a full line refuses with a neutral notice and
-// every waiting task to cancel, and a task stopped at the re-check says why with Start again. The pretend Code queues a start whose text begins "[queue]" (five at most), and "[queue-stopped]" makes one that was
-// stopped at the re-check. Set QUEUE_SHOTS_DIR to save a screenshot of each state there.
+// "Waiting to start" in order, the Work list says Queued with its time and has its own tab, and a full line refuses with a neutral notice and every waiting task to cancel. The pretend Code queues a start whose
+// text begins "[queue]" (five at most). Set QUEUE_SHOTS_DIR to save a screenshot of each state there.
 const SHOTS = process.env["QUEUE_SHOTS_DIR"];
 async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS === undefined) return;
@@ -51,7 +50,7 @@ test("a start that waits clears the box, says Queued with its place and Cancel, 
   await shot(page, "2-start-box-after-cancel");
 });
 
-test("two waiting tasks: 2nd in line says who is ahead, the project lists them in order with one Cancel each, the task page and Work list say Queued", async ({ page }) => {
+test("two waiting tasks: 2nd in line says who is ahead, the project lists them in order with one Cancel each, the Work list says Queued", async ({ page }) => {
   const first = `Fix the refund rounding ${stamp()}`, second = `Retry failed refunds ${stamp()}`;
   await queue(page, first);
   await queue(page, second);
@@ -69,21 +68,6 @@ test("two waiting tasks: 2nd in line says who is ahead, the project lists them i
   await expect(waiting.getByRole("button", { name: "Following" })).toHaveCount(0);
   await expect(waiting.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await shot(page, "3-start-box-and-project-tasks-queued");
-  // The task page.
-  await page.getByTestId("start-queued-open").click();
-  await expect(page.getByTestId("task-queued-line")).toHaveText("Queued: starts when one of your tasks finishes (2nd in line)");
-  await expect(page.getByTestId("task-queued-ahead")).toContainText(first);
-  await expect(page.getByTestId("session-status")).toContainText("Queued");
-  // Said once, in the card; no separate cost line and no workspace step.
-  await expect(page.getByTestId("session-cost-line")).toHaveCount(0);
-  await expect(page.getByText("Nothing is spent while it waits.")).toHaveCount(1);
-  await expect(page.getByText(/Setting up the workspace/u)).toHaveCount(0);
-  // The timeline says it was queued, never that it started.
-  await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
-  await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
-  // Plan, Changes and Checks have nothing yet, like the pull request.
-  for (const name of ["Plan", "Build", "Check", "Review"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveAttribute("data-unserved", "");
-  await shot(page, "4-task-page-queued");
   // The Work list says Queued with the time it queued, has its own tab, and the Running tab does not hold them.
   const work = new WorkPage(page);
   await work.open();
@@ -150,29 +134,6 @@ test("a full line says so in a neutral notice with the real number and lists eve
   await shot(page, "7-start-box-line-full");
   await list.getByRole("button", { name: "Cancel" }).first().click();
   await expect(notice).toBeHidden();
-});
-
-test("a task stopped at the re-check says why, that nothing was spent, and Start again opens the start box", async ({ page }) => {
-  const project = new ProjectPage(page);
-  const title = `Add audit logging ${stamp()}`;
-  await project.open(PROJECT);
-  await project.text.fill(`[queue-stopped] ${title}`);
-  await project.start.click();
-  const stopped = page.getByTestId("task-queue-stopped");
-  await expect(stopped).toContainText("Didn't start: the project's limit is now $0.50 per task, below the $0.72 estimate you queued with");
-  await expect(stopped).toContainText("Nothing was spent.");
-  await expect(page.getByTestId("session-status")).toContainText("Didn't start");
-  await expect(page.getByText("See the changes, proof and pull request")).toHaveCount(0);
-  await expect(page.getByText(/Task started|Now at/u)).toHaveCount(0);
-  await expect(page.getByText("Queued. Starts when a place frees up.")).toBeVisible();
-  await expect(page.getByText(/^Didn't start: the project's limit is now/u).first()).toBeVisible();
-  await expect(stopped).toContainText("A project admin, or a company owner or admin, can raise the limit in Settings.");
-  await expect(page.getByTestId("queue-settings-link")).toBeVisible();
-  for (const name of ["Plan", "Build", "Check", "Review"]) await expect(page.locator("[data-rail-item]", { hasText: name }).first()).toHaveAttribute("data-unserved", "");
-  await shot(page, "8-task-page-did-not-start");
-  await page.getByTestId("queue-start-again").click();
-  await expect(project.text).toHaveValue("");
-  await shot(page, "9-start-again-box");
 });
 
 test.describe("dark", () => {

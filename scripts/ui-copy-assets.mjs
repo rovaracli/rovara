@@ -14,8 +14,7 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  "design/parts/task-parts.css",
  // The full-screen blocking progress screen (task setup).
  "design/parts/blocking-progress.css",
- // The live session view (the stream and its prompt dock) and the agent's questions as tabs.
- "screens/session/stream/session-stream.css",
+ // The agent's questions as tabs.
  "screens/session/question-tabs.css",
  // ONE-PLAN 1210: the task page drawn from Code's task view, and its status word on list rows.
  // Lane C: owned waiting-queue filter styles.

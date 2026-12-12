@@ -16,17 +16,9 @@ export const CLOSE_PREVIEW_NOT_SERVED: ApiResponse = { status: 404, body: { erro
 /** An older Code with no preview route at all: Cloud maps Code's "route not found" to this. */
 export const CLOSE_PREVIEW_OLDER_CODE: ApiResponse = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "This Rovara Code can't show a Close preview yet." } } };
 const servedOnPurpose = (answer: ApiResponse): boolean => typeof answer.body === "object" && answer.body !== null && ("preview" in answer.body || "error" in answer.body);
-/**
- * N1 (dead ends): the task page's first read of the task view no longer falls back to the earlier page on any failure, only when Code answers that it does not serve the view (501 NOT_ON_CODE_YET) or refuses for good. A test
- * host whose implementation says nothing about the view (a 200 with no `view`) stands for a Code that does not serve it, as the closing preview above does, so the many tests of the earlier page keep reaching it.
- */
-const VIEW_READ = /^\/v1\/app\/sessions\/ses_[0-9a-z]{20}\/view(\?since=.*)?$/u;
-export const VIEW_NOT_SERVED: ApiResponse = { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "This Rovara Code can't show the task view yet." } } };
-const viewServedOnPurpose = (answer: ApiResponse): boolean => answer.status !== 200 || (typeof answer.body === "object" && answer.body !== null && "view" in answer.body);
 export function fakeHost(implementation: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 200, body: { notices: [], next: "settled" } })) {
  const request = vi.fn(async (input: ApiRequest): Promise<ApiResponse> => {
   const answer = await implementation(input);
-  if (input.method === "GET" && VIEW_READ.test(input.path) && !viewServedOnPurpose(answer)) return VIEW_NOT_SERVED;
   return input.method === "GET" && CLOSE_PREVIEW_READ.test(input.path) && !servedOnPurpose(answer) ? CLOSE_PREVIEW_NOT_SERVED : answer;
  }), storage = new Map<string, string>(), sockets: Array<{ socket: FakeSocket; url: string; protocols: string[] }> = [];
  const realtimeToken = vi.fn<() => Promise<RealtimeTokenResponse>>(async () => ({ token: "fixture-realtime-value", expiresAt: new Date(Date.now() + 900_000).toISOString(), endpoint: REALTIME_ENDPOINT, channels: { user: USER_CHANNEL, projects: { web: PROJECT_CHANNEL } } }));

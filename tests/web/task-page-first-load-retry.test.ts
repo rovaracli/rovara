@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 // A task link opened cold: the one-shot reads of who you are and of the task must try once more, quietly, before "Rovara couldn't load this task" shows
-// (TASK-IDENTITY-UNREAD on the full page, TASK-READ-FAILED on the stream and after a failed task read). A refusal is final and is never tried again.
+// (TASK-IDENTITY-UNREAD on the full page, TASK-READ-FAILED after a failed task read). A refusal is final and is never tried again.
 import { expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { SessionScreen } from "../../packages/ui/src/screens/session/SessionScreen.js";
-import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { quietRetry } from "../../packages/ui/src/api/session-safety.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
@@ -18,7 +17,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 type Fault = "none" | "503-once" | "503-thrice" | "network-once" | "503-always" | "401-always" | "404-always" | "503-after-first";
-function mount(fault: { me: Fault; session: Fault }, screen: "details" | "stream" = "details") {
+function mount(fault: { me: Fault; session: Fault }) {
  const counts = { me: 0, session: 0 }, session = sessionFixture({ title: "Fix duplicate refunds" });
  const answer = (kind: Fault, count: number) => kind === "503-once" && count === 1 ? { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } }
   : kind === "503-thrice" && count <= 3 ? { status: 503, body: { error: { code: "UPSTREAM", message: "Try again" } } }
@@ -36,7 +35,7 @@ function mount(fault: { me: Fault; session: Fault }, screen: "details" | "stream
   if (r.path === "/v1/app/decisions") return { status: 200, body: { decisions: [] } };
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
  });
- const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(screen === "details" ? SessionScreen : SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
+ const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { counts, f, session, query, close() { ui.unmount();router.dispose();query.clear(); } };
 }
@@ -46,15 +45,6 @@ it.each([["a server fault", "503-once"], ["no answer at all", "network-once"]] a
  const ui = mount({ me: fault, session: "none" });
  try {
   await screen.findByRole("heading", { name: ui.session.title }, { timeout: 8000 });
-  expect(blocks()).toEqual({ read: null, identity: null });
-  expect(ui.counts.me).toBeGreaterThanOrEqual(2);
- } finally { ui.close(); }
-}, 15_000);
-
-it("tries the identity read once more on the stream page, which says TASK-READ-FAILED when it cannot read who you are", async () => {
- const ui = mount({ me: "503-once", session: "none" }, "stream");
- try {
-  await waitFor(() => expect(ui.counts.session).toBe(1), { timeout: 8000 });
   expect(blocks()).toEqual({ read: null, identity: null });
   expect(ui.counts.me).toBeGreaterThanOrEqual(2);
  } finally { ui.close(); }

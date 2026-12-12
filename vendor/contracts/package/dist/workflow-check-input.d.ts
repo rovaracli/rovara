@@ -12,6 +12,11 @@ export declare function hasControlCharacter(value: string): boolean;
  * the planner writes the check again in plain text.
  */
 export declare function hasHiddenCharacter(value: string): boolean;
+/**
+ * Every character a person cannot see, the one list `hasHiddenCharacter` and the plan's check block both read: format and control characters, line and paragraph separators, variation selectors, the Hangul and Braille
+ * blanks (U+3164, U+2800, U+115F, U+1160, U+FFA0) and the tag block (U+E0000 to U+E007F). Review 1211: the format characters alone let a blank that renders as nothing through.
+ */
+export declare const HIDDEN_CHARACTER_CLASS = "\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}\\u{FE00}-\\u{FE0F}\\u{3164}\\u{2800}\\u{115F}\\u{1160}\\u{FFA0}\\u{E0000}-\\u{E007F}";
 /** A plain program name, or a `./` path inside the repository. */
 export declare function proposedCheckExecutableAllowed(value: string): boolean;
 export declare const WorkflowProposedCheckInputSchema: z.ZodObject<{

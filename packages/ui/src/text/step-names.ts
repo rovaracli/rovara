@@ -3,8 +3,6 @@
 // How we work and the lists say the same words. ("Check" stays "Check" until the owner says "Proof".)
 export const STEP_NAMES = Object.freeze(["Plan", "Build", "Check", "Review"] as const);
 export type StepName = (typeof STEP_NAMES)[number];
-/** A Full task writes two documents before the plan, so its task page names two more steps first: Requirements and Design (then the same four). */
-export const FULL_STEP_NAMES = Object.freeze(["Requirements", "Design", ...STEP_NAMES] as const);
 /** What happens in each step, in one plain line. */
 export const STEP_HAPPENS: Readonly<Record<StepName, string>> = Object.freeze({
  Plan: "Reads the task and the code, writes the requirements and the plan.",

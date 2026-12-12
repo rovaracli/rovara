@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema } from "./task-workflow.js";
 import {} from "./task-workflow-node.js";
-import { WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS, WorkflowBuiltinCheckInputSchema, WorkflowCheckExpectOnBaseSchema, WorkflowProposedCheckInputSchema as ProposedCheckInputSchema, builtinFileCheckCommand, hasControlCharacter, hasHiddenCharacter, } from "./workflow-check-input.js";
-export { WORKFLOW_BUILTIN_CHECK_KINDS, WORKFLOW_BUILTIN_CHECK_TEXT_MAX, WORKFLOW_BUILTIN_CHECK_VERBS, WORKFLOW_FEEDBACK_CHECK_COMMAND_MAX, WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS, WorkflowBuiltinCheckInputSchema, WorkflowCheckExpectOnBaseSchema, WorkflowProposedCheckInputSchema, builtinFileCheckCommand, builtinFileCheckOf, builtinFileCheckShapeOf, feedbackReplacementCheckProblem, hasControlCharacter, hasHiddenCharacter, proposedCheckExecutableAllowed, proposedCheckProblem, } from "./workflow-check-input.js";
+import { WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS, WorkflowBuiltinCheckInputSchema, WorkflowCheckExpectOnBaseSchema, WorkflowProposedCheckInputSchema as ProposedCheckInputSchema, builtinFileCheckCommand, HIDDEN_CHARACTER_CLASS, hasControlCharacter, hasHiddenCharacter, } from "./workflow-check-input.js";
+export { WORKFLOW_BUILTIN_CHECK_KINDS, WORKFLOW_BUILTIN_CHECK_TEXT_MAX, WORKFLOW_BUILTIN_CHECK_VERBS, WORKFLOW_FEEDBACK_CHECK_COMMAND_MAX, WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS, WorkflowBuiltinCheckInputSchema, WorkflowCheckExpectOnBaseSchema, WorkflowProposedCheckInputSchema, builtinFileCheckCommand, builtinFileCheckOf, builtinFileCheckShapeOf, feedbackReplacementCheckProblem, HIDDEN_CHARACTER_CLASS, hasControlCharacter, hasHiddenCharacter, proposedCheckExecutableAllowed, proposedCheckProblem, } from "./workflow-check-input.js";
 /** The note shown when a plan's `agentx-checks` block is malformed or over a limit. */
 export const WORKFLOW_PROPOSED_CHECKS_UNREADABLE = "Rovara could not read the proposed checks";
 const CHECKS_INFO_STRING = "agentx-checks";
@@ -70,9 +70,10 @@ export function proposedCheckTextIssues(rawChecks) {
 /** The issue of one check whose label, arguments, text or file path holds a character no one can see (none when no value does). */
 function hiddenCharacterIssues(name, entry) {
     const values = [entry.label, entry.text, entry.path, ...(Array.isArray(entry.args) ? entry.args : [])];
-    if (!values.some((value) => typeof value === "string" && hasHiddenCharacter(value)))
+    // A line break or another ASCII control character has its own issue above; this one is for what is left.
+    if (!values.some((value) => typeof value === "string" && hasHiddenCharacter(value.replace(/[\u0000-\u001F\u007F]/gu, ""))))
         return [];
-    return [`check ${name.replace(/[\p{Cf}\u2028\u2029]/gu, "")}: the label, arguments, text and file path may not contain invisible characters (zero-width characters, direction marks); write them as plain text`];
+    return [`check ${name.replace(new RegExp(`[${HIDDEN_CHARACTER_CLASS}]`, "gu"), "")}: the label, arguments, text and file path may not contain invisible characters (zero-width characters, direction marks); write them as plain text`];
 }
 function scanFences(text) {
     const lines = text.replace(/\r\n?/g, "\n").split("\n");

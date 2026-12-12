@@ -6,6 +6,8 @@ import { TaskAdminWaitSchema, TASK_MOVE_WHO, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_O
 import { PersonRefSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { listOf, maybe, shortText } from "./tolerant-read.js";
 import { TaskWaitSchema, TypedStopSchema } from "./typed-stop.js";
+import { PROOF_LEVELS } from "./proof-record.js";
+const count = z.number().int().nonnegative();
 export const TaskRowViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
@@ -22,6 +24,7 @@ export const TaskRowViewSchema = z.looseObject({
     starting: maybe(z.boolean()),
     queue: maybe(z.looseObject({ place: z.number().int().positive(), words: maybe(shortText(300)) })),
     adminWait: maybe(TaskAdminWaitSchema),
+    rowProof: maybe(z.looseObject({ level: z.enum(PROOF_LEVELS), counts: z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count }) })),
 });
 /** Reads a row's view; `undefined` when its required core does not read (a row then shows the old status, or "Status unavailable"). */
 export function parseTaskRowView(input) {

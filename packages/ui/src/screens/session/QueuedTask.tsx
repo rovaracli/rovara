@@ -1,19 +1,14 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { Button as MantineButton, Group, Paper, Stack, Text } from "@mantine/core";
+import { Group, Paper, Stack, Text } from "@mantine/core";
 import { paths } from "../../paths.js";
-import { useProject } from "../../api/projects.js";
-import { placeInLine, queuedConfirmation, queuedLine } from "@agentx/contracts/web";
+import { queuedConfirmation } from "@agentx/contracts/web";
 import { createSessionActions } from "../../api/session-actions.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
-import { RAISE_LIMIT_WORDS } from "./TaskEndedNotice.js";
 import type { QueueHolder } from "../../api/work.js";
-
-/** The same line for someone reading another person's task (an admin): nothing says "your". */
-const queuedLineForOthers = (position: number): string => `Queued: starts when a place frees up (${placeInLine(position)} in line)`;
 
 /** What the person is told when Cancel did not go through: the task keeps waiting, and nothing was spent either way. */
 export const CANCEL_FAILED_WORDS = "Couldn't cancel this task. It is still waiting. Try again.";
@@ -80,48 +75,4 @@ export function QueueHolders({ holders, mine }: { holders: readonly QueueHolder[
   <ul style={{ margin: 0, paddingInlineStart: "1.25rem" }}>{shown.map(holder => <li key={holder.taskId}><Text component="span" size="sm"><VisibleText text={holder.title} /></Text>{holder.sessionId !== undefined && /^ses_[0-9a-z]{20}$/u.test(holder.sessionId) && <>{" "}<Link to={paths.session(holder.sessionId)} data-testid="queued-holder-open" aria-label={"Open " + holder.title}>Open</Link></>}</li>)}</ul>
   {waiting.length > shown.length && <Text size="sm" c="dimmed">and {String(waiting.length - shown.length)} more</Text>}
  </Stack>;
-}
-
-/**
- * The task page of a task that waits: Code's own sentence as sent when its task read carries `queue.words` (the place in line, why it waits, what to do), else the line Cloud words from the place; the tasks ahead of it; the tasks that hold the
- * person's places and wait on them, as links (the owner's read only); and Cancel for the person who may cancel it. When the company's own limit is why it waits, an admin is pointed at Settings, where the limit is raised.
- */
-export function QueuedTaskNotice({ sessionId, position, words, reason, holders, aheadOf, canCancel, mine }: { sessionId: string; position: number; words?: string | undefined; reason?: string | undefined; holders?: readonly QueueHolder[] | undefined; aheadOf: readonly string[]; canCancel: boolean; mine: boolean }) {
- const ahead = aheadWords(aheadOf), host = useAppHost(), admin = host.kind === "web" && host.features.admin;
- return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task is queued" data-testid="task-queued">
-  <Stack gap="xs">
-   <Text fw={600} data-testid="task-queued-line"><VisibleText text={words !== undefined && words.trim() !== "" ? words : mine ? queuedLine(position) : queuedLineForOthers(position)} /></Text>
-   <QueueHolders holders={holders} mine={mine} />
-   {reason === "company_full" && admin && <Text size="sm"><Link to={paths.admin.home + "/settings"} data-testid="queued-company-settings">Open Settings</Link> to raise the company's limit.</Text>}
-   {ahead !== undefined && <Text size="sm" c="dimmed" data-testid="task-queued-ahead"><VisibleText text={ahead} /></Text>}
-   <Text size="sm" c="dimmed">{NOTHING_SPENT_WHILE_WAITING} The cost estimate and limit shown when it was queued are kept. If a limit or a setting changes while it waits, it stops instead of spending more.</Text>
-   {canCancel && <Group gap="sm"><CancelQueuedButton sessionId={sessionId} /></Group>}
-  </Stack>
- </Paper>;
-}
-
-/**
- * A task that waited and was stopped at the re-check instead of starting: why, in Code's own words, that nothing was spent, who can change the limit (with a link to the project's Settings for someone who can), and Start again (the
- * project's start box, empty: Code does not send the request text). Code closed the task when it stopped it, so there is nothing left to close.
- */
-export function QueueStoppedNotice({ reason, project }: { reason: string; project: string | undefined }) {
- const overview = useProject(project), canEdit = overview.data?.you.canEditSettings === true;
- return <Paper withBorder p="md" radius="md" component="section" role="status" aria-label="This task did not start" data-testid="task-queue-stopped">
-  <Stack gap="xs">
-   <Text fw={600}>Didn't start: <VisibleText text={reason.replace(/[.\s]+$/u, "")} /></Text>
-   <Text size="sm" c="dimmed">Nothing was spent. The task was closed. {RAISE_LIMIT_WORDS}{canEdit && project !== undefined ? <Link to={paths.project(project) + "?tab=settings"} data-testid="queue-settings-link">Settings</Link> : "Settings"}.</Text>
-   {project !== undefined && <Group gap="sm"><MantineButton component={Link} to={paths.project(project)} variant="default" data-testid="queue-start-again">Start again</MantineButton></Group>}
-  </Stack>
- </Paper>;
-}
-
-/** A task that started from the line by itself. */
-export function QueuedStartedNotice({ mine }: { mine: boolean }) {
- return <Text component="p" size="sm" c="dimmed" role="status" data-testid="task-queued-started">{mine ? "Your queued task started." : "This queued task started."} It waited in line for a free place.</Text>;
-}
-
-
-/** A queued task that started under a limit lowered while it waited: Code's own sentence, shown as sent ("The limit changed to $X while it waited; it runs under $X."). */
-export function LimitLoweredNotice({ words }: { words: string }) {
- return <Text component="p" size="sm" role="status" data-testid="task-limit-lowered"><VisibleText text={words} /></Text>;
 }

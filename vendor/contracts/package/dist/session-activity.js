@@ -15,9 +15,20 @@ export const SessionActivityOperationSchema = z.object({
     /** What the step was (the operation's kind), and the workflow step it ran when it has one. */
     kind: z.string().min(1).max(64),
     step: z.string().min(1).max(128).optional(),
+    /** W1211-11: the step in a person's words, from the stage it ran ("Writing the plan", "Building the change"), so two agent runs never read the same. Absent when Rovara has no name for it. */
+    name: z.string().min(1).max(80).optional(),
     status: z.string().min(1).max(32),
     createdAt: z.string().min(1).max(40),
 }).strict();
+/** The name of a step: by the workflow stage an agent run worked on, else by the kind of operation. */
+const STEP_NAME_OF_MODE = {
+    UNDERSTAND: "Understanding the request", PLAN: "Writing the plan", PLAN_CRITIQUE: "Checking the plan", IMPLEMENT: "Building the change", CHECKS: "Running the checks", REVIEW: "Reviewing the change",
+    FEEDBACK_REVIEW: "Reading the pull request feedback", SETUP_DRAFT: "Getting the project ready", SETUP_AGENT: "Getting the project ready", WIKI_BUILD: "Building the project notes", SPEC_WRITE: "Writing the spec",
+};
+const STEP_NAME_OF_KIND = { prepare: "Getting the project ready", prepare_build: "Installing dependencies for the build", plan_critic: "Checking the plan", publish: "Opening the pull request" };
+export function activityStepName(kind, workflowMode) {
+    return (typeof workflowMode === "string" ? STEP_NAME_OF_MODE[workflowMode] : undefined) ?? STEP_NAME_OF_KIND[kind];
+}
 /** One saved event, as the worker sent it. `sequence` counts from 1 within its operation. */
 export const SessionActivityEventSchema = z.object({
     operationId: z.string().min(1).max(128),
@@ -113,7 +124,7 @@ function rovaraItem(type, payload) {
 }
 function stepItem(operation, event) {
     const label = operation === undefined ? "Step" : operation.step ?? operation.kind;
-    return { kind: "step", operationId: event.operationId, sequence: 0, at: operation?.createdAt ?? event.timestamp, label, ...(operation === undefined ? {} : { status: operation.status }) };
+    return { kind: "step", operationId: event.operationId, sequence: 0, at: operation?.createdAt ?? event.timestamp, label, ...(operation?.name === undefined ? {} : { name: operation.name }), ...(operation === undefined ? {} : { status: operation.status }) };
 }
 /** A tool's end, written onto its start's item. An end whose start is not in the list (cut, or before the page) makes an item of its own. */
 function endTool(items, open, event, payload) {

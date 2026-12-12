@@ -4,11 +4,6 @@ const KEEP_MS = 15_000;
 let asked: { sessionId: string; at: number } | undefined;
 const listeners = new Set<() => void>();
 
-/** The bar asks for the confirm of this session's Merge section. */
-export function askMergeConfirm(sessionId: string, now = Date.now()): void {
- asked = { sessionId, at: now };
- for (const listener of [...listeners]) listener();
-}
 /** The section takes the ask (once) if it is for its session and still fresh. */
 export function takeMergeConfirmAsk(sessionId: string, now = Date.now()): boolean {
  const found = asked !== undefined && asked.sessionId === sessionId && now - asked.at <= KEEP_MS;

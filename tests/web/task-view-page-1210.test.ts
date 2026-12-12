@@ -142,7 +142,7 @@ describe("the action box", () => {
  });
  it("an accepted press with no new view says it is done and reads the view again, never that the outcome is unknown", async () => {
   const fake = fakeHost(async request => (request.method === "POST" ? { status: 200, body: { done: true } } : request.path.includes("/view") ? { status: 200, body: { view: VIEWS["plan-approval"] } } : { status: 200, body: {} }));
-  renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
+  renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION })))));
   fireEvent.click(within(await screen.findByTestId("task-view-box")).getByRole("button", { name: "Approve" }));
   expect(text(await screen.findByTestId("task-view-done"))).toBe("Done. Refreshing…");
   expect(document.body.textContent).not.toMatch(/unknown/iu);
@@ -338,16 +338,6 @@ describe("the read: conditional, tolerant, and the earlier page when Code has no
  it("a body that is not a view is never drawn", async () => {
   const fake = fakeHost(async () => ({ status: 200, body: { view: { status: "done" } } }));
   await expect(readTaskView(fake.host, SESSION, undefined)).rejects.toThrow();
- });
- it("draws the view when Code serves it, and the earlier page when Code answers NOT_ON_CODE_YET", async () => {
-  const served = fakeHost(async request => (request.path.endsWith("/view") ? { status: 200, body: { view: VIEWS["working"] } } : { status: 200, body: {} }));
-  renderUi(h(AppHostProvider, { host: served.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
-  expect(await screen.findByTestId("task-view")).toBeTruthy();
-  cleanup();
-  const older = fakeHost(async () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } }));
-  renderUi(h(AppHostProvider, { host: older.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
-  expect(await screen.findByText("the earlier page")).toBeTruthy();
-  expect(older.request.mock.calls.filter(([request]) => request.path.includes("/view"))).toHaveLength(1);
  });
 });
 

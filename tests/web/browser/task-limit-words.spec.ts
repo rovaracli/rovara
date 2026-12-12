@@ -2,10 +2,10 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "./fixtures.js";
 import { quoteFixture } from "../support/start-preview-fixture.js";
-import { PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
+import { PROJECT, ProjectPage } from "./pages/index.js";
 
-// LIMIT-001 in the browser, on the pretend Code: a project's per-task limit below the task's estimate is said before Start (and Start is "Start anyway"), and a task a spending limit stopped reads
-// "Stopped: spending limit". Set TASK_LIMIT_SHOTS to a folder to save light and dark screenshots of both there.
+// LIMIT-001 in the browser, on the pretend Code: a project's per-task limit below the task's estimate is said before Start (and Start is "Start anyway"). Set TASK_LIMIT_SHOTS to a folder to save light
+// and dark screenshots there.
 const av = <T>(value: T) => ({ state: "available", value });
 const SHOTS = process.env["TASK_LIMIT_SHOTS"];
 /** Saves `<name>-light.png` and `<name>-dark.png`, then puts the page back in light. */
@@ -18,14 +18,6 @@ async function shot(page: Page, name: string): Promise<void> {
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
-const money = (spent: number, limit: number) => ({
-  version: 1, taskId: "11111111-1111-4111-8111-111111111111", currency: "USD", revision: 9, asOf: "2026-12-03T14:50:00.000Z", state: "current", finality: "final", terminal: true,
-  spentMicros: av(spent), finalMicros: av(spent), estimatedMicros: av(0), heldMicros: av(0), unpricedCalls: av(0), awaitingUsageCalls: av(0), awaitingUsageMicros: av(0),
-  payer: av({ kind: "member", id: "p1", name: "Priya" }), allocations: [],
-  coverage: { expectedCalls: av(1), finalCalls: 1, estimatedCalls: 0, awaitingUsageCalls: 0, incompatibleCurrencyCalls: 0 },
-  stop: { taskMaximumMicros: av(limit), nextCallAvailableMicros: av(0), limits: [], coverage: "complete", bindingScope: av("project_task") },
-});
-
 test("the start box warns that the project's per-task limit is below the estimate, and Start becomes 'Start anyway'", async ({ page }) => {
   await page.route("**/v1/web/projects/*/start-preview", async (route) => {
     const body = route.request().postDataJSON() as { quoteVersion?: number };
@@ -47,39 +39,4 @@ test("the start box warns that the project's per-task limit is below the estimat
   await expect(project.start).toHaveText("Start anyway");
   await expect(page.getByText("Fits the budget")).toHaveCount(0);
   await shot(page, "task-limit-start-warning");
-});
-
-test("a task a spending limit stopped says 'Stopped: spending limit' in its header, not 'Cancelled'", async ({ page }) => {
-  const project = new ProjectPage(page);
-  await project.open(PROJECT);
-  await project.startWork(`Hit the limit ${String(Date.now())}`);
-  await page.waitForURL(SessionPage.SHARE_ADDRESS);
-  await page.route("**/v1/web/sessions/*", async (route) => {
-    if (route.request().method() !== "GET" || new URL(route.request().url()).pathname.split("/").length > 5) return route.fallback();
-    const response = await route.fetch();
-    const json = await response.json() as { session?: Record<string, unknown> } & Record<string, unknown>;
-    const session = (json.session ?? json);
-    session["status"] = "stopped";
-    session["stoppedBy"] = "limit";
-    session["money"] = money(20_000, 10_000);
-    const task = (session["body"] as { task?: Record<string, unknown> } | undefined)?.task;
-    if (task !== undefined) {
-      task["status"] = "CANCELLED";
-      for (const key of ["changedFiles", "pullRequests"]) task[key] = [];
-      for (const key of ["verificationReport", "proofTable", "evidence", "testing", "planContent"]) delete task[key];
-    }
-    return route.fulfill({ response, json: json.session === undefined ? session : { ...json, session } });
-  });
-  await page.reload();
-  const header = page.getByTestId("session-header");
-  await expect(header).toContainText("Stopped: spending limit");
-  await expect(header).not.toContainText("Cancelled");
-  const notice = page.getByTestId("task-ended-notice");
-  await expect(page.getByTestId("task-limit-reason")).toHaveText("Stopped at this task's spending limit. It spent about $0.02 of its $0.01 limit and stopped before making any changes.");
-  await expect(notice).toContainText("Start a new task to go on. A project admin, or a company owner or admin, can change the limit new tasks start with in Settings.");
-  await expect(notice.getByRole("button", { name: "Start again" })).toBeVisible();
-  await expect(notice).not.toContainText("didn't say why");
-  await expect(page.getByText("This task was stopped.")).toHaveCount(0);
-  await expect(page.getByTestId("session-stream-log")).not.toContainText("UNDERSTAND");
-  await shot(page, "task-limit-stopped-header");
 });

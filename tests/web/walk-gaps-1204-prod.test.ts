@@ -2,8 +2,8 @@
 // Prod walk of a finished Quick task, as the customer sees it (G1204-62 to G1204-74): the task page tells the truth once the pull request is open. Each case fails without its fix.
 import { Fragment, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema, SessionViewReaderSchema } from "@agentx/contracts/web";
 import { workPlan } from "../../packages/cloud-server/src/work-reads.js";
@@ -18,14 +18,11 @@ import { createCandidateManifest } from "@agentx/contracts";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
 import { TaskPageBoundary } from "../../packages/ui/src/screens/session/task-page-policy.js";
 import { APPROVAL_WAIT_WORDS, approvalWaitOf, lockOf } from "../../packages/ui/src/screens/session/merge-facts.js";
-import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { distinctProblems, sentenceKey } from "../../packages/ui/src/design/DecisionProblems.js";
 import { plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { isHashLine, isQuietActivity, withoutRepeatedTools } from "../../packages/ui/src/screens/session/stream/behind-scenes.js";
 import { activitySummary } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import { workspaceFixture, workspaceWorkflow } from "./support/workspace-fixture.js";
 import { CARDS, ID, NOW, TASKS, decisionsView } from "./support/work-fixture.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
@@ -220,103 +217,7 @@ describe("G1204-62 a point and the reason line that repeats it show once", () =>
  });
 });
 
-// ---- the stream: G1204-69, -70, -71, -74 ----
-const evt = (n: number) => "evt_" + n.toString(16).padStart(24, "0");
-const line = (n: number, text: string, minute: number) => ({ eventId: evt(n), at: `2026-12-04T18:${String(minute).padStart(2, "0")}:00.000Z`, type: "step", actor: { kind: "system" }, codeKind: "progress", text });
-const OP = { operationId: "op-1", kind: "task", step: "task", status: "SUCCEEDED", createdAt: "2026-12-04T18:00:30.000Z" };
-const act1 = (sequence: number, type: string, payload: unknown) => ({ operationId: "op-1", sequence, type, timestamp: `2026-12-04T18:0${String(sequence)}:30.000Z`, payload });
-const readStart = (sequence: number, id: string) => act1(sequence, "tool_start", { type: "tool_execution_start", toolCallId: id, toolName: "read", args: { path: "README.md" } });
-const readEnd = (sequence: number, id: string) => act1(sequence, "tool_end", { type: "tool_execution_end", toolCallId: id, toolName: "read", result: "# Readme", durationMs: 299 });
-const slipStart = (sequence: number, id: string) => act1(sequence, "tool_start", { type: "tool_execution_start", toolCallId: id, toolName: "submit_understanding", args: {} });
-const slipEnd = (sequence: number, id: string) => act1(sequence, "tool_end", { type: "tool_execution_end", toolCallId: id, toolName: "submit_understanding", isError: true, result: "Tool submit_understanding not found" });
-const ACTIVITY = { operations: [OP], active: false, events: [
- act1(1, "progress", { type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "I will append the line with awk, and the POSIX convention says a file ends with a newline." }] } }),
- readStart(2, "t1"), readEnd(3, "t1"), readStart(4, "t2"), readEnd(5, "t2"),
- slipStart(6, "t3"), slipEnd(7, "t3"), slipStart(8, "t4"), slipEnd(9, "t4"),
-] };
-const TIMELINE = [
- line(1, "Verified candidate digest ad6131c0f9b2", 1),
- line(2, "Rovara result: done", 2),
- line(3, "Rovara result: done", 3),
- line(4, "AgentX is running the code review on this candidate.", 4),
- line(5, "Pull request: https://github.com/acme/payments/pull/23", 5),
-];
-function mountStream() {
- const live = workspaceFixture({ status: "succeeded" }, { status: "SUCCEEDED" });
- const f = fakeHost(async r => {
-  if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
-  if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-  if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 200, body: ACTIVITY };
-  if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
-  if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: TIMELINE } };
-  if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
-  return { status: 200, body: { session: live } };
- });
- const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
- return { close() { ui.unmount();router.dispose();query.clear(); } };
-}
-describe("the stream tells a short story and keeps the rest one click away", () => {
- it("G1204-69, G1204-74: the agent's prose and tool lines sit behind 'Behind the scenes', closed; repeats show once; the stage lines stay open", async () => {
-  const f = mountStream();
-  try {
-   const log = await screen.findByRole("log", { name: "What the agent is doing" });
-   await waitFor(() => expect(log.querySelector('[data-kind="behind"]')).not.toBeNull());
-   await waitFor(() => expect(log.textContent).toContain("pull/23"));
-   const behind = [...log.querySelectorAll<HTMLElement>('[data-kind="behind"]')];
-   for (const group of behind) expect(group.querySelector("details")!.open).toBe(false);
-   const insideBehind = (node: Element | null): boolean => node !== null && behind.some(group => group.contains(node));
-   // The agent's monologue is behind the scenes, not in the open.
-   const say = [...log.querySelectorAll('[data-kind="message"]')].find(node => node.textContent?.includes("POSIX convention"));
-   expect(say).toBeDefined();
-   expect(insideBehind(say!)).toBe(true);
-   // The same read twice in a row is one line.
-   const reads = [...log.querySelectorAll('[data-kind="tool"]')].filter(node => node.textContent?.includes("Read README.md"));
-   expect(reads).toHaveLength(1);
-   // "The tool isn't available here" says so once, with how many times.
-   const slips = [...log.querySelectorAll('[data-kind="tool"]')].filter(node => node.textContent?.includes("isn't available here"));
-   expect(slips).toHaveLength(1);
-   expect(slips[0]!.textContent).toContain("(2 times)");
-   // A digest is for engineers: behind the scenes. "Rovara result: done" is said once in the open; its repeat is behind the scenes.
-   const digest = [...log.querySelectorAll('[data-kind="progress"]')].find(node => node.textContent?.includes("digest"));
-   expect(insideBehind(digest ?? null)).toBe(true);
-   const results = [...log.querySelectorAll('[data-kind="progress"]')].filter(node => node.textContent?.includes("Rovara result: done"));
-   expect(results).toHaveLength(2);
-   expect(results.filter(node => !insideBehind(node))).toHaveLength(1);
-   // The stage lines stay in the open.
-   const open = [...log.querySelectorAll('[data-kind="progress"]')].filter(node => !insideBehind(node)).map(node => node.textContent ?? "");
-   expect(open.some(text => text.includes("Pull request: https://github.com/acme/payments/pull/23"))).toBe(true);
-   expect(open.some(text => text.includes("Rovara ran the code review on the change."))).toBe(true);
-   // G1204-71: "candidate" is not a customer word.
-   expect([...log.querySelectorAll('[data-kind="progress"]')].filter(node => !insideBehind(node)).map(node => node.textContent).join(" ")).not.toContain("candidate");
-   // G1204-70: the time is not glued to the link.
-   const pull = [...log.querySelectorAll('[data-kind="progress"]')].find(node => node.textContent?.includes("pull/23"))!;
-   expect(pull.textContent).not.toMatch(/pull\/23\d/u);
-   expect(pull.textContent).toMatch(/pull\/23 \d{1,2}:\d{2}/u);
-  } finally { f.close(); }
- });
- it("shows a real tool failure in the open, never behind the scenes", () => {
-  const failed = { kind: "tool" as const, operationId: "op-1", sequence: 1, at: "2026-12-04T18:00:00.000Z", name: "bash", args: "{}", status: "failed" as const, result: "tsc exit 2" };
-  const ctx = { critics: new Set<string>(), retried: new Set<string>(), failedOps: new Set<string>() };
-  expect(isQuietActivity(failed as never, ctx)).toBe(false);
-  expect(isQuietActivity({ ...failed, status: "done" } as never, ctx)).toBe(true);
-  expect(isHashLine("Verified candidate digest ad6131c0f9b2")).toBe(true);
-  expect(isHashLine("Pull request: https://github.com/acme/payments/pull/23")).toBe(false);
- });
- it("G1204-74 only merges identical neighbours: another file, another outcome or a step in between stays", () => {
-  const tool = (sequence: number, path: string, status: "done" | "failed" = "done", operationId = "op-1") => ({ kind: "tool" as const, operationId, sequence, at: "2026-12-04T18:00:00.000Z", name: "read", args: JSON.stringify({ path }), status, ...(status === "failed" ? { result: "boom" } : { result: "ok" }) }) as never;
-  const kept = (items: never[]) => withoutRepeatedTools(items, new Set()).items.length;
-  expect(kept([tool(1, "a.md"), tool(2, "a.md")])).toBe(1);
-  expect(kept([tool(1, "a.md"), tool(2, "b.md"), tool(3, "a.md")])).toBe(3);
-  expect(kept([tool(1, "a.md"), tool(2, "a.md", "failed")])).toBe(2);
-  expect(kept([tool(1, "a.md", "done", "op-1"), tool(2, "a.md", "done", "op-2")])).toBe(2);
- });
- it("G1204-69 collapses the same 'tool isn't available' slip, but keeps a slip of another tool so no tool name is lost", () => {
-  const slip = (sequence: number, name: string) => ({ kind: "tool" as const, operationId: "op-1", sequence, at: "2026-12-04T18:00:00.000Z", name, args: "{}", status: "failed" as const, result: "Tool " + name + " not found" }) as never;
-  const out = withoutRepeatedTools([slip(1, "submit_understanding"), slip(2, "submit_understanding"), slip(3, "other_tool")], new Set());
-  expect(out.items).toHaveLength(2);
-  expect([...out.times.values()].sort()).toEqual([1, 2]);
- });
+describe("the review reads as on the change", () => {
  it("G1204-71 words the review as on the change, finished or not", () => {
   expect(plainNote("Rovara is running the code review on this candidate.", false)).toBe("Rovara is running the code review on the change.");
   expect(plainEventText("AgentX is running the security review on this candidate.", true)).toBe("Rovara ran the security review on the change.");
@@ -330,34 +231,6 @@ describe("G1204-72 the plan side panel shows each claim once and what is not cha
   expect(served["notChanging"]).toEqual(["The refund flow stays as it is."]);
   expect(readPlan(served).notChanging).toEqual(["The refund flow stays as it is."]);
   expect(workPlan({ plan: { content: { claims: [] } } })["notChanging"]).toBeUndefined();
- });
- it("lists a claim with no sub-claims once, and the Not changing list under it", async () => {
-  const claim = "README.md ends with the line Done.";
-  const plan = { version: 1, approved: true, summary: { headline: "Append a line" }, requirements: [{ id: "1", title: claim, criteria: [{ id: "1", when: "", then: claim, taskIds: [] }] }, { id: "2", title: "Both lines stay", criteria: [{ id: "2.1", when: "", then: "The first line is unchanged", taskIds: [] }] }], tasks: [], questions: [], notChanging: ["The rest of the README stays as it is."] };
-  const live = workspaceFixture({ status: "running" }, { status: "RUNNING" });
-  const f = fakeHost(async r => {
-   const path = r.path.split("?", 1)[0]!;
-   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
-   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-   if (path.endsWith("/activity") || path.endsWith("/messages")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
-   if (path === "/v1/app/decisions") return { status: 404, body: {} };
-   if (path.endsWith("/documents/plan")) return { status: 200, body: plan };
-   return { status: 200, body: { session: live } };
-  });
-  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-  try {
-   fireEvent.click(await screen.findByRole("tab", { name: /^Plan/u }));
-   const rail = await screen.findByRole("complementary", { name: "About this session" });
-   const panel = await within(rail).findByRole("region", { name: "Plan" });
-   await waitFor(() => expect(panel.textContent).toContain("Not changing"));
-   expect((panel.textContent ?? "").split(claim)).toHaveLength(2);
-   expect(panel.textContent).toContain("The rest of the README stays as it is.");
-   // A claim with real sub-claims keeps its heading and its bullet.
-   expect(panel.textContent).toContain("Both lines stay");
-   expect(panel.textContent).toContain("The first line is unchanged");
-  } finally { ui.unmount();router.dispose();query.clear(); }
  });
 });
 
@@ -392,40 +265,3 @@ describe("the tracker's waiting step has its own marker colours", () => {
  });
 });
 
-// ---- G1204-64 and G1204-76 on the stream page: its header reads the chip the merge card registers ----
-describe("G1204-64 and G1204-76 the stream page's header says who must act on the pull request", () => {
- const view = (message: string) => ({ mayMerge: true, ready: false, message, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 23 }] });
- async function streamHeader(readiness: unknown): Promise<string> {
-  const id = "ses_aaaaaaaaaaaaaaaaaaaa", org = "org_aaaaaaaaaaaaaaaaaaaa", person = "a1".repeat(32);
-  const f = fakeHost(async r => {
-   const path = r.path.split("?", 1)[0]!;
-   if (path === "/v1/app/me") return { status: 200, body: { developer: { id: person, name: "Ana", orgRole: "owner" }, org: { orgId: org, name: "Acme", plan: "team" }, identities: [] } };
-   if (path.endsWith("/merge")) return { status: 200, body: readiness };
-   if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-   if (path.endsWith("/activity") || path.endsWith("/messages")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
-   if (path === "/v1/app/decisions") return { status: 404, body: {} };
-   return { status: 200, body: { session: waitingForMergeSession(id) } };
-  });
-  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + id] });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-  try {
-   await screen.findByRole("region", { name: "Merge" });
-   await waitFor(() => expect(screen.getByTestId("session-status").textContent).toMatch(/Waiting for a teammate|Ready to merge|Needs you|Not ready/u));
-   await new Promise(resolve => setTimeout(resolve, 30));
-   return screen.getByTestId("session-status").textContent ?? "";
-  } finally { ui.unmount();router.dispose();query.clear(); }
- }
- it("G1204-64: a pull request waiting on a teammate's approval says so in the header, not Needs you", async () => {
-  const said = await streamHeader(view(APPROVAL));
-  expect(said).toContain("Waiting for a teammate's approval");
-  expect(said).not.toContain("Needs you");
-  expect(said).not.toContain("to merge");
- });
- it("G1204-76: a pull request the owner approved says a teammate must merge it, not approve it and not Needs you", async () => {
-  const said = await streamHeader(view(PRESSER_APPROVED));
-  expect(said).toContain("Waiting for a teammate to merge");
-  expect(said).not.toContain("approve");
-  expect(said).not.toContain("Needs you");
- });
-});

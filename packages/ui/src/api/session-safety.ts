@@ -119,8 +119,6 @@ export function quietRetry(failureCount: number, error: Error): boolean {
  if (error.status === 0) return true;
  return error.status >= 500 && error.status !== 501 || error.status === 408 || error.status === 429;
 }
-/** Who you are changes rarely, and a change shows as a refusal on the reads: a page that only watches (the live stream) asks again only after this long, and only while this tab holds the identity it read (without it, it reads again on mount). Components that open a composer still read it fresh on every mount. */
-export const IDENTITY_STALE_MS = 30_000;
 export function useSessionIdentity(host: AppHost, enabled = true, staleMs = 0) {
  const read = useQuery({ queryKey: ["session-identity"], enabled, queryFn: () => readSessionIdentity(host), retry: quietRetry, retryDelay: quietRetryDelay, staleTime: staleMs, refetchOnMount: staleMs > 0 && store(host).identity !== undefined ? true : "always" });
  const snapshot = () => store(host).identity === undefined ? "" : identityKey(store(host).identity!);

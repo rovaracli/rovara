@@ -4,11 +4,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
 import { parseTaskView, parsePreviewV2, type OneTaskView } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { OneTaskPage, TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
+import { NOT_SERVED_WORDS, OneTaskPage, TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
 import { MARK_READY_LABEL } from "../../packages/ui/src/screens/task-view/DraftReady.js";
 import { startRange } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { rangeWords } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
@@ -68,29 +69,37 @@ describe("row 9: a draft pull request says why, and Mark ready for review is one
  });
 });
 
-describe("N1: a failed first read is tried again, and only 'not served' falls back to the earlier page", () => {
+describe("N1 and W1211 D1: a failed first read is tried again; nothing falls back to an earlier page (it is deleted)", () => {
  const page = (answer: (request: ApiRequest) => Promise<ApiResponse>) => {
   const fake = fakeHost(answer);
-  renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION, legacy: h("p", null, "the earlier page") })))));
+  renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MemoryRouter, {}, h(MantineDesktopArea, null, h(OneTaskPage, { sessionId: SESSION }))))));
   return fake;
  };
  const views = (fake: ReturnType<typeof fakeHost>) => fake.request.mock.calls.filter(([request]) => request.path.includes("/view")).length;
- it("a first read that fails once with a 500 and then succeeds shows the new page, never the earlier one", async () => {
+ it("a first read that fails once with a 500 and then succeeds shows the page", async () => {
   let asked = 0;
   const fake = page(async request => request.path.includes("/view") ? (++asked === 1 ? { status: 500, body: { error: { code: "INTERNAL", message: "x" } } } : { status: 200, body: { view: VIEWS["working"] } }) : { status: 200, body: {} });
   expect(await screen.findByTestId("task-view", {}, { timeout: 4000 })).toBeTruthy();
-  expect(screen.queryByText("the earlier page")).toBeNull();
   expect(views(fake)).toBeGreaterThanOrEqual(2);
  });
- it("a 501 NOT_ON_CODE_YET falls back at once, with one ask", async () => {
+ it("a 501 NOT_ON_CODE_YET says so at once, with one ask, and Try again asks again", async () => {
   const fake = page(async () => ({ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "x" } } }));
-  expect(await screen.findByText("the earlier page")).toBeTruthy();
+  expect((await screen.findByTestId("task-view-unreadable")).textContent).toContain(NOT_SERVED_WORDS);
   expect(views(fake)).toBe(1);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => { expect(views(fake)).toBe(2); });
  });
- it("a first read that keeps failing is asked 4 times, then says so and offers to try again, never the earlier page", async () => {
+ it("a session Cloud does not have (404) is opened as Code's own session; a refusal (403) says the access is gone", async () => {
+  const opened = page(request => request.path.includes("/view") ? Promise.resolve({ status: 404, body: { error: { code: "SESSION_NOT_FOUND", message: "x" } } }) : new Promise<ApiResponse>(() => undefined));
+  expect(await screen.findByTestId("open-code-session")).toBeTruthy();
+  await waitFor(() => { expect(opened.request.mock.calls.some(([request]) => request.path === `/v1/app/code-sessions/${SESSION}/open`)).toBe(true); });
+  cleanup();
+  page(async () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "x" } } }));
+  expect(await screen.findByText("You no longer have access to this task")).toBeTruthy();
+ });
+ it("a first read that keeps failing is asked 4 times, then says so and offers to try again", async () => {
   const fake = page(async request => request.path.includes("/view") ? { status: 500, body: { error: { code: "INTERNAL", message: "x" } } } : { status: 200, body: {} });
   expect((await screen.findByTestId("task-view-unreadable", {}, { timeout: 8000 })).textContent).toContain("couldn't be read");
-  expect(screen.queryByText("the earlier page")).toBeNull();
   expect(views(fake)).toBe(4);
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => { expect(views(fake)).toBeGreaterThan(4); }, { timeout: 8000 });

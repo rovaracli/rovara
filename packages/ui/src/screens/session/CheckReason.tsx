@@ -22,13 +22,6 @@ export function secretNamesIn(reason: string | undefined): string[] {
 /** The project's secrets form, opened with a name filled in. */
 export const addSecretPath = (project: string, name: string): string => paths.project(project) + "?tab=environment&secret=" + encodeURIComponent(name);
 
-/** The words and colour of a check's badge: the verdict, unless Code says the check could not run or was already failing (a check with a reason line has no badge: the line says it). */
-export function checkBadge(item: CheckWhy & { verdict: "pass" | "fail" | "unknown" }): { label: string; color: "green" | "red" | "gray" | "yellow" } {
- if (item.couldntRun !== undefined) return { label: "Couldn't run", color: "yellow" };
- if (item.alreadyFailing === true) return { label: "Already failing", color: "yellow" };
- return item.verdict === "pass" ? { label: "Passed", color: "green" } : item.verdict === "fail" ? { label: "Failed", color: "red" } : { label: "Not decided", color: "gray" };
-}
-
 /** What a list of checks says about itself, so the words add up: "Checks that ran: 2" when every one gave a verdict, else "3 checks: 1 passed, 1 couldn't run, 1 already failing". */
 export function recordedResultsWords(items: ReadonlyArray<CheckWhy & { verdict: "pass" | "fail" | "unknown" }>): string {
  const count = items.length, noted = items.filter(item => item.couldntRun !== undefined || item.alreadyFailing === true);

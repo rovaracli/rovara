@@ -1,6 +1,7 @@
 // ONE-PLAN 1210: the task page's one read (`/v1/web/sessions/{ses}/view`, Code's task view, conditional) and its one write (`/v1/web/sessions/{ses}/actions/{a}`, Code's action door), as the signed-in person.
 // The harness is the diff route's (two companies, a fake Code): the task id comes from Cloud's own record, Code's refusals pass through, and a Code without the routes is 501.
 import { describe, expect, it } from "vitest";
+import { DEV_ROUTES } from "@preplabsai/rovara-contracts/code-api";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 import { createCloudHandler } from "../support/browser-jar.js";
 import { viewOf } from "../../packages/cloud-server/src/task-view-routes.js";
@@ -127,6 +128,20 @@ const REQUEST = "0f1e2d3c-4b5a-4968-8776-655443322110";
 /** What Code sends as the view's ETag (`taskViewEtag`: the version, a dash, 16 hex of the view's digest, quoted). */
 const CODE_ETAG = '"7-0123456789abcdef"';
 
+/** Whether Code's route table (vendored with the contracts) has a row for this method and path: a `{param}` segment matches one path segment. */
+const inCodeTable = (method: string, path: string): boolean => DEV_ROUTES.some((route) => route.method === method && new RegExp(`^${route.path.replace(/\{[A-Za-z]+\}/gu, "[^/]+")}$`, "u").test(path.split("?")[0]!));
+
+describe("W1211 D1: the paths Cloud asks Code for the task page are Code's own routes", () => {
+  it("the view read and a door press go to rows of Code's route table (beta's view read answered 'route not found', so the page fell back)", async () => {
+    const w = await base();
+    await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });
+    await w.call("POST", `/v1/web/sessions/${SES_A}/actions/step.retry`, { cookie: w.ada.cookie, csrf: w.ada.csrf, body: { requestId: REQUEST } });
+    expect(w.code.calls.map((call) => call.path)).toEqual([`/v1/dev/tasks/${TASK_A}/view`, `/v1/dev/tasks/${TASK_A}/actions/step.retry`]);
+    expect(inCodeTable("GET", w.code.calls[0]!.path)).toBe(true);
+    expect(inCodeTable("POST", w.code.calls[1]!.path)).toBe(true);
+  });
+});
+
 describe("the task view of a session (ONE-PLAN 1210)", () => {
   it("answers Code's view of the session's task, for the person, with the task id from Cloud's own record", async () => {
     const w = await base();
@@ -167,7 +182,7 @@ describe("the task view of a session (ONE-PLAN 1210)", () => {
     for (const since of ["-1", "x", "1.5", "", '%22a%22%0d%0a']) expect((await w.call("GET", `/v1/web/sessions/${SES_A}/view?since=${since}`, { cookie: w.ada.cookie })).status, since).toBe(400);
     expect(w.code.calls).toEqual([]);
   });
-  it("a Code without the view is 501 NOT_ON_CODE_YET (the app keeps its earlier page); an unknown session is 404; Code's refusal passes through", async () => {
+  it("a Code without the view is 501 NOT_ON_CODE_YET (the app says so with Try again); an unknown session is 404; Code's refusal passes through", async () => {
     const w = await base();
     w.code.flags.view = "missing";
     const missing = await w.call("GET", `/v1/web/sessions/${SES_A}/view`, { cookie: w.ada.cookie });

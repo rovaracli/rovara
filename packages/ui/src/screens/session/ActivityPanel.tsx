@@ -45,7 +45,7 @@ export function withEveryStep(items: readonly SessionActivityItem[], operations:
  for (const item of items) { const group = groups.get(item.operationId);if (group === undefined) groups.set(item.operationId, [item]);else group.push(item); }
  const listed = new Set(operations.map(operation => operation.operationId));
  return [
-  ...operations.flatMap((operation): SessionActivityItem[] => groups.get(operation.operationId) ?? [{ kind: "step", operationId: operation.operationId, sequence: 0, at: operation.createdAt, label: operation.step ?? operation.kind, status: operation.status }]),
+  ...operations.flatMap((operation): SessionActivityItem[] => groups.get(operation.operationId) ?? [{ kind: "step", operationId: operation.operationId, sequence: 0, at: operation.createdAt, label: operation.step ?? operation.kind, ...(operation.name === undefined ? {} : { name: operation.name }), status: operation.status }]),
   ...items.filter(item => !listed.has(item.operationId)),
  ];
 }
@@ -94,7 +94,7 @@ function Item({ item, critic, steers }: { item: SessionActivityItem; critic: boo
  const at = <time className="rv-activity-time" dateTime={item.at}>{clock(item.at)}</time>, steer = item.kind === "message" && item.role === "user" ? steers?.(item.text) : undefined, folded = steer === undefined ? foldedText(item, critic) : undefined;
  if (folded !== undefined) return <Stack gap={2} data-kind={item.kind}>{at}<Text size="sm"><VisibleText text={folded.summary} /></Text><Long label={TECHNICAL_DETAIL} text={folded.detail} folded preview={false} /></Stack>;
  switch (item.kind) {
-  case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
+  case "step": return <h4 className="rv-activity-step" title={item.label}><VisibleText text={stepWords(item.label, item.name)} />{item.status !== undefined && <span className="rv-muted"> · <StepStatusText label={item.label} status={item.status} /></span>}</h4>;
   case "message":
    // A person's own message to the agent is shown in their words, in the open; Rovara's own prompt is a plain line with its text folded.
    if (item.role === "user") return <div className="rv-activity-row" data-kind={steer === undefined ? "given" : "steer"}>{at}<Stack gap={2}>{steer === undefined ? <><Text size="sm"><VisibleText text={promptWords(item.text)} /></Text><Long label={TECHNICAL_DETAIL} text={item.text} folded preview={false} /></> : <Text size="sm"><strong><VisibleText text={steerLead(steer)} /></strong> <span><VisibleText text={steer.text} /></span></Text>}</Stack></div>;

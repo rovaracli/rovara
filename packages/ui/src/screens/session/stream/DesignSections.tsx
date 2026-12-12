@@ -8,9 +8,6 @@ import { WHOLE_DOCUMENT, commentsOn, type PostComment } from "../plan-comment.js
 
 /** The line a design written before Rovara wrote full designs carries under its requirements. */
 export const OLD_DESIGN_NOTE = "This design was written before Rovara wrote full designs.";
-/** What Code's activity feed says when a new design still had no design section after the one more try (Code's own sentence, matched by its start). */
-export const DESIGN_KEPT_OLD_MARK = "The design still has no design section.";
-
 const Heading = ({ children }: { children: string }) => <Text component="h3" size="xs" c="dimmed" fw={600} m={0}>{children}</Text>;
 
 /** A requirement's words by id, at any depth: a requirement's title, a criterion's sentence, or for a deeper id the nearest line above it. */

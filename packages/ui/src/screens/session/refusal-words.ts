@@ -13,5 +13,3 @@ export function setRefusal(key: string, words: string | undefined) {
 export function useRefusal(key: string): string | undefined {
  return useSyncExternalStore(listener => { refusalListeners.add(listener); return () => { refusalListeners.delete(listener); }; }, () => refusals.get(key), () => undefined);
 }
-/** What is kept now, oldest first (for the test of the bound). */
-export const keptRefusals = (): ReadonlyArray<readonly [string, string]> => [...refusals.entries()];

@@ -1,7 +1,9 @@
 // ONE-PLAN 1210 (PLAN.md 7.6 and 7.7): the task page, as one piece, from Code's task view. It answers three questions in order: what to do now (the action box: verdict, one primary action, the proof
 // in one line), what was asked and what changed, and is it proven (the Proof tab). Activity comes last. The page computes no status, stage or action of its own (P1); it renders the view.
 import { MachineStartNote } from "./MachineStartNote.js";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { CodeSessionRedirect } from "../session/stream/CodeSessionRedirect.js";
+import { TaskSessionEntryReadRecoveryView } from "../session/TaskSessionEntryReadRecoveryView.js";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Anchor, Box, Flex, Stack, Text, Title } from "@mantine/core";
 import { DECISION_LABELS, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
 import { Tabs } from "../../design/Tabs.js";
@@ -22,6 +24,8 @@ import { PictureViewer } from "./pictures.js";
 import { ActivityPanel, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 
+/** Said when this Rovara Code does not serve the task page (Code answered "route not found"): the honest error, never Cloud's earlier page. */
+export const NOT_SERVED_WORDS = "Rovara can't show this task's page right now: the server didn't offer it.";
 /** The page: at most 1200 px wide, the page's own type and the one text colour. */
 /** The address of where the task was asked (a Slack message, an issue), when Code sends one: its contract no longer types it, so it is read as a string or not at all. */
 const sourceLinkOf = (source: object): string | undefined => { const said = (source as { link?: unknown }).link; return typeof said === "string" ? said : undefined; };
@@ -139,13 +143,14 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
 }
 
 /**
- * The task page of a session: Code's task view when Code serves it, else the earlier task page (`legacy`), until the view is live on every Rovara this app talks to (PLAN Appendix E, M3: then the
- * earlier page and Cloud's own status rules are deleted). While the first read is out the page says it is loading; it never draws the earlier page first and then swaps.
+ * The task page of a session: Code's task view, and nothing else (W1211 D1: Cloud's earlier task page and its fallback are deleted). While the first read is out the page says it is loading. An address Cloud has no session for may name
+ * Code's own session (an old link): it is opened there. A person who may not see the task is told so; a Code that does not serve the view, or a read that keeps failing, is said plainly with Try again.
  */
-export function OneTaskPage({ sessionId, legacy }: { sessionId: string; legacy: ReactNode }) {
+export function OneTaskPage({ sessionId }: { sessionId: string }) {
  const visible = usePageVisible(), read = useTaskView(sessionId, visible), phone = useBelow(640);
- if (read.state === "absent") return legacy;
- if (read.state === "unreadable") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-unreadable"><Text {...notice}>The task couldn't be read just now. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={read.retry}>Try again</Anchor></Text></Stack>;
+ if (read.state === "missing") return <CodeSessionRedirect id={sessionId} />;
+ if (read.state === "refused") return <TaskSessionEntryReadRecoveryView accessLost onRetry={read.retry} />;
+ if (read.state === "unreadable") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-unreadable"><Text {...notice}>{read.notServed === true ? NOT_SERVED_WORDS : "The task couldn't be read just now."} <Anchor component="button" type="button" mih={24} {...linkProps} onClick={read.retry}>Try again</Anchor></Text></Stack>;
  if (read.state === "loading") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-loading" aria-busy="true"><Text inherit component="p" c="dimmed" role="status">Loading the task…</Text></Stack>;
  return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} />;
 }

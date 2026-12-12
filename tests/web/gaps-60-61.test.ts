@@ -7,7 +7,6 @@ import type { ActivityEvent, ActivityOperation, SessionActivityItem } from "@age
 import { rovaraWords } from "../../packages/ui/src/text/rovara-words.js";
 import { taskWords } from "../../packages/ui/src/text/task-words.js";
 import { messageParts, plainAgentWords, plainNote, withoutRepeatedPlanNotes } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { StreamActivityItem } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -61,12 +60,6 @@ it("leaves fenced code, paths, addresses and package names alone when it rewords
   expect(plainAgentWords(short)).toBe(short);
   for (const keep of ["see packages/agentx-cli/src", "https://example.com/org/agentx-tools", "npm i @org/agentx-sdk", "agentx-broker.json", "my-agentx-plan"]) expect(plainAgentWords(keep), keep).toBe(keep);
   expect(plainAgentWords("It ends with `agentx-plan`.")).toBe("It ends with plan.");
-});
-
-it("draws no agentx name in the stream's message", () => {
-  const message: SessionActivityItem = { kind: "message", role: "assistant", operationId: "op-1", sequence: 3, at: AT, text: "Fixing it now and ending with the agentx-plan block." };
-  renderUi(h("ul", {}, h(StreamActivityItem, { item: message })));
-  expect(screen.getByText("Fixing it now and ending with the plan.")).toBeTruthy();
 });
 
 it("the activity panel says a step's repeated retry line once and keeps each step's own", async () => {

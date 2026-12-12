@@ -9,7 +9,6 @@ import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { proofRows, readPlan, readProofIndex } from "../../packages/ui/src/api/work.js";
 import { ProofStep } from "../../packages/ui/src/screens/session/ProofStep.js";
-import { RailChecks } from "../../packages/ui/src/screens/session/stream/RailPanels.js";
 import { TaskCheckOutcomeView } from "../../packages/ui/src/screens/session/TaskCheckOutcomeView.js";
 import { secretNamesIn, addSecretPath, recordedResultsWords } from "../../packages/ui/src/screens/session/CheckReason.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -121,28 +120,6 @@ it("ProofStep: 'No check covered it' stays for a requirement no check is linked 
   expect(document.querySelector("tr[data-requirement='1']")!.textContent).toContain("No check covered it");
   expect(document.querySelector("tr[data-requirement='2']")!.textContent).toContain("Checked, but Rovara's count did not show it proven.");
   expect(document.querySelector("tr[data-requirement='2']")!.textContent).not.toContain("No check covered it");
-});
-
-it("RailChecks: the badge reads Couldn't run or Already failing, not Failed, and the Add button is there", async () => {
-  const host = fakeHost(async request => request.path === SECRETS ? { status: 200, body: { project: "web", canEdit: true, secrets: [] } } : request.path === "/v1/app/tasks/" + TASK_ID + "/evidence" ? { status: 200, body: EVIDENCE } : request.path.startsWith("/v1/app/tasks/" + TASK_ID + "/documents/plan") ? { status: 200, body: PLAN_2 } : { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } });
-  const f = wrap(h(RailChecks, { taskId: TASK_ID, project: "web" }), host);
-  await waitFor(() => expect(f.container.querySelectorAll("li[data-check-state]")).toHaveLength(3));
-  const states = [...f.container.querySelectorAll("li[data-check-state]")].map(row => [row.getAttribute("data-check-state"), row.textContent]);
-  expect(states[0]![0]).toBe("couldnt_run");
-  expect(states[0]![1]).toContain("Couldn't run");
-  expect(states[0]![1]).toContain("Couldn't run: needs secret E2E_DUMMY_API_TOKEN");
-  expect(states[0]![1]).not.toContain("Failed");
-  expect(states[1]![1]).toContain("Passed");
-  expect(states[2]![0]).toBe("already_failing");
-  expect(states[2]![1]).toContain("Already failing before this change");
-  expect((await screen.findByRole("link", { name: "Add E2E_DUMMY_API_TOKEN" })).getAttribute("href")).toBe("/app/projects/web?tab=environment&secret=E2E_DUMMY_API_TOKEN");
-  // The counts add up and say nothing twice: one headline for the three checks, no badge repeating the reason line, and the requirement says only that its check couldn't run.
-  expect(f.container.textContent).toContain("3 checks: 1 passed, 1 couldn't run, 1 already failing");
-  expect(f.container.textContent).not.toContain("3 recorded results");
-  expect(states[0]![1]!.match(/Couldn't run/giu)).toHaveLength(1);
-  expect(states[2]![1]!.match(/Already failing/giu)).toHaveLength(1);
-  expect(f.container.querySelectorAll("li[data-check-state] .mantine-Badge-root")).toHaveLength(1);
-  expect(f.container.querySelector("li[data-requirement='2']")!.textContent).toContain("Its check couldn't run.");
 });
 
 it("the rail's headline reads 'Checks that ran: 2' when every check gave a verdict, and counts each kind when some did not", () => {

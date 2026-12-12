@@ -5,13 +5,10 @@
 import { expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import { DECISION_LABELS } from "@agentx/contracts/web";
-import { STAGE_LABEL, FULL_STAGES, QUICK_STAGES } from "../../packages/ui/src/screens/session/stream/stages.js";
-import { RAIL_PANELS } from "../../packages/ui/src/screens/session/stream/SessionRail.js";
-import { FULL_STEP_NAMES, STEP_NAMES } from "../../packages/ui/src/text/step-names.js";
 import { GETTING_READY_WORDS } from "../../packages/ui/src/text/machine-start.js";
 import { statusChipLabel } from "../../packages/ui/src/design/StatusChip.js";
 import { SETUP_TITLE } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
-import { stepWords, stageDoingWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { failedTaskWords } from "../../packages/ui/src/screens/work/work-read-cards.js";
 import { limitIfApprovedLine } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { receiptCurrent } from "../../packages/ui/src/api/decision-settle.js";
@@ -22,12 +19,6 @@ import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopA
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
-it("W1211-08/26: the task page's steps are the one list (Plan, Build, Check, Review; Requirements and Design first on Full), never Changes", () => {
- expect(QUICK_STAGES.map(id => STAGE_LABEL[id])).toEqual([...STEP_NAMES]);
- expect(FULL_STAGES.map(id => STAGE_LABEL[id])).toEqual([...FULL_STEP_NAMES]);
- expect(RAIL_PANELS.filter(panel => (FULL_STAGES as readonly string[]).includes(panel.id)).map(panel => panel.label)).toEqual([...FULL_STEP_NAMES]);
- expect(Object.values(STAGE_LABEL)).not.toContain("Changes");
-});
 
 it("W1211-06: a task before its first step has one name everywhere: the chip, the setup banner and the activity's prepare step", () => {
  expect(statusChipLabel("setting_up")).toBe(GETTING_READY_WORDS);
@@ -35,10 +26,6 @@ it("W1211-06: a task before its first step has one name everywhere: the chip, th
  expect(stepWords("prepare")).toBe(GETTING_READY_WORDS);
 });
 
-it("W1211-07: the plan panel says what Rovara is doing, never the stage's code", () => {
- expect(stageDoingWords("understand")).toBe("Rovara is understanding the request.");
- expect(stageDoingWords("PLAN")).toBe("Rovara is writing the plan.");
-});
 
 it("W1211-05: the peek's reason always ends its sentence before 'Open the task'", () => {
  const row = { group: "you", tone: "bad", need: "Stopped", task: { status: "FAILED", taskId: "t", hasThread: false, workflow: { stage: "VERIFY", blockReason: "The check npm test did not pass" } } } as never;

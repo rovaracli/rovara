@@ -82,10 +82,6 @@ export function refreshOneTask(client: QueryClient, taskId: string | undefined, 
  else void client.invalidateQueries({ predicate: query => query.queryKey[0] === "work" && query.queryKey[1] === "tasks" }, { cancelRefetch: false }).catch(() => undefined);
  if (taskId !== undefined) void client.invalidateQueries({ predicate: query => query.queryKey[0] === "work" && query.queryKey[1] !== "tasks" && query.queryKey.includes(taskId) }, { cancelRefetch: false }).catch(() => undefined);
 }
-/** The task's documents (requirements, design, plan) read again: their approval mark follows the task. */
-export function refreshTaskDocuments(client: QueryClient, taskId: string | undefined): void {
- if (taskId !== undefined) void client.invalidateQueries({ predicate: query => query.queryKey[0] === "work" && query.queryKey[1] === "document" && query.queryKey.includes(taskId) }, { cancelRefetch: false }).catch(() => undefined);
-}
 /** How many of the task page's refreshes pass between two reads of the cards (the cards are a whole list, thousands of reads on Code): one minute at the page's 15 s pace. */
 export const DECISIONS_EVERY_TICKS = 4;
 /** One tick of the task page's own refresh (a task with no live session): this task's reads every time, the cards only every `DECISIONS_EVERY_TICKS`th. */
