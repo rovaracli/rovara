@@ -79,7 +79,7 @@ export function ProofStep({ rows, items, heading = "Proof", failures = [], failu
   {commit !== undefined && <p className="rv-muted rv-proof-note">Checked on commit <span className="mono">{commit.slice(0, 7)}</span>. {stale ? "Some of it ran on older code and is out of date." : "A new push makes this proof out of date until the checks run again."}</p>}
   <CheckNotes items={items} project={project} />
   {counted !== undefined ? <RequirementsTable requirements={counted} plan={plan} items={items} /> : rows.length > 0 && <ProofTable caption="Proof for each acceptance criterion" first="Criterion">{rows.map(row => <ProofRow key={row.criterion.id} row={row} />)}</ProofTable>}
-  {guards.length > 0 && <p className="rv-muted rv-proof-also" data-testid="not-changing-checks"><b>Not changing (regression guards, not proof).</b> {guards.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
+  {guards.length > 0 && <Text size="sm" c="dimmed" mt={10} data-testid="not-changing-checks"><Text span fw={700} c="var(--rv-text)">Not changing (regression guards, not proof).</Text> {guards.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</Text>}
   {also.length > 0 && <p className="rv-muted rv-proof-also"><b>Also checked.</b> {also.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
   <FailingTests failures={failures} notListed={failuresNotListed} />
  </section>;
