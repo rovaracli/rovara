@@ -72,7 +72,9 @@ describe("Activity, Live on: what the agent is doing", () => {
     const log = await screen.findByTestId("activity-log");
     // The agent's prose is markdown without HTML: no image, script or unsafe link is made; the tool's own name and arguments are text behind Details.
     expect(log.querySelector("img, script, a, b")).toBeNull();
-    expect(log.textContent).toContain("click");
+    // A link is drawn as its address (the words it dresses it in are never shown).
+    expect(log.textContent).toContain("javascript:alert(1)");
+    expect(log.textContent).not.toContain("click");
     for (const fold of within(log).getAllByRole("button", { name: "Details" })) fireEvent.click(fold);
     expect(log.querySelector("img, script, a, b")).toBeNull();
     expect(log.textContent).toContain("<b>bash</b>");

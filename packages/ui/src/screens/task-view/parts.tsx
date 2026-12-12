@@ -28,7 +28,7 @@ export function StatusPill({ view }: { view: OneTaskView }) {
  </>;
 }
 
-/** Plan ✓ ── Build ✓ ── Proof ✕ ── Pull request ○, with each mark said in words for a screen reader. */
+/** Plan ✓ ── Build ✓ ── Check ✕ ── Review ○ (the one list of step names), with each mark said in words for a screen reader. */
 export function StageTrack({ view }: { view: OneTaskView }) {
  const phone = useBelow(640), marks = stageMarks(view), why = view.status === "stopped" && view.stop?.short !== undefined && view.stop.short.trim() !== "" ? view.stop.short.trim() : undefined;
  const markColor = { done: "var(--rv-status-done)", current: "var(--rv-status-running)", stopped: "var(--rv-status-failed)", next: "dimmed" } as const;

@@ -2,8 +2,8 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.6, 7.7, 7.12, Appendix C.4 and C.5): the task page drawn from Code's task view alone. One test per status word and per stop: the pill says the one word, the action box
 // says Code's headline and offers Code's one action (and nothing it did not send), a stop says its cause, who can fix it and has a button that presses the action door, and the proof agrees with itself.
 // The banned-words test renders every state and every tab and fails on any word a person must never see (Appendix C.1).
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -11,7 +11,8 @@ import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopA
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { OneTaskPage, TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
 import { proofLine, stageMarks, statusLine, statusTone } from "../../packages/ui/src/screens/task-view/words.js";
-import { readTaskView } from "../../packages/ui/src/api/task-view.js";
+import { VIEW_POLL_VISIBLE_MS, VIEW_READ_MAX_MS, readTaskView, useTaskView } from "../../packages/ui/src/api/task-view.js";
+import { STEP_NAMES } from "../../packages/ui/src/text/step-names.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { VIEWS, baseView } from "./support/task-view-fixtures.js";
@@ -225,7 +226,9 @@ describe("a stopped task (7.7, C.5)", () => {
   draw(view("stopped-review"));
   openTab("Change");
   expect(stageMarks(view("stopped-review"))).toEqual(["done", "done", "stopped", "next"]);
-  expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Proof, stopped here");
+  expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Check, stopped here");
+  // The track says the one list of step names every other page uses.
+  expect(within(screen.getByRole("list", { name: "Where this task is" })).getAllByRole("listitem").map(item => text(item).replace(/^\W+/u, "").split(",")[0])).toEqual([...STEP_NAMES]);
   expect(text(screen.getByTestId("task-view-change"))).toMatch("Add a rate limit to /login");
  });
  it("a stop another person must fix is neutral and offers Ask an admin", () => {
@@ -334,6 +337,28 @@ describe("the read: conditional, tolerant, and the earlier page when Code has no
   const fake = fakeHost(async () => ({ status: 200, body: { view: VIEWS["working"] } }));
   await readTaskView(fake.host, SESSION, shown);
   expect(fake.request.mock.calls[0]![0].path).toBe(`/v1/app/sessions/${SESSION}/view`);
+ });
+ it("a poll that never answers is given up on, so the page still moves on without a reload", async () => {
+  vi.useFakeTimers();
+  try {
+   let asked = 0;
+   const fake = fakeHost(async () => { asked += 1;return asked === 2 ? new Promise<never>(() => undefined) : { status: 200, body: { view: VIEWS[asked === 1 ? "starting" : "working"] } }; });
+   const { result } = renderHook(() => useTaskView(SESSION, true), { wrapper: ({ children }) => h(AppHostProvider, { host: fake.host, children: h(QueryClientProvider, { client: createQueryClient() }, children) }) });
+   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+   expect(result.current.state === "ready" && result.current.view.status).toBe("queued");
+   await act(async () => { await vi.advanceTimersByTimeAsync(VIEW_POLL_VISIBLE_MS + VIEW_READ_MAX_MS + 10_000); });
+   expect(result.current.state === "ready" && result.current.view.status).toBe("working");
+  } finally { vi.useRealTimers(); }
+ });
+ it("'updated' keeps counting while the view does not change", async () => {
+  vi.useFakeTimers({ now: NOW });
+  try {
+   const fake = fakeHost();
+   renderUi(h(AppHostProvider, { host: fake.host, children: h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(TaskViewPage, { view: view("starting", { updatedAt: NOW.toISOString() }), sessionId: SESSION, visible: true, behind: false, onRefresh: () => undefined }))) }));
+   expect(screen.getByText(/^updated /u).textContent).toBe("updated just now");
+   await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+   expect(screen.getByText(/^updated /u).textContent).toBe("updated 5 min ago");
+  } finally { vi.useRealTimers(); }
  });
  it("a body that is not a view is never drawn", async () => {
   const fake = fakeHost(async () => ({ status: 200, body: { view: { status: "done" } } }));

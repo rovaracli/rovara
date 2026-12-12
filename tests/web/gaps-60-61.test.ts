@@ -6,7 +6,7 @@ import { screen } from "@testing-library/react";
 import type { ActivityEvent, ActivityOperation, SessionActivityItem } from "@agentx/contracts/web";
 import { rovaraWords } from "../../packages/ui/src/text/rovara-words.js";
 import { taskWords } from "../../packages/ui/src/text/task-words.js";
-import { messageParts, plainAgentWords, plainNote, withoutRepeatedPlanNotes } from "../../packages/ui/src/screens/session/stream/rail-words.js";
+import { messageParts, plainAgentWords, stepWords, plainNote, withoutRepeatedPlanNotes, withRepeatedStepsNamed } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { onlyActivity, renderActivity } from "./support/live-activity.js";
 import { fakeHost } from "./support/fake-host.js";
 
@@ -38,6 +38,16 @@ it("says a plan-retry line once per step, and never hides a line of another step
   const older = "The plan could not be read; the agent is asked to answer again.";
   expect(withoutRepeatedPlanNotes([note(1, "op-1", older), note(2, "op-1", older), note(1, "op-2", older)])).toHaveLength(2);
   expect(plainNote(ASKED)).toBe(ASKED);
+});
+
+it("a step that ran a second time reads 'again', and one run of each step is left as it was", () => {
+  const step = (operationId: string, label: string, name?: string): SessionActivityItem => ({ kind: "step", operationId, sequence: 0, at: AT, label, ...(name === undefined ? {} : { name }), status: "succeeded" });
+  const named = (items: SessionActivityItem[]) => withRepeatedStepsNamed(items).map(item => (item.kind === "step" ? stepWords(item.label, item.name) : ""));
+  const run = [step("a", "prepare", "Getting the project ready"), step("b", "task", "Writing the plan"), step("c", "prepare", "Getting the project ready"), step("d", "task", "Writing the plan"), step("e", "task", "Writing the plan")];
+  expect(named(run)).toEqual(["Getting the project ready", "Writing the plan", "Getting the project ready again", "Writing the plan again", "Writing the plan again"]);
+  // Two different steps that share a name are not a repeat, and a step Code gave no name is left as it is.
+  expect(named([step("a", "plan_critic"), step("b", "plan_critic")])).toEqual(["Checking the plan", "Checking the plan"]);
+  expect(named([step("a", "code_review", "Reviewing the change"), step("b", "security_review", "Reviewing the change")])).toEqual(["Reviewing the change", "Reviewing the change"]);
 });
 
 it("takes the engine's block name out of the agent's own words, and out of Rovara's instructions to it", () => {

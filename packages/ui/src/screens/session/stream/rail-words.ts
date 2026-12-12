@@ -133,6 +133,17 @@ export function plainAgentWords(text: string): string {
 
 /** The lines the plan step says when its answer was not in the shape Rovara needs, in the present words and the older ones (`plainNote` maps those). */
 const PLAN_RETRY_NOTE = /^The plan (?:still )?(?:could not be used|wasn't in the shape Rovara needs|could not be read)\b/u;
+/** A step Code named that ran again reads "Writing the plan again": two real runs of one step (a new plan, the project made ready again on a new machine) are two operations with one name, and the list must not read as the same line twice. */
+export function withRepeatedStepsNamed<T extends SessionActivityItem>(items: readonly T[]): T[] {
+ const seen = new Set<string>();
+ return items.map(item => {
+  if (item.kind !== "step" || item.name === undefined) return item;
+  const key = item.label + "\u0000" + item.name;
+  if (!seen.has(key)) { seen.add(key);return item; }
+  return { ...item, name: item.name + " again" };
+ });
+}
+
 /**
  * The activity with a plan-retry line said once by the step that said it. A step that repeats the very same line (same words, same step) says nothing new the second time. A line from another step stays, because
  * each step makes its own retry, and so does a line that differs (another reason, "still could not be used") or a later attempt; nothing distinct is hidden.

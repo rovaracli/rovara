@@ -1,6 +1,7 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.2, Appendix C.1 and C.2): how the task page SAYS what Code's task view already decided. Nothing here chooses a status, an action or who must move (P1): each
 // function turns one field of the view into words, and the six status words are the only status words the page uses. Pure, so the list, the page and the tests share one table.
 import { PROOF_SHOWN_WORDS, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage, type TaskViewStatus } from "@agentx/contracts/web";
+import { stepOfStage, type StepName } from "../../text/step-names.js";
 
 /** The six status words (section 5.3). Nothing else is ever a task's status on screen. */
 export const STATUS_WORDS: Readonly<Record<TaskViewStatus, string>> = {
@@ -41,9 +42,7 @@ export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"
 }
 
 /** The four stages, in order (7.6: "Four stages, one row"). `done` is the end, not a stage of its own. */
-export const STAGES: ReadonlyArray<{ stage: Exclude<TaskViewStage, "done">; label: string }> = [
- { stage: "plan", label: "Plan" }, { stage: "build", label: "Build" }, { stage: "proof", label: "Proof" }, { stage: "pull_request", label: "Pull request" },
-];
+export const STAGES: ReadonlyArray<{ stage: Exclude<TaskViewStage, "done">; label: StepName }> = (["plan", "build", "proof", "pull_request"] as const).map(stage => ({ stage, label: stepOfStage(stage)! }));
 export type StageMark = "done" | "current" | "stopped" | "next";
 /** Each stage's mark, from the view's stage and status alone: before the current stage done, the current one current (or stopped), after it next; a done task has every stage done. */
 export function stageMarks(view: Pick<OneTaskView, "stage" | "status">): StageMark[] {

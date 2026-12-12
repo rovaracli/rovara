@@ -15,6 +15,8 @@ import { sessionWriteHost } from "./session-safety.js";
 /** How often a visible task page asks, and a hidden one. */
 export const VIEW_POLL_VISIBLE_MS = 3_000;
 export const VIEW_POLL_HIDDEN_MS = 30_000;
+/** A read that has not answered by now counts as failed. A connection that stalls never answers, and the poll waits on its read, so without this the page stops moving until it is reloaded. */
+export const VIEW_READ_MAX_MS = 20_000;
 /** Failed asks in a row before the page says it is showing the last update. */
 export const VIEW_BEHIND_AFTER = 2;
 
@@ -40,6 +42,13 @@ export async function readTaskView(host: AppHost, sessionId: string, shown: OneT
  return view;
 }
 
+function within<T>(read: Promise<T>, ms: number): Promise<T> {
+ return new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { reject(new ApiError(0, "VIEW_NOT_READ", "The task didn't answer in time.")); }, ms);
+  read.then(value => { clearTimeout(timer);resolve(value); }, (error: unknown) => { clearTimeout(timer);reject(error instanceof Error ? error : new Error("Read failed")); });
+ });
+}
+
 /** How many more times the FIRST read is tried after it fails, and the wait before each (milliseconds). */
 export const VIEW_FIRST_READ_RETRIES = 3;
 export const VIEW_FIRST_READ_BACKOFF_MS: readonly number[] = [500, 1_500, 3_000];
@@ -56,7 +65,7 @@ export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
   // The first read (no view held yet) is tried again 3 times with a growing wait, unless Code answered that it does not serve the view. A later poll keeps its earlier rule: twice, and not for an answer that is final.
   retry: (count, error) => client.getQueryData(key) === undefined ? count < VIEW_FIRST_READ_RETRIES && !viewNotServed(error) : count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503),
   retryDelay: attempt => client.getQueryData(key) === undefined ? VIEW_FIRST_READ_BACKOFF_MS[Math.min(attempt, VIEW_FIRST_READ_BACKOFF_MS.length - 1)]! : Math.min(1_000 * 2 ** attempt, 30_000),
-  queryFn: () => readTaskView(host, sessionId, client.getQueryData<OneTaskView>(key)),
+  queryFn: () => within(readTaskView(host, sessionId, client.getQueryData<OneTaskView>(key)), VIEW_READ_MAX_MS),
   refetchInterval: query => (query.state.data === undefined ? false : visible ? VIEW_POLL_VISIBLE_MS : VIEW_POLL_HIDDEN_MS),
  });
  if (read.data !== undefined) return { state: "ready", view: read.data, behind: read.failureCount >= VIEW_BEHIND_AFTER || (read.isError && read.errorUpdateCount >= VIEW_BEHIND_AFTER), refresh: () => { void read.refetch(); } };

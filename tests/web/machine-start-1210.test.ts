@@ -39,10 +39,14 @@ describe("the machine-start line", () => {
   expect(note.getAttribute("style") ?? "").toContain("--mantine-color-dimmed");
  });
 
+ it("says how long ago the work was asked for, so a long wait shows its progress", () => {
+  renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(6), now: NOW.getTime() })));
+  expect(screen.getByTestId("machine-start-since").textContent).toBe("Asked 6 min ago.");
+ });
  it("draws the screen's Stop beside the line only once the wait is longer than usual", () => {
   const stop = h("button", null, "Stop");
   const early = renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(2), now: NOW.getTime(), stop })));
-  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_START_WORDS);
   expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   early.unmount();
   renderUi(h(MantineDesktopArea, null, h(MachineStartNote, { startedAt: ago(12), now: NOW.getTime(), stop })));
@@ -60,11 +64,11 @@ describe("the task page from Code's view", () => {
  it("a queued task whose machine is starting says the line under its headline", () => {
   expect(startingMachine(view("starting"))).toBe(true);
   draw(view("starting"));
-  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_START_WORDS);
  });
  it("after 10 minutes the line says it is taking longer than usual, and the page's Stop stays", () => {
   draw({ ...view("starting"), updatedAt: ago(11) });
-  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_SLOW_WORDS);
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_SLOW_WORDS);
   expect(screen.getAllByRole("button", { name: /Stop/u }).length).toBeGreaterThan(0);
  });
  it("Code's firstStepStarted decides when it says (Code #2061): false shows the line even while working, true hides it even while queued", () => {
@@ -72,14 +76,14 @@ describe("the task page from Code's view", () => {
   expect(startingMachine({ ...view("starting"), firstStepStarted: true } as OneTaskView)).toBe(false);
   expect(startingMachine({ ...view("done-merged"), firstStepStarted: false } as OneTaskView)).toBe(false);
   draw(parseTaskView({ ...VIEWS["working"], updatedAt: ago(1), firstStepStarted: false })!);
-  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_START_WORDS);
  });
  it("an older Code without firstStepStarted: queued and not in a line still says a machine is starting", () => {
   const older = parseTaskView({ ...VIEWS["starting"], firstStepStarted: undefined })!;
   expect((older as unknown as Record<string, unknown>)["firstStepStarted"]).toBeUndefined();
   expect(startingMachine(older)).toBe(true);
   draw(older);
-  expect(screen.getByTestId("machine-start").textContent).toBe(MACHINE_START_WORDS);
+  expect(screen.getByTestId("machine-start").textContent).toContain(MACHINE_START_WORDS);
  });
  it("a starting task opens on what was asked, never on an earlier plan beside the machine line", () => {
   draw(view("starting"));
