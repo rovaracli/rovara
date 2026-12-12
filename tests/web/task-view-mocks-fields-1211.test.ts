@@ -52,6 +52,14 @@ describe("Code's 12-11 fields on the task page", () => {
   await waitFor(() => { expect(posts(fake).some(request => JSON.stringify(request.body).includes("accept_unchecked"))).toBe(true); });
   expect(JSON.stringify(posts(fake).at(-1)!.body)).toMatch(/"accept_unchecked":"1"/u);
  });
+ it("two checks with the same words are two lines (a shared label never folds one away)", () => {
+  const lines = ["Tests couldn't run (missing DATABASE_URL).", "Tests couldn't run (missing DATABASE_URL)."];
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 0, fields: [{ id: "accept_unchecked", kind: "tick", label: "I accept merging without them", required: true, value: "2", lines }] } }));
+  expect(within(screen.getByTestId("merge-unchecked-checks")).getAllByRole("listitem")).toHaveLength(2);
+  expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/u);
+  errors.mockRestore();
+ });
  it("a repo with CI (no lines) or a proof with nothing to accept draws no tick and no list", () => {
   draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 0, fields: [] } }));
   expect(screen.queryByTestId("merge-accept-unchecked")).toBeNull();

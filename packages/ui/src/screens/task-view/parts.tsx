@@ -298,7 +298,7 @@ const MERGE = /(?:^|[._-])merge$/u;
 export function MergeRules({ counts, checks = [], ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; /** No-CI repo: one line for each Rovara check that gave no verdict and covers no requirement (Code's tick `lines`), accepted by the same tick. */ checks?: readonly string[]; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
  return <>
   {counts.could_not_check + checks.length > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked">
-   {checks.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="merge-unchecked-checks">{checks.map(line => <li key={line}><Text span inherit><VisibleText text={line} /></Text></li>)}</ul>}
+   {checks.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="merge-unchecked-checks">{checks.map((line, index) => <li key={`${String(index)}:${line}`}><Text span inherit><VisibleText text={line} /></Text></li>)}</ul>}
    <Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check, checks.length)}<Text span inherit c="dimmed"> (required)</Text></>} />
   </Stack>}
   {counts.failed > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-failed-reason">
