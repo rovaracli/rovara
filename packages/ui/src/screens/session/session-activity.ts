@@ -5,7 +5,7 @@ import { ApiError } from "../../api/errors.js";
 import { firstAnswer, type FirstAnswer } from "../../api/first-answer.js";
 import { createSessionActivityApi, type ActivityPage } from "../../api/session-activity.js";
 import { useAppHost } from "../../host.js";
-import { withoutRepeatedPlanNotes } from "./stream/rail-words.js";
+import { withoutRepeatedPlanNotes, withRepeatedStepsNamed } from "./stream/rail-words.js";
 
 /** The most events the panel keeps; the oldest go first (a tool whose start went still shows how it ended). */
 export const ACTIVITY_EVENTS_KEPT = 5_000;
@@ -107,7 +107,7 @@ export function useSessionActivity(id: string, visible: boolean, live = false) {
  }, [api, id, visible, ended, stopped, retry]);
 
  // A step's own status ("Step running.") is on its heading already; the line itself says nothing a person needs.
- const items = useMemo(() => withoutRepeatedPlanNotes(withEveryStep(sessionActivityView(state.events, state.operations).filter(item => item.kind !== "status"), state.operations)), [state.events, state.operations]);
+ const items = useMemo(() => withRepeatedStepsNamed(withoutRepeatedPlanNotes(withEveryStep(sessionActivityView(state.events, state.operations).filter(item => item.kind !== "status"), state.operations))), [state.events, state.operations]);
  const again = useCallback(() => { setState(old => ({ ...old, trouble: "none" }));setRetry(n => n + 1); }, []);
  return { state, items, ended, retry: again };
 }

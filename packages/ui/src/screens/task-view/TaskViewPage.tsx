@@ -1,6 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 7.6 and 7.7): the task page, as one piece, from Code's task view. It answers three questions in order: what to do now (the action box: verdict, one primary action, the proof
 // in one line), what was asked and what changed, and is it proven (the Proof tab). Activity comes last. The page computes no status, stage or action of its own (P1); it renders the view.
-import { MachineStartNote } from "./MachineStartNote.js";
+import { MachineStartNote, useClock } from "./MachineStartNote.js";
 import { CodeSessionRedirect } from "../session/stream/CodeSessionRedirect.js";
 import { TaskSessionEntryReadRecoveryView } from "../session/TaskSessionEntryReadRecoveryView.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -76,6 +76,12 @@ export const startingMachine = (view: Pick<OneTaskView, "status" | "wait">): boo
 /** Whether this reader may message Rovara: Code's `canMessage` when it says, else the earlier rule (working or needs you). */
 export const offersMessage = (view: Pick<OneTaskView, "status">): boolean => flag(view, "canMessage") ?? (view.status === "working" || view.status === "needs_you");
 
+/** "updated 5 min ago", read against a clock that moves: a page whose view has not changed still says how long ago that was. */
+function UpdatedAgo({ at, now }: { at: string; now: Date | undefined }) {
+ const clock = useClock();
+ return <time dateTime={at}>updated {agoWords(at, now ?? new Date(clock))}</time>;
+}
+
 export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink(), phone = useBelow(640);
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
@@ -117,7 +123,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   </Flex>
   <Text component="p" size="xs" c="dimmed">
    Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <Anchor href={sourceLink} target="_blank" rel="noopener noreferrer" {...linkProps}>{from}</Anchor>}</>}
-   <span aria-hidden="true"> · </span><time dateTime={view.updatedAt}>updated {agoWords(view.updatedAt, now)}</time>
+   <span aria-hidden="true"> · </span><UpdatedAgo at={view.updatedAt} now={now} />
    {money !== undefined && <><span aria-hidden="true"> · </span><span style={tabular}>{money}</span></>}
    {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
    {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
