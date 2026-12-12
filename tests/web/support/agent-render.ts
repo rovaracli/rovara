@@ -27,11 +27,13 @@ export function renderAgents(options: { path?: string; profile?: ReturnType<type
   if (request.path.startsWith("/v1/app/changes")) return { status: 200, body: { notices: [], next: "settled" } };
   if (request.path === "/v1/app/org/members") return { status: 200, body: { members: [{ developerId: agentPerson, name: "Priya", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }, { developerId: "b".repeat(64), name: "Arjun", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }] } };
   const project = /^\/v1\/app\/projects\/([^/]+)\/overview$/u.exec(request.path)?.[1];
-  if (project !== undefined) return options.overview?.(project) ?? { status: 200, body: projectFixture({ project: { ...projectFixture().project, name: project } }) };
+  if (project !== undefined) return options.overview?.(project) ?? { status: 200, body: projectFixture({ project: { ...projectFixture().project, name: project, ...(options.projectStatus === undefined ? {} : { status: options.projectStatus }) } }) };
   if (request.path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: options.projectStatus ?? "active", latestRevision: 1, repositories: [], myRole: options.projectRole ?? "contributor", setup: { status: "ready" } })) } };
   return options.reply?.(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
  });
- const query = createQueryClient();query.setQueryData(["nav"], navFixture());
+ const query = createQueryClient();// Give work lists its projects from the nav read (W1211-03), each with the person's role there; a viewer has none the composer can start in.
+ const role = options.projectRole ?? "contributor";
+ query.setQueryData(["nav"], navFixture({ projects: ["payments", "checkout"].map(name => ({ name, agents: [], ...(role === "viewer" ? {} : { myRole: role }) })) }));
  const router = createMemoryRouter([{ path: "/app/agents/:id?", element: h(DirectoryScreen, {}) }, { path: "/app/sessions/new", element: h(NewSessionScreen, {}) }], { initialEntries: [options.path ?? "/app/agents"] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }), { theme: options.theme ?? "light" });
  return { ...f, ...ui, query, router, setProfile(next: typeof profile) { profile = next; }, close() { ui.unmount();router.dispose();query.clear(); } };

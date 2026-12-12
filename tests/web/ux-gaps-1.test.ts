@@ -25,7 +25,7 @@ const PLAN = "Now I have what I need.\n\n```agentx-plan\n{\n  \"schemaVersion\":
 
 describe("the agent's activity in plain words", () => {
   it("names the steps and their status the way a person says them", () => {
-    expect(stepWords("prepare")).toBe("Getting the project ready");
+    expect(stepWords("prepare")).toBe("Getting ready");
     expect(stepWords("plan_critic")).toBe("Checking the plan");
     expect(stepWords("deploy_check")).toBe("Deploy check");
     expect(statusWords("ACCEPTED")).toBe("waiting to start");
@@ -60,7 +60,7 @@ describe("the agent's activity in plain words", () => {
     renderUi(h(AppHostProvider, { host: f.host, children: h(ActivityPanel, { id: SESSION_FIXTURE_ID }) }));
     const log = await screen.findByTestId("activity-log");
     await screen.findByText("Getting the repository ready.");
-    expect(log.textContent).toContain("Getting the project ready · running");
+    expect(log.textContent).toContain("Getting ready · running");
     expect(log.textContent).not.toContain("Step running");
   });
 });

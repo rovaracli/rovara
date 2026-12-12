@@ -46,7 +46,7 @@ function mount(session: ReturnType<typeof sessionFixture>, seedDraft = false, op
 it("F1/R4: real starting data mounts acceptance without inventing machine readiness", async () => {
  const f = mount(workspaceFixture({ status: "starting" }, { status: "STARTING" }));
  // The setup panel sits in the page while the task is starting; the receipt is drawn beside it.
- await screen.findByRole("region", { name: "Setting up your task" });
+ await screen.findByRole("region", { name: "Getting ready" });
  await screen.findByRole("region", { name: "Task start receipt" });
  expect(screen.getByText("Request accepted")).toBeTruthy();expect(screen.queryByText("Machine ready")).toBeNull();expect(screen.queryByText("First command")).toBeNull();f.close();
 });

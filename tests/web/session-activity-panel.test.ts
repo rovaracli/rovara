@@ -50,7 +50,7 @@ describe("What the agent is doing", () => {
     expect(asked).toEqual([null, RECORDED[0]!.cursor!]);
     const log = screen.getByTestId("activity-log");
     const steps = [...log.querySelectorAll("h4")].map(step => step.textContent);
-    expect(steps[0]).toBe("Getting the project ready · done");
+    expect(steps[0]).toBe("Getting ready · done");
     expect(steps).toContain("Checking the plan · done");
     expect(log.querySelectorAll('[data-kind="tool"][data-status="done"]').length).toBeGreaterThan(10);
     expect(log.querySelectorAll('[data-kind="tool"][data-status="running"]').length).toBe(0);

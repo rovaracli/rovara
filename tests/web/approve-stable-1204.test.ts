@@ -45,7 +45,7 @@ for (const [label, view, pane] of [["the stream's card", "approve_plan", false],
   expect(outcome.check).toBe(false);
   expect(outcome.disabled).toBe(true);
   expect(outcome.during).toEqual(outcome.before.map(name => (name === "Approve" ? "Approving…" : name)));
-  expect(screen.getByRole("button", { name: /Request changes/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Ask for changes/ })).toBeTruthy();
   await act(async () => { outcome.release(); });
   await waitFor(() => expect(screen.queryByRole("button", { name: "Approving…" })).toBeNull());
   expect(screen.queryByRole("button", { name: "Check" })).toBeNull();

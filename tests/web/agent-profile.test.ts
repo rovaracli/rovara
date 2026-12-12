@@ -96,7 +96,7 @@ it("confirms archive before writing and only removes Start after the returned vi
 
 it("keeps the excluded code start out of a built-in profile", async () => { const base = agentProfile(), f = renderAgents({ path: "/app/agents/rovara-code", profile: agentProfile({ agent: { ...base.agent, agentId: "rovara-code", builtin: true, owner: undefined, pinnedVersion: 1, latestVersion: 1 } }) });await screen.findByRole("heading", { name: "Payments Expert" });expect(screen.queryByRole("link", { name: "Give work to Payments Expert" })).toBeNull();f.close(); });
 
-for (const projectOption of [{ projectRole: "viewer" as const }, { projectStatus: "archived" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "Give work to Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByRole("combobox", { name: "Project: Choose project" })).toHaveProperty("disabled", true);expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByRole("textbox", { name: /^What should/u })).toBeNull();f.close(); });
+for (const projectOption of [{ projectRole: "viewer" as const }]) it("does not offer projects that cannot start work: " + JSON.stringify(projectOption), async () => { const f = renderAgents({ path, ...projectOption });fireEvent.click(await screen.findByRole("link", { name: "Give work to Payments Expert" }));await screen.findByText("No projects where you can start work are available.");expect(screen.getByRole("combobox", { name: "Project: Choose project" })).toHaveProperty("disabled", true);expect(screen.queryByRole("button", { name: "Start" })).toBeNull();expect(screen.queryByRole("textbox", { name: /^What should/u })).toBeNull();f.close(); });
 
 it("shows at most twenty distinct current tasks for this method and keeps the latest snapshot", async () => {
  const tiles = Array.from({ length: 25 }, (_, index) => liveFixture({ sessionId: "ses_" + String(index).padStart(20, "0"), title: "Work " + index, actions: [] }));
@@ -118,4 +118,5 @@ it("a plain member who manages the agent opens Change owner without an alert and
  expect(within(dialog).queryByRole("alert")).toBeNull();expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save owner" }).disabled).toBe(true);
  expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/members")).toBe(false);f.close();
 });
-
+// Give work lists the projects from the nav read, which does not carry a project's status: an archived project is listed, and choosing it says plainly that work cannot start there.
+it("says work cannot start on an archived project", async () => { const f = renderAgents({ path: "/app/sessions/new?project=payments", projectStatus: "archived" });await screen.findByText("You can't start work on this project. Choose another project.");expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", true);f.close(); });
