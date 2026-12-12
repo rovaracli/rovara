@@ -182,19 +182,28 @@ describe("the action box", () => {
   expect(document.querySelector("[data-testid=message-sent]")).toBeNull();
  });
  it("a pull request that is ready to merge takes an ask for changes: the box sits under the card, and the echo is Code's own words (the round that a comment on the pull request starts)", async () => {
-  const fake = draw(view("ready-to-merge", { canMessage: true }), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 201, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent", detail: "Rovara will make these changes on the pull request." } } } : { status: 200, body: {} }));
+  const fake = draw(view("ready-to-merge", { canMessage: true, secondary: [] }), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 201, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent", detail: "Rovara will read it and ask you to confirm the changes." } } } : { status: 200, body: {} }));
   expect(screen.getByRole("textbox", { name: "Ask for changes" }).getAttribute("placeholder")).toBe("Say what to change on the pull request.");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "please rename the helper" } });
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  expect(text(await screen.findByTestId("message-sent"))).toBe("Sent. Rovara will make these changes on the pull request.");
+  expect(text(await screen.findByTestId("message-sent"))).toBe("Sent. Rovara will read it and ask you to confirm the changes.");
+  expect(document.querySelector("[data-testid=task-view-ask-changes]")).toBeNull();
   expect(pressed(fake).some(request => request.path.endsWith("/task-messages"))).toBe(true);
  });
- it("a pull request whose person may not ask for changes (Code: canMessage false) gets no box and no note, and a finished task none either", () => {
+ it("a pull request whose person may not ask for changes (Code: canMessage false) gets no box: the page says how to ask (a comment on the pull request) where the box would be, never nothing", () => {
   draw(view("ready-to-merge", { canMessage: false }));
   expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+  const note = screen.getByTestId("task-view-ask-changes");
+  expect(text(note)).toMatch(/comment on the pull request on GitHub/u);
+  expect(note.querySelector("a")?.getAttribute("href")).toMatch(/^https:\/\/github\.com\//u);
+  cleanup();
+  // A page that already offers the box, or whose task is over, says nothing extra.
+  draw(view("working"));
+  expect(document.querySelector("[data-testid=task-view-ask-changes]")).toBeNull();
   cleanup();
   draw(view("done-merged", { canMessage: false }));
   expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+  expect(document.querySelector("[data-testid=task-view-ask-changes]")).toBeNull();
  });
  it("an action this reader may not press is locked with Code's reason, never hidden", () => {
   draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));

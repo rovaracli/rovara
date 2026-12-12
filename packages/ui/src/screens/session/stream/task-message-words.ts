@@ -15,6 +15,8 @@ export const MESSAGE_FAILED_WORDS = "Couldn't send this message. Your text is st
 /** What the box says once a message is taken: the person sees it was kept, and what happens to it (a message never just disappears). */
 export const MESSAGE_TAKEN_WORDS = "Sent. Rovara reads it at its next step.";
 export const MESSAGE_READ_WORDS = "Sent. Rovara has read it.";
+/** What the task page says where a pull request is open and this person may not ask for changes in the app (Code: `canMessage` false): how to ask for changes. */
+export const ASK_CHANGES_WORDS = "To ask for changes, comment on the pull request on GitHub. Rovara reads the comments and asks the task's owner which ones to fix.";
 /** A message Code answers with words of its own (`detail`: it asks for changes on the pull request, or waits for a later step) is echoed with them. */
 export const messageEchoWords = (message: { state?: string | undefined; detail?: string | undefined } | undefined): string =>
  message?.state === "seen" || message?.state === "answered" ? MESSAGE_READ_WORDS : message?.detail !== undefined ? "Sent. " + message.detail : MESSAGE_TAKEN_WORDS;
