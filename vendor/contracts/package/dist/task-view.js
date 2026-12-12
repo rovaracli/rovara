@@ -3,7 +3,7 @@
 // malformed optional member is left out, over-long text is shortened, and the action never dies with its decoration (P2). Pure zod, browser-safe.
 import { z } from "zod";
 import { openEnum } from "./forward-reader.js";
-import { EMPTY_PROOF, ProofSummarySchema } from "./proof-record.js";
+import { EMPTY_PROOF, ProofSummarySchema, SummaryLineSchema, PROOF_SHOWN_STATES } from "./proof-record.js";
 import { PlanCardApprovalFieldSchema, PlanCardViewSchema } from "./plan-one-screen.js";
 import { PersonRefSchema, TaskViewActionIdSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { maybe, listOf, shortText } from "./tolerant-read.js";
@@ -18,8 +18,10 @@ export const TASK_PR_STATES = ["draft", "open", "merged", "closed"];
 export const TASK_PR_CHECKS = ["pass", "fail", "pending", "none"];
 export const TASK_VIEW_TITLE_MAX = 80;
 export const TASK_VIEW_HEADLINE_MAX = 140;
-/** At most this many secondary actions (e.g. Request changes, Stop). */
-export const TASK_VIEW_SECONDARY_MAX = 2;
+/** At most this many secondary actions (e.g. Request changes, Design first, Reject). Three, so Reject stays on a plan card that also offers Design first (Code API 1.47, still unreleased). */
+export const TASK_VIEW_SECONDARY_MAX = 3;
+/** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
+export const MERGE_UNPROVEN_LISTED_MAX = 20;
 const usd = z.number().finite().nonnegative();
 const PullRequestSchema = z.looseObject({
     repo: z.string().min(1).max(256), url: z.string().max(2048), number: z.number().int().positive(), state: z.enum(TASK_PR_STATES), checks: z.enum(TASK_PR_CHECKS).catch("none"),
@@ -30,9 +32,14 @@ const CostSchema = z.looseObject({
 });
 const ApprovalSchema = z.looseObject({ by: PersonRefSchema, at: maybe(z.string().max(64)) });
 const QueueSchema = z.looseObject({ place: z.number().int().positive(), words: maybe(shortText(300)) });
-export const TaskViewNeedsSchema = z.looseObject({ reason: shortText(200), actionId: maybe(TaskViewActionIdSchema), actionLabel: maybe(shortText(60)), href: maybe(z.string().max(2048)) });
-const MergeApprovalSchema = z.looseObject({
+export const TaskViewNeedsSchema = z.looseObject({
+    reason: shortText(200), actionId: maybe(TaskViewActionIdSchema), actionLabel: maybe(shortText(60)), href: maybe(z.string().max(2048)),
+    options: listOf(z.looseObject({ id: z.string().min(1).max(128), label: shortText(80) }), 4).transform((choices) => (choices.length === 0 ? undefined : choices)), questionId: maybe(z.string().min(1).max(128)),
+});
+const MergeUnprovenSchema = z.looseObject({ id: z.string().min(1).max(128), text: shortText(500), state: z.enum(PROOF_SHOWN_STATES), reason: maybe(shortText(300)) });
+export const TaskViewMergeApprovalSchema = z.looseObject({
     couldNotCheck: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), askToFix: maybe(TaskViewActionSchema),
+    summary: maybe(SummaryLineSchema), notProven: listOf(MergeUnprovenSchema, MERGE_UNPROVEN_LISTED_MAX).transform((rows) => (rows.length === 0 ? undefined : rows)),
 });
 /**
  * The tolerant reader of a task view. Required and validated: the id, version, project, source, the request, title, stage, the status word, headline, whose move and the time.
@@ -43,11 +50,12 @@ export const TaskAdminWaitSchema = z.looseObject({
     words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
 });
 const OverrideSchema = z.looseObject({ kind: z.enum(["plan_check", "login_bypass"]), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
+const StepSchema = z.looseObject({ job: shortText(32), label: shortText(40), model: shortText(80) });
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
     project: z.looseObject({ id: z.string().min(1).max(256), name: shortText(120) }),
-    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), link: maybe(z.string().max(2048)), requestedBy: PersonRefSchema }),
+    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), requestedBy: PersonRefSchema }),
     asked: z.string().max(100_000),
     title: shortText(TASK_VIEW_TITLE_MAX),
     stage: z.enum(TASK_VIEW_STAGES),
@@ -72,10 +80,11 @@ export const TaskViewSchema = z.looseObject({
     deciders: maybe(shortText(300)),
     queue: maybe(QueueSchema),
     starting: maybe(z.boolean()),
-    mergeApproval: maybe(MergeApprovalSchema),
+    mergeApproval: maybe(TaskViewMergeApprovalSchema),
     needs: maybe(TaskViewNeedsSchema),
     adminWait: maybe(TaskAdminWaitSchema),
     overrides: maybe(listOf(OverrideSchema, 20)),
+    steps: maybe(listOf(StepSchema, 8)),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

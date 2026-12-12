@@ -36,7 +36,7 @@ function mount(session: ReturnType<typeof SessionResponseReaderSchema.parse>["se
 
 it.each(["starting-old", "starting-arrival", "talk-open-arrival"])("S1/R4: %s records acceptance without an approval workflow or receipt", async state => {
  const session = taskBoardSessionFixture(workspaceFixture(), state);mount(session);
- expect((await screen.findByTestId("session-status")).querySelector(".rv-session-status-text")?.textContent).toBe("Starting");
+ expect((await screen.findByTestId("session-status")).textContent).toContain("Getting ready");
  expect(screen.queryByText(/This task is waiting for an approval decision/)).toBeNull();
  expect(screen.getByText(/The next phase hasn't been reported here/)).toBeTruthy();
  expect(screen.queryByText("Starting: waiting for a machine")).toBeNull();

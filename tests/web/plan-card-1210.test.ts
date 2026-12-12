@@ -196,6 +196,19 @@ describe("the buttons are the view's own actions", () => {
   expect(text(box())).toMatch("Locked: A requester may not approve their own plan.");
   expect(screen.queryByRole("button", { name: "Ask for changes" })).toBeNull();
  });
+ it("draws up to three other moves, so Reject stays beside Design first (Code API 1.47), and Design first asks its confirm before it presses", async () => {
+  const digest = "fedcba9876543210fedcba9876543210";
+  let n = 0;
+  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "design.first", label: "Design first", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }];
+  const fake = draw(view("plan-approval-card", { secondary }), async request => (request.method !== "POST" ? { status: 200, body: {} } : (n += 1) === 1 ? { status: 200, body: { pending: { kind: "confirm", words: "Rovara drops this plan and starts again with the design.", digest } } } : { status: 200, body: { done: true } }));
+  for (const name of ["Approve and build", "Ask for changes", "Design first", "Reject"]) expect(within(box()).getByRole("button", { name })).toBeTruthy();
+  fireEvent.click(within(box()).getByRole("button", { name: "Design first" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/design.first`);
+  fireEvent.click(await screen.findByTestId("task-view-confirm"));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
+  expect(pressed(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: digest });
+ });
  it("a refused press says why beside the button, and the button stays", async () => {
   draw(view("plan-approval-card"), async request => (request.method === "POST" ? { status: 409, body: { error: { code: "CHANGE_STALE", message: "The plan changed. Read it again before you approve it." } } } : { status: 200, body: {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));

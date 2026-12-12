@@ -121,10 +121,10 @@ test.describe("the task page from Code's task view", () => {
   await expect.poll(async () => ((await (await request.post(`${FAKE_CODE_URL}/__fake/task-view`, { data: { taskId: TASK, view: VIEWS["stopped-review"] } })).json()) as { presses: string[] }).presses).toContain("step.retry");
  });
 
- test("a Code without the view keeps the earlier task page", async ({ page, request }) => {
+ test("a Code without the view says so with Try again (the earlier task page is deleted)", async ({ page, request }) => {
   await request.post(`${FAKE_CODE_URL}/__fake/task-view`, { data: { taskId: TASK, view: null } });
   await page.goto(`/app/sessions/${SESSION}`);
-  await expect(page.getByTestId("session-stream")).toBeVisible();
+  await expect(page.getByTestId("task-view-unreadable")).toBeVisible();
   await expect(page.getByTestId("task-view")).toHaveCount(0);
  });
  test("a Get ready run whose machine is still starting says so, not 0 of 3 steps done, and keeps its Stop", async ({ page }) => {

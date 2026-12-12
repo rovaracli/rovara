@@ -9,7 +9,7 @@ import { z } from "zod";
 import { PlanOneScreenSchema } from "./plan-one-screen.js";
 import { TICKET_UPDATE_MOMENTS } from "./ticket-updates.js";
 /** The kinds of entry, closed: a new kind is a contract change. */
-export const TASK_LOG_KINDS = ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder"];
+export const TASK_LOG_KINDS = ["status", "plan_summary", "question", "answer", "approval", "pr", "reminder", "design_first"];
 /** Where an answer or an approval was given. */
 export const TASK_LOG_SURFACES = ["web", "slack", "linear", "jira", "github", "cli", "mcp"];
 export const TaskLogSurfaceSchema = z.enum(TASK_LOG_SURFACES);
@@ -60,6 +60,8 @@ export const TaskLogEntrySchema = z.discriminatedUnion("kind", [
     z.object({ ...Base, kind: z.literal("pr"), urls: z.array(z.string().url().max(2048)).min(1).max(TASK_LOG_PULL_REQUESTS_MAX) }).strict(),
     /** The asker or a co-owner reminded the company's admins of a plan that waits on one ("Reminded the admins"). */
     z.object({ ...Base, kind: z.literal("reminder"), what: z.literal("admins"), by: PlainText(TASK_LOG_PERSON_MAX), surface: TaskLogSurfaceSchema }).strict(),
+    /** A person chose "Design first" on a Quick plan: the task goes back to the requirements with design review on ("Chose to write a design first"). */
+    z.object({ ...Base, kind: z.literal("design_first"), by: PlainText(TASK_LOG_PERSON_MAX), surface: TaskLogSurfaceSchema }).strict(),
 ]);
 /** The row of one entry in the task's partition (the same layout as the task's other rows: `DEVTASK#<task>`). */
 export function taskLogKey(taskId, entryKey) {

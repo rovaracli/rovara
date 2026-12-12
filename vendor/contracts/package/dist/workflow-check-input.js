@@ -18,12 +18,32 @@ export function hasControlCharacter(value) {
     }
     return false;
 }
+/**
+ * Beta 1211: true when the text holds a character a person cannot see: a format character (zero-width space, joiner and non-joiner, direction marks and overrides, the tag block, a soft hyphen, a byte-order mark) or a line or
+ * paragraph separator. In a check a planner writes, such a character makes the check look for text no file holds (or holds only by the same trick), while the plan shows the same words as a check that works: it is refused, so
+ * the planner writes the check again in plain text.
+ */
+export function hasHiddenCharacter(value) {
+    return HIDDEN_CHARACTER.test(value);
+}
+/**
+ * Every character a person cannot see, the one list `hasHiddenCharacter` and the plan's check block both read: format and control characters, line and paragraph separators, variation selectors, the Hangul and Braille
+ * blanks (U+3164, U+2800, U+115F, U+1160, U+FFA0) and the tag block (U+E0000 to U+E007F). Review 1211: the format characters alone let a blank that renders as nothing through.
+ */
+export const HIDDEN_CHARACTER_CLASS = "\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}\\u{FE00}-\\u{FE0F}\\u{3164}\\u{2800}\\u{115F}\\u{1160}\\u{FFA0}\\u{E0000}-\\u{E007F}";
+const HIDDEN_CHARACTER = new RegExp(`[${HIDDEN_CHARACTER_CLASS}]`, "u");
+/** The refusal of a check's arguments when one holds a line break or a control character, or its label or an argument a character no one can see; undefined when none does. */
+function argumentTextProblem(label, args) {
+    if (args.some(hasControlCharacter))
+        return "its arguments may not contain line breaks or control characters";
+    return [label, ...args].some(hasHiddenCharacter) ? "its label and arguments may not contain invisible characters (zero-width characters, direction marks); write them as plain text" : undefined;
+}
 /** A plain program name, or a `./` path inside the repository. */
 export function proposedCheckExecutableAllowed(value) {
     return BARE_EXECUTABLE.test(value) || (RELATIVE_EXECUTABLE.test(value) && RelativeWorkspacePathSchema.safeParse(value.slice(2)).success);
 }
 const ExecutableSchema = z.string().refine(proposedCheckExecutableAllowed);
-const PlainText = (schema) => schema.refine((value) => !hasControlCharacter(value));
+const PlainText = (schema) => schema.refine((value) => !hasControlCharacter(value) && !hasHiddenCharacter(value));
 export const WorkflowProposedCheckInputSchema = z.object({
     label: PlainText(z.string().trim().min(1).max(80)),
     cwd: RelativeWorkspacePathSchema,
@@ -135,8 +155,9 @@ export function proposedCheckProblem(value, repositoryPaths) {
     }
     if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string"))
         return "its arguments must be a list of text";
-    if (args.some(hasControlCharacter))
-        return "its arguments may not contain line breaks or control characters";
+    const textProblem = argumentTextProblem(label, args);
+    if (textProblem !== undefined)
+        return textProblem;
     if (args.length > 32 || args.some((arg) => arg.length > 1_024))
         return "it may have at most 32 arguments of at most 1,024 characters each";
     if (timeoutSeconds !== undefined && (typeof timeoutSeconds !== "number" || !Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 1_800)) {

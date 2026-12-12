@@ -3,7 +3,6 @@
 // longer flicker or go empty (gaps 20 and 21).
 import { describe, expect, it } from "vitest";
 import { installationSettingsUrl } from "../../packages/ui/src/screens/onboarding/steps/MissingRepoNote.js";
-import { isAnswered } from "../../packages/ui/src/screens/session/AnsweredSection.js";
 import { wikiOffered } from "../../packages/ui/src/api/wiki.js";
 import { skillsOffered } from "../../packages/ui/src/api/skills.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
@@ -15,14 +14,6 @@ describe("the GitHub App's settings link", () => {
     expect(installationSettingsUrl({ installationId: 42, accountLogin: "maya", accountType: "User" })).toBe("https://github.com/settings/installations/42");
     expect(installationSettingsUrl({ installationId: 0, accountLogin: "acme" })).toBeUndefined();
     expect(installationSettingsUrl({ installationId: 42, accountLogin: "a/b" })).toBeUndefined();
-  });
-});
-describe("Answered", () => {
-  it("is the workflow outcome ANSWERED, whatever the status says", () => {
-    expect(isAnswered({ workflow: { outcome: "ANSWERED" } } as never)).toBe(true);
-    expect(isAnswered({ workflow: { outcome: "MERGED" } } as never)).toBe(false);
-    expect(isAnswered({})).toBe(false);
-    expect(isAnswered(undefined)).toBe(false);
   });
 });
 describe("the Wiki and Skills tabs on a later failed read", () => {

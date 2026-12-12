@@ -9,9 +9,13 @@ const get = (page: Page, path: string, body: unknown) => page.route(`**/v1/web${
 
 const SPEND = {
   month: "2026-12", spentThisMonthUsd: 412.6, heldUsd: 18.4, limitUsd: 1000, remainingUsd: 569, provisionalMicros: 6_200_000,
-  bySource: [{ source: "rovara", spentUsd: 268.1 }, { source: "anthropic_key", spentUsd: 131.3, estimated: true }, { source: "bedrock_byo", spentUsd: 13.2, estimated: true }],
-  byStep: [{ step: "understand", spentUsd: 10.2 }, { step: "plan", spentUsd: 48 }, { step: "build", spentUsd: 263.9 }, { step: "verify", spentUsd: 62.4 }, { step: "code_review", spentUsd: 20.1 }, { step: "security_review", spentUsd: 8 }],
-  byProject: [{ name: "Orders web", spentUsd: 228.4, mergedCount: 33, taskCount: 41 }, { name: "Reports API", spentUsd: 139.1, mergedCount: 17, taskCount: 22 }, { name: "Auth API", spentUsd: 45.1, mergedCount: 6, taskCount: 9 }],
+  byProject: [{ name: "Orders web", spentUsd: 228.4, mergedCount: 33 }, { name: "Reports API", spentUsd: 139.1, mergedCount: 17 }, { name: "Auth API", spentUsd: 45.1, mergedCount: 6 }],
+};
+const SPLIT = {
+  month: "2026-12", spentUsd: 412.6,
+  bySource: [{ source: "rovara_ai:anthropic", spentUsd: 268.1 }, { source: "company_key:anthropic", spentUsd: 131.3, estimated: true }, { source: "company_key:bedrock", spentUsd: 13.2, estimated: true }],
+  byStep: [{ step: "build", spentUsd: 263.9 }, { step: "other", spentUsd: 62.4, estimated: true, note: "Spend with no recorded step: calls made before the split was recorded." }, { step: "plan", spentUsd: 48 }, { step: "review", spentUsd: 28.1 }, { step: "plan_check", spentUsd: 10.2 }],
+  byProject: [{ project: "Orders web", taskCount: 41 }, { project: "Reports API", taskCount: 22 }, { project: "Auth API", taskCount: 9 }],
 };
 const NAMES = { "claude-sonnet-4-5": "Most capable", "claude-haiku-4-5": "Fast", "zai.glm-4.7": "Balanced" };
 const step = (stage: string, model: string, setting: string | null) => ({ stage, setting, effective: { model, displayName: NAMES[model as keyof typeof NAMES], companyDefault: setting === null }, refused: false });
@@ -30,12 +34,14 @@ async function serveModels(page: Page): Promise<void> {
 
 test("f09: Admin Spending, one sentence for what is still being counted, the split by AI source and step", async ({ page }) => {
   await get(page, "/org/spend", SPEND);
+  await get(page, "/org/report/spend", SPLIT);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(ROUTES.admin.spending);
   await expect(page.getByRole("group", { name: "Spending in December" })).toContainText("$412.60");
   await expect(page.getByTestId("unconfirmed-spend")).toHaveText("$6.20 of the $412.60 is still being counted and may change by a few cents. It is already in Spent.");
   await expect(page.getByRole("table", { name: "Spending by AI source" })).toContainText("about $131.30");
   await expect(page.getByRole("table", { name: "Spending by step" }).getByRole("row")).toHaveCount(5);
+  await expect(page.getByRole("table", { name: "Spending by project" })).toContainText("41");
   await expect(page.getByText("Unavailable")).toHaveCount(0);
   await mockShot(page, "f09-admin-spending");
 });
@@ -53,6 +59,7 @@ test("f10: Admin Models, every connected source in the list and four steps with 
 
 test("f11: Admin Spending on a phone, a picker for the side menu, tabs that scroll and stacked rows", async ({ page }) => {
   await get(page, "/org/spend", SPEND);
+  await get(page, "/org/report/spend", SPLIT);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(ROUTES.admin.spending);
   await expect(page.getByTestId("admin-phone-menu")).toBeVisible();

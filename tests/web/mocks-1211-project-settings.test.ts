@@ -128,6 +128,44 @@ describe("People in this project", () => {
   withIt.close();
  });
 
+ it("says what Code did to a role (made a maintainer, made a contributor), as Code reported it", async () => {
+  const f = mount({ extra: { grantableRoles: ["contributor", "maintainer"] }, write: request => ({ status: 200, body: { member: { developerId: request.path.split("/").pop(), role: "maintainer" }, outcome: "promoted" } }) });
+  fireEvent.change(await screen.findByRole("combobox", { name: "Role for Dana Whitfield" }), { target: { value: "maintainer" } });
+  await screen.findByText("Made a maintainer.");
+  f.close();
+  const g = mount({ extra: { grantableRoles: ["contributor", "maintainer"] }, write: request => ({ status: 200, body: { member: { developerId: request.path.split("/").pop(), role: "contributor" }, outcome: "demoted" } }) });
+  fireEvent.change(await screen.findByRole("combobox", { name: "Role for Sam Okafor" }), { target: { value: "contributor" } });
+  await screen.findByText("Made a contributor.");
+  g.close();
+ });
+
+ it("shows Code's own words when the last maintainer cannot be lowered, and when the change went stale; any other failure says the fixed sentence", async () => {
+  const last = "A project needs at least one maintainer. Make someone else a maintainer first.";
+  const f = mount({ extra: { grantableRoles: ["contributor", "maintainer"] }, write: () => ({ status: 400, body: { error: { code: "CONFIG_INVALID", message: last } } }) });
+  fireEvent.change(await screen.findByRole("combobox", { name: "Role for Sam Okafor" }), { target: { value: "contributor" } });
+  expect((await screen.findByRole("alert")).textContent).toBe(last);
+  f.close();
+  const stale = "This person's role changed while you were changing it. Reload and try again.";
+  const g = mount({ extra: { grantableRoles: ["contributor", "maintainer"] }, write: () => ({ status: 409, body: { error: { code: "CHANGE_STALE", message: stale } } }) });
+  fireEvent.change(await screen.findByRole("combobox", { name: "Role for Dana Whitfield" }), { target: { value: "maintainer" } });
+  expect((await screen.findByRole("alert")).textContent).toBe(stale);
+  g.close();
+  const h2 = mount({ extra: { grantableRoles: ["contributor", "maintainer"] }, write: () => ({ status: 500, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "private detail" } } }) });
+  fireEvent.change(await screen.findByRole("combobox", { name: "Role for Dana Whitfield" }), { target: { value: "maintainer" } });
+  expect((await screen.findByRole("alert")).textContent).toBe("Access could not be changed. Refresh the project people list and try again.");
+  h2.close();
+ });
+
+ it("says the list a maintainer may add from was cut short, so someone missing is added by a company owner or admin", async () => {
+  const cut = mount({ role: "member", extra: { canAdd: true, candidates: [{ developerId: LEE, name: "Lee Tran" }], candidatesComplete: false } });
+  expect((await screen.findByTestId("project-people-add-cut")).textContent).toContain("Only some of your company's people are listed.");
+  cut.close();
+  const whole = mount({ role: "member", extra: { canAdd: true, candidates: [{ developerId: LEE, name: "Lee Tran" }], candidatesComplete: true } });
+  await screen.findByTestId("project-people-add");
+  expect(screen.queryByTestId("project-people-add-cut")).toBeNull();
+  whole.close();
+ });
+
  it("removes a granted person with a plain Remove link that names them", async () => {
   const f = mount();
   fireEvent.click(await screen.findByRole("button", { name: "Remove access for Dana Whitfield" }));

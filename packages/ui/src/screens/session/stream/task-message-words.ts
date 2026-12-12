@@ -7,15 +7,11 @@ export type ShownMessage = NonNullable<ReadTask["messages"]>[number];
 /** Batch 1204AE: the words of a message to Rovara during a build. Fixed here; the person's own text is shown as they wrote it. */
 export const MESSAGE_PLACEHOLDER = "Tell Rovara something. It reads this at its next step.";
 export const MESSAGE_LABEL = "Message Rovara";
-/** The same box under the plan card, where Ask for changes opens it: it carries the button's own words, so the box and the button say one thing (owner pick 12, row 100). */
-export const ASK_FOR_CHANGES_LABEL = "Ask for changes";
 export const MESSAGE_SEND = "Send message";
 /** A message cut from a step's prompt for size: the step started without it. */
 export const MESSAGE_WAITING_WORDS = "Waiting: Rovara reads it at the next step";
 export const MESSAGE_SENT_WORDS = "Sent";
 export const MESSAGE_FAILED_WORDS = "Couldn't send this message. Your text is still here. Try again.";
-/** Said, quietly, under the messages to a person who can read the task but may not message Rovara (a viewer or commenter). */
-export const MESSAGE_READ_ONLY_WORDS = "Only the task owner and People owners can message Rovara.";
 /** Said under the box: it is a message, never a stop. */
 export const MESSAGE_NOTE = "Rovara keeps working. To end the work, use Stop.";
 

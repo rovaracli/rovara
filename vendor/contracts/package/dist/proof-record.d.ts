@@ -129,6 +129,7 @@ export type ProofSummary = {
     summary?: ProofSummaryLine | undefined;
 };
 export type ProofRecord = ProofSummary;
+export declare const SummaryLineSchema: z.ZodType<ProofSummaryLine, unknown>;
 /** Tolerant: a malformed requirement, check, picture or gap is dropped, not the whole proof. The level is required (a proof without a level is not a proof). */
 export declare const ProofSummarySchema: z.ZodType<ProofSummary, unknown>;
 export declare const ProofRecordSchema: z.ZodType<ProofSummary, unknown, z.core.$ZodTypeInternals<ProofSummary, unknown>>;

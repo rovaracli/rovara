@@ -8,7 +8,6 @@ import { ApiError } from "../../api/errors.js";
 import { servedReadState } from "../../api/served-read.js";
 import { clockTime } from "./task-time.js";
 import { createPeopleApi } from "../../api/people.js";
-import { createSessionApi } from "../../api/sessions.js";
 import { useAppHost } from "../../host.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { Button } from "../../design/Button.js";
@@ -35,7 +34,7 @@ interface Waiting { confirmUrl: string; expiresAt: string; revision: number }
  * The list is read only while the panel is open.
  */
 export function PeoplePanel({ id }: { id: string }) {
- const page = useTaskPagePolicy(), host = useAppHost(), api = useMemo(() => createPeopleApi(host), [host]), shares = useMemo(() => createSessionApi(host), [host]), query = useQueryClient();
+ const page = useTaskPagePolicy(), host = useAppHost(), api = useMemo(() => createPeopleApi(host), [host]), query = useQueryClient();
  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [message, setMessage] = useState<string>(), [error, setError] = useState<PeopleFailure>();
  const [waiting, setWaitingState] = useState<Waiting>(), [candidateId, setCandidateId] = useState<string>(), [addRole, setAddRole] = useState<"owner" | "commenter" | "viewer">("commenter");
  const inFlight = useRef(false), waitingRef = useRef<Waiting>(undefined), key = ["session", id, "people"];
@@ -60,7 +59,6 @@ export function PeoplePanel({ id }: { id: string }) {
   return () => { clearTimeout(timer); };
  }, [waiting, setWaiting]);
  async function checkPeople(): Promise<boolean> {
-  if (action.request?.action === "unshare") return action.check(() => shares.listShares(id), (answer, request) => !answer.shares.some(share => share.principal.kind === "member" && share.principal.developerId === request.body.developerId));
   return action.check(() => api.list(id), (answer, request) => {
    const body = request.body, people = answer.people.people;
    if (request.action === "ownership") return people.some(person => person.you && person.role === "owner");
@@ -98,25 +96,11 @@ export function PeoplePanel({ id }: { id: string }) {
    if (failure instanceof ApiError && failure.status === 409) void list.refetch();
   } finally { inFlight.current = false;setBusy(false); }
  }
- // A person a Share made a reader (D8) is removed the way a share always was; the list then reads again.
- async function removeShared(developerId: string) {
-  if (action.locked || authorityUnread || inFlight.current || view === undefined) return;
-  inFlight.current = true;setBusy(true);setError(undefined);setMessage(undefined);
-  try {
-   let checkAuthority: () => void = requirePeopleRead;
-   const result = await action.run("unshare", { requestId: crypto.randomUUID(), developerId }, () => {
-    checkAuthority();return shares.unshare(id, "MEMBER#" + developerId);
-   }, async () => { checkAuthority = await readAuthority(view.revision); });
-   if (result.kind !== "done") throw panelError(409, "PENDING", "This change is waiting for confirmation. Reload this page to check it.");
-   void query.invalidateQueries({ queryKey: key }).catch(() => undefined);
-  } catch (failure) { setError(peopleFailure(failure, "remove")); }
-  finally { inFlight.current = false;setBusy(false); }
- }
  const change = (personId: string, role: SessionPeopleRoleBody["role"]) => { if (view !== undefined) void run("role", { requestId: crypto.randomUUID(), expectedPeopleRevision: view.revision, personId, role }); };
  const safeConfirm = waiting === undefined ? undefined : safeExternalUrl(waiting.confirmUrl);
  const locked = action.locked || authorityUnread || busy || waiting !== undefined;
  // 4e disclosure (the same row as the page's other sections): who is on the task in one line, the list and the add form inside.
- const count = view === undefined ? undefined : view.people.filter(person => person.role !== "denied").length + (data?.sharedWith ?? []).length;
+ const count = view === undefined ? undefined : view.people.filter(person => person.role !== "denied").length;
  return <details className="rv-people" data-testid="people-panel" open={open} onToggle={event => { setOpen(event.currentTarget.open); }}>
   {page === undefined ? <summary>People</summary> : <summary><TaskMark kind="chevron" /><strong>People</strong><span className="rv-task-section-summary">{count === undefined || count === 0 ? "Who is on this task" : String(count) + (count === 1 ? " person" : " people") + " on this task"}</span></summary>}
   <div className="rv-people-body">
@@ -140,11 +124,7 @@ export function PeoplePanel({ id }: { id: string }) {
       : <span className={page === undefined ? "rv-muted" : "rv-people-role"} data-testid="people-role">{roleWord}</span>}
      {canManage && changeable && <Button variant={page === undefined ? "quiet" : "secondary"} disabled={locked} aria-label={"Remove " + person.name} onClick={() => { change(person.personId, "denied"); }}>Remove</Button>}
     </li>;
-   })}{(data?.sharedWith ?? []).map(shared => <li key={"shared-" + shared.developerId} data-testid="people-row">
-     <span className="rv-people-name"><span className="rv-people-who"><VisibleText text={shared.name} /></span></span>
-     <span className={page === undefined ? "rv-muted" : "rv-people-role"} data-testid="people-role">{Object.hasOwn(ROLE_WORDS, shared.role) ? ROLE_WORDS[shared.role as keyof typeof ROLE_WORDS] : "Access unavailable"}</span>
-     {canManage && <Button variant={page === undefined ? "quiet" : "secondary"} disabled={locked} aria-label={"Remove " + shared.name} onClick={() => { void removeShared(shared.developerId); }}>Remove</Button>}
-    </li>)}</ul>
+   })}</ul>
    {view.canTakeOwnership && <div className="rv-people-ownership"><Button disabled={locked} onClick={() => { void run("ownership", { requestId: crypto.randomUUID(), expectedPeopleRevision: view.revision }); }}>Take ownership</Button></div>}
    {canManage && <div className="rv-people-add" role="group" aria-label="Add a person">
     {page !== undefined && <h4 className="rv-people-add-title">Add someone</h4>}

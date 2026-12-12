@@ -60,21 +60,7 @@ test("a check that could not run says why, never FAILED, and Add opens the secre
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.startWork(`Proof reasons ${String(Date.now())}`);
-  const rail = page.getByRole("complementary", { name: "About this session" });
-  await page.getByTestId("stage-row").getByRole("tab", { name: /^Check/u }).click();
-  const panel = rail.getByRole("region", { name: "Check", exact: true });
-  const checks = panel.locator("li[data-check-state]");
-  await expect(checks).toHaveCount(3);
-  await expect(checks.nth(0)).toContainText("npm test");
-  await expect(checks.nth(0)).toContainText("Couldn't run: needs secret E2E_DUMMY_API_TOKEN");
-  await expect(checks.nth(0)).not.toContainText("Failed");
-  await expect(checks.nth(1)).toContainText("Passed");
-  await expect(checks.nth(2)).toContainText("Already failing before this change");
-  await expect(panel.getByText("3 checks: 1 passed, 1 couldn't run, 1 already failing")).toBeVisible();
-  await expect(panel.locator("li[data-requirement='2']")).toContainText("Its check couldn't run.");
-  await expect(panel.locator("li[data-requirement='2']")).not.toContainText("No check covered it");
-  await shot(page, panel, "proof-rail");
-  // The full task page's Proof section says the same.
+  // The full task page's Proof section.
   const task = new SessionPage(page);
   await task.details();
   await task.openSection("Checks and reviews");
@@ -117,6 +103,7 @@ test("a Blocked task says why in plain words, with one primary button for the ne
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.startWork(`Blocked reason ${String(Date.now())}`);
+  await new SessionPage(page).details();
   const notice = page.getByTestId("task-ended-notice");
   await expect(notice).toContainText("This task is blocked");
   await expect(page.getByTestId("task-blocked-reason")).toHaveText('The change broke the check "npm test".');

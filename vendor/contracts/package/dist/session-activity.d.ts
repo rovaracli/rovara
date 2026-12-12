@@ -10,10 +10,12 @@ export declare const SessionActivityOperationSchema: z.ZodObject<{
     operationId: z.ZodString;
     kind: z.ZodString;
     step: z.ZodOptional<z.ZodString>;
+    name: z.ZodOptional<z.ZodString>;
     status: z.ZodString;
     createdAt: z.ZodString;
 }, z.core.$strict>;
 export type SessionActivityOperation = z.infer<typeof SessionActivityOperationSchema>;
+export declare function activityStepName(kind: string, workflowMode: unknown): string | undefined;
 /** One saved event, as the worker sent it. `sequence` counts from 1 within its operation. */
 export declare const SessionActivityEventSchema: z.ZodObject<{
     operationId: z.ZodString;
@@ -32,6 +34,7 @@ export declare const SessionActivityPageSchema: z.ZodObject<{
         operationId: z.ZodString;
         kind: z.ZodString;
         step: z.ZodOptional<z.ZodString>;
+        name: z.ZodOptional<z.ZodString>;
         status: z.ZodString;
         createdAt: z.ZodString;
     }, z.core.$strict>>;
@@ -55,6 +58,7 @@ interface ItemBase {
 export type SessionActivityItem = ItemBase & {
     kind: "step";
     label: string;
+    name?: string;
     status?: string;
 } | ItemBase & {
     kind: "message";

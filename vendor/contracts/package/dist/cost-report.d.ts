@@ -18,10 +18,10 @@ export type FeatureId = z.infer<typeof FeatureIdSchema>;
 export declare const FEATURE_SOURCES: readonly ["moved", "chosen", "confirmed_at_plan", "tracker", "inherited"];
 export declare const FeatureSourceSchema: z.ZodEnum<{
     tracker: "tracker";
-    moved: "moved";
     chosen: "chosen";
-    confirmed_at_plan: "confirmed_at_plan";
+    moved: "moved";
     inherited: "inherited";
+    confirmed_at_plan: "confirmed_at_plan";
 }>;
 export type FeatureSource = z.infer<typeof FeatureSourceSchema>;
 /** Higher wins: a lower rule never replaces a higher one. */
@@ -126,27 +126,15 @@ export declare const TaskFeatureResponseSchema: z.ZodObject<{
             id: z.ZodString;
             source: z.ZodEnum<{
                 tracker: "tracker";
-                moved: "moved";
                 chosen: "chosen";
-                confirmed_at_plan: "confirmed_at_plan";
+                moved: "moved";
                 inherited: "inherited";
+                confirmed_at_plan: "confirmed_at_plan";
             }>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
 }, z.core.$strict>;
 export type TaskFeatureResponse = z.infer<typeof TaskFeatureResponseSchema>;
-/** `GET /v1/app/tasks/{taskId}/feature-choices`: the features a plan approver may pick from. The same people may file the task (`POST .../feature`). */
-export declare const TASK_FEATURE_CHOICES_PATH_PATTERN: RegExp;
-/** The most features one picker lists (open ones, by name). A company with more types the name of the one it wants in the report instead. */
-export declare const PLAN_FEATURE_CHOICES_MAX = 50;
-export declare const FeatureChoicesResponseSchema: z.ZodObject<{
-    features: z.ZodArray<z.ZodObject<{
-        id: z.ZodString;
-        name: z.ZodString;
-    }, z.core.$strict>>;
-    canCreate: z.ZodBoolean;
-}, z.core.$strict>;
-export type FeatureChoicesResponse = z.infer<typeof FeatureChoicesResponseSchema>;
 /** Where a task started: Linear, Jira, Slack, the web app, an AI tool or the CLI (`tool`), or anything else (an automation, a schedule, a GitHub issue). */
 export declare const REPORT_ORIGINS: readonly ["linear", "jira", "slack", "web", "tool", "other"];
 export declare const ReportOriginSchema: z.ZodEnum<{
@@ -205,10 +193,10 @@ export declare const ReportTaskRowSchema: z.ZodObject<{
         id: z.ZodString;
         source: z.ZodEnum<{
             tracker: "tracker";
-            moved: "moved";
             chosen: "chosen";
-            confirmed_at_plan: "confirmed_at_plan";
+            moved: "moved";
             inherited: "inherited";
+            confirmed_at_plan: "confirmed_at_plan";
         }>;
     }, z.core.$strict>>;
     startedAt: z.ZodString;
@@ -285,10 +273,10 @@ export declare const ReportTasksResponseSchema: z.ZodObject<{
             id: z.ZodString;
             source: z.ZodEnum<{
                 tracker: "tracker";
-                moved: "moved";
                 chosen: "chosen";
-                confirmed_at_plan: "confirmed_at_plan";
+                moved: "moved";
                 inherited: "inherited";
+                confirmed_at_plan: "confirmed_at_plan";
             }>;
         }, z.core.$strict>>;
         startedAt: z.ZodString;

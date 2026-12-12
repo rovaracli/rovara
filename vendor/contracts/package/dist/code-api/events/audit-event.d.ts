@@ -52,6 +52,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "ci_eval_check.set": "ci_eval_check.set";
         "company.ai_source_set": "company.ai_source_set";
         "company.created": "company.created";
+        "company.design_review_set": "company.design_review_set";
         "company.guardrails_set": "company.guardrails_set";
         "company.identity_linking_set": "company.identity_linking_set";
         "company.import_undone": "company.import_undone";
@@ -107,6 +108,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "decision.approved_anyway": "decision.approved_anyway";
         "decision.changes_requested": "decision.changes_requested";
         "decision.rejected": "decision.rejected";
+        "design.first_chosen": "design.first_chosen";
         "environment.saved": "environment.saved";
         "eval.approve_requested": "eval.approve_requested";
         "eval.health_claimed": "eval.health_claimed";
@@ -197,6 +199,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "project.archived": "project.archived";
         "project.browser_evidence_cleared": "project.browser_evidence_cleared";
         "project.browser_evidence_set": "project.browser_evidence_set";
+        "project.member_role_changed": "project.member_role_changed";
         "project.restored": "project.restored";
         "project.rules_set": "project.rules_set";
         "project.second_review_narrowed": "project.second_review_narrowed";

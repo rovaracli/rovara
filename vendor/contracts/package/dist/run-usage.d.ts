@@ -326,8 +326,8 @@ export declare const RunUsageCallSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>], "state">;
     status: z.ZodEnum<{
-        final: "final";
         estimated: "estimated";
+        final: "final";
         awaiting_usage: "awaiting_usage";
     }>;
 }, z.core.$strict>;
@@ -514,8 +514,8 @@ export declare const RunUsageSampleV1Schema: z.ZodObject<{
             }>;
         }, z.core.$strict>], "state">;
         status: z.ZodEnum<{
-            final: "final";
             estimated: "estimated";
+            final: "final";
             awaiting_usage: "awaiting_usage";
         }>;
     }, z.core.$strict>>;

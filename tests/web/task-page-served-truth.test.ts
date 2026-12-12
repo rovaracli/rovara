@@ -104,33 +104,24 @@ it.each([
  } finally { ui.close(); }
 });
 
-it("a core task's open PR is shown once on its page, including when opened from Work preview", async () => {
+it("a core task's open PR is shown once on its page", async () => {
  const task = coreTask({ status: "SUCCEEDED", workflow: { ...workspaceWorkflow(), stage: "WAIT_FOR_MERGE", state: "WAITING" }, pullRequests: [{ repository: "acme/payments", number: 42, state: "open", url: "https://github.com/acme/payments/pull/42" }] });
- for (const preview of [false, true]) {
-  const ui = await mount(task, preview);
-  try {
-   if (preview) {
-    await screen.findByTestId("pane-title");
-    fireEvent.click(screen.getByRole("link", { name: "Open task" }));
-    // The task opens on its one page (the live stream); the checks below are about the older details page, still reachable by its own address until it is removed.
-    await screen.findByTestId("session-stream", {}, { timeout: 15_000 });
-    await ui.router.navigate("/app/sessions/" + SESSION_FIXTURE_ID + "?view=details&legacy=1");
-   }
-   await screen.findByTestId("session-title", {}, { timeout: 15_000 });
-   fireEvent.click((await screen.findByText("Plan and changes", { selector: "strong" })).closest("summary")!);
-   const rail = await screen.findByRole("list", { name: "Steps of this task" });
-   fireEvent.click(within(rail).getByRole("button", { name: /^Pull request/u }));
-    // The full page already lists the pull request in its merge section: it appears once, never again as a card in the selected section.
-    const row = await waitFor(() => { const found = document.querySelector<HTMLElement>(".rv-merge-pr"); expect(found).not.toBeNull(); return found!; });
-    expect(within(row).getByRole("heading", { name: "acme/payments #42" })).toBeTruthy();
-    expect(within(row).getByText("Open")).toBeTruthy();
-    expect(within(row).getByRole("link", { name: /Open on GitHub/u }).getAttribute("href")).toBe("https://github.com/acme/payments/pull/42");
-    expect(screen.queryByRole("region", { name: "Pull request" })).toBeNull();
-    expect(screen.getAllByRole("heading", { name: "acme/payments #42" })).toHaveLength(1);
-    expect(document.querySelectorAll(".rv-merge-pr")).toHaveLength(1);
-   expect(screen.queryByTestId("no-pull-request")).toBeNull();
-  } finally { ui.close(); }
- }
+ const ui = await mount(task);
+ try {
+  await screen.findByTestId("session-title", {}, { timeout: 15_000 });
+  fireEvent.click((await screen.findByText("Plan and changes", { selector: "strong" })).closest("summary")!);
+  const rail = await screen.findByRole("list", { name: "Steps of this task" });
+  fireEvent.click(within(rail).getByRole("button", { name: /^Pull request/u }));
+  // The full page already lists the pull request in its merge section: it appears once, never again as a card in the selected section.
+  const row = await waitFor(() => { const found = document.querySelector<HTMLElement>(".rv-merge-pr"); expect(found).not.toBeNull(); return found!; });
+  expect(within(row).getByRole("heading", { name: "acme/payments #42" })).toBeTruthy();
+  expect(within(row).getByText("Open")).toBeTruthy();
+  expect(within(row).getByRole("link", { name: /Open on GitHub/u }).getAttribute("href")).toBe("https://github.com/acme/payments/pull/42");
+  expect(screen.queryByRole("region", { name: "Pull request" })).toBeNull();
+  expect(screen.getAllByRole("heading", { name: "acme/payments #42" })).toHaveLength(1);
+  expect(document.querySelectorAll(".rv-merge-pr")).toHaveLength(1);
+  expect(screen.queryByTestId("no-pull-request")).toBeNull();
+ } finally { ui.close(); }
 });
 
 // Every step of "Where this task is" is its own row (no "N steps finished" fold): its title and its state.
@@ -182,7 +173,7 @@ it.each([
   expect(build.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe(mark);
   expect(rail.textContent?.match(/●/gu) ?? []).toHaveLength(mark === "●" ? 1 : 0);
   expect(rail.textContent?.match(/!/gu) ?? []).toHaveLength(mark === "!" ? 1 : 0);
-  expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Stopped" : status === "STARTING" ? "Setting up" : "");
+  expect(screen.getByTestId("session-status").textContent).toContain(state === "BLOCKED" && status === "RUNNING" ? "Stopped" : status === "STARTING" ? "Getting ready" : "");
   const timeline = screen.getByRole("list", { name: "Where this task is", hidden: true });
   // A step with no served progress says nothing under its name (its "next" state is the claim), rather than repeating "Progress not confirmed" on every row.
   const buildRow = within(timeline).getByText("Build").closest("li")?.textContent ?? "";
@@ -257,7 +248,7 @@ it("section mapping leaves missing and unknown workflow observations unmarked", 
 });
 
 it.each([
- ["STARTING", undefined, "Setting up"],
+ ["STARTING", undefined, "Getting ready"],
  ["RUNNING", { stage: "IMPLEMENT", state: "RUNNING" }, "Running"],
  ["RUNNING", { stage: "IMPLEMENT", state: "READY" }, "Running"],
  ["RUNNING", { stage: "VERIFY", state: "BLOCKED" }, "Stopped"],

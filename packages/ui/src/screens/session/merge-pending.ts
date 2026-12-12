@@ -1,4 +1,4 @@
-import { createActionRecords, withActionClaim, everyCovered, type ActionSubject, type ActionPendingState } from "../../safe-action.js";
+import { createActionRecords, everyCovered, type ActionSubject, type ActionPendingState } from "../../safe-action.js";
 import { pullKey, type PullRow } from "./merge-facts.js";
 export { PENDING_STALE_MS, claimLockSupported, type ClaimOutcome } from "../../safe-action.js";
 import { PENDING_STALE_MS } from "../../safe-action.js";
@@ -52,14 +52,6 @@ export function parseAccepted(raw: string | null, subject: ActionSubject): Accep
  } catch { return undefined; }
 }
 
-/**
- * This page's own accepted Merge answer covers every one of these open pull requests, and nothing the page knows contradicts it (a pull request at another head than the one that was merged is a newer one). It is what lets
- * the Now bar, the stage badge and the panel say "Merged" at once from the answer to the press, before the task's tracking has recorded the merge. The Merge section itself also retires an answer a later body-bound read contradicts.
- */
-export function acceptedCovers(done: AcceptedAnswer | undefined, openPulls: readonly PullRow[]): boolean {
- return done !== undefined && done.keys.length > 0 && openPulls.length > 0 && openPulls.every(row => done.keys.includes(row.key)) && !openPulls.some(row => row.tracked !== undefined && done.heads.some(head => pullKey(head.repositoryId, head.number) === row.key && head.headSha !== row.tracked!.headSha));
-}
-
 export const mergeActionRecords = createActionRecords<PendingPress, AcceptedAnswer>({
  lockPrefix: "rovara.merge.claim:", pendingPrefix: "rovara.merge.pending.v1:", acceptedPrefix: "rovara.merge.accepted.v1:", changedEvent: "rovara-merge-pending-changed",
  parsePending, parseAccepted, pendingSubject: entry => entry.sessionId, acceptedSubject: answer => answer.subject,
@@ -68,4 +60,3 @@ export const mergeActionRecords = createActionRecords<PendingPress, AcceptedAnsw
 export const { usePending, readPendingNow, writePending, useAccepted, readAcceptedNow, writeAccepted, acceptedStoredExactly, claimPending, recordAccepted } = mergeActionRecords;
 export const clearPending = (entry: Pick<PendingPress, "sessionId" | "requestId" | "startedAt">): void => mergeActionRecords.clearPending(entry.sessionId, entry.requestId, entry.startedAt);
 export const clearAccepted = (answer: Pick<AcceptedAnswer, "subject" | "requestId">): void => mergeActionRecords.clearAccepted(answer.subject, answer.requestId);
-export const withClaim = <T>(subject: string, claim: () => T) => withActionClaim("rovara.merge.claim:" + subject, claim);

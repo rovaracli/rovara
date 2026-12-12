@@ -252,22 +252,6 @@ export declare const DecisionCardsViewSchema: z.ZodObject<{
             proposedUsd: z.ZodNumber;
         }, z.core.$strict>>;
         notInPlan: z.ZodOptional<z.ZodArray<z.ZodString>>;
-        planFeature: z.ZodOptional<z.ZodObject<{
-            line: z.ZodString;
-            feature: z.ZodNullable<z.ZodObject<{
-                id: z.ZodString;
-                name: z.ZodString;
-                source: z.ZodEnum<{
-                    tracker: "tracker";
-                    moved: "moved";
-                    chosen: "chosen";
-                    confirmed_at_plan: "confirmed_at_plan";
-                    inherited: "inherited";
-                }>;
-            }, z.core.$strict>>;
-            canChange: z.ZodBoolean;
-            canCreate: z.ZodBoolean;
-        }, z.core.$strict>>;
         needsAdmin: z.ZodOptional<z.ZodObject<{
             viewerMay: z.ZodBoolean;
         }, z.core.$strict>>;
@@ -446,20 +430,6 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         }) | undefined;
         notInPlan?: string[] | undefined;
-        planFeature?: ({
-            line: string;
-            feature: ({
-                id: string;
-                name: string;
-                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-            } & {
-                [other: string]: unknown;
-            }) | null;
-            canChange: boolean;
-            canCreate: boolean;
-        } & {
-            [other: string]: unknown;
-        }) | undefined;
         needsAdmin?: ({
             viewerMay: boolean;
         } & {
@@ -548,20 +518,6 @@ export declare const DecisionCardsViewReaderSchema: z.ZodObject<{
             [other: string]: unknown;
         }) | undefined;
         notInPlan?: string[] | undefined;
-        planFeature?: ({
-            line: string;
-            feature: ({
-                id: string;
-                name: string;
-                source: "unknown" | "tracker" | "moved" | "chosen" | "confirmed_at_plan" | "inherited";
-            } & {
-                [other: string]: unknown;
-            }) | null;
-            canChange: boolean;
-            canCreate: boolean;
-        } & {
-            [other: string]: unknown;
-        }) | undefined;
         needsAdmin?: ({
             viewerMay: boolean;
         } & {

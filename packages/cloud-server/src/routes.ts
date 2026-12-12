@@ -42,6 +42,7 @@ import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
 import { AGENT_GUARDRAILS_ROUTES } from "./agent-guardrails-routes.js";
+import { DESIGN_REVIEW_COMPANY_ROUTES } from "./design-review-company-routes.js";
 import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
@@ -58,6 +59,8 @@ import { INBOX_ROUTES } from "./inbox-routes.js";
 import { INBOX_HIDE_ROUTES } from "./inbox-hide.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
 import { REPORT_ROUTES } from "./report-routes.js";
+import { SPEND_SPLIT_ROUTES } from "./spend-split-routes.js";
+import { MEMBER_ROLE_INVALID, grantedAtOf, memberListExtras, memberRoleOf, memberRoleRefusal } from "./project-member-fields.js";
 import { PEOPLE_LIMITS_ROUTES } from "./people-limits-routes.js";
 import { REPORT_ACTION_ROUTES } from "./report-action-routes.js";
 import { INTAKE_UPDATES_ROUTES } from "./intake-updates-routes.js";
@@ -323,16 +326,6 @@ async function changeComment(context: RouteContext, change: "edit" | "delete"): 
 }
 
 const FOLLOWERS_MAX = 200;
-const DEVELOPER_ID = /^[a-f0-9]{64}$/u;
-const MEMBER_KEY = /^MEMBER#([a-f0-9]{64})$/u;
-
-interface CodeReader { developerId: string; name: string; role: string; projectMember: boolean; grantedAt: string }
-
-/** A Code reader as one of the session's shares (SessionShareSchema): a person, at view, shared by the session's owner. */
-const shareOf = (record: WorkSession, reader: CodeReader) => ({
-  principal: { kind: "member", developerId: reader.developerId }, level: "view", sharedBy: record.owner, sharedAt: reader.grantedAt,
-});
-
 /** How many of the person's newest sessions Home reads from Code, and how many cards it answers (HOME_CARDS_MAX). */
 const HOME_SESSIONS_READ = 20;
 const HOME_CARDS_MAX = 10;
@@ -616,7 +609,7 @@ export const ROUTES: Route[] = [
       return ok({
         me: { developerId: who.developerId, name: who.name, orgRole: who.companyRole, nameChosen: access.nameChosen !== false },
         org: { name: companyNameOf(who) },
-        projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [] })),
+        projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [], myRole: roleOf(project.access) })),
         shared: { agents: [], sessions: [] },
         // Each turns on as its routes move to Code (phase 2 onwards). Admin: a company owner or admin, never the install administrator.
         features: { localAgents: false, usage: false, admin: isCompanyAdmin(who.companyRole), chains: false, notices: false, describe: false },
@@ -776,26 +769,34 @@ export const ROUTES: Route[] = [
     },
   },
   {
-    // GET /v1/app/projects/{p}/members: Code's client members (spec 065a).
+    // GET /v1/app/projects/{p}/members: Code's client members (spec 065a), with the fields of Code API 1.47 (who may be added, as which role; project-member-fields.ts).
     method: "GET", path: /^\/projects\/([^/]+)\/members$/u,
     answer: async ({ client, session, params }) => {
-      const body = await client.json<{ members?: Array<{ developerId: string; name: string; role: string }> }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members`);
-      return ok({ members: (body.members ?? []).map((member) => ({ developerId: member.developerId, name: member.name, role: ROLE_OF_MEMBER[member.role] ?? "contributor", source: "grant" })) });
+      const body = await client.json<{ members?: Array<{ developerId: string; name: string; role: string; grantedAt?: unknown }> }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members`);
+      return ok({ members: (body.members ?? []).map((member) => ({ developerId: member.developerId, name: member.name, role: ROLE_OF_MEMBER[member.role] ?? "contributor", source: "grant", ...(grantedAtOf(member) === undefined ? {} : { grantedAt: grantedAtOf(member) }) })), ...memberListExtras(body) });
     },
   },
   {
-    // PUT /v1/app/projects/{p}/members/{who}: Code grants contributors; maintainers are a project's administrators, made in Code.
+    // PUT /v1/app/projects/{p}/members/{who}: no body adds a contributor; `{ role }` adds or sets the role (a maintainer is a project's administrator grant). Code decides who may, keeps one maintainer, and words its own refusals.
     method: "PUT", path: /^\/projects\/([^/]+)\/members\/([^/]+)$/u,
     answer: async (context) => {
       const { client, session, params, body } = context;
-      const role = (body as { role?: unknown } | undefined)?.role;
-      if (role !== undefined && role !== "contributor") return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "Only contributors can be added here for now." } } };
+      const role = memberRoleOf(body);
+      if (role === null) return MEMBER_ROLE_INVALID;
       // PRODUCT-EVAL-APPROVER-REREAD: the person's role in the project changes, so their eval approvals stop counting first.
       const withdrawal = await withdrawForMember(context, params[1]!, { project: params[0]! });
       if ("status" in withdrawal) return withdrawal;
-      const answer = await client.json<{ developerId: string }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members/${encodeURIComponent(params[1]!)}`, { method: "PUT" });
+      let answer: { developerId: string; outcome?: string; projectRole?: unknown };
+      try {
+        answer = await client.json<{ developerId: string; outcome?: string; projectRole?: unknown }>(session, `/v1/dev/client/projects/${encodeURIComponent(params[0]!)}/members/${encodeURIComponent(params[1]!)}`, { method: "PUT", ...(role === undefined ? {} : { body: { role } }) });
+      } catch (error) {
+        const said = memberRoleRefusal(error);
+        if (said !== undefined) return said;
+        throw error;
+      }
       await withdrawal.after();
-      return ok({ member: { developerId: answer.developerId, role: "contributor" } });
+      const now = answer.projectRole === "maintainer" || answer.projectRole === "contributor" ? answer.projectRole : role ?? "contributor";
+      return ok({ member: { developerId: answer.developerId, role: now }, ...(typeof answer.outcome === "string" && /^[a-z_]{1,30}$/u.test(answer.outcome) ? { outcome: answer.outcome } : {}) });
     },
   },
   {
@@ -1288,48 +1289,6 @@ export const ROUTES: Route[] = [
     },
   },
   {
-    // GET /v1/app/sessions/{id}/shares: the people Code lets read the task (its readers, spec 067). Code answers only the owner.
-    method: "GET", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const { readers } = await context.client.json<{ readers: CodeReader[] }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers`);
-      return ok({ shares: readers.map((reader) => shareOf(record, reader)) });
-    },
-  },
-  {
-    // PUT /v1/app/sessions/{id}/shares: share with a person, at view. Code makes them a reader (a member of the project only).
-    method: "PUT", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const input = (context.body ?? {}) as { requestId?: unknown; principal?: { kind?: unknown; developerId?: unknown }; level?: unknown };
-      if (typeof input.requestId !== "string" || !UUID.test(input.requestId)) return badRequest("requestId must be a UUID.");
-      if (input.principal?.kind !== "member" || typeof input.principal.developerId !== "string" || !DEVELOPER_ID.test(input.principal.developerId)) {
-        return badRequest("A session can be shared with a person for now, not a project or the whole company.");
-      }
-      if (input.level !== "view") return badRequest("A session can be shared to view only, for now.");
-      const answer = await context.client.json<{ reader: CodeReader }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers/${input.principal.developerId}`, {
-        method: "PUT", body: { requestId: input.requestId, role: "viewer" },
-      });
-      return ok({ share: shareOf(record, answer.reader) });
-    },
-  },
-  {
-    // DELETE /v1/app/sessions/{id}/shares/{principalKey}: stop sharing with a person (`MEMBER#<developerId>`); they stop following too.
-    method: "DELETE", path: /^\/sessions\/(ses_[0-9a-z]{20})\/shares\/([^/]+)$/u,
-    answer: async (context) => {
-      const record = await context.work.get(context.params[0]!);
-      if (record === undefined) return sessionNotFound;
-      const key = MEMBER_KEY.exec(context.params[1]!);
-      if (key === null) return badRequest("Only a share with a person can be removed here.");
-      const answer = await context.client.json<{ removed: boolean }>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/readers/${key[1]!}`, { method: "DELETE" });
-      const followers = record.followers ?? [];
-      if (followers.some((person) => person.developerId === key[1])) await context.work.put({ ...record, followers: followers.filter((person) => person.developerId !== key[1]) });
-      return ok({ removed: answer.removed });
-    },
-  },
-  {
     // GET /v1/app/company/audit (plan v3.2 7.5): Cloud's own audit records and Code's engine records as one list, newest first, for a company owner or admin.
     // Who and which company: Code's access check now (company-caller.ts), never a parameter; Code checks again on its own route.
     method: "GET", path: /^\/company\/audit$/u,
@@ -1415,6 +1374,8 @@ export const ROUTES: Route[] = [
   ...SYSTEM_RUNS_ROUTES,
   // What Rovara may do (the guardrails' maximum autonomy): any member reads, owners and admins change; Code decides again and writes the audit entry.
   ...AGENT_GUARDRAILS_ROUTES,
+  // Whether design review is allowed for the company (owner 2026-12-11): company owners and admins read and change; Code decides again and writes the audit entry.
+  ...DESIGN_REVIEW_COMPANY_ROUTES,
   // PKG-TOKEN-UI: the company's private package token (status, connect or replace, remove): company owners and admins only; Code checks the token with GitHub and decides again.
   ...PACKAGE_TOKEN_ROUTES,
   ...MERGE_ROUTES,
@@ -1422,6 +1383,8 @@ export const ROUTES: Route[] = [
   ...GITHUB_DISCONNECT_PREVIEW_ROUTES,
   // The admin portal's Cost and time report (Feature A, slice A3): Code's one-row-per-task read, grouped here for a company owner or admin.
   ...REPORT_ROUTES,
+  // The Spending page's split by AI source and by step (Code API 1.47): a company owner or admin; Code works the split out and Cloud draws what it sends.
+  ...SPEND_SPLIT_ROUTES,
   // The plan card's available feature choices (lead 4 PCF); filing and creation use the Cost and time report actions below.
   // The smart Just answer and the start box's path suggestion (lead 4 J3): Code decides who may; Cloud passes the person's token, rebuilds each answer, and answers in fixed words. Off unless the deployment says so.
   ...ANSWERS_ROUTES,

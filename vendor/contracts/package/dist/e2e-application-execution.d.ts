@@ -251,7 +251,7 @@ export declare const E2EApplicationPortableProjectionSchema: z.ZodObject<{
                 path: string;
                 sha256: string;
             }[];
-            reason: "declined" | "unconnected" | "unapproved" | "unqualified" | "phase-unavailable";
+            reason: "declined" | "unqualified" | "unconnected" | "unapproved" | "phase-unavailable";
             apiFixture?: {
                 schemaVersion: "source-backed-api-fixtures/v1";
                 operationId: string;
@@ -1416,8 +1416,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 declined: "declined";
             }>;
             qualification: z.ZodEnum<{
-                unqualified: "unqualified";
                 qualified: "qualified";
+                unqualified: "unqualified";
             }>;
             authorizationRevision: z.ZodString;
             targetId: z.ZodLiteral<"default-sandbox">;
@@ -1435,8 +1435,8 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 declined: "declined";
             }>;
             qualification: z.ZodEnum<{
-                unqualified: "unqualified";
                 qualified: "qualified";
+                unqualified: "unqualified";
             }>;
             authorizationRevision: z.ZodString;
         }, z.core.$strict>>;
@@ -3895,7 +3895,7 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                 path: string;
                 sha256: string;
             }[];
-            reason: "declined" | "unconnected" | "unapproved" | "unqualified" | "phase-unavailable";
+            reason: "declined" | "unqualified" | "unconnected" | "unapproved" | "phase-unavailable";
             apiFixture?: {
                 schemaVersion: "source-backed-api-fixtures/v1";
                 operationId: string;
@@ -4090,7 +4090,7 @@ export declare const E2EApplicationExecutionAdmissionSchema: z.ZodObject<{
                     path: string;
                     sha256: string;
                 }[];
-                reason: "declined" | "unconnected" | "unapproved" | "unqualified" | "phase-unavailable";
+                reason: "declined" | "unqualified" | "unconnected" | "unapproved" | "phase-unavailable";
                 apiFixture?: {
                     schemaVersion: "source-backed-api-fixtures/v1";
                     operationId: string;

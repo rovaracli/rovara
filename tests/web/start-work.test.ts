@@ -23,6 +23,7 @@ import { liveFixture } from "./support/live-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { pressWhenEnabled } from "./support/close-dialog.js";
 import { TOO_MANY_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { DEFAULT_ESTIMATE_WORDS } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { pickPath, shownPath } from "./support/pick.js";
 import { CANCEL_FAILED_WORDS } from "../../packages/ui/src/screens/session/QueuedTask.js";
 const id = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/code";
@@ -477,7 +478,9 @@ it("G1204-84: the starting limit is on the page beside the estimate, with why it
   fireEvent.change(await box(), { target: { value: "Fix the typo" } });
   await screen.findByRole("region", { name: "Cost estimates" });
   const lines = screen.getAllByTestId("start-limit").map(line => line.textContent ?? "");
-  expect(lines.some(line => /^Just do it: the task starts with a limit of \$[\d.]+ for the whole run\. That is about twice the highest estimate above/u.test(line))).toBe(true);
+  expect(lines.some(line => /^Just do it: the task starts with a limit of \$[\d.]+ for the whole run\. This is the project.s task limit, not worked out from the estimate/u.test(line))).toBe(true);
+  // W1211-28: a default estimate says plainly that it does not size the request yet.
+  expect(screen.getByTestId("start-default-estimate").textContent).toBe(DEFAULT_ESTIMATE_WORDS);
   expect(lines.some(line => line.startsWith("Plan first: the task starts with a limit of $1.20 for planning."))).toBe(true);
  } finally { f.close(); }
 });

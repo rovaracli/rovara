@@ -14,7 +14,7 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(dir, `${name}.png`), fullPage: false });
 }
 
-test("Task actions is a visible, named button on the task's stream and full page, so Close task can be found", async ({ page }) => {
+test("Task actions is a visible, named button on the task's full page, so Close task can be found", async ({ page }) => {
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.text.fill(`Find the close button ${String(Date.now())}`);
@@ -22,12 +22,12 @@ test("Task actions is a visible, named button on the task's stream and full page
   // Start opens the task in this same tab.
   const tab = page;
   await tab.waitForURL(/\/s\/ses_/u);
-  await expect(tab.getByTestId("session-stream")).toBeVisible();
+  const details = `${new URL(tab.url()).pathname}?view=details&legacy=1`;
   for (const view of VIEWS) for (const theme of THEMES) {
     await tab.setViewportSize({ width: view.width, height: view.height });
     await tab.emulateMedia({ colorScheme: theme });
-    for (const screen of ["stream", "details"] as const) {
-      await tab.goto(screen === "stream" ? new URL(tab.url()).pathname : `${new URL(tab.url()).pathname}?view=details&legacy=1`);
+    for (const screen of ["details"] as const) {
+      await tab.goto(details);
       const actions = tab.getByRole("button", { name: "Task actions" });
       await expect(actions).toBeVisible();
       // A drawn word, not an empty box: it has width, its text is shown (not font-size 0), and nothing hides it.

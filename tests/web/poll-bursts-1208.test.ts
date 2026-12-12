@@ -148,7 +148,7 @@ describe("(b) a session page opens one realtime client", () => {
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
   return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
  }
- for (const [name, search] of [["the task page", ""], ["the older details page (?view=details&legacy=1, SessionScreen)", "?view=details&legacy=1"]] as const) it(`${name} asks for one live token and opens one socket (the page wakes its client as it starts it: that is no second attempt)`, async () => {
+ for (const [name, search] of [["the older details page (?view=details&legacy=1, SessionScreen)", "?view=details&legacy=1"]] as const) it(`${name} asks for one live token and opens one socket (the page wakes its client as it starts it: that is no second attempt)`, async () => {
   const f = mount("/s/" + SESSION_FIXTURE_ID + search);
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
   expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(f.sockets).toHaveLength(1);

@@ -145,7 +145,7 @@ function TaskPageContents() {
  const commentRelease = useCommentRecordRelease(planComment, commentsOf ?? "", commentsOf === undefined ? undefined : () => workApi.comments(commentsOf), () => query.invalidateQueries({ queryKey: ["work", "comments", commentsOf] }));
  const pendingCard = task === undefined ? undefined : decisions.isError || decisions.failureCount > 0 ? undefined : decisions.data?.find(entry => entry.card.status === "pending" && entry.card.taskId === task.taskId);
  const row: WorkRow | undefined = useMemo(() => (task === undefined ? undefined : workRow(task, pendingCard, new Date())), [task, pendingCard]);
- const receipt = useDecisionReceipt(task?.taskId, pendingCard !== undefined);
+ const receipt = useDecisionReceipt(task?.taskId, pendingCard !== undefined, task?.workflow?.stage);
  const { task: designTask, key: designKey, design } = useTaskDesign(session, row?.id);
  const planPending = pendingCard?.card.kind === "approve_plan", planRead = useTaskPlan(row?.id);
  // A delivered instruction beside a pending plan is the one thing the server tells us about a plan change; what changed from the earlier plan is not served (held).

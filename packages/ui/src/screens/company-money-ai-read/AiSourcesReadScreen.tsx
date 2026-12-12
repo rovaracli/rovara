@@ -4,7 +4,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { servedReadState } from '../../api/served-read.js';
 import { useLocation } from 'react-router';
 import { PageHeader } from '../../design/PageHeader.js';
-import { modelSourceHeading, type AgentModelsRead } from '../../api/agent-models.js';
+import { accessWords, modelSourceHeading, type AgentModelsRead } from '../../api/agent-models.js';
 import { useAdminContext } from '../admin/admin-context.js';
 import { ReadState, ReadSurface } from './ReadState.js';
 import { Card, FactChip, HeldLine, Row, RowList, Section, Unknown, modelName, readTime } from './Parts.js';
@@ -31,9 +31,17 @@ function ChangeModel({ orgId, developerId, role, company, label = 'Change a mode
 /** Said under the flat list when the company saved more than one source and the gateway cannot say which source offers which model: the list is every source in the order, not only the first. */
 export const MODELS_FROM_ALL_SOURCES = "This list includes the models of every source in your order. A call goes to the first source that offers its model, so a model from a later source is used only when the earlier sources cannot run it.";
 const countText = (count: number) => `${String(count)} ${count === 1 ? 'model' : 'models'}`;
+/** A model's name, and after it what the catalog says when the company's account cannot call it ("no access" or "no quota"): such a model is listed so the verdict is seen, and is never offered in a picker. */
+function modelNames(data: Pick<AgentModelsRead, 'facts'>, ids: readonly string[]): React.ReactNode {
+ if (!ids.some(id => data.facts?.[id]?.access !== undefined)) return ids.map(modelName).join(', ');
+ return ids.map((id, index) => {
+  const access = data.facts?.[id]?.access;
+  return <span key={id}>{modelName(id)}{access === undefined ? null : <> <span data-testid={`model-access-${id}`} style={{ color: 'var(--rv-text-muted)' }}>({accessWords(access)})</span></>}{index === ids.length - 1 ? '' : ', '}</span>;
+ });
+}
 /** The models by source: a heading and a count for each source in the company's order, then its model names. */
-function ModelsBySource({ groups }: { groups: NonNullable<AgentModelsRead['sources']> }) {
- return <RowList label="Models by source">{groups.map(group => <Row key={group.source} title={modelSourceHeading(group.source)} end={countText(group.models.length)} meta={<span title={group.models.join(', ')}>{group.models.map(modelName).join(', ')}</span>} />)}</RowList>;
+function ModelsBySource({ groups, data }: { groups: NonNullable<AgentModelsRead['sources']>; data: Pick<AgentModelsRead, 'facts'> }) {
+ return <RowList label="Models by source">{groups.map(group => <Row key={group.source} title={modelSourceHeading(group.source)} end={countText(group.models.length)} meta={<span title={group.models.join(', ')}>{modelNames(data, group.models)}</span>} />)}</RowList>;
 }
 /**
  * The models on offer to the company (GET /org/agent-models offered[] and, from a gateway that says it, sources[]: which source offers which model). With the groups the models are listed by source in the
@@ -45,7 +53,7 @@ function ModelsOffered({ models, sourceCount }: { models: UseQueryResult<AgentMo
  const agentAi = useMoneyAiRead('agent-ai', AGENT_AI_PATH, agentAiReader), served = freshFacts(agentAi), read = freshFacts(models);
  const rovaraTitle = served !== undefined && (served.source ?? served.effectiveSource) === 'rovara' && read !== undefined && read.sources === undefined;
  return <Section title={rovaraTitle ? "Models offered through Rovara's AI" : 'Models you can use'} label="Models">
-  <ReadState read={models} label="Models" scope="section">{data => data.sources !== undefined ? <ModelsBySource groups={data.sources} /> : <><RowList><Row title={<span title={data.offered.join(', ')}>{data.offered.map(modelName).join(', ')}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
+  <ReadState read={models} label="Models" scope="section">{data => data.sources !== undefined ? <ModelsBySource groups={data.sources} data={data} /> : <><RowList><Row title={<span title={data.listed.join(', ')}>{modelNames(data, data.listed)}</span>} /></RowList>{sourceCount > 1 && <p className="g2-note" data-testid="models-from-all-sources">{MODELS_FROM_ALL_SOURCES}</p>}</>}</ReadState>
  </Section>;
 }
 /** The board's "AI": the sources in the order Rovara tries them, the models on offer, and the model each step uses now. */

@@ -83,12 +83,6 @@ it("G1204-49 shows the exit code once and drops 'work continues' on a task that 
  expect(screen.getByTestId("task-setup-evidence").textContent).toContain("(exit code 2)");
 });
 
-it("G1204-38 the stage row scrolls sideways on a narrow screen instead of widening the page, and the panel's long lines wrap", () => {
- const css = readFileSync("packages/ui/src/screens/session/stream/session-stream.css", "utf8");
- expect(css).toMatch(/\[data-stage-row\]\{[^}]*overflow-x:auto/u);
- expect(css).toMatch(/\.rv-stream-rail\.mantine-Paper-root\{[^}]*overflow-wrap:anywhere/u);
-});
-
 it("G1204-55 the header's status says Running once, not as the chip and again as hidden text", () => {
  renderUi(h(SessionHeader, { session: sessionFixture({ status: "running" }), onAction: () => undefined, chipState: "running" }));
  const status = screen.getByTestId("session-status");

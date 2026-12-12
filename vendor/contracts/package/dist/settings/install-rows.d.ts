@@ -1050,6 +1050,24 @@ export declare const INSTALL_ROWS: readonly [import("./define.js").InstallRowOf<
     };
     readonly carriedBy: readonly ["none"];
 }>, import("./define.js").InstallRowOf<{
+    readonly key: "core.designReview";
+    readonly part: "control-plane";
+    readonly type: {
+        readonly kind: "choice";
+        readonly values: readonly ["1"];
+    };
+    readonly default: "1";
+    readonly words: "The design review stage exists on this install, for the broker (a constant the template writes, not a parameter); each company and project still choose whether it runs.";
+    readonly class: "internal";
+    readonly declaredIn: "neither";
+    readonly packed: {
+        readonly key: "coreDesignReview";
+        readonly code: "dr";
+        readonly variable: "DESIGN_REVIEW_ENABLED";
+        readonly order: 35;
+    };
+    readonly carriedBy: readonly ["none"];
+}>, import("./define.js").InstallRowOf<{
     readonly part: "control-plane";
     readonly parameter: "CoreModelGatewayHost";
     readonly type: {

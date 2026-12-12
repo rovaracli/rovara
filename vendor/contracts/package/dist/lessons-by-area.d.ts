@@ -120,6 +120,7 @@ export declare const LessonAreasAnswerSchema: z.ZodObject<{
             }, z.core.$strict>>;
             measured: z.ZodBoolean;
             supportTasks: z.ZodNumber;
+            seenTimes: z.ZodOptional<z.ZodNumber>;
             needs: z.ZodOptional<z.ZodObject<{
                 required: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
                 have: z.ZodNumber;

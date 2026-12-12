@@ -1285,6 +1285,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         }, z.core.$strict>, unknown>>, unknown>;
         readOnly: z.ZodLiteral<true>;
         recordedAt: z.ZodString;
+        usageUnrecorded: z.ZodOptional<z.ZodLiteral<true>>;
         partialDiff: z.ZodOptional<z.ZodLiteral<true>>;
         risk: z.ZodOptional<z.ZodEnum<{
             low: "low";

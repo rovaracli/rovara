@@ -3,15 +3,10 @@
 import { expect, it } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { type SessionActivityItem } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { useNeedsYou } from "../../packages/ui/src/api/needs-you.js";
 import { tabCount } from "../../packages/ui/src/screens/work/WorkPreviewScreen.js";
-import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
-import { statusWords, stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { isNotFoundMiss } from "../../packages/ui/src/screens/session/stream/critic-text.js";
-import { LIMIT_AFTER_PLANNING_WORDS, LIMIT_WHEN_APPROVED_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { startPlanningUpTo } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { parsePreviewV2 } from "@agentx/contracts/web";
 import { plannedQuoteFixture } from "./support/start-preview-fixture.js";
@@ -66,45 +61,6 @@ it("Work's tab counts say 'or more' in words while Code has more, and show nothi
  expect(tabCount(12, false)).toBe("12");
 });
 
-const step = (operationId: string, label: string, status: string, sequence = 0): SessionActivityItem => ({ kind: "step", operationId, sequence, at: "2026-12-04T15:00:00.000Z", label, status });
-it("the step status 'dispatching' reads 'starting'", () => {
- expect(statusWords("DISPATCHING")).toBe("starting");
- expect(stepWords("task") + " · " + statusWords("dispatching")).toBe("Working on the task · starting");
-});
-it("the second time the project is prepared (after the plan is approved) reads as installing the dependencies for the build", () => {
- const items = [step("op1", "prepare", "SUCCEEDED"), step("op2", "plan", "SUCCEEDED"), step("op3", "prepare", "SUCCEEDED")];
- const words = groupActivity(items, new Set()).flatMap(entry => entry.kind === "item" && entry.item.kind === "step" ? [stepWords(entry.item.label) + " · " + statusWords(entry.item.status ?? "")] : []);
- expect(words).toEqual(["Getting the project ready · done", "Plan · done", "Installing dependencies for the build · done"]);
- // The same prepare operation said twice (waiting, then done) is still one setup.
- expect(groupActivity([step("op1", "prepare", "RUNNING"), step("op1", "prepare", "SUCCEEDED", 1)], new Set()).flatMap(entry => entry.kind === "item" && entry.item.kind === "step" ? [entry.item.label] : [])).toEqual(["prepare"]);
-});
-it("a shell command that found nothing is an exploration miss, not a red failure", () => {
- const looking = JSON.stringify({ command: "cat README.md" });
- expect(isNotFoundMiss("bash", "cat: README.md: No such file or directory", looking)).toBe(true);
- expect(isNotFoundMiss("bash", "grep: README.md: No such file or directory", JSON.stringify({ command: "grep -n x README.md" }))).toBe(true);
- // A command that builds or runs something is a real failure, whatever it says; so is a chain.
- expect(isNotFoundMiss("bash", "sh: ./build.sh: No such file or directory", JSON.stringify({ command: "./build.sh" }))).toBe(false);
- expect(isNotFoundMiss("bash", "No such file or directory", JSON.stringify({ command: "cat a && npm test" }))).toBe(false);
- expect(isNotFoundMiss("bash", "No such file or directory")).toBe(false);
- expect(isNotFoundMiss("bash", "npm ERR! test failed")).toBe(false);
-});
-it("only a lone read-only command is an exploration miss: quotes, chains, pipes, redirects and substitutions never hide a real failure (G1204-98)", () => {
- const miss = (command: string, result = "No such file or directory") => isNotFoundMiss("bash", result, JSON.stringify({ command }));
- expect(miss('grep -n "title" README.md')).toBe(true);
- expect(miss("ls docs")).toBe(true);
- // A quote in the command must not end the check early (the JSON text holds it as \").
- expect(miss('grep "x" f && rm y')).toBe(false);
- expect(miss('cat "a b" ; npm test')).toBe(false);
- for (const command of ["cat a || pytest", "ls | xargs rm", "cat a > b", "cat a < b", "cat $(npm test)", "cat `npm test`", "ls &", "cat a\nnpm test", "find . -delete", "find . -name x -exec rm {} +", "rg --pre ./run x", "grep x f # && ok"]) expect(miss(command), command).toBe(false);
- // A missing program is a real failure, not a missing file.
- expect(miss("rg foo", "rg: command not found")).toBe(false);
- // A call cut short by the clip (no closing quote) is never judged by its start.
- expect(isNotFoundMiss("bash", "No such file or directory", '{"command":"cat a && npm te')).toBe(false);
- expect(isNotFoundMiss("bash", "No such file or directory", '{"command":"cat a')).toBe(false);
-});
-it("the cost line and the plan card say the one same phrase for when the limit is set", () => {
- expect(LIMIT_AFTER_PLANNING_WORDS).toBe(LIMIT_WHEN_APPROVED_WORDS);
-});
 it("a Full quote that prices only planning gives the button a figure: 'planning up to $0.60'", () => {
  const quote = parsePreviewV2(plannedQuoteFixture())!;
  expect(startPlanningUpTo(quote, "full")).toBe("$0.60");

@@ -8,14 +8,19 @@ import { WHOLE_DOCUMENT, commentsOn, type PostComment } from "../plan-comment.js
 
 /** The line a design written before Rovara wrote full designs carries under its requirements. */
 export const OLD_DESIGN_NOTE = "This design was written before Rovara wrote full designs.";
-/** What Code's activity feed says when a new design still had no design section after the one more try (Code's own sentence, matched by its start). */
-export const DESIGN_KEPT_OLD_MARK = "The design still has no design section.";
-
 const Heading = ({ children }: { children: string }) => <Text component="h3" size="xs" c="dimmed" fw={600} m={0}>{children}</Text>;
 
+/** A requirement's words by id, at any depth: a requirement's title, a criterion's sentence, or for a deeper id the nearest line above it. */
+function requirementName(requirements: readonly ReadRequirement[], id: string): string | undefined {
+ for (let at = id; at !== ""; at = at.includes(".") ? at.slice(0, at.lastIndexOf(".")) : "") {
+  for (const requirement of requirements) { if (requirement.id === at) return requirement.title; const criterion = requirement.criteria.find(line => line.id === at); if (criterion !== undefined) return criterion.then; }
+ }
+ return undefined;
+}
+
 /** One chip that opens a requirement in the Requirements panel (the address names the panel and the requirement). */
-function RequirementChip({ id, hash, title }: { id: string; hash: string; title: string | undefined }) {
- const inRouter = useInRouterContext(), label = "Requirement " + id;
+function RequirementChip({ id, hash, title, name }: { id: string; hash: string; title: string | undefined; /** The requirement's own words (W1211-35: the chip said only "Requirement 1.1"). */ name: string | undefined }) {
+ const inRouter = useInRouterContext(), label = name === undefined ? "Requirement " + id : id + " " + (name.length > 60 ? name.slice(0, 59).trimEnd() + "…" : name);
  return inRouter
   ? <Badge component={Link} to={{ hash }} preventScrollReset variant="light" title={title} data-requirement-chip={id} style={{ cursor: "pointer", textTransform: "none" }}>{label}</Badge>
   : <Badge component="a" href={"#" + hash} variant="light" title={title} data-requirement-chip={id} style={{ cursor: "pointer", textTransform: "none" }}>{label}</Badge>;
@@ -52,7 +57,7 @@ export function DesignSections({ design, requirements, requirementHash, comments
     {row.mitigation !== undefined && <Text size="xs" c="dimmed"><VisibleText text={"How it is handled: " + row.mitigation} /></Text>}
    </List.Item>)}</List></Stack>}
   {design.covers.length > 0 && <Stack gap={4} data-testid="design-covers"><Heading>Covers requirements</Heading>
-   <Group gap={6} role="group" aria-label="Covers requirements">{design.covers.map(cover => <RequirementChip key={cover.requirementId} id={cover.requirementId} hash={requirementHash(cover.requirementId)} title={[requirements.find(requirement => requirement.id === cover.requirementId)?.title, cover.how].filter((part): part is string => part !== undefined).join(": ") || undefined} />)}</Group></Stack>}
+   <Group gap={6} role="group" aria-label="Covers requirements">{design.covers.map(cover => <RequirementChip key={cover.requirementId} id={cover.requirementId} hash={requirementHash(cover.requirementId)} name={requirementName(requirements, cover.requirementId)} title={[requirements.find(requirement => requirement.id === cover.requirementId)?.title, cover.how].filter((part): part is string => part !== undefined).join(": ") || undefined} />)}</Group></Stack>}
  {covered.length > 0 && <Stack gap={4} data-testid="design-cover-comments"><Text size="xs" c="dimmed" fw={600}>Comments on the requirements it covers</Text>
    {covered.map(({ cover, thread }) => <CriterionRow key={cover.requirementId} criterion={{ id: cover.requirementId, when: "", then: cover.how ?? requirements.find(requirement => requirement.id === cover.requirementId)?.title ?? "", taskIds: [] }} comments={thread} onComment={onComment} />)}</Stack>}
   {(onComment !== undefined || whole.length > 0) && <Stack gap={4} data-testid="design-comments"><Text size="xs" c="dimmed" fw={600}>Comments on the whole design</Text>

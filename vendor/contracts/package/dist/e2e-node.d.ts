@@ -883,9 +883,9 @@ export declare const E2EMockSpecSchema: z.ZodObject<{
     }, z.core.$strict>>;
     reason: z.ZodEnum<{
         declined: "declined";
+        unqualified: "unqualified";
         unconnected: "unconnected";
         unapproved: "unapproved";
-        unqualified: "unqualified";
         "phase-unavailable": "phase-unavailable";
     }>;
     apiFixture: z.ZodOptional<z.ZodObject<{
@@ -929,8 +929,8 @@ export declare const E2ERuntimeAvailabilitySchema: z.ZodObject<{
         declined: "declined";
     }>;
     qualification: z.ZodEnum<{
-        unqualified: "unqualified";
         qualified: "qualified";
+        unqualified: "unqualified";
     }>;
     authorizationRevision: z.ZodString;
 }, z.core.$strict>;
@@ -1128,7 +1128,7 @@ export declare const E2EExecutionPlanSchema: z.ZodPipe<z.ZodUnknown, z.ZodTransf
             path: string;
             sha256: string;
         }[];
-        reason: "declined" | "unconnected" | "unapproved" | "unqualified" | "phase-unavailable";
+        reason: "declined" | "unqualified" | "unconnected" | "unapproved" | "phase-unavailable";
         apiFixture?: {
             schemaVersion: "source-backed-api-fixtures/v1";
             operationId: string;

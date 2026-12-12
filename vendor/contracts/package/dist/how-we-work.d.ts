@@ -37,6 +37,18 @@ export declare const HowWeWorkRuleOriginSchema: z.ZodEnum<{
 export type HowWeWorkRuleOrigin = z.infer<typeof HowWeWorkRuleOriginSchema>;
 /** What the page says where the repository's file and the app both give instructions in the same place: both are told to the agent, so a person should check they agree. */
 export declare const HOW_WE_WORK_OVERLAP_NOTE = "The repository's file and Rovara both give instructions here. The agent is told both; check they agree.";
+export declare const HOW_WE_WORK_WHEN_MAX = 80;
+/** What a rule that was made from a lesson says of it: the lesson's title and the day the rule was made (UTC, YYYY-MM-DD). A rule that was not made from a lesson has none. */
+export declare const HowWeWorkFromLessonSchema: z.ZodObject<{
+    title: z.ZodString;
+    day: z.ZodString;
+}, z.core.$strict>;
+export type HowWeWorkFromLesson = z.infer<typeof HowWeWorkFromLessonSchema>;
+/** The words a check's `when` says: a required check (saved in the project's Environment) runs on every task; an optional one runs when a person picks it for a task. */
+export declare const HOW_WE_WORK_WHEN_WORDS: {
+    readonly every: "Every task";
+    readonly picked: "When picked for a task";
+};
 export declare const HowWeWorkStageSchema: z.ZodObject<{
     id: z.ZodString;
     name: z.ZodString;
@@ -127,6 +139,12 @@ export declare const HowWeWorkStageSchema: z.ZodObject<{
                 repo: "repo";
                 app: "app";
             }>>;
+            file: z.ZodOptional<z.ZodString>;
+            fromLesson: z.ZodOptional<z.ZodObject<{
+                title: z.ZodString;
+                day: z.ZodString;
+            }, z.core.$strict>>;
+            when: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
         note: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
@@ -165,6 +183,12 @@ export declare const HowWeWorkStageSchema: z.ZodObject<{
                 repo: "repo";
                 app: "app";
             }>>;
+            file: z.ZodOptional<z.ZodString>;
+            fromLesson: z.ZodOptional<z.ZodObject<{
+                title: z.ZodString;
+                day: z.ZodString;
+            }, z.core.$strict>>;
+            when: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
     evidence: z.ZodObject<{
@@ -325,6 +349,12 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
                     repo: "repo";
                     app: "app";
                 }>>;
+                file: z.ZodOptional<z.ZodString>;
+                fromLesson: z.ZodOptional<z.ZodObject<{
+                    title: z.ZodString;
+                    day: z.ZodString;
+                }, z.core.$strict>>;
+                when: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             note: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
@@ -363,6 +393,12 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
                     repo: "repo";
                     app: "app";
                 }>>;
+                file: z.ZodOptional<z.ZodString>;
+                fromLesson: z.ZodOptional<z.ZodObject<{
+                    title: z.ZodString;
+                    day: z.ZodString;
+                }, z.core.$strict>>;
+                when: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>;
         evidence: z.ZodObject<{
@@ -429,8 +465,16 @@ export declare const HowWeWorkViewSchema: z.ZodObject<{
             repo: "repo";
             app: "app";
         }>>;
+        file: z.ZodOptional<z.ZodString>;
+        fromLesson: z.ZodOptional<z.ZodObject<{
+            title: z.ZodString;
+            day: z.ZodString;
+        }, z.core.$strict>>;
+        when: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     modelsEditable: z.ZodLiteral<false>;
+    languagesFound: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    moreRules: z.ZodOptional<z.ZodNumber>;
     overlaps: z.ZodOptional<z.ZodArray<z.ZodObject<{
         scope: z.ZodString;
         note: z.ZodString;
@@ -446,6 +490,9 @@ export type Marked<T> = {
     repo?: string;
     id?: string;
     from?: HowWeWorkRuleOrigin;
+    file?: string;
+    fromLesson?: HowWeWorkFromLesson;
+    when?: string;
 };
 /** How a client reads that answer: the gateway's `requestId` beside the fields is kept, not refused (as `ProjectPlaybookResponseReaderSchema`). */
 export declare const HowWeWorkViewReaderSchema: z.ZodType<{
@@ -521,6 +568,14 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 repo?: string | undefined;
                 id?: string | undefined;
                 from?: "unknown" | "repo" | "app" | undefined;
+                file?: string | undefined;
+                fromLesson?: ({
+                    title: string;
+                    day: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                when?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -550,6 +605,14 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 repo?: string | undefined;
                 id?: string | undefined;
                 from?: "unknown" | "repo" | "app" | undefined;
+                file?: string | undefined;
+                fromLesson?: ({
+                    title: string;
+                    day: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                when?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -610,10 +673,20 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         repo?: string | undefined;
         id?: string | undefined;
         from?: "unknown" | "repo" | "app" | undefined;
+        file?: string | undefined;
+        fromLesson?: ({
+            title: string;
+            day: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        when?: string | undefined;
     } & {
         [other: string]: unknown;
     })[];
     modelsEditable: false;
+    languagesFound?: string[] | undefined;
+    moreRules?: number | undefined;
     overlaps?: ({
         scope: string;
         note: string;
@@ -695,6 +768,14 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 repo?: string | undefined;
                 id?: string | undefined;
                 from?: "unknown" | "repo" | "app" | undefined;
+                file?: string | undefined;
+                fromLesson?: ({
+                    title: string;
+                    day: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                when?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -724,6 +805,14 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
                 repo?: string | undefined;
                 id?: string | undefined;
                 from?: "unknown" | "repo" | "app" | undefined;
+                file?: string | undefined;
+                fromLesson?: ({
+                    title: string;
+                    day: string;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                when?: string | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -784,10 +873,20 @@ export declare const HowWeWorkViewReaderSchema: z.ZodType<{
         repo?: string | undefined;
         id?: string | undefined;
         from?: "unknown" | "repo" | "app" | undefined;
+        file?: string | undefined;
+        fromLesson?: ({
+            title: string;
+            day: string;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
+        when?: string | undefined;
     } & {
         [other: string]: unknown;
     })[];
     modelsEditable: false;
+    languagesFound?: string[] | undefined;
+    moreRules?: number | undefined;
     overlaps?: ({
         scope: string;
         note: string;

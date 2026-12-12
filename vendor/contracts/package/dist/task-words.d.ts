@@ -314,6 +314,8 @@ export declare const remindAdminsTooSoonWords: (nextAtIso: string) => string;
 export declare const adminReminderWords: (askerName: string) => string;
 /** What the task's timeline says once the admins were reminded. */
 export declare const REMINDED_ADMINS_WORDS = "Reminded the admins";
+/** What the task's timeline says once a person chose "Design first" on a Quick plan. */
+export declare const DESIGN_FIRST_CHOSEN_WORDS = "Chose to write a design first";
 /** The retry's label, by the step that stopped. */
 export declare function stepRetryLabel(stage: string): string;
 /** LOST-RUN-ACTUAL-SPEND: the stable code of a run that was lost (its machine stopped, or it was stopped before its usage arrived), through no fault of the person. */

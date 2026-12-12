@@ -1,6 +1,6 @@
 // Mocks 12-11 (lane MB): the parts of a Home or Tasks row that Code's lane M adds to the task view (Rovara-Code m2/op-mocks-code-1211 @ 4937f770a: `needs`, `deciders`, `approvedBy`, `queue`, `starting`), read from the view's loose keys until the contracts are re-vendored (lane MA owns that).
 // A part is drawn only when its field is present and well formed; nothing here is made up, and nothing is read from anywhere but the view. When the re-vendor lands, these reads become the typed fields with the same names.
-import type { OneTaskView } from "@agentx/contracts/web";
+import type { TaskRowView } from "@agentx/contracts/web";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown, max = 300): string | undefined => typeof value === "string" && value.trim() !== "" && value.length <= max && !/[\p{Cc}\p{Cf}]/u.test(value) ? value.trim() : undefined;
@@ -35,7 +35,8 @@ function needsOf(raw: unknown): HomeNeeds | undefined {
 /** Two to four distinct short answers; anything else (no field, a wrong shape, one bad entry) is no options at all, never a part of them. */
 function optionsOf(raw: unknown): readonly string[] | undefined {
  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4) return undefined;
- const picked = raw.map(one => text(one, 40));
+ // Code sends each choice as `{ id, label }` (the typed `needs.options`); a bare string is read the same way, for a Code that sent the earlier shape.
+ const picked = raw.map(one => text(isRecord(one) ? one["label"] : one, 40));
  return picked.every((one): one is string => one !== undefined) && new Set(picked.map(one => one.toLowerCase())).size === picked.length ? picked : undefined;
 }
 function approvedByOf(raw: unknown): ApprovedBy | undefined {
@@ -50,7 +51,7 @@ function queueOf(raw: unknown): QueueNote | undefined {
 }
 
 /** The extension fields of a task view. Absent fields stay absent. */
-export function homeExtras(view: OneTaskView | undefined): HomeExtras {
+export function homeExtras(view: TaskRowView | undefined): HomeExtras {
  if (view === undefined) return {};
  const raw = view as unknown as Record<string, unknown>, needs = needsOf(raw["needs"]), deciders = text(raw["deciders"], 300), approvedBy = approvedByOf(raw["approvedBy"]), queue = queueOf(raw["queue"]);
  // A press from Home needs the move to be the view's own one action: if `needs.actionId` names some other action the row opens the task instead.

@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { DecisionCardsViewReaderSchema, DeveloperTaskViewReaderSchema, PLAN_NEEDS_ADMIN_WORDS, keepGoingQuestion, planNeedsAdminWords, planningMoreQuestion } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -13,8 +12,6 @@ import { DecisionCard } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { isKeepGoingCard, keepGoingOf, planNeedsAdmin, viewerMayNotApprovePlan } from "../../packages/ui/src/api/plan-cards.js";
-import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { ApprovalContext } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { PlanTab } from "../../packages/ui/src/screens/session/PlanTab.js";
 import { pricedFromPlan } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -210,27 +207,7 @@ it("a plan below $25 keeps the older card: no chip, no line, a plain Approve", (
 });
 
 // The plan priced from its own plan: the task's `runEstimateFromPlan` (outside runEstimate); the card's words only for a Code that does not serve the field.
-const PLAIN_NEXT = "Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request";
-function approvalOf(nextText: string, task: Json) {
- const decision = { card: { kind: "approve_plan", next: { text: nextText, costUsd: 2.8 } }, tabs: undefined, details: [], choices: undefined } as never;
- const f = fakeHost(async () => ({ status: 404, body: {} }));
- return renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MantineAppearance, { children: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId: "11111111-1111-4111-8111-111111111111", ...task } as never, decision }) }) }) }));
-}
 const ESTIMATE = { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 };
-it("the task's runEstimateFromPlan makes the plan card say 'This plan' even when the card's words do not", () => {
- approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE, runEstimateFromPlan: true });
- const text = screen.getByTestId("approval-cost").textContent ?? "";
- expect(text).toContain("This plan: about $1.20 to $2.80");
- expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
-});
-it("without the field and without the words, the older whole-task Estimate line stays", () => {
- approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toBe("Estimate: about $1.20 to $2.80 · Planning limit $3.90");
-});
-it("an older build with the words only still reads as the plan's price (the fallback)", () => {
- approvalOf("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request", { runEstimate: ESTIMATE });
- expect(screen.getByTestId("approval-cost").textContent).toContain("This plan: about $1.20 to $2.80");
-});
 it("pricedFromPlan prefers the field and falls back to the words", () => {
  expect(pricedFromPlan({ runEstimateFromPlan: true }, undefined)).toBe(true);
  expect(pricedFromPlan({}, "This plan: about $2.00")).toBe(true);
@@ -243,7 +220,7 @@ it("the plan panel reads the field too", () => {
  const f = fakeHost(async () => ({ status: 404, body: {} }));
  renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session: { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never, task }) }));
  expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90.");
 });
 it("the task reader keeps runEstimateFromPlan, and reads an unreadable one as absent", () => {
  const base: Json = { taskId: "11111111-1111-4111-8111-111111111111", title: "t", project: "web", status: "RUNNING", startingRevision: 1, client: "web", shared: false, createdAt: "2026-12-03T10:00:00.000Z", updatedAt: "2026-12-03T10:00:00.000Z", events: [] };

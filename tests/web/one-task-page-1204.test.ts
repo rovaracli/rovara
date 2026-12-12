@@ -1,64 +1,9 @@
-// Batch 1204Y: the stage row's marks and default stage, the details redirect's stage names, and the Inbox receipt words.
+// Batch 1204Y: the details redirect's stage names, and the Inbox receipt words.
 import { describe, expect, it } from "vitest";
-import { defaultStage, stageOfDetailsHash, stageStates, stagesOf, FULL_STAGES, QUICK_STAGES, type StageFacts } from "../../packages/ui/src/screens/session/stream/stages.js";
+import { stageOfDetailsHash } from "../../packages/ui/src/screens/session/stream/stages.js";
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { isRealReason } from "../../packages/ui/src/design/DecisionProblems.js";
 import { factWords } from "../../packages/ui/src/design/DecisionCard.js";
-
-const art = (...types: string[]) => types.map(type => ({ type }));
-const full = (workflow: NonNullable<StageFacts["workflow"]>, extra: Partial<StageFacts> = {}): StageFacts => ({ workflow: { path: "FULL", ...workflow }, approved: {}, ...extra });
-const marks = (facts: StageFacts) => { const stages = stagesOf(facts.workflow);return Object.fromEntries(stages.map(id => [id, stageStates(facts, stages)[id]])); };
-
-describe("the stage row", () => {
- it("a Full task has six stages and a Quick one four", () => {
-  expect(stagesOf({ path: "FULL" })).toEqual(FULL_STAGES);
-  expect(stagesOf({ path: "QUICK", artifacts: art("plan") })).toEqual(QUICK_STAGES);
-  expect(stagesOf(undefined)).toEqual(QUICK_STAGES);
-  // A task that holds requirements or a design is Full whatever its path says.
-  expect(stagesOf({ path: "QUICK", artifacts: art("requirements") })).toEqual(FULL_STAGES);
- });
- it("a Full task waiting on its requirements: they need you, the rest wait", () => {
-  const facts = full({ stage: "UNDERSTAND", state: "WAITING", artifacts: art("requirements") }, { card: { kind: "approve_requirements" }, approved: { requirements: false } });
-  expect(marks(facts)).toEqual({ requirements: "need", design: "todo", plan: "todo", changes: "todo", checks: "todo", "pull-request": "todo" });
-  expect(defaultStage(FULL_STAGES, stageStates(facts, FULL_STAGES))).toBe("requirements");
- });
- it("a waiting task shows its earlier documents approved and the current one not yet approved", () => {
-  const facts = full({ stage: "PLAN_REVIEW", state: "WAITING", artifacts: art("requirements", "design", "plan") }, { card: { kind: "approve_plan" }, approved: { requirements: true, design: true, plan: false } });
-  expect(marks(facts)).toMatchObject({ requirements: "done", design: "done", plan: "need", changes: "todo" });
-  expect(defaultStage(FULL_STAGES, stageStates(facts, FULL_STAGES))).toBe("plan");
- });
- it("a pair card with two tabs names the first tab still open", () => {
-  const facts = full({ stage: "PLAN_REVIEW", state: "WAITING", artifacts: art("requirements", "design") }, { card: { kind: "approve_requirements", openTabs: ["design"] }, approved: { requirements: true, design: false } });
-  expect(marks(facts)).toMatchObject({ requirements: "done", design: "need" });
- });
- it("building: the documents are done, Changes is in progress, the rest wait", () => {
-  const facts = full({ stage: "IMPLEMENT", state: "RUNNING", artifacts: art("requirements", "design", "plan") });
-  expect(marks(facts)).toEqual({ requirements: "done", design: "done", plan: "done", changes: "working", checks: "todo", "pull-request": "todo" });
-  expect(defaultStage(FULL_STAGES, stageStates(facts, FULL_STAGES))).toBe("changes");
- });
- it("proof runs, then the pull request needs the person and the page opens on it", () => {
-  const verifying = full({ stage: "VERIFY", state: "RUNNING" });
-  expect(marks(verifying)).toMatchObject({ changes: "done", checks: "working", "pull-request": "todo" });
-  const ready = full({ stage: "WAIT_FOR_MERGE", state: "WAITING" }, { card: { kind: "merge" } });
-  expect(marks(ready)).toMatchObject({ changes: "done", checks: "done", "pull-request": "need" });
-  expect(defaultStage(FULL_STAGES, stageStates(ready, FULL_STAGES))).toBe("pull-request");
- });
- it("a blocked build is marked stopped; a merged task is done everywhere and opens on the pull request", () => {
-  expect(marks(full({ stage: "IMPLEMENT", state: "BLOCKED" }))).toMatchObject({ changes: "failed" });
-  const merged = full({ stage: "MERGED", state: "COMPLETE" });
-  expect(Object.values(marks(merged))).toEqual(Array(6).fill("done"));
-  expect(defaultStage(FULL_STAGES, stageStates(merged, FULL_STAGES))).toBe("pull-request");
- });
- it("a Quick task has four stages, and its plan waits on the one approval", () => {
-  const facts: StageFacts = { workflow: { path: "QUICK", stage: "PLAN_REVIEW", state: "WAITING", artifacts: art("plan") }, card: { kind: "approve_plan" }, approved: { plan: false } };
-  expect(marks(facts)).toEqual({ plan: "need", changes: "todo", checks: "todo", "pull-request": "todo" });
- });
- it("a task with no workflow marks nothing and opens on its first stage", () => {
-  const facts: StageFacts = { workflow: undefined, approved: {} };
-  expect(Object.values(marks(facts))).toEqual(Array(4).fill("todo"));
-  expect(defaultStage(QUICK_STAGES, stageStates(facts, QUICK_STAGES))).toBe("plan");
- });
-});
 
 describe("an older ?view=details link", () => {
  it("names the stage the old tab named", () => {

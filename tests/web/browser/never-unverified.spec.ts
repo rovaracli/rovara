@@ -78,6 +78,7 @@ test("after a task with no checks, the task page says Not verified in an amber n
   // The task's session, as the fake Code names it (it is the address an inbox row opens).
   await page.goto(`/app/sessions/ses_${createHash("sha256").update(`task-session\n${PULL_REQUEST_TASK}`, "utf8").digest("hex").slice(0, 20)}`);
   const task = new SessionPage(page);
+  await task.details();
   await expect(task.title).toHaveText("Fix the README typo");
   await task.openSection("More about this task");
   await page.getByRole("tab", { name: "Evidence" }).click();

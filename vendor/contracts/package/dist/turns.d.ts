@@ -281,8 +281,8 @@ export declare const TurnObservationSchema: z.ZodObject<{
                 }>;
             }, z.core.$strict>], "state">;
             status: z.ZodEnum<{
-                final: "final";
                 estimated: "estimated";
+                final: "final";
                 awaiting_usage: "awaiting_usage";
             }>;
         }, z.core.$strict>>>;
@@ -523,8 +523,8 @@ export declare const TurnRecordSchema: z.ZodObject<{
                 }>;
             }, z.core.$strict>], "state">;
             status: z.ZodEnum<{
-                final: "final";
                 estimated: "estimated";
+                final: "final";
                 awaiting_usage: "awaiting_usage";
             }>;
         }, z.core.$strict>>>;

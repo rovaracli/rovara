@@ -30,7 +30,7 @@ import { BranchStatusLine } from "./BranchStatusLine.js";
 import { fencedRead, fencedReadiness, observeRecord, useFence } from "./merge-fence.js";
 import { createSessionApi } from "../../api/sessions.js";
 import { useTaskPlan } from "../../api/work.js";
-import { mergeActionRecords, claimLockSupported, clearAccepted, readAcceptedNow, useAccepted, type AcceptedAnswer, acceptedCovers, allMerged, clearPending, headsMoved, usePending } from "./merge-pending.js";
+import { mergeActionRecords, claimLockSupported, clearAccepted, readAcceptedNow, useAccepted, type AcceptedAnswer, allMerged, clearPending, headsMoved, usePending } from "./merge-pending.js";
 import { subscribeMergeConfirmAsk, takeMergeConfirmAsk, mergeConfirmAsked } from "./merge-open-request.js";
 
 const RISK_WORDS = { low: "Low risk", medium: "Medium risk", high: "High risk" } as const;
@@ -138,24 +138,6 @@ export function MergeSection(props: { sessionId: string; task: ReadTask }) {
  const subject = me.isError ? undefined : subjectFrom(me.data, props.sessionId);
  // One subject, one state (N6): a different session OR a different person or company remounts, so no lock, dialog, notice or accepted-answer attribution of one can show on another.
  return <MergeSectionFor key={props.sessionId + "|" + (subject ?? "unread")} {...props} subject={subject} />;
-}
-
-/**
- * The merge read the Now bar needs (Batch 1204Y fixes): the very query MergeSection makes (same key, same function, so a mounted Merge section and the bar share one request and the bar adds no polling), or nothing when
- * there is nothing open to merge. `view` is undefined while it is read, when the read failed or was refused, and when it does not bind a press: then the bar falls back to the task's own merge facts, as the section does.
- */
-export function useMergeReadinessView(sessionId: string, task: ReadTask | undefined): { view: MergeReadiness | undefined; reading: boolean; /** The read failed in the way the Merge section calls "couldn't read" (the same test), so the bar and the stage badge say so too. */ failed: boolean; /** This page's own Merge press was answered and covers every open pull request. */ accepted: boolean; /** Reads again: the very query the Merge section's "Read again" runs. */ readAgain: () => void; /** A read is on its way now. */ fetching: boolean } {
- const host = useAppHost(), meApi = useMemo(() => createApiClient(host), [host]), api = useMemo(() => createSessionActions(host), [host]);
- const me = useQuery({ queryKey: identityKeyOf(sessionId), enabled: task !== undefined, retry: false, refetchOnWindowFocus: false, queryFn: async () => meApi.get("/v1/app/me", AppMeResponseReaderSchema) });
- const subject = me.isError ? undefined : subjectFrom(me.data, sessionId), fence = useFence(subject ?? "unread");
- const basis = task === undefined ? "" : taskBasisOf(task);
- // This page's own Merge press was answered for every open pull request: the bar and the stage badge say Merged from that answer, and nothing is read again for a merge that is done.
- const answered = useAccepted(subject), accepted = task !== undefined && acceptedCovers(answered, pullRowsOf(task, undefined).filter(row => row.state === "open"));
- const on = task !== undefined && claimLockSupported() && subject !== undefined && !accepted && !mergedEverywhere(task) && openPullRequestsOf(task).length > 0;
- const readiness = useQuery({ queryKey: ["session", sessionId, "merge", subject ?? "unread", basis], enabled: on, retry: false, refetchOnWindowFocus: false, gcTime: 0, queryFn: async () => fencedReadiness(fence, () => api.mergeReadiness(sessionId)) });
- const answer = readiness.isError || fence.readinessDenied !== undefined ? undefined : readiness.data;
- const view = answer !== undefined && answer.mayMerge === true && answer.ready === true && !pressBound(answer) ? undefined : answer;
- return { view, reading: task !== undefined && (me.isPending || (on && readiness.isPending)), failed: on && readiness.isError && couldNotRead(readiness.error), accepted, readAgain: () => { void readiness.refetch(); }, fetching: readiness.isFetching };
 }
 
 /** The meaningful facts of the task a session read returned (undefined if the body is not a task session). */

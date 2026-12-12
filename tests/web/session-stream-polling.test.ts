@@ -5,59 +5,18 @@
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { SessionStreamScreen, DECISIONS_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, STREAM_POLL_MS } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { nextWait, SESSION_ACTIVITY_LIVE_POLL_MIN_MS } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { SESSION_ACTIVITY_POLL_MIN_MS } from "@agentx/contracts/web";
 import { useSessionIdentity } from "../../packages/ui/src/api/session-safety.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
 import { meFixture } from "./support/fixtures.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
 afterEach(() => { vi.restoreAllMocks(); });
-
-function mount() {
- const f = fakeHost(async r => {
-  const path = r.path.split("?", 1)[0]!;
-  if (path === "/v1/app/me") return { status: 200, body: meFixture() };
-  if (path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-  if (path.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-  if (path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
-  if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
-  if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "c1" } };
-  if (path === "/v1/app/decisions") return { status: 404, body: {} };
-  return { status: 200, body: { session: workspaceFixture({ status: "running" }, { status: "RUNNING" }) } };
- });
- const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/s/" + SESSION_FIXTURE_ID] });
- const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
- return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
-}
-
-it("asks for new lines every 4 s without a live connection and every 10 s with one; the task every 15 s and what waits on a person every 10 s whatever the connection says", async () => {
- const delays: number[] = [], real = globalThis.setInterval;
- vi.spyOn(globalThis, "setInterval").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => { if (typeof ms === "number") delays.push(ms);return (real as unknown as (...args: unknown[]) => unknown)(fn, ms, ...rest); }) as typeof setInterval);
- expect([STREAM_POLL_MS, SESSION_POLL_MS, STREAM_LIVE_POLL_MS, DECISIONS_POLL_MS]).toEqual([4_000, 15_000, 10_000, 10_000]);
- const f = mount();
- try {
-  await screen.findByTestId("session-stream");
-  await vi.waitFor(() => expect(delays).toContain(STREAM_POLL_MS));
-  expect(delays).toContain(SESSION_POLL_MS);
-  expect(delays).not.toContain(30_000);
-  const tens = delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length;
-  // The live connection comes up: lines are asked for at the live pace; the task and the cards keep theirs.
-  await vi.waitFor(() => expect(f.sockets.length).toBeGreaterThan(0));
-  f.sockets[0]!.socket.open();f.sockets[0]!.socket.message({ type: "connection_ack", connectionTimeoutMs: 900_000 });
-  await vi.waitFor(() => expect(delays.filter(ms => ms === STREAM_LIVE_POLL_MS).length).toBeGreaterThan(tens));
-  expect(delays).toContain(SESSION_POLL_MS);
-  expect(delays).not.toContain(30_000);
- } finally { f.close(); }
-});
 
 it("waits at least 3 s between reads of the agent's activity while the live connection is up, 1 s otherwise", () => {
  expect(SESSION_ACTIVITY_LIVE_POLL_MIN_MS).toBe(3_000);

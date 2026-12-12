@@ -146,6 +146,6 @@ export function ActivityPanel({ sessionId, visible }: { sessionId: string; visib
   if (activity.state.load === "loading" && steps.length === 0) return <Text inherit component="p" c="dimmed" role="status">Loading the activity…</Text>;
   if (steps.length === 0) return <Text inherit component="p" c="dimmed">No steps yet.</Text>;
   return <List type="ordered" size="xs" withPadding mt={12} spacing={4} data-testid="task-view-activity">{steps.map((item, index) => item.kind === "step" && <List.Item key={index}>
-   <span><VisibleText text={stepWords(item.label)} /></span>{item.status !== undefined && <Text span inherit c="dimmed"> · {stepStatus(item.status)}</Text>}<Text span inherit c="dimmed"> {agoWords(item.at)}</Text>
+   <span><VisibleText text={stepWords(item.label, item.name)} /></span>{item.status !== undefined && <Text span inherit c="dimmed"> · {stepStatus(item.status)}</Text>}<Text span inherit c="dimmed"> {agoWords(item.at)}</Text>
   </List.Item>)}</List>;
 }

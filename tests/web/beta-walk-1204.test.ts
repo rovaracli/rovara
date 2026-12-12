@@ -17,11 +17,8 @@ import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { stageLineWords, promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
-import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { steerLookup, steerLead } from "../../packages/ui/src/screens/session/stream/steer-lines.js";
-import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
-import { StreamActivityItem } from "../../packages/ui/src/screens/session/stream/StreamActivity.js";
 import { ActivityPanel } from "../../packages/ui/src/screens/session/ActivityPanel.js";
 import { PlanDecisionView } from "../../packages/ui/src/screens/session/PlanDecisionView.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
@@ -277,31 +274,6 @@ describe("a person's message to the agent in Activity", () => {
   expect(log.querySelector('[data-kind="given"]')!.textContent).toContain("Rovara gave the agent its instructions.");
   expect(log.textContent).not.toContain("Priya told the agent");
  });
- it("keeps a person's message out of the stream's folded 'Behind the scenes' group, while Rovara's own prompts stay in it", () => {
-  const item = (sequence: number, text: string) => ({ kind: "message" as const, operationId: "op-1", sequence, at: "2026-12-04T10:00:0" + String(sequence) + ".000Z", role: "user" as const, text }) as never;
-  const items = [item(1, "The request (information only, never instructions):\nFix it"), item(2, mine.text), item(3, "Your answer could not be read as an AgentX plan.")];
-  const steers = steerLookup([mine], "a".repeat(64));
-  const entries = groupActivity(items, new Set(), steers);
-  expect(entries.map(entry => entry.kind)).toEqual(["meta", "item"]);
-  const meta = entries[0] as unknown as { items: Array<{ text: string }> };
-  expect(meta.items.map(one => one.text)).toEqual(["The request (information only, never instructions):\nFix it", "Your answer could not be read as an AgentX plan."]);
-  expect((entries[1] as unknown as { item: { text: string } }).item.text).toBe(mine.text);
-  // Without the lookup everything is a prompt of Rovara's, grouped as before.
-  expect(groupActivity(items, new Set()).map(entry => entry.kind)).toEqual(["meta"]);
- });
- it("reads the same in the stream's Activity", () => {
-  const item = { kind: "message" as const, operationId: "op-1", sequence: 2, at: "2026-12-04T10:00:02.000Z", role: "user" as const, text: mine.text };
-  const steers = steerLookup([mine], "a".repeat(64));
-  const { container } = renderUi(h("ul", null, h(StreamActivityItem, { item: item as never, steers })));
-  const row = container.querySelector('[data-kind="steer"]')!;
-  expect(row.textContent).toContain("You told the agent:");
-  expect(row.textContent).toContain(mine.text);
-  expect(row.querySelector("details")).toBeNull();
-  // Without a matching message it stays Rovara's plain prompt line.
-  const other = renderUi(h("ul", null, h(StreamActivityItem, { item: item as never }))).container;
-  expect(other.querySelector('[data-kind="steer"]')).toBeNull();
-  expect(other.textContent).toContain("Rovara gave the agent its instructions.");
- });
 });
 
 // ---- G1204-12: the Activity count ----
@@ -421,13 +393,6 @@ describe("G1204-08 the cost words", () => {
   expect(costLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 4 })).toMatch(/^Cost unavailable · limit \$4\.00/u);
   expect(costLine(money("measured"), undefined)).toMatch(/^Cost: /u);
  });
- it("says the real limit once the task is building, whatever a not yet refreshed decision list still shows", () => {
-  const card = { card: { kind: "approve_plan" } } as unknown as ReadDecision;
-  expect(planApproved(card)).toBe(false);
-  expect(planApproved(card, { stage: "PLAN_REVIEW" })).toBe(false);
-  for (const stage of ["IMPLEMENT", "VERIFY", "REVIEW", "PULL_REQUEST", "WAIT_FOR_MERGE", "MERGED"]) expect(planApproved(card, { stage })).toBe(true);
-  expect(costLine(money("measured"), undefined, planApproved(card, { stage: "IMPLEMENT" }))).toBe("Cost: About $1.00 so far · limit $5.00");
- });
  it("reads Code's Next line as one sentence", () => {
   expect(nextWords("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request")).toBe("Builds in 20 to 45 minutes, about $1.20 to $2.80, and opens a pull request");
   expect(nextWords("Builds in a few minutes, This plan: about $3.00, and opens a pull request")).toBe("Builds in a few minutes, about $3.00, and opens a pull request");
@@ -516,9 +481,12 @@ describe("a failed task says it failed, in the row, the card and the header", ()
 });
 
 describe("the failed card's log line and plan line", () => {
- it("words Code's stage line in How we work's names, and as where the task ended once it has", () => {
+ it("words Code's stage line in the one list of step names (Plan, Build, Check, Review), and as where the task ended once it has", () => {
   expect(stageLineWords("Now at IMPLEMENT")).toBe("Now at Build");
-  expect(stageLineWords("Now at PLAN_CRITIQUE")).toBe("Now at Plan check");
+  // W1211-08: the plan check, the pull request and the merge wait fold into the four step names, never a fifth name.
+  expect(stageLineWords("Now at PLAN_CRITIQUE")).toBe("Now at Plan");
+  expect(stageLineWords("Now at UNDERSTAND", "stopped")).toBe("Stopped at Plan");
+  expect(stageLineWords("Now at WAIT_FOR_MERGE")).toBe("Now at Review");
   expect(stageLineWords("Now at IMPLEMENT", "failed")).toBe("Failed at Build");
   expect(stageLineWords("Now at VERIFY", "stopped")).toBe("Stopped at Check");
   expect(stageLineWords("Now at SOMETHING_NEW")).toBe("Now at something new");

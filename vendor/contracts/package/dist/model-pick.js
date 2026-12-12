@@ -60,9 +60,11 @@ export function pickWords(pick) {
 }
 const JOB_WORDS = { plan: "Plan", build: "Build", plan_check: "Plan check", code_review: "Code review", security_review: "Security review" };
 export const pickJobWords = (job) => JOB_WORDS[job];
-/** One line for a pick: "Code review: Claude Opus 5.5 (pinned by Priya on 2026-12-01)". The model name is the pretty name of its id. */
+/** The model of a pick as every surface names it (the pull request line and the task view's step): the pretty name of its id. */
+export const pickModelName = (pick) => prettyModelName(pick.model.modelId).slice(0, 60);
+/** One line for a pick: "Code review: Claude Opus 5.5 (pinned by Priya on 2026-12-01)". */
 export function pickLine(pick) {
-    return `${JOB_WORDS[pick.job]}: ${prettyModelName(pick.model.modelId).slice(0, 60)} (${pickWords(pick)})`;
+    return `${JOB_WORDS[pick.job]}: ${pickModelName(pick)} (${pickWords(pick)})`;
 }
 // ---- A person's change for one task ----
 /**

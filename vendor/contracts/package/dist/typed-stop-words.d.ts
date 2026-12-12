@@ -46,7 +46,7 @@ export declare const installFailedLinkOf: (links: StopLinkFacts) => {
     label: string;
     href: string;
 } | undefined;
-/** Stop codes that no code path raises (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211): they stay in the table and in the Code API's code list (a client may read them), but nothing produces them yet; a test names them so a later producer removes the name from this list. */
+/** The merge-time stop codes that no code path raises yet (kept until merge tracking maps to stops): they stay in the table and in the Code API's code list (a client may read them); a test names them so a later producer removes the name from this list. */
 export declare const STOP_CODES_WITHOUT_PRODUCER: readonly StopCode[];
 /** The stop for a code: its cause rendered from the table, the fixer and the action. Every code has an action; where nobody here can act it is an action that is not allowed and says whose move it is. */
 export declare function stopOf(code: StopCode, params?: StopParams, extras?: StopExtras): TypedStop;
@@ -72,6 +72,7 @@ export declare function reviewStopOf(reports: ReadonlyArray<{
     role: string;
     status: string;
     failureReason?: string | undefined;
+    usageUnrecorded?: boolean | undefined;
 }>): TypedStop | undefined;
 /** The `blockStop` member a block writes (the stop beside the exact reason it was written for), or nothing when the block has no typed stop. */
 export declare const blockStopMember: (reason: string, stop: TypedStop | undefined) => {
@@ -86,6 +87,7 @@ export declare function reviewBlockStop(state: {
     role: string;
     status: string;
     failureReason?: string | undefined;
+    usageUnrecorded?: boolean | undefined;
 }>): {
     blockStop?: BlockStop;
 };

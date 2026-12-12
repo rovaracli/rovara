@@ -12,7 +12,8 @@ export const AppNavSchema = z.object({
  me: z.object({ developerId: z.string().regex(/^[a-f0-9]{64}$/u), name: z.string().min(1), orgRole: OrgRoleSchema, nameChosen: z.boolean().optional() }).strict(),
  org: z.object({ name: z.string().min(1), trial: AppTrialSchema.optional() }).strict(),
  homeCount: CountSchema.optional(),
- projects: z.array(z.object({ name: z.string().regex(AGENTX_NAME_PATTERN), agents: z.array(NavAgentSchema.extend({ running: CountSchema, needsYou: CountSchema })) }).strict()).max(50),
+ /** `myRole`: the person's role in the project (from the same access answer), so Give work can list the projects it may start in from this read (W1211-03), never waiting for the projects list. */
+ projects: z.array(z.object({ name: z.string().regex(AGENTX_NAME_PATTERN), agents: z.array(NavAgentSchema.extend({ running: CountSchema, needsYou: CountSchema })), myRole: z.enum(["maintainer", "contributor"]).optional() }).strict()).max(50),
  shared: z.object({ agents: z.array(NavAgentSchema).max(20), sessions: z.array(NavSessionSchema).max(10) }).strict(),
  features: z.object({ localAgents: z.boolean(), usage: z.boolean(), admin: z.boolean(), chains: z.boolean(), notices: z.boolean(), describe: z.boolean() }).strict(),
 }).strict();

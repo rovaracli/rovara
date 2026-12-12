@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type UNKNOWN } from "./forward-reader.js";
-import { type ProofSummary } from "./proof-record.js";
+import { type ProofShownState, type ProofSummary, type ProofSummaryLine } from "./proof-record.js";
 import { type PlanCardApprovalField, type PlanCardView } from "./plan-one-screen.js";
 import { type PersonRef, type TaskViewAction } from "./task-view-action.js";
 import { type TaskWait, type TypedStop } from "./typed-stop.js";
@@ -19,8 +19,8 @@ export declare const TASK_PR_STATES: readonly ["draft", "open", "merged", "close
 export declare const TASK_PR_CHECKS: readonly ["pass", "fail", "pending", "none"];
 export declare const TASK_VIEW_TITLE_MAX = 80;
 export declare const TASK_VIEW_HEADLINE_MAX = 140;
-/** At most this many secondary actions (e.g. Request changes, Stop). */
-export declare const TASK_VIEW_SECONDARY_MAX = 2;
+/** At most this many secondary actions (e.g. Request changes, Design first, Reject). Three, so Reject stays on a plan card that also offers Design first (Code API 1.47, still unreleased). */
+export declare const TASK_VIEW_SECONDARY_MAX = 3;
 export type TaskViewPullRequest = {
     repo: string;
     url: string;
@@ -63,6 +63,12 @@ export type TaskViewNeeds = {
     actionId?: string | undefined;
     actionLabel?: string | undefined;
     href?: string | undefined;
+    /** A question row only, and only when the gate asks exactly one question that has fixed choices (two to four): the choices to answer with, and the question they answer (`questionId`). Absent for a free-text question or for several questions. */
+    options?: Array<{
+        id: string;
+        label: string;
+    }> | undefined;
+    questionId?: string | undefined;
 };
 /**
  * A plan that waits on a company admin because it is over the spending limit for one task (ADMIN_WAIT_WORDS): for the asker, a co-owner and every reader who is not an admin. `admins` are display names only, at most `ADMIN_NAMES_MAX`, and
@@ -83,6 +89,12 @@ export type TaskViewOverride = {
     at: string;
     reason: string;
 };
+/** One step of the task and the model it ran on, as the pull request words it ("Build", "Claude Sonnet 5.5"): from the newest recorded model choice of each job. */
+export type TaskViewStep = {
+    job: string;
+    label: string;
+    model: string;
+};
 export type TaskView = {
     id: string;
     /** Rises on every change; the ETag is this number. */
@@ -94,7 +106,6 @@ export type TaskView = {
     /** A kind a newer Code adds reads as "unknown". */
     source: {
         kind: TaskSourceKind | typeof UNKNOWN;
-        link?: string | undefined;
         requestedBy: PersonRef;
     };
     /** The request as given, never rewritten. */
@@ -156,15 +167,34 @@ export type TaskView = {
     adminWait?: TaskAdminWait | undefined;
     /** The overrides on this task (a plan approved past its blocking problems, a login-bypass hold released), oldest first, each with who, when and the redacted reason. Absent when none. Served to the same readers as the rest of the view. */
     overrides?: TaskViewOverride[] | undefined;
+    /** The model each step ran on (one per job, in the order the page shows them). Absent when the task recorded no model choice. */
+    steps?: TaskViewStep[] | undefined;
 };
 /** The merge inputs of a task now: the same list the action door and Slack offer (`mergeProofInputsOf`), with the counts they answer. */
+/** One requirement the merge card lists as not proven: its id, its words, its state (never `proven`) and the record's reason. */
+export type TaskViewMergeUnproven = {
+    id: string;
+    text: string;
+    state: ProofShownState;
+    reason?: string | undefined;
+};
+/** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
+export declare const MERGE_UNPROVEN_LISTED_MAX = 20;
 export type TaskViewMergeApproval = {
     couldNotCheck: number;
     failed: number;
     fields: PlanCardApprovalField[]; /** "Ask Rovara to fix" is offered beside Merge while a requirement failed. */
     askToFix?: TaskViewAction | undefined;
+    /**
+     * Beta 1211: the proof summary ON the merge move, so the merge card draws it beside "Ready to merge" (the four counts, what changed, and why it is or is not safe: `proofSummaryLineOf`), never "Everything required is in" alone beside
+     * requirements that are not proven. From the same record the Check tab reads. It informs and gates nothing: only "Couldn't check" and "Failed" ask for input (`fields`).
+     */
+    summary?: ProofSummaryLine | undefined;
+    /** The requirements that are not proven (Not proven, Couldn't check, Failed), each with the record's reason, at most `MERGE_UNPROVEN_LISTED_MAX`. Absent when every requirement is proven. */
+    notProven?: TaskViewMergeUnproven[] | undefined;
 };
 export declare const TaskViewNeedsSchema: z.ZodType<TaskViewNeeds, unknown>;
+export declare const TaskViewMergeApprovalSchema: z.ZodType<TaskViewMergeApproval, unknown>;
 /**
  * The tolerant reader of a task view. Required and validated: the id, version, project, source, the request, title, stage, the status word, headline, whose move and the time.
  * Everything else (the action, the stop, the wait, cost, pull requests, secondary actions) is left out or dropped item by item when malformed; a proof that does not read is

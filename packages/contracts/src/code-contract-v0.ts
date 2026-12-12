@@ -1160,9 +1160,6 @@ POST /v1/app/sessions/{id}/agent | k | later | | sessions |
 POST /v1/app/sessions/{id}/follow | c | session | | sessions | LT
 DELETE /v1/app/sessions/{id}/follow | c | session | | sessions | LT
 POST /v1/app/sessions/{id}/presence | c | session | | sessions | LT
-GET /v1/app/sessions/{id}/shares | k | session | tasks.readers.list | sessions | T
-PUT /v1/app/sessions/{id}/shares | k | session | tasks.readers.put | sessions | T
-DELETE /v1/app/sessions/{id}/shares/{principalKey} | k | session | tasks.readers.remove | sessions | T
 GET /v1/app/sessions/{id}/diff | k | session | tasks.diff | screens/session/ChangesTab |
 GET /v1/app/sessions/{id}/sections/{n}/task | k | later | tasks.get | screens/session/ChainSections |
 POST /v1/app/sessions/{id}/ask | k | later | | session-ask | L
@@ -1466,6 +1463,7 @@ GET /v1/app/budget | g | budgets | | spending |
 GET /v1/app/org/spend | g | budgets | | spending |
 GET /v1/app/org/budget-status | g | shell | | work/BudgetBanner | T
 GET /v1/app/org/report | c | admin | | admin/report | T
+GET /v1/app/org/report/spend | c | budgets | | spending | T
 GET /v1/app/org/report/features/{featureId} | c | admin | | admin/report | T
 GET /v1/app/tasks/{t}/feature-choices | k | later | | design/PlanFeature | T
 POST /v1/app/org/report/features | c | admin | | admin/report | T
@@ -1511,8 +1509,8 @@ GET /v1/app/org/approval-window | c | settings | | approval-window |
 POST /v1/app/org/approval-window | c | settings | | approval-window |
 GET /v1/app/org/second-review | c | later | | second-review |
 POST /v1/app/org/second-review | c | later | | second-review |
-GET /v1/app/org/design-review | c | later | | design-review-company |
-POST /v1/app/org/design-review | c | later | | design-review-company |
+GET /v1/app/org/design-review | c | later | | design-review-company | T
+POST /v1/app/org/design-review | c | later | | design-review-company | T
 GET /v1/app/org/review-default-notice | c | later | | review-default-notice |
 POST /v1/app/org/review-default-notice | c | later | | review-default-notice |
 GET /v1/app/org/known-failing-policy | c | later | | known-failing |

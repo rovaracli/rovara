@@ -128,5 +128,22 @@
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.checkPolicy.required[].command.secretNames unknown-field: Code sends \"secretNames\"; Cloud's object is strict and does not list it",
       "setup-agent-web.ts#SetupJournalReplySchema entries[].repo unknown-field: Code sends \"repo\"; Cloud's object is strict and does not list it"
     ]
+  },
+  {
+    "why": "Fields Code added after the earlier pin (MB-FIELDS: How we work's languagesFound, moreRules, a rule's or check's file, fromLesson and when; a review's usageUnrecorded): Cloud reads these two views through their forward readers, which keep a key they do not list, and draws the How we work ones through the one adapter in how-we-work-v2.ts; the strict schemas are not widened for fields no screen needs yet. Left accepted: the check still fails on any NEW drift.",
+    "keys": [
+      "developer-tasks.ts#DeveloperTaskViewSchema workflow.reviews[].usageUnrecorded unknown-field: Code sends \"usageUnrecorded\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema languagesFound unknown-field: Code sends \"languagesFound\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema moreRules unknown-field: Code sends \"moreRules\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema rules[].file unknown-field: Code sends \"file\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema rules[].fromLesson unknown-field: Code sends \"fromLesson\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema rules[].when unknown-field: Code sends \"when\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].checked.items[].file unknown-field: Code sends \"file\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].checked.items[].fromLesson unknown-field: Code sends \"fromLesson\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].checked.items[].when unknown-field: Code sends \"when\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].knows.instructions[].file unknown-field: Code sends \"file\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].knows.instructions[].fromLesson unknown-field: Code sends \"fromLesson\"; Cloud's object is strict and does not list it",
+      "how-we-work.ts#HowWeWorkViewSchema stages[].knows.instructions[].when unknown-field: Code sends \"when\"; Cloud's object is strict and does not list it"
+    ]
   }
 ]

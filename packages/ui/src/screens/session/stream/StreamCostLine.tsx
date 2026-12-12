@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Text } from "@mantine/core";
 import { useAppHost } from "../../../host.js";
-import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, planEstimateWords, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { estimateWords, isPricedFromPlanText, limitWords, microsOfUsd, taskMoneyValue, taskMoneyWords, type TaskMoneyV1 } from "@agentx/contracts/web";
 
 /** The task's own estimate, as the plan carried it (dollars). */
 export interface CostEstimate { lowUsd?: number | undefined; highUsd?: number | undefined; runLimitUsd?: number | undefined }
@@ -49,49 +49,23 @@ const spentWords_ = (money: TaskMoneyV1 | undefined): string => {
 };
 /** Said for a Full task's limit until its planning is done: the same phrase as the plan card's (G1204-99), because the limit is set at the one moment, when the person approves the plan. */
 export const LIMIT_AFTER_PLANNING_WORDS = "Limit set when you approve the plan";
-const PLANNING_STAGES: ReadonlySet<string> = new Set(["UNDERSTAND", "PLAN", "PLAN_CRITIQUE"]);
-/** Whether the task is a Full one that is still planning (before its plan is ready for review; once a plan card waits, the line says the limit is set when the plan is approved): a Quick task has no plan to approve, and a task with no workflow has none. */
-export const stillPlanning = (workflow: { stage?: string | undefined; state?: string | undefined; path?: string | undefined } | undefined): boolean =>
- workflow?.stage !== undefined && PLANNING_STAGES.has(workflow.stage) && workflow.state !== "COMPLETE" && workflow.path !== "QUICK";
 /**
  * A task a spending limit stopped passed its limit by what its last call cost, and the cost is booked a moment later: the spend is told as "about $0.02", at cent precision, beside a limit of "$0.01" so the figures
  * are never rounded into agreeing. Words that already say "about", "under", or that no cost is known are left as they are.
  */
 export const aboutSpentWords = (words: string): string => (/^(about|under|cost unavailable|cost updating|no spend)/iu.test(words) ? words : "about " + words);
-/** Before the plan is approved the task's maximum is not the task's limit (approving the plan sets it), so the page says when the limit is set rather than showing the bare maximum. */
-export const LIMIT_WHEN_APPROVED_WORDS = "Limit set when you approve the plan";
 const limitOf = (money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined): string | undefined => {
  const limitMicros = money === undefined ? undefined : taskMoneyValue(money.stop.taskMaximumMicros);
  return limitMicros !== undefined ? limitWords(limitMicros) : estimate?.runLimitUsd !== undefined && !Number.isNaN(microsOfUsd(estimate.runLimitUsd)) ? limitWords(microsOfUsd(estimate.runLimitUsd)) : undefined;
 };
-/** What an approval card says about cost, so the person sees it where they decide: "Estimate: about $1.00 to $3.00 · limit $6.00". Only what was served; undefined when neither is. */
-export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostEstimate | undefined, quick = false): string | undefined {
- const limit = limitOf(money, estimate), range = estimateRange(estimate);
- if (limit === undefined && range === undefined) return undefined;
- return [range === undefined ? undefined : "Estimate: " + range, limit === undefined ? undefined : quick ? "Limit " + limit : "Planning limit " + limit].filter(part => part !== undefined).join(" · ");
-}
-
 /**
  * Whether a task's estimate is the plan's own price for the work still to do (Code PR 1832). The task's `runEstimateFromPlan` says so (it lives beside `runEstimate`, never inside it); the words of Code's own card or plan line
  * ("This plan: ...") say the same for a Code that does not serve the field yet.
  */
 export const pricedFromPlan = (task: { runEstimateFromPlan?: true | undefined } | undefined, words: unknown): boolean => task?.runEstimateFromPlan === true || isPricedFromPlanText(words);
 
-/** The limit line on a plan priced from its own plan: what is spent so far plus the up-to figure, which is the limit approving freezes. */
-export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";
-/**
- * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: about $1.20 to $2.80", then
- * "Limit if you approve: $4.00 (spent so far plus up to)". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
- */
-export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined; /** The card's own choices state the limit: leave this line out so it is said once. */ omitLimit?: boolean | undefined }): string[] {
- const high = estimate?.highUsd ?? served.highUsd, low = estimate?.lowUsd;
- const limit = served.omitLimit === true ? undefined : served.limitUsd ?? estimate?.runLimitUsd, limitMicros = limit === undefined ? Number.NaN : microsOfUsd(limit);
- return [
-  ...(high === undefined || Number.isNaN(microsOfUsd(high)) ? [] : [planEstimateWords(low === undefined || Number.isNaN(microsOfUsd(low)) ? undefined : low, high)]),
-  ...(Number.isNaN(limitMicros) ? [] : [LIMIT_IF_APPROVED_WORDS + ": " + limitWords(limitMicros) + " (spent so far plus up to)"]),
- ];
-}
-
+/** The limit line on a plan priced from its own plan: the limit approving sets, as one whole sentence (W1211-36: "(spent so far plus up to)" ended with no figure). Both the card and the cost lines say it with this. */
+export const limitIfApprovedLine = (amount: string): string => "Limit if you approve: " + amount + ".";
 /**
  * G1204-138: a task that has cost more than the top of its estimate says so in one line (and, when it can, that it is still inside its limit). Nothing when no estimate or spend was served, or the spend is inside the estimate.
  */

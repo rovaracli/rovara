@@ -64,7 +64,6 @@ export const limitStopWords = (stop: LimitStop): string => {
  const spent = "It spent " + stop.spent + (stop.limit === undefined ? "" : " of its " + stop.limit + " limit");
  return `${lead} ${spent}${stop.made ? "" : " and stopped before making any changes"}.`;
 };
-export const RAISE_LIMIT_WORDS = "A project admin, or a company owner or admin, can raise the limit in ";
 /** What a task that ended at its own limit says to do (Code PR 1923): nothing can raise that task's limit any more, so a new task starts; the limit new tasks start with is in the project's Settings. */
 export const LIMIT_ENDED_WORDS = "Start a new task to go on. A project admin, or a company owner or admin, can change the limit new tasks start with in ";
 

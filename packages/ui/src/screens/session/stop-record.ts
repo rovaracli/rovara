@@ -71,6 +71,3 @@ export const withoutRetryWhilePaused = (actions: readonly string[], task: StopFa
 /** What a retry says while it starts, by the step that was blocked. */
 const RETRYING: Record<string, string> = { UNDERSTAND: "Retrying the questions…", PLAN: "Retrying planning…", PLAN_CRITIQUE: "Retrying the plan check…", IMPLEMENT: "Retrying the coding…", VERIFY: "Running the checks again…", REVIEW: "Retrying the review…", PULL_REQUEST: "Retrying the pull request…" };
 export const retryingWords = (stage: string | undefined): string => (stage === undefined ? undefined : RETRYING[stage]) ?? "Retrying the step…";
-/** The label of the Retry button, by the step that was blocked. */
-const RETRY_LABEL: Record<string, string> = { PLAN: "Retry planning", PLAN_CRITIQUE: "Retry the plan check", IMPLEMENT: "Retry coding", VERIFY: "Run the checks again", REVIEW: "Retry the review", PULL_REQUEST: "Retry the pull request" };
-export const retryLabelFor = (stage: string | undefined): string => (stage === undefined ? undefined : RETRY_LABEL[stage]) ?? "Retry the step";

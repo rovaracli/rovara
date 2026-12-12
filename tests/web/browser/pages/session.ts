@@ -1,12 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { ROUTES } from "./routes.js";
 
-/** Presses Start; the task opens in this same tab (one tab, no popup), on the session's live page. */
+/** Presses Start; the task opens in this same tab (one tab, no popup), on the session's task page (Code's task view; the pretend Code serves a started task none, so the page says so). */
 export async function startsInThisTab(page: Page, press: () => Promise<void>): Promise<void> {
   await press();
   await page.waitForURL(SessionPage.SHARE_ADDRESS);
-  await expect(page.getByTestId("session-stream")).toBeVisible();
+  await expect(taskView(page)).toBeVisible();
 }
+
+/** The session's task page: Code's task view, or its honest "can't show it" line. */
+const taskView = (page: Page): Locator => page.getByTestId("task-view").or(page.getByTestId("task-view-unreadable")).first();
 
 export class NewSessionPage {
   readonly heading: Locator;
@@ -67,24 +70,15 @@ export class SessionPage {
   decision(name = "Your decision"): Locator {
     return this.pane.getByRole("region", { name, exact: true });
   }
-  /** The task's one page (the live stream); its stage row opens each stage's work in the side panel. */
-  get stream(): Locator { return this.page.getByTestId("session-stream"); }
-  /** From the task's one page to the older details page, which stays reachable by its own address (`&legacy=1`) until it is removed (no change when already there). */
+  /** From the session's task page to the older details page, which stays reachable by its own address (`&legacy=1`) until it is removed (no change when already there). */
   async details(): Promise<void> {
     // Either view first: a task opened by its own id (no session) is already the task page.
-    await expect(this.page.getByTestId("task-page").or(this.stream).first()).toBeVisible();
+    await expect(this.page.getByTestId("task-page").or(taskView(this.page)).first()).toBeVisible();
     if (await this.page.getByTestId("task-page").count() > 0) return;
     const address = new URL(this.page.url());
     await this.page.goto(address.pathname + "?view=details&legacy=1");
     await expect(this.page.getByTestId("task-page")).toBeVisible();
   }
-  /** The stage row under the Now bar, and one of its stages. */
-  get stageRow(): Locator { return this.page.getByTestId("stage-row"); }
-  stage(label: string): Locator { return this.stageRow.getByRole("tab", { name: new RegExp(`^${label}`, "u") }); }
-  /** The Now bar: the one current decision, or what Rovara is doing. */
-  get nowBar(): Locator { return this.page.getByTestId("session-dock"); }
-  /** The side panel the selected stage opens. */
-  get panel(): Locator { return this.page.getByRole("complementary", { name: "About this session" }); }
   /** Open the rebuilt page's disclosure before driving its existing controls. */
   async openSection(name: string): Promise<void> {
     await this.details();
@@ -109,8 +103,9 @@ export class SessionPage {
   async open(sessionId: string): Promise<void> {
     await this.page.goto(ROUTES.session(sessionId));
   }
-  /** The task's page loaded with this title and a status, and no load error. */
+  /** The task's details page loaded with this title and a status, and no load error. */
   async expectLoaded(title: string): Promise<void> {
+    await this.details();
     await expect(this.title).toHaveText(title);
     await expect(this.status).toBeVisible();
     await expect(this.loadError).toHaveCount(0);

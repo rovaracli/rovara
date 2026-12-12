@@ -2,7 +2,7 @@ import { z } from "zod";
 import { type PersonRef, type TaskViewAction } from "./task-view-action.js";
 /** The closed list of stop codes, by group (Appendix A.2). */
 export declare const STOP_CODE_GROUPS: {
-    readonly setup: readonly ["SECRET_MISSING", "SERVICE_MISSING", "INSTALL_FAILED", "REPO_ACCESS_LOST", "NETWORK_BLOCKED", "PRIVATE_NETWORK_NEEDED"];
+    readonly setup: readonly ["SECRET_MISSING", "INSTALL_FAILED"];
     readonly money: readonly ["COMPANY_LIMIT_REACHED", "AI_NOT_SET_UP"];
     readonly model: readonly ["MODEL_UNAVAILABLE", "MODEL_BAD_ANSWER", "PROVIDER_ERROR", "RATE_LIMITED"];
     readonly checks: readonly ["CHECK_FAILING_NEW", "REVIEW_COULD_NOT_RUN", "CHECKS_COULD_NOT_RUN"];
@@ -17,11 +17,7 @@ export declare const STOP_CODES: [StopCode, ...StopCode[]];
 export declare const StopCodeSchema: z.ZodEnum<{
     RATE_LIMITED: "RATE_LIMITED";
     SECRET_MISSING: "SECRET_MISSING";
-    SERVICE_MISSING: "SERVICE_MISSING";
     INSTALL_FAILED: "INSTALL_FAILED";
-    REPO_ACCESS_LOST: "REPO_ACCESS_LOST";
-    NETWORK_BLOCKED: "NETWORK_BLOCKED";
-    PRIVATE_NETWORK_NEEDED: "PRIVATE_NETWORK_NEEDED";
     COMPANY_LIMIT_REACHED: "COMPANY_LIMIT_REACHED";
     AI_NOT_SET_UP: "AI_NOT_SET_UP";
     MODEL_UNAVAILABLE: "MODEL_UNAVAILABLE";

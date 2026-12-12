@@ -298,6 +298,11 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
         actionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         actionLabel: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        options: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        questionId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
     approvedBy: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         by: z.ZodOptional<z.ZodNullable<z.ZodObject<{
@@ -414,6 +419,11 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
         }, z.core.$loose>>>;
     }, z.core.$loose>>>;
     cardUnavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    steps: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+        job: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        model: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    }, z.core.$loose>>>>;
     stage: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     status: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     outcome: z.ZodOptional<z.ZodNullable<z.ZodString>>;

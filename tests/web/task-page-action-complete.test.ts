@@ -16,9 +16,9 @@ const operationId: unknown = expect.any(String);
 const TASK = "11111111-1111-4111-8111-111111111111", SESSION = "ses_aaaaaaaaaaaaaaaaaaaa", READER = "d".repeat(64);
 const SESSION_PATH = "/v1/app/sessions/" + SESSION, PEOPLE = SESSION_PATH + "/people";
 const unpublished = [{ repository: "acme/payments", reasons: ["worktree_changes"] }];
-const people = { revision: 3, orphaned: false, canManage: true, canTakeOwnership: true, people: [] };
+const people = { revision: 3, orphaned: false, canManage: true, canTakeOwnership: true, people: [{ personId: "11111111-1111-4111-8111-111111111111", name: "Cal", role: "commenter", you: false, effectiveRole: "commenter" }] };
 const failure = (status = 403): ApiResponse => ({ status, body: { error: { code: status === 503 ? "RUNTIME_UNAVAILABLE" : "FORBIDDEN", message: "Current read refused" } } });
-type Action = "Close task" | "Discard it and close" | "Take over" | "Remove Dan" | "Continue in my tool" | "Design first" | "Skip design review";
+type Action = "Close task" | "Discard it and close" | "Take over" | "Remove Cal" | "Continue in my tool" | "Design first" | "Skip design review";
 function mount(live = false, peopleServed = true, where?: { kind: "mac"; label: string; offline: boolean }) {
  const base = workspaceFixture();
  let session = workspaceFixture({ status: "running", ...(where === undefined ? {} : { where }), you: { ...base.you, actions: ["watch", "stop", "close", "share", "take_over", "retry", "make_agent", "comment", "steer"] } }, { workflow: { ...workspaceWorkflow(), stage: "IMPLEMENT", state: "RUNNING", revision: 16 }, unpublished, designActions: { designFirst: true, skip: { allowed: true } } });
@@ -47,9 +47,8 @@ function mount(live = false, peopleServed = true, where?: { kind: "mac"; label: 
   if (path === SESSION_PATH) return changed === "refused" ? failure() : changed === "stale" ? failure(503) : { status: 200, body: { session: current() } };
   if (path === "/v1/app/sessions") return changed === "refused" ? failure() : changed === "stale" ? failure(503) : { status: 200, body: { tasks: [{ ...(session.body.kind === "task" ? session.body.task : {}), ...(changed === "permission" ? { status: "CLOSED" } : {}), sessionId: SESSION }] } };
   if (path === "/v1/app/decisions") return { status: 200, body: { cards: [] } };
-  if (path === PEOPLE) return !peopleServed ? failure(404) : changed === "refused" ? failure() : changed === "stale" ? failure(503) : { status: 200, body: { people: { ...people, ...(changed === "permission" ? { canManage: false, canTakeOwnership: false, revision: 4 } : {}) }, sharedWith: [{ developerId: READER, name: "Dan", role: "viewer" }] } };
+  if (path === PEOPLE) return !peopleServed ? failure(404) : changed === "refused" ? failure() : changed === "stale" ? failure(503) : { status: 200, body: { people: { ...people, ...(changed === "permission" ? { canManage: false, canTakeOwnership: false, revision: 4 } : {}) } } };
   if (path.endsWith("/candidates")) return { status: 200, body: { candidates: [{ developerId: READER, name: "Eve" }], complete: true } };
-  if (path.endsWith("/shares")) return { status: 200, body: { shares: [] } };
   if (path.endsWith("/members")) return { status: 200, body: { members: [{ developerId: READER, name: "Dan", role: "member" }] } };
   if (path.endsWith("/messages")) return { status: 200, body: { messages: [], hasMore: false } };
   if (path.endsWith("/events")) return { status: 200, body: { events: [] } };
@@ -70,7 +69,7 @@ async function enabled(name: string, root: Pick<typeof screen, "findByRole"> = s
 }
 async function prepare(action: Action) {
  await screen.findByTestId("task-page", {}, { timeout: 6000 });
- if (action === "Remove Dan") {
+ if (action === "Remove Cal") {
   await act(async () => { const panel = screen.getByTestId<HTMLDetailsElement>("people-panel");panel.closest<HTMLDetailsElement>(".rv-task-section")?.setAttribute("open", "");panel.open = true;panel.dispatchEvent(new Event("toggle")); });
   return enabled(action);
  }
@@ -90,9 +89,9 @@ async function prepare(action: Action) {
  }
  return enabled(action);
 }
-const ACTIONS: readonly Action[] = ["Close task", "Discard it and close", "Take over", "Remove Dan", "Continue in my tool", "Design first", "Skip design review"];
+const ACTIONS: readonly Action[] = ["Close task", "Discard it and close", "Take over", "Remove Cal", "Continue in my tool", "Design first", "Skip design review"];
 const paths: Record<Action, string> = {
- "Close task": SESSION_PATH + "/close", "Discard it and close": SESSION_PATH + "/close", "Take over": SESSION_PATH + "/take-over", "Remove Dan": SESSION_PATH + "/shares/MEMBER%23" + READER,
+ "Close task": SESSION_PATH + "/close", "Discard it and close": SESSION_PATH + "/close", "Take over": SESSION_PATH + "/take-over", "Remove Cal": PEOPLE + "/role",
  "Continue in my tool": "/v1/app/tasks/" + TASK + "/continue/publish-branch", "Design first": "/v1/app/tasks/" + TASK + "/design-review/first", "Skip design review": "/v1/app/tasks/" + TASK + "/design-review/skip",
 };
 // PARITY.md: every listed action is offered by cloud/next; Discard requires
@@ -104,8 +103,8 @@ it.each(ACTIONS)("DEC367 %s: one exact send; repeated clicks cannot duplicate an
   fireEvent.click(button);fireEvent.click(button);
   await waitFor(() => expect(s.writes()).toHaveLength(prior + 1));
   const sent = s.writes()[prior]!;
-  expect(sent.path).toBe(paths[action]);expect(sent.method).toBe(action === "Remove Dan" ? "DELETE" : "POST");
-  if (action !== "Remove Dan") expect(sent.body).toMatchObject({ requestId: operationId });
+  expect(sent.path).toBe(paths[action]);expect(sent.method).toBe("POST");
+  expect(sent.body).toMatchObject({ requestId: operationId });
   if (action === "Discard it and close") expect(sent.body).toEqual({ requestId: operationId, discardUnpublished: true });
   if (action === "Close task") expect(sent.body).toEqual({ requestId: operationId });
   if (action === "Take over") expect(sent.body).toEqual({ requestId: operationId, expectedPeopleRevision: 3 });
@@ -177,7 +176,7 @@ it("LIVE-ROUTE PARITY enumerates all offered controls from the live components",
  for (const live of [true, false]) {
   const s = mount(live);try {
    await screen.findByTestId("task-page");await enabled("Follow");
-   await prepare("Remove Dan");
+   await prepare("Remove Cal");
    const roots = [".rv-session-controls", ".rv-task-actions", ".rv-design-actions", "[data-testid=people-panel]"];
    inventories.push(roots.flatMap(selector => Array.from(document.querySelectorAll(selector + " button, " + selector + " select")).map(element => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "")).filter(name => name !== "Check").concat(["Stop"]).sort());
    // Conversation is the existing Composer / Conversation pair on both pages;
@@ -188,7 +187,7 @@ it("LIVE-ROUTE PARITY enumerates all offered controls from the live components",
    expect(screen.getByText("Stop pauses this task. Its files are kept; Retry continues from them.")).toBeTruthy();expect(document.body.textContent).not.toMatch(/ends this task's machine|are lost/u);
   } finally { s.close(); }
  }
- expect(inventories[0]).toEqual(expect.arrayContaining(["Follow", "Take over", "Retry", "Stop", "Close task", "Make this an agent", "Continue in my tool", "Design first", "Skip design review", "Remove Dan", "Take ownership"]));
+ expect(inventories[0]).toEqual(expect.arrayContaining(["Follow", "Take over", "Retry", "Stop", "Close task", "Make this an agent", "Continue in my tool", "Design first", "Skip design review", "Remove Cal", "Take ownership"]));
  expect(inventories[1]).toEqual(inventories[0]);
 });
 
@@ -219,9 +218,9 @@ it.each(["Close task", "Take over"] as const)("DEC367 Task actions menu opens th
 
 it("DEC367 no permission: absent grants expose no action controls", async () => {
  const s = mount();try {
-  await prepare("Remove Dan");s.change("permission");
+  await prepare("Remove Cal");s.change("permission");
   await act(async () => { await s.query.refetchQueries({ queryKey: ["session", SESSION] }); });
-  await waitFor(() => { for (const name of ["Close task", "Take over", "Remove Dan", "Take ownership", "Continue in my tool", "Design first", "Skip design review"]) expect(screen.queryByRole("button", { name })).toBeNull(); });
+  await waitFor(() => { for (const name of ["Close task", "Take over", "Remove Cal", "Take ownership", "Continue in my tool", "Design first", "Skip design review"]) expect(screen.queryByRole("button", { name })).toBeNull(); });
   expect(s.writes()).toHaveLength(0);
  } finally { s.close(); }
 });

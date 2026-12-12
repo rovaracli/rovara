@@ -24,7 +24,7 @@ const Short = (max: number) => z.string().min(1).max(max);
 const Text = z.string().max(SESSION_ACTIVITY_TEXT_MAX);
 
 /** One step of the task: one worker operation, in the order the task ran them. */
-export const ActivityOperationSchema = z.object({ operationId: Short(128), kind: Short(64), step: Short(128).optional(), status: Short(32), createdAt: Short(40) }).strict();
+export const ActivityOperationSchema = z.object({ operationId: Short(128), kind: Short(64), step: Short(128).optional(), name: Short(80).optional(), status: Short(32), createdAt: Short(40) }).strict();
 
 const ContentBlockSchema = z.union([z.object({ type: z.literal("text"), text: Text }).strict(), z.object({ type: z.literal("thinking"), thinking: Text }).strict()]);
 /** A saved event's payload as Cloud answers it: the fields the formatter reads and no others. */
@@ -59,10 +59,10 @@ export const SessionActivityResponseReaderSchema = z.looseObject({
   cursor: z.string().regex(SESSION_ACTIVITY_CURSOR).optional(),
   active: z.boolean(),
 });
-export const ActivityOperationReadSchema = z.looseObject({ operationId: Short(128), kind: Short(64), step: Short(128).optional(), status: Short(32), createdAt: Short(40) });
+export const ActivityOperationReadSchema = z.looseObject({ operationId: Short(128), kind: Short(64), step: Short(128).optional(), name: Short(80).optional(), status: Short(32), createdAt: Short(40) });
 export const ActivityEventReadSchema = z.looseObject({ operationId: Short(128), sequence: z.number().int().min(1), type: Short(32), timestamp: Short(40), payload: z.unknown() });
 
-export type ActivityOperation = { operationId: string; kind: string; step?: string | undefined; status: string; createdAt: string };
+export type ActivityOperation = { operationId: string; kind: string; step?: string | undefined; /** W1211-11: Code's name for the step, from the stage it ran ("Writing the plan"). */ name?: string | undefined; status: string; createdAt: string };
 export type ActivityEvent = { operationId: string; sequence: number; type: string; timestamp: string; payload?: unknown };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ export type ActivityEvent = { operationId: string; sequence: number; type: strin
 interface ItemBase { operationId: string; sequence: number; at: string }
 /** One thing to show. `step` starts each operation; `tool` is one call, from its start to its end. */
 export type SessionActivityItem =
-  | ItemBase & { kind: "step"; label: string; status?: string }
+  | ItemBase & { kind: "step"; label: string; name?: string; status?: string }
   | ItemBase & { kind: "message"; role: "assistant" | "user"; text: string; thinking?: string; model?: string }
   | ItemBase & { kind: "tool"; toolCallId: string; name: string; args: string; status: "running" | "done" | "failed"; result?: string; durationMs?: number }
   | ItemBase & { kind: "note" | "retry" | "compaction" | "error" | "status"; text: string };
@@ -152,7 +152,7 @@ function rovaraItem(type: string, payload: Fields | undefined): Draft | undefine
 
 function stepItem(operation: ActivityOperation | undefined, event: ActivityEvent): SessionActivityItem {
   const label = operation === undefined ? "Step" : operation.step ?? operation.kind;
-  return { kind: "step", operationId: event.operationId, sequence: 0, at: operation?.createdAt ?? event.timestamp, label, ...(operation === undefined ? {} : { status: operation.status }) };
+  return { kind: "step", operationId: event.operationId, sequence: 0, at: operation?.createdAt ?? event.timestamp, label, ...(operation?.name === undefined ? {} : { name: operation.name }), ...(operation === undefined ? {} : { status: operation.status }) };
 }
 
 /** A tool's end, written onto its start's item. An end whose start is not in the list (cut, or before the page) makes an item of its own. */

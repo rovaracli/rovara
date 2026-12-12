@@ -3,7 +3,7 @@
 // the same requests, revision checks and refusals as the "Change a model" dialog.
 import { useContext } from "react";
 import { NativeSelect, Stack, Text } from "@mantine/core";
-import { ALSO_USED_FOR, type AgentModelsRead, type StepModelRead } from "../../../api/agent-models.js";
+import { ALSO_USED_FOR, notOfferedNote, type AgentModelsRead, type StepModelRead } from "../../../api/agent-models.js";
 import { Button } from "../../../design/Button.js";
 import { DataTable, type Column } from "../../../design/DataTable.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -35,7 +35,7 @@ export function StepModelRows({ data, reload, scope, fallbackModel }: { data: Ag
  const W = STEP_MODELS_WORDS, rows = stepRows(data);
  const picker = (read: StepModelRead, label: string, shown = false) => {
   const now = read.refused || read.effective === null ? null : names(read.effective.model);
-  const stale = read.setting !== null && !data.offered.includes(read.setting) ? [{ value: read.setting, label: `${names(read.setting)} (no longer offered)`, disabled: true }] : [];
+  const stale = read.setting !== null && !data.offered.includes(read.setting) ? [{ value: read.setting, label: `${names(read.setting)} (${notOfferedNote(data, read.setting)})`, disabled: true }] : [];
   return <Stack gap={4} key={read.stage} data-testid={`step-pick-${read.stage}`}>
    {shown && <Text size="sm" fw={600}>{label}</Text>}
    <NativeSelect aria-label={label} w={MODEL_SELECT_WIDTH} maw="100%" value={valueOf(read.stage)} disabled={busy || !data.canChange} onChange={event => { pick(read.stage, event.currentTarget.value); }}

@@ -753,7 +753,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/session/PeoplePanel.tsx": {
-      "rvClassNames": 21,
+      "rvClassNames": 17,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/PipelineTab.tsx": {
@@ -948,17 +948,9 @@
       "rvClassNames": 4,
       "cssImports": 1
     },
-    "packages/ui/src/screens/session/stream/SessionRail.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/stream/SessionStreamScreen.tsx": {
-      "rvClassNames": 19,
-      "cssImports": 3
-    },
-    "packages/ui/src/screens/session/stream/StreamActivity.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
+      "rvClassNames": 0,
+      "cssImports": 2
     },
     "packages/ui/src/screens/session/task-capture-evidence.tsx": {
       "rvClassNames": 2,

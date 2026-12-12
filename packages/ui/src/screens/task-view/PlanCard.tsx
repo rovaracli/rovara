@@ -3,7 +3,7 @@
 // check, the price against the limit, the risk, the inputs the approve door asks for, the buttons). The column starts level with the card's title, so Approve is on the first screen however long the list is; on a phone it sits right after
 // "Rovara will" and before the list. The buttons are the view's own actions (Code decides who may press what, P1). The card is Code's (`plan-card.ts`); nothing here computes a requirement, a proof sentence, a risk or a price: sentences are drawn as sent.
 import { useState, type ReactNode } from "react";
-import { PLAN_CARD_WORDS, planCardApprovalCovers, planCardApproveLabel, planCardCostRow, planCardCountsWith, planCardUsd, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
+import { PLAN_CARD_WORDS, TASK_VIEW_SECONDARY_MAX, planCardApprovalCovers, planCardApproveLabel, planCardCostRow, planCardCountsWith, planCardUsd, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
 import { Anchor, Box, Checkbox, Fieldset, Flex, Stack, Text, Textarea } from "@mantine/core";
 import { VisibleText } from "../../design/VisibleText.js";
 import { Button } from "../../design/Button.js";
@@ -158,7 +158,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
  // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
- const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, 2);
+ const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, TASK_VIEW_SECONDARY_MAX);
  const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} }), [overriding, setOverriding] = useState(false);
  // The form of a press, sent as its `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
  const formOf = (list: ApprovalField[]): PressForm | undefined => list.length === 0 ? undefined : () => {

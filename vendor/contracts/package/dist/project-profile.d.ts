@@ -103,14 +103,8 @@ export type CiCapability = {
     logsReadable: boolean;
     medianMinutes?: number | undefined;
 };
+/** The auth facts of a profile. The object drops any key it does not name, so a profile read through it (and so the dispatch built from one) never carries an extra key such as a secret or a token. */
 export declare const AuthFactsSchema: z.ZodType<AuthFacts, unknown>;
-/**
- * The auth facts as they are DISPATCHED to the worker: a strict pick of the named fields, nothing else. `AuthFactsSchema` is loose (a profile is read tolerantly, and a newer scan may add keys), so an extra key of the profile (a
- * `secret`, a token, a path) would otherwise ride along into the worker. Every named field is copied by name; an env entry keeps its name and kind only.
- */
-export declare function pickAuthFacts(auth: AuthFacts): AuthFacts;
-/** The dispatch's own reading of auth facts: the named fields only (an unknown key is dropped, never passed on). */
-export declare const DispatchAuthFactsSchema: z.ZodType<AuthFacts, unknown>;
 /** A repo, or a unit of a monorepo, profiled on first touch. A capability that does not read is left out (the page then shows it as not profiled). */
 export type UnitProfile = {
     path: string;

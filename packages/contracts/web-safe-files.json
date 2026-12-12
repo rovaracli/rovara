@@ -140,6 +140,7 @@
   "packages/contracts/src/task-stop-start-preview.ts",
   "packages/contracts/src/task-stop.ts",
   "packages/contracts/src/task-view-action.ts",
+  "packages/contracts/src/task-view-core.ts",
   "packages/contracts/src/task-view.ts",
   "packages/contracts/src/task-workflow.ts",
   "packages/contracts/src/team-record-sources.ts",

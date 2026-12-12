@@ -38,14 +38,11 @@ test("many running tasks: the first six show, Show all N opens the rest in place
   await expect(toggle).toHaveText(`Show all ${String(total)}`);
 });
 
-test("a task that started under a limit lowered while it waited says so on its page and on its card", async ({ page }) => {
+test("a task that started under a limit lowered while it waited says so on its card", async ({ page }) => {
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   const title = `Lowered limit task ${stamp()}`;
   await project.startWork(`[lowered] ${title}`);
-  await expect(page.getByTestId("task-limit-lowered")).toHaveText("The limit changed to $2.50 while it waited; it runs under $2.50.");
-  await expect(page.getByTestId("task-queued-started")).toBeVisible();
-  await shot(page, "14-task-page-limit-lowered");
   await project.open(PROJECT);
   // The card sits among the running ones (the group may fold it away, so open the group first).
   const running = page.getByTestId("tasks-running");
@@ -64,7 +61,6 @@ test("a task that started under a limit lowered while it waited says so on its r
   await project.open(PROJECT);
   const title = `Lowered limit row ${stamp()}`;
   await project.startWork(`[lowered] ${title}`);
-  await expect(page.getByTestId("task-limit-lowered")).toBeVisible();
   const work = new WorkPage(page);
   await work.open();
   const row = work.rowByTitle(title);

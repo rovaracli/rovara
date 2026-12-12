@@ -19,7 +19,8 @@ describe("Code's decision-card contract copy", () => {
     expect(FIXTURE.codeSha).toBe("5b8f7f5046b269af433cf3758d9e9cf48951b4c7");
     expect(sha("decision-cards")).toBe("e4ce4ad8730ea3d242de598e3c2af6026649715f0a9517edcb1ea35ff92decd8");
     expect(sha("decision-card-tabs")).toBe("54207e57d627dfe5af841d207780cdf78c9f2b6e25514c2f6f02474681107fab");
-    expect(sha("decision-focus")).toBe("526fee08b799d9db27a8336dcae0d6892c7fe0524c5eba1473372086ccd33247");
+    // 12-11 walk fix: the one word "Ask for changes" replaced "Request changes" in the label table (Code made the same change); the digest follows it.
+    expect(sha("decision-focus")).toBe("bd4f2d5fe5e21ee4f47b3100d6f96665ba16756cc15d77d3119bf36c8c2ca545");
   });
 });
 

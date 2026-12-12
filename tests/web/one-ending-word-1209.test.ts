@@ -14,7 +14,6 @@ import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js
 import { WorkRowStatus } from "../../packages/ui/src/screens/work/WorkRowStatus.js";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
 import { TaskEndedNotice } from "../../packages/ui/src/screens/session/TaskEndedNotice.js";
-import { ENDED_WORDS } from "../../packages/ui/src/screens/session/stream/NowBar.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
 import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
@@ -73,11 +72,6 @@ describe("a task's ending has one word on every surface", () => {
    view.unmount();
    expect(rowDetail(row)).not.toContain(OTHER[word]);
   }
- });
-
- it("the Now bar's words for a failed task agree with the notice (a failed task is never 'stopped with an error')", () => {
-  expect(ENDED_WORDS["failed"]).toBe("This task failed.");
-  expect(ENDED_WORDS["failed"]).not.toMatch(/stopped/u);
  });
 
  // The Live tile: the server's words for the task, and the tile's chip, say the same word as the page header and the notice.

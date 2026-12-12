@@ -1,9 +1,9 @@
 // ONE-PLAN 1210 (PLAN.md 5.2 and 5.7): the task page's ONE read, Code's task view, and its ONE write, the action door.
 // The read is conditional: the page names the tag of the view it shows (`?since=<etag>`, exactly as Code gave it, which Cloud sends to Code as If-None-Match; Code's tag is not the version alone) and an unchanged task answers a bodiless 304. A visible page asks every 3 s, a hidden
 // one every 30 s (open tabs caused the 429s before, G1204-190). The view is read TOLERANTLY (`parseTaskView`): a malformed decoration is left out, never the action with it.
-// A Code that does not serve the view yet answers 501 NOT_ON_CODE_YET: the read says `absent` and the page keeps its earlier task screen. Only that answer (and a refusal that is final, 401, 403 or 404, which the earlier screen words
-// itself) sends the page to the earlier screen; any other failure of the FIRST read (a 500, a 502, a timeout, a lost connection) is tried again 3 times with a growing wait, and if it still fails the page says it could not read
-// the task and offers to try again, never the earlier screen (N1: one failed read no longer swapped the person onto the old page for the visit).
+// An answer that is final is not asked again: 404 (Cloud has no such session: the address may name Code's own session, which the page then opens), 401 or 403 (the person may not see the task), and 501 NOT_ON_CODE_YET (this Rovara
+// Code does not serve the view: the page says so honestly and offers to try again; Cloud's earlier task page is gone, W1211 D1). Any other failure of the FIRST read (a 500, a 502, a timeout, a lost connection) is tried again 3 times
+// with a growing wait, and if it still fails the page says it could not read the task and offers to try again.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
@@ -43,12 +43,12 @@ export async function readTaskView(host: AppHost, sessionId: string, shown: OneT
 /** How many more times the FIRST read is tried after it fails, and the wait before each (milliseconds). */
 export const VIEW_FIRST_READ_RETRIES = 3;
 export const VIEW_FIRST_READ_BACKOFF_MS: readonly number[] = [500, 1_500, 3_000];
-/** True when Code answered that it does not serve the view (501), or refused for good (401, 403, 404): the earlier page is the one to show. Everything else is a failure to read, which is tried again. */
+/** True for an answer that is final (404, 401, 403, 501): it is not asked again. Everything else is a failure to read, which is tried again. */
 export const viewNotServed = (error: unknown): boolean => error instanceof ApiError && (error.status === 501 || error.status === 401 || error.status === 403 || error.status === 404);
 
-export type TaskViewRead = { state: "loading" } | { state: "absent" } | { state: "unreadable"; retry: () => void } | { state: "ready"; view: OneTaskView; behind: boolean; refresh: () => void };
+export type TaskViewRead = { state: "loading" } | { state: "missing" } | { state: "refused"; retry: () => void } | { state: "unreadable"; retry: () => void; notServed?: true } | { state: "ready"; view: OneTaskView; behind: boolean; refresh: () => void };
 
-/** The task view of a session, kept fresh. `absent` when Code does not serve the view (nothing is asked again on this page); `unreadable` when the first read still failed after its retries. */
+/** The task view of a session, kept fresh. `missing`: Cloud has no such session; `refused`: the person may not see it; `unreadable`: Code does not serve the view (`notServed`), or the first read still failed after its retries. */
 export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
  const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId);
  const read = useQuery({
@@ -60,7 +60,10 @@ export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
   refetchInterval: query => (query.state.data === undefined ? false : visible ? VIEW_POLL_VISIBLE_MS : VIEW_POLL_HIDDEN_MS),
  });
  if (read.data !== undefined) return { state: "ready", view: read.data, behind: read.failureCount >= VIEW_BEHIND_AFTER || (read.isError && read.errorUpdateCount >= VIEW_BEHIND_AFTER), refresh: () => { void read.refetch(); } };
- if (read.isError) return viewNotServed(read.error) ? { state: "absent" } : { state: "unreadable", retry: () => { void read.refetch(); } };
+ if (read.isError) {
+  const status = read.error instanceof ApiError ? read.error.status : undefined, retry = () => { void read.refetch(); };
+  return status === 404 ? { state: "missing" } : status === 401 || status === 403 ? { state: "refused", retry } : status === 501 ? { state: "unreadable", retry, notServed: true } : { state: "unreadable", retry };
+ }
  return { state: "loading" };
 }
 

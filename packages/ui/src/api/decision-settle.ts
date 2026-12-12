@@ -92,8 +92,12 @@ export function refreshTaskOnTick(client: QueryClient, tick: number, taskId: str
 /** After a decision: the one task is read again once Code has had a moment to move it on, so the optimistic status is checked against the server's and never replaces a newer one. */
 export function reconcileOneTaskLater(client: QueryClient, taskId: string | undefined, sessionId: string | undefined): void { setTimeout(() => { refreshOneTask(client, taskId, sessionId); }, DECISION_RECONCILE_MS); }
 
-/** The receipt of the latest decision this person made on the task, for as long as the page should keep saying it. Undefined when there is none, when it is old, or when `hidden` (a card waits again). */
-export function useDecisionReceipt(taskId: string | undefined, hidden = false): DecisionReceipt | undefined {
+/** The stages after the build has started: an approved plan's "Rovara is starting the build" is no longer true there (W1211-18: it stayed in the header after the pull request opened). */
+const PAST_BUILD_START: ReadonlySet<string> = new Set(["VERIFY", "REVIEW", "PULL_REQUEST", "WAIT_FOR_MERGE", "MERGED", "CLOSED"]);
+/** Whether a receipt still says what is true at the task's `stage` now. */
+export const receiptCurrent = (receipt: Pick<DecisionReceipt, "decision">, stage: string | undefined): boolean => !(receipt.decision.card.kind === "approve_plan" && stage !== undefined && PAST_BUILD_START.has(stage));
+/** The receipt of the latest decision this person made on the task, for as long as the page should keep saying it. Undefined when there is none, when it is old, when `hidden` (a card waits again), or when the task has moved past what it says. */
+export function useDecisionReceipt(taskId: string | undefined, hidden = false, stage?: string): DecisionReceipt | undefined {
  const receipts = useQuery<DecisionReceipt[]>({ queryKey: RECEIPTS, queryFn: () => [], initialData: [], staleTime: Infinity, gcTime: Infinity, retry: false });
  const receipt = taskId === undefined ? undefined : [...receipts.data].reverse().find(entry => same(entry.decision.card.taskId, taskId));
  const [expired, setExpired] = useState<number>();
@@ -103,5 +107,5 @@ export function useDecisionReceipt(taskId: string | undefined, hidden = false): 
   const timer = setTimeout(() => { setExpired(at); }, Math.max(0, at + DECISION_RECEIPT_MS - Date.now()));
   return () => { clearTimeout(timer); };
  }, [at]);
- return hidden || receipt === undefined || expired === receipt.at ? undefined : receipt;
+ return hidden || receipt === undefined || expired === receipt.at || !receiptCurrent(receipt, stage) ? undefined : receipt;
 }

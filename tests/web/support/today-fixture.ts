@@ -12,7 +12,7 @@ export function viewFixture(id: string, overrides: Partial<OneTaskView> = {}): O
 }
 /** A list row as Cloud's `/v1/app/sessions` answers it, with its view (omit `view` for a row from a Code that sends none). */
 export function rowFixture(id: string, view: OneTaskView | undefined, extras: Record<string, unknown> = {}) {
- return { taskId: id, sessionId: "ses_" + id.padEnd(20, "0").slice(0, 20), title: view?.title ?? "A task with no view", project: "orders-web", status: "RUNNING", updatedAt: view?.updatedAt ?? minutesAgo(5), createdAt: minutesAgo(60), pullRequests: [], ...(view === undefined ? {} : { view }), ...extras };
+ return { taskId: id, sessionId: "ses_" + id.padEnd(20, "0").slice(0, 20), title: view?.title ?? "A task with no view", project: view?.project.name ?? "orders-web", status: "RUNNING", updatedAt: view?.updatedAt ?? minutesAgo(5), createdAt: minutesAgo(60), pullRequests: (view?.prs ?? []).map(pr => ({ repository: pr.repo, number: pr.number, url: pr.url, state: pr.state === "draft" ? "open" : pr.state })), ...(view === undefined ? {} : { view }), ...extras };
 }
 /** The task list Today's screenshot and tests draw: two that need you, a stop, two working (one waiting on someone), two done (and one finished too long ago). Every row carries a view: rows from a Code that sends none are tested apart. */
 export function todayRows() {

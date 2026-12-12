@@ -32,7 +32,7 @@ async function shot(page: Page, target: Locator, name: string): Promise<void> {
   }
 }
 
-test("the Proof section and the Proof panel list every requirement Code counted, and say why one is not proven", async ({ page }) => {
+test("the Proof section lists every requirement Code counted, and says why one is not proven", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route(/\/tasks\/[^/]+\/documents\/plan$/u, (route) => route.fulfill({ json: PLAN }));
@@ -40,14 +40,6 @@ test("the Proof section and the Proof panel list every requirement Code counted,
   const project = new ProjectPage(page);
   await project.open(PROJECT);
   await project.startWork(`Requirements proof ${String(Date.now())}`);
-  const rail = page.getByRole("complementary", { name: "About this session" });
-  await page.getByTestId("stage-row").getByRole("tab", { name: /^Check/u }).click();
-  const panel = rail.getByRole("region", { name: "Check", exact: true });
-  await expect(panel).toContainText("1 of 3 requirements proven by Rovara's checks");
-  await expect(panel.locator("li[data-requirement]")).toHaveCount(3);
-  await expect(panel.locator("li[data-requirement='2']")).toContainText("No check covered it");
-  await expect(panel.locator("li[data-requirement='1']")).toContainText("Checked, but this kind of check can't prove it");
-  await shot(page, panel, "rail-checks");
   const task = new SessionPage(page);
   await task.details();
   await task.openSection("Checks and reviews");

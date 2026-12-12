@@ -347,6 +347,7 @@ export const ACTION_WORDS = {
     "people.set-role": { label: "Change role", done: "Role changed." },
     "people.take-ownership": { label: "Take ownership", done: "You are now the owner." },
     "task.remind-admins": { label: "Remind the admins", done: "Reminded the admins." },
+    "design.first": { label: "Design first", done: "Design review is on. Rovara is writing the requirements and the design first." },
 };
 /**
  * THE ONE table of "not allowed" refusals (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): what a person who may not take a move is told, on every surface that refuses it: the web's action door, the Slack buttons, the Slack Stop button and Linear's
@@ -378,6 +379,7 @@ export const NOT_ALLOWED_WORDS = {
     "people.set-role": "Only the task's owner can change a person's role on this task.",
     "people.take-ownership": "Only a person on this task's People list can take ownership of it.",
     "task.remind-admins": "Only the person who asked, or a co-owner, can remind the admins.",
+    "design.first": "Only the person who asked, a project maintainer or a company admin can ask for the design first.",
     "task.message": "Only the task's owner can message Rovara while it works.",
 };
 /** What a person who may not take this move is told; any other (or no) move is the owner's plain refusal. */
@@ -406,6 +408,8 @@ export const remindAdminsTooSoonWords = (nextAtIso) => `The admins were reminded
 export const adminReminderWords = (askerName) => `${askerName === "" ? "Someone" : askerName} asked for your approval of a plan. It needs a company admin because it's over the company's spending limit for one task.`;
 /** What the task's timeline says once the admins were reminded. */
 export const REMINDED_ADMINS_WORDS = "Reminded the admins";
+/** What the task's timeline says once a person chose "Design first" on a Quick plan. */
+export const DESIGN_FIRST_CHOSEN_WORDS = "Chose to write a design first";
 /** The retry's label, by the step that stopped. */
 export function stepRetryLabel(stage) {
     switch (stage) {

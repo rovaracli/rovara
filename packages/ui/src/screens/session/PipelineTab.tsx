@@ -8,7 +8,7 @@ import { ChainSections } from "./ChainSections.js";
 import { UnderstandQuestions } from "./UnderstandQuestions.js";
 import { NoChangeSection } from "./NoChangeSection.js";
 import { taskWords } from "../../text/task-words.js";
-import { STEP_NAMES, type StepName } from "../../text/step-names.js";
+import { STEP_NAMES, stepOfStage } from "../../text/step-names.js";
 import { AnsweredSection } from "./AnsweredSection.js";
 import { ModelFallbackNotes } from "./ModelFallbackNotes.js";
 import { LoadedKnowledgePanel } from "./LoadedKnowledgePanel.js";
@@ -19,8 +19,6 @@ import { visibleAnchor, workflowStateWords, type ReadTask, type CommentOnPart } 
 // Fix with agent is its own chunk: it is fetched only where the session view offers it.
 const FixWithAgentPanel = lazy(async () => ({ default: (await import("./FixWithAgentPanel.js")).FixWithAgentPanel }));
 // The four step names every page uses (text/step-names.ts). Code's stage names fold into them: understanding and the plan check are part of Plan; the pull request and the wait for the merge come after the review, so they show under Review.
-const STAGES: readonly StepName[] = STEP_NAMES;
-const WORKFLOW_STEP: Record<string, StepName> = { UNDERSTAND: "Plan", PLAN: "Plan", PLAN_REVIEW: "Plan", IMPLEMENT: "Build", VERIFY: "Check", REVIEW: "Review", PULL_REQUEST: "Review", WAIT_FOR_MERGE: "Review", MERGED: "Review" };
 /** What a starting session is doing before its first stage: Code is preparing the workspace (the repository and its dev container). */
 export const SETTING_UP = "Setting up the workspace: getting the repository and its dev container ready. This usually takes 4 to 6 minutes.";
 const stepWords: Record<string, string> = { pending: "Not started", running: "Working", waiting: "Waiting", done: "Finished", failed: "Failed" };
@@ -33,7 +31,7 @@ export function PipelineTab({ session, task, onComment, receiptInPage = false, r
  // While the session is starting, Code is still setting up its workspace: no stage has begun, so none is marked and the page says what is happening.
  const settingUp = session.status === "starting";
  const blockReason = task?.workflow?.state === "BLOCKED" && typeof task.workflow.blockReason === "string" && task.workflow.blockReason !== "" ? task.workflow.blockReason : undefined;
- return <section aria-label="Work progress">{task?.workflow && <><ol className="rv-pipeline" aria-label="Task stages">{STAGES.map(stage => <li key={stage} {...(!settingUp && WORKFLOW_STEP[task.workflow!.stage] === stage ? { "aria-current": "step" as const } : {})}>{stage}</li>)}</ol><p className="rv-muted" role="status">{settingUp ? SETTING_UP : blockReason === undefined ? workflowStateWords(task.workflow.state) : <VisibleText text={"Stopped: " + taskWords(blockReason, noChangeHasThread(task?.share))} />}</p></>}
+ return <section aria-label="Work progress">{task?.workflow && <><ol className="rv-pipeline" aria-label="Task stages">{STEP_NAMES.map(stage => <li key={stage} {...(!settingUp && stepOfStage(task.workflow!.stage) === stage ? { "aria-current": "step" as const } : {})}>{stage}</li>)}</ol><p className="rv-muted" role="status">{settingUp ? SETTING_UP : blockReason === undefined ? workflowStateWords(task.workflow.state) : <VisibleText text={"Stopped: " + taskWords(blockReason, noChangeHasThread(task?.share))} />}</p></>}
  {task && <SecurityTierLine task={task} />}
  {task && <ReviewResults task={task} gates={gates} />}
  {task && !reviewInPage && <ReviewChoices session={session} task={task} />}

@@ -859,9 +859,9 @@ export declare const StartIdentityLinkRequestSchema: z.ZodObject<{
     }>;
     browser: z.ZodOptional<z.ZodLiteral<true>>;
     returnTo: z.ZodOptional<z.ZodEnum<{
-        "/app/admin/connections": "/app/admin/connections";
         "/app": "/app";
         "/app/onboard": "/app/onboard";
+        "/app/admin/connections": "/app/admin/connections";
     }>>;
 }, z.core.$strict>;
 export type StartIdentityLinkRequest = z.infer<typeof StartIdentityLinkRequestSchema>;

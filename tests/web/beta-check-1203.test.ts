@@ -7,18 +7,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
-import type { SessionActivityItem } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCard, EVIDENCE_NOT_RECORDED_WORDS, type DecisionCardActions } from "../../packages/ui/src/design/DecisionCard.js";
 import { DecisionProblems } from "../../packages/ui/src/design/DecisionProblems.js";
 import { planCheckPointsOf, planCheckPointWords } from "../../packages/ui/src/design/plan-check-points.js";
-import { ApprovalContext, claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { costLine } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
-import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
-import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
-import { plainEventText, shownParts, supersededStepLines, toolSummary, withoutPlanFence } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { Sidebar } from "../../packages/ui/src/shell/Sidebar.js";
 import { readTaskList, workRows } from "../../packages/ui/src/api/work.js";
 import { NOW, task } from "./support/work-fixture.js";
@@ -31,7 +26,6 @@ import { h } from "./support/h.js";
 
 const fixture = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, unknown> };
 const planCard = () => readDecisions(DecisionCardsViewReaderSchema.parse(fixture.views["approve_plan_with_choices"]))[0]!;
-const AT = "2026-12-03T10:00:00.000Z";
 
 const actionsOf = (overrides: Partial<DecisionCardActions> = {}): DecisionCardActions => ({
  onOpenEvidence: async () => undefined, onApprove: async () => ({ kind: "decided", outcome: "approved" }), onReject: async () => ({ kind: "decided", outcome: "rejected" }), onStale: () => undefined, ...overrides,
@@ -56,29 +50,6 @@ it("G1203-25 a failed evidence open says so in plain words and leaves Approve as
  view.unmount();
 });
 
-it("G1203-26 shortens a long claim and lists the first three", () => {
- const long = "x".repeat(300);
- const lines = claimLines([long, "b", "c", "d"]);
- expect(lines[0]!.length).toBe(140);
- expect(lines[0]!.endsWith("…")).toBe(true);
- expect(lines.slice(1)).toEqual(["b", "c", "and 1 more"]);
-});
-
-it("G1203-26 reads the requirements document for a requirements card (a Full task has no plan yet)", async () => {
- const requirements = readDecisions(DecisionCardsViewReaderSchema.parse(fixture.views["approve_plan_with_choices"]))[0]!;
- const decision = { ...requirements, card: { ...requirements.card, kind: "approve_requirements" as const, id: "approve_requirements:" + requirements.card.id.split(":")[1]! } };
- const taskId = "11111111-1111-4111-8111-111111111111";
- const f = fakeHost(async r => r.path.endsWith("/documents/requirements")
-  ? { status: 200, body: { taskId, document: "requirements", version: 1, approved: false, current: true, summary: { headline: "R", checks: [] }, requirements: [{ id: "1", title: "Names stay in order", criteria: [{ id: "1", when: "", then: "Names stay in order", taskIds: [] }] }, { id: "2", title: "The count is shown", criteria: [{ id: "2", when: "", then: "The count is shown", taskIds: [] }] }] } }
-  : { status: 404, body: {} });
- const query = createQueryClient();
- const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId, runEstimate: undefined } as never, decision }) }) }) }));
- await waitFor(() => expect(document.body.textContent).toContain("Names stay in order"));
- expect(document.body.textContent).toContain("The count is shown");
- expect(f.request.mock.calls.some(([r]) => r.path.endsWith("/documents/plan"))).toBe(false);
- view.unmount();query.clear();
-});
-
 it("G1203-23 reads the plan check's points tolerantly and renders none until Code sends them", () => {
  expect(planCheckPointsOf({})).toEqual([]);
  expect(planCheckPointsOf({ planPoints: "x" })).toEqual([]);
@@ -100,21 +71,8 @@ it("G1203-27 (1204U: planning limit) names the number as the planning limit befo
  expect(costLine(undefined, estimate)).toContain("limit $50.00");
  expect(costLine(undefined, estimate, false)).toContain("planning limit $50.00");
  expect(costLine(undefined, estimate, false)).not.toMatch(/(^|[^g] )limit \$50/u);
- expect(planApproved({ card: { kind: "approve_requirements" } } as never)).toBe(false);
- expect(planApproved({ card: { kind: "approve_plan" } } as never)).toBe(false);
- expect(planApproved({ card: { kind: "merge" } } as never)).toBe(true);
- expect(planApproved(undefined)).toBe(true);
 });
 
-it("G1203-29 leaves out a step's waiting or running line once a later line of that step replaced it", () => {
- const lines = ["Prepare · accepted", "Prepare · running", "Task · accepted", "Prepare · succeeded", "Task · failed", "Task · accepted", "Some note"];
- expect([...supersededStepLines(lines)].sort()).toEqual([0, 1, 2]);
- const step = (operationId: string, status: string, sequence: number): SessionActivityItem => ({ kind: "step", operationId, sequence, at: AT, label: "prepare", status });
- const entries = groupActivity([step("op-1", "ACCEPTED", 0), step("op-1", "SUCCEEDED", 1)], new Set());
- expect(entries).toHaveLength(1);
- const only = entries[0]!;
- expect(only.kind === "item" && only.item.kind === "step" && only.item.status).toBe("SUCCEEDED");
-});
 
 it("G1203-31 words a Quick task's plan as a plan, never as a spec", () => {
  const quick = (stage: string, state: string) => workRows(readTaskList({ tasks: [task("11111111-1111-4111-8111-111111111111", "Fix a typo", { workflow: { stage, state, revision: 3, path: "QUICK" } }, stage, state)] }), [], NOW)[0]!;
@@ -136,16 +94,3 @@ it("G1203-32 gives each sidebar task two lines and its whole title on hover", as
  view.unmount();query.clear();
 });
 
-it("G1203-30 words the activity for a person", () => {
- expect(toolSummary("submit_understanding", "{}")).toBe("Shared its understanding of the request");
- expect(toolSummary("submit_plan", "{}")).toBe("Handed in the plan");
- expect(toolSummary("find", "{\"pattern\":\"**/*\"}")).toBe("Looked through the project's files");
- expect(toolSummary("grep", "{\"pattern\":\"TODO\"}")).toBe("Searched for TODO");
- expect(toolSummary("read", "{\"path\":\"/mnt/workspace/repo/web/src/a.ts\"}", new Map([["web", undefined]]))).toBe("Read src/a.ts");
- expect(toolSummary("read", "{\"path\":\"/mnt/workspace/notes.md\"}")).toBe("Read notes.md");
- expect(plainEventText("Dispatching task to the worker")).toBe("Handing the work to the agent.");
- const message = "Here is the plan.\n\n```agentx-plan\n{\"claims\":[]}\n{\"tasks\":[]}\n```";
- expect(shownParts(message)).toEqual([{ kind: "prose", text: "Here is the plan." }]);
- expect(shownParts("{\"claims\":[" + "x".repeat(200) + "]}")).toEqual([]);
- expect(withoutPlanFence(message)).toBe("Here is the plan.");
-});

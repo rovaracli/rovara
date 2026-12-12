@@ -9,7 +9,7 @@ import { CODE_TASK_PAGE, CodeClient, LocalSessionStore, LocalWorkSessionStore, S
 import { createCloudHandler } from "../support/browser-jar.js";
 import {
   HomeResponseReaderSchema, LiveResponseReaderSchema, SessionResponseReaderSchema, SessionCloseResponseReaderSchema, SessionFollowResponseReaderSchema, SessionPresenceResponseReaderSchema,
-  SessionShareDeleteResponseReaderSchema, SessionSharePutResponseReaderSchema, SessionSharesResponseReaderSchema, SessionEventPageSchema,
+  SessionEventPageSchema,
 } from "../../packages/contracts/src/web.js";
 import { SessionMessageSchema } from "../../packages/contracts/src/agent-sessions.js";
 import { SessionMessagePageSchema } from "../../packages/contracts/src/session-views.js";
@@ -104,15 +104,6 @@ function fakeCode() {
       if (url.pathname.includes("/readers")) return respond(403, { error: { code: "FORBIDDEN", message: "only the task's owner can share it" } });
       if (url.pathname !== `/v1/dev/tasks/${TASK_ID}` || call.method !== "GET") return notYours();
     }
-    if (url.pathname === `/v1/dev/tasks/${TASK_ID}/readers`) return respond(200, { readers: [...readers.values()] });
-    const reader = new RegExp(`^/v1/dev/tasks/${TASK_ID}/readers/([a-f0-9]{64})$`, "u").exec(url.pathname);
-    if (reader !== null && call.method === "PUT") {
-      if (reader[1] !== GRACE) return respond(400, { error: { code: "CONFIG_INVALID", message: "that person isn't a member of payments; add them to the project first" } });
-      const already = readers.has(GRACE);
-      readers.set(GRACE, readers.get(GRACE) ?? { developerId: GRACE, name: "Grace", role: "viewer", projectMember: true, grantedAt: "2026-11-14T10:06:00.000Z" });
-      return respond(200, { reader: readers.get(GRACE), already });
-    }
-    if (reader !== null && call.method === "DELETE") return respond(200, { developerId: reader[1], removed: readers.delete(reader[1]!) });
     if (url.pathname === "/v1/dev/client/projects/payments") return respond(200, { name: "payments", latestRevision: projectRevision, access: "administrator", repositories: [{ name: "api", url: "https://github.com/acme/payments-api.git", defaultBranch: "main", fullName: "acme/payments-api" }] });
     const machineSize = /^\/v1\/dev\/projects\/([a-z][a-z0-9-]{0,62})\/machine-size$/u.exec(url.pathname);
     if (machineSize !== null && projectNames.includes(machineSize[1]!)) return respond(200, { project: machineSize[1], rows: [] });
@@ -163,6 +154,8 @@ function fakeCode() {
   }) as typeof fetch;
   return {
     fetchImpl, calls, taskId: TASK_ID,
+    /** Code lets Grace read the task (a reader, spec 067): the way a person who may only watch comes to read it. */
+    addReader: () => { readers.set(GRACE, { developerId: GRACE, name: "Grace", role: "viewer", projectMember: true, grantedAt: "2026-11-14T10:06:00.000Z" }); },
     setPeopleRevision: (revision: number) => { peopleRevision = revision; },
     beforeOwnership: (callback: () => Promise<void>) => { beforeOwnership = callback; },
     ownershipWrites: () => ownershipWrites,
@@ -321,7 +314,7 @@ describe("the app's API, answered from Code as the person", () => {
     const { cookie } = await signIn();
     // The company's own id and name from Code's access check, never the deployment's ("acme", "Acme").
     expect(JSON.parse((await call("GET", "/v1/web/me", { cookie }))!.body)).toMatchObject({ developer: { id: ADA, name: "Ada", orgRole: "owner" }, org: { orgId: ACME, name: "Acme Ltd", plan: "test" } });
-    expect(JSON.parse((await call("GET", "/v1/web/nav", { cookie }))!.body)).toMatchObject({ me: { orgRole: "owner" }, org: { name: "Acme Ltd" }, projects: [{ name: "payments" }], features: { admin: true } });
+    expect(JSON.parse((await call("GET", "/v1/web/nav", { cookie }))!.body)).toMatchObject({ me: { orgRole: "owner" }, org: { name: "Acme Ltd" }, projects: [{ name: "payments", myRole: "maintainer" }], features: { admin: true } });
     expect(JSON.parse((await call("GET", "/v1/web/projects", { cookie }))!.body)).toEqual({ projects: [{ name: "payments", status: "active", latestRevision: 3, myRole: "maintainer", setup: { status: "unknown" }, repositories: [{ name: "api", fullName: "acme/payments-api", defaultBranch: "main" }] }] });
     expect(JSON.parse((await call("GET", "/v1/web/projects/payments/overview", { cookie }))!.body)).toMatchObject({ project: { name: "payments", latestRevision: 3, repositories: [{ fullName: "acme/payments-api" }] }, you: { role: "maintainer", canEditSettings: true } });
     expect((await call("GET", "/v1/web/projects/ledger", { cookie }))!.status).toBe(404);
@@ -407,14 +400,14 @@ describe("the app's API, answered from Code as the person", () => {
     const ada = await signIn();
     const started = JSON.parse((await call("POST", "/v1/web/projects/payments/code", { cookie: ada.cookie, csrf: ada.csrf, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the typo" } } }))!.body) as { sessionId: string };
     expect((await work.get(started.sessionId))?.companyId).toBe(ACME);
-    await call("PUT", `/v1/web/sessions/${started.sessionId}/shares`, { cookie: ada.cookie, csrf: ada.csrf, body: { requestId: "33333333-3333-4333-8333-333333333333", principal: { kind: "member", developerId: GRACE }, level: "view" } });
+    code.addReader();
     const grace = await signIn("grace-code");
     code.setTask({ ...PLAN_WAITING, spent: { usd: 999.13 }, runEstimate: { lowUsd: 4.37, highUsd: 10.19, runLimitUsd: 12.71, stopAtUsd: 12.71 } });
     // Positive control: in Acme, Grace reads the shared session.
     expect((await call("GET", `/v1/web/sessions/${started.sessionId}`, { cookie: grace.cookie }))!.status).toBe(200);
     code.setCompany(GRACE, { companyId: OTHER, companyRole: "owner" });
     const other = await signIn("grace-code");
-    const reads = ["", "/messages", "/events", "/shares"];
+    const reads = ["", "/messages", "/events"];
     for (const tail of reads) {
       const answer = await call("GET", `/v1/web/sessions/${started.sessionId}${tail}`, { cookie: other.cookie });
       expect({ tail, status: answer!.status }).toEqual({ tail, status: 404 });
@@ -518,11 +511,12 @@ describe("the app's API, answered from Code as the person", () => {
     expect((await call("GET", "/v1/web/sessions/ses_legacy00000000000000", { cookie: ada.cookie }))!.status).toBe(200);
   });
 
-  it("lists, adds and removes a project's members through Code, and adds only contributors", async () => {
+  it("lists, adds and removes a project's members through Code, and refuses a role that is not Contributor or Maintainer", async () => {
     const { call, signIn, code } = setUp();
     const { cookie, csrf } = await signIn();
     expect(JSON.parse((await call("GET", "/v1/web/projects/payments/members", { cookie }))!.body)).toEqual({ members: [{ developerId: ADA, name: "Ada", role: "maintainer", source: "grant" }] });
-    expect((await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: { role: "maintainer" } }))!.status).toBe(400);
+    expect((await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: { role: "owner" } }))!.status).toBe(400);
+    expect(code.calls.filter((entry) => entry.method === "PUT")).toEqual([]);
     await call("PUT", "/v1/web/projects/payments/members/cy%40example.com", { cookie, csrf, body: {} });
     expect(code.calls.at(-1)).toMatchObject({ method: "PUT", path: "/v1/dev/client/projects/payments/members/cy%40example.com" });
   });
@@ -1220,43 +1214,18 @@ describe("Home's cards and plan approval (phase 2b)", () => {
   });
 });
 
-describe("following, viewing and sharing a session (phase 2c)", () => {
+describe("following and viewing a session (phase 2c)", () => {
   const begin = async () => {
     const context = setUp();
     const ada = await context.signIn();
     const grace = await context.signIn("grace-code");
     const started = await context.call("POST", "/v1/web/projects/payments/code", { ...ada, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the README typo" } } });
     const { sessionId } = JSON.parse(started!.body) as { sessionId: string };
-    const share = () => context.call("PUT", `/v1/web/sessions/${sessionId}/shares`, { ...ada, body: { requestId: "66666666-6666-4666-8666-666666666666", principal: { kind: "member", developerId: GRACE }, level: "view" } });
+    const share = async () => { context.code.addReader(); };
     const read = async (who: { cookie: string }) => SessionResponseReaderSchema.parse(JSON.parse((await context.call("GET", `/v1/web/sessions/${sessionId}`, { cookie: who.cookie }))!.body)).session;
     return { ...context, ada, grace, sessionId, share, read };
   };
   const body = (response: { body: string } | undefined) => JSON.parse(response!.body) as unknown;
-
-  it("shares a session with a person through Code's task readers, lists and removes the share", async () => {
-    const { call, code, ada, sessionId, share } = await begin();
-    const shared = await share();
-    expect(shared!.status).toBe(200);
-    expect(SessionSharePutResponseReaderSchema.parse(body(shared))).toEqual({ share: { principal: { kind: "member", developerId: GRACE }, level: "view", sharedBy: { developerId: ADA, name: "Ada" }, sharedAt: "2026-11-14T10:06:00.000Z" } });
-    expect(JSON.parse(code.calls.find((entry) => entry.path === `/v1/dev/tasks/${code.taskId}/readers/${GRACE}`)!.body!)).toEqual({ requestId: "66666666-6666-4666-8666-666666666666", role: "viewer" });
-    expect(SessionSharesResponseReaderSchema.parse(body(await call("GET", `/v1/web/sessions/${sessionId}/shares`, { cookie: ada.cookie }))).shares).toHaveLength(1);
-    const removed = await call("DELETE", `/v1/web/sessions/${sessionId}/shares/${encodeURIComponent(`MEMBER#${GRACE}`)}`, ada);
-    expect(SessionShareDeleteResponseReaderSchema.parse(body(removed))).toEqual({ removed: true });
-    expect(SessionSharesResponseReaderSchema.parse(body(await call("GET", `/v1/web/sessions/${sessionId}/shares`, { cookie: ada.cookie }))).shares).toEqual([]);
-  });
-
-  it("shares only with a person, at view, and passes on Code's refusals", async () => {
-    const { call, ada, grace, sessionId } = await begin();
-    const put = (who: { cookie: string; csrf: string }, principal: unknown, level = "view") => call("PUT", `/v1/web/sessions/${sessionId}/shares`, { ...who, body: { requestId: "66666666-6666-4666-8666-666666666666", principal, level } });
-    for (const principal of [{ kind: "project", project: "payments" }, { kind: "org" }]) expect((await put(ada, principal))!.status).toBe(400);
-    expect((await put(ada, { kind: "member", developerId: GRACE }, "edit"))!.status).toBe(400);
-    const notMember = await put(ada, { kind: "member", developerId: "b".repeat(64) });
-    expect(notMember!.status).toBe(400);
-    expect(notMember!.body).toContain("isn't a member of payments");
-    expect((await call("DELETE", `/v1/web/sessions/${sessionId}/shares/ORG`, ada))!.status).toBe(400);
-    // Someone the task isn't shared with can't see it to share it.
-    expect((await put(grace, { kind: "member", developerId: GRACE }))!.status).toBe(404);
-  });
 
   it("shows a shared session to the person at view, to watch only, and not before it is shared", async () => {
     const { call, code, grace, sessionId, share, read } = await begin();
@@ -1275,10 +1244,6 @@ describe("following, viewing and sharing a session (phase 2c)", () => {
     expect(await read(grace)).toMatchObject({ followers: 1, you: { following: true } });
     expect(await read(ada)).toMatchObject({ followers: 1, you: { following: true } });
     expect(SessionFollowResponseReaderSchema.parse(body(await call("DELETE", `/v1/web/sessions/${sessionId}/follow`, grace)))).toEqual({ following: false });
-    expect((await read(ada)).followers).toBe(0);
-    // Unsharing ends the follow too.
-    await call("POST", `/v1/web/sessions/${sessionId}/follow`, grace);
-    await call("DELETE", `/v1/web/sessions/${sessionId}/shares/${encodeURIComponent(`MEMBER#${GRACE}`)}`, ada);
     expect((await read(ada)).followers).toBe(0);
   });
 
@@ -1305,7 +1270,7 @@ describe("the Conversation: timeline and comments (Rovara-cloud#24)", () => {
     const grace = await context.signIn("grace-code");
     const started = await context.call("POST", "/v1/web/projects/payments/code", { ...ada, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the README typo" } } });
     const { sessionId } = JSON.parse(started!.body) as { sessionId: string };
-    const share = () => context.call("PUT", `/v1/web/sessions/${sessionId}/shares`, { ...ada, body: { requestId: "66666666-6666-4666-8666-666666666666", principal: { kind: "member", developerId: GRACE }, level: "view" } });
+    const share = async () => { context.code.addReader(); };
     const post = (who: { cookie: string; csrf: string }, body: Record<string, unknown>) => context.call("POST", `/v1/web/sessions/${sessionId}/messages`, { ...who, body });
     const list = async (who: { cookie: string }, after?: string) => SessionMessagePageSchema.parse(JSON.parse((await context.call("GET", `/v1/web/sessions/${sessionId}/messages${after === undefined ? "" : `?after=${encodeURIComponent(after)}`}`, { cookie: who.cookie }))!.body));
     return { ...context, ada, grace, sessionId, share, post, list };
@@ -1469,7 +1434,7 @@ describe("people's names on sessions follow their current name (Rovara-cloud#39)
     const grace = await context.signIn("grace-code");
     const started = await context.call("POST", "/v1/web/projects/payments/code", { ...ada, body: { requestId: "22222222-2222-4222-8222-222222222222", input: { text: "Fix the README typo" } } });
     const { sessionId } = JSON.parse(started!.body) as { sessionId: string };
-    await context.call("PUT", `/v1/web/sessions/${sessionId}/shares`, { ...ada, body: { requestId: "66666666-6666-4666-8666-666666666666", principal: { kind: "member", developerId: GRACE }, level: "view" } });
+    context.code.addReader();
     const read = async (who: { cookie: string }) => SessionResponseReaderSchema.parse(JSON.parse((await context.call("GET", `/v1/web/sessions/${sessionId}`, { cookie: who.cookie }))!.body)).session;
     return { ...context, ada, grace, sessionId, read };
   };
