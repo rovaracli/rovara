@@ -1,4 +1,4 @@
-import { createContext, createElement, memo, useContext, type ReactNode } from "react";
+import { Children, createContext, createElement, isValidElement, memo, useContext, type ReactNode } from "react";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { safeAppPath, safeExternalUrl } from "../text/links.js";
@@ -20,6 +20,27 @@ const components: Components = {
  img: () => null,
  a: ({ href, children }) => href ? <a href={href} {...(safeAppPath(href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{children}</a> : <>{children}</>,
 };
+/** The text a link's children draw (what a person reads as the link). */
+function textOf(node: ReactNode): string {
+ if (typeof node === "string" || typeof node === "number") return String(node);
+ if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+ return Children.toArray(node).map(textOf).join("");
+}
+/**
+ * `linkMode: "address"` (text an agent wrote, which may be prompt-injected): a link is drawn as its own address and is clickable only when the text shown for it IS that address. A link whose shown text differs
+ * draws its address as plain text, never the words it was dressed in; so does a link the app refuses (it is never an anchor). The address is the one in the markdown, byte for byte.
+ */
+const addressComponents: Components = {
+ ...components,
+ a: ({ href, children }) => {
+  if (!href) return <>{children}</>;
+  if (textOf(children) !== href || !(safeAppPath(href) || safeExternalUrl(href) !== undefined)) return <>{visibleText(href)}</>;
+  return <a href={href} {...(safeAppPath(href) ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{children}</a>;
+ },
+};
+/** Address mode keeps every address as written; the link component above decides whether it is an anchor. */
+const addressUrl = (url: string): string => url;
+const defaultUrl = (url: string): string => (safeAppPath(url) ? url : safeExternalUrl(url) ?? "");
 function showControls() {
  const visit = (value: unknown): void => {
   if (typeof value !== "object" || value === null) return;
@@ -29,6 +50,7 @@ function showControls() {
  };
  return visit;
 }
-export const SafeMarkdown = memo(function SafeMarkdown({ markdown, comments = EMPTY }: { markdown: string; comments?: readonly MarkdownComment[] | undefined }) {
- return <Comments.Provider value={comments}><div className="rv-markdown"><Markdown remarkPlugins={[remarkGfm, showControls]} skipHtml urlTransform={url => safeAppPath(url) ? url : safeExternalUrl(url) ?? ""} components={components}>{markdown}</Markdown></div></Comments.Provider>;
+export const SafeMarkdown = memo(function SafeMarkdown({ markdown, comments = EMPTY, linkMode }: { markdown: string; comments?: readonly MarkdownComment[] | undefined; /** `address`: links draw as their own address (see addressComponents). Unset, a link draws the words written for it. */ linkMode?: "address" | undefined }) {
+ const address = linkMode === "address";
+ return <Comments.Provider value={comments}><div className="rv-markdown"><Markdown remarkPlugins={[remarkGfm, showControls]} skipHtml urlTransform={address ? addressUrl : defaultUrl} components={address ? addressComponents : components}>{markdown}</Markdown></div></Comments.Provider>;
 });

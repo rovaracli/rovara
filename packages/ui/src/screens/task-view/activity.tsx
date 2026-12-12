@@ -2,7 +2,7 @@
 // stream as it happens, drawn by the same renderer: the agent's thoughts and words, each tool call with how long it took, the files it read and edited, the commands it ran, retries and notes,
 // approvals and the person's own messages to the agent. It follows the newest line unless the person scrolled up, then offers "N new updates". A prompt Rovara gave the agent, a tool call's raw
 // arguments and its output stay behind a per-line Details fold, drawn only once pressed. Everything shown was redacted by Rovara Code before it was sent and is drawn as text (the agent's prose as
-// markdown without HTML, images or unsafe links). The person's choice of Live is kept in this browser.
+// markdown without HTML or images, and a link drawn as its own address: clickable only when the text shown is that address). The person's choice of Live is kept in this browser.
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Box, Button, Code, Flex, Group, Stack, Switch, Text } from "@mantine/core";
 import type { SessionActivityItem } from "@agentx/contracts/web";
@@ -114,7 +114,7 @@ function ItemBody({ item, context }: { item: SessionActivityItem; context: LineC
    if (parts.length === 0 && !thought) return null;
    return <Stack gap={4}>
     {thought && <DetailsFold label="Thought"><Raw text={plainAgentWords(item.thinking ?? "")} /></DetailsFold>}
-    {parts.map((part, index) => part.kind === "prose" ? <Box key={index} fz="sm" style={{ overflowWrap: "anywhere" }} data-testid="activity-prose"><SafeMarkdown markdown={part.text} /></Box> : <DetailsFold key={index} label={part.label}><Raw text={part.text} /></DetailsFold>)}
+    {parts.map((part, index) => part.kind === "prose" ? <Box key={index} fz="sm" style={{ overflowWrap: "anywhere" }} data-testid="activity-prose"><SafeMarkdown markdown={part.text} linkMode="address" /></Box> : <DetailsFold key={index} label={part.label}><Raw text={part.text} /></DetailsFold>)}
    </Stack>;
   }
   case "tool": return <ToolLine item={item} context={context} />;
