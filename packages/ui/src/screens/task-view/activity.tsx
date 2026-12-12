@@ -136,7 +136,7 @@ function Line({ line, context }: { line: StreamLine; context: LineContext }) {
 }
 
 /**
- * Follows the newest line while the end of the list is on screen; once the person scrolls up it stays put and counts the lines that came in, for a jump back down. The page scrolls, not a box (mock 08).
+ * Starts at the newest line when the page opens with Live on, then follows the newest line while the end of the list is on screen; once the person scrolls up it stays put and counts the lines that came in, for a jump back down. The page scrolls, not a box (mock 08).
  */
 function useFollow(count: number, on: boolean) {
  const end = useRef<HTMLDivElement>(null), [atEnd, setAtEnd] = useState(false), [unseen, setUnseen] = useState(0), seen = useRef(count);
@@ -149,7 +149,9 @@ function useFollow(count: number, on: boolean) {
  const wasOn = useRef(on);
  useLayoutEffect(() => {
   // The first lines read, and the lines Live adds when it is turned on, are not "new": only lines that came in while the person watched are counted.
-  const added = seen.current === 0 || wasOn.current !== on ? 0 : count - seen.current;seen.current = count;wasOn.current = on;
+  const first = seen.current === 0, added = first || wasOn.current !== on ? 0 : count - seen.current;seen.current = count;wasOn.current = on;
+  // A page opened with Live already on starts at the newest line.
+  if (on && first && count > 0) { end.current?.scrollIntoView?.({ block: "end" });return; }
   if (!on || added <= 0) return;
   if (atEnd) end.current?.scrollIntoView?.({ block: "end" });else setUnseen(old => old + added);
  }, [count, atEnd, on]);

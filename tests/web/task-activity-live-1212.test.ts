@@ -133,7 +133,7 @@ describe("the live stream", () => {
 });
 
 describe("following the newest line", () => {
- it("follows while the end is on screen, and once scrolled up counts what came in, with a jump back down", async () => {
+ it("starts at the newest line, follows while the end is on screen, and once scrolled up counts what came in, with a jump back down", async () => {
   const observers: Array<(entries: Array<{ isIntersecting: boolean }>) => void> = [];
   vi.stubGlobal("IntersectionObserver", class { constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) { observers.push(callback); } observe(): void { /* the test says what is on screen */ } disconnect(): void { /* nothing to stop */ } });
   const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
@@ -146,6 +146,8 @@ describe("following the newest line", () => {
   try {
    const log = await screen.findByTestId("activity-log");
    const onScreen = (visible: boolean) => { act(() => { for (const observer of observers) observer([{ isIntersecting: visible }]); }); };
+   // Opened with Live already on, the page starts at the newest line.
+   expect(scrolled).toHaveBeenCalledWith({ block: "end" });
    onScreen(true);
    scrolled.mockClear();
    more = [toolStart(3, "t1", "read", { path: "a.ts" })];

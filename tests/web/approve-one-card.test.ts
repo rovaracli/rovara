@@ -151,7 +151,7 @@ it("a task page with no session reads only its own task every 15 s and the cards
  // The refresh is a setInterval started when the page mounts, so the clock is replaced before it mounts.
  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
  const routes = appRoutes(nav.features), leaf = routes.find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + ID.plan] });
+ const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + ID.plan + "?view=details&legacy=1"] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  const reads = (path: string) => f.request.mock.calls.filter(([r]) => r.method === "GET" && r.path.split("?", 1)[0] === path).length;

@@ -16,8 +16,9 @@ export const focusSearchOf = (search: URLSearchParams): string => {
  return card !== null && DecisionCardIdSchema.safeParse(card).success ? "?" + DECISION_FOCUS_PARAM + "=" + encodeURIComponent(card) : "";
 };
 
-export function OpenTaskScreen() {
- const taskId = useParams().taskId ?? "", host = useAppHost(), [search] = useSearchParams(), focus = focusSearchOf(search), api = useMemo(() => createSessionApi(host), [host]), [missing, setMissing] = useState(false);
+/** `taskId`: the task an older page address names (`/app/sessions/<taskId>`); otherwise the address's own `/t/<taskId>`. */
+export function OpenTaskScreen({ taskId: named }: { taskId?: string } = {}) {
+ const param = useParams().taskId, taskId = named ?? param ?? "", host = useAppHost(), [search] = useSearchParams(), focus = focusSearchOf(search), api = useMemo(() => createSessionApi(host), [host]), [missing, setMissing] = useState(false);
  useEffect(() => {
   let current = true;
   api.openTask(taskId).then(sessionId => { if (!current) return;if (sessionId === undefined) setMissing(true);else host.navigate("/s/" + sessionId + focus); }, () => { if (current) setMissing(true); });

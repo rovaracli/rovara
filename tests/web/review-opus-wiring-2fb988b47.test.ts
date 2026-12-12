@@ -74,7 +74,7 @@ it("Continue re-reads the task before sending and sends nothing once the plan wa
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
  });
  const routes = appRoutes(nav.features), leaf = routes.find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + ID.plan] });
+ const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + ID.plan + "?view=details&legacy=1"] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
  try {

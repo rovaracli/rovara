@@ -111,7 +111,7 @@ test.describe("Activity on the task page: step lines, and the Live stream", () =
   await shot(page, "08-live-phone");
  });
 
- test("follows the newest line, and shows 'N new updates' when the person has scrolled up", async ({ page }) => {
+ test("starts at the newest line, follows it, and shows 'N new updates' when the person has scrolled up", async ({ page }) => {
   test.setTimeout(60_000);
   let ready = false;
   await serve(page, () => (ready ? MORE : []));
@@ -120,6 +120,8 @@ test.describe("Activity on the task page: step lines, and the Live stream", () =
   await page.goto(`/app/sessions/${SESSION}`);
   const log = page.getByTestId("activity-log");
   await expect(log.locator('[data-kind="tool"]')).toHaveCount(5);
+  // Opened with Live already on, the page starts at the newest line.
+  await expect(log.locator("li").last()).toBeInViewport();
   await page.evaluate(() => { window.scrollTo(0, 0); });
   ready = true;
   const jump = page.getByTestId("activity-jump");

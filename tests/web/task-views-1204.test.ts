@@ -71,7 +71,7 @@ function mountDetails(taskPatch: Record<string, unknown>, id: string = ID.merged
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not served" } } };
  });
  const routes = appRoutes(nav.features), app = routes.find(route => route.path === "/app")!, leaf = app.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + id] });
+ const router = createMemoryRouter([{ path: "/app/sessions/:id", lazy: leaf.lazy! }], { initialEntries: ["/app/sessions/" + id + (id.startsWith("ses_") ? "" : "?view=details&legacy=1")] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }));
  return { ...f, ...ui, router, close() { ui.unmount();router.dispose();query.clear(); } };

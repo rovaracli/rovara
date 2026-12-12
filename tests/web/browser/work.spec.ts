@@ -92,7 +92,7 @@ test("a click on a step shows that stage: build activity, then proof per criteri
   const work = new WorkPage(page);
   await work.open();
   await work.select(PLAN_TASK);
-  await work.fullPage.click();
+  await work.openDetails();
   const task = new SessionPage(page);
   await expect(task.title).toHaveText(PLAN_TASK);
   await task.selectStep("Build");
@@ -114,7 +114,7 @@ test("the merge card shows the pull request and its decision, with the merge-by-
   await work.select(MERGE_TASK);
   await expect(work.decision()).toContainText("Merge pull request");
   // The peek carries the decision; the pull request card is on the task's own page.
-  await work.fullPage.click();
+  await work.openDetails();
   const task = new SessionPage(page);
   await expect(task.title).toHaveText(MERGE_TASK);
   await task.selectStep("Pull request");

@@ -80,7 +80,7 @@ async function mount(task: CodeTask, preview = false, pending = false, taskAddre
  const path = preview ? "/app/live" : "/app/sessions/:id";
  const leaf = appRoutes(nav.features).find(route => route.path === "/app")!.children!.find(route => route.path === (preview ? "live" : "sessions/:id"))!;
  const taskLeaf = appRoutes(nav.features).find(route => route.path === "/app")!.children!.find(route => route.path === "sessions/:id")!;
- const router = createMemoryRouter([{ path, lazy: leaf.lazy! }, ...(preview ? [{ path: "/app/sessions/:id", lazy: taskLeaf.lazy! }] : [])], { initialEntries: [preview ? "/app/live?task=" + task.taskId : "/app/sessions/" + (taskAddress ? task.taskId : SESSION_FIXTURE_ID + "?view=details&legacy=1")] });
+ const router = createMemoryRouter([{ path, lazy: leaf.lazy! }, ...(preview ? [{ path: "/app/sessions/:id", lazy: taskLeaf.lazy! }] : [])], { initialEntries: [preview ? "/app/live?task=" + task.taskId : "/app/sessions/" + (taskAddress ? task.taskId + "?view=details&legacy=1" : SESSION_FIXTURE_ID + "?view=details&legacy=1")] });
  const query = createQueryClient();query.setQueryData(["nav"], nav);
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { router, close() { ui.unmount();router.dispose();query.clear(); } };

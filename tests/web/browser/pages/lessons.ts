@@ -53,6 +53,7 @@ export class LessonsPage {
     return sources;
   }
   async openTask(taskId: string): Promise<void> {
-    await this.page.goto(ROUTES.session(taskId));
+    // The older details page, which lists the lessons used; a task's own address now opens the task page (12-12), so this goes by the page's own address.
+    await this.page.goto(ROUTES.session(taskId) + "?view=details&legacy=1");
   }
 }
