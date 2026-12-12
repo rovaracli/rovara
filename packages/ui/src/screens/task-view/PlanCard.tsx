@@ -173,6 +173,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  };
  const form: PressForm | undefined = approve === undefined ? undefined : formOf(fields), anywayForm = anyway === undefined ? undefined : formOf(anywayFields);
  const total = cardTotal(card), lines = checkLinesOf(card), problemCount = card.problems?.length ?? lines.filter(line => line.mark === "bad").length;
+ const noteCount = lines.filter(line => line.mark === "note").length;
  const high = card.risk.word === "High", tone = blocked ? "bad" : waiting ? "neutral" : "attention";
  const kicker = blocked ? "Plan needs changes" : `${card.label}${high ? " · High risk" : ""}`;
  const checkName = card.kind === "design" ? "Design check" : "Plan check";
@@ -180,7 +181,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
   : waiting ? <Banner tone="neutral" testId="plan-card-banner">{card.approval.waitingOn ?? "Waiting on someone to approve. You can read the plan."}</Banner>
   : blocked ? <Banner tone="bad" testId="plan-card-banner">{checkName}: {problemCount} {problemCount === 1 ? "problem" : "problems"} to fix</Banner>
   : card.kind === "requirements" ? <Banner tone="neutral" testId="plan-card-banner">{total} {total === 1 ? "requirement" : "requirements"} to approve</Banner>
-  : <Banner tone={high ? "attention" : "ok"} testId="plan-card-banner">{checkName}: {high ? "no blocking problems" : "no problems"}</Banner>;
+  : <Banner tone={high ? "attention" : "ok"} testId="plan-card-banner">{checkName}: {noteCount > 0 ? `passed, ${String(noteCount)} ${noteCount === 1 ? "note" : "notes"}` : high ? "no blocking problems" : "no problems"}</Banner>;
  const cost = card.cost === undefined ? undefined : lowerFirst(planCardCostRow({ cost: card.cost }) ?? "");
  const fullPlan = <Text inherit component="p" c="dimmed"><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onFullPlan}>{PLAN_CARD_WORDS.showFull}</Anchor> for the files, the steps and the code it read.</Text>;
  return <DecisionCard tone={tone} data-testid="task-view-box" data-plan-card data-two-column aria-labelledby="task-view-headline"

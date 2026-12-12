@@ -108,6 +108,17 @@ describe("the card on the task page (mock 01)", () => {
   expect(text(screen.getByTestId("plan-card-check"))).toMatch("Requirement 4 has no check.");
   expect(text(screen.getByTestId("fact-cost")).match(/\$/gu)).toHaveLength(2);
  });
+ it("the plan check says 'passed, N notes' when it left notes, and 'no problems' only when it left none", () => {
+  const withLines = (lines: Array<{ text: string; blocking: boolean }>, over: Record<string, unknown> = {}) => view("mock-01-plan-approval", { card: { ...(VIEWS["mock-01-plan-approval"]!["card"] as Record<string, unknown>), planCheck: { lines }, ...over } });
+  draw(withLines([{ text: "No CI checks.", blocking: false }, { text: "A requirement is broad.", blocking: false }]));
+  expect(text(screen.getByTestId("plan-card-banner"))).toBe("Plan check: passed, 2 notes");
+  cleanup();
+  draw(withLines([{ text: "No CI checks.", blocking: false }]));
+  expect(text(screen.getByTestId("plan-card-banner"))).toBe("Plan check: passed, 1 note");
+  cleanup();
+  draw(view("mock-01-plan-approval"));
+  expect(text(screen.getByTestId("plan-card-banner"))).toBe("Plan check: no problems");
+ });
  it("says how many more requirements there are, that approving covers all of them, and the too-big sentence", () => {
   draw(view("plan-approval-card", { card: { ...card(), tooBig: true, fullCharacters: 100000, requirementsMore: 2, requirementsTotal: 6 } }));
   expect(text(screen.getByTestId("plan-card-more"))).toMatch("and 2 more.");
