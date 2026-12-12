@@ -48,12 +48,14 @@ export type ProofRequirement = {
     /** Why it is not proven, could not be checked or failed, as one plain sentence, so the row carries its own reason (the pull request table does). Absent for a proven requirement. */
     reason?: string | undefined;
 };
+/** `coversNoRequirement`: a check that gave no verdict (it couldn't run, or was already failing) and that no requirement lists as evidence: in a repo with no CI Merge asks the person's tick for it (`mergeProofStandingOf`). Set only for those two results. */
 export type ProofCheck = {
     name: string;
     command?: string | undefined;
     result: CheckResult;
     reason?: string | undefined;
     link: string;
+    coversNoRequirement?: true | undefined;
 };
 /**
  * What the page printed and requested during the before and the after visit, as the browser run kept it (`BrowserTracePair`: at most 8 console lines and 8 requests each side, redacted, the query never kept). Present only where the run

@@ -121,6 +121,11 @@ export declare const STATUS_LINES: {
         readonly next: "Rovara keeps watching; it tells you when the pull request is ready to merge.";
         readonly nextOthers: "The pull request is in review.";
     };
+    readonly pullRequestSettling: {
+        readonly reason: "Rovara is checking whether this repository has CI to wait for";
+        readonly next: "Nothing to do: it looks for a few minutes after its push, then says what is left.";
+        readonly nextOthers: "The pull request is in review.";
+    };
     readonly pullRequestChecksFailing: {
         readonly reason: "the pull request's checks are failing";
         readonly next: "Rovara keeps watching; it tells you when the pull request is ready to merge.";
@@ -316,8 +321,11 @@ export declare const adminReminderWords: (askerName: string) => string;
 export declare const REMINDED_ADMINS_WORDS = "Reminded the admins";
 /** What the task's timeline says once a person chose "Design first" on a Quick plan. */
 export declare const DESIGN_FIRST_CHOSEN_WORDS = "Chose to write a design first";
-/** The retry's label, by the step that stopped. */
-export declare function stepRetryLabel(stage: string): string;
+/**
+ * The retry's label, by the step that stopped. The checks' retry names a choice ("Choose checks and retry") only when there is one to make (`checksChoice`, default true: the project has optional checks the owner may tick);
+ * with nothing to choose the press runs the checks again at once, and says so ("Run the checks again").
+ */
+export declare function stepRetryLabel(stage: string, checksChoice?: boolean): string;
 /** LOST-RUN-ACTUAL-SPEND: the stable code of a run that was lost (its machine stopped, or it was stopped before its usage arrived), through no fault of the person. */
 export declare const RUN_LOST_CODE = "run_lost";
 /** The one sentence a lost run's status says: the reason, then the next step. Served by every surface that tells it (the task standing, Slack, the web). */

@@ -29,7 +29,7 @@ const count = z.number().int().nonnegative();
 const beforeAfter = z.looseObject({ before: count, after: count });
 const TestReviewSchema = z.union([z.object({ ran: z.literal(true), verdict: TestReviewVerdictSchema }).strict(), z.object({ ran: z.literal(false), failure: z.string().min(1).max(40) }).strict()]);
 const RequirementSchema = z.looseObject({ id: z.string().min(1).max(128), text: shortText(500), status: z.enum(REQUIREMENT_STATUSES), evidence: listOf(EvidenceRefSchema, 20), provenBy: maybe(z.enum(PROVEN_BY)), signIn: maybe(SignInMarkSchema), testReview: maybe(TestReviewSchema), state: maybe(z.enum(PROOF_SHOWN_STATES)), reason: maybe(shortText(300)) });
-const CheckSchema = z.looseObject({ name: shortText(120), command: maybe(shortText(1000)), result: z.enum(CHECK_RESULTS), reason: maybe(shortText(300)), link: z.string().max(2048) });
+const CheckSchema = z.looseObject({ name: shortText(120), command: maybe(shortText(1000)), result: z.enum(CHECK_RESULTS), reason: maybe(shortText(300)), link: z.string().max(2048), coversNoRequirement: maybe(z.literal(true)) });
 const PictureTraceSchema = z.looseObject({ before: BrowserTraceSchema, after: BrowserTraceSchema });
 const PictureSchema = z.looseObject({
     page: shortText(300), before: maybe(z.string().max(2048)), after: z.string().max(2048), consoleErrors: beforeAfter, failedRequests: beforeAfter,

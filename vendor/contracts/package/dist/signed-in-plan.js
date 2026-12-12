@@ -95,7 +95,7 @@ export const SIGNED_IN_RUNNER_FEATURE = "task.signedInRunner.v1";
 // ---- the rows the worker keeps (verdict data only: ids and results, never a page's text)
 /** Why a unit has no verdicts: a reason of the runner that is a "couldn't check", or one of this wiring's own. */
 export const SIGNED_IN_ROW_NOT_RUN_REASONS = [
-    "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed",
+    "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed",
     "worker_cannot_run", "check_shape", "too_many_checks",
 ];
 export const SignedInUnitRowSchema = z.discriminatedUnion("status", [
@@ -115,7 +115,7 @@ export function signedInProofWords(reason) {
     return reason in OWN_WORDS ? OWN_WORDS[reason] : SIGNED_IN_WORDS[reason];
 }
 export const SIGNED_IN_PROOF_LABEL = "Browser check as a test admin and a test member";
-const COULDNT = new Set(["app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed"]);
+const COULDNT = new Set(["app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed"]);
 function verdictOfRow(entry, row) {
     if (row === undefined)
         return { result: "could_not_check", reason: "no_verdict" };

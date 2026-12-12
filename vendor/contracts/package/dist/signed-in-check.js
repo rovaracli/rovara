@@ -51,7 +51,7 @@ export const SignedInMarkerSchema = z.object({
 }).strict();
 /**
  * The recipe Rovara derives from the verified project profile. `origin` is "project-profile" and nothing else: a recipe read from the customer's repo is not this recipe, and a key that names a repo file (a contract path, a
- * login script, a `.env` file) is refused by the strict shape. The network is the run's internal one and nothing leaves it: both are literals so that no recipe can ask for less.
+ * login script, a `.env` file) is refused by the strict shape. The network is the run's internal one and nothing leaves it: both are literals so that no recipe can ask for less. (That is the e2e host's own network; the hosted worker's sandbox sits behind the gateway allow-list instead, and its results say so: `SIGNED_IN_NETWORK_NOTE`.)
  */
 export const SignedInRecipeSchema = z.object({
     schemaVersion: z.literal("signed-in-recipe/v1"),
@@ -141,10 +141,15 @@ export function signedInRoleCheckIssues(recipe, roleChecks, assertions) {
 export const SIGNED_IN_STATUSES = ["proven", "not_proven", "couldnt_check"];
 export const SIGNED_IN_REASONS = [
     "proven",
-    "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered",
+    "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered",
     "candidate_fails", "passes_without_the_change", "test_does_not_name_it", "no_role_contrast",
     "host_failed",
 ];
+/**
+ * What every signed-in result that ran says about the network (owner 2026-12-12, "option A": signed-in checks run without shutting the app off from the network). On the hosted worker the sandbox sits behind the gateway's
+ * allow-list: outside traffic is limited, not blocked and not counted. The proof table puts this beside the verdict, a "Proven" included; it is the one fixed phrase, so every surface words it the same.
+ */
+export const SIGNED_IN_NETWORK_NOTE = "network limited by allow-list, not blocked";
 /** The sentences the proof record shows (rung 4's words: "Couldn't check", "Checked, not proven", "Not proven"). Fixed text: no page text, no account, no value of the run is in one. */
 export const SIGNED_IN_WORDS = Object.freeze({
     proven: "Proven · Browser check as a test admin and a test member: failed before, passes now. Signed in with accounts Rovara made in its own sandbox. Not your live site.",
@@ -153,7 +158,6 @@ export const SIGNED_IN_WORDS = Object.freeze({
     session_path_not_available: "Couldn't check: Rovara has no way to sign in to this app in its sandbox yet.",
     assertion_not_run: "Couldn't check: a page of the check did not load for a signed-in person.",
     egress_attempted: "Couldn't check: the app tried to reach a service outside Rovara's sandbox, which is not allowed during a signed-in check.",
-    egress_unverified: "Couldn't check: Rovara could not shut the app off from the network during this check, so it could not show the app reached nothing outside its sandbox.",
     output_leak: "Couldn't check: the run's output held a value that must not leave the sandbox, so it was dropped.",
     recipe_refused: "Couldn't check: the sign-in plan for this app was refused.",
     stand_in_unavailable: "Couldn't check: this app signs in through a service Rovara has no stand-in for in its sandbox yet.",

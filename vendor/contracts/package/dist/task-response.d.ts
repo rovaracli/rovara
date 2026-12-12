@@ -3909,6 +3909,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     result: "unknown" | "pass" | "fail" | "could_not_run" | "failing_before";
                     reason?: string | undefined | undefined;
                     link: string;
+                    coversNoRequirement?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -4081,6 +4082,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         label: string;
                         required: boolean;
                         value?: string | undefined;
+                        lines?: string[] | undefined;
                         min?: number | undefined;
                         options?: ({
                             value: string;
@@ -4203,6 +4205,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     label: string;
                     required: boolean;
                     value?: string | undefined;
+                    lines?: string[] | undefined;
                     min?: number | undefined;
                     options?: ({
                         value: string;
@@ -7481,6 +7484,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     result: "unknown" | "pass" | "fail" | "could_not_run" | "failing_before";
                     reason?: string | undefined | undefined;
                     link: string;
+                    coversNoRequirement?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -7653,6 +7657,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                         label: string;
                         required: boolean;
                         value?: string | undefined;
+                        lines?: string[] | undefined;
                         min?: number | undefined;
                         options?: ({
                             value: string;
@@ -7775,6 +7780,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     label: string;
                     required: boolean;
                     value?: string | undefined;
+                    lines?: string[] | undefined;
                     min?: number | undefined;
                     options?: ({
                         value: string;

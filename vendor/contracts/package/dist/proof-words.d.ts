@@ -103,11 +103,16 @@ export declare const requirementShownState: (requirement: Pick<ProofRequirement,
  * as Not proven. The four always add up to `total`.
  */
 export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
+/** The words that say why a check gave no verdict on the change because it failed the same way before it. */
+export declare const ALREADY_FAILING_WORDS = "already failing before this change";
 /**
  * What Merge asks of a proof: the requirements that "Couldn't check" and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
+ * In a repo with no CI (`noCi`) Rovara's own checks are the only testing, so a check that couldn't run or was already failing, and that no requirement lists, is named too (`uncheckedChecks`, one line each) and asks the same tick.
  * The one function the task view, the action door and the merge core's own read all use, so none counts differently.
  */
-export declare function mergeProofStandingOf(proof: ProofSummary): MergeProofStanding;
+export declare function mergeProofStandingOf(proof: ProofSummary, options?: {
+    noCi?: boolean | undefined;
+}): MergeProofStanding;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
 /**
