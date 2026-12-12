@@ -4969,6 +4969,30 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                notProven?: ({
+                    id: string;
+                    text: string;
+                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    reason?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -8520,6 +8544,30 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                notProven?: ({
+                    id: string;
+                    text: string;
+                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    reason?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;

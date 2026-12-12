@@ -6,6 +6,12 @@ import { z } from "zod";
 export declare const WORKFLOW_PROPOSED_CHECK_DEFAULT_TIMEOUT_SECONDS = 600;
 /** True when the text holds a character below U+0020 (line breaks and tabs included) or U+007F. */
 export declare function hasControlCharacter(value: string): boolean;
+/**
+ * Beta 1211: true when the text holds a character a person cannot see: a format character (zero-width space, joiner and non-joiner, direction marks and overrides, the tag block, a soft hyphen, a byte-order mark) or a line or
+ * paragraph separator. In a check a planner writes, such a character makes the check look for text no file holds (or holds only by the same trick), while the plan shows the same words as a check that works: it is refused, so
+ * the planner writes the check again in plain text.
+ */
+export declare function hasHiddenCharacter(value: string): boolean;
 /** A plain program name, or a `./` path inside the repository. */
 export declare function proposedCheckExecutableAllowed(value: string): boolean;
 export declare const WorkflowProposedCheckInputSchema: z.ZodObject<{

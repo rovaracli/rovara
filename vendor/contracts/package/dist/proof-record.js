@@ -37,7 +37,7 @@ const PictureSchema = z.looseObject({
 });
 const NotCheckedSchema = z.looseObject({ what: shortText(200), why: shortText(300), fix: maybe(TaskViewActionSchema) });
 const ShownCountsSchema = z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count });
-const SummaryLineSchema = z.looseObject({ counts: ShownCountsSchema, changed: maybe(shortText(300)), safe: shortText(400), tone: z.enum(["safe", "check", "blocked"]) });
+export const SummaryLineSchema = z.looseObject({ counts: ShownCountsSchema, changed: maybe(shortText(300)), safe: shortText(400), tone: z.enum(["safe", "check", "blocked"]) });
 const CandidateSchema = z.looseObject({ repos: listOf(z.string().max(256), 50), files: count, plus: count, minus: count, setupFilesExcluded: count });
 /** Tolerant: a malformed requirement, check, picture or gap is dropped, not the whole proof. The level is required (a proof without a level is not a proof). */
 export const ProofSummarySchema = z.looseObject({

@@ -4762,6 +4762,30 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    summary?: ({
+                        counts: {
+                            total: number;
+                            proven: number;
+                            notProven: number;
+                            couldNotCheck: number;
+                            failed: number;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        changed?: string | undefined | undefined;
+                        safe: string;
+                        tone: "check" | "unknown" | "blocked" | "safe";
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    notProven?: ({
+                        id: string;
+                        text: string;
+                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        reason?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8643,6 +8667,30 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
+                    summary?: ({
+                        counts: {
+                            total: number;
+                            proven: number;
+                            notProven: number;
+                            couldNotCheck: number;
+                            failed: number;
+                        } & {
+                            [other: string]: unknown;
+                        };
+                        changed?: string | undefined | undefined;
+                        safe: string;
+                        tone: "check" | "unknown" | "blocked" | "safe";
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    notProven?: ({
+                        id: string;
+                        text: string;
+                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        reason?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -16227,6 +16275,30 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        notProven?: ({
+                            id: string;
+                            text: string;
+                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            reason?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -20114,6 +20186,30 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        notProven?: ({
+                            id: string;
+                            text: string;
+                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            reason?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -27723,6 +27819,30 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        notProven?: ({
+                            id: string;
+                            text: string;
+                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            reason?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -31617,6 +31737,30 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
+                        summary?: ({
+                            counts: {
+                                total: number;
+                                proven: number;
+                                notProven: number;
+                                couldNotCheck: number;
+                                failed: number;
+                            } & {
+                                [other: string]: unknown;
+                            };
+                            changed?: string | undefined | undefined;
+                            safe: string;
+                            tone: "check" | "unknown" | "blocked" | "safe";
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        notProven?: ({
+                            id: string;
+                            text: string;
+                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            reason?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[] | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -38707,6 +38851,30 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                notProven?: ({
+                    id: string;
+                    text: string;
+                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    reason?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -42255,6 +42423,30 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                summary?: ({
+                    counts: {
+                        total: number;
+                        proven: number;
+                        notProven: number;
+                        couldNotCheck: number;
+                        failed: number;
+                    } & {
+                        [other: string]: unknown;
+                    };
+                    changed?: string | undefined | undefined;
+                    safe: string;
+                    tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                notProven?: ({
+                    id: string;
+                    text: string;
+                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    reason?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -46935,6 +47127,30 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            summary?: ({
+                counts: {
+                    total: number;
+                    proven: number;
+                    notProven: number;
+                    couldNotCheck: number;
+                    failed: number;
+                } & {
+                    [other: string]: unknown;
+                };
+                changed?: string | undefined | undefined;
+                safe: string;
+                tone: "check" | "unknown" | "blocked" | "safe";
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            notProven?: ({
+                id: string;
+                text: string;
+                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                reason?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -50479,6 +50695,30 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            summary?: ({
+                counts: {
+                    total: number;
+                    proven: number;
+                    notProven: number;
+                    couldNotCheck: number;
+                    failed: number;
+                } & {
+                    [other: string]: unknown;
+                };
+                changed?: string | undefined | undefined;
+                safe: string;
+                tone: "check" | "unknown" | "blocked" | "safe";
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            notProven?: ({
+                id: string;
+                text: string;
+                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                reason?: string | undefined | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
