@@ -15,11 +15,14 @@ export const MESSAGE_FAILED_WORDS = "Couldn't send this message. Your text is st
 /** What the box says once a message is taken: the person sees it was kept, and what happens to it (a message never just disappears). */
 export const MESSAGE_TAKEN_WORDS = "Sent. Rovara reads it at its next step.";
 export const MESSAGE_READ_WORDS = "Sent. Rovara has read it.";
-export const messageEchoWords = (message: { state?: string | undefined } | undefined): string => (message?.state === "seen" || message?.state === "answered" ? MESSAGE_READ_WORDS : MESSAGE_TAKEN_WORDS);
-/** What the task page says where a pull request is open and the box is not offered: how to ask for changes. */
-export const ASK_CHANGES_WORDS = "To ask for changes, comment on the pull request on GitHub. Rovara reads the comments and asks the task's owner which ones to fix.";
+/** A message Code answers with words of its own (`detail`: it asks for changes on the pull request, or waits for a later step) is echoed with them. */
+export const messageEchoWords = (message: { state?: string | undefined; detail?: string | undefined } | undefined): string =>
+ message?.state === "seen" || message?.state === "answered" ? MESSAGE_READ_WORDS : message?.detail !== undefined ? "Sent. " + message.detail : MESSAGE_TAKEN_WORDS;
 /** Said under the box: it is a message, never a stop. */
 export const MESSAGE_NOTE = "Rovara keeps working. To end the work, use Stop.";
+/** The box on a pull request that waits (nothing is running): the words ask for changes on the pull request, and say what Rovara does with them (the same round a comment on the pull request starts). */
+export const MESSAGE_PR_PLACEHOLDER = "Say what to change on the pull request.";
+export const MESSAGE_PR_NOTE = "Rovara reads your request, then asks you to confirm what to change.";
 
 /** Where a message came from, as the line says it. */
 export function sourceWords(source: ShownMessage["source"]): string {
