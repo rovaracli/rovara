@@ -70,9 +70,9 @@ describe("ops/pipeline/switches.json: separate beta and production rows", () => 
     });
   });
 
-  it("holds production's settings, read from the live production stacks by the prod session (read-only, 2026-11-24)", () => {
+  it("holds production's settings, read from the live production stacks by the prod session (read-only, 2026-11-24), with the source kinds beta's (owner go 2026-12-12: the company's own Bedrock for agents on production)", () => {
     expect(file.environments.production).toEqual({
-      region: "us-east-1", deployAccount: null, codeUrl: "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com", aiSourceKinds: "openai,openrouter", productAi: "on", rovaraAiExempt: null, pending: [],
+      region: "us-east-1", deployAccount: null, codeUrl: "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com", aiSourceKinds: "openai,bedrock,openrouter", productAi: "on", rovaraAiExempt: null, pending: [],
     });
     expect(codeUrlFor("production", file)).toBe("https://3m38w35kz2.execute-api.us-east-1.amazonaws.com");
     expect(codeUrlFor("beta", file)).toBe("https://lznfb0pf48.execute-api.us-east-1.amazonaws.com");
@@ -149,8 +149,8 @@ describe("each row against the PRODUCTION_SOURCE_KINDS rule", () => {
 
 describe("the rows fed to the real stacks", () => {
   it("production's web stack is made with its row (the production source kinds rule runs at synth)", () => {
-    expect(webServerEnv("production").vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,openrouter");
-    expect(contextArgs("production", filled, {})).toEqual({ rovaraCloudApp: "production", agentxRegion: "us-east-1", rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai,openrouter" });
+    expect(webServerEnv("production").vars[CLOUD_AI_SOURCE_KINDS_ENV]).toBe("openai,bedrock,openrouter");
+    expect(contextArgs("production", filled, {})).toEqual({ rovaraCloudApp: "production", agentxRegion: "us-east-1", rovaraModelGatewayProductAi: "on", rovaraAiSourceKinds: "openai,bedrock,openrouter" });
   });
 
   it("beta's web stack is made with its row and the deploy account", () => {

@@ -15,7 +15,7 @@
       "region": "us-east-1",
       "deployAccount": null,
       "codeUrl": "https://3m38w35kz2.execute-api.us-east-1.amazonaws.com",
-      "aiSourceKinds": "openai,openrouter",
+      "aiSourceKinds": "openai,bedrock,openrouter",
       "productAi": "on",
       "rovaraAiExempt": null,
       "pending": []
