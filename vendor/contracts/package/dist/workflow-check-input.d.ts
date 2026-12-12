@@ -17,6 +17,8 @@ export declare function hasHiddenCharacter(value: string): boolean;
  * blanks (U+3164, U+2800, U+115F, U+1160, U+FFA0) and the tag block (U+E0000 to U+E007F). Review 1211: the format characters alone let a blank that renders as nothing through.
  */
 export declare const HIDDEN_CHARACTER_CLASS = "\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}\\u{FE00}-\\u{FE0F}\\u{3164}\\u{2800}\\u{115F}\\u{1160}\\u{FFA0}\\u{E0000}-\\u{E007F}";
+/** The text without any invisible character: for a NAME shown to a person (a CI step's name, a check's label), which is cleaned rather than refused; a plan being accepted refuses them (`proposedCheckProblem`). */
+export declare function withoutHiddenCharacters(value: string): string;
 /** A plain program name, or a `./` path inside the repository. */
 export declare function proposedCheckExecutableAllowed(value: string): boolean;
 export declare const WorkflowProposedCheckInputSchema: z.ZodObject<{
@@ -94,6 +96,18 @@ export declare function builtinFileCheckShapeOf(command: {
  * absolute path, `..`, a secret file or a control character would read what a file check may not).
  */
 export declare function builtinFileCheckOf(command: {
+    executable: string;
+    args: readonly string[];
+}): {
+    kind: WorkflowBuiltinCheckKind;
+    text: string;
+    path: string;
+} | undefined;
+/**
+ * The same reading as `builtinFileCheckOf` for the one job of NAMING a check: a text or file holding an invisible character is still a built-in file check, so its plain name can drop the character
+ * (`plainCheckLabel`). Only a plan being accepted refuses the character (`builtinFileCheckOf`, the structured schema, `proposedCheckProblem`); showing a name never refuses it.
+ */
+export declare function builtinFileCheckForDisplayOf(command: {
     executable: string;
     args: readonly string[];
 }): {
