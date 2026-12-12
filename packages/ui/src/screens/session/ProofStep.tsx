@@ -1,5 +1,5 @@
 import type { ProofRowModel, ProofState, ReadProofFailure, ReadProofItem, ReadProofRequirements, ReadRequirement, RequirementRowModel } from "../../api/work.js";
-import { PROOF_FAILURES_SHOWN, checksStillRunning, countedRequirements, provenCount, requirementRows, requirementsNotListed, requirementsWords } from "../../api/work.js";
+import { PROOF_FAILURES_SHOWN, checksStillRunning, countedRequirements, isNotChangingCheck, provenCount, requirementRows, requirementsNotListed, requirementsWords } from "../../api/work.js";
 import { EvalResult } from "../../design/EvalResult.js";
 import { StatusPill, type StatusTone } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -73,11 +73,13 @@ export function ProofStep({ rows, items, heading = "Proof", failures = [], failu
  const [proven, total] = provenCount(rows), counted = countedRequirements(requirements), commit = items.find(item => item.commit !== undefined)?.commit, stale = rows.some(row => row.state === "stale");
  // Checks with a note ("Couldn't run", "Already failing") are said once, above the table, so "Also checked" leaves them out.
  const also = items.filter(item => item.criterionIds.length === 0 && item.couldntRun === undefined && item.alreadyFailing !== true);
+ const guards = items.filter(item => isNotChangingCheck(item) && item.couldntRun === undefined && item.alreadyFailing !== true);
  return <section aria-label={heading} className="rv-proof">
   <div className="rv-section-head"><h3>{heading}</h3><span>{counted === undefined ? total === 0 ? "No criteria yet" : <StatusPill tone={proven === total ? "ok" : "idle"} label={`${proven} of ${total} criteria proven`} /> : <><StatusPill tone={counted.proven === counted.total ? "ok" : "idle"} label={requirementsWords(counted)} />{checksStillRunning(rows) && <> <StatusPill tone="run" label="Still running" /></>}</>}</span></div>
   {commit !== undefined && <p className="rv-muted rv-proof-note">Checked on commit <span className="mono">{commit.slice(0, 7)}</span>. {stale ? "Some of it ran on older code and is out of date." : "A new push makes this proof out of date until the checks run again."}</p>}
   <CheckNotes items={items} project={project} />
   {counted !== undefined ? <RequirementsTable requirements={counted} plan={plan} items={items} /> : rows.length > 0 && <ProofTable caption="Proof for each acceptance criterion" first="Criterion">{rows.map(row => <ProofRow key={row.criterion.id} row={row} />)}</ProofTable>}
+  {guards.length > 0 && <p className="rv-muted rv-proof-also" data-testid="not-changing-checks"><b>Not changing (regression guards, not proof).</b> {guards.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
   {also.length > 0 && <p className="rv-muted rv-proof-also"><b>Also checked.</b> {also.map((item, index) => <span key={item.id}>{index > 0 ? " · " : ""}<VisibleText text={item.title} />{item.verdict === "fail" ? " (failed)" : ""}</span>)}</p>}
   <FailingTests failures={failures} notListed={failuresNotListed} />
  </section>;

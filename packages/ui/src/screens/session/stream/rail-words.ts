@@ -1,10 +1,12 @@
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { rovaraWords } from "../../../text/rovara-words.js";
+import { stepOfStage } from "../../../text/step-names.js";
+import { GETTING_READY_WORDS } from "../../../text/machine-start.js";
 
 // Plain words for the session page: what a tool call did in one line, the files it touched as repo-relative paths, and the JSON that stays behind a "Details" toggle.
 
 /** The steps Rovara runs for every task, in the words a person uses. Any other step reads as its own name with the underscores gone. */
-const STEP_NAMES: Readonly<Record<string, string>> = { prepare: "Getting the project ready", prepare_build: "Installing dependencies for the build", task: "Working on the task", plan_critic: "Checking the plan", publish: "Pull request" };
+const STEP_NAMES: Readonly<Record<string, string>> = { prepare: GETTING_READY_WORDS, prepare_build: "Installing dependencies for the build", task: "Working on the task", plan_critic: "Checking the plan", publish: "Pull request" };
 /** A step's worker name as words: `plan_critic` reads "Checking the plan", an unlisted `deploy_check` reads "Deploy check". */
 export function stepWords(label: string): string { return STEP_NAMES[label.trim().toLowerCase()] ?? spaced(label); }
 /** A worker or tool name with its underscores gone and a capital first letter. */
@@ -27,13 +29,13 @@ const STAGE_ACTIONS: Readonly<Record<string, string>> = {
  UNDERSTAND: "understanding the request", PLAN: "writing the plan", PLAN_CRITIQUE: "checking the plan", PLAN_REVIEW: "waiting for the plan review", IMPLEMENT: "building the change", VERIFY: "checking the change",
  REVIEW: "reviewing the change", PULL_REQUEST: "opening the pull request", WAIT_FOR_MERGE: "waiting for the merge", MERGED: "merging",
 };
-const stageAction = (stage: string): string => STAGE_ACTIONS[stage] ?? (stage.replace(/[_-]+/gu, " ").trim().toLowerCase() || "the task");
+const stageAction = (stage: string): string => STAGE_ACTIONS[stage.trim().toUpperCase()] ?? (stage.replace(/[_-]+/gu, " ").trim().toLowerCase() || "the task");
+/** "Rovara is understanding the request.": what Rovara is doing at a stage, as a sentence (never the stage's code). */
+export const stageDoingWords = (stage: string): string => "Rovara is " + stageAction(stage) + ".";
 /** Code's own progress line for a stage: "Now at UNDERSTAND". It is a stage code, not words. */
 const NOW_AT_STAGE = /^Now at ([A-Z][A-Z_]*)$/u;
 /** Whether a timeline line is Code's "Now at <STAGE>" line (the one that, on a stopped task, says where it stopped). */
 export const isNowAtStage = (text: string): boolean => NOW_AT_STAGE.test(text.trim());
-/** The project's How we work name for each workflow stage (the same names as "Where this task is"). */
-const STAGE_STEP_NAMES: Record<string, string> = { UNDERSTAND: "Understand", PLAN: "Plan", PLAN_CRITIQUE: "Plan check", PLAN_REVIEW: "Plan approval", IMPLEMENT: "Build", VERIFY: "Check", REVIEW: "Review", PULL_REQUEST: "Pull request", WAIT_FOR_MERGE: "Pull request", MERGED: "Merged" };
 /**
  * Code's "Now at <STAGE>" line in words: "Now at Build" while the task goes on, and where it ended once it did ("Failed at Build" / "Stopped at Build"). Any other line is returned as it is.
  * A stage this build has no name for reads as its own words in lower case, never as the code.
@@ -41,7 +43,7 @@ const STAGE_STEP_NAMES: Record<string, string> = { UNDERSTAND: "Understand", PLA
 export function stageLineWords(text: string, ended?: "failed" | "stopped"): string {
  const stage = NOW_AT_STAGE.exec(text.trim());
  if (stage === null) return text;
- const name = STAGE_STEP_NAMES[stage[1]!] ?? stageAction(stage[1]!);
+ const name = stepOfStage(stage[1]!) ?? stageAction(stage[1]!);
  return (ended === "failed" ? "Failed at " : ended === "stopped" ? "Stopped at " : "Now at ") + name;
 }
 
@@ -372,21 +374,6 @@ export function changedFileRows(served: readonly { repository: string; path: str
   if (!rows.has(key)) rows.set(key, repository === undefined ? { path: file.path } : { repository, path: file.path });
  }
  return [...rows.values()];
-}
-
-/** A bare "Approved" line (a decision's own word, with nothing saying what it was). */
-export const isBareApproval = (text: string): boolean => /^approved\.?$/iu.test(text.trim());
-const APPROVAL_WHAT = { plan: "the plan", requirements: "the requirements", design: "the design", pull_request: "the pull request" } as const;
-/** What a bare "Approved" line was, from the task's decisions: "You approved the requirements", for the decision nearest in time (within ten minutes); "A decision was approved." when none is known. */
-export function approvalWords(at: string, entries: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }>): string {
- const time = Date.parse(at);
- let best: { what: string; gap: number } | undefined;
- for (const entry of entries) {
-  if (entry.kind !== "approval" || entry.outcome !== "approved" || entry.what === undefined || !Object.hasOwn(APPROVAL_WHAT, entry.what)) continue;
-  const gap = Math.abs(Date.parse(entry.at) - time);
-  if (!Number.isNaN(gap) && gap <= 600_000 && (best === undefined || gap < best.gap)) best = { what: entry.what, gap };
- }
- return best === undefined ? "A decision was approved." : "You approved " + APPROVAL_WHAT[best.what as keyof typeof APPROVAL_WHAT] + ".";
 }
 
 /** The parts of a message the feed draws: `messageParts` without the plan's JSON, which only the Plan panel reads (`draftPlanOf`). */

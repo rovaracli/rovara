@@ -1,4 +1,4 @@
-import { mergeTaskMoney, parseTaskMoneyV1, parseTaskView, queuedLine, type OneTaskView, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type OneTaskView, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
@@ -13,7 +13,7 @@ import { nextWords } from "../text/task-words.js";
 import { startedFromText } from "./started-from.js";
 import { allPullsMerged, taskMerged } from "./task-merged.js";
 import { endedWords } from "./ended-words.js";
-import { MACHINE_START_WORDS } from "../text/machine-start.js";
+import { GETTING_READY_WORDS, MACHINE_START_WORDS } from "../text/machine-start.js";
 
 export type Tone = "wait" | "run" | "ok" | "bad" | "idle";
 export type Group = "you" | "run" | "others" | "stopped" | "done" | "involved";
@@ -44,7 +44,7 @@ const records = (value: unknown): Array<Record<string, unknown>> => (Array.isArr
 export interface QueueHolder { taskId: string; sessionId?: string | undefined; title: string; needsPerson: boolean }
 export interface ReadTask {
  /** ONE-PLAN 1210: Code's task view for this row, when Code sends one (read tolerantly). While it is here the row says its status word, headline and action and works out none of its own. */
- view?: OneTaskView | undefined;
+ view?: TaskRowView | undefined;
  /** L4-U5: the one evidence line when Rovara re-checked the project's setup for this task (Code's fixed words); absent when there was no drift. */
  setupRecheck?: string | undefined;
  money?: TaskMoneyV1 | undefined;
@@ -162,7 +162,8 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("startedFrom", startedFromText(raw["startedFrom"])),
  ...opt("limitLoweredWords", ((words) => (words !== undefined && words.length > 0 && words.length <= 200 && !/[\p{Cc}\p{Cf}]/u.test(words) ? words : undefined))(str(raw["limitLoweredWords"]))),
   ...opt("queuePosition", ((position) => (position !== undefined && Number.isInteger(position) && position >= 1 ? position : undefined))(num(raw["queuePosition"]) ?? (isRecord(raw["queue"]) ? num(raw["queue"]["position"]) : undefined))),
-  ...opt("view", parseTaskView(raw["view"])),
+  // W1211-01/02/09: a list row carries Code's ROW view (the core: status, headline, action, stop, wait), never the whole task page's view; read with the page's schema every row lost its view.
+  ...opt("view", parseTaskRowView(raw["view"])),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   workflow: workflow === undefined ? undefined : { ...opt("stage", str(workflow["stage"])), ...opt("state", str(workflow["state"])), ...opt("revision", num(workflow["revision"])), ...opt("path", str(workflow["path"])), ...opt("outcome", str(workflow["outcome"])), ...opt("blockReason", str(workflow["blockReason"])), ...opt("round", num(workflow["round"])) },
   pullRequests: records(raw["pullRequests"]).map(pull => ({ ...opt("repository", str(pull["repository"])), ...opt("number", num(pull["number"])), ...opt("url", str(pull["url"])), ...opt("state", str(pull["state"])) })),
@@ -247,14 +248,14 @@ export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFai
 /** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
 export interface ReadProofRequirements { total: number; proven: number; results: ReadRequirementResult[] }
 /** One requirement's result as Code's table words it: `proven`, `passed` (passed its checks, not proven), `failed`, `partly_tested`, `not_tested`. `basis: "file_content"` marks one proven by reading the file. */
-export interface ReadRequirementResult { id: string; result: string; basis?: string }
+export interface ReadRequirementResult { id: string; result: string; basis?: string; /** Code's words for the requirement, and why it is not proven (the record's own reason), when sent. */ title?: string; reason?: string }
 export function readProofRequirements(body: unknown): ReadProofRequirements | undefined {
  const sent = isRecord(body) ? body["requirements"] : undefined;
  if (!isRecord(sent)) return undefined;
  const total = num(sent["total"]), proven = num(sent["proven"]);
  if (total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total) return undefined;
  // Each requirement's result as Code sent it; a row with no id or result is left out (the page then says how many are not listed).
- const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }) }]; });
+ const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]), title = str(row["title"])?.trim(), reason = str(row["reason"])?.trim(); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }), ...(title === undefined || title === "" ? {} : { title: title.slice(0, 500) }), ...(reason === undefined || reason === "" ? {} : { reason: reason.slice(0, 300) }) }]; });
  return { total, proven, results };
 }
 /** A review that is not rated to block (Code: no silent weak gate): its role, the model, the rating, and Code's own sentence with what to change. Shown as sent; a row missing a part is left out. */
@@ -322,7 +323,6 @@ export function stepOf(task: ReadTask): Step {
 }
 const isOpen = (task: ReadTask): boolean => task.workflow !== undefined && task.workflow.state !== "COMPLETE" && (task.status === "RUNNING" || task.status === "SUCCEEDED" || task.status === undefined);
 /** What the row says for a task that is starting and not queued: its machine is booting or preparing. */
-export const STARTING_ROW_WORDS = "Getting ready";
 /** What a merge card's row says. The list does not read whether the pull request still waits on another person's approval (the task page does), so it says what is true either way: the pull request is open (G1204-64). */
 const MERGE_NEED = "Pull request open";
 export function needWords(decision: ReadDecision, path: WorkRow["path"]): string {
@@ -368,7 +368,7 @@ export function workRow(task: ReadTask, decision: ReadDecision | undefined, now:
  // Waiting in the person's line (Code 1.21): nothing runs yet and nothing is spent; the row says where it stands.
  if (waitsInLine(task) && task.queueLine !== undefined) return { ...base, ...none, group: "run", tone: "idle", line: task.queueLine };
  // STARTING with no queue line is not a wait in line: the machine is booting or preparing the workspace. "In the queue" is only said with the served queue line above.
- if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: STARTING_ROW_WORDS };
+ if (task.status === "STARTING") return { ...base, ...none, group: "run", tone: "idle", line: GETTING_READY_WORDS };
  return { ...base, ...none, group: "run", tone: isOpen(task) || task.status === "RUNNING" ? "run" : "idle", line: stage === undefined ? "Working" : stageLine(stage, quick) ?? "Working" };
 }
 /**
@@ -522,12 +522,12 @@ export function useOrgSpend(admin: boolean = true) { const api = useWorkReads();
 
 /** Where a row with Code's task view is listed, and how it reads: the six status words map to the list's groups one to one; the line is Code's headline; "needs" is the view's own action for this person. */
 const VIEW_GROUPS: Readonly<Record<OneTaskView["status"], Group>> = { needs_you: "you", working: "run", queued: "run", waiting: "others", done: "done", stopped: "others" };
-function viewRow(view: OneTaskView, base: Omit<WorkRow, "group" | "tone" | "need" | "line" | "waitingSince" | "stale">, now: Date): WorkRow {
+function viewRow(view: TaskRowView, base: Omit<WorkRow, "group" | "tone" | "need" | "line" | "waitingSince" | "stale">, now: Date): WorkRow {
  // A task whose machine is starting says only that (never Code's "Building. Running tests" headline, which is about a step that has not begun).
  const starting = base.task.status === "STARTING" && !waitsInLine(base.task) && (view.status === "working" || view.status === "queued");
  const mine = view.status === "needs_you" || (view.status === "stopped" && view.move.who === "you");
  const group: Group = mine ? "you" : VIEW_GROUPS[view.status];
  const tone: Tone = view.status === "needs_you" ? "wait" : view.status === "stopped" ? (mine ? "bad" : "idle") : view.status === "done" ? (view.outcome === "closed" ? "idle" : "ok") : view.status === "working" ? "run" : "idle";
- const waitingSince = view.wait?.since ?? view.updatedAt;
+ const waitingSince = view.wait?.since ?? base.task.updatedAt;
  return { ...base, group, tone, need: mine ? (view.stop?.action ?? view.action)?.label : undefined, line: starting ? MACHINE_START_WORDS : view.headline, waitingSince, stale: mine && now.getTime() - Date.parse(waitingSince) >= DAY_MS };
 }

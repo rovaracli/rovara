@@ -221,7 +221,7 @@ it("the task's runEstimateFromPlan makes the plan card say 'This plan' even when
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE, runEstimateFromPlan: true });
  const text = screen.getByTestId("approval-cost").textContent ?? "";
  expect(text).toContain("This plan: about $1.20 to $2.80");
- expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(text).toContain("Limit if you approve: $3.90.");
 });
 it("without the field and without the words, the older whole-task Estimate line stays", () => {
  approvalOf(PLAIN_NEXT, { runEstimate: ESTIMATE });
@@ -243,7 +243,7 @@ it("the plan panel reads the field too", () => {
  const f = fakeHost(async () => ({ status: 404, body: {} }));
  renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session: { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never, task }) }));
  expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90.");
 });
 it("the task reader keeps runEstimateFromPlan, and reads an unreadable one as absent", () => {
  const base: Json = { taskId: "11111111-1111-4111-8111-111111111111", title: "t", project: "web", status: "RUNNING", startingRevision: 1, client: "web", shared: false, createdAt: "2026-12-03T10:00:00.000Z", updatedAt: "2026-12-03T10:00:00.000Z", events: [] };

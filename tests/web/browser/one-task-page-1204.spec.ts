@@ -55,7 +55,7 @@ test("the Now bar holds the decision with Approve inline, stays put, and shows t
   await expect(bar.getByText("Approve this plan and start the build?")).toBeVisible();
   const approve = bar.getByRole("button", { name: "Approve", exact: true });
   await expect(approve).toBeInViewport({ ratio: 1 });
-  await expect(bar.getByRole("button", { name: "Request changes" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Ask for changes" })).toBeVisible();
   const toTop = () => page.evaluate(() => { window.scrollTo(0, 0); for (const element of document.querySelectorAll("*")) element.scrollTop = 0; });
   await toTop();
   // The bar is above the stage row and the story.
@@ -66,7 +66,7 @@ test("the Now bar holds the decision with Approve inline, stays put, and shows t
   await expect.poll(() => waiting.sent).toEqual(["approve"]);
   // The decision's buttons are gone; since the one-card settle (415188322) the bar keeps the receipt in the card's place instead of emptying.
   await expect(bar.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
-  await expect(bar.getByRole("button", { name: "Request changes" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Ask for changes" })).toHaveCount(0);
   await expect(bar.getByTestId("decision-settled")).toContainText(/^Approved by you/u);
   // The bar is still there, in the same place, saying what is going on.
   await expect(bar).toBeVisible();
@@ -82,8 +82,8 @@ test("the stage row is the menu: a stage opens its work in the side panel, and t
   const task = new SessionPage(page);
   await expect(task.stageRow).toBeVisible();
   const names = await task.stageRow.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => (tab.textContent ?? "").split(":")[0]));
-  expect(names).toEqual(["Plan", "Changes", "Check", "Review"]);
-  for (const [label, hash] of [["Changes", "#changes"], ["Check", "#checks"], ["Review", "#pull-request"], ["Plan", "#plan"]] as const) {
+  expect(names).toEqual(["Plan", "Build", "Check", "Review"]);
+  for (const [label, hash] of [["Build", "#changes"], ["Check", "#checks"], ["Review", "#pull-request"], ["Plan", "#plan"]] as const) {
     await task.stage(label).click();
     await expect(task.stage(label)).toHaveAttribute("aria-selected", "true");
     await expect(task.panel.getByRole("region", { name: label, exact: true })).toBeVisible();

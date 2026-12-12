@@ -37,14 +37,27 @@ const DESIGN = {
 const served = (body: unknown = DESIGN) => fakeHost(async r => r.path.endsWith("/documents/design") ? { status: 200, body } : { status: 404, body: {} });
 const noActions: DecisionCardActions = { onOpenEvidence: async () => undefined, onApprove: async () => ({ kind: "decided", outcome: "approved" }), onReject: async () => ({ kind: "decided", outcome: "rejected" }), onStale: () => undefined };
 
-it("G1204-94 the design card lists what it covers, how it works, the files and what stays, from the design document", async () => {
+it("W1211-34 the design card shows the design record's approach, what changes and the risks, never the requirement lines again", async () => {
+ const record = { approach: "Retry in the charge client with a backoff; the gateway is not touched.", changes: [{ area: "repo/shop/src/retry.ts", change: "add the backoff loop", why: "one place for retries" }], risks: [{ risk: "A slow gateway holds a retry open.", mitigation: "a 30 s cap" }], covers: [{ requirementId: "1" }] };
+ const f = served({ ...DESIGN, design: record }), query = createQueryClient();
+ const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId: TASK, runEstimate: undefined } as never, decision: designCard() }) }) }) }));
+ await waitFor(() => expect(screen.getByRole("list", { name: "Approach" })).toBeTruthy());
+ expect(screen.getByRole("list", { name: "Approach" }).textContent).toBe("Retry in the charge client with a backoff; the gateway is not touched.");
+ expect(screen.getByRole("list", { name: "What changes" }).textContent).toBe("src/retry.ts: add the backoff loop");
+ expect(screen.getByRole("list", { name: "Risks" }).textContent).toBe("A slow gateway holds a retry open. (a 30 s cap)");
+ expect(screen.queryByRole("list", { name: "What you are approving" })).toBeNull();
+ expect(screen.queryByRole("list", { name: "How it will work" })).toBeNull();
+ expect(document.body.textContent).not.toContain("The retry waits longer each time.");
+ view.unmount();query.clear();
+});
+
+it("G1204-94 an older design (no design record) shows its files and what stays, not the requirement lines", async () => {
  const f = served(), query = createQueryClient();
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MantineDesktopArea, { children: h(ApprovalContext, { session: { money: undefined } as never, task: { taskId: TASK, runEstimate: undefined } as never, decision: designCard() }) }) }) }));
- await waitFor(() => expect(screen.getByRole("list", { name: "What you are approving" })).toBeTruthy());
- expect(within(screen.getByRole("list", { name: "What you are approving" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["Payments that time out are retried.", "A payment is never charged twice."]);
- expect(within(screen.getByRole("list", { name: "How it will work" })).getAllByRole("listitem").map(item => item.textContent)).toEqual(["The retry waits longer each time.", "Three tries at most, then the failure is shown."]);
+ await waitFor(() => expect(screen.getByRole("group", { name: "Files that change" })).toBeTruthy());
  expect(screen.getByRole("group", { name: "Files that change" }).textContent).toBe("src/retry.ts, src/charge.ts");
  expect(screen.getByRole("group", { name: "Not changing" }).textContent).toBe("The refund flow stays as it is.");
+ expect(screen.queryByRole("list", { name: "What you are approving" })).toBeNull();
  expect(document.body.textContent).not.toContain("schemaVersion");
  view.unmount();query.clear();
 });
@@ -113,8 +126,8 @@ it("G1204-94 the design sits INSIDE the card, under its question and above its b
  const approve = within(frame as HTMLElement).getByRole("button", { name: "Approve" });
  expect(frame.querySelector(".rv-decision-question")!.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  expect(context.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
- expect(within(frame as HTMLElement).getByRole("button", { name: /Request changes/ })).toBeTruthy();
- expect(within(context).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["What you are approving", "How it will work", "Files that change", "Not changing"]);
+ expect(within(frame as HTMLElement).getByRole("button", { name: /Ask for changes/ })).toBeTruthy();
+ expect(within(context).getAllByRole("heading", { level: 4 }).map(heading => heading.textContent)).toEqual(["Files that change", "Not changing"]);
  expect(screen.getByRole("group", { name: "Files that change" }).textContent).toContain("a.ts, b.ts, c.ts");
  expect(screen.getByRole("group", { name: "Files that change" }).textContent).not.toContain("d.ts");
  // Code's own "Files named" chip is not drawn a second time under the files.

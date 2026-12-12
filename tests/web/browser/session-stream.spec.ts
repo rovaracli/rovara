@@ -111,7 +111,7 @@ test("the session page's right-hand list shows the task's real plan, changes, ch
   const stream = page.getByTestId("session-stream");
   await expect(stream).toBeVisible();
   const rail = page.getByRole("complementary", { name: "About this session" });
-  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Changes", /1 file changed/u], ["Check", /Checks that ran: 2/u], ["Review", /acme\/seller-intel #3/u], ["Activity", /Reported what the plan check found/u], ["People", /Owner/u]];
+  const panels: Array<[string, RegExp]> = [["Plan", /Add the seller intel summary/u], ["Build", /1 file changed/u], ["Check", /Checks that ran: 2/u], ["Review", /acme\/seller-intel #3/u], ["Activity", /Reported what the plan check found/u], ["People", /Owner/u]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [name, content] of panels) {
@@ -123,7 +123,7 @@ test("the session page's right-hand list shows the task's real plan, changes, ch
       await expect(panel).not.toContainText("No checks");
       // Nothing on the page shows raw JSON until Details is pressed.
       expect(await stream.innerText()).not.toContain("{\"");
-      if (name === "Changes") await expect(panel.getByRole("listitem")).toHaveCount(1);
+      if (name === "Build") await expect(panel.getByRole("listitem")).toHaveCount(1);
       if (process.env.RAIL_SHOTS_DIR !== undefined) await page.screenshot({ path: `${process.env.RAIL_SHOTS_DIR}/${name.toLowerCase().replace(" ", "-")}-${scheme}.png`, fullPage: true });
     }
   }

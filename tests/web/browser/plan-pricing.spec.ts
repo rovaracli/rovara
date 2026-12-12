@@ -93,7 +93,7 @@ test("the plan card says 'This plan' and the limit if you approve when the plan 
   await expect(cost).toContainText("This plan: about $1.20 to $2.80");
   await expect(cost).not.toContainText("Estimate:");
   // One limit line, from the card's choices, in place of "Task limit: now / once you approve".
-  await expect(page.getByText("Limit if you approve: $3.90 (spent so far plus up to)")).toHaveCount(1);
+  await expect(page.getByText("Limit if you approve: $3.90.")).toHaveCount(1);
   await expect(page.getByText(/Task limit: .* once you approve/u)).toHaveCount(0);
 });
 

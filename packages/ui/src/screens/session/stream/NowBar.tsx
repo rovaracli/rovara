@@ -21,6 +21,7 @@ import { useRegisterTaskStopSlot } from "../task-slots.js";
 import { stopRecordOf } from "../stop-record.js";
 import { BlockedCard } from "./BlockedCard.js";
 import { MachineStartNote } from "../../task-view/MachineStartNote.js";
+import { GETTING_READY_WORDS } from "../../../text/machine-start.js";
 
 const PrFeedbackCard = lazy(async () => ({ default: (await import("../PrFeedbackCard.js")).PrFeedbackCard }));
 /** The statuses in which the agent itself is at work (the others that are still open wait on a person or are paused). */
@@ -87,7 +88,7 @@ function PromptDock({ session, task, card, receipt, taskHref, onDecided, readFai
    : ended !== undefined ? <p>{ended !== "" && <VisibleText text={ended} />}{made && <>{ended !== "" && " "}<Link to={taskHref + "#changes"}>See the changes, proof and pull request</Link></>}</p>
    : session.status === "waiting" && task?.queue !== undefined ? <p>Nothing needs you. It starts by itself.</p>
    // A task whose machine is still starting (no step yet) says so in one calm line, not "Rovara is working" over nothing (text/machine-start.ts).
-   : session.status === "starting" && session.step === undefined ? <><p data-now-title="">Getting ready</p><MachineStartNote startedAt={session.createdAt} />{session.you.actions.includes("stop") && <NowStop />}</>
+   : session.status === "starting" && session.step === undefined ? <><p data-now-title="">{GETTING_READY_WORDS}</p><MachineStartNote startedAt={session.createdAt} />{session.you.actions.includes("stop") && <NowStop />}</>
    : WORKING.has(session.status) ? <><p data-now-title="">Rovara is working</p><p>{session.status === "starting" ? "Setting up the workspace. " : session.step === undefined ? "" : <><VisibleText text={session.step} />. </>}Nothing needs you right now.</p>{session.you.actions.includes("stop") && <NowStop />}</>
    : <p><VisibleText text={statusWords(session.status)} />.</p>}
  </div>;

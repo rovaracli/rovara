@@ -74,7 +74,7 @@ it("Plan shows the plan the task page shows: its version, approval, summary, req
 
 it("Changes lists each file the agent edited once, repo-relative, with the pull request's diff one press away", async () => {
  const f = mount();
- const panel = await open("Changes");
+ const panel = await open("Build");
  await waitFor(() => expect(within(panel).getAllByRole("listitem")).toHaveLength(1));
  expect(within(panel).getByRole("listitem").textContent).toContain("README.md");
  expect(panel.textContent).not.toContain("repo/seller-intel");

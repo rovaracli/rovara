@@ -50,9 +50,13 @@ export function DraftReady({ view, sessionId }: { view: OneTaskView; sessionId: 
  const host = useAppHost(), client = useQueryClient(), drafts = draftsOf(view);
  const key = ["task-view", sessionId, "drafts", drafts.map(pr => pr.repo + "#" + String(pr.number)).join(",")] as const;
  const read = useQuery({ queryKey: key, enabled: drafts.length > 0, retry: false, refetchOnWindowFocus: false, staleTime: 20_000, queryFn: () => createSessionActions(host).mergeReadiness(sessionId) });
- const lines = drafts.length === 0 ? [] : read.data?.draft ?? [];
+ return <DraftLines sessionId={sessionId} lines={drafts.length === 0 ? [] : read.data?.draft ?? []} onDone={() => { void client.invalidateQueries({ queryKey: taskViewKey(sessionId), exact: true });void client.invalidateQueries({ queryKey: ["task-view", sessionId, "drafts"] }); }} />;
+}
+
+/** Code's draft lines, each with its button when Code offers it: the one way any page shows a draft's reason, so the sentence ("you can mark it ready yourself") and the button always come together (W1211-15). */
+export function DraftLines({ sessionId, lines, onDone }: { sessionId: string; lines: readonly DraftLineView[]; onDone: () => void }) {
  if (lines.length === 0) return null;
  return <Stack component="section" gap={8} my={12} aria-label="Draft pull requests" data-testid="task-view-drafts">
-  {lines.map(line => <DraftRow key={line.repositoryId + "#" + String(line.number) + "@" + line.headSha} sessionId={sessionId} line={line} several={lines.length > 1} onDone={() => { void client.invalidateQueries({ queryKey: taskViewKey(sessionId), exact: true });void client.invalidateQueries({ queryKey: ["task-view", sessionId, "drafts"] }); }} />)}
+  {lines.map(line => <DraftRow key={line.repositoryId + "#" + String(line.number) + "@" + line.headSha} sessionId={sessionId} line={line} several={lines.length > 1} onDone={onDone} />)}
  </Stack>;
 }

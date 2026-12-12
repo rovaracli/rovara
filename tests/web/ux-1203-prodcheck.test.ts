@@ -9,9 +9,7 @@ import { approvalCostLine, rangeWords } from "../../packages/ui/src/screens/sess
 import { failedSteps, toolMisuse } from "../../packages/ui/src/screens/session/stream/critic-text.js";
 import { ToolCallLine } from "../../packages/ui/src/screens/session/stream/ToolCallLine.js";
 import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
-import { claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { draftPlanOf } from "../../packages/ui/src/screens/session/stream/RailPanels.js";
-import { approvalWords, isBareApproval } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { chipWords } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
@@ -62,19 +60,12 @@ it("P1203-8 gathers a stage's instructions and technical notes under one header 
  expect(entries.filter(entry => entry.kind === "item" && entry.item.kind === "step")).toHaveLength(1);
 });
 
-it("P1203-5 lists the first three claims, then how many more", () => {
- expect(claimLines(["a", "b"])).toEqual(["a", "b"]);
- expect(claimLines(["a", "b", "c", "d", "e"])).toEqual(["a", "b", "c", "and 2 more"]);
+it("P1203-5 says the estimate and the planning limit on the approval card", () => {
  expect(approvalCostLine(undefined, { lowUsd: 1, highUsd: 3, runLimitUsd: 6 })).toBe("Estimate: about $1.00 to $3.00 · Planning limit $6.00");
  expect(approvalCostLine(undefined, undefined)).toBeUndefined();
 });
 
-it("P1203-7 says what a bare Approved line approved, and shows the agent's draft plan", () => {
- expect(isBareApproval("Approved")).toBe(true);
- expect(isBareApproval("Approved by Sam on GitHub")).toBe(false);
- const entries = [{ kind: "approval", at: "2026-12-03T10:00:30.000Z", what: "requirements", outcome: "approved" }, { kind: "approval", at: "2026-12-03T09:00:00.000Z", what: "design", outcome: "approved" }];
- expect(approvalWords(AT, entries)).toBe("You approved the requirements.");
- expect(approvalWords("2026-12-03T20:00:00.000Z", entries)).toBe("A decision was approved.");
+it("P1203-7 shows the agent's draft plan (what an approval approved is Code's own line now, W1211-31)", () => {
  const plan = { kind: "message", role: "assistant", operationId: "op-1", sequence: 1, at: AT, text: "Here is the plan.\n\n```agentx-plan\n{\"claims\":[]}\n{\"tasks\":[]}\n```" } as SessionActivityItem;
  expect(draftPlanOf([plan])).toContain("claims");
  expect(draftPlanOf([given(1, "op-1")])).toBeUndefined();

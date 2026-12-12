@@ -36,7 +36,7 @@ function mount(entry: Entry, options: Options = {}) {
    if (path === "/v1/app/me") return { status: 200, body: meFixture() };
    if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
    if (path.startsWith("/v1/app/agents?")) return { status: options.rosterStatus ?? 200, body: options.roster ?? agentDirectory() };
-   if (path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: "active", latestRevision: 1, repositories: [], myRole: overview.you.canStartWork ? "contributor" : "viewer", setup: { status: "ready" } })) } };
+   if (path === "/v1/app/projects") throw new Error("Give work must not read the projects list (W1211-03)");
    if (path.endsWith("/machine-size")) return { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } };
    if (path.endsWith("/setup-agent/limits")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
    await options.gate;
@@ -47,8 +47,8 @@ function mount(entry: Entry, options: Options = {}) {
   return (await options.reply?.(request)) ?? started();
  });
  const query = createQueryClient();
- // The nav says nothing about answers: the composer must not need it.
- query.setQueryData(["nav"], navFixture());
+ // The nav says nothing about answers: the composer must not need it. It does carry each project's role: Give work lists the projects it may start in from it (W1211-03), never from the slow projects list.
+ query.setQueryData(["nav"], navFixture({ projects: ["payments", "checkout"].map(name => ({ name, agents: [], ...(overview.you.canStartWork ? { myRole: "contributor" as const } : {}) })) }));
  const initial = options.initial ?? (entry === "page" ? "/app/sessions/new?project=payments" : "/app/projects/payments");
  const routes = h(Routes, {}, h(Route, { path: "/app/sessions/new", element: h(NewSessionScreen, {}) }), h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }));
  const router = h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: routes }) });

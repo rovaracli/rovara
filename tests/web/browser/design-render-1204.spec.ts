@@ -62,7 +62,7 @@ test("the Design panel shows the design, and a requirement chip opens that requi
   await expect(design).not.toContainText("repo/payments/");
   await expect(design).not.toContainText("A payment is never charged twice.");
   await shot(page, "design-panel-full-design");
-  await design.getByRole("link", { name: "Requirement 2" }).click();
+  await design.getByRole("link", { name: "2 A payment is never charged twice." }).click();
   await expect(task.stage("Requirements")).toHaveAttribute("aria-selected", "true");
   const row = task.panel.locator("#requirements-requirement-2");
   await expect(row).toHaveAttribute("data-linked", "true");

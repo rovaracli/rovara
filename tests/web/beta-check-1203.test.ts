@@ -14,7 +14,7 @@ import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCard, EVIDENCE_NOT_RECORDED_WORDS, type DecisionCardActions } from "../../packages/ui/src/design/DecisionCard.js";
 import { DecisionProblems } from "../../packages/ui/src/design/DecisionProblems.js";
 import { planCheckPointsOf, planCheckPointWords } from "../../packages/ui/src/design/plan-check-points.js";
-import { ApprovalContext, claimLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
+import { ApprovalContext, requirementLines } from "../../packages/ui/src/screens/session/stream/ApprovalContext.js";
 import { costLine } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { planApproved } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { groupActivity } from "../../packages/ui/src/screens/session/stream/meta-groups.js";
@@ -56,12 +56,21 @@ it("G1203-25 a failed evidence open says so in plain words and leaves Approve as
  view.unmount();
 });
 
-it("G1203-26 shortens a long claim and lists the first three", () => {
- const long = "x".repeat(300);
- const lines = claimLines([long, "b", "c", "d"]);
+it("G1203-26 shortens a long claim and lists the first three requirements", () => {
+ const long = "x".repeat(300), req = (id: string, title: string) => ({ id, title, criteria: [] });
+ const { lines } = requirementLines([req("1", long), req("2", "b"), req("3", "c"), req("4", "d")]);
  expect(lines[0]!.length).toBe(140);
  expect(lines[0]!.endsWith("…")).toBe(true);
- expect(lines.slice(1)).toEqual(["b", "c", "and 1 more"]);
+ expect(lines.slice(1)).toEqual(["2 b", "3 c", "and 1 more"]);
+});
+
+it("W1211-29 the requirements card lists each requirement's sub-lines and says how many lines are approved", () => {
+ const { lines, count } = requirementLines([
+  { id: "1", title: "A /health route answers 200.", criteria: [{ id: "1.1", when: "", then: "It needs no database.", taskIds: [] }] },
+  { id: "2", title: "A test covers it.", criteria: [{ id: "2.1", when: "the suite runs", then: "the test passes", taskIds: [] }] },
+ ]);
+ expect(lines).toEqual(["1 A /health route answers 200.", "1.1 It needs no database.", "2 A test covers it.", "2.1 When the suite runs, the test passes"]);
+ expect(count).toBe("2 requirements, 4 lines");
 });
 
 it("G1203-26 reads the requirements document for a requirements card (a Full task has no plan yet)", async () => {

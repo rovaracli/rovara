@@ -48,11 +48,11 @@ const READERS: Record<string, Reader> = {
  "People viewer": { you: { level: "view", owner: false, following: false, actions: WATCH }, canMessage: false, card: false, mayMerge: false },
  "channel member": { you: { level: "view", owner: false, following: false, actions: WATCH }, canMessage: false, card: false, mayMerge: false },
 };
-type Control = "box" | "Stop" | "Approve" | "Request changes" | "Merge" | "Comment" | "Resolve";
+type Control = "box" | "Stop" | "Approve" | "Ask for changes" | "Merge" | "Comment" | "Resolve";
 /** What each reader is shown; the stranger (Code refuses the read) is shown nothing. */
 const SEES: Record<string, Control[]> = {
- "owner": ["box", "Stop", "Approve", "Request changes", "Merge", "Comment"],
- "People owner": ["box", "Stop", "Approve", "Request changes", "Comment"],
+ "owner": ["box", "Stop", "Approve", "Ask for changes", "Merge", "Comment"],
+ "People owner": ["box", "Stop", "Approve", "Ask for changes", "Comment"],
  "People commenter": ["Comment"],
  "People viewer": [],
  "channel member": [],
@@ -104,7 +104,7 @@ function shown(): Control[] {
  if (box() !== null) out.push("box");
  if (button(/^Stop/u)) out.push("Stop");
  if (button(/^Approve/u)) out.push("Approve");
- if (button(/^Request changes/u)) out.push("Request changes");
+ if (button(/^Ask for changes/u)) out.push("Ask for changes");
  if (button(/^Merge(?! it)/u)) out.push("Merge");
  if (button(/^Comment/u)) out.push("Comment");
  if (button(/^Resolve/u)) out.push("Resolve");
@@ -222,14 +222,14 @@ describe("Stop and the other buttons come from Code's answer, not from the role"
  it("Approve and Request changes are shown when Code serves the person the card, even without an owner mark; no card, no buttons for the owner", async () => {
   const served = mount({ reader: { ...READERS["People viewer"]!, card: true }, scene: "approval" });
   expect(await within(await screen.findByTestId("session-dock")).findByRole("button", { name: "Approve" })).toBeTruthy();
-  expect(button(/^Request changes/u)).toBe(true);
+  expect(button(/^Ask for changes/u)).toBe(true);
   served.close();
   cleanup();
   const none = mount({ reader: { ...READERS["owner"]!, card: false }, scene: "approval" });
   await screen.findByTestId("session-stream-log");
   await settle();
   expect(button(/^Approve/u)).toBe(false);
-  expect(button(/^Request changes/u)).toBe(false);
+  expect(button(/^Ask for changes/u)).toBe(false);
   none.close();
  });
 

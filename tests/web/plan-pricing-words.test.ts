@@ -38,9 +38,9 @@ it("reads the plan's own price from Code's words, not from a flag the task view 
 });
 
 it("words the plan card's cost lines: the plan's price and the limit approving sets, only what Code served", () => {
- expect(planPricedCostLines({ lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 4 }, { limitUsd: 4.5 })).toEqual(["This plan: about $1.20 to $2.80", "Limit if you approve: $4.50 (spent so far plus up to)"]);
+ expect(planPricedCostLines({ lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 4 }, { limitUsd: 4.5 })).toEqual(["This plan: about $1.20 to $2.80", "Limit if you approve: $4.50."]);
  // No limit on the card: the estimate's own limit (Code worked it out: spent so far plus up to) stands.
- expect(planPricedCostLines({ lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 4 }, {})).toEqual(["This plan: about $1.20 to $2.80", "Limit if you approve: $4.00 (spent so far plus up to)"]);
+ expect(planPricedCostLines({ lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 4 }, {})).toEqual(["This plan: about $1.20 to $2.80", "Limit if you approve: $4.00."]);
  // The card's up-to figure alone (no estimate on the task): the price says the one amount; no limit is guessed.
  expect(planPricedCostLines(undefined, { highUsd: 2.8 })).toEqual(["This plan: about $2.80"]);
  expect(planPricedCostLines(undefined, {})).toEqual([]);
@@ -63,7 +63,7 @@ it("the plan card says 'This plan' and the limit if you approve when the plan wa
 });
 it("says the limit from the estimate when the card carries none of its own", () => {
  renderApproval(card("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request", { costUsd: 2.8 }), { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 });
- expect(screen.getByTestId("approval-cost").textContent).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(screen.getByTestId("approval-cost").textContent).toContain("Limit if you approve: $3.90.");
 });
 function renderChoices(nextText: string) {
  const decision = { card: { id: "approve_plan:11111111-1111-4111-8111-111111111111", kind: "approve_plan", next: { text: nextText }, runLimit: { currentUsd: 1, proposedUsd: 3.9 } }, tabs: undefined, details: [], choices: undefined } as never;
@@ -72,7 +72,7 @@ function renderChoices(nextText: string) {
 it("the card's choices say the limit once, as 'Limit if you approve', in place of the now / once you approve line", () => {
  renderChoices("Builds in 20 to 45 minutes, This plan: about $1.20 to $2.80, and opens a pull request");
  const text = screen.getByTestId("plan-choices").textContent ?? "";
- expect(text).toContain("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(text).toContain("Limit if you approve: $3.90.");
  expect(text).not.toContain("Task limit:");
  expect(text).toContain("I agree Rovara may spend up to $3.90 on this task.");
 });
@@ -111,7 +111,7 @@ function renderPlan(task: never) {
 it("the plan panel gives the plan's price and the limit if you approve while the plan waits (priced from the plan)", () => {
  renderPlan(taskOf("This plan: about $1.20 to $2.80, 20 to 45 minutes", 3.9));
  expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90 (spent so far plus up to)");
+ expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90.");
  expect(document.body.textContent).not.toContain("Estimated cost");
 });
 it("the plan panel calls it the task limit once the plan is no longer waiting for approval", () => {

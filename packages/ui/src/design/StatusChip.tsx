@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from "react";
 import { VisibleText, visibleText } from "./VisibleText.js";
 import "./parts/chips-buttons.css";
+import { GETTING_READY_WORDS } from "../text/machine-start.js";
 
 export type StatusChipState = "answered" | "queued" | "setting_up" | "needs_you" | "waiting_for" | "running" | "checking" | "ready_to_merge" | "done" | "closed" | "waiting" | "merged" | "stopped" | "limit_stopped" | "failed" | "blocked" | "could_not_run" | "not_run" | "didnt_finish" | "didnt_start" | "not_confirmed" | "unknown";
 export type StatusChipProps = { state: Exclude<StatusChipState, "waiting_for"> } | { state: "waiting_for"; waitingFor: string };
 const COPY = {
  queued: { label: "Queued", hue: "idle", icon: "clock", description: "Waiting in line. Starts by itself when a place frees up." },
- setting_up: { label: "Setting up", hue: "running", icon: "setup", description: "Preparing the workspace. No code changed yet." },
+ setting_up: { label: GETTING_READY_WORDS, hue: "running", icon: "setup", description: "Preparing the workspace. No code changed yet." },
  needs_you: { label: "Needs you", hue: "attention", icon: "alert", description: "Waiting for your decision or answer." },
  waiting_for: { label: "Waiting for", hue: "idle", icon: "person", description: "Someone else has to act. Quiet grey: amber is only for work you can resolve." },
  running: { label: "Running", hue: "running", icon: "activity", description: "Working. Nothing needed from you." },

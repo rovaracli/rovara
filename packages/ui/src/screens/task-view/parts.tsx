@@ -12,7 +12,7 @@ import type { PressAnswer, PressExtras, PressPending } from "../../api/task-view
 import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
 import { CARD_WORDS, OVERRIDE_REASON_LIMITS } from "./plan-card.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
-import { STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, usd } from "./words.js";
+import { PROOF_WORDS, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -328,6 +328,22 @@ export function DecisionCard({ tone, head, body, side, ...props }: { tone: strin
  </Box>;
 }
 
+/**
+ * Beta 1211 (W1211-23): the proof beside "Ready to merge", from the merge move itself (`mergeApproval.summary` and `notProven`): the four counts, what changed, why it is or is not safe, and each requirement that is not proven
+ * with its state and reason. A person never merges after reading "Everything required is in" alone. It informs only: the rules below stay the only gate. Nothing when an older Code sends no summary.
+ */
+export function MergeProof({ approval }: { approval: NonNullable<OneTaskView["mergeApproval"]> }) {
+ const summary = approval.summary;
+ if (summary === undefined) return null;
+ const { counts } = summary, parts = [`${PROOF_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, ...(counts.notProven > 0 ? [`${PROOF_WORDS.not_proven} ${String(counts.notProven)}`] : []), ...(counts.couldNotCheck > 0 ? [`${PROOF_WORDS.could_not_check} ${String(counts.couldNotCheck)}`] : []), ...(counts.failed > 0 ? [`${PROOF_WORDS.failed} ${String(counts.failed)}`] : [])];
+ return <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-proof" data-tone={summary.tone}>
+  <Text inherit component="p" fw={600}>{parts.join(" · ")}</Text>
+  {summary.changed !== undefined && <Text inherit component="p" c="dimmed"><VisibleText text={summary.changed} /></Text>}
+  <Text inherit component="p"><VisibleText text={summary.safe} /></Text>
+  {approval.notProven !== undefined && <ul style={{ margin: 0, paddingLeft: 18 }} aria-label="Not proven" data-testid="merge-not-proven">{approval.notProven.map(row => <li key={row.id}><Text span inherit><VisibleText text={stopped(`${row.id} ${row.text}: ${PROOF_WORDS[row.state]}${row.reason === undefined ? "" : `. ${row.reason}`}`)} /></Text></li>)}</ul>}
+ </Stack>;
+}
+
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words and the pictures on the left, the decision column on the right (the proof, the facts, the buttons), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
 export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void }) {
  const primary = view.stop?.action ?? view.action;
@@ -372,6 +388,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
   side={<>
    {proof && <ProofColumn proof={view.proof} />}
    <FactRows rows={[["Changed", changedWords(view.proof.candidate), "changed"], ["Cost", costColumnWords(view.cost), "cost"]]} />
+   {merging && view.mergeApproval !== undefined && <MergeProof approval={view.mergeApproval} />}
    {merging && <MergeRules counts={ask} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
    {actions}{note}
    {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}

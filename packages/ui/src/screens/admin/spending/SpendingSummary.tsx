@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { Group, Progress, Text } from "@mantine/core";
 import { ORG_SPEND_PATH, isNotConnected, readOrgSpend, spendSummary, type OrgSpendRead, type ProjectSpend } from "../../../api/admin-company.js";
 import { SPEND_SPLIT_PATH, readSpendSplit, splitSourceLabel, splitStepRows, stillCounting, whoBills, type SpendSplit, type SplitPart } from "../../../api/admin-spend-split.js";
-import { viewerTime } from "../../../design/viewer-time.js";
+import { clockTime } from "../../session/task-time.js";
 import { ApiError, apiError } from "../../../api/errors.js";
 import { useAppHost } from "../../../host.js";
 import { Banner } from "../../../design/Banner.js";
@@ -63,7 +63,8 @@ const numStyle = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", tex
 /** A right-aligned amount. */
 const Num = ({ children }: { children: React.ReactNode }) => <Text span ta="right" style={numStyle}>{children}</Text>;
 const Muted = ({ children, ...rest }: { children: React.ReactNode; "data-testid"?: string }) => <Text c="dimmed" {...rest}>{children}</Text>;
-const timeOf = (at: number) => (at > 0 ? viewerTime(new Date(at)) : undefined);
+/** The read's time in the shared clock words ("20:57"), as every other page says a time (W1211-27), never the browser's long date and time. */
+const timeOf = (at: number) => (at > 0 ? clockTime(at) : undefined);
 const perMerged = (row: ProjectSpend) => row.mergedCount === undefined ? undefined : row.mergedCount > 0 ? row.spentUsd / row.mergedCount : null;
 function projectColumns(rows: readonly ProjectSpend[], taskCounts: ReadonlyMap<string, number> | undefined): readonly Column<ProjectSpend>[] {
  return [

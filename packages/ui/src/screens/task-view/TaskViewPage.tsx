@@ -3,7 +3,7 @@
 import { MachineStartNote } from "./MachineStartNote.js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Anchor, Box, Flex, Stack, Text, Title } from "@mantine/core";
-import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
+import { DECISION_LABELS, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
 import { Tabs } from "../../design/Tabs.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
@@ -12,7 +12,7 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { ASK_FOR_CHANGES_LABEL, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
+import { MESSAGE_LABEL } from "../session/stream/task-message-words.js";
 import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
@@ -101,7 +101,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
- const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? ASK_FOR_CHANGES_LABEL : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></Box>;
+ const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></Box>;
  return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
   <Flex component="header" direction={phone ? "column" : "row"} align="flex-start" justify="space-between" gap={phone ? 8 : 16}>
    <Box miw={0}>

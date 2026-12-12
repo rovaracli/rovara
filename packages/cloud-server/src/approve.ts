@@ -98,8 +98,8 @@ export async function approvalRoute(
         `<h1>Approve the plan</h1><p><strong>${escape(task.title || "Task")}</strong> in ${escape(task.project)}</p>`
         + `<p class="muted">Plan version ${String(plan.version)}. Read it on the <a href="${sessionLink}">session page</a> before you decide.</p>`
         + `<form method="post"><input type="hidden" name="csrf" value="${escape(context.session.csrf)}"><input type="hidden" name="revision" value="${String(plan.revision)}"><input type="hidden" name="digest" value="${escape(plan.digest)}">`
-        + `<label for="reason">What should change (needed only for Request changes)</label><textarea id="reason" name="reason" maxlength="500"></textarea>`
-        + `<div class="row"><button type="submit" name="decision" value="APPROVE">Approve</button><button type="submit" name="decision" value="REQUEST_CHANGES">Request changes</button></div></form>`,
+        + `<label for="reason">What should change (needed only for Ask for changes)</label><textarea id="reason" name="reason" maxlength="500"></textarea>`
+        + `<div class="row"><button type="submit" name="decision" value="APPROVE">Approve</button><button type="submit" name="decision" value="REQUEST_CHANGES">Ask for changes</button></div></form>`,
         APPROVAL_FORM_SCRIPT);
     }
     // POST: from this origin, with this session's CSRF token, for the plan the page showed.
@@ -108,7 +108,7 @@ export async function approvalRoute(
     // Only after the post is known to be this page's own: Code is asked whether the plan is on a card.
     if (await planDecidedOnCard(context.client, context.session, record.taskId)) return onCard;
     const decision = form.get("decision");
-    if (decision !== "APPROVE" && decision !== "REQUEST_CHANGES") return page(400, "Choose", "<h1>Choose Approve or Request changes</h1>");
+    if (decision !== "APPROVE" && decision !== "REQUEST_CHANGES") return page(400, "Choose", "<h1>Choose Approve or Ask for changes</h1>");
     const reason = (form.get("reason") ?? "").trim();
     if (decision === "REQUEST_CHANGES" && reason === "") return page(400, "Say what should change", `<h1>Say what should change</h1><p><a href="/v1/app/approve/plan-${record.sessionId}">Back</a></p>`);
     if (Number(form.get("revision")) !== plan.revision || form.get("digest") !== plan.digest) {

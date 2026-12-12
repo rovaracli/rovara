@@ -1,8 +1,9 @@
 import { StatusChip, type StatusChipState } from "./StatusChip.js";
 import { VisibleText, visibleText } from "./VisibleText.js";
+import { GETTING_READY_WORDS } from "../text/machine-start.js";
 // Only exact task words opt into the canonical chip; counts, PR metadata and aggregates keep their meaning.
 const CANONICAL: readonly (readonly [string, string, Exclude<StatusChipState, "waiting_for">])[] = [
- ["running", "Running", "running"], ["starting", "Setting up", "setting_up"],
+ ["running", "Running", "running"], ["starting", GETTING_READY_WORDS, "setting_up"],
  ["needs_person", "Needs you", "needs_you"], ["failed", "Failed", "failed"],
  ["succeeded", "Done", "done"], ["stopped", "Stopped", "stopped"],
 ];

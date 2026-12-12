@@ -609,7 +609,7 @@ export const ROUTES: Route[] = [
       return ok({
         me: { developerId: who.developerId, name: who.name, orgRole: who.companyRole, nameChosen: access.nameChosen !== false },
         org: { name: companyNameOf(who) },
-        projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [] })),
+        projects: access.projects.slice(0, 50).map((project) => ({ name: project.name, agents: [], myRole: roleOf(project.access) })),
         shared: { agents: [], sessions: [] },
         // Each turns on as its routes move to Code (phase 2 onwards). Admin: a company owner or admin, never the install administrator.
         features: { localAgents: false, usage: false, admin: isCompanyAdmin(who.companyRole), chains: false, notices: false, describe: false },

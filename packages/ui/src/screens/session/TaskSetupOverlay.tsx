@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Button, Paper, Progress, Stack, Text } from "@mantine/core";
 import { VisibleText } from "../../design/VisibleText.js";
+import { GETTING_READY_WORDS } from "../../text/machine-start.js";
 
-export const SETUP_TITLE = "Setting up your task";
+export const SETUP_TITLE = GETTING_READY_WORDS;
 /** The one step Code reports before a task's first stage: its workspace (the repository and its dev container) is being prepared. */
 export const SETUP_STEP = "Getting the repository and its dev container ready";
 /** Code serves no setup percentage: the bar is the time since the task started against the usual setup time, and the screen says so. */

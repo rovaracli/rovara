@@ -11,7 +11,8 @@ import type { SendResult } from "../../api/client.js";
 import { CODE_TEXT_MAX, createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
 import { useHasNoRunnableChecks, useHowWeWork } from "../../api/how-we-work.js";
-import { useProject, useProjects } from "../../api/projects.js";
+import { useProject } from "../../api/projects.js";
+import { useNav } from "../account/use-nav.js";
 import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
 import { AmberNotice } from "../../design/AmberNotice.js";
@@ -83,11 +84,12 @@ export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this 
 export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
  const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), page = variant === "page";
- const projects = useProjects(page);
+ // The projects come from the read the sidebar already made (W1211-03: the projects list reads each project's setup from Code, about 10 s, only to list names here).
+ const nav = useNav();
  const [selection, setSelection] = useState(fixed ?? initialProject);
  const [agent, setAgent] = useState(initialAgent);
- const projectOptions = page && projects.isSuccess ? projects.data.projects
-  .filter(item => item.status === "active" && projectAllows(item.myRole, "start_tasks") && ProjectOverviewProjectSchema.shape.name.safeParse(item.name).success)
+ const projectOptions = page && nav !== undefined ? nav.projects
+  .filter(item => item.myRole !== undefined && item.myRole !== "unknown" && projectAllows(item.myRole, "start_tasks") && ProjectOverviewProjectSchema.shape.name.safeParse(item.name).success)
   .map(item => ({ value: item.name, label: visibleText(item.name) })) : [];
  const project = fixed ?? (projectOptions.some(item => item.value === selection) ? selection ?? undefined : undefined);
  const overview = useProject(project);
@@ -262,7 +264,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }
  const repositories = overview.data?.project.repositories ?? [];
 
- const noProject = page && projects.isSuccess && projectOptions.length === 0;
+ const noProject = page && nav !== undefined && projectOptions.length === 0;
  const projectError = project !== undefined && overview.isError;
  const cantStartHere = project !== undefined && overview.isSuccess && !projectAllowsStart;
  const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
@@ -282,9 +284,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
   {page && <Flex gap={4} wrap="wrap" align="center">
-   <SessionOptionMenu label="Project" emptyLabel={projects.isPending ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
+   <SessionOptionMenu label="Project" emptyLabel={nav === undefined ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
     options={projectOptions} value={project ?? null} onChange={changeProject} searchable
-    disabled={locked || !projects.isSuccess || projectOptions.length === 0} />
+    disabled={locked || nav === undefined || projectOptions.length === 0} />
   </Flex>}
   {!noProject && <Paper ref={promptRef} component="div" withBorder={!page} p={page ? "sm" : "md"} radius="lg" bg="var(--rv-bg-raised)"
    {...(page ? { bd: promptFocused ? "1px solid var(--rv-border-strong)" : "1px solid var(--rv-border)" } : {})}>
@@ -323,7 +325,6 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}
   {heldBack !== undefined && <Group gap="xs" data-testid="start-held-back"><Text size="sm" role="status">{heldBack + ". Start waits until this clears."}</Text><Button variant="subtle" size="compact-sm" onClick={() => { setRecheck(count => count + 1); }}>Check again</Button></Group>}
   {costChange !== undefined && <Text size="sm" role="status">{costChange}</Text>}
-  {projects.isError && <Text size="sm" role="alert">Couldn't load your projects. <Button variant="subtle" size="compact-sm" onClick={() => { void projects.refetch(); }}>Retry</Button></Text>}
   {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
   {projectError && <Text size="sm" role="alert">Couldn't check whether you can start work on this project. <Button variant="subtle" size="compact-sm" onClick={() => { void overview.refetch(); }}>Retry</Button></Text>}
   {cantStartHere && <Text size="sm" role="alert">You can't start work on this project. Choose another project.</Text>}

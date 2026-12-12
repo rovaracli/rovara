@@ -7,7 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { TodayScreen, OFFER_RETRY_MS } from "../../packages/ui/src/screens/today/TodayScreen.js";
 import { WorkPreviewScreen } from "../../packages/ui/src/screens/work/WorkPreviewScreen.js";
-import { askOf, bodyOf, lackingView, proofCounts, todayOf } from "../../packages/ui/src/api/today.js";
+import { askOf, bodyOf, todayOf } from "../../packages/ui/src/api/today.js";
 import { homeExtras, approvedByWords } from "../../packages/ui/src/api/home-extras.js";
 import { queueRowLine } from "../../packages/ui/src/text/queue-line.js";
 import { MACHINE_START_WORDS } from "../../packages/ui/src/text/machine-start.js";
@@ -47,17 +47,13 @@ function mountToday(rows: unknown[], width = 1280, reply: (path: string) => ApiR
 }
 
 it("says what is asked from the gate or stop Code sent, and strips it from the sentence under it", () => {
- expect(askOf(viewFixture("a", PLAN_VIEW as never))).toBe("Approve the plan");
- expect(askOf(viewFixture("b", MERGE_VIEW as never))).toBe("Merge pull request #41");
- expect(askOf(viewFixture("c", STOP_VIEW as never))).toBe("Stopped: the pull request conflicts with main");
- expect(askOf(viewFixture("d", { status: "working" }))).toBeUndefined();
+ const none = { pullRequests: [] }, pr41 = { pullRequests: [{ number: 41, url: "https://github.com/acme/reports-api/pull/41", state: "open" }] };
+ expect(askOf(viewFixture("a", PLAN_VIEW as never), none)).toBe("Approve the plan");
+ expect(askOf(viewFixture("b", MERGE_VIEW as never), pr41)).toBe("Merge pull request #41");
+ expect(askOf(viewFixture("c", STOP_VIEW as never), none)).toBe("Stopped: the pull request conflicts with main");
+ expect(askOf(viewFixture("d", { status: "working" }), none)).toBeUndefined();
  expect(bodyOf("Approve the plan · 3 files · risk medium", "Approve the plan")).toBe("3 files · risk medium");
  expect(bodyOf("Building.", "Approve the plan")).toBe("Building.");
-});
-
-it("counts the four proof states for a merge row: Proven, Not proven, Couldn't check, Failed", () => {
- expect(proofCounts(viewFixture("b", MERGE_VIEW as never))).toEqual({ proven: 2, notProven: 0, couldNotCheck: 1, failed: 0 });
- expect(proofCounts(viewFixture("x"))).toBeUndefined();
 });
 
 it("frame 01: each Needs you row shows its ask, its facts and its action on the row; nothing is drawn for a field Code does not send", async () => {
@@ -69,8 +65,6 @@ it("frame 01: each Needs you row shows its ask, its facts and its action on the 
  expect(within(rows[0]!).getByRole("link", { name: "Ask for changes" }).getAttribute("href")).toContain("action=plan.changes");
  expect(within(rows[0]!).getByRole("link", { name: "Reject" })).toBeTruthy();
  expect(within(rows[1]!).getByTestId("today-ask").textContent).toBe("Merge pull request #41");
- const chips = within(rows[1]!).getByTestId("today-proof-counts").textContent;
- expect(chips).toContain("Proven 2");expect(chips).toContain("Not proven 0");expect(chips).toContain("Couldn't check 1");expect(chips).toContain("Failed 0");
  expect(within(rows[2]!).getByTestId("today-ask").textContent).toBe("Stopped: the pull request conflicts with main");
  expect(within(rows[2]!).getByTestId("today-action").textContent).toBe("Update and retry");
  // No field from Code's lane M: no reason line, no deciders, no sub-heading about other people deciding.
@@ -199,27 +193,12 @@ it("the Tasks list names who can decide a waiting plan and who approved a decide
  expect(details.some(line => line.includes("Plan approved by Sam Okafor"))).toBe(true);
 });
 
-it("a closed row with no view does not turn on the old slow reads (Code sends no view for closed or cancelled tasks)", async () => {
+it("a row with no view never turns on other reads (the old count is gone, W1211-01)", async () => {
  const paths: string[] = [];
  mountToday([rowFixture("t1aaaaaaaaaaaaaaaaaa", viewFixture("t1", PLAN_VIEW as never)), rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined, { status: "CLOSED" }), rowFixture("t8aaaaaaaaaaaaaaaaaa", undefined, { status: "CANCELLED" })], 1280, path => { paths.push(path.split("?")[0]!);return undefined; });
  await screen.findByTestId("today-needs-you");
  expect(paths.filter(path => path === "/v1/app/decisions" || path === "/v1/app/home")).toEqual([]);
  expect(screen.getAllByTestId("today-row")).toHaveLength(1);
-});
-
-it("a row with no view that could still need a person does bring the old reads in", async () => {
- const paths: string[] = [];
- mountToday([rowFixture("t1aaaaaaaaaaaaaaaaaa", viewFixture("t1", PLAN_VIEW as never)), rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined, { status: "RUNNING" })], 1280, path => { paths.push(path.split("?")[0]!);return undefined; });
- await waitFor(() => expect(paths.filter(path => path === "/v1/app/decisions" || path === "/v1/app/home").length).toBeGreaterThan(0));
-});
-
-it("a finished row with no view (closed, cancelled, merged, succeeded, failed, interrupted) never brings the old reads in; a running one does", () => {
- const one = (status: string, extra: Record<string, unknown> = {}) => read([rowFixture("t9aaaaaaaaaaaaaaaaaa", undefined, { status, ...extra })]);
- for (const status of ["CLOSED", "CANCELLED", "SUCCEEDED", "FAILED", "INTERRUPTED"]) expect(lackingView(one(status)), status).toBe(false);
- expect(lackingView(one("RUNNING"))).toBe(true);
- expect(lackingView(one("STARTING"))).toBe(true);
- expect(lackingView(undefined)).toBe(false);
- expect(lackingView([...one("FAILED"), ...one("RUNNING")])).toBe(true);
 });
 
 it("a starting row says only the Starting badge and the machine words, never Code's Building headline", async () => {

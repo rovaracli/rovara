@@ -2,6 +2,7 @@
 // the last four. Each stage has a state, worked out from what the page already reads: the workflow's stage and state, the card that waits on the person and whether each document is approved.
 
 import type { MergeAskKind } from "./merge-ask-state.js";
+import { FULL_STEP_NAMES } from "../../../text/step-names.js";
 
 export type StageId = "requirements" | "design" | "plan" | "changes" | "checks" | "pull-request";
 /** "waiting": something other than Rovara holds the stage (a teammate's approval, a draft, held proof); it never spins. Only "working" does: Rovara itself is doing something. */
@@ -10,8 +11,8 @@ export type DocumentStage = "requirements" | "design" | "plan";
 
 export const FULL_STAGES: readonly StageId[] = ["requirements", "design", "plan", "changes", "checks", "pull-request"];
 export const QUICK_STAGES: readonly StageId[] = ["plan", "changes", "checks", "pull-request"];
-/** The words on the row. "checks" and "pull-request" are the panels' addresses (`#checks`, `#pull-request`); the person reads the step names (text/step-names.ts): Check and Review. */
-export const STAGE_LABEL: Readonly<Record<StageId, string>> = { requirements: "Requirements", design: "Design", plan: "Plan", changes: "Changes", checks: "Check", "pull-request": "Review" };
+/** The words on the row: the step names every page uses (text/step-names.ts), in the row's order. "changes", "checks" and "pull-request" are only the panels' addresses (`#changes`, `#checks`, `#pull-request`). */
+export const STAGE_LABEL: Readonly<Record<StageId, string>> = Object.freeze(Object.fromEntries(FULL_STAGES.map((id, index) => [id, FULL_STEP_NAMES[index]!])) as Record<StageId, string>);
 /** What a stage that has not been reached says it will hold. */
 export const STAGE_NOT_YET: Readonly<Record<StageId, string>> = {
  requirements: "Not written yet. Rovara writes the requirements first.",

@@ -8,6 +8,8 @@ import { InlineFacts } from "../../../design/DecisionCard.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { isGithubUrl, safeExternalUrl } from "../../../text/links.js";
 import { draftWords, useMergeReadinessView } from "../MergeSection.js";
+import { DraftLines } from "../../task-view/DraftReady.js";
+import type { DraftLineView } from "../../../api/session-actions.js";
 import { askMergeConfirm } from "../merge-open-request.js";
 import { mergeAskWords, type MergeAskWords } from "./merge-ask-state.js";
 import { pullRowsOf, type PullRow } from "../merge-facts.js";
@@ -29,7 +31,7 @@ export function openPulls(task: ReadTask | undefined): Array<{ row: PullRow; url
 }
 
 /** What the bar can do about a failed merge read: read again, through the very query the Merge section's "Read again" runs. */
-export interface MergeAskView extends MergeAskWords { readAgain: (() => void) | undefined; fetching: boolean }
+export interface MergeAskView extends MergeAskWords { readAgain: (() => void) | undefined; fetching: boolean; /** Code's draft lines (why each draft is one, and whether Mark ready is offered), for a draft. */ draft: readonly DraftLineView[]; readAgainDraft: () => void }
 
 /**
  * The merge facts every place reads the same way (the Now bar, the Inbox card and the Pull request stage's mark and badge): the open pull requests and what `mergeAskWords` says of them, from the one merge read the Merge
@@ -40,7 +42,7 @@ export function useMergeAsk(task: ReadTask | undefined, sessionId: string | unde
  const held = card?.riskReasons.find(reason => HELD_PREFIX.test(reason.trim()));
  const partlyMerged = task !== undefined && pullRowsOf(task, undefined).some(row => row.state === "merged");
  const words = mergeAskWords({ pulls: pulls.map(pull => pull.row), merge: task?.merge, view, reading: sessionId !== undefined && reading, readFailed: failed && !partlyMerged, accepted, held, draftReason: count => draftWords(count).replace(/^(?:The pull request is still a draft|\d+ pull requests are still drafts)\.\s*/u, "") });
- return { ...words, readAgain: words.kind === "read_failed" ? readAgain : undefined, fetching };
+ return { ...words, readAgain: words.kind === "read_failed" ? readAgain : undefined, fetching, draft: words.kind === "draft" ? view?.draft ?? [] : [], readAgainDraft: readAgain };
 }
 
 /** The compact bar (G1204-192): one line for the state, one line for what holds it, and "Open on GitHub" as the one action. The full merge card is in the Pull request panel. */
@@ -70,7 +72,9 @@ export function MergeWaitBar({ task, taskHref, sessionId }: { task: ReadTask; ta
  const words = useMergeAsk(task, sessionId);
  if (task.workflow?.stage === "MERGED") return <MergeBar words={{ kind: "ready", question: "Merged on GitHub.", reason: undefined, lock: undefined }} line={NOT_DEPLOYED_WORDS} label="Open on GitHub" links={linksOf(task, "merged")} taskHref={taskHref} hasTask />;
  const links = linksOf(task, "open"), here = words.mergeHere === true && words.kind === "ready" && taskHref !== "";
- return <MergeBar words={words} line={words.kind === "merged" ? NOT_DEPLOYED_WORDS : words.kind === "ready" ? (here ? NOT_DEPLOYED_WORDS : MERGE_ON_GITHUB_WORDS) : words.reason ?? words.lock} label={words.kind === "ready" && !here ? OPEN_TO_MERGE_LABEL : "Open on GitHub"} links={links} taskHref={taskHref} hasTask readAgain={words.readAgain} fetching={words.fetching} mergeNow={here ? { label: mergeNowLabel(openPulls(task)), sessionId } : undefined} />;
+ // A draft Code explains says Code's sentence with its button (DraftLines), never Cloud's own draft sentence beside no button.
+ const explained = words.draft.length > 0;
+ return <MergeBar words={words} facts={explained ? <DraftLines sessionId={sessionId} lines={words.draft} onDone={words.readAgainDraft} /> : undefined} line={words.kind === "merged" ? NOT_DEPLOYED_WORDS : words.kind === "ready" ? (here ? NOT_DEPLOYED_WORDS : MERGE_ON_GITHUB_WORDS) : explained ? words.lock : words.reason ?? words.lock} label={words.kind === "ready" && !here ? OPEN_TO_MERGE_LABEL : "Open on GitHub"} links={links} taskHref={taskHref} hasTask readAgain={words.readAgain} fetching={words.fetching} mergeNow={here ? { label: mergeNowLabel(openPulls(task)), sessionId } : undefined} />;
 }
 
 /**
@@ -85,7 +89,8 @@ export function MergeAsk({ decision, task, taskHref = "", sessionId, details = t
  const ready = words.kind === "ready", here = ready && words.mergeHere === true && taskHref !== "" && sessionId !== undefined, reason = ready ? card.recommended.why : words.reason;
  const links = pulls.filter(pull => pull.url !== undefined);
  const label = ready && !here ? OPEN_TO_MERGE_LABEL : "Open on GitHub", mergeNow = here ? { label: mergeNowLabel(pulls), sessionId } : undefined;
- if (bar) return <MergeBar words={words} line={words.kind === "merged" ? NOT_DEPLOYED_WORDS : ready ? reason ?? (here ? NOT_DEPLOYED_WORDS : MERGE_ON_GITHUB_WORDS) : words.reason ?? words.lock} label={label} links={links} taskHref={taskHref} hasTask={task !== undefined} facts={ready ? <InlineFacts chips={card.evidence} risk={card.risk} /> : undefined} readAgain={words.readAgain} fetching={words.fetching} mergeNow={mergeNow} />;
+ const explained = words.draft.length > 0 && sessionId !== undefined;
+ if (bar) return <MergeBar words={words} line={words.kind === "merged" ? NOT_DEPLOYED_WORDS : ready ? reason ?? (here ? NOT_DEPLOYED_WORDS : MERGE_ON_GITHUB_WORDS) : explained ? words.lock : words.reason ?? words.lock} label={label} links={links} taskHref={taskHref} hasTask={task !== undefined} facts={ready ? <InlineFacts chips={card.evidence} risk={card.risk} /> : explained ? <DraftLines sessionId={sessionId} lines={words.draft} onDone={words.readAgainDraft} /> : undefined} readAgain={words.readAgain} fetching={words.fetching} mergeNow={mergeNow} />;
  return <DecisionFrame as="section" title={card.title} actions={null} data-risk={card.risk} data-compact="" data-merge-ask={words.kind} data-testid="merge-ask">
   <p data-decision-question=""><VisibleText text={words.question} /></p>
   {reason !== undefined && <p data-decision-reason=""><VisibleText text={reason} /></p>}

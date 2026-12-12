@@ -35,12 +35,12 @@ const NOTHING_YET_WHILE_WAITING = "None yet. This task has not started.";
  * a task does not carry them); a part with nothing yet says so in its panel.
  */
 export const RAIL_PANELS = [
- { id: "requirements", label: "Requirements", served: (view: View) => hasDocument(view, "requirements"), empty: "" },
- { id: "design", label: "Design", served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "" },
- { id: "plan", label: "Plan", served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
- { id: "changes", label: "Changes", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
- { id: "checks", label: "Check", served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
- { id: "pull-request", label: "Review", served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
+ { id: "requirements", label: STAGE_LABEL.requirements, served: (view: View) => hasDocument(view, "requirements"), empty: "" },
+ { id: "design", label: STAGE_LABEL.design, served: (view: View) => served("design", view) || hasDocument(view, "design"), empty: "" },
+ { id: "plan", label: STAGE_LABEL.plan, served: (view: View) => !waitingInLine(view) && (!madeNothing(view) || view.task?.workflow?.planContent !== undefined), empty: "Nothing was made before the task stopped." },
+ { id: "changes", label: STAGE_LABEL.changes, served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "checks", label: STAGE_LABEL.checks, served: (view: View) => !waitingInLine(view) && !madeNothing(view), empty: "Nothing was made before the task stopped." },
+ { id: "pull-request", label: STAGE_LABEL["pull-request"], served: (view: View) => !waitingInLine(view) && served("pull-request", view), empty: "No pull request yet. Rovara opens one once the checks pass." },
  { id: "activity", label: "Activity", served: () => true, empty: "" },
  { id: "people", label: "People", served: () => true, empty: "" },
 ] as const;

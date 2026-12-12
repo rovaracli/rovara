@@ -516,9 +516,12 @@ describe("a failed task says it failed, in the row, the card and the header", ()
 });
 
 describe("the failed card's log line and plan line", () => {
- it("words Code's stage line in How we work's names, and as where the task ended once it has", () => {
+ it("words Code's stage line in the one list of step names (Plan, Build, Check, Review), and as where the task ended once it has", () => {
   expect(stageLineWords("Now at IMPLEMENT")).toBe("Now at Build");
-  expect(stageLineWords("Now at PLAN_CRITIQUE")).toBe("Now at Plan check");
+  // W1211-08: the plan check, the pull request and the merge wait fold into the four step names, never a fifth name.
+  expect(stageLineWords("Now at PLAN_CRITIQUE")).toBe("Now at Plan");
+  expect(stageLineWords("Now at UNDERSTAND", "stopped")).toBe("Stopped at Plan");
+  expect(stageLineWords("Now at WAIT_FOR_MERGE")).toBe("Now at Review");
   expect(stageLineWords("Now at IMPLEMENT", "failed")).toBe("Failed at Build");
   expect(stageLineWords("Now at VERIFY", "stopped")).toBe("Stopped at Check");
   expect(stageLineWords("Now at SOMETHING_NEW")).toBe("Now at something new");

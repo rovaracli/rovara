@@ -45,7 +45,7 @@ it("settles the plan card into 'Approved by you' at once while Code still lists 
  await waitFor(() => expect(approvals(f)).toBe(1));
  await waitFor(() => expect(dock.textContent).toMatch(/Approved by you/u));
  expect(within(dock).queryByRole("button", { name: /^Approve/u })).toBeNull();
- expect(within(dock).queryByRole("button", { name: "Request changes" })).toBeNull();
+ expect(within(dock).queryByRole("button", { name: "Ask for changes" })).toBeNull();
  expect(approvals(f)).toBe(1);
  f.close();
 });

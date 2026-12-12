@@ -1,6 +1,7 @@
 // CLOUD-UX-1207 item 4: a task that is STARTING with no queue line is a machine getting ready, not a wait in line. "In the queue" is only for a real queue line.
 import { expect, it } from "vitest";
-import { readTask, workRows, STARTING_ROW_WORDS } from "../../packages/ui/src/api/work-read.js";
+import { readTask, workRows } from "../../packages/ui/src/api/work-read.js";
+import { GETTING_READY_WORDS as STARTING_ROW_WORDS } from "../../packages/ui/src/text/machine-start.js";
 import { NOW, task } from "./support/work-fixture.js";
 
 const starting = (extra: Record<string, unknown> = {}) => readTask({ ...task("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "Boots", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, ...extra })!;

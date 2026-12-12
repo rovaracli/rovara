@@ -1,4 +1,6 @@
-import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, parseTaskView, queuedLine, type OneTaskView, type TaskMoneyV1 } from "@agentx/contracts/web";
+import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
+import { readProofRequirements, type ReadProofRequirements, type ReadRequirementResult } from "./work-read.js";
+export { readProofRequirements, type ReadProofRequirements, type ReadRequirementResult };
 import { nextWords } from "../text/task-words.js";
 import { startedFromText } from "./started-from.js";
 import type { SessionIdentity } from "./session-safety.js";
@@ -71,7 +73,7 @@ export interface ReadTask {
  /** Served pull request tracking says a required check is failing on an open pull request (Code's `mergeTracking`: `ci: "failing"` or named failing checks). Absent when nothing is served. */
  failedChecks?: true | undefined;
  /** ONE-PLAN 1210: Code's task view for this row, when Code sends one (read tolerantly). While it is here the list says its status word, headline and action and works out none of its own. */
- view?: OneTaskView | undefined;
+ view?: TaskRowView | undefined;
  taskId: string; title: string; project: string; status: TaskView["status"] | undefined;
  workflow: { stage?: string; state?: string; revision?: number; path?: string; outcome?: string; blockReason?: string; round?: number; /** Whether Code's workflow holds a plan document: from `workflow.artifacts` (the task view) or Cloud's `planWritten`. Absent when the answer says nothing (a list row, an older Code). */ planWritten?: boolean; /** The approval phase of a Full task's planning (Code's `reviewPhase`): Requirements, then Design, then the plan itself. */ reviewPhase?: string; /** The kinds of documents the workflow holds (Code's `artifacts[].type`), so the steps panel names Requirements and Design only when they were made. Absent when the answer lists none. */ artifactTypes?: string[]; /** Code's workflow definition version: only "1.1.0" has the Understand and Plan check stages. */ definitionVersion?: string; /** A custom program or summary without definition/program evidence cannot confirm the built-in stage order. */ programmed?: true } | undefined;
  pullRequests: Array<{ repository?: string; number?: number; url?: string; state?: string }>;
@@ -191,7 +193,7 @@ export function readTask(raw: unknown): ReadTask | undefined {
   ...opt("setupRecheck", ((line) => (line !== undefined && line.length > 0 && line.length <= 600 && !/[\p{Cc}\p{Cf}]/u.test(line) ? line : undefined))(str(raw["setupRecheck"]))),
   hasThread: bool(raw["shared"]) === true || (isRecord(raw["share"]) && (str(raw["share"]["threadUrl"]) !== undefined || str(raw["share"]["threadTs"]) !== undefined)),
   money: ((money) => money?.taskId === taskId ? money : undefined)(parseTaskMoneyV1(raw["money"])),
-  ...opt("view", parseTaskView(raw["view"])),
+  ...opt("view", parseTaskRowView(raw["view"])),
   taskId, sessionId: str(raw["sessionId"]), title, project, status: str(raw["status"]) as ReadTask["status"] | undefined,
   ...opt("advisoryPlanFailure", advisoryPlanFailure(raw, workflow?.["state"])),
   startupReason: DeveloperTaskViewSchema.shape.startupReason.safeParse(raw["startupReason"]).data,
@@ -291,19 +293,6 @@ export const PROOF_FAILURES_SHOWN = 10;
 export interface ReadProofFailure { check: string; test: string; cause: string }
 /** The proof index: its items, and (TE-A6) the failing tests with their likely causes, at most ten, with how many more there are. A Code without the failures sends none. */
 export interface ReadProofIndex { items: ReadProofItem[]; failures: ReadProofFailure[]; failuresNotListed: number; requirements?: ReadProofRequirements; reviewGates?: ReadReviewGate[] }
-/** Code API 1.24: how many requirements Rovara's checks proved, counted by Code from the same table as the pull request description. Shown as sent, never recounted here; absent from an older Code. */
-export interface ReadProofRequirements { total: number; proven: number; results: ReadRequirementResult[] }
-/** One requirement's result as Code's table words it: `proven`, `passed` (passed its checks, not proven), `failed`, `partly_tested`, `not_tested`. `basis: "file_content"` marks one proven by reading the file. */
-export interface ReadRequirementResult { id: string; result: string; basis?: string }
-export function readProofRequirements(body: unknown): ReadProofRequirements | undefined {
- const sent = isRecord(body) ? body["requirements"] : undefined;
- if (!isRecord(sent)) return undefined;
- const total = num(sent["total"]), proven = num(sent["proven"]);
- if (total === undefined || proven === undefined || !Number.isInteger(total) || !Number.isInteger(proven) || proven < 0 || proven > total) return undefined;
- // Each requirement's result as Code sent it; a row with no id or result is left out (the page then says how many are not listed).
- const results = records(sent["results"]).flatMap(row => { const id = str(row["id"]), result = str(row["result"]), basis = str(row["basis"]); return id === undefined || result === undefined ? [] : [{ id: id.slice(0, 40), result: result.slice(0, 40), ...(basis === undefined ? {} : { basis: basis.slice(0, 40) }) }]; });
- return { total, proven, results };
-}
 /** A review that is not rated to block (Code: no silent weak gate): its role, the model, the rating, and Code's own sentence with what to change. Shown as sent; a row missing a part is left out. */
 export interface ReadReviewGate { role: "code" | "security"; model: string; rating: string; line: string }
 export function readReviewGates(body: unknown): ReadReviewGate[] {
@@ -618,20 +607,26 @@ export interface RequirementWords { tone: "ok" | "idle" | "bad" | "wait"; label:
 export function requirementResultWords(result: ReadRequirementResult, linked: readonly ReadProofItem[] = []): RequirementWords {
  switch (result.result) {
   case "proven": return { tone: "ok", label: "Proven", why: result.basis === "file_content" ? "Proven by reading the file." : "Proven by its checks." };
-  case "passed": return { tone: "idle", label: "Not proven", why: "Checked, but this kind of check can't prove it." };
+  case "passed": return { tone: "idle", label: "Not proven", why: result.reason ?? "Checked, but this kind of check can't prove it." };
   case "failed": return { tone: "bad", label: "Failed", why: "A check of it failed." };
   case "partly_tested": return { tone: "wait", label: "Partly tested", why: "Part of it was not checked." };
-  case "not_tested": return { tone: "idle", label: "Not proven", why: notTestedWhy(linked) };
+  case "not_tested": return { tone: "idle", label: "Not proven", why: result.reason ?? notTestedWhy(linked) };
   default: return { tone: "idle", label: "Not proven", why: "Rovara's checks did not show it proven." };
  }
 }
-/** One row for every requirement Code counted: its words from the plan (the requirement's title, or a criterion's sentence; "Requirement <id>" when the plan shown does not name it), the checks that spoke to it, and Code's result. */
+/**
+ * One row for every requirement Code counted: its words (Code's own `title` for the row; else the plan's, at any depth: a requirement's title, a criterion's sentence, or for a deeper id such as 1.1.1 the nearest line above it;
+ * "Requirement <id>" only when nothing names it, W1211-21/35), the checks that spoke to it, and Code's result.
+ */
 export interface RequirementRowModel { id: string; text: string; items: ReadProofItem[]; result: ReadRequirementResult; words: RequirementWords }
 export function requirementRows(requirements: ReadProofRequirements, plan: readonly ReadRequirement[], items: readonly ReadProofItem[]): RequirementRowModel[] {
  const text = new Map<string, string>();
  for (const requirement of plan) { text.set(requirement.id, requirement.title); for (const criterion of requirement.criteria) if (!text.has(criterion.id)) text.set(criterion.id, criterion.then); }
- return requirements.results.map(result => { const mine = items.filter(item => item.criterionIds.includes(result.id)); return { id: result.id, text: text.get(result.id) ?? "Requirement " + result.id, items: mine, result, words: requirementResultWords(result, mine) }; });
+ const named = (id: string): string | undefined => { for (let at = id; at !== ""; at = at.includes(".") ? at.slice(0, at.lastIndexOf(".")) : "") { const found = text.get(at); if (found !== undefined) return found; } return undefined; };
+ return requirements.results.map(result => { const mine = items.filter(item => item.criterionIds.includes(result.id)); return { id: result.id, text: result.title ?? named(result.id) ?? "Requirement " + result.id, items: mine, result, words: requirementResultWords(result, mine) }; });
 }
+/** A check that guards a Not changing line (its criteria are all `nc*` ids): a regression guard, listed under "Not changing", never as proof of a requirement. */
+export const isNotChangingCheck = (item: Pick<ReadProofItem, "criterionIds">): boolean => item.criterionIds.length > 0 && item.criterionIds.every(id => /^nc/iu.test(id));
 /** How many requirements Code counted that its list does not show (the count never silently disagrees with the rows). */
 export const requirementsNotListed = (requirements: ReadProofRequirements): number => Math.max(0, requirements.total - requirements.results.length);
 /** The requirements line, with Code's own count (the pull request description's): "1 of 3 requirements proven by Rovara's checks". */

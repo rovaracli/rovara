@@ -37,7 +37,13 @@ export function startHeldBack(quote: PreviewV2, path: "quick" | "full" | undefin
 const pathWords = (q: PathQuote | RestrictedPathQuote): string => !plannedOnly(q) ? range(q.range) : q.range.state === "available" ? planningEstimateWords(q.range.value.highMicros / 1_000_000) : "priced from the plan";
 export const quoteCostSummary = (quote: PreviewV2): string => quote.options.map(q => `${name(q.path)}: ${pathWords(q)}`).join("; ");
 /** The one sentence about the limit a task starts with, from the same quote as the estimate lines: a Quick task starts with a limit for the whole run, a Full task with one for planning (the rest is set from the plan). */
-export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": the task starts with a limit of " + amount(q.planningAllowanceMicros) + (q.path === "QUICK" ? " for the whole run. That is about twice the highest estimate above, so the task has room if it runs long, and the task page shows this figure as its limit." : " for planning. Once you approve the plan, its limit is set from the plan.");
+export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": the task starts with a limit of " + amount(q.planningAllowanceMicros) + (q.path === "QUICK" ? " for the whole run. This is the project's task limit, not worked out from the estimate, so the task has room if it runs long, and the task page shows this figure as its limit." : " for planning. Once you approve the plan, its limit is set from the plan.");
+/**
+ * W1211-28: a default estimate says so beside its figure. Until a project has finished enough tasks, the estimate is the same starting figure for every small request (it reads only the file paths a request names), so
+ * two very different requests showed the same range with nothing saying why.
+ */
+export const DEFAULT_ESTIMATE_WORDS = "This is Rovara's starting estimate for a small change, the same for every request until this project has finished a few tasks. It does not size your request yet.";
+const isDefault = (q: PathQuote | RestrictedPathQuote): boolean => "basis" in q && q.basis.kind === "default";
 /** A task limit and the path's up-to estimate, when the limit is the smaller (and is not $0, which blocks Start outright and says so itself). */
 export interface LimitBelowEstimate { limitMicros: number; upToMicros: number }
 /**
@@ -87,6 +93,7 @@ export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
    ? <div key={q.path} data-testid="start-planning-only"><p>{name(q.path)}: {pathWords(q)}.</p>{q.range.state === "available" && <p>{PLANNING_REST_LINE}</p>}</div>
    : <p key={q.path}>{name(q.path)}: {range(q.range)}.</p>)}
   <p>An estimate, not a charge.</p>
+  {quote.options.some(isDefault) && <p data-testid="start-default-estimate">{DEFAULT_ESTIMATE_WORDS}</p>}
   {quote.options.map(q => !("taskMaximumMicros" in q) && q.planningAllowanceMicros.state === "available" && <p key={q.path} data-testid="start-limit">{startingLimitWords(q)}</p>)}
   <details><summary>How this is worked out</summary>
    <p>No money is reserved. Spending is checked when work starts. Estimates may change; work started with Just do it may need a plan first. Computer costs are excluded.</p>

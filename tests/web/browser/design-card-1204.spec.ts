@@ -58,7 +58,7 @@ test("the design card shows the design, Open the details opens it beside the car
   expect(c!.x).toBeGreaterThanOrEqual(p!.x);
   expect(c!.x + c!.width).toBeLessThanOrEqual(p!.x + p!.width);
   await expect(approve).toBeInViewport({ ratio: 1 });
-  await expect(prompt.getByRole("button", { name: "Request changes" })).toBeInViewport({ ratio: 1 });
+  await expect(prompt.getByRole("button", { name: "Ask for changes" })).toBeInViewport({ ratio: 1 });
   const url = page.url();
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });

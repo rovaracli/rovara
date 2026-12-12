@@ -3,7 +3,7 @@
 //   byStep[]:    { step, spentUsd, estimated?, note? }     the step of the task that made the call: plan, plan_check, build, review, pr, `other`, or a company's own step name
 //   byProject[]: { project, taskCount }                    tasks that began in the month; the money by project is the page's own per-project figure
 // `estimated` is "Rovara worked the amount out from usage" and draws "about". Code's `note` is drawn as given. A part that does not read makes the whole split unreadable; nothing here makes up an amount.
-import { stepOfStage, type StepName } from "../text/step-names.js";
+import { STEP_NAMES, stepOfStage, type StepName } from "../text/step-names.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 export interface SplitPart { name: string; spentUsd: number; estimated: boolean; note?: string }
@@ -52,7 +52,7 @@ export function splitStepRows(parts: readonly SplitPart[]): Array<{ step: string
   const kept = named.get(step);
   named.set(step, { spentUsd: (kept?.spentUsd ?? 0) + part.spentUsd, estimated: (kept?.estimated ?? false) || part.estimated });
  }
- return [...(["Plan", "Build", "Check", "Review"] as const).flatMap(step => named.has(step) ? [{ step, ...named.get(step)! }] : []), ...rest];
+ return [...STEP_NAMES.flatMap(step => named.has(step) ? [{ step, ...named.get(step)! }] : []), ...rest];
 }
 
 /** Who sends the bill for each source, as a plain phrase (a fact about the source, not a number). Takes the company's AI source ids (`rovara`, `anthropic_key`) and the split's `<kind>:<provider>` ids. */

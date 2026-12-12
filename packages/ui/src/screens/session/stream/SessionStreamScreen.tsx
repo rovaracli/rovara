@@ -2,14 +2,13 @@ import { cloneElement, isValidElement, useCallback, useContext, useEffect, useEf
 import { Code, Group, Paper, Skeleton as MantineSkeleton, Stack, Text } from "@mantine/core";
 import { MantineDesktopArea } from "../../../design/MantineDesktopArea.js";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createSessionLogApi } from "../../../api/session-log.js";
+import { useQueryClient } from "@tanstack/react-query";
 import type { SessionActivityItem } from "@agentx/contracts/web";
 import { useAppHost } from "../../../host.js";
 import { ApiError } from "../../../api/errors.js";
 import { useSession, useSessionTimeline } from "../../../api/sessions.js";
 import { useDecisions, type ReadDecision } from "../../../api/decisions.js";
-import { reconcileOneTaskLater, settledInCache, useDecisionReceipt } from "../../../api/decision-settle.js";
+import { reconcileOneTaskLater, refreshTaskDocuments, settledInCache, useDecisionReceipt } from "../../../api/decision-settle.js";
 import { IDENTITY_STALE_MS, useSessionIdentity } from "../../../api/session-safety.js";
 import { steerLookup, type SteerLookup } from "./steer-lines.js";
 import { createRealtimeClient } from "../../../realtime/client.js";
@@ -55,7 +54,7 @@ import { TaskEndedNotice, limitStopOf, taskEnding } from "../TaskEndedNotice.js"
 import { ReviewChoices, reviewPanelFacts } from "../ReviewChoices.js";
 import { madeChangesProofOrPullRequest } from "./made-anything.js";
 import { DetailsToggle, RepoNamesContext, RepoNamesProvider } from "./ToolCallLine.js";
-import { activityKey, approvalWords, plainNote, statusWords, stepWords, finishedReviewItems, finishedReviewLines, isBareApproval, isNowAtStage, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
+import { activityKey, plainNote, statusWords, stepWords, finishedReviewItems, finishedReviewLines, isNowAtStage, plainEventText, rovaraWords, shownParts, splitJsonTail, supersededStepLines, withoutPlanFence } from "./rail-words.js";
 import "../session.css";
 import "../task-page.css";
 import { cutAtWord, TITLE_TAB_MAX } from "../../../text/title-words.js";
@@ -158,9 +157,11 @@ function SessionStream({ id }: { id: string }) {
  // Only the task is asked for: the card was decided, so the cards (a whole list, thousands of reads on Code) are not part of what changes here.
  const askTask = useCallback(() => { askAgain({ queryKey: ["session", id], exact: true }); }, [askAgain, id]);
  const followUp = useDecisionFollowUp(askTask, signature, visible);
+ // W1211-30: when the task moves (status, stage, state or revision), its documents are read again, so a panel never keeps "Not approved yet" after the approval moved the task on.
+ useEffect(() => { if (signature !== "") refreshTaskDocuments(query, taskRead?.taskId); }, [query, signature, taskRead?.taskId]);
 
  // What this person just decided on the task stays in the card's place (no buttons) while no card waits, so "Approved by you at HH:MM" does not vanish with the card.
- const receipt = useDecisionReceipt(taskRead?.taskId, taskRead !== undefined && !decisions.isError && decisions.data?.some(entry => entry.card.status === "pending" && entry.card.taskId === taskRead.taskId) === true);
+ const receipt = useDecisionReceipt(taskRead?.taskId, taskRead !== undefined && !decisions.isError && decisions.data?.some(entry => entry.card.status === "pending" && entry.card.taskId === taskRead.taskId) === true, taskRead?.workflow?.stage);
  const slowLoad = useAfter(read.isPending && view === undefined, SLOW_LOAD_MS);
  const refused = (error: unknown) => error instanceof ApiError && (error.status === 401 || error.status === 403);
  if (refused(read.error) || refused(identity.error)) return <TaskSessionEntryReadRecoveryView accessLost onRetry={() => { void identity.refetch();void read.refetch(); }} />;
@@ -266,15 +267,15 @@ function useFollow(count: number) {
 }
 
 /** One line of the task's own timeline: a status change, a progress note, an error (and, while Code serves no activity, the agent's words and tool calls). */
-function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = false, approvals = [] }: { event: StreamEvent; reviewOver?: boolean; /** A "Now at <stage>" line the task has moved on from: it reads "Started ...", not "Now ...". */ past?: boolean; /** The task stopped at this stage line: it reads "Stopped while ...". */ stoppedHere?: boolean; approvals?: ReadonlyArray<{ kind: string; at: string; what?: string; outcome?: string }> }) {
+function TimelineLine({ event, reviewOver = false, stoppedHere = false, past = false }: { event: StreamEvent; reviewOver?: boolean; /** A "Now at <stage>" line the task has moved on from: it reads "Started ...", not "Now ...". */ past?: boolean; /** The task stopped at this stage line: it reads "Stopped while ...". */ stoppedHere?: boolean }) {
  const kind = lineKind(event), at = clockTime(event.at), clean = stripTerminalEscapes(event.text);
  const time = at === undefined ? null : <time className="rv-stream-time" dateTime={event.at}>{at}</time>;
  // The agent's own words: prose to read, with a plan (its JSON) folded behind "Show the plan as data".
  // A line with a path inside the agent's machine (the plan check's file lookups) is one plain line, its text behind "Technical detail".
  const internal = kind !== "tool" && INTERNAL_PATH.test(clean), repos = useContext(RepoNamesContext);
  const parts = kind === "message" && !internal ? shownParts(clean) : undefined;
- const bare = kind !== "tool" && kind !== "message" && isBareApproval(clean);
- const { summary, details }: { summary: string; details: string | undefined } = bare ? { summary: approvalWords(event.at, approvals), details: undefined } : internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver, stoppedHere, past), kind, repos);
+ // An approval line is Code's own and names what was approved ("Approved the requirements", W1211-31); the page no longer guesses it from a log read that went stale ("A decision was approved.").
+ const { summary, details }: { summary: string; details: string | undefined } = internal ? { summary: FILE_WORDS, details: withoutPlanFence(clean) } : splitJsonTail(plainEventText(kind === "progress" ? rovaraWords(clean) : clean, reviewOver, stoppedHere, past), kind, repos);
  if (parts !== undefined && parts.length === 0) return null;
  return <li className="rv-stream-line" data-kind={kind}>
   <span className="rv-stream-mark" aria-hidden="true" />
@@ -312,9 +313,6 @@ function planCheckTries(lines: readonly StreamLine[]): Map<string, string> {
 /** The session as it happens: the request, then each line the agent and the system wrote, oldest first. */
 function StreamLog({ stage, session, events, activity, loading, failed, onReload, decided, steers, messages, viewerId }: { /** The messages people sent to Rovara, shown in the story where they happened (Batch 1204AE). */ messages: readonly ShownMessage[]; viewerId: string | undefined; /** The stage the task is at now (its workflow), when Code names one. */ stage?: string | undefined; steers?: SteerLookup | undefined; session: ReadSession; events: readonly StreamEvent[]; activity: readonly SessionActivityItem[]; loading: boolean; failed: boolean; onReload: () => void; decided?: DecidedWhile | undefined }) {
  // Once Code serves the agent's activity, its words and tool calls come from there (with their arguments and results); the timeline keeps the task's own status lines. Both run oldest first, by time.
- const host = useAppHost(), logApi = useMemo(() => createSessionLogApi(host), [host]);
- // What a bare "Approved" line approved comes from the task's decisions; without them the line says only that a decision was approved.
- const approvals = useQuery({ queryKey: ["session", session.sessionId, "log"], queryFn: () => logApi.read(session.sessionId), retry: false }).data?.entries ?? [];
  const repos = useContext(RepoNamesContext), critics = criticOperations(activity), failedOps = failedSteps(activity);
  const visible = activity.length === 0 ? events : events.filter(event => { const kind = lineKind(event);return kind !== "tool" && kind !== "message"; });
  // A step line that a later line of the same step has replaced ("waiting to start" above its own "done") is out of date and is left out.
@@ -338,7 +336,7 @@ function StreamLog({ stage, session, events, activity, loading, failed, onReload
    node: <StreamActivityItem key={"a:" + activityKey(item)} item={item} {...(steers === undefined ? {} : { steers })} critic={critic} retried={retried.has(activityKey(item))} reviewOver={reviewed.has(activityKey(item))} stepFailed={failedOps.has(item.operationId)} times={once.times.get(activityKey(item)) ?? 1} /> };
  };
  const lines: StreamLine[] = [
-  ...shown.map((event, index) => ({ at: Date.parse(event.at), iso: event.at, order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), barrier: true, stageStart: isNowAtStage(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} approvals={approvals} /> })),
+  ...shown.map((event, index) => ({ at: Date.parse(event.at), iso: event.at, order: index, key: "t:" + event.eventId, quiet: isHashLine(event.text), barrier: true, stageStart: isNowAtStage(event.text), text: event.text, node: <TimelineLine key={"t:" + event.eventId} event={event} reviewOver={timelineOver.has(index)} stoppedHere={index === stoppedAt} past={pastStage(event, index)} /> })),
   ...messages.map((message, index) => ({ at: Date.parse(message.at), iso: message.at, order: index, key: "m:" + message.messageId, quiet: false, barrier: true, text: undefined, node: <MessageLine key={"m:" + message.messageId} message={message} viewerId={viewerId} /> })),
   ...groupActivity(once.items, critics, steers, false).flatMap((entry, index) => entry.kind === "meta" ? [] : [activityLine(entry.item, index)]),
  ].sort((a, b) => (Number.isNaN(a.at) || Number.isNaN(b.at) || a.at === b.at ? 0 : a.at - b.at));

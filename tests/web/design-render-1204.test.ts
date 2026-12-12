@@ -59,9 +59,11 @@ it("a design with a design member shows its sections in order and does not list 
  expect(screen.getByTestId("design-alternatives").textContent).toContain("Retry in the queue worker");
  expect(screen.getByTestId("design-alternatives").textContent).toContain("It would retry charges the caller already gave up on.");
  expect(screen.getByTestId("design-risks").textContent).toContain("Each try has its own timeout.");
- // The requirement list is not repeated: no list heading, no requirement text, no old file or risk list, no note.
+ // The requirement list is not repeated: no list heading, no requirement row, no old file or risk list, no note. Its words appear only on the Covers chips that name each requirement (W1211-35).
  expect(screen.queryByTestId("plan-list-heading")).toBeNull();
- expect(document.body.textContent).not.toContain("Payments that time out are retried.");
+ expect(document.querySelector("[data-requirement]")).toBeNull();
+ const outsideChips = [...screen.getByTestId("design-sections").children].filter(part => part.getAttribute("data-testid") !== "design-covers").map(part => part.textContent).join(" ");
+ expect(outsideChips).not.toContain("Payments that time out are retried.");
  expect(document.body.textContent).not.toContain("How it will work");
  expect(screen.queryByTestId("plan-files")).toBeNull();
  expect(screen.queryByTestId("plan-risks")).toBeNull();
@@ -127,7 +129,8 @@ it("each requirement chip links to that requirement in the Requirements panel", 
  const { done, router } = draw(NEW_DESIGN, "design", undefined, "/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa#design");
  const group = await screen.findByRole("group", { name: "Covers requirements" });
  const chips = within(group).getAllByRole("link");
- expect(chips.map(chip => chip.textContent)).toEqual(["Requirement 1", "Requirement 2"]);
+ // W1211-35: a chip names the requirement in its own words, never "Requirement 1" alone.
+ expect(chips.map(chip => chip.textContent)).toEqual(["1 Payments that time out are retried.", "2 A payment is never charged twice."]);
  expect(chips.map(chip => chip.getAttribute("href"))).toEqual(["/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa#requirements/1", "/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa#requirements/2"]);
  expect(chips[1]!.getAttribute("title")).toContain("A payment is never charged twice.");
  fireEvent.click(chips[1]!);

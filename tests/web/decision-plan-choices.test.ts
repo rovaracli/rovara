@@ -402,7 +402,7 @@ describe("The recommended line", () => {
 describe("Request changes", () => {
   it("sends the reason and the ticked comments to the card's own request-changes route", async () => {
     const f = show(decisionsOf(view("approve_plan_with_choices")), () => ({ status: 200, body: { cardId: "approve_plan:plan2", outcome: "rejected", remainingTabs: [] } }));
-    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
     const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
     fireEvent.change(screen.getByRole("textbox", { name: /What should change\?/u }), { target: { value: " Cover the refund path. " } });
     fireEvent.click(screen.getByRole("checkbox", { name: "What about timeouts?" }));
@@ -416,7 +416,7 @@ describe("Request changes", () => {
   // G1207-289: a step comment alone is enough; the second "What should change?" box is optional once a comment goes with it.
   it("sends the open comments alone, with no reason typed, and says the box is optional; with none ticked a reason is needed", async () => {
     const f = show(decisionsOf(view("approve_plan_with_choices")), () => ({ status: 200, body: { cardId: "approve_plan:plan2", outcome: "rejected", remainingTabs: [] } }));
-    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
     const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send back for changes" });
     expect(screen.getByRole("textbox", { name: /What should change\? \(optional/u })).toBeTruthy();
     expect(send.disabled).toBe(false);
@@ -432,7 +432,7 @@ describe("Request changes", () => {
   });
   it("sends no comment list when the card has no open comments", async () => {
     const f = show(decisionsOf(view("approve_plan")), () => ({ status: 200, body: { cardId: "approve_plan:plan1", outcome: "rejected", remainingTabs: [] } }));
-    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
     fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: "Smaller." } });
     fireEvent.click(screen.getByRole("button", { name: "Send back for changes" }));
     await waitFor(() => expect(f.posts()).toHaveLength(1));
@@ -463,7 +463,7 @@ describe("Request changes", () => {
   });
   it("sends a reason typed over several lines as one line", async () => {
     const f = show(decisionsOf(view("approve_plan")), () => ({ status: 200, body: { cardId: "approve_plan:plan1", outcome: "rejected", remainingTabs: [] } }));
-    fireEvent.click(screen.getByRole("button", { name: "Request changes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
     fireEvent.change(screen.getByRole("textbox", { name: "What should change?" }), { target: { value: "Smaller.\nAnd add a test." } });
     fireEvent.click(screen.getByRole("button", { name: "Send back for changes" }));
     await waitFor(() => expect(f.posts()).toHaveLength(1));
@@ -473,7 +473,7 @@ describe("Request changes", () => {
     const f = fakeHost(async () => ({ status: 200, body: {} }));
     renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { children: h(DecisionCard, { decision: decisionsOf(view("approve_plan"))[0]!, actions: { onOpenEvidence: async () => undefined, onApprove: async () => ({ kind: "decided" as const, outcome: "approved" as const }), onReject: async () => ({ kind: "decided" as const, outcome: "rejected" as const }), onStale: () => undefined } }) }) }) }));
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
-    expect(screen.queryByText("Request changes")).toBeNull();
+    expect(screen.queryByText("Ask for changes")).toBeNull();
   });
   it("restores Check on remount, ignores a foreign identity event, reports a changed pending digest, and follows a clear event", async () => {
     const decision = decisionsOf(view("approve_plan_with_choices"))[0]!;

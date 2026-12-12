@@ -74,7 +74,7 @@ it("the step status 'dispatching' reads 'starting'", () => {
 it("the second time the project is prepared (after the plan is approved) reads as installing the dependencies for the build", () => {
  const items = [step("op1", "prepare", "SUCCEEDED"), step("op2", "plan", "SUCCEEDED"), step("op3", "prepare", "SUCCEEDED")];
  const words = groupActivity(items, new Set()).flatMap(entry => entry.kind === "item" && entry.item.kind === "step" ? [stepWords(entry.item.label) + " · " + statusWords(entry.item.status ?? "")] : []);
- expect(words).toEqual(["Getting the project ready · done", "Plan · done", "Installing dependencies for the build · done"]);
+ expect(words).toEqual(["Getting ready · done", "Plan · done", "Installing dependencies for the build · done"]);
  // The same prepare operation said twice (waiting, then done) is still one setup.
  expect(groupActivity([step("op1", "prepare", "RUNNING"), step("op1", "prepare", "SUCCEEDED", 1)], new Set()).flatMap(entry => entry.kind === "item" && entry.item.kind === "step" ? [entry.item.label] : [])).toEqual(["prepare"]);
 });

@@ -96,17 +96,17 @@ test("Full task building: the documents are done and Changes is in progress", as
   await setUp(page, { name: "building", path: "FULL", stage: "IMPLEMENT", state: "RUNNING", status: "running", docs: { requirements: true, design: true, plan: true }, approved: { requirements: true, design: true, plan: true }, changes: true });
   const task = await open(page, "Building");
   expect(await marks(task)).toBe("Requirements=done Design=done Plan=done Changes=working Check=todo Review=todo");
-  await expect(task.stage("Changes")).toHaveAttribute("aria-selected", "true");
-  await expect(task.panel.getByRole("region", { name: "Changes", exact: true })).toContainText("src/retry.ts");
+  await expect(task.stage("Build")).toHaveAttribute("aria-selected", "true");
+  await expect(task.panel.getByRole("region", { name: "Build", exact: true })).toContainText("src/retry.ts");
   await expect(task.nowBar).toContainText("Rovara is working");
   // Each document says its own words.
   await task.stage("Design").click();
   await expect(task.panel.getByRole("region", { name: "Design", exact: true })).toContainText("Each retry waits twice as long");
   await task.stage("Requirements").click();
   await expect(task.panel.getByRole("region", { name: "Requirements", exact: true })).toContainText("retried up to three times");
-  await task.stage("Changes").click();
-  await expect(task.stage("Changes")).toHaveAttribute("aria-selected", "true");
-  await expect(task.panel.getByRole("region", { name: "Changes", exact: true })).toContainText("src/retry.ts");
+  await task.stage("Build").click();
+  await expect(task.stage("Build")).toHaveAttribute("aria-selected", "true");
+  await expect(task.panel.getByRole("region", { name: "Build", exact: true })).toContainText("src/retry.ts");
   await shot(page, "full-building");
 });
 

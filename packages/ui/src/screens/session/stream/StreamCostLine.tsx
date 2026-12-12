@@ -77,18 +77,18 @@ export function approvalCostLine(money: TaskMoneyV1 | undefined, estimate: CostE
  */
 export const pricedFromPlan = (task: { runEstimateFromPlan?: true | undefined } | undefined, words: unknown): boolean => task?.runEstimateFromPlan === true || isPricedFromPlanText(words);
 
-/** The limit line on a plan priced from its own plan: what is spent so far plus the up-to figure, which is the limit approving freezes. */
-export const LIMIT_IF_APPROVED_WORDS = "Limit if you approve";
+/** The limit line on a plan priced from its own plan: the limit approving sets, as one whole sentence (W1211-36: "(spent so far plus up to)" ended with no figure). Both the card and the cost lines say it with this. */
+export const limitIfApprovedLine = (amount: string): string => "Limit if you approve: " + amount + ".";
 /**
  * The cost lines of a plan card whose cost is the plan's own price (`RunEstimate.pricedFromPlan`; Code's task view drops the flag, so the caller reads it from the card's words): "This plan: about $1.20 to $2.80", then
- * "Limit if you approve: $4.00 (spent so far plus up to)". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
+ * "Limit if you approve: $4.00.". The limit line is told only when Code served the limit (the card's own, else the estimate's): it is never worked out here. Nothing when no figure was served (a member's card).
  */
 export function planPricedCostLines(estimate: CostEstimate | undefined, served: { highUsd?: number | undefined; limitUsd?: number | undefined; /** The card's own choices state the limit: leave this line out so it is said once. */ omitLimit?: boolean | undefined }): string[] {
  const high = estimate?.highUsd ?? served.highUsd, low = estimate?.lowUsd;
  const limit = served.omitLimit === true ? undefined : served.limitUsd ?? estimate?.runLimitUsd, limitMicros = limit === undefined ? Number.NaN : microsOfUsd(limit);
  return [
   ...(high === undefined || Number.isNaN(microsOfUsd(high)) ? [] : [planEstimateWords(low === undefined || Number.isNaN(microsOfUsd(low)) ? undefined : low, high)]),
-  ...(Number.isNaN(limitMicros) ? [] : [LIMIT_IF_APPROVED_WORDS + ": " + limitWords(limitMicros) + " (spent so far plus up to)"]),
+  ...(Number.isNaN(limitMicros) ? [] : [limitIfApprovedLine(limitWords(limitMicros))]),
  ];
 }
 

@@ -7,6 +7,8 @@ import { stageLineWords } from "../session/stream/rail-words.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { taskWords } from "../../text/task-words.js";
 import { MachineStartText } from "../task-view/MachineStartNote.js";
+import { GETTING_READY_WORDS } from "../../text/machine-start.js";
+import { stopped } from "../task-view/words.js";
 
 /** The engine's own line for an operation that ended badly: "implementation operation ended failed", "the prepare operation ended CANCELLED". */
 const ENGINE_LINE = /\boperation ended\b/iu;
@@ -19,7 +21,7 @@ export function failedTaskWords(row: WorkRow): { title: string; next: string; re
  if (task.detailUnread === true || task.status !== "FAILED" || (task as ReadTask).advisoryPlanFailure !== undefined || endedWords(task).word !== "Failed") return undefined;
  const stage = task.workflow?.stage;
  // Code's own sentence about why is kept when it is a real one ("Choose Revise the plan"); the engine's operation line ("implementation operation ended failed") says nothing a person can use.
- const why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : taskWords(why, task.hasThread);
+ const why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : stopped(taskWords(why, task.hasThread));
  return { title: stage === undefined ? endedWords(task).word : stageLineWords("Now at " + stage, "failed"), next: "Open the task to try again or close it.", ...(reason === undefined ? {} : { reason }) };
 }
 
@@ -30,7 +32,7 @@ export function failedTaskWords(row: WorkRow): { title: string; next: string; re
 export function stoppedTaskWords(row: WorkRow): { title: string; next: string; reason?: string } | undefined {
  const task = row.task;
  if (row.group !== "you" || row.tone !== "bad" || row.need !== "Stopped" || task.detailUnread === true || (task as ReadTask).advisoryPlanFailure !== undefined) return undefined;
- const stage = task.workflow?.stage, why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : taskWords(why, task.hasThread);
+ const stage = task.workflow?.stage, why = task.workflow?.blockReason?.trim(), reason = why === undefined || why === "" || ENGINE_LINE.test(why) ? undefined : stopped(taskWords(why, task.hasThread));
  return { title: stage === undefined ? "Stopped" : stageLineWords("Now at " + stage, "stopped"), next: "Open the task to try again or close it.", ...(reason === undefined ? {} : { reason }) };
 }
 
@@ -52,7 +54,7 @@ export function QuietCard({ row, decisionsError }: { row: WorkRow; decisionsErro
  // A task Code's queue block says waits for a place: Code's own sentence (the place in line, why, what to do) and the tasks that hold the person's places. An older Code sends no block: the old fixed line.
  else if (waitsInLine(row.task) && row.task.queuePosition !== undefined && row.task.queueLine !== undefined) { title = "Queued"; body = <><VisibleText text={row.task.queueLine} /> Nothing is spent while it waits. Open the task to cancel it.</>; extra = <QueueHolders holders={row.task.queueHolders} mine={isOwnRow(row)} />; }
  else if (row.task.queueLine !== undefined && row.line === row.task.queueLine) { title = "Queued"; body = <>Rovara starts it by itself when one of your tasks finishes. Nothing is spent while it waits. Open the task to cancel it.</>; }
- else if (row.line === "Getting ready") { title = "Getting ready"; body = <MachineStartText startedAt={row.task.createdAt} />; }
+ else if (row.line === GETTING_READY_WORDS) { title = GETTING_READY_WORDS; body = <MachineStartText startedAt={row.task.createdAt} />; }
  else if (row.line === "In the queue") { title = "In the queue"; body = <>The task read shows it is queued. Rovara can't tell yet when it will start.</>; }
  else { title = "Rovara is working"; body = <>{row.line}. Rovara shows no decision waiting on you for this task.</>; }
  return <section className="rv-qp-step" aria-label="Decision" data-testid="decision-quiet"><h3>{title}</h3><p>{body}</p>{extra}</section>;

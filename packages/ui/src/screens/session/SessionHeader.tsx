@@ -9,6 +9,7 @@ import { StatusChip, statusChipLabel } from "../../design/StatusChip.js";
 import { StatusDot } from "../../design/StatusDot.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { clockTime } from "./task-time.js";
+import { GETTING_READY_WORDS } from "../../text/machine-start.js";
 import { endingChip, taskEnding } from "../../api/task-ending.js";
 import { cutAtWord, TITLE_HEADER_MAX } from "../../text/title-words.js";
 import "../../design/parts/task-parts.css";
@@ -19,7 +20,7 @@ export type ReadSession = ReturnType<typeof SessionViewReaderSchema.parse>;
 export const LIMIT_STOPPED_WORDS = "Stopped: spending limit";
 export function statusWords(status: string): string {
  if (status in STATUS_WORDS) return STATUS_WORDS[status as keyof typeof STATUS_WORDS];
- return ({ starting: "Starting", running: "Running", succeeded: "Finished", failed: "Failed", cancelled: "Cancelled" } as Record<string, string>)[status] ?? "Status unavailable";
+ return ({ starting: GETTING_READY_WORDS, running: "Running", succeeded: "Finished", failed: "Failed", cancelled: "Cancelled" } as Record<string, string>)[status] ?? "Status unavailable";
 }
 const CHIP_STATE: Record<string, "running" | "needs_you" | "setting_up" | "done" | "failed" | "stopped" | "limit_stopped"> = { running: "running", failed: "failed", stopped: "stopped", waiting: "needs_you", needs_person: "needs_you", starting: "setting_up", succeeded: "done" };
 /** Where the task runs, what it costs and who pays: secondary facts, kept out of the title block (the page shows them under "About this task"). */

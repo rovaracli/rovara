@@ -5,7 +5,7 @@ import { SESSION_PEOPLE_METHOD_LABELS, type SessionActivityItem } from "@agentx/
 import { ApiError } from "../../../api/errors.js";
 import { createPeopleApi } from "../../../api/people.js";
 import { partNotShownWords } from "../../../api/served-read.js";
-import { checksStillRunning, countedRequirements, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlannedCheck, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
+import { checksStillRunning, countedRequirements, isNotChangingCheck, provenCount, proofRows, requirementRows, requirementsNotListed, requirementsWords, useTaskDocument, useTaskPlan, useTaskProof, type ReadPlannedCheck, type ReadProofItem, type ReadProofRequirements, type ReadRequirement } from "../../../api/work.js";
 import { useAppHost } from "../../../host.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { SafeMarkdown } from "../../../design/SafeMarkdown.js";
@@ -16,13 +16,12 @@ import type { ReadTask } from "../workspace-types.js";
 import { BrowserPictures, type BrowserEvidence } from "../BrowserPictures.js";
 import { DetailsToggle, RepoNamesContext, ToolCallLine } from "./ToolCallLine.js";
 import { activityErrorWords } from "../../../text/failure-words.js";
-import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stepWords } from "./rail-words.js";
+import { activityKey, changedFileRows, editedPaths, finishedReviewItems, isTechnicalNote, messageParts, PLAN_AS_DATA, plainAgentWords, plainNote, stageDoingWords, stepWords } from "./rail-words.js";
 import { StepStatusText } from "../SetupFailureNotice.js";
 import { criticOperations, failedSteps, foldedText, retriedFailures, TECHNICAL_DETAIL, TECHNICAL_NOTE } from "./critic-text.js";
 import { groupActivity, metaHeader, metaLabel } from "./meta-groups.js";
 import { withoutRepeatedTools } from "./behind-scenes.js";
 import { steerLead, type SteerLookup } from "./steer-lines.js";
-import { stageWords } from "../../../api/learned.js";
 import { PEOPLE_SOLO_WORDS, peopleNotServed } from "../people-failure.js";
 import { PlanSections } from "./PlanSections.js";
 import { CheckList, PlanView } from "./PlanPanel.js";
@@ -79,7 +78,7 @@ export function RailPlan({ taskId, stage, items = [], canComment = false, taskHr
   if (draft !== undefined) return <Stack gap="xs"><Quiet>Rovara hasn't saved the plan yet. This is the agent's latest draft.</Quiet>
    {sections !== undefined && <PlanSections data={sections} />}
    <DetailsToggle label={PLAN_AS_DATA}><Text size="xs" style={{ whiteSpace: "pre-wrap" }}><VisibleText text={draft} /></Text></DetailsToggle></Stack>;
-  return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. The task is at " + stageWords(stage).toLowerCase() + ". It appears once Rovara writes one."}</Quiet>;
+  return <Quiet>{stage === undefined || stage === "" ? "No plan yet. It appears once Rovara writes one." : "No plan yet. " + stageDoingWords(stage) + " The plan appears once Rovara writes it."}</Quiet>;
  }
  if (read.isError) return <ReadFailed words="Rovara couldn't read the plan." error={read.error} retry={() => { void read.refetch(); }} />;
  return <PlanView taskId={taskId} plan={read.data} onComment={canComment ? commenter.comment : undefined} notice={commenter.notice} waiting={waiting} />;
@@ -163,7 +162,9 @@ function RailCheckList({ taskId, project }: { taskId: string; project?: string |
   {counted !== undefined ? <Quiet>{requirementsWords(counted)}{checksStillRunning(rows) ? ". Still running" : ""}</Quiet> : total > 0 && <Quiet>{proven} of {total} criteria proven</Quiet>}
   {counted !== undefined && <RailRequirements requirements={counted} plan={plan.data?.requirements ?? []} items={items} />}
   {counted !== undefined && <Text size="xs" c="dimmed">{recordedResultsWords(items)}</Text>}
-  <List listStyleType="none" spacing={6}>{items.map(item => <CheckRow key={item.id} item={item} project={project} />)}</List>
+  <List listStyleType="none" spacing={6}>{items.filter(item => !isNotChangingCheck(item)).map(item => <CheckRow key={item.id} item={item} project={project} />)}</List>
+  {items.some(isNotChangingCheck) && <Stack gap={2} data-testid="not-changing-checks"><Text size="xs" c="dimmed">Not changing (regression guards, not proof)</Text>
+   <List listStyleType="none" spacing={6}>{items.filter(isNotChangingCheck).map(item => <CheckRow key={item.id} item={item} project={project} />)}</List></Stack>}
   {(failures.length > 0 || failuresNotListed > 0) && <Stack gap={2}><Text size="xs" c="dimmed">Failing tests</Text>
    <List size="xs" spacing={2}>{failures.map((row, index) => <List.Item key={index}><VisibleText text={row.test + " (" + row.check + "): " + row.cause} /></List.Item>)}</List>
    {failuresNotListed > 0 && <Quiet>and {failuresNotListed} more not listed</Quiet>}</Stack>}
