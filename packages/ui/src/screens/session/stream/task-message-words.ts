@@ -12,6 +12,12 @@ export const MESSAGE_SEND = "Send message";
 export const MESSAGE_WAITING_WORDS = "Waiting: Rovara reads it at the next step";
 export const MESSAGE_SENT_WORDS = "Sent";
 export const MESSAGE_FAILED_WORDS = "Couldn't send this message. Your text is still here. Try again.";
+/** What the box says once a message is taken: the person sees it was kept, and what happens to it (a message never just disappears). */
+export const MESSAGE_TAKEN_WORDS = "Sent. Rovara reads it at its next step.";
+export const MESSAGE_READ_WORDS = "Sent. Rovara has read it.";
+export const messageEchoWords = (message: { state?: string | undefined } | undefined): string => (message?.state === "seen" || message?.state === "answered" ? MESSAGE_READ_WORDS : MESSAGE_TAKEN_WORDS);
+/** What the task page says where a pull request is open and the box is not offered: how to ask for changes. */
+export const ASK_CHANGES_WORDS = "To ask for changes, comment on the pull request on GitHub. Rovara reads the comments and asks the task's owner which ones to fix.";
 /** Said under the box: it is a message, never a stop. */
 export const MESSAGE_NOTE = "Rovara keeps working. To end the work, use Stop.";
 

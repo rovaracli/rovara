@@ -14,7 +14,7 @@ import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
-import { MESSAGE_LABEL } from "../session/stream/task-message-words.js";
+import { ASK_CHANGES_WORDS, MESSAGE_LABEL } from "../session/stream/task-message-words.js";
 import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
@@ -112,6 +112,9 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked);
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
+ // An open pull request with nothing running takes no message (Code says so: `canMessage` false): the way to ask for changes is a comment on the pull request, said where the box would be, never nothing.
+ const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
+ const asksOnGitHub = !showBox && card === undefined && askPr !== undefined && flag(view, "canMessage") === false && view.status !== "done" && view.status !== "stopped" && view.status !== "queued";
  const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} onSent={() => { setAsked(false);onRefresh(); }} /></Box>;
  return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
   <Flex component="header" direction={phone ? "column" : "row"} align="flex-start" justify="space-between" gap={phone ? 8 : 16}>
@@ -134,6 +137,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
   <DraftReady view={view} sessionId={sessionId} />
   {decides && showBox && messageBox}
+  {asksOnGitHub && <Text inherit component="p" c="dimmed" data-testid="task-view-ask-changes">{ASK_CHANGES_WORDS} {askLink !== undefined && <Anchor href={askLink} target="_blank" rel="noopener noreferrer" {...linkProps}>Open the pull request</Anchor>}</Text>}
   {startingMachine(view) && <MachineStartNote startedAt={view.wait?.since ?? view.updatedAt} {...(now === undefined ? {} : { now: now.getTime() })} />}
   <StageTrack view={view} />
   <Box ref={tabsRef} style={{ scrollMarginTop: 16 }}>
