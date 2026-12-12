@@ -534,6 +534,7 @@ export declare const AppNoteSchema: z.ZodObject<{
     seenAt: z.ZodOptional<z.ZodString>;
     liveClaim: z.ZodOptional<z.ZodString>;
     waitingSince: z.ZodOptional<z.ZodString>;
+    pullRequestAsk: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>;
 export type SlackNote = z.infer<typeof SlackNoteSchema>;
 export type AppNote = z.infer<typeof AppNoteSchema>;
@@ -583,6 +584,7 @@ export declare const WorkflowThreadNoteSchema: z.ZodUnion<readonly [z.ZodObject<
     seenAt: z.ZodOptional<z.ZodString>;
     liveClaim: z.ZodOptional<z.ZodString>;
     waitingSince: z.ZodOptional<z.ZodString>;
+    pullRequestAsk: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>]>;
 export type WorkflowThreadNote = z.infer<typeof WorkflowThreadNoteSchema>;
 export type WorkflowFeedbackApprovalBinding = z.infer<typeof WorkflowFeedbackApprovalBindingSchema>;

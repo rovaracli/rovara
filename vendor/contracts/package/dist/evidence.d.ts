@@ -3807,6 +3807,7 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                 timed_out: "timed_out";
                 stopped: "stopped";
                 assertion_failed_on_old: "assertion_failed_on_old";
+                new_code_missing_on_old: "new_code_missing_on_old";
                 load_failure_on_old: "load_failure_on_old";
                 unrecognized_failure_on_old: "unrecognized_failure_on_old";
                 passed_on_old: "passed_on_old";

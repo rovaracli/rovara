@@ -372,6 +372,8 @@ export const AppNoteSchema = z.object({
     liveClaim: z.string().datetime().optional(),
     /** When a step started without it because its prompt already held all the messages it can: it waits for the next step, and the person is told so. */
     waitingSince: z.string().datetime().optional(),
+    /** Sent while the task's pull request waits with nothing running: it asks for changes on the pull request, so the PR feedback round collects it as one more comment of the pull request (`core/pr-feedback/collect.ts`). */
+    pullRequestAsk: z.literal(true).optional(),
 }).strict();
 /** What a task keeps as input for its next step: a Slack thread reply (`source` absent or `"slack"`) or a message from a session; both count toward `WORKFLOW_THREAD_NOTES_MAX`. */
 export const WorkflowThreadNoteSchema = z.union([SlackNoteSchema, AppNoteSchema]);

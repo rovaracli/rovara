@@ -7,9 +7,11 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * result and stays so. What changes is the proof LEVEL of the requirement a check is linked to (`plan.checks.proves`):
  *
  *  T1. The check passed on the candidate. A failure there fails the claim; no result is "could not check".
- *  T2. TESTPROOF measured an ASSERTION failing on the original code (`proves_change`). A load failure (`load_failure_on_old`, `test_missing_on_old`) never proves: a test of a brand-new
- *      component fails to load whatever it asserts. A failure TESTPROOF could not tell (`unrecognized_failure_on_old`), a timeout, a stop or no proof at all is "could not check".
- *      A test that passed on the original code too proves nothing ("it passes without the change"). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
+ *  T2. TESTPROOF measured the test FAILING on the original code (`proves_change`): an assertion that failed, or the test's own failure to find code the change added (`new_code_missing_on_old`: a test of a new function
+ *      calls it, and it is not there; beta 1212). Any other load failure (`load_failure_on_old`, `test_missing_on_old`: a package that is missing, a file that does not parse, a name nobody added) never proves: a test of a
+ *      brand-new component fails to load whatever it asserts. A failure TESTPROOF could not tell (`unrecognized_failure_on_old`), a timeout, a stop or no proof at all is "could not check".
+ *      A test that passed on the original code too proves nothing ("it passes without the change"), except for a requirement the plan marks to KEEP (`keepsBehaviour`, the plan's "Passes today, must keep passing"): there a test
+ *      that passes before and after IS the proof that behaviour is unchanged (`test_unchanged_passes_both`). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
  *      "the suite passed and the tests could not load there" reading no longer proves it. ONE WEAK LINK BLOCKS: the checks linked to a claim are read one by one and the claim is as proven as its weakest
  *      (a test that also passes without the change makes the claim "checked, not proven" even when another linked check does fail on the original code).
  *  T3. Weakening blocks: a skip that rose among the tests the change did not touch, or a test that ran on the original code and is gone from the new run (TestProofWeakening), is "checked, not
@@ -30,7 +32,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
  * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
  */
-export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
 export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
 /** The fixed sentences. Each is plain words with no test, claim or file text in it. */
 export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
@@ -42,6 +44,8 @@ export interface TestRequirementClaim {
     visual: boolean;
     /** The requirement is the server half of a permission requirement (a member is refused when calling the action): rules T5b and T6 apply instead of T4 and T5. */
     refusal?: boolean | undefined;
+    /** The plan marks the requirement as one to keep ("Passes today, must keep passing": every check that proves it is predicted to pass on the unchanged code): a test that passes before and after proves it. */
+    keepsBehaviour?: boolean | undefined;
 }
 /**
  * The server half of a permission requirement (plan-side requirement (b)): the planner's proof sentence says "expects a refusal", or the requirement's own words are about being refused or about calling the action
