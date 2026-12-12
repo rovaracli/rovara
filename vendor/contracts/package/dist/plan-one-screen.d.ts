@@ -199,6 +199,7 @@ export declare const PlanCardApprovalFieldSchema: z.ZodObject<{
     label: z.ZodString;
     required: z.ZodBoolean;
     value: z.ZodOptional<z.ZodString>;
+    lines: z.ZodOptional<z.ZodArray<z.ZodString>>;
     min: z.ZodOptional<z.ZodNumber>;
     options: z.ZodOptional<z.ZodArray<z.ZodObject<{
         value: z.ZodString;
@@ -234,6 +235,7 @@ export declare const PlanCardApprovalSchema: z.ZodObject<{
         label: z.ZodString;
         required: z.ZodBoolean;
         value: z.ZodOptional<z.ZodString>;
+        lines: z.ZodOptional<z.ZodArray<z.ZodString>>;
         min: z.ZodOptional<z.ZodNumber>;
         options: z.ZodOptional<z.ZodArray<z.ZodObject<{
             value: z.ZodString;
@@ -274,6 +276,7 @@ export declare const PlanCardViewSchema: z.ZodObject<{
             label: z.ZodString;
             required: z.ZodBoolean;
             value: z.ZodOptional<z.ZodString>;
+            lines: z.ZodOptional<z.ZodArray<z.ZodString>>;
             min: z.ZodOptional<z.ZodNumber>;
             options: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 value: z.ZodString;

@@ -295,9 +295,12 @@ const MERGE = /(?:^|[._-])merge$/u;
  * Merge's two owner rules (2026-12-11), drawn from the proof record: a requirement that could not be checked needs a tick ("I accept that these N couldn't be checked"), and a failed one needs the person's own typed reason, with "Ask Rovara to fix"
  * beside it. The press does not go until each is answered. Code is told nothing of them yet (it names no field for either): recording the tick and the reason with the person's name is Code's, and waits for its field.
  */
-export function MergeRules({ counts, ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
+export function MergeRules({ counts, checks = [], ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; /** No-CI repo: one line for each Rovara check that gave no verdict and covers no requirement (Code's tick `lines`), accepted by the same tick. */ checks?: readonly string[]; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
  return <>
-  {counts.could_not_check > 0 && <Box pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked"><Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check)}<Text span inherit c="dimmed"> (required)</Text></>} /></Box>}
+  {counts.could_not_check + checks.length > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked">
+   {checks.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="merge-unchecked-checks">{checks.map(line => <li key={line}><Text span inherit><VisibleText text={line} /></Text></li>)}</ul>}
+   <Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check, checks.length)}<Text span inherit c="dimmed"> (required)</Text></>} />
+  </Stack>}
   {counts.failed > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-failed-reason">
    <Textarea label={<>{MERGE_PROOF_WORDS.failedReason}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={reason} onChange={event => { onReason(event.target.value); }} />
    <span>{fixAction ?? <Button variant="quiet" onClick={onFix} data-testid="merge-ask-fix">Ask Rovara to fix</Button>}</span>
@@ -352,13 +355,15 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
  // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; an older Code sends none, and the page counts the proof itself.
  const counts = proofCounts(view.proof), merging = primary !== undefined && MERGE.test(primary.id) && view.stop === undefined;
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
+ // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
+ const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
  const [ticked, setTicked] = useState(false), [reason, setReason] = useState("");
  const form: PressForm | undefined = !merging ? undefined : () => {
-  if (ask.could_not_check > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check) };
+  if (unchecked > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check, checks.length) };
   const need = view.mergeApproval?.fields.find(field => field.id === "failed_reason")?.min ?? MERGE_FAILED_REASON_MIN;
   if (ask.failed > 0 && Array.from(reason.trim()).length < need) return { missing: need === MERGE_FAILED_REASON_MIN ? MERGE_PROOF_WORDS.needsReason : `Say why it is OK to merge with a failed requirement (at least ${String(need)} characters), or ask Rovara to fix it.` };
   // The values the merge needs of this standing: the count the person saw and their reason, as Code's merge core checks them.
-  return { values: { ...(ask.could_not_check > 0 ? { accept_unchecked: String(ask.could_not_check) } : {}), ...(ask.failed > 0 ? { failed_reason: reason.trim() } : {}) } };
+  return { values: { ...(unchecked > 0 ? { accept_unchecked: String(unchecked) } : {}), ...(ask.failed > 0 ? { failed_reason: reason.trim() } : {}) } };
  };
  const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
@@ -389,7 +394,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
    {proof && <ProofColumn proof={view.proof} />}
    <FactRows rows={[["Changed", changedWords(view.proof.candidate), "changed"], ["Cost", costColumnWords(view.cost), "cost"]]} />
    {merging && view.mergeApproval !== undefined && <MergeProof approval={view.mergeApproval} />}
-   {merging && <MergeRules counts={ask} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
+   {merging && <MergeRules counts={ask} checks={checks} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
    {actions}{note}
    {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}
   </>} />;

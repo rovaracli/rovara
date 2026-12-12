@@ -126,7 +126,7 @@ export declare const SignedInMarkerSchema: z.ZodObject<{
 export type SignedInMarker = z.infer<typeof SignedInMarkerSchema>;
 /**
  * The recipe Rovara derives from the verified project profile. `origin` is "project-profile" and nothing else: a recipe read from the customer's repo is not this recipe, and a key that names a repo file (a contract path, a
- * login script, a `.env` file) is refused by the strict shape. The network is the run's internal one and nothing leaves it: both are literals so that no recipe can ask for less.
+ * login script, a `.env` file) is refused by the strict shape. The network is the run's internal one and nothing leaves it: both are literals so that no recipe can ask for less. (That is the e2e host's own network; the hosted worker's sandbox sits behind the gateway allow-list instead, and its results say so: `SIGNED_IN_NETWORK_NOTE`.)
  */
 export declare const SignedInRecipeSchema: z.ZodObject<{
     schemaVersion: z.ZodLiteral<"signed-in-recipe/v1">;
@@ -270,8 +270,13 @@ export type SignedInSide = Readonly<{
 }>;
 export declare const SIGNED_IN_STATUSES: readonly ["proven", "not_proven", "couldnt_check"];
 export type SignedInStatus = (typeof SIGNED_IN_STATUSES)[number];
-export declare const SIGNED_IN_REASONS: readonly ["proven", "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "egress_unverified", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered", "candidate_fails", "passes_without_the_change", "test_does_not_name_it", "no_role_contrast", "host_failed"];
+export declare const SIGNED_IN_REASONS: readonly ["proven", "app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "issued_not_registered", "candidate_fails", "passes_without_the_change", "test_does_not_name_it", "no_role_contrast", "host_failed"];
 export type SignedInReason = (typeof SIGNED_IN_REASONS)[number];
+/**
+ * What every signed-in result that ran says about the network (owner 2026-12-12, "option A": signed-in checks run without shutting the app off from the network). On the hosted worker the sandbox sits behind the gateway's
+ * allow-list: outside traffic is limited, not blocked and not counted. The proof table puts this beside the verdict, a "Proven" included; it is the one fixed phrase, so every surface words it the same.
+ */
+export declare const SIGNED_IN_NETWORK_NOTE = "network limited by allow-list, not blocked";
 /** The sentences the proof record shows (rung 4's words: "Couldn't check", "Checked, not proven", "Not proven"). Fixed text: no page text, no account, no value of the run is in one. */
 export declare const SIGNED_IN_WORDS: Readonly<Record<SignedInReason, string>>;
 /** The sentence of a result. A proven result that signed in through a stand-in says so, from the mark (data), and never says it signed in with accounts of the app's own sign-in. */
@@ -365,7 +370,6 @@ export declare const SignedInRunOutputSchema: z.ZodObject<{
         session_path_not_available: "session_path_not_available";
         assertion_not_run: "assertion_not_run";
         egress_attempted: "egress_attempted";
-        egress_unverified: "egress_unverified";
         output_leak: "output_leak";
         recipe_refused: "recipe_refused";
         stand_in_unavailable: "stand_in_unavailable";

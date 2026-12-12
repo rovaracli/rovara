@@ -28,6 +28,11 @@ export interface VerdictRequirement {
     checkCouldNotRun?: true | undefined;
     /** `not_tested` only: every check that names it was already failing before this change, so it gives no verdict on the change: "Not proven (already failing before this change)", never failed and never "not tested". */
     checkAlreadyFailing?: true | undefined;
+    /** What the proof record says of a requirement it does not count as proven: its state and reason, the same the task page reads. The count words use them, so the pull request and the task page never give two reasons. */
+    shown?: {
+        state: "not_proven" | "could_not_check" | "failed";
+        reason?: string | undefined;
+    } | undefined;
 }
 export interface VerdictSecondReviewFinding {
     text: string;
@@ -223,8 +228,6 @@ export interface PrVerdict {
 }
 /** The "Tested against" words for checks that used no outside service (a recorded empty list, or checks that all passed with nothing recorded): a clean run, not a missing record. */
 export declare const NO_SERVICES_WORDS = "No outside services needed.";
-/** The words that say why a check gave no verdict on the change because it failed the same way before it. */
-export declare const ALREADY_FAILING_WORDS = "already failing before this change";
 /**
  * G1204-100: the one count of "requirements proven": the Proven line's number and the task page's "criteria proven" are both this (the evidence index sends it, so the page never counts again with a looser rule). A requirement is
  * proven when its result says so and no Rovara-made mock or unconfirmed scripted reply stands behind it (rule V2).
