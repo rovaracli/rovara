@@ -160,6 +160,33 @@ describe("the action box", () => {
   draw(view("working"));
   expect(document.querySelector("[data-testid=task-view-message]")).not.toBeNull();
  });
+ it("a message that is taken is echoed under the box (it never just clears), and one that is refused says why in Code's words", async () => {
+  const fake = draw(view("working"), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 200, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent" } } } : { status: 200, body: {} }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "please rename the helper" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  expect(text(await screen.findByTestId("message-sent"))).toBe("Sent. Rovara reads it at its next step.");
+  expect(pressed(fake).some(request => request.path.endsWith("/task-messages"))).toBe(true);
+  cleanup();
+  draw(view("working"), async (request) => (request.method === "POST" ? { status: 400, body: { error: { code: "CONFIG_INVALID", message: "The pull request is open and nothing is running, so Rovara has no next step to read a message." } } } : { status: 200, body: {} }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "please rename the helper" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  expect(text(await screen.findByRole("alert"))).toMatch(/nothing is running/u);
+  expect(document.querySelector("[data-testid=message-sent]")).toBeNull();
+ });
+ it("a pull request that is open with nothing running takes no message: the page says how to ask for changes (a comment on the pull request) where the box would be, never nothing", () => {
+  draw(view("ready-to-merge", { canMessage: false }));
+  expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+  const note = screen.getByTestId("task-view-ask-changes");
+  expect(text(note)).toMatch(/comment on the pull request on GitHub/u);
+  expect(note.querySelector("a")?.getAttribute("href")).toMatch(/^https:\/\/github\.com\//u);
+  cleanup();
+  // A page that already offers the box, or whose task is over, or that has no pull request open, says nothing extra.
+  draw(view("working"));
+  expect(document.querySelector("[data-testid=task-view-ask-changes]")).toBeNull();
+  cleanup();
+  draw(view("done-merged", { canMessage: false }));
+  expect(document.querySelector("[data-testid=task-view-ask-changes]")).toBeNull();
+ });
  it("an action this reader may not press is locked with Code's reason, never hidden", () => {
   draw(view("ready-to-merge", { action: { id: "task.merge", label: "Merge #8", allowed: false, whyNot: "Only people who can merge to main can merge." } }));
   expect(text(box())).toMatch("Locked: Only people who can merge to main can merge.");
