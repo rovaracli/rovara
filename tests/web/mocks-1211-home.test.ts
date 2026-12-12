@@ -238,13 +238,13 @@ it("a starting row says only the Starting badge and the machine words, never Cod
 
 it("a question row shows the answers Code sends as buttons with Write an answer; with none it keeps Answer the question", async () => {
  const question = (needs: unknown) => viewFixture("t4", { status: "needs_you", stage: "plan", title: "Rename the billing settings page", headline: "Rovara can't go on without this.", move: { who: "you" }, wait: { code: "QUESTION" }, action: { id: "answer", label: "Answer the question", allowed: true }, ...(needs === undefined ? {} : { needs }) } as never);
- mountToday([rowFixture("t4aaaaaaaaaaaaaaaaaa", question({ reason: "You asked for this task.", options: ["Yes", "No"] }))]);
+ mountToday([rowFixture("t4aaaaaaaaaaaaaaaaaa", question({ reason: "You asked for this task.", options: [{ id: "yes", label: "Yes" }, { id: "no", label: "No" }] }))]);
  const row = await screen.findByTestId("today-row"), answers = within(row).getByTestId("today-answers");
  expect(within(answers).getAllByRole("link").map(link => link.textContent)).toEqual(["Yes", "No", "Write an answer"]);
  expect(within(answers).getByRole("link", { name: "Yes" }).getAttribute("href")).toBe("/app/sessions/ses_t4aaaaaaaaaaaaaaaaaa?action=answer&answer=Yes");
  expect(within(row).queryByTestId("today-action")).toBeNull();
  cleanup();
- for (const needs of [undefined, { reason: "You asked for this task." }, { reason: "You asked for this task.", options: ["Yes"] }, { reason: "You asked for this task.", options: ["Yes", 4] }, { reason: "You asked for this task.", options: "Yes" }]) {
+ for (const needs of [undefined, { reason: "You asked for this task." }, { reason: "You asked for this task.", options: [{ id: "yes", label: "Yes" }] }, { reason: "You asked for this task.", options: [{ id: "yes", label: "Yes" }, 4] }, { reason: "You asked for this task.", options: "Yes" }]) {
   mountToday([rowFixture("t4aaaaaaaaaaaaaaaaaa", question(needs))]);
   const plain = await screen.findByTestId("today-row");
   expect(within(plain).getByTestId("today-action").textContent).toBe("Answer the question");

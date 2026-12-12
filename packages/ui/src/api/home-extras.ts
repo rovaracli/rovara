@@ -35,7 +35,8 @@ function needsOf(raw: unknown): HomeNeeds | undefined {
 /** Two to four distinct short answers; anything else (no field, a wrong shape, one bad entry) is no options at all, never a part of them. */
 function optionsOf(raw: unknown): readonly string[] | undefined {
  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4) return undefined;
- const picked = raw.map(one => text(one, 40));
+ // Code sends each choice as `{ id, label }` (the typed `needs.options`); a bare string is read the same way, for a Code that sent the earlier shape.
+ const picked = raw.map(one => text(isRecord(one) ? one["label"] : one, 40));
  return picked.every((one): one is string => one !== undefined) && new Set(picked.map(one => one.toLowerCase())).size === picked.length ? picked : undefined;
 }
 function approvedByOf(raw: unknown): ApprovedBy | undefined {
