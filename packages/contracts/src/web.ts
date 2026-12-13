@@ -103,7 +103,9 @@ export * from "./project-lifecycle.js";
 export * from "./ticket-updates.js";
 export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
-export * from "./app-wiki-view.js";
+// WIKI-CLOUD 1213: the reader's tree, history and settings reads are Code's own (`wiki-view.ts`, the vendored contracts). Named, because Code's module also holds the page freshness and source mark shapes that app-wiki.ts already exports.
+export { WIKI_AUTO_STATES, WIKI_HISTORY_MAX, WIKI_READERS_LINE, WIKI_TREE_GROUPS, WikiEstimateSchema, WikiHistoryEntrySchema, WikiHistoryResponseSchema, WikiSettingsResponseSchema, WikiTreeNodeSchema, WikiTreeResponseSchema } from "./wiki-view.js";
+export type { WikiEstimate, WikiHistoryEntry, WikiHistoryResponse, WikiSettingsResponse, WikiTreeNode, WikiTreeResponse } from "./wiki-view.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
 export * from "./app-package-tokens.js";
@@ -225,4 +227,4 @@ export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSu
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";
 // CONNECTIONS-CLOUD: the generic Connections cards (Jira first) and the connect form's body.
-export { CONNECTIONS_PATH, connectionPath, CONNECTION_STATES, CONNECTION_FIELDS_MAX, CONNECTION_VALUE_MAX, CONNECTION_WORDS, CONNECTION_CODE_KEYS, HAND_BUILT_CONNECTORS, ConnectBodySchema, ConnectionsViewReaderSchema, ConnectResultReaderSchema, DisconnectResultReaderSchema, type ConnectionCard, type ConnectionField, type ConnectionState, type ConnectBody, type ConnectResult, type DisconnectResult } from "./app-connections.js";
+export { CONNECTIONS_PATH, connectionPath, CONNECTION_STATES, CONNECTION_FIELDS_MAX, CONNECTION_VALUE_MAX, CONNECTION_WORDS, CONNECTION_CODE_KEYS, HAND_BUILT_CONNECTORS, LINKED_CONNECTORS, connectionLinkPath, connectionLinkConfirmPath, ConnectionLinkReaderSchema, ConfirmLinkResultReaderSchema, ConnectBodySchema, ConnectionsViewReaderSchema, ConnectResultReaderSchema, DisconnectResultReaderSchema, type ConnectionCard, type ConnectionField, type ConnectionState, type ConnectBody, type ConnectResult, type DisconnectResult, type ConnectionLink, type ConfirmLinkResult } from "./app-connections.js";
