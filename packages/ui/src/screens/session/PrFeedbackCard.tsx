@@ -349,7 +349,7 @@ function OwnerPending({ ctx, review, may, canAct, onFix, onKeep }: { ctx: CardCo
   <Message ctx={ctx} />
  </Card>;
 }
-function FindingRow({ finding, n, selected, open, readOnly, onToggle }: { finding: FeedbackFinding; n: number; selected: boolean; open: boolean; readOnly: boolean; onToggle: (on: boolean) => void }) {
+export function FindingRow({ finding, n, selected, open, readOnly, onToggle }: { finding: FeedbackFinding; n: number; selected: boolean; open: boolean; readOnly: boolean; onToggle: (on: boolean) => void }) {
  const fixable = fixableFinding(finding), noAdvice = fixable && !finding.recommended;
  const title = finding.fixProposal?.summary ?? finding.comments[0]!.body;
  return <li className="rv-prf-finding" data-priority={finding.priority} data-finding={finding.id}>

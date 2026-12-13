@@ -19,6 +19,7 @@ import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presse
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
+import { FeedbackAsk, asksFeedback } from "./FeedbackAsk.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
 import { ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
@@ -138,7 +139,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   {overridesOf(view).map((record, index) => <Text inherit key={index} component="p" c="dimmed" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></Text>)}
   {behind && <Text inherit component="p" c="dimmed" role="status" data-testid="task-view-behind">Showing the last update. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onRefresh}>Check again</Anchor></Text>}
   {unavailable !== undefined && <Text {...notice} role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={toPlan}>Read the full plan</Anchor></Text>}
-  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} asked={decidesHere(view) && asksFeedback(view) ? <FeedbackAsk sessionId={sessionId} version={view.version} /> : undefined} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
   <DraftReady view={view} sessionId={sessionId} />
   {decides && showBox && messageBox}
   {decides && sentNote}

@@ -348,7 +348,7 @@ export function MergeProof({ approval }: { approval: NonNullable<OneTaskView["me
 }
 
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words and the pictures on the left, the decision column on the right (the proof, the facts, the buttons), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
-export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void }) {
+export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
  const primary = view.stop?.action ?? view.action;
  // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones (at most three, as the view sends them: Code API 1.47 raised the cap from two so Reject stays when Design first shows).
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id).slice(0, TASK_VIEW_SECONDARY_MAX);
@@ -384,6 +384,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture }: { view
  </Stack>;
  return <DecisionCard tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column head={head}
   body={<>
+   {asked}
    {pictures && <>
     <PicturePair picture={picture} taskId={view.id} index={0} onOpen={onPicture} compact />
     <Text inherit component="p" c="dimmed"><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>All pictures and each requirement are in Proof, below</Anchor></Text>
