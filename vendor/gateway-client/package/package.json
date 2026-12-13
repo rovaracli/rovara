@@ -1,7 +1,7 @@
 {
   "name": "@preplabsai/rovara-gateway-client",
   "version": "0.10.0",
-  "rovaraCodeSha": "7e01ea48a0792a4983dc5ec8bd00cb502fe8beff",
+  "rovaraCodeSha": "052a66d7afdd8151086da19b700898f6aed72890",
   "description": "The model gateway's shared client surface: the sealed product-key store, its DynamoDB and KMS adapters, the signed service-call client and the wire both ends read.",
   "private": true,
   "license": "MIT",
