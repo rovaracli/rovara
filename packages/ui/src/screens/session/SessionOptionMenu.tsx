@@ -53,10 +53,13 @@ export function SessionOptionMenu({ label, emptyLabel, icon, options, value, onC
      // Enter picks the highlighted match (the first one when nothing was moved to); with no match it does nothing.
      if (event.key !== "Enter") return;
      event.preventDefault();
-     const first = visible.find(option => !(option.disabled ?? false));
-     const highlighted = store.getSelectedOptionIndex();
-     const chosen = highlighted >= 0 ? visible.filter(option => !(option.disabled ?? false))[highlighted] ?? first : first;
-     if (chosen !== undefined && filter !== "") pick(chosen.value);
+     if (filter === "") return;
+     // The combobox's index counts every listed row, disabled ones too.
+     const highlighted = visible[store.getSelectedOptionIndex()];
+     const chosen = highlighted !== undefined && !(highlighted.disabled ?? false) ? highlighted : visible.find(option => !(option.disabled ?? false));
+     // Picked here, once: the combobox's own Enter (it clicks the highlighted row after this handler) then finds nothing highlighted.
+     store.resetSelectedOption();
+     if (chosen !== undefined) pick(chosen.value);
     }} />}
    <ScrollArea.Autosize mah={244} scrollbars="y" type="auto">
     <Combobox.Options aria-label={label}>

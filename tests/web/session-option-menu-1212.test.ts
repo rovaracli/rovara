@@ -21,9 +21,22 @@ describe("the project picker", () => {
   const search = await screen.findByLabelText("Search projects");
   fireEvent.change(search, { target: { value: "fx-orders" } });
   await waitFor(() => { expect(screen.getAllByRole("option", { hidden: true }).map(option => option.textContent)).toEqual(["fx-orders-ui-ygt09v"]); });
-  fireEvent.keyDown(search, { key: "Enter" });
+  // A browser's Enter (its `code` too, which the combobox's own keyboard handling reads): picked once, never twice.
+  fireEvent.keyDown(search, { key: "Enter", code: "Enter" });
   expect(picked).toHaveBeenCalledTimes(1);
   expect(picked).toHaveBeenCalledWith("fx-orders-ui-ygt09v");
+ });
+ it("Enter picks the row the arrow keys moved to, counting a disabled row the way the list does", async () => {
+  const picked = vi.fn();
+  renderUi(h(MantineDesktopArea, null, h(SessionOptionMenu, { label: "Project", emptyLabel: "Choose project", icon: null, value: null, onChange: picked, searchable: true,
+   options: [{ value: "fx-archived", label: "fx-archived", disabled: true }, { value: "fx-node-small", label: "fx-node-small" }, { value: "fx-orders-ui", label: "fx-orders-ui" }] })));
+  fireEvent.click(screen.getByRole("combobox", { name: /^Project: / }));
+  const search = await screen.findByLabelText("Search projects");
+  fireEvent.change(search, { target: { value: "fx" } });
+  await waitFor(() => { expect(screen.getAllByRole("option", { hidden: true })).toHaveLength(3); });
+  fireEvent.keyDown(search, { key: "ArrowDown", code: "ArrowDown" });
+  fireEvent.keyDown(search, { key: "Enter", code: "Enter" });
+  expect(picked.mock.calls).toEqual([["fx-orders-ui"]]);
  });
  it("Enter with no match, or with nothing typed, picks nothing", async () => {
   const picked = vi.fn();
