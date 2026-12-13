@@ -111,7 +111,9 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  const [confirmAnswers, setConfirmAnswers] = useState<FormAnswers>({}), madeFor = useRef("");
  useEffect(() => { if (asking) confirmRef.current?.focus(); }, [asking]);
  useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
- const confirmFields = held?.kind === "confirm" ? held.fields ?? [] : [];
+ // A confirm asks only for what the press did not already carry: the merge's tick is answered on the card (its form is the press's own), so the confirm box never asks the same tick again.
+ const carried = (() => { const given = held?.kind === "confirm" ? form?.() : undefined;return new Set(given !== undefined && "values" in given ? Object.keys(given.values) : []); })();
+ const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id)) : [];
  async function go(confirmedAsked = false, answers: FormAnswers = confirmAnswers) {
   // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
   if (form === undefined && needsWords(action)) { onWords();return; }
