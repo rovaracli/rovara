@@ -16,6 +16,13 @@ export type TestReviewQuestion = (typeof TEST_REVIEW_QUESTIONS)[number];
 export declare const TEST_REVIEW_REASON_MAX = 160;
 /** One line, no control or format characters, cut at the limit. Nothing a model wrote reaches a page in any other shape. */
 export declare function oneLineReason(text: string): string;
+/**
+ * WHY QUESTION 1 FAILED, in Rovara's own words (S2 gap 2, 1213). The reviewer's `reason` is a model's text and stays off pages; these three are what Rovara's OWN checks of the stated conditions found (`test-review.ts`
+ * `conditionsAnswerOf`), kept as a code and worded by a fixed sentence (`GAP_WORDS`) that holds no test, claim or file text, so a page can say why without a word of the model's or the test's. Only Rovara sets it
+ * (a `gap` in a reviewer's reply is dropped before the reply is read).
+ */
+export declare const CHECK_GAPS: readonly ["condition_not_created", "dependency_not_changed", "startup_not_run"];
+export type CheckGap = (typeof CHECK_GAPS)[number];
 declare const AnswerSchema: z.ZodObject<{
     pass: z.ZodBoolean;
     reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
@@ -26,6 +33,11 @@ export declare const TestReviewVerdictSchema: z.ZodObject<{
     checks: z.ZodObject<{
         pass: z.ZodBoolean;
         reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+        gap: z.ZodOptional<z.ZodEnum<{
+            condition_not_created: "condition_not_created";
+            dependency_not_changed: "dependency_not_changed";
+            startup_not_run: "startup_not_run";
+        }>>;
     }, z.core.$strict>;
     failsForRightReason: z.ZodObject<{
         pass: z.ZodBoolean;

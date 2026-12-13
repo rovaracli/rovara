@@ -19,7 +19,7 @@ export const EvidenceRefSchema = z.looseObject({ kind: z.enum(EVIDENCE_KINDS), l
  * come from data. The order is strongest first. `browser-signed-in-standin` is a signed-in browser check that signed in through a Rovara stand-in for a hosted sign-in service (the requirement then carries `signIn`): weaker than a
  * real signed-in check, and it says so.
  */
-export const PROVEN_BY = ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "prompt-check", "file-read"];
+export const PROVEN_BY = ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "prompt-check", "run-record", "file-read"];
 /**
  * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
  * (`status`, the proof levels, the table's results) are unchanged. Defined here so the record can carry it; the words and the mapping are in proof-words.ts.

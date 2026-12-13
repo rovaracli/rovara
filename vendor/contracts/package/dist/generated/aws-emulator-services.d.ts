@@ -1,8 +1,8 @@
 export declare const AWS_EMULATOR_ENGINE_NAME = "aws-emulator";
-export declare const AWS_EMULATOR_ENGINE_VERSION = "1.0.385";
-export declare const AWS_EMULATOR_ENGINE = "aws-emulator@1.0.385";
-export declare const AWS_EMULATOR_ENGINE_COMMIT = "813af480bf7f16d5418b64e4f5644a74a7da11c5";
-export declare const AWS_EMULATOR_SCORES_SHA256 = "a649229bfe7aca781585acb7421dac62c31a580a236d214686385674c904e529";
+export declare const AWS_EMULATOR_ENGINE_VERSION = "1.0.1222";
+export declare const AWS_EMULATOR_ENGINE = "aws-emulator@1.0.1222";
+export declare const AWS_EMULATOR_ENGINE_COMMIT = "10e310aa5ba454e41771a7a6d063abbe7e1567f6";
+export declare const AWS_EMULATOR_SCORES_SHA256 = "03ac239e714103b27e8c1aa371822655c9a56078969b9aba0aa76bb65f6402d9";
 export interface AwsEmulatorServiceRow {
     readonly key: string;
     readonly smithyId: string;

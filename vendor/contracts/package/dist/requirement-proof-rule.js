@@ -1,4 +1,5 @@
 import { SCENARIO_PROOF_WORDS, scenarioProofOf } from "./scenario-proof.js";
+import { RUN_RECORD_WORDS, runRecordProofOf } from "./run-record-proof.js";
 import { testRequirementProofOf, testRequirementSentence } from "./test-requirement-proof.js";
 import { proofNote } from "./proof-notes.js";
 import { signedInProofWords } from "./signed-in-plan.js";
@@ -14,6 +15,8 @@ const WEAKNESS = { failed: 3, checked_not_proven: 2, could_not_check: 1, proven:
 export function requirementProofWords(verdict) {
     if (verdict.kind === "signed_in")
         return signedInProofWords(verdict.reason);
+    if (verdict.kind === "run")
+        return RUN_RECORD_WORDS[verdict.reason];
     if (verdict.kind === "prompt")
         return PROMPT_PROOF_WORDS[verdict.reason];
     if (verdict.kind === "page")
@@ -28,6 +31,7 @@ export function requirementProofOf(input) {
         ...(input.pages ?? []).map((verdict) => ({ claimId: verdict.claimId, result: verdict.result, reason: verdict.reason, kind: "page", review: undefined, signIn: undefined })),
         ...(input.signedIn ?? []).map((verdict) => ({ claimId: verdict.claimId, result: verdict.result, reason: verdict.reason, kind: "signed_in", review: undefined, signIn: verdict.signIn })),
         ...(input.prompts ?? []).map((verdict) => ({ claimId: verdict.claimId, result: verdict.result, reason: verdict.reason, kind: "prompt", review: undefined, signIn: undefined })),
+        ...(input.runs === undefined ? [] : runRecordProofOf(input.runs).map((verdict) => ({ claimId: verdict.claimId, result: verdict.result, reason: verdict.reason, kind: "run", review: undefined, signIn: undefined }))),
     ];
     const couldNotRun = (candidate) => candidate.result === "could_not_check" && (candidate.kind === "page" || candidate.kind === "signed_in" || candidate.kind === "prompt");
     const order = [...new Set(candidates.map((candidate) => candidate.claimId))];

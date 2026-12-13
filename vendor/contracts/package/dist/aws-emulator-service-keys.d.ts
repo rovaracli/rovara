@@ -30,7 +30,7 @@ export declare function awsEndpointVariableSuffix(id: string): string | undefine
 /** The percentage a fidelity score reads as, or undefined when the service has no scored behavioural unit of its own (`behavioralOwnScore`: units that name this service alone, so another service's gap does not lower it). */
 export declare function awsFidelityPercent(service: string): number | undefined;
 /**
- * The evidence line of one planned service: what emulated it and how far that matches AWS (`<key>: Emulated by AWS Emulator 1.0.385, AWS fidelity score 83%`, or `AWS fidelity score: not scored`). Undefined for an id the
+ * The evidence line of one planned service: what emulated it and how far that matches AWS (`<key>: Emulated by AWS Emulator 1.0.1222, AWS fidelity score 83%`, or `AWS fidelity score: not scored`). Undefined for an id the
  * table does not know. Fixed words and table values only: nothing the repository wrote.
  */
 export declare function awsEmulatorEvidenceLine(service: string): string | undefined;

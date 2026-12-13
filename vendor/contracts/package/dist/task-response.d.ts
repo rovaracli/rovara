@@ -632,6 +632,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
                     proofNote: z.ZodOptional<z.ZodString>;
                     docsFake: z.ZodOptional<z.ZodString>;
+                    testsRan: z.ZodOptional<z.ZodNumber>;
                 }, z.core.$strict>>;
                 reviewOnly: z.ZodOptional<z.ZodBoolean>;
                 agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -4096,7 +4097,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -4109,6 +4110,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             checks: {
                                 pass: boolean;
                                 reason: string;
+                                gap?: "unknown" | "condition_not_created" | "dependency_not_changed" | "startup_not_run" | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -5489,6 +5491,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     madeByRovara?: true | undefined;
                     proofNote?: string | undefined;
                     docsFake?: string | undefined;
+                    testsRan?: number | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -8431,7 +8434,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -8444,6 +8447,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                             checks: {
                                 pass: boolean;
                                 reason: string;
+                                gap?: "unknown" | "condition_not_created" | "dependency_not_changed" | "startup_not_run" | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -9824,6 +9828,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     madeByRovara?: true | undefined;
                     proofNote?: string | undefined;
                     docsFake?: string | undefined;
+                    testsRan?: number | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];

@@ -61,6 +61,11 @@ export declare const REASON_WORDS: {
     readonly unavailable: "Status unavailable";
     readonly spendEstimated: "Part of this task's spend is an estimate until the exact figure is in";
 };
+/**
+ * Why a task stops at a check that failed (beta 2026-12-13, W7: "Some checks failed or couldn't be run" gave no reason, while the one failing test was the known missing-secret test). The rule is exact and fails closed (`failing-before.ts`): a failed
+ * check is set aside only when Rovara can show it failed the same way on the code before the change (its own run on the unchanged code, with the failing tests named, all in the stored baseline). Where it cannot, the owner decides, and says so.
+ */
+export declare const checkFailedUnexplainedWords: (name: string | undefined) => string;
 /** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
 export declare const STATUS_LINES: {
     readonly queued: {
@@ -105,6 +110,16 @@ export declare const STATUS_LINES: {
     readonly blocked: {
         readonly reason: "the task is blocked";
         readonly next: "Retry it, or ask for changes.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly pausedAtLimit: {
+        readonly reason: "it reached its spending limit";
+        readonly next: "Raise the limit and continue, or close the task.";
+        readonly nextOthers: "Waiting for the task owner.";
+    };
+    readonly pausedAtLimitNoRoom: {
+        readonly reason: "it reached its spending limit";
+        readonly next: "The limit can't be raised from here. Close the task, or start a new one.";
         readonly nextOthers: "Waiting for the task owner.";
     };
     readonly planWaiting: {

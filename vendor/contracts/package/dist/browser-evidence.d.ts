@@ -126,7 +126,7 @@ export type BrowserEvidenceRecipe = z.infer<typeof BrowserEvidenceRecipeSchema>;
 /** Whether a recipe asks for video on failure. Fails closed: only a recipe that parses whole, with `video: { fixtureDataOnly: true }` and no sign-in, wants one. */
 export declare function browserEvidenceVideoWanted(recipe: unknown): boolean;
 /** Why a run, or one page of it, has no before and after pictures. Fixed words, never an error's own text. */
-export declare const BROWSER_EVIDENCE_NOT_RUN_REASONS: readonly ["no_recipe", "no_changed_page", "changes_unreadable", "too_many_changed_files", "app_did_not_start", "page_did_not_load", "capture_failed", "over_size_cap", "masked_content", "time_limit", "not_stored", "sign_in_not_set", "sign_in_failed", "app_not_started"];
+export declare const BROWSER_EVIDENCE_NOT_RUN_REASONS: readonly ["no_recipe", "no_changed_page", "changes_unreadable", "too_many_changed_files", "app_did_not_start", "page_did_not_load", "capture_failed", "over_size_cap", "masked_content", "time_limit", "not_stored", "sign_in_not_set", "sign_in_failed", "app_not_started", "no_page_to_open"];
 export type BrowserEvidenceNotRunReason = (typeof BROWSER_EVIDENCE_NOT_RUN_REASONS)[number];
 export declare const BROWSER_EVIDENCE_NOT_RUN_WORDS: Record<BrowserEvidenceNotRunReason, string>;
 /** The reasons a run says as "Couldn't check" and not "Not run": nothing was tried, because Rovara has no proven way to start the app. */

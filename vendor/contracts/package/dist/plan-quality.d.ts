@@ -5,7 +5,7 @@ import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
  * A finding is fixed codes and IDs only; both of its sentences are built here from fixed text and those IDs, so model
  * text (a label, a command, an expected value) can never reach Slack or the next planner prompt through a finding.
  */
-export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "plan-too-big", "proves-tests-missing"];
+export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "process-claim-test-linked", "plan-too-big", "proves-tests-missing"];
 export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
 /** The forms of command `check-command-lint` knows. */
 export declare const PLAN_QUALITY_LINTS: readonly ["reads-code-text", "text-by-script", "grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "base-sha-literal", "script-escaped-quote", "script-split-argument", "exit-ignores-match", "quoted-literal", "unverified-runner"];
@@ -38,6 +38,7 @@ export declare const PlanQualityFindingSchema: z.ZodObject<{
         "sign-up-setup-invalid": "sign-up-setup-invalid";
         "claim-names-path": "claim-names-path";
         "keep-claim-expects-fail": "keep-claim-expects-fail";
+        "process-claim-test-linked": "process-claim-test-linked";
         "plan-too-big": "plan-too-big";
         "proves-tests-missing": "proves-tests-missing";
     }>;
