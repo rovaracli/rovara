@@ -7,7 +7,7 @@ import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 
 export type { PackageRegistryStatus } from "@agentx/contracts/web";
-export { PACKAGE_REGISTRIES, PACKAGE_REGISTRY_HOST, PACKAGE_TOKEN_GITHUB_URL, PACKAGE_TOKEN_NPM_URL, isPackageRegistryHost, packageRegistryOf } from "@agentx/contracts/web";
+export { PACKAGE_REGISTRIES, PACKAGE_REGISTRY_HOST, PACKAGE_TOKEN_GITHUB_URL, PACKAGE_TOKEN_NPM_URL, isPackageRegistryHost, packageFormatOf, packageRegistryOf } from "@agentx/contracts/web";
 const NEVER = { retry: "never" } as const;
 
 export function createPackageTokensApi(host: AppHost) {
@@ -15,7 +15,7 @@ export function createPackageTokensApi(host: AppHost) {
  return {
   read: () => api.get(PACKAGE_REGISTRIES_PATH, PackageRegistriesViewSchema),
   connect: (body: PackageTokenPutBody) => api.sendAnswer("PUT", PACKAGE_REGISTRIES_PATH, PackageTokenPutBodySchema.parse(body), PackageRegistryStatusSchema, NEVER),
-  remove: (body: { requestId: string; expectedRevision: number; host: string }) => api.sendAnswer("DELETE", PACKAGE_REGISTRIES_PATH, PackageTokenDeleteBodySchema.parse(body), PackageRegistryStatusSchema, NEVER),
+  remove: (body: { requestId: string; expectedRevision: number; host: string; format?: "maven" | "pypi" }) => api.sendAnswer("DELETE", PACKAGE_REGISTRIES_PATH, PackageTokenDeleteBodySchema.parse(body), PackageRegistryStatusSchema, NEVER),
  };
 }
 export function usePackageTokensApi() { const host = useAppHost(); return useMemo(() => createPackageTokensApi(host), [host]); }
@@ -23,7 +23,7 @@ export function usePackageTokensApi() { const host = useAppHost(); return useMem
 /** Cloud says this Rovara's Code does not serve the route yet (501), or Code's own unknown-route 404. */
 export const packageTokensAbsent = (error: unknown) => error instanceof ApiError && (error.code === "NOT_ON_CODE_YET" || error.status === 501 || error.status === 404);
 /** Text that looks like a GitHub or npm token. */
-const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}/u;
+const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}|\bpypi-[A-Za-z0-9_-]{16,}/u;
 /**
  * A refusal's words: Code's own, as given, when the error's code is one whose words Code wrote for a person and they carry no token (not the token just sent, not token-shaped text);
  * a lost connection's fixed sentence; otherwise Cloud's fixed "couldn't be read or changed" words. Never the server's other text.
