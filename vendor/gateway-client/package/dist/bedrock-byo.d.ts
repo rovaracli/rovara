@@ -7,15 +7,18 @@ export declare const BEDROCK_BYO_ROLE_PREFIX = "RovaraBedrockInvoke-";
 export declare const BEDROCK_BYO_ROLE_ARN: RegExp;
 /** A commercial Region the customer's Bedrock runs in (GovCloud and China are other partitions: not offered). */
 export declare const BEDROCK_BYO_REGION: RegExp;
-/** At most this many models per connection (each becomes up to three IAM resource ARNs in the template's 4,096-byte parameter). */
-export declare const BEDROCK_BYO_MODELS_MAX = 8;
+/**
+ * At most this many agent models per connection (each becomes up to three IAM resource ARNs in the template's 4,096-byte parameter, which stays the real bound: `bedrockSetupCommand` refuses a list that does not fit).
+ * It was 8 while only Claude was offered; the agents may now use any maker's model on the company's own Bedrock (Converse), so a company's list is longer. A connection saved before has at most 8 and reads unchanged.
+ */
+export declare const BEDROCK_BYO_MODELS_MAX = 24;
 /**
  * Slice 2 (the product route): the Bedrock models a company's tests may call besides its agents' Claude picks (any family through
  * Converse, Claude through either, Titan text embeddings through InvokeModel). At most this many, and at most BEDROCK_BYO_ALL_MODELS_MAX
  * different ids in all, so the template's 4,096-byte ARN parameter always holds.
  */
 export declare const BEDROCK_PRODUCT_MODELS_MAX = 8;
-export declare const BEDROCK_BYO_ALL_MODELS_MAX = 12;
+export declare const BEDROCK_BYO_ALL_MODELS_MAX = 24;
 /** Amazon Titan Text Embeddings (V1, V2): the embedding models the product route serves (their answer carries the token count). */
 export declare const BEDROCK_EMBEDDING_ID: RegExp;
 /** A region's inference-profile geographies (AWS system profile prefixes). `global.` is never one: global routing is off. */
@@ -67,6 +70,11 @@ export declare function allowedBedrockModel(id: string, region: string, allowGlo
  * family's model or system profile (never `global.` for those: only Claude's global profiles are offered, and only when allowed).
  */
 export declare function allowedProductModel(id: string, region: string, allowGlobal: boolean): boolean;
+/**
+ * Whether a non-Claude id may be named as an AGENT model on the company's own Bedrock: a Converse id in the Region or a profile of the Region's geography, or a `global.` profile only when the admin allowed global routing.
+ * The agent's name for it is the id itself (as Rovara's AI names its Converse models).
+ */
+export declare function allowedAgentConverseModel(id: string, region: string, allowGlobal: boolean): boolean;
 /** Every Bedrock id the connection names: the agents' picks and the product models (one list for the IAM policy and the test). */
 export declare function bedrockConnectionIds(c: Pick<BedrockConnection, "models" | "productModels">): string[];
 /** The connection a company admin sends (connect or rotate), or undefined. */

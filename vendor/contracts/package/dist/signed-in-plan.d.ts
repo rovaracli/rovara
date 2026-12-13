@@ -39,17 +39,17 @@ export declare const SignedInCheckSchema: z.ZodObject<{
                 option: "option";
                 form: "form";
                 group: "group";
+                heading: "heading";
+                checkbox: "checkbox";
+                button: "button";
                 strong: "strong";
                 banner: "banner";
                 alert: "alert";
                 document: "document";
-                button: "button";
                 definition: "definition";
                 application: "application";
                 log: "log";
                 directory: "directory";
-                heading: "heading";
-                checkbox: "checkbox";
                 paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
@@ -146,17 +146,17 @@ export declare const SignedInChecksSchema: z.ZodArray<z.ZodObject<{
                 option: "option";
                 form: "form";
                 group: "group";
+                heading: "heading";
+                checkbox: "checkbox";
+                button: "button";
                 strong: "strong";
                 banner: "banner";
                 alert: "alert";
                 document: "document";
-                button: "button";
                 definition: "definition";
                 application: "application";
                 log: "log";
                 directory: "directory";
-                heading: "heading";
-                checkbox: "checkbox";
                 paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
@@ -289,17 +289,17 @@ export declare const SignedInDispatchSchema: z.ZodObject<{
                     option: "option";
                     form: "form";
                     group: "group";
+                    heading: "heading";
+                    checkbox: "checkbox";
+                    button: "button";
                     strong: "strong";
                     banner: "banner";
                     alert: "alert";
                     document: "document";
-                    button: "button";
                     definition: "definition";
                     application: "application";
                     log: "log";
                     directory: "directory";
-                    heading: "heading";
-                    checkbox: "checkbox";
                     paragraph: "paragraph";
                     alertdialog: "alertdialog";
                     article: "article";
@@ -386,6 +386,40 @@ export declare const SignedInDispatchSchema: z.ZodObject<{
         framework: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     auth: z.ZodType<import("./project-profile.js").AuthFacts, unknown, z.core.$ZodTypeInternals<import("./project-profile.js").AuthFacts, unknown>>;
+    signUp: z.ZodOptional<z.ZodObject<{
+        roles: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            role: z.ZodEnum<{
+                member: "member";
+                admin: "admin";
+            }>;
+            how: z.ZodLiteral<"form">;
+            path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+            fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                value: z.ZodString;
+            }, z.core.$strict>>>;
+            confirmByEmail: z.ZodBoolean;
+            setRole: z.ZodOptional<z.ZodObject<{
+                executable: z.ZodString;
+                args: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>, z.ZodObject<{
+            role: z.ZodEnum<{
+                member: "member";
+                admin: "admin";
+            }>;
+            how: z.ZodLiteral<"command">;
+            command: z.ZodObject<{
+                executable: z.ZodString;
+                args: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>;
+        }, z.core.$strict>], "how">>;
+        mail: z.ZodOptional<z.ZodObject<{
+            hostEnv: z.ZodOptional<z.ZodString>;
+            portEnv: z.ZodOptional<z.ZodString>;
+            urlEnv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type SignedInDispatch = z.infer<typeof SignedInDispatchSchema>;
 /** What the broker reads from the profile for a dispatch: the verified app and its sign-in facts. */
@@ -397,6 +431,8 @@ export declare const BROWSER_EVIDENCE_SIGNED_IN_FEATURE: "task.browserEvidenceSi
  * "Couldn't check", and weakest-wins then holds back a requirement a plain test would have proved). So the planner is asked for `signedInChecks` only for a worker that lists THIS feature, which a worker advertises only while a runner is set.
  */
 export declare const SIGNED_IN_RUNNER_FEATURE: "task.signedInRunner.v1";
+/** The worker feature that says its signed-in runner also runs the plan's sign-up setup (path b): it parses `signUp` in the dispatch and the `signUpSetup` member of a plan. Without it the planner is not asked for the setup and the field is not sent. */
+export declare const SIGNED_IN_SIGN_UP_FEATURE: "task.signedInSignUp.v1";
 /** Why a unit has no verdicts: a reason of the runner that is a "couldn't check", or one of this wiring's own. */
 export declare const SIGNED_IN_ROW_NOT_RUN_REASONS: readonly ["app_did_not_start", "sign_in_failed", "session_path_not_available", "assertion_not_run", "egress_attempted", "output_leak", "recipe_refused", "stand_in_unavailable", "stand_in_failed", "sandbox_services_missing", "no_session_path", "host_failed", "worker_cannot_run", "check_shape", "too_many_checks"];
 export type SignedInRowNotRunReason = (typeof SIGNED_IN_ROW_NOT_RUN_REASONS)[number];

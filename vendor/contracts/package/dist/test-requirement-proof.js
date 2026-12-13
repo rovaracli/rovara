@@ -15,10 +15,11 @@ import { testReviewFailureWords, testReviewPasses } from "./test-review-verdict.
  *      (a test that also passes without the change makes the claim "checked, not proven" even when another linked check does fail on the original code).
  *  T3. Weakening blocks: a skip that rose among the tests the change did not touch, or a test that ran on the original code and is gone from the new run (TestProofWeakening), is "checked, not
  *      proven". A check TESTPROOF could not compare says nothing here: only a weakening it MEASURED blocks.
- *  T4. (Visual requirements only.) Rule N, names the thing: a changed test file names what the requirement names inside a role, text, label or test-id query or an expectation (a quoted text of
+ *  T4. (Visual requirements only, and only where a screen is what the test looks at: a changed test uses a DOM or browser query API, or the requirement names a screen (a page, a route, or a part only a screen has: a dashboard, button, badge, dialog...). A node:assert, unittest or Go test of a function
+ *      that "shows" a text has no DOM to query, so it is read by T1 to T3 and T6 like any other test; beta 1212 trial 2.) Rule N, names the thing: a changed test file names what the requirement names inside a role, text, label or test-id query or an expectation (a quoted text of
  *      the requirement, else a word of three letters or more that is not a generic one) and imports a source file the change touched.
- *  T5. (Visual requirements only.) A negative alone never proves: "member does not see it" passes on the original code. The naming test file needs a positive expectation or query beside it.
- *  T5b. (Refusal requirements only, `isRefusalRequirement`: "a member is refused when they call it directly", the server half of a permission requirement.) The changed test must call the action as a member
+ *  T5. (Visual requirements only, where T4 applies.) A negative alone never proves: "member does not see it" passes on the original code. The naming test file needs a positive expectation or query beside it.
+ *  T5b. (Refusal requirements only, `isRefusalRequirement`: "a member is refused when they call it directly", the server half of a permission requirement; an input "refused with an error" is a plain failure, not a refusal.) The changed test must call the action as a member
  *      and expect a refusal (a role word and a refusal expectation, in a file that imports a source file the change touched). It is proven only when that test also fails on the original code and passes now (T1 to T3),
  *      and only with the review (T6). A test that renders the screen does not prove it, and this test does not prove the screen's half ("a member does not see it"), which is proven separately by T4 and T5.
  *  T6. (Every requirement a test Rovara wrote carries.) The independent review (`test-review-verdict.ts`): a separate model call, not the builder, answers three questions about the test, and all three
@@ -34,6 +35,7 @@ import { testReviewFailureWords, testReviewPasses } from "./test-review-verdict.
 export const TEST_REQUIREMENT_REASONS = [
     "test_failed_before_passes_now",
     "test_unchanged_passes_both",
+    "test_unchanged_prediction_wrong",
     "test_failed_now",
     "test_not_run",
     "test_passes_without_change",
@@ -44,6 +46,7 @@ export const TEST_REQUIREMENT_REASONS = [
     "test_not_about_the_change",
     "test_negative_only",
     "test_not_a_refusal",
+    "test_not_among_new",
     "review_not_asked",
     "review_not_checked",
     "review_not_set_up",
@@ -53,6 +56,7 @@ export const TEST_REQUIREMENT_REASONS = [
 export const TEST_REQUIREMENT_WORDS = {
     test_failed_before_passes_now: "Test in the change: failed before, passes now",
     test_unchanged_passes_both: "Test in the change: behaviour unchanged, passes before and after",
+    test_unchanged_prediction_wrong: "Test in the change: behaviour unchanged, passes before and after (the plan expected it to fail before)",
     test_failed_now: "Test in the change: it fails on the change",
     test_not_run: "Couldn't check: the test did not run on the change",
     test_passes_without_change: "Not proven: the test also passes without the change",
@@ -63,16 +67,44 @@ export const TEST_REQUIREMENT_WORDS = {
     test_not_about_the_change: "Not proven: the test does not use the code the change touched",
     test_negative_only: "Not proven: the test only shows something is absent, and that is true without the change",
     test_not_a_refusal: "Not proven: no test calls the action as a member and expects a refusal",
+    test_not_among_new: "Not proven: the test linked to this requirement was not added or changed, so it was not shown failing before the change",
     review_not_asked: "Couldn't check: nobody has reviewed Rovara's test yet",
     review_not_checked: "Couldn't check: Rovara's test could not be reviewed",
     review_not_set_up: "Couldn't check: Rovara's test review isn't set up for this project",
     /** The start of the sentence; `testRequirementSentence` adds the reviewer's one line. */
     review_failed: "Not proven: Rovara's test didn't pass review",
 };
+/**
+ * A requirement that says behaviour stays as it is (a refactor, a move, a rename: "unchanged", "the same output", "keeps working"). Only with this reading may a test the plan predicted to FAIL on the unchanged code, and that
+ * was measured PASSING there, be read as the keep-behaviour case (`keepsBehaviour` in the proof table): a requirement that asks for something new never is, whatever the prediction. Pure text; a false match only reads a pass-before-and-after test as
+ * the proof of an unchanged behaviour, still behind the independent review of the test.
+ */
+const KEEP_BEHAVIOUR_TEXT = /\b(?:unchanged|unaltered|identical|preserv\w*|as before|(?:no|without any) (?:changes?|difference|differences) (?:in|to|of) (?:the )?(?:behaviou?r|output|results?|responses?|logic)|(?:same|identical) (?:behaviou?r|outputs?|results?|responses?|answers?|values?|logic)|(?:keeps?|continues? to|still) (?:work|behave|return|produce|pass|answer|respond)\w*|(?:stays?|remains?) (?:the same|unchanged|as (?:it|they) (?:is|are|was|were))|behaviou?r\b[^.\n]{0,30}\b(?:stays?|remains?|is kept|kept)\b)/iu;
+/**
+ * Words that ask for something new ("adds", "now", "also", "instead", "no longer", "fixes"). A requirement that says some behaviour stays AND asks for something new ("the API is unchanged but adds a `total` field") is not a requirement
+ * to keep: a test of it that passes on the unchanged code does not exercise the new part, so it never reads as the keep case (it stays "the test also passes without the change").
+ */
+const ASKS_FOR_NEW_TEXT = /\b(?:adds?|added|adding|new|newly|now|also|additionally|introduc\w*|instead|no longer|fix(?:es|ed)?)\b/iu;
+export const asksForNewBehaviour = (text) => ASKS_FOR_NEW_TEXT.test(text);
+export const isKeepBehaviourRequirement = (text) => KEEP_BEHAVIOUR_TEXT.test(text) && !asksForNewBehaviour(text);
 /** What a requirement is about, from its own words and, for the plan card's sentence ("calls <action> as a member and expects a refusal"), the planner's proof sentence. Pure text; never a model. */
 const REFUSAL_SENTENCE = /\bexpects? a refusal\b/iu;
-const REFUSAL_TEXT = /\b(?:refused|refuses|rejected|rejects|denied|denies|forbidden|blocked|403|401)\b|\bcalls? (?:it |the \w+ )?directly\b|\b(?:cannot|can't|may not|must not) (?:call|invoke|use|run|export|delete|edit)\b/iu;
+const REFUSAL_WORDS = /\b(?:refused|refuses|rejected|rejects|denied|denies|blocked)\b|\bcalls? (?:it |the \w+ )?directly\b|\b(?:cannot|can't|may not|must not) (?:call|invoke|use|run|export|delete|edit)\b/iu;
+/** A refusal that is about permission whatever else the text says. */
+const PERMISSION_REFUSAL = /\b(?:forbidden|unauthori[sz]ed|403|401)\b/iu;
+/**
+ * The words that make a plain refusal word a permission one: who may do it, access, sign-in or ownership ("unauthenticated requests are rejected", "a user cannot delete another user's comment", "calling it directly is
+ * refused"). "Refused with an error" (an invalid argument raises) names none of them.
+ */
+const PERMISSION_CONTEXT = /\b(?:permissions?|access|authori[sz]\w*|(?:un)?authenticat\w*|allowed|privileges?|anonymous|logged[- ]out|signed[- ]out|not (?:logged|signed) in|credentials?|tenants?|directly|without (?:an? )?(?:valid )?(?:token|session|login|api key)|(?:auth|access|bearer|session) tokens?|another (?:user|member|account|team|organi[sz]ation)|other (?:users?|members?|accounts?|teams?|organi[sz]ations?)|someone else)\b/iu;
 const ABSENCE_TEXT = /\b(?:does not|doesn't|do not|don't|cannot|can't|no longer|never) (?:see|show|display|appear|render)\b|\bnot (?:visible|shown|displayed)\b|\bhidden\b/iu;
+/**
+ * A requirement that names a screen: a page, screen, route or URL, a part only a screen has (a dashboard, a button, a badge, a dialog...), a path such as `/orders`, or the root path ("on /", "`/`"). A unit test of a function
+ * that returns text never proves what such a screen shows: T4 still asks for a test that names it.
+ */
+const PAGE_NAMED_TEXT = /\b(?:pages?|screens?|routes?|urls?|dashboards?|buttons?|banners?|badges?|menus?|dialogs?|modals?|icons?|tooltips?|toolbars?|sidebars?|navbars?|ui|user interface)\b|(?<![\w/])\/[a-z][\w-]*(?:\/[\w-]+)*(?![\w/])|\b(?:on|at|visit(?:s|ing)?|open(?:s|ing)?|load(?:s|ing)?)\s+\/(?=$|[\s.,;:)!?])|`\/`/iu;
+/** A test that looks at a screen: a DOM or browser query or expectation. A test of a function that returns text has none of these. */
+const UI_TEST_API = /\b(?:(?:get|query|find)(?:All)?By(?:Role|Text|LabelText|Label|PlaceholderText|Placeholder|Title|AltText|DisplayValue|TestId)|toHaveTextContent|toBeInTheDocument|toBeVisible|toContainText|toHaveAccessibleName|toHaveText|hasText|page\.(?:goto|locator)|cy\.(?:get|contains|visit)|querySelector(?:All)?|getElementsBy\w+|getElementById|screen\.\w+)\b/u;
 const VISUAL_TEXT = /\b(?:see|sees|seen|show|shows|shown|display|displays|displayed|visible|appear|appears|render|renders|button|buttons|page|pages|screen|screens|label|labels|banner|menu|menus|link|links|column|columns|heading|headings|tab|tabs|dialog|modal|icon|badge|text)\b/iu;
 const ROLE_TEXT = /\b(?:members?|admins?|administrators?|owners?|viewers?|guests?|roles?|permissions?|signed[- ]in|sign-in|logged[- ]in)\b/iu;
 /**
@@ -82,7 +114,9 @@ const ROLE_TEXT = /\b(?:members?|admins?|administrators?|owners?|viewers?|guests
 export function isRefusalRequirement(text, proofSentence) {
     if (proofSentence !== undefined && REFUSAL_SENTENCE.test(proofSentence))
         return true;
-    return !ABSENCE_TEXT.test(text) && REFUSAL_TEXT.test(text);
+    if (ABSENCE_TEXT.test(text))
+        return false;
+    return PERMISSION_REFUSAL.test(text) || (REFUSAL_WORDS.test(text) && (ROLE_TEXT.test(text) || PERMISSION_CONTEXT.test(text)));
 }
 /** A requirement about what a person sees or does not see on a screen. A refusal requirement is not one. */
 export function isVisualRequirement(text, proofSentence) {
@@ -180,12 +214,12 @@ const importsChangedSource = (file, changedSources) => {
 };
 const verdictOf = (result, reason) => ({ result, reason });
 /**
- * The checks linked to the claim that carry Rovara's own tests: the change added or changed a test file, and TESTPROOF has an item for the check that is not "not a test runner". A linter, a type check, the
- * project's existing suite with no new test behind it and CI are not here, so a claim only they prove keeps the proof it has today.
+ * The checks linked to the claim that carry Rovara's own tests: TESTPROOF (the worker, which saw the change's own test files) has an item for the check that is not "not a test runner". A linter, a type check, the
+ * project's existing suite with no new test behind it and CI have no such item, so a claim only they prove keeps the proof it has today.
+ * FAIL CLOSED (Fable 1213 A1): the worker's measurement is what puts a check under the rule, NOT the broker's own list of changed test files. When the code host's list is empty or misses the test (an `e2e/` file, a colocated
+ * `*_test.rb`, a list that came back empty), the claim is still judged here, and with no test to read it needs the independent review (T6) and never reads Proven without it.
  */
 function backedChecksOf(claimId, input) {
-    if (input.changedTests.length === 0)
-        return [];
     return Object.entries(input.checkProves)
         .filter(([checkId, claimIds]) => claimIds.includes(claimId) && input.proofItems.some((item) => item.checkId === checkId && item.verdict !== "not_applicable"))
         .map(([checkId]) => checkId);
@@ -210,15 +244,19 @@ const ITEM_VERDICT = {
  * T1 to T3: what the linked checks and TESTPROOF say, for any requirement. The checks are read one by one and the WEAKEST wins: one check that also passes without the change (or could not be told, or needed the
  * new code to load) keeps the claim from Proven, whatever another linked check measured. Only when every item measured an assertion failing on the original code does the claim go on (to T3, T4 to T6).
  */
-function measuredVerdict(checkIds, input, keeps) {
+function measuredVerdict(claimId, checkIds, input, keeps) {
     const status = (checkId) => input.checkResults.find((result) => result.checkId === checkId)?.status;
     if (checkIds.some((checkId) => status(checkId) === "FAILED"))
         return verdictOf("failed", "test_failed_now");
     if (checkIds.some((checkId) => status(checkId) !== "PASS"))
         return verdictOf("could_not_check", "test_not_run");
-    const items = input.proofItems.filter((item) => checkIds.includes(item.checkId) && item.verdict !== "not_applicable");
-    // A linked check with no item says nothing about the original code: that is no measurement, never a proof.
-    const unmeasured = checkIds.filter((checkId) => !items.some((item) => item.checkId === checkId));
+    const { items, scopedChecks } = itemsOfClaim(claimId, checkIds, input);
+    // The requirement's linked tests are none of the new ones in every check read per test: its own test did not change, so it was never shown failing before. A check read as a whole beside it never stands in for the missing
+    // test (review 12-13: otherwise the whole check's measurement proved a requirement whose named test never changed).
+    if (scopedChecks.length > 0 && !items.some((item) => scopedChecks.includes(item.checkId)))
+        return verdictOf("checked_not_proven", "test_not_among_new");
+    // A linked check with no item says nothing about the original code: that is no measurement, never a proof (a check read per test has its own items above).
+    const unmeasured = checkIds.filter((checkId) => !scopedChecks.includes(checkId) && !items.some((item) => item.checkId === checkId));
     const readings = items.map((item) => { const reading = itemReading(item); return keeps && reading === "passes_without_change" ? "strong" : reading; });
     const weakest = ITEM_ORDER.slice().reverse().find((reading) => readings.includes(reading));
     if (unmeasured.length > 0 && (weakest === undefined || weakest === "strong"))
@@ -230,8 +268,59 @@ function measuredVerdict(checkIds, input, keeps) {
     const weakened = input.weakening.some((entry) => checkIds.includes(entry.checkId) && (entry.skippedAfter > entry.skippedBefore || entry.absentOnNewCount > 0));
     return weakened ? verdictOf("checked_not_proven", "test_weakened_existing") : undefined;
 }
+/** Whether a test id (`file::name`) is one a plan link names: the same id, a test file, or a test name (a file link may be a path suffix). */
+export function testMatchesLink(testId, link) {
+    // A JUnit 5 report names a Java test `name()`, a plan link may not: the trailing empty brackets are not part of the name on either side.
+    const plain = (text) => text.trim().replace(/^\.\//u, "").replace(/\(\)$/u, "");
+    const wanted = plain(link);
+    if (wanted === "")
+        return false;
+    const id = plain(testId);
+    const at = id.indexOf("::");
+    const file = at < 0 ? "" : id.slice(0, at);
+    const name = at < 0 ? id : id.slice(at + 2);
+    if (wanted.includes("::"))
+        return id === wanted || id.endsWith(`/${wanted}`);
+    return name === wanted || file === wanted || file.endsWith(`/${wanted}`);
+}
+/**
+ * The TESTPROOF items that speak for ONE requirement (per-test proof): for a requirement with plan links to its own tests, the per-test items of its linked tests in each check the worker read per test (`scopedChecks`: they may
+ * have none, which is "not among the new tests"); every other check (no link, or no per-test report) speaks as a whole, as before.
+ */
+function itemsOfClaim(claimId, checkIds, input) {
+    const items = [];
+    const scopedChecks = [];
+    for (const checkId of checkIds) {
+        const linked = linkedTestItemsOf(input.testLinks?.[claimId], input.proofItems, checkId);
+        if (linked === undefined) {
+            items.push(...input.proofItems.filter((item) => item.checkId === checkId && item.verdict !== "not_applicable"));
+            continue;
+        }
+        scopedChecks.push(checkId);
+        items.push(...linked);
+    }
+    return { items, scopedChecks };
+}
+/**
+ * The per-test items of ONE check that speak for a requirement with plan links (`links`): the new or changed tests of that check the links name (possibly none: "not among the new tests"). Undefined when the check is read as a
+ * whole for it: the requirement has no link, or the check wrote no per-test report. The rule (T1 to T3) and the review (T6) read the same tests through this one function.
+ */
+export function linkedTestItemsOf(links, items, checkId) {
+    const perTest = items.filter((item) => item.checkId === checkId && item.verdict !== "not_applicable" && item.granularity === "test" && item.test !== undefined);
+    if (links === undefined || links.length === 0 || perTest.length === 0)
+        return undefined;
+    return perTest.filter((item) => links.some((link) => testMatchesLink(item.test, link)));
+}
+/**
+ * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
+ * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ */
+export const testReviewKeyForRequirement = (checkId, claimId) => `check:${checkId}#claim:${claimId}`;
 /** T4 and T5: a visual requirement's test has to name the thing, be about the change and hold a positive expectation. */
 function visualVerdict(claim, input) {
+    // Rule N reads DOM queries: with no screen to look at (a unit test of a function) and no page or route named, there is nothing for it to read, and the test stands on T1 to T3 and the review.
+    if (!PAGE_NAMED_TEXT.test(claim.text) && !input.changedTests.some((file) => UI_TEST_API.test(file.source)))
+        return undefined;
     const quoted = quotedTextsOf(claim.text);
     const naming = input.changedTests.map((file) => ({ file, ...namingOf(file, claim, quoted) })).filter((entry) => entry.names);
     if (naming.length === 0)
@@ -266,7 +355,8 @@ const reviewOfCheck = (input, checkId, claimId) => input.reviews[testReviewKey(c
  * that could not run, then one not asked yet; only when every linked test passed its review is the requirement Proven.
  */
 function reviewVerdict(claimId, checkIds, input, provenReason) {
-    const reviews = checkIds.map((checkId) => reviewOfCheck(input, checkId, claimId));
+    // A check read from the requirement's own linked tests answers only through the review asked for THIS requirement and those tests: never the check's shared review, never an older row's.
+    const reviews = checkIds.map((checkId) => (linkedTestItemsOf(input.testLinks?.[claimId], input.proofItems, checkId) === undefined ? reviewOfCheck(input, checkId, claimId) : input.reviews[testReviewKeyForRequirement(checkId, claimId)]));
     const failed = reviews.find((review) => review?.ran === true && !testReviewPasses(review.verdict));
     if (failed !== undefined)
         return { verdict: verdictOf("checked_not_proven", "review_failed"), review: failed };
@@ -284,6 +374,8 @@ function kindVerdict(claim, input) {
         return undefined;
     return claim.refusal === true ? refusalVerdict(input) : claim.visual ? visualVerdict(claim, input) : undefined;
 }
+/** The reason a reviewed test proves the requirement: it failed before and passes now, or (a requirement to keep) behaviour is unchanged, with the plan's wrong prediction said. */
+const provenReasonOf = (claim, unchanged) => !unchanged ? "test_failed_before_passes_now" : claim.predictionWrong === true ? "test_unchanged_prediction_wrong" : "test_unchanged_passes_both";
 /**
  * One verdict per claim that a check carrying Rovara's own tests is linked to, in the order of `claims`. Any other claim has none here (its proof is the proof table's own reading). The checks of one
  * claim are judged together: the claim is only as proven as its weakest link (`measuredVerdict`), and a failure of any is the claim's failure.
@@ -294,12 +386,16 @@ export function testRequirementProofOf(input) {
         const checkIds = backedChecksOf(claim.claimId, input);
         if (checkIds.length === 0)
             continue;
-        const keeps = claim.keepsBehaviour === true;
-        const early = measuredVerdict(checkIds, input, keeps) ?? kindVerdict(claim, input);
+        // The same guard as the plan reading, kept here so no caller can lift it: a requirement that asks for something new is never one to keep, whatever the prediction.
+        const keeps = claim.keepsBehaviour === true && !asksForNewBehaviour(claim.text);
+        const early = measuredVerdict(claim.claimId, checkIds, input, keeps) ?? kindVerdict(claim, input);
+        const { items, scopedChecks } = itemsOfClaim(claim.claimId, checkIds, input);
         // A requirement to keep reads "behaviour unchanged" when a linked test passed on the original code; one a linked test failed on there reads as any other.
-        const unchanged = keeps && input.proofItems.some((item) => checkIds.includes(item.checkId) && item.verdict === "does_not_prove");
-        const decided = early === undefined ? reviewVerdict(claim.claimId, checkIds, input, unchanged ? "test_unchanged_passes_both" : "test_failed_before_passes_now") : { verdict: early };
-        verdicts.push({ claimId: claim.claimId, ...decided.verdict, checkIds, ...(decided.review === undefined ? {} : { review: decided.review }) });
+        const unchanged = keeps && items.some((item) => item.verdict === "does_not_prove");
+        const decided = early === undefined ? reviewVerdict(claim.claimId, checkIds, input, provenReasonOf(claim, unchanged)) : { verdict: early };
+        // Read from the whole check (no link, or no per-test report) rather than from the requirement's own tests: the review matched the requirement to the test, and it says so.
+        const byReviewer = decided.verdict.result === "proven" && checkIds.some((checkId) => !scopedChecks.includes(checkId));
+        verdicts.push({ claimId: claim.claimId, ...decided.verdict, checkIds, ...(decided.review === undefined ? {} : { review: decided.review }), ...(byReviewer ? { matchedByReviewer: true } : {}) });
     }
     return verdicts;
 }

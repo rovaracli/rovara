@@ -8,6 +8,8 @@ export declare const MERGE_FAILED_REASON_MAX = 500;
 /** The proof's standing at the moment of the press: how many requirements read "Couldn't check" and how many read "Failed". */
 export type MergeProofStanding = {
     couldNotCheck: number;
+    /** Requirements that read "Not proven" (absent: none). They need the same tick as `couldNotCheck`. */
+    notProvenCount?: number | undefined;
     /** Requirements that read "Failed" PLUS the checks that failed (`mergeProofStandingOf`): a failed check needs a reason too, as the proof's own words ("Not safe to merge yet") say. */
     failed: number;
     /** How many of `failed` are checks (absent: none), so the confirm can say which they are. */
@@ -15,14 +17,14 @@ export type MergeProofStanding = {
     /** No-CI repo only: one line for each check that couldn't run or was already failing and that covers no requirement. They are accepted by the same tick as `couldNotCheck`, which counts them (`uncheckedCount`). */
     uncheckedChecks?: string[] | undefined;
 };
-/** What the one tick accepts: the requirements that couldn't be checked plus the checks that gave no verdict. The tick's value is this number. */
+/** What the one tick accepts: the requirements that couldn't be checked, the requirements that are not proven, and the checks that gave no verdict. The tick's value is this number. */
 export declare const uncheckedCount: (standing: MergeProofStanding) => number;
 export declare const MERGE_PROOF_WORDS: {
-    readonly acceptUnchecked: (count: number, checks?: number) => string;
+    readonly acceptUnchecked: (count: number, checks?: number, notProven?: number) => string;
     readonly failedReason: `Why is it OK to merge with a failed requirement or check? (at least ${string} characters)`;
     readonly askToFix: "Ask Rovara to fix";
     /** The refusals, in the words a person reads. */
-    readonly needsAccept: (count: number, checks?: number) => string;
+    readonly needsAccept: (count: number, checks?: number, notProven?: number) => string;
     readonly needsReason: `Say why it is OK to merge with a failed requirement or check (at least ${string} characters), or ask Rovara to fix it.`;
     /** The typed reason is longer than the record keeps: it is refused, never cut. */
     readonly reasonTooLong: `That reason is too long. Keep it to ${string} characters or fewer.`;
@@ -34,7 +36,7 @@ export declare const MERGE_PROOF_WORDS: {
     readonly needsPage: "A failed requirement or check needs a reason, which can't be typed here. Open the task page to merge it, or ask Rovara to fix it.";
 };
 /**
- * The inputs the merge needs of THIS standing: nothing for a clean proof; `accept_unchecked` (a tick whose `value` is the count, so a client never parses it from the label) while a requirement could not be checked (or, with no CI, a check gave no verdict: its lines ride on the tick); `failed_reason` (text of at
+ * The inputs the merge needs of THIS standing: nothing for a clean proof; `accept_unchecked` (a tick whose `value` is the count, so a client never parses it from the label) while a requirement could not be checked or is not proven (or, with no CI, a check gave no verdict: its lines ride on the tick); `failed_reason` (text of at
  * least `MERGE_FAILED_REASON_MIN` characters) while one failed. Both can stand together.
  */
 export declare function mergeProofInputsOf(standing: MergeProofStanding | undefined): PlanCardApprovalField[];

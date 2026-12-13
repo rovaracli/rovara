@@ -82,7 +82,7 @@ export declare class StopError extends Error {
     });
 }
 /** The planned gates (Appendix A.3). */
-export declare const WAIT_CODES: readonly ["PLAN_APPROVAL", "QUESTION", "REVIEW_FINDINGS", "RISK_ACCEPT", "TASK_LIMIT_REACHED", "READY_TO_MERGE", "TEAMMATE_REVIEW", "CI_RUNNING", "QUEUED_CAPACITY"];
+export declare const WAIT_CODES: readonly ["PLAN_APPROVAL", "QUESTION", "REVIEW_FINDINGS", "RISK_ACCEPT", "TASK_LIMIT_REACHED", "READY_TO_MERGE", "TEAMMATE_REVIEW", "CI_RUNNING", "CHECKS_FAILING", "QUEUED_CAPACITY"];
 export type WaitCode = (typeof WAIT_CODES)[number];
 export declare const WaitCodeSchema: z.ZodEnum<{
     PLAN_APPROVAL: "PLAN_APPROVAL";
@@ -93,6 +93,7 @@ export declare const WaitCodeSchema: z.ZodEnum<{
     READY_TO_MERGE: "READY_TO_MERGE";
     TEAMMATE_REVIEW: "TEAMMATE_REVIEW";
     CI_RUNNING: "CI_RUNNING";
+    CHECKS_FAILING: "CHECKS_FAILING";
     QUEUED_CAPACITY: "QUEUED_CAPACITY";
 }>;
 /** One question a person is asked at a QUESTION gate: its words, the options to pick from (two to four) and the one Rovara recommends. */

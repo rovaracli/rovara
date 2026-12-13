@@ -16,10 +16,13 @@ export interface TestServiceMirrorRepository {
     /** The tag the copy carries, `<major>-<first 12 of the digest>`: unique per digest, so an immutable tag never has to move. A label only. */
     readonly tag: string;
 }
-/** The repositories of an environment's mirror, one per starter image, in the starter list's order. Throws on a name that is not an environment name. */
-export declare function testServiceMirrorRepositories(env: string): TestServiceMirrorRepository[];
+/**
+ * The repositories of an environment's mirror, one per hosted starter image (the five databases and, once it has a digest, Rovara local AWS: owner-starter-images.ts `hostedStarterImages`), in the list's order. Throws on a name
+ * that is not an environment name. `starters` is for tests; a release's own is the hosted starter list.
+ */
+export declare function testServiceMirrorRepositories(env: string, starters?: readonly OwnerStarterImage[]): TestServiceMirrorRepository[];
 /**
  * The owner list a hosted worker runs from: each starter, named by the install's own copy (`<registry>/<repository>@sha256:<the starter's digest>`), with the starter's family and version. Every entry passes the owner-list
  * schema (pinned by digest, no tag, the family the image's own). Throws on a registry that is not an ECR registry or an environment that is not a name.
  */
-export declare function mirroredStarterEntries(registry: string, env: string): OwnerListEntry[];
+export declare function mirroredStarterEntries(registry: string, env: string, starters?: readonly OwnerStarterImage[]): OwnerListEntry[];

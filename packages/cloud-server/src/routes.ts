@@ -44,6 +44,7 @@ import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
 import { AGENT_GUARDRAILS_ROUTES } from "./agent-guardrails-routes.js";
 import { DESIGN_REVIEW_COMPANY_ROUTES } from "./design-review-company-routes.js";
 import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
+import { CONNECTION_ROUTES } from "./connections-routes.js";
 import { TASK_START_REQUEST_ROUTES } from "./task-start-request-routes.js";
 import { GITHUB_DISCONNECT_PREVIEW_ROUTES } from "./github-disconnect-preview-routes.js";
 import { MERGE_ROUTES } from "./merge-routes.js";
@@ -55,6 +56,7 @@ import { TASK_MESSAGE_ROUTES } from "./task-message-routes.js";
 import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
 import { PROJECT_RULES_ROUTES } from "./project-rules-routes.js";
+import { FAKE_DOCS_ROUTES } from "./fake-docs-routes.js";
 import { INBOX_ROUTES } from "./inbox-routes.js";
 import { INBOX_HIDE_ROUTES } from "./inbox-hide.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
@@ -1328,6 +1330,7 @@ export const ROUTES: Route[] = [
   ...TASK_MESSAGE_ROUTES,
   ...HOW_WE_WORK_ROUTES,
   ...PROJECT_RULES_ROUTES,
+  ...FAKE_DOCS_ROUTES,
   ...PROJECT_SECRETS_ROUTES,
   // Creating a company (DEC 254a), for a person with no company yet.
   ...ONBOARDING_ROUTES,
@@ -1379,6 +1382,7 @@ export const ROUTES: Route[] = [
   ...DESIGN_REVIEW_COMPANY_ROUTES,
   // PKG-TOKEN-UI: the company's private package token (status, connect or replace, remove): company owners and admins only; Code checks the token with GitHub and decides again.
   ...PACKAGE_TOKEN_ROUTES,
+  ...CONNECTION_ROUTES,
   ...MERGE_ROUTES,
   ...TASK_START_REQUEST_ROUTES,
   ...GITHUB_DISCONNECT_PREVIEW_ROUTES,

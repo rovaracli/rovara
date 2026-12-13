@@ -50,6 +50,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  // There is no project list page: `/app/projects` goes to Home, where the projects are listed.
  { path: "projects", element: <Navigate to="/app" replace /> },
  { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/project/ProjectScreen.js")).ProjectScreen }) },
+ // The project's wiki reader (batch WIKI-CLOUD): page tree, page with numbered sources, contents and history, search, Ask and the settings drawer. Opened from the Wiki link in the project's header.
+ { path: "projects/:name/wiki", lazy: async () => ({ Component: (await import("./screens/wiki-reader/WikiReaderRoute.js")).WikiReaderRoute }) },
  // Mocks 12-11: How we work and Lessons are their own project pages (the project's Settings tab no longer folds them in).
  { path: "projects/:name/how-we-work", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).ProjectHowWeWorkRoute }) },
  { path: "projects/:name/how-we-work/lessons", lazy: async () => ({ Component: (await import("./screens/rules-lessons-read/LazyPages.js")).ProjectLessonsRoute }) },

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MERGE_PROOF_WORDS, parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -29,9 +29,9 @@ describe("Code's 12-11 fields on the task page", () => {
  it("a merge with a requirement that couldn't be checked sends the count the person saw, only after the tick", async () => {
   const fake = draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 1, failed: 0, fields: MERGE_FIELDS } }));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect((await screen.findByRole("alert")).textContent).toBe("Tick the box to accept that 1 requirement couldn't be checked, then merge.");
+  expect((await screen.findByRole("alert")).textContent).toBe("Answer first: I accept that 1 requirement couldn't be checked");
   expect(posts(fake).filter(request => request.path.includes("/actions"))).toHaveLength(0);
-  fireEvent.click(within(screen.getByTestId("merge-accept-unchecked")).getByRole("checkbox"));
+  fireEvent.click(within(screen.getByTestId("merge-field-accept_unchecked")).getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
   fireEvent.click(await screen.findByTestId("task-view-confirm"));
   await waitFor(() => { expect(posts(fake).some(request => JSON.stringify(request.body).includes("accept_unchecked"))).toBe(true); });
@@ -40,11 +40,11 @@ describe("Code's 12-11 fields on the task page", () => {
  it("a no-CI repo's check that couldn't run is listed above the same tick, and the tick sends both counts", async () => {
   const lines = ["The test suite couldn't run (missing DATABASE_URL)."];
   const fake = draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 0, fields: [{ id: "accept_unchecked", kind: "tick", label: "I accept merging without it", required: true, value: "1", lines }] } }));
-  const box = within(screen.getByTestId("merge-accept-unchecked"));
-  expect(box.getByTestId("merge-unchecked-checks").textContent).toBe(lines[0]);
-  expect(screen.getByTestId("merge-accept-unchecked").textContent).toContain("I accept merging without it");
+  const box = within(screen.getByTestId("merge-field-accept_unchecked"));
+  expect(box.getAllByRole("listitem").map(item => item.textContent)).toEqual(lines);
+  expect(screen.getByTestId("merge-field-accept_unchecked").textContent).toContain("I accept merging without it");
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect((await screen.findByRole("alert")).textContent).toBe(MERGE_PROOF_WORDS.needsAccept(0, 1));
+  expect((await screen.findByRole("alert")).textContent).toBe("Answer first: I accept merging without it");
   expect(posts(fake).filter(request => request.path.includes("/actions"))).toHaveLength(0);
   fireEvent.click(box.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
@@ -56,23 +56,23 @@ describe("Code's 12-11 fields on the task page", () => {
   const lines = ["Tests couldn't run (missing DATABASE_URL).", "Tests couldn't run (missing DATABASE_URL)."];
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 0, fields: [{ id: "accept_unchecked", kind: "tick", label: "I accept merging without them", required: true, value: "2", lines }] } }));
-  expect(within(screen.getByTestId("merge-unchecked-checks")).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(screen.getByTestId("merge-field-accept_unchecked")).getAllByRole("listitem")).toHaveLength(2);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/u);
   errors.mockRestore();
  });
  it("a repo with CI (no lines) or a proof with nothing to accept draws no tick and no list", () => {
   draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 0, fields: [] } }));
-  expect(screen.queryByTestId("merge-accept-unchecked")).toBeNull();
-  expect(screen.queryByTestId("merge-unchecked-checks")).toBeNull();
+  expect(screen.queryByTestId("merge-form")).toBeNull();
+  expect(screen.queryByTestId("merge-field-accept_unchecked")).toBeNull();
  });
  it("a failed requirement needs a reason of at least ten characters, and Code's Ask Rovara to fix action is the button", async () => {
   const fix = { id: "task.request-changes", label: "Ask Rovara to fix", allowed: true };
   const fake = draw(view("mock-06-ready-to-merge", { mergeApproval: { couldNotCheck: 0, failed: 1, fields: [{ id: "failed_reason", kind: "text", label: "Why?", required: true, min: 10 }], askToFix: fix } }));
-  expect(within(screen.getByTestId("merge-failed-reason")).getByRole("button", { name: "Ask Rovara to fix" })).toBeTruthy();
-  const reason = within(screen.getByTestId("merge-failed-reason")).getByRole("textbox");
+  expect(within(screen.getByTestId("merge-form")).getByRole("button", { name: "Ask Rovara to fix" })).toBeTruthy();
+  const reason = within(screen.getByTestId("merge-field-failed_reason")).getByRole("textbox");
   fireEvent.change(reason, { target: { value: "too short" } });
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect((await screen.findByRole("alert")).textContent).toBe(MERGE_PROOF_WORDS.needsReason);
+  expect((await screen.findByRole("alert")).textContent).toBe("Say a little more (at least 10 characters): Why?");
   fireEvent.change(reason, { target: { value: "Known flaky export test; fixed in the next change." } });
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
   fireEvent.click(await screen.findByTestId("task-view-confirm"));

@@ -394,9 +394,9 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             text: z.ZodString;
             at: z.ZodString;
             state: z.ZodEnum<{
+                seen: "seen";
                 sent: "sent";
                 answered: "answered";
-                seen: "seen";
             }>;
             seenAt: z.ZodOptional<z.ZodString>;
             answeredAt: z.ZodOptional<z.ZodString>;
@@ -884,6 +884,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                     missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     outputTail: z.ZodOptional<z.ZodString>;
                     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                    proofNote: z.ZodOptional<z.ZodString>;
+                    docsFake: z.ZodOptional<z.ZodString>;
                 }, z.core.$strict>>;
                 reviewOnly: z.ZodOptional<z.ZodBoolean>;
                 agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -907,8 +909,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     PASS: "PASS";
+                    INTERRUPTED: "INTERRUPTED";
                     FINDINGS: "FINDINGS";
                 }>;
                 failureReason: z.ZodOptional<z.ZodEnum<{
@@ -3185,6 +3187,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 }>>;
                 passedTests: z.ZodOptional<z.ZodNumber>;
                 madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                proofNote: z.ZodOptional<z.ZodString>;
+                docsFake: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
@@ -3303,7 +3307,21 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                     blocking: z.ZodBoolean;
                 }, z.core.$strict>>;
                 ranAt: z.ZodOptional<z.ZodString>;
+                verdict: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
+            alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<{
+                    fakes: "fakes";
+                    setup_change: "setup_change";
+                    sign_up_setup: "sign_up_setup";
+                    test_services: "test_services";
+                    prompt_checks: "prompt_checks";
+                }>;
+                title: z.ZodString;
+                lines: z.ZodArray<z.ZodString>;
+                after: z.ZodOptional<z.ZodString>;
+                actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+            }, z.core.$strict>>>;
             nextStep: z.ZodString;
             characters: z.ZodNumber;
             fullCharacters: z.ZodNumber;
@@ -4462,6 +4480,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             };
             source: {
                 kind: import("./task-view.js").TaskSourceKind | typeof import("./forward-reader.js").UNKNOWN;
+                connector?: string | undefined | undefined;
+                label?: string | undefined | undefined;
                 requestedBy: {
                     id: string;
                     name: string;
@@ -4476,6 +4496,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
             status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            reached?: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof" | undefined;
             headline: string;
             move: {
                 who: "unknown" | "rovara" | "person" | "role" | "you" | "nobody";
@@ -4503,6 +4524,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 needsDialog?: boolean | undefined | undefined;
+                fields?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
+                title?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4520,6 +4609,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 needsDialog?: boolean | undefined | undefined;
+                fields?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
+                title?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -4546,6 +4703,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -4558,7 +4783,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             wait?: ({
-                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "QUEUED_CAPACITY";
+                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "CHECKS_FAILING" | "QUEUED_CAPACITY";
                 who?: ({
                     id: string;
                     name: string;
@@ -4596,7 +4821,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -4637,6 +4862,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
+                    notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -4647,6 +4873,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     reason?: string | undefined | undefined;
                     link: string;
                     coversNoRequirement?: true | undefined | undefined;
+                    notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -4744,6 +4971,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -4772,6 +5067,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     changed?: string | undefined | undefined;
                     safe: string;
                     tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                aiBehaviour?: string | undefined | undefined;
+                promptChecks?: ({
+                    readonly [x: string]: unknown;
+                    readonly state: "unknown" | "not_run" | "done" | "unplanned";
+                    readonly withAnswers: boolean;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -4832,6 +5135,73 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                    form?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
                     canApprove?: string | undefined;
                     approveOffered?: boolean | undefined;
                 } & {
@@ -4907,9 +5277,103 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     ranAt?: string | undefined;
+                    verdict?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                alsoApproving?: ({
+                    kind: "unknown" | "fakes" | "setup_change" | "sign_up_setup" | "test_services" | "prompt_checks";
+                    title: string;
+                    lines: string[];
+                    after?: string | undefined;
+                    actions?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4935,6 +5399,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             starting?: boolean | undefined | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
+                notProvenCount?: number | undefined | undefined;
                 failed: number;
                 fields: ({
                     id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
@@ -4955,6 +5420,73 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
+                form?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
                 askToFix?: ({
                     id: import("./task-view-action.js").TaskViewActionId;
                     label: string;
@@ -4969,6 +5501,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -5053,7 +5653,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             };
             text: string;
             at: string;
-            state: "unknown" | "sent" | "answered" | "seen";
+            state: "unknown" | "seen" | "sent" | "answered";
             seenAt?: string | undefined;
             answeredAt?: string | undefined;
             detail?: string | undefined;
@@ -5174,6 +5774,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -5544,6 +6212,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     missingSecrets?: string[] | undefined;
                     outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
+                    proofNote?: string | undefined;
+                    docsFake?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -5563,7 +6233,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -7286,6 +7956,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                proofNote?: string | undefined;
+                docsFake?: string | undefined;
                 detail?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -7409,9 +8081,103 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[];
                 ranAt?: string | undefined;
+                verdict?: string | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            alsoApproving?: ({
+                kind: "unknown" | "fakes" | "setup_change" | "sign_up_setup" | "test_services" | "prompt_checks";
+                title: string;
+                lines: string[];
+                after?: string | undefined;
+                actions?: ({
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -8040,6 +8806,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             };
             source: {
                 kind: import("./task-view.js").TaskSourceKind | typeof import("./forward-reader.js").UNKNOWN;
+                connector?: string | undefined | undefined;
+                label?: string | undefined | undefined;
                 requestedBy: {
                     id: string;
                     name: string;
@@ -8054,6 +8822,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
             status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            reached?: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof" | undefined;
             headline: string;
             move: {
                 who: "unknown" | "rovara" | "person" | "role" | "you" | "nobody";
@@ -8081,6 +8850,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 needsDialog?: boolean | undefined | undefined;
+                fields?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
+                title?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -8098,6 +8935,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 needsDialog?: boolean | undefined | undefined;
+                fields?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
+                title?: string | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -8124,6 +9029,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -8136,7 +9109,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             wait?: ({
-                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "QUEUED_CAPACITY";
+                code: "unknown" | "PLAN_APPROVAL" | "QUESTION" | "REVIEW_FINDINGS" | "RISK_ACCEPT" | "TASK_LIMIT_REACHED" | "READY_TO_MERGE" | "TEAMMATE_REVIEW" | "CI_RUNNING" | "CHECKS_FAILING" | "QUEUED_CAPACITY";
                 who?: ({
                     id: string;
                     name: string;
@@ -8174,7 +9147,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "file-read" | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -8215,6 +9188,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
+                    notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -8225,6 +9199,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     reason?: string | undefined | undefined;
                     link: string;
                     coversNoRequirement?: true | undefined | undefined;
+                    notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -8322,6 +9297,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -8350,6 +9393,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     changed?: string | undefined | undefined;
                     safe: string;
                     tone: "check" | "unknown" | "blocked" | "safe";
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
+                aiBehaviour?: string | undefined | undefined;
+                promptChecks?: ({
+                    readonly [x: string]: unknown;
+                    readonly state: "unknown" | "not_run" | "done" | "unplanned";
+                    readonly withAnswers: boolean;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8410,6 +9461,73 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
+                    form?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
                     canApprove?: string | undefined;
                     approveOffered?: boolean | undefined;
                 } & {
@@ -8485,9 +9603,103 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     })[];
                     ranAt?: string | undefined;
+                    verdict?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                alsoApproving?: ({
+                    kind: "unknown" | "fakes" | "setup_change" | "sign_up_setup" | "test_services" | "prompt_checks";
+                    title: string;
+                    lines: string[];
+                    after?: string | undefined;
+                    actions?: ({
+                        id: import("./task-view-action.js").TaskViewActionId;
+                        label: string;
+                        allowed: boolean;
+                        whyNot?: string | undefined | undefined;
+                        confirm?: string | undefined | undefined;
+                        href?: string | undefined | undefined;
+                        binding?: ({
+                            revision: number;
+                            digest?: string | undefined | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | undefined;
+                        needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[] | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -8513,6 +9725,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             starting?: boolean | undefined | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
+                notProvenCount?: number | undefined | undefined;
                 failed: number;
                 fields: ({
                     id: "checks" | "unknown" | "reason" | "left_out_ack" | "limit_ack" | "trust_checks" | "accept_unchecked" | "failed_reason" | "override_reason" | "problems_seen";
@@ -8533,6 +9746,73 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
+                form?: (({
+                    kind: "unknown" | "text";
+                    id: string;
+                    label: string;
+                    required: boolean;
+                    max: number;
+                    min?: number | undefined;
+                    multiline?: boolean | undefined;
+                    initial?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "choice";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    required: boolean;
+                    initial?: string | undefined;
+                    heading?: string | undefined;
+                    lines?: string[] | undefined;
+                    checkbox?: true | undefined;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "pick-many";
+                    id: string;
+                    label: string;
+                    options: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    min: number;
+                    max: number;
+                } & {
+                    [other: string]: unknown;
+                }) | ({
+                    kind: "unknown" | "per-item";
+                    id: string;
+                    label: string;
+                    items: ({
+                        id: string;
+                        text: string;
+                        role?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    choices: ({
+                        value: string;
+                        label: string;
+                        selected?: boolean | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    })[];
+                    noteMax: number;
+                    noteRequiredFor?: string | undefined;
+                } & {
+                    [other: string]: unknown;
+                }))[] | undefined;
                 askToFix?: ({
                     id: import("./task-view-action.js").TaskViewActionId;
                     label: string;
@@ -8547,6 +9827,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -8631,7 +9979,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             };
             text: string;
             at: string;
-            state: "unknown" | "sent" | "answered" | "seen";
+            state: "unknown" | "seen" | "sent" | "answered";
             seenAt?: string | undefined;
             answeredAt?: string | undefined;
             detail?: string | undefined;
@@ -8752,6 +10100,74 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         needsDialog?: boolean | undefined | undefined;
+                        fields?: (({
+                            kind: "unknown" | "text";
+                            id: string;
+                            label: string;
+                            required: boolean;
+                            max: number;
+                            min?: number | undefined;
+                            multiline?: boolean | undefined;
+                            initial?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "choice";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            required: boolean;
+                            initial?: string | undefined;
+                            heading?: string | undefined;
+                            lines?: string[] | undefined;
+                            checkbox?: true | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "pick-many";
+                            id: string;
+                            label: string;
+                            options: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            min: number;
+                            max: number;
+                        } & {
+                            [other: string]: unknown;
+                        }) | ({
+                            kind: "unknown" | "per-item";
+                            id: string;
+                            label: string;
+                            items: ({
+                                id: string;
+                                text: string;
+                                role?: string | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            choices: ({
+                                value: string;
+                                label: string;
+                                selected?: boolean | undefined;
+                            } & {
+                                [other: string]: unknown;
+                            })[];
+                            noteMax: number;
+                            noteRequiredFor?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        }))[] | undefined;
+                        title?: string | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -9122,6 +10538,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     missingSecrets?: string[] | undefined;
                     outputTail?: string | undefined;
                     madeByRovara?: true | undefined;
+                    proofNote?: string | undefined;
+                    docsFake?: string | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -9141,7 +10559,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 role: "unknown" | "CRITIC" | "SECURITY";
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "PASS" | "FINDINGS";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "PASS" | "INTERRUPTED" | "FINDINGS";
                 findings: ({
                     text: string;
                     origin: "unknown" | "INTRODUCED" | "PRE_EXISTING";
@@ -10864,6 +12282,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
+                proofNote?: string | undefined;
+                docsFake?: string | undefined;
                 detail?: string | undefined;
             } & {
                 [other: string]: unknown;
@@ -10987,9 +12407,103 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 })[];
                 ranAt?: string | undefined;
+                verdict?: string | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            alsoApproving?: ({
+                kind: "unknown" | "fakes" | "setup_change" | "sign_up_setup" | "test_services" | "prompt_checks";
+                title: string;
+                lines: string[];
+                after?: string | undefined;
+                actions?: ({
+                    id: import("./task-view-action.js").TaskViewActionId;
+                    label: string;
+                    allowed: boolean;
+                    whyNot?: string | undefined | undefined;
+                    confirm?: string | undefined | undefined;
+                    href?: string | undefined | undefined;
+                    binding?: ({
+                        revision: number;
+                        digest?: string | undefined | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | undefined;
+                    needsDialog?: boolean | undefined | undefined;
+                    fields?: (({
+                        kind: "unknown" | "text";
+                        id: string;
+                        label: string;
+                        required: boolean;
+                        max: number;
+                        min?: number | undefined;
+                        multiline?: boolean | undefined;
+                        initial?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "choice";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        required: boolean;
+                        initial?: string | undefined;
+                        heading?: string | undefined;
+                        lines?: string[] | undefined;
+                        checkbox?: true | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "pick-many";
+                        id: string;
+                        label: string;
+                        options: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        min: number;
+                        max: number;
+                    } & {
+                        [other: string]: unknown;
+                    }) | ({
+                        kind: "unknown" | "per-item";
+                        id: string;
+                        label: string;
+                        items: ({
+                            id: string;
+                            text: string;
+                            role?: string | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        choices: ({
+                            value: string;
+                            label: string;
+                            selected?: boolean | undefined;
+                        } & {
+                            [other: string]: unknown;
+                        })[];
+                        noteMax: number;
+                        noteRequiredFor?: string | undefined;
+                    } & {
+                        [other: string]: unknown;
+                    }))[] | undefined;
+                    title?: string | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[] | undefined;
+            } & {
+                [other: string]: unknown;
+            })[] | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;

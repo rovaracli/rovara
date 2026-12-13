@@ -24,13 +24,13 @@ import { renderUi } from "./support/render.js";
 import { bannedWordsIn } from "./support/banned-words.js";
 
 afterEach(cleanup);
-const offered = { sources: false, wiki: true, skills: true };
+const offered = { sources: false, skills: true };
 const at = (search: string, hash = "") => resolveAddress(new URLSearchParams(search), hash, offered);
 
 describe("the project page has three tabs; every old address opens the tab it folded into (Sources only where this install offers it)", () => {
  it.each([
   ["", "tasks", ""], ["?tab=setup", "setup", "?tab=setup"], ["?tab=environment", "setup", "?tab=setup"], ["?tab=environment&secret=NPM_TOKEN", "setup", "?tab=setup&secret=NPM_TOKEN"],
-  ["?tab=wiki&view=ask&page=p1", "setup", "?tab=setup&view=ask&page=p1"], ["?tab=sources", "tasks", ""], ["?tab=how-we-work&step=build", "settings", "?tab=settings&step=build"],
+  ["?tab=setup&view=ask&page=p1", "setup", "?tab=setup"], ["?tab=sources", "tasks", ""], ["?tab=how-we-work&step=build", "settings", "?tab=settings&step=build"],
   ["?tab=lessons", "settings", "?tab=settings"], ["?tab=people", "settings", "?tab=settings"], ["?slack=connected", "settings", "?tab=settings&slack=connected"], ["?tab=nonsense", "tasks", ""],
  ])("%s", (search, tab, canonical) => {
   const address = at(search);

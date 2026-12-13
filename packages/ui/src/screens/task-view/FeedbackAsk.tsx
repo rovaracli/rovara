@@ -3,7 +3,7 @@
 // Fix button fixes (the recommended ones, ticked and read-only). The buttons stay the view's own: this draws, it never decides.
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Text } from "@mantine/core";
+import { Box, Text } from "@mantine/core";
 import type { OneTaskView } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
 import { createPrFeedbackApi, isCompleteReview } from "../../api/pr-feedback.js";
@@ -22,7 +22,7 @@ export function FeedbackAsk({ sessionId, version }: { sessionId: string; version
  if (read.data === undefined) return <Text inherit component="p" c="dimmed" role="status">{FEEDBACK_ASK_WORDS.loading}</Text>;
  const findings = isCompleteReview(read.data) ? read.data.findings : [];
  if (findings.length === 0) return null;
- return <ol className="rv-prf-findings" aria-label="The comments and what Rovara recommends" data-testid="task-view-feedback">
+ return <Box component="ol" aria-label="The comments and what Rovara recommends" data-testid="task-view-feedback" style={{ listStyle: "none", margin: "0 0 var(--rv-space-4)", padding: 0, border: "1px solid var(--rv-border)", borderRadius: "var(--rv-radius-lg)", background: "var(--rv-bg-raised)" }}>
   {findings.map((finding, index) => <FindingRow key={finding.id} finding={finding} n={index + 1} selected={finding.recommended} open={index === 0} readOnly onToggle={() => undefined} />)}
- </ol>;
+ </Box>;
 }

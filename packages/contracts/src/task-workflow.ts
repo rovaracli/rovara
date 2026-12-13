@@ -157,6 +157,10 @@ export const VerificationResultsSchema = z.object({
     outputTail: z.string().min(1).max(WORKFLOW_CHECK_OUTPUT_TAIL_MAX).optional(),
     /** General fakes (DEC 234, slice 2): a Rovara-made fake answered an outside call of this check. The check is never change proof (the proof table reads it as a `made_by_rovara` dependency). Absent on every other result. */
     madeByRovara: z.literal(true).optional(),
+    /** CLEAN-PROOF-2 (Code `proofNote`): the check's proof note, one fixed plain sentence (private packages from the task's workspace, or a round that was not on a clean copy), shown beside the result. Absent on every other result. */
+    proofNote: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
+    /** Owner decision 12-13 (Code `docsFake`): the Rovara-made fake that answered was an approved one drafted from this service's public API docs (the service's name, one plain line). Only with `madeByRovara`. Absent on every other result. */
+    docsFake: z.string().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
   }).strict()).max(100),
   /** No check was selected for this task: the candidate was validated and goes to review with no check results. */
   reviewOnly: z.boolean().optional(),

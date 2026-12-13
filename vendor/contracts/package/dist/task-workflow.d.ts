@@ -212,6 +212,8 @@ export declare const VerificationResultsSchema: z.ZodObject<{
         missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
         outputTail: z.ZodOptional<z.ZodString>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+        proofNote: z.ZodOptional<z.ZodString>;
+        docsFake: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     reviewOnly: z.ZodOptional<z.ZodBoolean>;
     agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -284,8 +286,8 @@ export declare const WorkflowReviewReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         PASS: "PASS";
+        INTERRUPTED: "INTERRUPTED";
         FINDINGS: "FINDINGS";
     }>;
     failureReason: z.ZodOptional<z.ZodEnum<{
@@ -2068,6 +2070,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
             outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+            proofNote: z.ZodOptional<z.ZodString>;
+            docsFake: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
         agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -2091,8 +2095,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             PASS: "PASS";
+            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{
@@ -3883,6 +3887,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
             outputTail: z.ZodOptional<z.ZodString>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+            proofNote: z.ZodOptional<z.ZodString>;
+            docsFake: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
         agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -3906,8 +3912,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             PASS: "PASS";
+            INTERRUPTED: "INTERRUPTED";
             FINDINGS: "FINDINGS";
         }>;
         failureReason: z.ZodOptional<z.ZodEnum<{

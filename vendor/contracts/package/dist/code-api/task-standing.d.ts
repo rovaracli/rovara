@@ -181,6 +181,12 @@ export declare const TaskListRowStatusSchema: z.ZodObject<{
             whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+            title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
         secondary: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
             id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -189,6 +195,12 @@ export declare const TaskListRowStatusSchema: z.ZodObject<{
             whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+            title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>>;
         stop: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -202,6 +214,12 @@ export declare const TaskListRowStatusSchema: z.ZodObject<{
                 whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                    kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                    label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                }, z.core.$loose>>>>;
+                title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             }, z.core.$loose>>>;
             evidence: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             attempts: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
@@ -314,6 +332,7 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
     deciders: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     mergeApproval: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         couldNotCheck: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+        notProvenCount: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         failed: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
             id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -330,6 +349,12 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
             whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+            title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
     }, z.core.$loose>>>;
     prs: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
@@ -443,6 +468,12 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
         whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>;
     secondary: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
         id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -451,6 +482,12 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
         whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+        title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$loose>>>>;
     stop: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         code: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -464,6 +501,12 @@ export declare const TaskReadViewMemberSchema: z.ZodCatch<z.ZodOptional<z.ZodObj
             whyNot: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             confirm: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             href: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            fields: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                id: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+            title: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$loose>>>;
         evidence: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         attempts: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;

@@ -2,7 +2,8 @@
 // (`PlanCardViewSchema` in its `packages/contracts/src/plan-one-screen.ts`) and Cloud draws what it was sent: the requirement sentences, the four finished rows, the plan-check problems, the next-step line, the sentence for someone
 // else's approval. The shape and the fixed words are Code's, imported from the vendored contracts (they were mirrored here until the contracts were re-vendored at Code's op-integ-1211). The card is the task view's `card`, present only
 // while the task waits on the approval of its requirements, design or plan; when it should be there and is not, the view's `cardUnavailable` says why and the page says it (never a silent fallback).
-import { PLAN_CARD_WORDS, type OneTaskView, type PlanCardApprovalField, type PlanCardRequirement, type PlanCardView } from "@agentx/contracts/web";
+import type { FormField } from "./form-spec.js";
+import { PLAN_CARD_WORDS, TaskViewActionSchema, type OneTaskView, type PlanCardApprovalField, type PlanCardRequirement, type PlanCardView, type TaskViewAction } from "@agentx/contracts/web";
 
 export type PlanCard = PlanCardView;
 export type ApprovalField = PlanCardApprovalField;
@@ -35,3 +36,36 @@ export const CARD_WORDS = {
  requirementsHeading: "What will be true when it's done",
  goBack: "Go back",
 } as const;
+
+/** One group of what approving the plan also approves (JOURNEY 1213, Fable J17): the setup changes it makes, the sign-up commands its signed-in checks run, the fake services Rovara drafted, the test services started for it. Code's finished sentences, drawn as sent. */
+export interface AlsoApprovingGroup { kind: string; title: string; lines: string[]; /** What approving this group does, said once under its lines. */ after?: string | undefined; /** The moves Code puts on the group (the AI behaviour checks' edit, delete and add), each read with Code's own action schema. */ actions?: TaskViewAction[] | undefined }
+/** Code's own bounds (`AlsoApprovingGroupSchema`: at most five groups, one per kind, and eight lines of 240 characters in each). Every line is drawn: approving the plan approves them, so none is cut to "and N more". */
+export const ALSO_APPROVING_LIMITS = { groups: 5, shown: 8, line: 240 } as const;
+const said = (value: unknown, max: number): string | undefined => (typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined);
+/**
+ * The card's `alsoApproving` groups (Code API 1.48), read tolerantly (an older Code sends none and the card shows none: nothing is guessed). A group with no title or no line is left out.
+ */
+export function alsoApprovingOf(card: PlanCard): AlsoApprovingGroup[] {
+ const raw: unknown = card.alsoApproving;
+ if (!Array.isArray(raw)) return [];
+ return raw.flatMap((entry): AlsoApprovingGroup[] => {
+  if (typeof entry !== "object" || entry === null) return [];
+  const group = entry as Record<string, unknown>, title = said(group["title"], 120), kind = said(group["kind"], 40) ?? "other";
+  const lines = (Array.isArray(group["lines"]) ? group["lines"] : []).flatMap(line => { const one = said(line, ALSO_APPROVING_LIMITS.line); return one === undefined ? [] : [one]; });
+  const after = said(group["after"], 400);
+  // A group whose last input was deleted has no line left but still carries the moves (add): it is kept when it has actions.
+  const actions = (Array.isArray(group["actions"]) ? group["actions"] : []).flatMap((one): TaskViewAction[] => { const read = TaskViewActionSchema.safeParse(one); return read.success ? [read.data] : []; }).slice(0, 3);
+  return title === undefined || (lines.length === 0 && actions.length === 0) ? [] : [{ kind, title, lines, ...(after === undefined ? {} : { after }), ...(actions.length === 0 ? {} : { actions }) }];
+ }).slice(0, ALSO_APPROVING_LIMITS.groups);
+}
+
+/**
+ * The card's own `approval.fields` (the plan card's earlier dialect: `text`, `tick`, `pick_many`) read as the one form dialect (Code's `InputField`), for a Code that sends no `fields` on the approve action. The parts a plan leaves out are listed
+ * under their tick (`notInPlan`), an override's reason keeps its length rules, and a list's options keep what the plan chose.
+ */
+export function cardFieldToForm(field: ApprovalField, notInPlan: readonly string[] | undefined): FormField {
+ const base = { id: field.id, label: field.label, lines: field.id === "left_out_ack" && notInPlan !== undefined ? [...notInPlan] : [], ...(field.id === "left_out_ack" && notInPlan !== undefined ? { heading: "Not in this plan" } : {}) };
+ if (field.kind === "text") return { ...base, kind: "text", required: field.required, multiline: true, max: field.id === "override_reason" ? OVERRIDE_REASON_LIMITS.max : 500, ...(field.min !== undefined ? { min: field.min } : field.id === "override_reason" ? { min: OVERRIDE_REASON_LIMITS.min } : {}) };
+ if (field.kind === "pick_many") { const options = (field.options ?? []).map(option => ({ value: option.value, label: option.label, selected: option.selected })); return { ...base, kind: "pick-many", options, min: field.required ? 1 : 0, max: field.max ?? Math.max(1, options.length) }; }
+ return { ...base, kind: "tick", required: field.required, ...(field.value !== undefined && field.value !== "" ? { value: field.value } : {}) };
+}

@@ -84,6 +84,12 @@ export declare const CheckEntrySchema: z.ZodObject<{
         smoke: "smoke";
     }>>;
     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+    proofNote: z.ZodOptional<z.ZodString>;
+    servicesNotStarted: z.ZodOptional<z.ZodObject<{
+        names: z.ZodArray<z.ZodString>;
+        reason: z.ZodString;
+    }, z.core.$strict>>;
+    docsFake: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type CheckEntry = z.infer<typeof CheckEntrySchema>;
 /**
@@ -166,6 +172,12 @@ export declare const CheckReportSchema: z.ZodObject<{
             smoke: "smoke";
         }>>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+        proofNote: z.ZodOptional<z.ZodString>;
+        servicesNotStarted: z.ZodOptional<z.ZodObject<{
+            names: z.ZodArray<z.ZodString>;
+            reason: z.ZodString;
+        }, z.core.$strict>>;
+        docsFake: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     extraTry: z.ZodEnum<{
         not_needed: "not_needed";
@@ -190,7 +202,10 @@ export declare const CheckReportSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type CheckReport = z.infer<typeof CheckReportSchema>;
-/** Whether `words` (an executable and its arguments) start like a known test runner command (npm test, pytest, vitest, go test, ...). */
+/**
+ * Whether `words` (an executable and its arguments) start EXACTLY like a known test runner command (npm test, pytest, vitest, go test, ...). This is the narrow reading, on purpose: the replay validator and the auto-mutation
+ * wiring run or rewrite a command, so they accept only these written heads. To decide which checks to measure or report as tests, use the broad `isTestRunnerCommand` (test-command.ts).
+ */
 export declare function isTestCommandHead(words: readonly string[]): boolean;
 /** `command` without its output tail (OUTPUT_TAIL), and whether it was piped into `tail`. */
 export declare function withoutOutputTail(command: string): {

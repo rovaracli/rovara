@@ -68,8 +68,8 @@ export declare const AskPolicySchema: z.ZodObject<{
         merge: "merge";
         spend: "spend";
         risk: "risk";
-        clarify: "clarify";
         choice: "choice";
+        clarify: "clarify";
     }>;
     risk: z.ZodEnum<{
         low: "low";

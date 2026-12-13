@@ -16,6 +16,7 @@ describe("the 2-hour park word and the wiki end word", () => {
     // A word that is not a plain lowercase word is not passed on as a word (shape only); the build still reads, with Code's own sentence.
     expect(buildAnswer({ ...view, stop: "Code Moved" })).not.toHaveProperty("stop");
     expect(buildAnswer({ ...view, stop: "Code Moved" })).toMatchObject({ message: WIKI_SETUP_CODE_WORDS.code_moved });
-    expect(readFileSync("packages/ui/src/screens/wiki-skills-read/WikiSetupReadPanel.tsx", "utf8")).toContain("code_moved: \"The code changed while it started\"");
+    // WIKI-CLOUD 1213 replaced the read-only setup panel (and its own label table): the setup row draws Code's sentence for a stopped build as sent.
+    expect(readFileSync("packages/ui/src/screens/setup/wiki/WikiChecklistRow.tsx", "utf8")).toContain("view.message ?? (view.status === \"stopped\"");
   });
 });

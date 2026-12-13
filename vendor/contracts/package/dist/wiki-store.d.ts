@@ -45,13 +45,18 @@ export declare const WikiCommitSchema: z.ZodString;
 export declare const WikiPathSchema: z.ZodString;
 export declare const WikiPersonIdSchema: z.ZodString;
 export declare const WikiTaskIdSchema: z.ZodString;
-/** The kinds of page the build writes (plan.ts makes exactly these four). Kinds nothing wrote or read (data flow, glossary, patterns, how to run, docs) were removed; a later lane that builds one adds it here with its writer. */
-export declare const WIKI_PAGE_KINDS: readonly ["overview", "repo", "module", "connections"];
+/**
+ * The kinds of page the build writes (plan.ts makes exactly these). `architecture`: the main parts and how a request or job moves through them, with one cited diagram. `topic`: one idea across folders ("How sign-in works"), chosen
+ * by the build's short planning step. Kinds nothing wrote or read (data flow, glossary, patterns, how to run, docs) were removed; a later lane that builds one adds it here with its writer.
+ */
+export declare const WIKI_PAGE_KINDS: readonly ["overview", "repo", "module", "connections", "architecture", "topic"];
 export declare const WikiPageKindSchema: z.ZodEnum<{
+    architecture: "architecture";
     repo: "repo";
     connections: "connections";
     overview: "overview";
     module: "module";
+    topic: "topic";
 }>;
 export type WikiPageKind = z.infer<typeof WikiPageKindSchema>;
 /** Which commit of a repository a page was written from. */
@@ -102,8 +107,8 @@ export declare const WikiClaimSchema: z.ZodObject<{
 export type WikiClaim = z.infer<typeof WikiClaimSchema>;
 /**
  * The prose of a page, in order. A paragraph or a diagram names the claims it rests on, so a stale or flagged claim marks (or hides) exactly its paragraph.
- * OUT OF SCOPE FOR NOW: the build writes headings and paragraphs only; no writer produces a `diagram` block yet. It stays because its readers (the page view, the agent files, the MCP tool) already render one, so a
- * later lane that writes cited diagrams needs no schema change; until then nothing may claim the wiki has diagrams.
+ * A `diagram` block is written by the build's page check, never by a model: the model returns cited edges, code drops every edge whose source is not found and renders the Mermaid text itself, and the block names the claims
+ * (one per arrow) it rests on, so every arrow has a source. The page view, the agent files and the MCP tool render it.
  */
 export declare const WikiBlockSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"heading">;
@@ -126,10 +131,12 @@ export type WikiBlock = z.infer<typeof WikiBlockSchema>;
 export declare const WikiPageWriteSchema: z.ZodObject<{
     pageId: z.ZodString;
     kind: z.ZodEnum<{
+        architecture: "architecture";
         repo: "repo";
         connections: "connections";
         overview: "overview";
         module: "module";
+        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -184,10 +191,12 @@ export type WikiPage = WikiPageWrite & {
 export declare const WikiIndexEntrySchema: z.ZodObject<{
     pageId: z.ZodString;
     kind: z.ZodEnum<{
+        architecture: "architecture";
         repo: "repo";
         connections: "connections";
         overview: "overview";
         module: "module";
+        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -202,6 +211,7 @@ export declare const WikiIndexEntrySchema: z.ZodObject<{
         found: z.ZodNumber;
         changed: z.ZodNumber;
     }, z.core.$strict>;
+    checkedAt: z.ZodOptional<z.ZodString>;
     flagged: z.ZodBoolean;
 }, z.core.$strict>;
 export type WikiIndexEntry = z.infer<typeof WikiIndexEntrySchema>;
@@ -303,7 +313,8 @@ export declare const WikiFlagAddSchema: z.ZodObject<{
     reason: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type WikiFlagAdd = z.infer<typeof WikiFlagAddSchema>;
-export declare const WIKI_BUILD_KINDS: readonly ["first", "refresh", "nightly"];
+/** `auto`: the build Rovara starts by itself when a project connects or gains a repository. */
+export declare const WIKI_BUILD_KINDS: readonly ["first", "refresh", "nightly", "auto"];
 export declare const WIKI_BUILD_STATES: readonly ["running", "done", "stopped", "failed"];
 export declare const WIKI_BUILD_STOP_REASONS: readonly ["cap", "person", "repo_unreadable", "no_ai_key", "unpriced_model", "failed"];
 /** Why a claim was dropped (W1's `ClaimDropReason`): fixed words, never the claim's or the file's text. */
@@ -312,6 +323,7 @@ export declare const WIKI_SKIP_REASONS: readonly ["secret_shaped", "generated", 
 export declare const WikiBuildRecordSchema: z.ZodObject<{
     buildId: z.ZodString;
     kind: z.ZodEnum<{
+        auto: "auto";
         refresh: "refresh";
         nightly: "nightly";
         first: "first";
@@ -360,6 +372,8 @@ export declare const WikiBuildRecordSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>>;
     spentCents: z.ZodOptional<z.ZodNumber>;
+    pagesPlanned: z.ZodOptional<z.ZodNumber>;
+    maxPageCents: z.ZodOptional<z.ZodNumber>;
     stopReason: z.ZodOptional<z.ZodEnum<{
         person: "person";
         failed: "failed";
@@ -423,6 +437,7 @@ export declare const WIKI_TRUST_LINE = "Written by Rovara from the code. It can 
 export declare const WikiLastBuildSchema: z.ZodObject<{
     buildId: z.ZodString;
     kind: z.ZodEnum<{
+        auto: "auto";
         refresh: "refresh";
         nightly: "nightly";
         first: "first";
@@ -454,10 +469,12 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
     pages: z.ZodArray<z.ZodObject<{
         pageId: z.ZodString;
         kind: z.ZodEnum<{
+            architecture: "architecture";
             repo: "repo";
             connections: "connections";
             overview: "overview";
             module: "module";
+            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -472,11 +489,13 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
             found: z.ZodNumber;
             changed: z.ZodNumber;
         }, z.core.$strict>;
+        checkedAt: z.ZodOptional<z.ZodString>;
         flagged: z.ZodBoolean;
     }, z.core.$strict>>;
     lastBuild: z.ZodOptional<z.ZodObject<{
         buildId: z.ZodString;
         kind: z.ZodEnum<{
+            auto: "auto";
             refresh: "refresh";
             nightly: "nightly";
             first: "first";
@@ -552,10 +571,12 @@ export declare const WikiPageResponseSchema: z.ZodObject<{
     page: z.ZodObject<{
         pageId: z.ZodString;
         kind: z.ZodEnum<{
+            architecture: "architecture";
             repo: "repo";
             connections: "connections";
             overview: "overview";
             module: "module";
+            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -691,6 +712,13 @@ export interface WikiStore {
         claimId: string;
         source: WikiSourceState;
     }>): Promise<number>;
+    /**
+     * The free freshness check's re-pin: every cited place of the page still holds at `heads`, so the page, its claims and their citations move to those commits (the store's rule that all of a page's citations share the
+     * page's commit is kept) and every `changed` claim is `found` again. Free; the page's `writtenAt` and its notes and flags are untouched. Answers false when the page is gone or changed meanwhile.
+     */
+    repinPage(project: string, pageId: string, heads: readonly WikiRepoCommit[]): Promise<boolean>;
+    /** Notes that the free check looked at the page now (a page that kept its old pin because some claims changed). Answers false when the page is gone. */
+    touchPage(project: string, pageId: string): Promise<boolean>;
     /** Deletes one page with its notes and flags. */
     deletePage(project: string, pageId: string): Promise<boolean>;
     /** Deletes every page naming the repository (single-repo and cross-repo pages), with their notes and flags. */
@@ -726,6 +754,8 @@ export interface WikiStore {
     readBuild(project: string, buildId: string): Promise<WikiBuildRecord | undefined>;
     /** The most recent build (by start time), if any. */
     lastBuild(project: string): Promise<WikiBuildRecord | undefined>;
+    /** The project's build records, newest first, at most `max`. */
+    listBuilds(project: string, max: number): Promise<WikiBuildRecord[]>;
     /** Writes an answer record that expires `WIKI_ANSWER_RETENTION_DAYS` after now (and first sweeps expired ones, `expireAnswers`). */
     writeAnswer(project: string, record: WikiAnswerRecordWrite): Promise<WikiAnswerRecord>;
     /** An answer record, or undefined when there is none or it has expired. */

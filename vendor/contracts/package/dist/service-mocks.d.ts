@@ -145,6 +145,16 @@ export declare const FIXTURE_METHODS: readonly ["GET", "POST", "PUT", "PATCH", "
 export declare const FIXTURE_RESPONSE_HEADER_NAMES: readonly ["cache-control", "content-language", "etag", "expires", "last-modified", "retry-after", "x-amz-request-id", "x-amzn-errortype", "x-amzn-requestid", "x-request-id"];
 /** An RFC 6901 JSON pointer into a request body. The empty pointer (the whole body) is not one, and neither is any pointer with an empty part (`/`, `//`, `/a/`): ignoring everything, or a member with no name, would make requests the same that are not. */
 export declare const JsonPointerSchema: z.ZodString;
+/**
+ * Where an imported set's answers were read from: the public API documentation page (or OpenAPI file) of the service, as a plain https address, and the sha-256 of the exact bytes Rovara read. It is part of the set, so it is part of the
+ * digest a person approves: a different page, or the same page changed, is a different set that needs its own approval.
+ */
+export declare const FixtureSourceSchema: z.ZodObject<{
+    url: z.ZodString;
+    sha256: z.ZodString;
+    retrievedAt: z.ZodString;
+}, z.core.$strict>;
+export type FixtureSource = z.infer<typeof FixtureSourceSchema>;
 export declare const FixtureEntrySchema: z.ZodObject<{
     requestHash: z.ZodString;
     request: z.ZodObject<{
@@ -208,6 +218,11 @@ export declare const FixtureSetSchema: z.ZodObject<{
     revision: z.ZodNumber;
     recordedAt: z.ZodOptional<z.ZodString>;
     writtenBy: z.ZodOptional<z.ZodString>;
+    source: z.ZodOptional<z.ZodObject<{
+        url: z.ZodString;
+        sha256: z.ZodString;
+        retrievedAt: z.ZodString;
+    }, z.core.$strict>>;
     syntheticOnly: z.ZodLiteral<true>;
     requestSchema: z.ZodOptional<z.ZodType<ServiceMockJsonSchema, unknown, z.core.$ZodTypeInternals<ServiceMockJsonSchema, unknown>>>;
     responseSchema: z.ZodOptional<z.ZodType<ServiceMockJsonSchema, unknown, z.core.$ZodTypeInternals<ServiceMockJsonSchema, unknown>>>;

@@ -82,6 +82,8 @@ export const STATUS_LINES = {
     merged: { next: "Nothing; this task is complete." },
     answered: { reason: "Answered: no code change was needed", next: "Nothing; no code change was needed." },
     prepareFailed: { reason: "the repository could not be prepared for the task", next: "Close the task and start it again." },
+    // The preparation never got a machine in time (the line, the account's limits, or a start that did not finish): the repository was never touched, so it is not blamed.
+    prepareNoMachine: { reason: "Rovara could not get a machine for the task in time", next: "Close the task and start it again." },
     endedFailed: { next: "Start a new task." },
     endedClosed: { next: "Nothing; this task is closed." },
     spendStopped: { reason: "it reached its spending limit", next: "The work goes on once the limit is raised or the allowance changes." },
@@ -96,6 +98,8 @@ export const STATUS_LINES = {
     pullRequestChecking: { reason: "the pull request is not ready to merge yet", next: "Rovara keeps watching; it tells you when the pull request is ready to merge.", nextOthers: "The pull request is in review." },
     // The first minutes after the push, while Rovara looks for CI that has not reported (`NO_CI_GRACE_MS`): CI is not running yet, so the line never says "Waiting on CI".
     pullRequestSettling: { reason: "Rovara is checking whether this repository has CI to wait for", next: "Nothing to do: it looks for a few minutes after its push, then says what is left.", nextOthers: "The pull request is in review." },
+    /** JOURNEY-CODE (J4): an open pull request whose checks fail and that nothing is fixing (no failing check is named, or someone else pushed to its branch): the owner is asked, never left looking at "working". */
+    checksNotFixing: { reason: "the pull request's checks are failing and nothing is fixing them", next: "Write what to fix in the message box and Rovara asks which changes to make, or close the task.", nextOthers: "Waiting for the task owner." },
     pullRequestChecksFailing: { reason: "the pull request's checks are failing", next: "Rovara keeps watching; it tells you when the pull request is ready to merge.", nextOthers: "The pull request is in review." },
     // A blocked review says WHY a person is needed: the reviewers found problems with the change, or the review could not finish (unreadable, timed out).
     reviewFoundProblems: { reason: "the review found problems with the change", next: "Accept or fix each problem, or send it back to coding.", nextOthers: "Waiting for the task owner." },
@@ -155,7 +159,7 @@ export const GROWTH_WORDS = {
     /** A pass of the reviews could not run (it stopped with an error, or the reviewer did not answer) and is asked again by itself: the true state, with the reason, never "is running". */
     retrying: (level, why) => `This change grew to ${level}, and Rovara couldn't run the ${level} reviews: ${why}. It tries again by itself.`,
     retryingReason: (level) => `Rovara couldn't run the ${level} reviews and tries again`,
-    nextTryingAgain: "Rovara tries again by itself and tells you when the reviews are done. Sending the change back to coding also starts new reviews.",
+    nextTryingAgain: "Rovara tries again by itself and tells you when the reviews are done. Asking for changes also starts new reviews.",
     /** Why a pass of the reviews could not run, by where it stopped (one fixed phrase each; the error's own words are in the log, never on the card). */
     why: {
         start: "an unexpected error stopped the pass",
@@ -198,20 +202,55 @@ export const GROWTH_WORDS = {
     callLimit: (level) => `This change grew to ${level}, and Rovara has already asked the reviewer as many times as it will for this version, so it did not run the ${level} reviews again. It can't merge yet.`,
     /** The whole task was put to the reviewer as many times as Rovara will by itself: a count, not a spending limit. A person decides: Retry lets it ask again (the count starts again once, audited). */
     taskCallLimit: (level) => `This change grew to ${level}, and Rovara has already asked the reviewer as many times as it will for this task by itself, so it stopped before the ${level} reviews. It can't merge yet.`,
-    nextTaskCallLimit: "Retry the reviews to let Rovara ask the reviewer again, send the change back to coding, or close the task.",
+    /** The task's own count is used up: Retry the reviews is what lets it ask again (the count starts again once, for the press). Asking for changes is not offered here as the way on: it is a new version, and the count is the task's. */
+    nextTaskCallLimit: "Retry the reviews to let Rovara ask again, or close the task.",
+    /**
+     * The same states in one short sentence each, for the headline, the pill and the status line (the headline holds `TASK_VIEW_HEADLINE_MAX` characters, reason and next step together: the full sentences above were cut off mid-sentence
+     * there, and the next step with them). The full sentence stays what the merge view and the press say.
+     */
+    short: {
+        foundProblems: (level) => `The ${level} reviews found problems to fix.`,
+        couldNotRun: (level) => `The ${level} reviews could not run on this version.`,
+        taskCallLimit: () => "Rovara asked the reviewer as often as it will for this task.",
+        callLimit: () => "Rovara asked the reviewer as often as it will for this version.",
+        unsupported: (level) => `The chosen checking model cannot run the ${level} reviews.`,
+        noReviewer: (level) => `This install has no reviewer for the ${level} reviews.`,
+        cap: (level, limit = "task") => {
+            if (limit === "day")
+                return `The company's daily limit stopped the ${level} reviews.`;
+            if (limit === "project")
+                return `The project's per-task limit stopped the ${level} reviews.`;
+            if (limit === "spend_unknown")
+                return "Rovara could not read what the task has spent.";
+            if (limit === "no_room")
+                return `The task has no spending room left for the ${level} reviews.`;
+            if (limit === "room_short")
+                return `The task's spending left is less than the ${level} reviews cost.`;
+            return `The task's spending limit stopped the ${level} reviews.`;
+        },
+    },
     nextRunning: "Rovara tells you when the reviews are done.",
     /** Found problems, or could not run on this version: a new version gets new reviews. */
-    nextNeedsYou: "Send the change back to coding, or close the task.",
+    nextNeedsYou: "Ask for changes to get a new version reviewed, or close the task.",
     /** Could not run: a retry asks for the reviews again on this version. */
-    nextRetry: "Retry the reviews, send the change back to coding for a new version, or close the task.",
-    nextUnsupported: "Choose another model for the checking steps, then retry the reviews, or close the task.",
+    nextRetry: "Retry the reviews, ask for changes to get a new version reviewed, or close the task.",
+    /** The reviews cannot run on this version and a retry would meet the same answer (it is too large, or this version used its own calls): a new version is reviewed afresh. */
+    nextNewVersion: "Ask for changes to get a new version reviewed, or close the task.",
+    /** Why a press of Retry the reviews was refused (the move is offered only where a retry can help; each cause says what will work). */
+    retryRefused: {
+        mustFix: "The reviews found problems that must be fixed, and a retry would not change that. Ask for changes to get a new version reviewed, or close the task.",
+        cap: "A spending limit stopped the reviews, and a retry cannot lift it. Raise the limit (or wait for it to reset) and Rovara runs them again by itself, or close the task.",
+        version: "Rovara has already asked the reviewer as many times as it will for this version, so a retry would be refused again. Ask for changes to get a new version reviewed, or close the task.",
+        nothing: "There are no reviews to retry on this version right now.",
+    },
+    nextUnsupported: "Choose another checking model, or close the task.",
     nextRaiseLimit: "Raise the task's spending limit, or close the task.",
     /** The project's per-task limit stopped them: a project admin, or a company owner or admin, raises it in the project's settings. */
     nextRaiseProjectLimit: "Ask a project admin to raise the project's per-task limit, or close the task.",
     /** Rovara could not read what the task has spent: it looks again by itself; a person can ask whoever runs the install. */
     nextSpendUnknown: "Rovara looks again by itself. If this stays, ask whoever runs the install, or close the task.",
     /** The company's limit for the day stopped them: it resets by itself, or an owner raises it. */
-    nextDayLimit: "Wait for the company's daily limit to reset, or ask an owner to raise it, or close the task.",
+    nextDayLimit: "Wait for the limit to reset, ask an owner to raise it, or close the task.",
     nextNoReviewer: "Merge it on the code host after your own review, or close the task.",
 };
 /** "1st", "2nd", "3rd", "11th": a place in line, in words. */
@@ -264,6 +303,8 @@ export const QUEUED_PLAIN_WORDS = "Queued. Starts as soon as a place frees up.";
 export const queuedWords = (position, why, others = false) => `Queued (${placeInLine(position)} in line). ${others ? queuedOthersWords(why.reason) : queuedDetailWords(why)}`;
 /** The reason line of a queued task's status, which anyone may read (it is the sentence after "Queued: "): the place in line and the cause, with no word of the owner's own tasks. */
 export const queuedStatusReason = (position, reason = "waiting") => `${placeInLine(position)} in line. ${reason === "waiting" ? "Starts when a place frees up." : reason === "company_full" ? queuedOthersWords(reason) : reason === "all_need_you" ? "All the open tasks of the owner are waiting on a person." : "Starts when one of the owner's running tasks finishes."}`;
+/** The reason line of a task whose run waits in the machine line (no worker machine was free: the install's limit, or EC2 had none): its place in that line, in the queue's own words. Anyone may read it. */
+export const machineLineWords = (position) => `Waiting for a machine: ${placeInLine(position)} in line. It starts when one is free.`;
 /** What the owner does next for a queued task, by cause: when all their places wait on them, that they approve, merge or close one. */
 export const queuedNext = (reason = "waiting") => reason === "all_need_you"
     ? "Approve, merge or close one of your open tasks and this starts. You can also cancel it."
@@ -290,7 +331,7 @@ export const DISPATCH_GAVE_UP_WORDS = {
 /** The action ids that make the pill "Needs you" for a person who is offered one. NOT `task.merge` (a pull request that waits is "In review"), `task.stop`, `task.close`, `task.continue`, `people.*` or `pull-request.keep`. */
 export const DECISION_MOVES = [
     "plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "task.answer", "step.retry", "task.review", "work.send-back", "findings.resolve",
-    "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.open",
+    "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "task.retry-reviews", "pull-request.open",
 ];
 // ---- the status model's words (legacy column: the old "one status model" keys stay until the CLI, MCP and inbox move, step 4)
 /** The states, in the order a task moves through them. `needs_you` and `failed` always carry a reason sentence. */
@@ -342,6 +383,7 @@ export const ACTION_WORDS = {
     "task.merge": { label: "Merge", done: "Merged." },
     "task.continue": { label: "Send more instructions", done: "Instructions sent." },
     "task.review": { label: "Review again", done: "Reviewing again." },
+    "task.retry-reviews": { label: "Retry the reviews", done: "Retrying the reviews." },
     "pull-request.open": { label: "Open a pull request", done: "Opening the pull request." },
     "task.answer": { label: "Answer the questions", done: "Answers sent." },
     "people.view": { label: "People", done: "" },
@@ -350,6 +392,11 @@ export const ACTION_WORDS = {
     "people.take-ownership": { label: "Take ownership", done: "You are now the owner." },
     "task.remind-admins": { label: "Remind the admins", done: "Reminded the admins." },
     "design.first": { label: "Design first", done: "Design review is on. Rovara is writing the requirements and the design first." },
+    "task.keep-going": { label: "Raise the limit and continue", done: "Limit raised. Rovara is continuing." },
+    // PROMPT-CHECKS: the plan card's AI behaviour checks (the `prompt_checks` group of `alsoApproving`). Each press is a request for changes the planner applies exactly; the plan is then approved again.
+    "prompt_check.edit": { label: "Edit an AI behaviour input", done: "Asked the planner to change the input" },
+    "prompt_check.delete": { label: "Remove an AI behaviour input", done: "Asked the planner to remove the input" },
+    "prompt_check.add": { label: "Add an AI behaviour input", done: "Asked the planner to add the input" },
 };
 /**
  * THE ONE table of "not allowed" refusals (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): what a person who may not take a move is told, on every surface that refuses it: the web's action door, the Slack buttons, the Slack Stop button and Linear's
@@ -374,6 +421,7 @@ export const NOT_ALLOWED_WORDS = {
     "task.merge": "Only the task's owner, a co-owner, a project admin or a company admin can merge this task.",
     "task.continue": "Only the task's owner can send more instructions.",
     "task.review": "Only the task's owner can ask for the reviews again.",
+    "task.retry-reviews": "Only the task's owner can retry the reviews.",
     "pull-request.open": "Only the task's owner can open the pull request.",
     "task.answer": "Only the task's owner can answer its questions.",
     "people.view": "Only the task's owner can see who is on this task.",
@@ -382,6 +430,10 @@ export const NOT_ALLOWED_WORDS = {
     "people.take-ownership": "Only a person on this task's People list can take ownership of it.",
     "task.remind-admins": "Only the person who asked, or a co-owner, can remind the admins.",
     "design.first": "Only the person who asked, a project maintainer or a company admin can ask for the design first.",
+    "task.keep-going": "Only the task's owner can raise the limit and continue this task.",
+    "prompt_check.edit": "Only the person who asked, a project maintainer or a company admin can change this plan's AI behaviour inputs.",
+    "prompt_check.delete": "Only the person who asked, a project maintainer or a company admin can change this plan's AI behaviour inputs.",
+    "prompt_check.add": "Only the person who asked, a project maintainer or a company admin can change this plan's AI behaviour inputs.",
     "task.message": "Only the task's owner can message Rovara while it works.",
 };
 /** What a person who may not take this move is told; any other (or no) move is the owner's plain refusal. */
@@ -459,3 +511,33 @@ export const QUICK_SIZE_WORDS = {
     instruction_file: "Also changes an instruction file for Rovara or another agent: {paths}.",
     hook_file: "Also changes an editor or tool setting: {paths}.",
 };
+// ---- JOURNEY-CODE (J14): ONE status vocabulary and ONE step-name set for every surface that tells a person where a task is (the web pill's status, Slack, Linear, the pull request, DM and email). They were three status tables (the web pill's,
+// the notifier's six words, and the older status line's) and about four sets of step names. Every table below is read by the others; a guard test fails on a surface that keeps a word of its own.
+/** The six status words (section 5.3), one table. */
+export const STATUS_LABEL = {
+    queued: "Queued", working: "Working", needs_you: "Needs you", waiting: "Waiting on someone", done: "Done", stopped: "Stopped",
+};
+export const OUTCOME_LABEL = { merged: "Merged", answered: "Answered", closed: "Closed" };
+/** The status word a reader sees: "Done · Merged" for a task that ended, else the plain word. The same on every surface. */
+export function statusWordOf(view) {
+    return view.status === "done" && view.outcome !== undefined ? `${STATUS_LABEL.done} · ${OUTCOME_LABEL[view.outcome]}` : STATUS_LABEL[view.status];
+}
+/** The four steps a task moves through before it is done, in order, and the one name of each. */
+export const STAGE_ORDER = ["plan", "build", "proof", "pull_request"];
+export const STAGE_LABEL = { plan: "Plan", build: "Build", proof: "Proof", pull_request: "Pull request", done: "Done" };
+/** What Linear's `action` activity calls the step (present tense, for the session's feed). */
+export const STAGE_ACTION_LABEL = { plan: "Planning", build: "Building", proof: "Checking", pull_request: "Opening a pull request", done: "Finishing" };
+/** The step a workflow stage belongs to, in the view's five words (the one mapping: the task view, a retry's activity line and every surface read it). */
+export function stageOfWorkflowStage(stage, over = false) {
+    if (over || stage === "MERGED" || stage === "CLOSED")
+        return "done";
+    if (stage === undefined || stage === "UNDERSTAND" || stage === "PLAN" || stage === "PLAN_CRITIQUE" || stage === "PLAN_REVIEW")
+        return "plan";
+    if (stage === "IMPLEMENT")
+        return "build";
+    if (stage === "VERIFY" || stage === "REVIEW")
+        return "proof";
+    return stage === "PULL_REQUEST" || stage === "WAIT_FOR_MERGE" ? "pull_request" : "build";
+}
+/** The name of the step a workflow stage belongs to ("Plan", "Build", "Proof", "Pull request"). */
+export const stepNameOfStage = (stage) => STAGE_LABEL[stageOfWorkflowStage(stage)];

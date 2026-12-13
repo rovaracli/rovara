@@ -57,10 +57,10 @@ export declare const DiagnosisModelAccessRequestSchema: z.ZodObject<{
 /** QA6-14: why a light diagnosis ended without an answer, as a fixed word the chat service picks from the kind of failure it saw (never the failure's text). Absent: no reason known. */
 export declare const DIAGNOSIS_FAILURE_REASONS: readonly ["model_rejected", "key_invalid", "limit_reached", "provider_unavailable"];
 export declare const DiagnosisFailureReasonSchema: z.ZodEnum<{
+    provider_unavailable: "provider_unavailable";
     model_rejected: "model_rejected";
     key_invalid: "key_invalid";
     limit_reached: "limit_reached";
-    provider_unavailable: "provider_unavailable";
 }>;
 export type DiagnosisFailureReason = z.infer<typeof DiagnosisFailureReasonSchema>;
 /** `POST /v1/service/diagnoses/answered`: the answer (or that there is none). A repeat of an outcome already recorded answers the same and writes nothing. */
@@ -75,10 +75,10 @@ export declare const DiagnosisAnsweredRequestSchema: z.ZodObject<{
     contextBytes: z.ZodOptional<z.ZodNumber>;
     model: z.ZodOptional<z.ZodString>;
     reason: z.ZodOptional<z.ZodEnum<{
+        provider_unavailable: "provider_unavailable";
         model_rejected: "model_rejected";
         key_invalid: "key_invalid";
         limit_reached: "limit_reached";
-        provider_unavailable: "provider_unavailable";
     }>>;
 }, z.core.$strict>;
 export type DiagnosisAnsweredRequest = z.infer<typeof DiagnosisAnsweredRequestSchema>;

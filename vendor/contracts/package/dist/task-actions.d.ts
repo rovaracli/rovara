@@ -1,18 +1,15 @@
 import { z } from "zod";
 import type { AgentXErrorCode, TaskActionRefusalReason, TaskActionWrites } from "./errors.js";
 /** Every action a person may take on a task from any surface (the web offers the same set). `people.add` and `people.set-role` are declared and held for the second cut (`TASK_ACTION_NOTES`). */
-export declare const TASK_ACTION_IDS: readonly ["plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "step.retry", "work.send-back", "findings.resolve", "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep", "task.close", "task.stop", "task.merge", "task.continue", "task.review", "pull-request.open", "task.answer", "people.view", "people.add", "people.set-role", "people.take-ownership", "task.remind-admins", "design.first"];
+export declare const TASK_ACTION_IDS: readonly ["plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "step.retry", "work.send-back", "findings.resolve", "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep", "task.close", "task.stop", "task.merge", "task.continue", "task.review", "task.retry-reviews", "pull-request.open", "task.answer", "people.view", "people.add", "people.set-role", "people.take-ownership", "task.remind-admins", "design.first", "task.keep-going", "prompt_check.edit", "prompt_check.delete", "prompt_check.add"];
 export type TaskActionId = (typeof TASK_ACTION_IDS)[number];
 export declare const TaskActionIdSchema: z.ZodEnum<{
-    "step.retry": "step.retry";
-    "task.stop": "task.stop";
-    "task.merge": "task.merge";
-    "task.close": "task.close";
     "plan.approve": "plan.approve";
     "plan.approve-anyway": "plan.approve-anyway";
     "plan.request-changes": "plan.request-changes";
     "plan.reject": "plan.reject";
     "hold.release": "hold.release";
+    "step.retry": "step.retry";
     "work.send-back": "work.send-back";
     "findings.resolve": "findings.resolve";
     "feedback.fix": "feedback.fix";
@@ -20,8 +17,12 @@ export declare const TaskActionIdSchema: z.ZodEnum<{
     "feedback.answer": "feedback.answer";
     "feedback.retry-review": "feedback.retry-review";
     "pull-request.keep": "pull-request.keep";
+    "task.close": "task.close";
+    "task.stop": "task.stop";
+    "task.merge": "task.merge";
     "task.continue": "task.continue";
     "task.review": "task.review";
+    "task.retry-reviews": "task.retry-reviews";
     "pull-request.open": "pull-request.open";
     "task.answer": "task.answer";
     "people.view": "people.view";
@@ -30,6 +31,10 @@ export declare const TaskActionIdSchema: z.ZodEnum<{
     "people.take-ownership": "people.take-ownership";
     "task.remind-admins": "task.remind-admins";
     "design.first": "design.first";
+    "task.keep-going": "task.keep-going";
+    "prompt_check.edit": "prompt_check.edit";
+    "prompt_check.delete": "prompt_check.delete";
+    "prompt_check.add": "prompt_check.add";
 }>;
 /** What a move costs or risks; Code decides, a surface only obeys: `money` starts paid work, `high` moves plan authority or review gates, `irreversible` cannot be taken back. */
 export declare const TASK_ACTION_RISKS: readonly ["routine", "money", "high", "irreversible"];
@@ -159,15 +164,12 @@ export type ActionBinding = z.infer<typeof ActionBindingSchema>;
 /** One offer: what a task may be asked to do now. It carries no right, no price and no text a person wrote; the press is judged again for whoever presses. */
 export declare const ActionOfferSchema: z.ZodObject<{
     id: z.ZodEnum<{
-        "step.retry": "step.retry";
-        "task.stop": "task.stop";
-        "task.merge": "task.merge";
-        "task.close": "task.close";
         "plan.approve": "plan.approve";
         "plan.approve-anyway": "plan.approve-anyway";
         "plan.request-changes": "plan.request-changes";
         "plan.reject": "plan.reject";
         "hold.release": "hold.release";
+        "step.retry": "step.retry";
         "work.send-back": "work.send-back";
         "findings.resolve": "findings.resolve";
         "feedback.fix": "feedback.fix";
@@ -175,8 +177,12 @@ export declare const ActionOfferSchema: z.ZodObject<{
         "feedback.answer": "feedback.answer";
         "feedback.retry-review": "feedback.retry-review";
         "pull-request.keep": "pull-request.keep";
+        "task.close": "task.close";
+        "task.stop": "task.stop";
+        "task.merge": "task.merge";
         "task.continue": "task.continue";
         "task.review": "task.review";
+        "task.retry-reviews": "task.retry-reviews";
         "pull-request.open": "pull-request.open";
         "task.answer": "task.answer";
         "people.view": "people.view";
@@ -185,6 +191,10 @@ export declare const ActionOfferSchema: z.ZodObject<{
         "people.take-ownership": "people.take-ownership";
         "task.remind-admins": "task.remind-admins";
         "design.first": "design.first";
+        "task.keep-going": "task.keep-going";
+        "prompt_check.edit": "prompt_check.edit";
+        "prompt_check.delete": "prompt_check.delete";
+        "prompt_check.add": "prompt_check.add";
     }>;
     label: z.ZodString;
     risk: z.ZodEnum<{

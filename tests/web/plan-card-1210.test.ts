@@ -12,7 +12,7 @@ import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPa
 import { approvalFieldsOf, cardUnavailableOf, planCardOf } from "../../packages/ui/src/screens/task-view/plan-card.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
-import { VIEWS } from "./support/task-view-fixtures.js";
+import { REJECT_FIELDS, REQUEST_CHANGES_FIELDS, VIEWS } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -204,7 +204,7 @@ describe("the buttons are the view's own actions", () => {
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
   const why = within(screen.getByTestId("plan-card-field-changes-reason")).getByRole("textbox", { name: /What should change\?/u });
   fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
-  expect(text(await screen.findByRole("alert"))).toMatch("Say what should change.");
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: What should change?");
   expect(pressed(fake)).toHaveLength(0);
   fireEvent.change(why, { target: { value: "Also cover cancelled orders." } });
   fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
@@ -229,7 +229,7 @@ describe("the buttons are the view's own actions", () => {
  it("draws up to three other moves, so Reject stays beside Design first (Code API 1.47), and Design first asks its confirm before it presses", async () => {
   const digest = "fedcba9876543210fedcba9876543210";
   let n = 0;
-  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "design.first", label: "Design first", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }];
+  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }, { id: "design.first", label: "Design first", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true, fields: REJECT_FIELDS }];
   const fake = draw(view("plan-approval-card", { secondary }), async request => (request.method !== "POST" ? { status: 200, body: {} } : (n += 1) === 1 ? { status: 200, body: { pending: { kind: "confirm", words: "Rovara drops this plan and starts again with the design.", digest } } } : { status: 200, body: { done: true } }));
   for (const name of ["Approve and build", "Ask for changes", "Design first", "Reject"]) expect(within(box()).getByRole("button", { name })).toBeTruthy();
   fireEvent.click(within(box()).getByRole("button", { name: "Design first" }));
@@ -240,12 +240,12 @@ describe("the buttons are the view's own actions", () => {
   expect(pressed(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: digest });
  });
  it("Reject asks why first: it sends nothing until a reason is typed, says what is missing, and sends the reason with the press", async () => {
-  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }];
+  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }, { id: "plan.reject", label: "Reject", allowed: true, fields: REJECT_FIELDS }];
   const fake = draw(view("plan-approval-card", { secondary }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
   const why = within(screen.getByTestId("plan-card-field-reject-reason")).getByRole("textbox");
   fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
-  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are rejecting this plan.");
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: Why reject it?");
   expect(pressed(fake)).toHaveLength(0);
   fireEvent.change(why, { target: { value: "Wrong approach: use the existing export." } });
   fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));

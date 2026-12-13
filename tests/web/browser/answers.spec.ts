@@ -25,8 +25,8 @@ test("the Ask box on the Wiki Ask page answers first, with sources, one wiki lin
   await ask.ask("How does a refund reach the customer?");
   await expect(ask.answer).toBeVisible();
   await expect(ask.answer).toContainText("Refunds go out to the payment provider and come back by webhook.");
-  await expect(page.getByTestId("answer-sources")).toContainText("beacon-api/src/billing/refund.ts:12-40");
-  await expect(page.getByTestId("answer-honesty")).toContainText("I checked the code: the wiki was out of date here.");
+  await expect(ask.answer.getByTestId("answer-sources")).toContainText("beacon-api/src/billing/refund.ts:12-40");
+  await expect(ask.answer.getByTestId("answer-honesty")).toContainText("I checked the code: the wiki was out of date here.");
   // The one fixed action, and the small "Not right" control (lead 4 J5).
   await expect(ask.answer.getByRole("button")).toHaveCount(2);
   await expect(ask.answer.getByTestId("answer-not-right")).toBeVisible();

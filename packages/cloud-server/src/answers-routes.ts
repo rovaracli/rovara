@@ -228,11 +228,41 @@ async function taskHistory(context: RouteContext, project: string, taskId: strin
   }
 }
 
+/** Code's list of this person's own retained questions on the project (any channel, not tied to a task): rebuilt from known fields only. */
+export function answerListObject(value: unknown): Plain {
+  const v = rec(value);
+  keysOnly(v, ["entries", "more"]);
+  const seen = new Set<string>();
+  const entries = need(Array.isArray(v["entries"]) && v["entries"].length <= 200, v["entries"] as unknown[]).map(one => {
+    const e = rec(one);
+    keysOnly(e, ["answerId", "threadId", "question", "answer", "outcome", "createdAt", "sources", "wikiPages"]);
+    const outcome = need(oneOf(e["outcome"], ["answered", "partly", "not_found"] as const), e["outcome"]);
+    const rebuilt = answerObject({ answerId: e["answerId"], threadId: e["threadId"] ?? "history", outcome, text: e["answer"], sources: e["sources"], wikiPages: [], unconfirmed: [] });
+    need(typeof e["answerId"] === "string" && !seen.has(e["answerId"]), undefined);
+    seen.add(e["answerId"] as string);
+    const createdAt = need(typeof e["createdAt"] === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u.test(e["createdAt"]) && Number.isFinite(Date.parse(e["createdAt"])), e["createdAt"]);
+    const pages = need(Array.isArray(e["wikiPages"]) && e["wikiPages"].length <= LIMITS.wikiPages, e["wikiPages"] as unknown[]).map(page => need(typeof page === "string" && PAGE_ID.test(page), page));
+    return { answerId: rebuilt["answerId"], ...(e["threadId"] === undefined ? {} : { threadId: rebuilt["threadId"] }), question: need(prose(e["question"], 2_000, 0), e["question"]), answer: rebuilt["text"], outcome, createdAt, sources: rebuilt["sources"], wikiPages: pages };
+  });
+  return { entries, more: need(typeof v["more"] === "boolean", v["more"]) };
+}
+
 const projectPath = (project: string, tail: string) => `/v1/app/projects/${encodeURIComponent(project)}${tail}`;
 const bodyOf = (context: RouteContext): Plain | undefined => (plain(context.body) ? context.body : undefined);
 const hasQuery = (context: RouteContext): boolean => [...context.query.keys()].length > 0;
 
 export const ANSWERS_ROUTES: Route[] = [
+  {
+    // WIKI-CLOUD: "your earlier questions" on the wiki reader: only the signed-in person's own, kept 30 days (Code's retention). Code decides who may read.
+    method: "GET", path: /^\/projects\/([^/]+)\/wiki\/answers$/u,
+    answer: async context => {
+      const at = await scope(context, "answer");
+      if ("refusal" in at) return at.refusal;
+      if (hasQuery(context) || context.body !== undefined) return A.invalid;
+      try { return { status: 200, body: answerListObject(await context.client.json<unknown>(context.session, projectPath(at.project, "/wiki/answers"))) }; }
+      catch (error) { if (error instanceof CodeError) return answersRefusal("answer", error); if (error instanceof Unreadable) return A.unreadable; throw error; }
+    },
+  },
   {
     method: "GET", path: /^\/projects\/([^/]+)\/tasks\/([^/]+)\/answers$/u,
     answer: async context => {
@@ -261,14 +291,15 @@ export const ANSWERS_ROUTES: Route[] = [
       const at = await scope(context, "answer");
       if ("refusal" in at) return at.refusal;
       const given = bodyOf(context);
-      if (given === undefined || hasQuery(context) || Object.keys(given).some((key) => !["requestId", "question", "threadId", "context", "taskId"].includes(key))) return A.invalid;
+      if (given === undefined || hasQuery(context) || Object.keys(given).some((key) => !["requestId", "question", "threadId", "context", "taskId", "pageId"].includes(key))) return A.invalid;
       const question = typeof given["question"] === "string" ? given["question"].trim() : "";
       const ok = typeof given["requestId"] === "string" && REQUEST_ID.test(given["requestId"]) && question.length >= 1 && prose(question, LIMITS.question)
         && (given["threadId"] === undefined || (typeof given["threadId"] === "string" && THREAD_ID.test(given["threadId"])))
         && (given["context"] === undefined || line(given["context"], LIMITS.context, 0))
-        && (given["taskId"] === undefined || typeof given["taskId"] === "string" && TASK_ID.test(given["taskId"]));
+        && (given["taskId"] === undefined || typeof given["taskId"] === "string" && TASK_ID.test(given["taskId"]))
+        && (given["pageId"] === undefined || typeof given["pageId"] === "string" && PAGE_ID.test(given["pageId"]));
       if (!ok) return A.invalid;
-      const forwarded: Plain = { requestId: given["requestId"], question, channel: "web", ...(given["threadId"] === undefined ? {} : { threadId: given["threadId"] }), ...(typeof given["context"] === "string" && given["context"] !== "" ? { context: given["context"] } : {}) };
+      const forwarded: Plain = { requestId: given["requestId"], question, channel: "web", ...(given["threadId"] === undefined ? {} : { threadId: given["threadId"] }), ...(typeof given["context"] === "string" && given["context"] !== "" ? { context: given["context"] } : {}), ...(typeof given["pageId"] === "string" ? { pageId: given["pageId"] } : {}) };
       let taskId: string | undefined;
       if (typeof given["taskId"] === "string") {
         const support = await taskHistory(context, at.project, given["taskId"]);

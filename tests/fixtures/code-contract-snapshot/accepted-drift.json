@@ -73,12 +73,6 @@
     ]
   },
   {
-    "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: `testing.rows` (broker/src/core/proof/testing-section.ts) never carries `madeByRovara`; only workflow.verification.results does. Left accepted: the check still fails on any NEW drift.",
-    "keys": [
-      "developer-tasks.ts#DeveloperTaskViewSchema testing.rows[].madeByRovara unknown-field: Code sends \"madeByRovara\"; Cloud's object is strict and does not list it"
-    ]
-  },
-  {
     "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: only a SHA-256 object-format repository has a 64-hex id; GitHub-hosted repositories are SHA-1. Left accepted: the check still fails on any NEW drift.",
     "keys": [
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.branchSync.expectedHeadCommit pattern: Cloud's pattern is \"^[a-f0-9]{40}$\"; Code's is \"^[a-f0-9]{40,128}$\""

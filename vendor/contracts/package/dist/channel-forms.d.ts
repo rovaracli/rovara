@@ -12,8 +12,8 @@ export type ChannelFormOption = z.infer<typeof ChannelFormOptionSchema>;
 export declare const ChannelFormFieldKindSchema: z.ZodEnum<{
     text: "text";
     person: "person";
-    select: "select";
     multiline: "multiline";
+    select: "select";
     radio: "radio";
     multiselect: "multiselect";
     checkboxes: "checkboxes";
@@ -39,8 +39,8 @@ export declare const ChannelFormPartSchema: z.ZodDiscriminatedUnion<[z.ZodObject
     kind: z.ZodEnum<{
         text: "text";
         person: "person";
-        select: "select";
         multiline: "multiline";
+        select: "select";
         radio: "radio";
         multiselect: "multiselect";
         checkboxes: "checkboxes";
@@ -87,8 +87,8 @@ export declare const ChannelFormSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             text: "text";
             person: "person";
-            select: "select";
             multiline: "multiline";
+            select: "select";
             radio: "radio";
             multiselect: "multiselect";
             checkboxes: "checkboxes";
@@ -115,8 +115,8 @@ export declare const ChannelFormValueSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         text: "text";
         person: "person";
-        select: "select";
         multiline: "multiline";
+        select: "select";
         radio: "radio";
         multiselect: "multiselect";
         checkboxes: "checkboxes";
@@ -156,8 +156,8 @@ export declare const ChannelFormSubmissionSchema: z.ZodObject<{
             kind: z.ZodEnum<{
                 text: "text";
                 person: "person";
-                select: "select";
                 multiline: "multiline";
+                select: "select";
                 radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
@@ -183,8 +183,8 @@ export declare const ChannelFormSubmissionSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             text: "text";
             person: "person";
-            select: "select";
             multiline: "multiline";
+            select: "select";
             radio: "radio";
             multiselect: "multiselect";
             checkboxes: "checkboxes";
@@ -226,8 +226,8 @@ export declare const ChannelActionAnswerSchema: z.ZodObject<{
             kind: z.ZodEnum<{
                 text: "text";
                 person: "person";
-                select: "select";
                 multiline: "multiline";
+                select: "select";
                 radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
@@ -281,8 +281,8 @@ export declare const ChannelActionAnswerSchema: z.ZodObject<{
                 kind: z.ZodEnum<{
                     text: "text";
                     person: "person";
-                    select: "select";
                     multiline: "multiline";
+                    select: "select";
                     radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { type TaskViewAction } from "./task-view-action.js";
+import type { ProjectCommand } from "./project-node.js";
+import { type TestEnvDependencyCandidate } from "./test-environment-wire.js";
 export declare const CAPABILITY_STATES: readonly ["verified", "missing", "not_needed"];
 export type CapabilityState = (typeof CAPABILITY_STATES)[number];
 export declare const CAPABILITY_SOURCES: readonly ["repo_rules", "scan", "ci", "compose", "person", "agent"];
@@ -105,6 +107,22 @@ export type CiCapability = {
 };
 /** The auth facts of a profile. The object drops any key it does not name, so a profile read through it (and so the dispatch built from one) never carries an extra key such as a secret or a token. */
 export declare const AuthFactsSchema: z.ZodType<AuthFacts, unknown>;
+/**
+ * AUTO-SERVICES: the databases, caches and AWS services a unit's own files say it needs, read by the same dependency detectors the setup draft uses (compose, env files, ORM configs, SDK calls, drivers, test fixtures).
+ * These are CANDIDATES, never a backing: a task's checks turn them into pinned, signed-catalog test services only at dispatch (`profile-services.ts`). `notes` are fixed words about what was found and what was not
+ * started or not understood; `migrate` is the unit's own migration command, run after the services start and before the checks, only when its files name one plainly.
+ */
+export type UnitServices = {
+    candidates: TestEnvDependencyCandidate[];
+    notes: string[];
+    migrate?: UnitMigrate | undefined;
+};
+/** The unit's migration command without a directory (it runs in the unit's own folder; the broker places it in the workspace), and the file that names the tool. */
+export type UnitMigrate = {
+    command: Omit<ProjectCommand, "cwd">;
+    file: string;
+};
+export declare const UnitServicesSchema: z.ZodType<UnitServices, unknown>;
 /** A repo, or a unit of a monorepo, profiled on first touch. A capability that does not read is left out (the page then shows it as not profiled). */
 export type UnitProfile = {
     path: string;
@@ -119,6 +137,8 @@ export type UnitProfile = {
         imageRef: string;
         commit: string;
     } | undefined;
+    /** What the unit's files say it needs to run its checks (AUTO-SERVICES). Absent on a profile written before it, or when the read was not made. */
+    services?: UnitServices | undefined;
 };
 export declare const UnitProfileSchema: z.ZodType<UnitProfile, unknown>;
 /** A project's profile: its units, and when it was last profiled. `version` rises on every change. */

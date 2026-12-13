@@ -103,6 +103,7 @@ export * from "./project-lifecycle.js";
 export * from "./ticket-updates.js";
 export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
+export * from "./app-wiki-view.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
 export * from "./app-package-tokens.js";
@@ -217,7 +218,11 @@ export { STOP_CODES, STOP_CODE_GROUPS, STOP_FIXERS, WAIT_CODES, stopGroupOf, Typ
 export { PROOF_SHOWN_STATES, PROVEN_BY, type ProofShownState, type ProvenBy, type ProofSummaryLine, type ProofShownCounts, type ProofPictureTrace } from "./proof-record.js";
 export { type BrowserTrace, type BrowserTraceConsole, type BrowserTraceRequest } from "./browser-evidence-trace.js";
 export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence } from "./proof-words.js";
+// JOURNEY-CLOUD 1213 (J14): the ONE status vocabulary and the ONE step-name set, Code's (`task-words.ts`): every surface that says where a task is reads these.
+export { OUTCOME_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL, STAGE_ORDER, STATUS_LABEL, stageOfWorkflowStage, statusWordOf } from "./task-words.js";
 export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofInputsOf } from "./merge-proof-rules.js";
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";
+// CONNECTIONS-CLOUD: the generic Connections cards (Jira first) and the connect form's body.
+export { CONNECTIONS_PATH, connectionPath, CONNECTION_STATES, CONNECTION_FIELDS_MAX, CONNECTION_VALUE_MAX, CONNECTION_WORDS, CONNECTION_CODE_KEYS, HAND_BUILT_CONNECTORS, LINKED_CONNECTORS, connectionLinkPath, connectionLinkConfirmPath, ConnectionLinkReaderSchema, ConfirmLinkResultReaderSchema, ConnectBodySchema, ConnectionsViewReaderSchema, ConnectResultReaderSchema, DisconnectResultReaderSchema, type ConnectionCard, type ConnectionField, type ConnectionState, type ConnectBody, type ConnectResult, type DisconnectResult, type ConnectionLink, type ConfirmLinkResult } from "./app-connections.js";

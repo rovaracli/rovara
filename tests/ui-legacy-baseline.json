@@ -545,7 +545,7 @@
       "cssImports": 0
     },
     "packages/ui/src/screens/project/ProjectScreen.tsx": {
-      "rvClassNames": 28,
+      "rvClassNames": 27,
       "cssImports": 2
     },
     "packages/ui/src/screens/project/ProjectSettingsTab.tsx": {
@@ -1000,10 +1000,6 @@
       "rvClassNames": 2,
       "cssImports": 0
     },
-    "packages/ui/src/screens/wiki-skills-read/ProjectAnswerReadPanel.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 1
-    },
     "packages/ui/src/screens/wiki-skills-read/ReadEntry.tsx": {
       "rvClassNames": 2,
       "cssImports": 1
@@ -1016,25 +1012,9 @@
       "rvClassNames": 6,
       "cssImports": 0
     },
-    "packages/ui/src/screens/wiki-skills-read/WikiBuildHere.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 1
-    },
     "packages/ui/src/screens/wiki-skills-read/WikiCorrectionsReadScreen.tsx": {
       "rvClassNames": 5,
       "cssImports": 1
-    },
-    "packages/ui/src/screens/wiki-skills-read/WikiIndexReadScreen.tsx": {
-      "rvClassNames": 13,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/wiki-skills-read/WikiPageReadScreen.tsx": {
-      "rvClassNames": 23,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/wiki-skills-read/WikiSetupReadPanel.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
     },
     "packages/ui/src/screens/wiki-skills-read/parts.tsx": {
       "rvClassNames": 32,

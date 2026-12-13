@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
  AnswerGapsResponseSchema, ProjectOverviewProjectSchema, WIKI_ID_PATTERN, WIKI_PAGE_ID_PATTERN, WikiAddNoteBodySchema, WikiCorrectionsResponseSchema, WikiDisputedResponseSchema, WikiIndexResponseSchema,
- WikiMarkWrongBodySchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema, WikiNoteAcknowledgedResponseSchema, WikiNoteApprovedResponseSchema, WikiNoteDeletedResponseSchema, WikiPageResponseSchema, WikiResolvedResponseSchema, WikiSearchResponseSchema, WikiSourcesResponseSchema, WikiSuggestedResponseSchema,
+ WikiHistoryResponseSchema, WikiMarkWrongBodySchema, WikiMarkedResponseSchema, WikiNoteAddedResponseSchema, WikiNoteAcknowledgedResponseSchema, WikiNoteApprovedResponseSchema, WikiNoteDeletedResponseSchema, WikiPageResponseSchema, WikiResolvedResponseSchema, WikiSearchResponseSchema, WikiSettingsResponseSchema, WikiSourcesResponseSchema, WikiSuggestedResponseSchema, WikiTreeResponseSchema,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
@@ -12,6 +12,7 @@ import { ApiError } from "./errors.js";
 import { serverWords } from "./server-words.js";
 
 export type { AnswerGapsResponse, WikiAddNoteBody, WikiCorrectionsResponse, WikiDisputedResponse, WikiMarkWrongBody, WikiNoteState, WikiSuggestedResponse, WikiYouCan } from "@agentx/contracts/web";
+export type { WikiFreshness, WikiHistoryEntry, WikiHistoryResponse, WikiPageFreshness, WikiSettingsResponse, WikiSourceMark, WikiTreeNode, WikiTreeResponse } from "@agentx/contracts/web";
 export type { WikiBlock, WikiIndexEntry, WikiIndexResponse, WikiLastBuild, WikiPageResponse, WikiSearchResponse, WikiShownClaim, WikiShownNote, WikiSourceState, WikiSourcesResponse } from "@agentx/contracts/web";
 
 const base = (name: string) => "/v1/app/projects/" + encodeURIComponent(ProjectOverviewProjectSchema.shape.name.parse(name)) + "/wiki";
@@ -24,6 +25,10 @@ export function createWikiApi(host: AppHost) {
  const api = createApiClient(host);
  return {
   index: (project: string) => api.get(base(project), WikiIndexResponseSchema),
+  /** The reader's own reads (batch WIKI-CLOUD). Each answers "not on this Rovara yet" until Code serves it: the reader then falls back to what the index and the page carry. */
+  tree: (project: string) => api.get(base(project) + "/tree", WikiTreeResponseSchema),
+  history: (project: string) => api.get(base(project) + "/history", WikiHistoryResponseSchema),
+  settings: (project: string) => api.get(base(project) + "/settings", WikiSettingsResponseSchema),
   search: (project: string, query: string) => api.get(base(project) + "/search?q=" + encodeURIComponent(query), WikiSearchResponseSchema),
   page: (project: string, id: string) => api.get(base(project) + "/pages/" + pageId(id), WikiPageResponseSchema),
   sources: (project: string, id: string) => api.get(base(project) + "/pages/" + pageId(id) + "/sources", WikiSourcesResponseSchema),
@@ -54,6 +59,20 @@ export function fixedWikiWords(error: unknown, fallback: string): string { retur
 export function useWikiIndex(project: string, enabled = true) {
  const api = useWikiApi();
  return useQuery({ queryKey: [...wikiKey(project), "index"], enabled, queryFn: () => api.index(project), staleTime: 60_000 });
+}
+/** The page tree, kept for a minute. A Code that does not serve it leaves the reader to build the tree from the index. */
+export function useWikiTree(project: string, enabled = true) {
+ const api = useWikiApi();
+ return useQuery({ queryKey: [...wikiKey(project), "tree"], enabled, queryFn: () => api.tree(project), staleTime: 30_000, retry: false });
+}
+export function useWikiHistory(project: string, enabled = true) {
+ const api = useWikiApi();
+ return useQuery({ queryKey: [...wikiKey(project), "history"], enabled, queryFn: () => api.history(project), staleTime: 30_000, retry: false });
+}
+/** The settings drawer's read (last build, freshness, estimate, upkeep): asked only while the drawer is open. */
+export function useWikiSettings(project: string, enabled: boolean) {
+ const api = useWikiApi();
+ return useQuery({ queryKey: [...wikiKey(project), "settings"], enabled, queryFn: () => api.settings(project), staleTime: 0, retry: false });
 }
 export function useWikiSearch(project: string, query: string) {
  const api = useWikiApi();

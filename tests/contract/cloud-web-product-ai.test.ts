@@ -16,11 +16,15 @@ import { bedrockRoleTemplateSha256, bedrockRoleTemplateText, validTemplateUrl } 
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: unknown };
 const built = (() => { const dir = mkdtempSync(join(tmpdir(), "cloud-web-app-")); mkdirSync(join(dir, "assets")); writeFileSync(join(dir, "index.html"), "<!doctype html>"); writeFileSync(join(dir, "assets", "index-abc.js"), "export {};"); return dir; })();
-const synth = (environmentName: string, productAi?: boolean) => Template.fromStack(new CloudWebStack(new App(), "RovaraCloudWeb", {
+const synthRaw = (environmentName: string, productAi?: boolean) => Template.fromStack(new CloudWebStack(new App(), "RovaraCloudWeb", {
   environmentName, env: { region: "us-east-1" }, appDirectory: built, code: Code.fromInline("export const handler = async () => ({});"), ...(productAi === undefined ? {} : { productAi }),
   // DEC 254zzz520: production with product AI names its kinds (the release pipeline passes "openai").
   ...(environmentName === "production" && productAi === true ? { aiSourceKinds: "openai" } : {}),
 })).toJSON() as { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }>; Parameters: Record<string, unknown>; Outputs: Record<string, unknown> };
+// 2026-12-13 (aws-cdk-lib 2.279.0, asset-awscli-v1 2.2.298): the AWS CLI layer zip, a library-owned asset, is now 5282dd88... (it was fa8e14e7... under 2.278.0). It is the ONLY change in these templates:
+// synthesized under both library versions, every pinned digest below is reproduced exactly once this one key is mapped back. The pinned digests therefore keep the key they were computed with; the next library bump that moves it changes only these two constants.
+const AWS_CLI_LAYER_KEY = { current: "5282dd8834f72989d02d8e1285759607802733a5bc576f84714b2e486d797fef.zip", pinned: "fa8e14e761e0a29058a42409f160eea065c3dd13909951db47e4a0f1c44f01aa.zip" };
+const synth = (environmentName: string, productAi?: boolean) => JSON.parse(JSON.stringify(synthRaw(environmentName, productAi)).split(AWS_CLI_LAYER_KEY.current).join(AWS_CLI_LAYER_KEY.pinned)) as ReturnType<typeof synthRaw>;
 // 2026-12-03 (aws-cdk-lib 2.278.0): every pinned digest below was recomputed. The ONLY change in these templates is two library-owned asset keys: the AWS CLI layer zip (98f62bef... -> fa8e14e7...) and the BucketDeployment handler zip (35328da1... -> a12efc82...). With those two keys mapped back, the previous digests (06021826.../e82fdcba... METER_READ, ae8e407d.../67347f50... BEFORE, db67fcbb.../2520e7cd... BEFORE_CONDITION_CHECK) reproduce exactly.
 /** The Cloud web templates at cloud/next d7d1edbb8, before this change (same stand-in app and code): SHA-256 of their JSON. */
 // 2026-11-17 (role boundary): the one other change is the BucketDeployment function's own log group (AppFilesLogs, cloud-web.ts):

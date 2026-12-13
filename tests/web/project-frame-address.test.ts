@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
-import { resolveAddress } from "../../packages/ui/src/screens/project/project-address.js";
+import { resolveAddress, wikiAddress } from "../../packages/ui/src/screens/project/project-address.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -15,7 +15,7 @@ import { h } from "./support/h.js";
 import { projectFixture } from "./support/project-fixture.js";
 afterEach(() => { vi.restoreAllMocks(); });
 
-const none = { sources: false, wiki: false, skills: false }, all = { sources: false, wiki: true, skills: true };
+const none = { sources: false, skills: false }, all = { sources: false, skills: true };
 const at = (search: string, offered = all, hash = "") => { const result = resolveAddress(new URLSearchParams(search), hash, offered); return result.search + result.hash; };
 
 // One-plan C.3: three tabs. Environment, Wiki and Sources folded into Setup; How we work, Lessons and Skills into Settings.
@@ -32,8 +32,6 @@ it("old addresses are rewritten to the new tab and section", () => {
  expect(at("?tab=how-we-work&view=learned")).toBe("?tab=settings#learned");
  expect(at("?tab=how-we-work&view=skills")).toBe("?tab=settings#skills");
  expect(at("?tab=how-we-work&view=rules")).toBe("?tab=settings");
- expect(at("?tab=wiki&view=ask")).toBe("?tab=setup&view=ask");
- expect(at("?tab=wiki&page=billing")).toBe("?tab=setup&page=billing");
  expect(at("?tab=how-we-work&view=history")).toBe("?tab=settings#history");
  expect(at("?tab=how-we-work&step=build")).toBe("?tab=settings&step=build");
  expect(at("?tab=sources")).toBe("");
@@ -41,22 +39,34 @@ it("old addresses are rewritten to the new tab and section", () => {
 });
 it("a valid address is kept as it is, with its own values", () => {
  expect(at("?tab=setup")).toBe("?tab=setup");
- expect(at("?tab=setup&view=ask")).toBe("?tab=setup&view=ask");
+ // The wiki is its own page now: its view and page are not the Setup tab's.
+ expect(at("?tab=setup&view=ask")).toBe("?tab=setup");
  expect(at("?tab=settings", all, "#limits")).toBe("?tab=settings#limits");
  expect(at("?tab=settings&step=check", all, "#learned")).toBe("?tab=settings&step=check#learned");
  expect(at("", all, "#start-work")).toBe("#start-work");
 });
 it("an unknown value, or a pill this install does not offer, is dropped", () => {
  expect(at("?tab=bogus")).toBe("");
- expect(at("?tab=wiki", none)).toBe("?tab=setup");
- expect(at("?tab=wiki&view=ask", none)).toBe("?tab=setup");
+ expect(at("?tab=wiki", none)).toBe("");
  expect(at("?tab=skills", none)).toBe("?tab=settings");
  expect(at("?tab=how-we-work&view=bogus")).toBe("?tab=settings");
  expect(at("?tab=how-we-work&step=bogus")).toBe("?tab=settings");
  expect(at("?tab=how-we-work&view=skills", none)).toBe("?tab=settings");
- expect(at("?tab=wiki&step=build")).toBe("?tab=setup");
- expect(at("?tab=wiki&view=bogus")).toBe("?tab=setup");
  expect(at("?tab=environment&view=learned&page=x")).toBe("?tab=setup");
+});
+
+it("the wiki's old addresses open the reader's own page and keep the page or list asked for", () => {
+ const to = (search: string) => wikiAddress(new URLSearchParams(search))?.search;
+ expect(to("?tab=wiki")).toBe("");
+ expect(to("?tab=wiki&page=billing")).toBe("?page=billing");
+ expect(to("?tab=wiki&view=ask")).toBe("?view=ask");
+ expect(to("?tab=setup&view=disputed")).toBe("?view=disputed");
+ expect(to("?tab=setup&page=billing")).toBe("?page=billing");
+ expect(to("?tab=setup&view=setup")).toBe("");
+ expect(to("?tab=wiki&view=bogus&page=x")).toBe("?page=x");
+ expect(to("?tab=setup")).toBeUndefined();
+ expect(to("?tab=environment&page=x")).toBeUndefined();
+ expect(to("")).toBeUndefined();
 });
 
 function Where() { const location = useLocation(); return h("output", { "data-testid": "where" }, location.pathname + location.search + location.hash); }
@@ -68,7 +78,7 @@ function mount(path: string, tabs: Array<{ path: RegExp; status: number }> = [{ 
 const where = () => screen.getByTestId("where").textContent;
 
 it("the page rewrites an old or unknown address in the address bar", async () => {
- for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=wiki", "?tab=setup"], ["?tab=environment", "?tab=setup"], ["?tab=people", "?tab=settings#people"]]) {
+ for (const [from, to] of [["?tab=overview", ""], ["?tab=tasks", ""], ["?tab=bogus", ""], ["?tab=environment", "?tab=setup"], ["?tab=people", "?tab=settings#people"]]) {
   const f = mount("/app/projects/payments" + from);
   try {
    await screen.findByRole("heading", { level: 1, name: "payments" });

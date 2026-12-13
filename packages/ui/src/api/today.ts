@@ -2,7 +2,7 @@
 // are Code's, never worked out here. It is built from ONE read, the person's task list (`/v1/app/sessions`, whose rows carry the row view): no per-row reads and no second count, so the page draws at once
 // and the sidebar's number is this list's (W1211-01/02/09: the old count's extra reads made the page wait about 12 s and let the badge say 15 while the page said 0). A row with no view is not listed.
 import { useMemo } from "react";
-import type { TaskRowProof, TaskRowView, TaskViewAction, TaskViewStatus } from "@agentx/contracts/web";
+import { statusWordOf, type TaskRowProof, type TaskRowView, type TaskViewAction, type TaskViewStatus } from "@agentx/contracts/web";
 import { useWorkTasks, waitsInLine, type ReadTask } from "./work-read.js";
 import { homeExtras, type ApprovedBy } from "./home-extras.js";
 import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
@@ -14,9 +14,6 @@ export const RECENTLY_DONE_DAYS = 7;
 export const TODAY_REFRESH_MS = 10_000;
 const DAY_MS = 864e5;
 
-/** The six status words, as a person reads them (PLAN.md 5.3, D8). Done carries its outcome. */
-export const STATUS_WORDS: Readonly<Record<TaskViewStatus, string>> = Object.freeze({ queued: "Queued", working: "Working", needs_you: "Needs you", waiting: "Waiting on someone", done: "Done", stopped: "Stopped" });
-const OUTCOME_WORDS: Readonly<Record<string, string>> = Object.freeze({ merged: "Merged", answered: "Answered", closed: "Closed" });
 export interface TodayRow {
  id: string;
  /** What is asked, in a few words ("Approve the plan", "Merge pull request #41", "Stopped: the pull request conflicts with main"): from the gate or stop Code sent. Absent on a row that asks nothing. */
@@ -69,6 +66,8 @@ export const taskPath = (task: Pick<ReadTask, "sessionId" | "taskId">): string =
 
 const lowerFirst = (value: string) => value.slice(0, 1).toLowerCase() + value.slice(1);
 const WAIT_ASK: Readonly<Record<string, string>> = Object.freeze({ PLAN_APPROVAL: "Approve the plan", QUESTION: "Answer a question", REVIEW_FINDINGS: "Look at the review findings", RISK_ACCEPT: "Decide about a risk", TASK_LIMIT_REACHED: "Raise the limit or stop the task", TEAMMATE_REVIEW: "Review the pull request on GitHub" });
+/** The first sentence of Code's headline, without its stop. */
+const firstSentence = (headline: string): string | undefined => { const first = headline.trim().split(/(?<=[.!?])\s/u)[0]?.replace(/[.!?]$/u, "").trim(); return first === undefined || first === "" ? undefined : first; };
 /** What a row asks, in a few words, from the gate or the stop Code sent. A merge names its pull request. */
 export function askOf(view: TaskRowView, task: Pick<ReadTask, "pullRequests">): string | undefined {
  if (view.status === "stopped") return view.stop === undefined ? "Stopped" : `Stopped: ${lowerFirst(view.stop.cause.trim().replace(/\.$/u, ""))}`;
@@ -76,7 +75,8 @@ export function askOf(view: TaskRowView, task: Pick<ReadTask, "pullRequests">): 
  const pull = openPull(task);
  if (view.wait?.code === "READY_TO_MERGE") return pull === undefined ? "Merge the pull request" : `Merge pull request #${String(pull.number)}`;
  if (view.wait?.code === "TEAMMATE_REVIEW" && pull !== undefined) return `Review pull request #${String(pull.number)} on GitHub`;
- return view.wait === undefined ? undefined : WAIT_ASK[view.wait.code];
+ // A gate this table does not know (a newer Code's) asks in Code's own first sentence; the table is the one known leftover of "Code decides, Cloud renders" on this page.
+ return view.wait === undefined ? undefined : WAIT_ASK[view.wait.code] ?? firstSentence(view.headline);
 }
 /** The sentence under the ask: Code's headline without the ask repeated at its start ("Approve the plan · 3 files" under "Approve the plan" reads "3 files"). */
 export function bodyOf(headline: string, ask: string | undefined): string {
@@ -93,7 +93,8 @@ const openPull = (task: Pick<ReadTask, "pullRequests">): { number: number; url: 
 
 function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
  const extras = homeExtras(view), starting = (task.status === "STARTING" || extras.starting === true) && !waitsInLine(task) && view.status !== "needs_you" && view.status !== "stopped" && view.status !== "done";
- const word = view.status === "done" && view.outcome !== undefined ? `${STATUS_WORDS.done} · ${OUTCOME_WORDS[view.outcome] ?? ""}` : starting ? "Starting" : view.status === "queued" ? "Waiting to start" : STATUS_WORDS[view.status];
+ // The status word is Code's one vocabulary (`statusWordOf`: "Done · Merged", "Needs you", "Queued" ...); the one refinement is a working task whose machine is still starting.
+ const word = starting ? "Starting" : statusWordOf(view);
  const ask = askOf(view, task), queue = view.status === "queued" || waitsInLine(task) ? queueRowLine(task) ?? queueNoteLine(extras.queue) : undefined, pull = openPull(task);
  return {
   id: task.taskId, title: task.title, project: task.project, status: view.status, word, headline: starting ? MACHINE_START_WORDS : bodyOf(view.headline, ask),

@@ -18,6 +18,7 @@ import { useSlackInstall } from "./SlackConnect.js";
 import { useGithubConnect } from "../onboarding/steps/ConnectGithubStep.js";
 import { LinearConnectButton } from "./LinearConnect.js";
 import { missingLine, needsReapproval, reapproveSentence } from "./connection-words.js";
+import { GenericConnections } from "./GenericConnections.js";
 import { LinearPeople } from "./LinearPeople.js";
 import { SlackPeople } from "./SlackPeople.js";
 import { readFailure } from "./read-failure.js";
@@ -183,5 +184,7 @@ export function CompanyConnections({ role }: { role: Role }) {
   <GithubConnections role={role} />
   <SlackConnection role={role} />
   <LinearConnection role={role} />
+  {/* Every other source Code lists (Jira first): one card each, drawn from its manifest and live status. Slack and Linear keep the rows above. */}
+  <GenericConnections role={role} />
  </section>;
 }

@@ -6,6 +6,17 @@ import { sessionWriteHost } from "./session-safety.js";
 import { ApiError } from "./errors.js";
 import { createApiClient } from "./client.js";
 
+/**
+ * Code's session answers carry a very large inferred type (a task view with every plan, proof and check shape). Named here, once, so the declaration this file emits says "SessionResponseView" instead of writing the whole shape into every member
+ * (TS7056: the compiler refuses to serialize an inferred type this long).
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an interface (not a type alias) is what keeps the name in the emitted declaration
+export interface SessionResponseView extends z.output<typeof SessionResponseReaderSchema> {}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- same reason
+export interface SessionCloseResponseView extends z.output<typeof SessionCloseResponseReaderSchema> {}
+const SessionResponseNamed: z.ZodType<SessionResponseView> = SessionResponseReaderSchema;
+const SessionCloseResponseNamed: z.ZodType<SessionCloseResponseView> = SessionCloseResponseReaderSchema;
+
 /** Code's answer to "may I merge this task, and would it merge now?" (DEC 254zzz94), as Cloud's server rebuilt it. */
 const MergeHead = z.object({ repositoryId: z.string().min(1).max(200), number: z.number().int().positive(), headSha: z.string().regex(/^[a-f0-9]{40}$/u) }).strict();
 /** PR-SYNC-2: the one status line of an open pull request about keeping it up to date (Code's fixed words, shown as they come), and whether "Update now" is offered beside it. */
@@ -36,7 +47,7 @@ export function createSessionActions(host: AppHost) {
   if (response.status === 202 && !PendingConfirmationReaderSchema.safeParse(response.body).success && !PendingAdminApprovalReaderSchema.safeParse(response.body).success) throw new ApiError(202, "PENDING", "Rovara didn't confirm this yet. Check its current status before acting again.");
   return response;
  } } });
- const control = (id: string, action: "stop" | "retry", requestId: string = crypto.randomUUID()) => api.send("POST", path(id) + "/" + action, { requestId }, SessionResponseReaderSchema, { retry: "never" });
+ const control = (id: string, action: "stop" | "retry", requestId: string = crypto.randomUUID()) => api.send("POST", path(id) + "/" + action, { requestId }, SessionResponseNamed, { retry: "never" });
  return {
   // DEC 254zzz94: whether this person may merge the task and whether it would merge now (Code re-reads GitHub), and the press itself (one request id is one merge; the website's own client only).
   // The reader keeps unknown fields; the heads the page holds (and sends back with the press, which the engine reads strictly) are rebuilt with exactly the three fields, so a field a newer server adds never travels back.
@@ -59,21 +70,21 @@ export function createSessionActions(host: AppHost) {
    return postWithTimeout(() => api.send("POST", path(id) + "/merge/ready", { expectedHeads: expectedHeads.map(({ repositoryId, number, headSha }) => ({ repositoryId, number, headSha })) }, MergeReadyDoneReader, { retry: "never" }));
   },
   // Understand's questions: `round` and `revision` are the ones the page read, so a stale form is refused by the server (INTENT_NOT_WAITING) rather than answered late.
-  answer: (id: string, body: { requestId: string; round: number; revision: number; answers: Array<{ questionId: string; optionId?: string; text?: string }> }) => api.send("POST", path(id) + "/answers", body, SessionResponseReaderSchema, { retry: "never" }),
+  answer: (id: string, body: { requestId: string; round: number; revision: number; answers: Array<{ questionId: string; optionId?: string; text?: string }> }) => api.send("POST", path(id) + "/answers", body, SessionResponseNamed, { retry: "never" }),
   // The preview/bound path is available for the later dialog cutover; legacy Close below stays unchanged.
   previewClose: (id: string, action: TaskCloseAction) => api.get(path(id) + "/close?action=" + TaskCloseActionSchema.parse(action), TaskClosePreviewResponseSchema, undefined, { retry: "never" }),
-  closeBound: (id: string, body: SessionBoundCloseBody) => api.send("POST", path(id) + "/close", SessionBoundCloseBodySchema.parse(body), SessionCloseResponseReaderSchema, { retry: "never" }),
+  closeBound: (id: string, body: SessionBoundCloseBody) => api.send("POST", path(id) + "/close", SessionBoundCloseBodySchema.parse(body), SessionCloseResponseNamed, { retry: "never" }),
   // The task's own close. The first ask never discards unpublished work; `discardUnpublished` is the person's answer to the list the first answer gave.
-  close: (id: string, body: { requestId: string; discardUnpublished?: true; closePullRequests?: true }) => api.send("POST", path(id) + "/close", body, SessionCloseResponseReaderSchema, { retry: "never" }),
+  close: (id: string, body: { requestId: string; discardUnpublished?: true; closePullRequests?: true }) => api.send("POST", path(id) + "/close", body, SessionCloseResponseNamed, { retry: "never" }),
   follow: (id: string) => api.send("POST", path(id) + "/follow", undefined, SessionFollowResponseReaderSchema, { retry: "never" }),
   unfollow: (id: string) => api.send("DELETE", path(id) + "/follow", undefined, SessionFollowResponseReaderSchema, { retry: "never" }),
   // Rovara-cloud#25: a task stopped by review findings. Send it back to coding with the owner's note, or accept the findings (with a reason) so the pull request opens.
-  sendBack: (id: string, body: { requestId: string; expectedRevision: number; candidateDigest: string; note?: string }) => api.send("POST", path(id) + "/send-back", body, SessionResponseReaderSchema, { retry: "never" }),
-  acceptFindings: (id: string, body: { requestId: string; expectedRevision: number; candidateDigest: string; reason: string }) => api.send("POST", path(id) + "/accept-findings", body, SessionResponseReaderSchema, { retry: "never" }),
-  stop: (id: string, requestId?: string) => control(id, "stop", requestId), retry: (id: string, requestId: string = crypto.randomUUID(), shown?: { expectedRevision: number; candidateDigest?: string }) => api.send("POST", path(id) + "/retry", { requestId, ...shown }, SessionResponseReaderSchema, { retry: "never" }), takeOver: (id: string, expectedPeopleRevision: number, requestId: string = crypto.randomUUID()) => {
+  sendBack: (id: string, body: { requestId: string; expectedRevision: number; candidateDigest: string; note?: string }) => api.send("POST", path(id) + "/send-back", body, SessionResponseNamed, { retry: "never" }),
+  acceptFindings: (id: string, body: { requestId: string; expectedRevision: number; candidateDigest: string; reason: string }) => api.send("POST", path(id) + "/accept-findings", body, SessionResponseNamed, { retry: "never" }),
+  stop: (id: string, requestId?: string) => control(id, "stop", requestId), retry: (id: string, requestId: string = crypto.randomUUID(), shown?: { expectedRevision: number; candidateDigest?: string }) => api.send("POST", path(id) + "/retry", { requestId, ...shown }, SessionResponseNamed, { retry: "never" }), takeOver: (id: string, expectedPeopleRevision: number, requestId: string = crypto.randomUUID()) => {
    if (!Number.isSafeInteger(expectedPeopleRevision) || expectedPeopleRevision < 1) throw new Error("Take over needs the People revision shown on the page.");
    // Take-over proposes an ownership change; keep its validated confirmation metadata.
-   return ownership.send("POST", path(id) + "/take-over", { requestId, expectedPeopleRevision }, SessionResponseReaderSchema, { retry: "never" });
+   return ownership.send("POST", path(id) + "/take-over", { requestId, expectedPeopleRevision }, SessionResponseNamed, { retry: "never" });
   },
  };
 }

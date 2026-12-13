@@ -1,8 +1,9 @@
 // PKG-TOKEN-UI (owner 2026-11-29): the company's private package token, passed to Rovara Code as the signed-in person, with their own token.
 //
 //   GET    /v1/app/company/package-registries   -> Code GET    { registries: [one status line per host] }
-//   PUT    /v1/app/company/package-registries   { requestId, expectedRevision, host, scopes, token } -> Code PUT     (connect or replace; Code checks the token with GitHub first)
-//   DELETE /v1/app/company/package-registries   { requestId, expectedRevision, host }                -> Code DELETE  (remove; Code keeps the secret 7 days)
+//   PUT    /v1/app/company/package-registries   { requestId, expectedRevision, host, scopes, token[, format, url, username] } -> Code PUT     (connect or replace; Code checks the token with GitHub first, for GitHub's hosts)
+//   DELETE /v1/app/company/package-registries   { requestId, expectedRevision, host[, format] }                -> Code DELETE  (remove; Code keeps the secret 7 days)
+//   PRIVATE-REGISTRIES (owner 2026-12-12): the same route holds Maven and Python registries. `format` and `url` (the registry's https address) come together; `username` (write-only, like the token) only with them. Code holds every address and scope to its rules again.
 //
 // Rules:
 //   - Only a company owner or administrator reaches it. Cloud asks Code who the person is and their role NOW; anyone else gets one fixed 403 and Code is not asked. Code decides again on its live membership.
@@ -18,10 +19,16 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 const CODE_PATH = "/v1/app/company/package-registries";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SCOPE = /^@[a-z0-9][a-z0-9._~-]{0,213}$/u;
+/** A Maven groupId prefix and a Python package name (any spelling: Code normalizes it); Code holds each to its own format again. */
+const MAVEN_GROUP = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}(?:\.[A-Za-z0-9][A-Za-z0-9_-]{0,62}){0,9}$/u;
+const PYTHON_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/u;
+const USERNAME = /^[A-Za-z0-9._~@-]{1,128}$/u;
+const FORMATS: readonly string[] = ["maven", "pypi"];
+const scopeFits = (format: string | undefined, scope: string): boolean => (format === "maven" ? MAVEN_GROUP.test(scope) && scope.length <= 200 : format === "pypi" ? PYTHON_NAME.test(scope) && scope.length <= 100 : SCOPE.test(scope));
 const PRINTABLE = /^[\x21-\x7e]+$/u;
 const TOKEN_MIN = 16, TOKEN_MAX = 8_192, SCOPES_MAX = 8, REVISION_MAX = 1_000_000, MESSAGE_MAX = 600;
 /** Text that looks like a GitHub token (classic, OAuth, fine-grained and the other prefixes) or an npm access token (`npm_`). */
-const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}/u;
+const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}|\bpypi-[A-Za-z0-9_-]{16,}/u;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 
 /** Cloud's fixed words; the app's contract holds the same (packages/contracts/src/app-package-tokens.ts), and a test keeps them equal. */
@@ -43,43 +50,50 @@ const WORDS_FROM_CODE: ReadonlySet<string> = new Set(["CONFIG_INVALID", "CHANGE_
 
 type Plain = Record<string, unknown>;
 const plain = (value: unknown): value is Plain => value !== null && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
-const exactly = (value: unknown, keys: readonly string[]): value is Plain => plain(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 const revision = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= REVISION_MAX;
 const host = (value: unknown): value is string => typeof value === "string" && value.length >= 1 && value.length <= 253;
 const iso = (value: unknown): value is string => typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
 
-export interface PackageTokenPut { requestId: string; expectedRevision: number; host: string; scopes: string[]; token: string }
-export interface PackageTokenDelete { requestId: string; expectedRevision: number; host: string }
+export interface PackageTokenPut { requestId: string; expectedRevision: number; host: string; scopes: string[]; token: string; format?: string; url?: string; username?: string }
+export interface PackageTokenDelete { requestId: string; expectedRevision: number; host: string; format?: string }
 
-/** The connect body, rebuilt (exactly the form's fields), or undefined. */
+const PUT_KEYS = ["requestId", "expectedRevision", "host", "scopes", "token"] as const;
+const OPTIONAL_PUT_KEYS = ["format", "url", "username"] as const;
+const url = (value: unknown): value is string => typeof value === "string" && value.length >= 1 && value.length <= 512 && !CONTROL.test(value);
+
+/** The connect body, rebuilt (exactly the form's fields: the five of an npm registry, and for Maven and Python also `format`, `url` and optionally `username`), or undefined. */
 export function packageTokenPutBody(body: unknown): PackageTokenPut | undefined {
-  if (!exactly(body, ["requestId", "expectedRevision", "host", "scopes", "token"])) return undefined;
-  const { requestId, expectedRevision, host: where, scopes, token } = body;
+  if (!plain(body) || !PUT_KEYS.every((key) => Object.hasOwn(body, key)) || Object.keys(body).some((key) => !(PUT_KEYS as readonly string[]).includes(key) && !(OPTIONAL_PUT_KEYS as readonly string[]).includes(key))) return undefined;
+  const { requestId, expectedRevision, host: where, scopes, token, format, url: address, username } = body;
   if (typeof requestId !== "string" || !UUID.test(requestId) || !revision(expectedRevision) || !host(where)) return undefined;
-  if (!Array.isArray(scopes) || scopes.length < 1 || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && SCOPE.test(scope)) || new Set(scopes).size !== scopes.length) return undefined;
+  // `format` and `url` come together (a Maven or Python registry); a user name only with them.
+  if ((format === undefined) !== (address === undefined) || (format !== undefined && !(typeof format === "string" && FORMATS.includes(format))) || (address !== undefined && !url(address)) || (username !== undefined && (format === undefined || typeof username !== "string" || !USERNAME.test(username)))) return undefined;
+  const kind = format;
+  if (!Array.isArray(scopes) || scopes.length < 1 || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && scopeFits(kind, scope)) || new Set(scopes).size !== scopes.length) return undefined;
   if (typeof token !== "string" || token.length < TOKEN_MIN || token.length > TOKEN_MAX || !PRINTABLE.test(token)) return undefined;
-  return { requestId, expectedRevision, host: where, scopes: [...(scopes as string[])], token };
+  return { requestId, expectedRevision, host: where, scopes: [...(scopes as string[])], token, ...(kind === undefined ? {} : { format: kind, url: address as string }), ...(username === undefined ? {} : { username: username }) };
 }
 
 /** The remove body, rebuilt, or undefined. */
 export function packageTokenDeleteBody(body: unknown): PackageTokenDelete | undefined {
-  if (!exactly(body, ["requestId", "expectedRevision", "host"])) return undefined;
-  const { requestId, expectedRevision, host: where } = body;
-  if (typeof requestId !== "string" || !UUID.test(requestId) || !revision(expectedRevision) || !host(where)) return undefined;
-  return { requestId, expectedRevision, host: where };
+  if (!plain(body) || !["requestId", "expectedRevision", "host"].every((key) => Object.hasOwn(body, key)) || Object.keys(body).some((key) => !["requestId", "expectedRevision", "host", "format"].includes(key))) return undefined;
+  const { requestId, expectedRevision, host: where, format } = body;
+  if (typeof requestId !== "string" || !UUID.test(requestId) || !revision(expectedRevision) || !host(where) || (format !== undefined && !(typeof format === "string" && FORMATS.includes(format)))) return undefined;
+  return { requestId, expectedRevision, host: where, ...(format === undefined ? {} : { format: format }) };
 }
 
-type Status = { host: string; state: "not_set" | "set" | "being_removed"; revision: number; scopes: string[]; setAt?: string; setBy?: string; removedAt?: string };
+type Status = { host: string; format?: string; url?: string; needsAllow?: true; state: "not_set" | "set" | "being_removed"; revision: number; scopes: string[]; setAt?: string; setBy?: string; removedAt?: string };
 
 /** One status line rebuilt from Code's, or undefined when anything is off (a set token with no scopes, a not-set line with scopes, an unreadable field). */
 export function packageTokenStatus(value: unknown): Status | undefined {
   if (!plain(value)) return undefined;
-  const { host: where, state, revision: rev, scopes, setAt, setBy, removedAt } = value;
+  const { host: where, state, revision: rev, scopes, setAt, setBy, removedAt, format, url: address, needsAllow } = value;
   if (!host(where) || (state !== "not_set" && state !== "set" && state !== "being_removed") || !revision(rev)) return undefined;
-  if (!Array.isArray(scopes) || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && SCOPE.test(scope))) return undefined;
+  if ((format !== undefined && !(format === "npm" || (typeof format === "string" && FORMATS.includes(format)))) || (address !== undefined && !url(address)) || (needsAllow !== undefined && typeof needsAllow !== "boolean")) return undefined;
+  if (!Array.isArray(scopes) || scopes.length > SCOPES_MAX || !scopes.every((scope) => typeof scope === "string" && scopeFits(format === "npm" ? undefined : format, scope))) return undefined;
   if ((state === "set" && scopes.length === 0) || (state === "not_set" && scopes.length > 0)) return undefined;
   if ((setAt !== undefined && !iso(setAt)) || (removedAt !== undefined && !iso(removedAt)) || (setBy !== undefined && !(typeof setBy === "string" && setBy.length >= 1 && setBy.length <= 128 && !CONTROL.test(setBy)))) return undefined;
-  return { host: where, state, revision: rev, scopes: [...(scopes as string[])], ...(setAt === undefined ? {} : { setAt: setAt }), ...(setBy === undefined ? {} : { setBy: setBy }), ...(removedAt === undefined ? {} : { removedAt: removedAt }) };
+  return { host: where, ...(format === undefined ? {} : { format: format }), ...(address === undefined ? {} : { url: address }), ...(needsAllow === true ? { needsAllow: true as const } : {}), state, revision: rev, scopes: [...(scopes as string[])], ...(setAt === undefined ? {} : { setAt: setAt }), ...(setBy === undefined ? {} : { setBy: setBy }), ...(removedAt === undefined ? {} : { removedAt: removedAt }) };
 }
 
 /** Code's list, rebuilt, or undefined. The GitHub host must be in it (Code lists every host it supports). */

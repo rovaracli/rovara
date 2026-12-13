@@ -8,7 +8,7 @@ import { corrections, detail, reply } from "./fixtures.js";
 it("a stored scope refusal overrides otherwise successful cached snapshots", async () => {
  const f = mount();
  try {
-  await screen.findByRole("link", { name: "Product overview" });
+  await screen.findByRole("heading", { name: "Product overview" });
   const key = f.client.getQueryCache().findAll().find(q => q.queryKey.at(-1) === "index")!.queryKey;
   await act(async () => { f.client.setQueryData([...key.slice(0, -1), "denied"], new ApiError(404, "NOT_FOUND", "private")); });
   await screen.findByRole("heading", { name: "Access ended" });
@@ -30,7 +30,8 @@ it.each(["disputed", "gaps"])("corrections permission refusal prevents the %s re
 it("invalid page identifiers issue no page, source or correction request for that identifier", async () => {
  const f = mount("/app/projects/web?tab=wiki&page=..%2Fsecret");
  try {
-  await screen.findByText("Page unavailable.");
+  // A page address that is not a page id is not asked for: the reader opens the wiki's first page instead.
+  await screen.findByRole("heading", { name: "Product overview" });
   expect(f.calls.some(r => /secret|%2F|%2f/.test(r.path))).toBe(false);
  } finally { f.close(); }
 });

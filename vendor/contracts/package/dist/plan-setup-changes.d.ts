@@ -102,9 +102,13 @@ export declare const PlanSetupChangesSchema: z.ZodArray<z.ZodDiscriminatedUnion<
     }, z.core.$strict>>;
 }, z.core.$strict>], "kind">>;
 export type PlanSetupChanges = z.infer<typeof PlanSetupChangesSchema>;
-/** Whether the plan proposes any setup change (an absent or malformed list is none). */
+/**
+ * Whether the plan proposes any setup change (an absent or malformed list is none). A plan with a sign-up setup (`signUpSetup`: the test accounts and commands the signed-in checks run in the sandbox) counts too: approving it lets Rovara run
+ * those commands, so it is raised one level and decided on the card, never in chat or skipped as small, exactly like a setup change.
+ */
 export declare const planHasSetupChanges: (plan: {
     setupChanges?: readonly unknown[] | undefined;
+    signUpSetup?: unknown;
 }) => boolean;
 /** The digest of the proposed items: what an offer and a setup candidate are bound to. Key order and spacing never change it. */
 export declare const setupChangesDigest: (items: readonly PlanSetupChangeItem[]) => string;

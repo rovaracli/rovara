@@ -58,7 +58,7 @@ it("shows the time to a pull request beside the cost, and says when the plan che
  expect(screen.queryByText(/Estimated time/u)).toBeNull();expect(screen.queryByText(/Plan check unavailable/u)).toBeNull();plain.close();
 });
 it("marks only the server's current pipeline stage", () => {
- const f = setup();const current = f.container.querySelectorAll('[aria-current="step"]');expect(current).toHaveLength(1);expect(current[0]?.textContent).toBe("Plan");expect(screen.getAllByRole("listitem").filter(item => item.closest(".rv-pipeline")).map(item => item.textContent)).toEqual(["Plan", "Build", "Check", "Review"]);f.close();
+ const f = setup();const current = f.container.querySelectorAll('[aria-current="step"]');expect(current).toHaveLength(1);expect(current[0]?.textContent).toBe("Plan");expect(screen.getAllByRole("listitem").filter(item => item.closest(".rv-pipeline")).map(item => item.textContent)).toEqual(["Plan", "Build", "Proof", "Pull request"]);f.close();
 });
 it("shows agent-step reports as text and no Plan tab without a plan", () => {
  const task = taskFixture({ run: { state: "RUNNING", currentStep: { id: "investigate", name: "Investigate" }, steps: [{ id: "investigate", name: "Investigate", status: "running", report: "<img src=x onerror=alert(1)>" }], pendingApprovals: [] } });

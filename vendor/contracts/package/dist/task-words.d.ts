@@ -1,4 +1,5 @@
 import type { TaskActionId } from "./task-actions.js";
+import type { TaskView, TaskViewOutcome, TaskViewStage, TaskViewStatus } from "./task-view.js";
 /** The five phases, in the order a task moves through them (DEC 462). The pipeline editor validates order with the same keys. */
 export declare const PHASE_KEYS: readonly ["prepare", "spec", "build", "verify", "deliver"];
 export type PhaseKey = (typeof PHASE_KEYS)[number];
@@ -78,6 +79,10 @@ export declare const STATUS_LINES: {
         readonly reason: "the repository could not be prepared for the task";
         readonly next: "Close the task and start it again.";
     };
+    readonly prepareNoMachine: {
+        readonly reason: "Rovara could not get a machine for the task in time";
+        readonly next: "Close the task and start it again.";
+    };
     readonly endedFailed: {
         readonly next: "Start a new task.";
     };
@@ -125,6 +130,12 @@ export declare const STATUS_LINES: {
         readonly reason: "Rovara is checking whether this repository has CI to wait for";
         readonly next: "Nothing to do: it looks for a few minutes after its push, then says what is left.";
         readonly nextOthers: "The pull request is in review.";
+    };
+    /** JOURNEY-CODE (J4): an open pull request whose checks fail and that nothing is fixing (no failing check is named, or someone else pushed to its branch): the owner is asked, never left looking at "working". */
+    readonly checksNotFixing: {
+        readonly reason: "the pull request's checks are failing and nothing is fixing them";
+        readonly next: "Write what to fix in the message box and Rovara asks which changes to make, or close the task.";
+        readonly nextOthers: "Waiting for the task owner.";
     };
     readonly pullRequestChecksFailing: {
         readonly reason: "the pull request's checks are failing";
@@ -210,7 +221,7 @@ export declare const GROWTH_WORDS: {
     /** A pass of the reviews could not run (it stopped with an error, or the reviewer did not answer) and is asked again by itself: the true state, with the reason, never "is running". */
     readonly retrying: (level: string, why: string) => string;
     readonly retryingReason: (level: string) => string;
-    readonly nextTryingAgain: "Rovara tries again by itself and tells you when the reviews are done. Sending the change back to coding also starts new reviews.";
+    readonly nextTryingAgain: "Rovara tries again by itself and tells you when the reviews are done. Asking for changes also starts new reviews.";
     /** Why a pass of the reviews could not run, by where it stopped (one fixed phrase each; the error's own words are in the log, never on the card). */
     readonly why: Readonly<Record<string, string>>;
     /**
@@ -228,20 +239,43 @@ export declare const GROWTH_WORDS: {
     readonly callLimit: (level: string) => string;
     /** The whole task was put to the reviewer as many times as Rovara will by itself: a count, not a spending limit. A person decides: Retry lets it ask again (the count starts again once, audited). */
     readonly taskCallLimit: (level: string) => string;
-    readonly nextTaskCallLimit: "Retry the reviews to let Rovara ask the reviewer again, send the change back to coding, or close the task.";
+    /** The task's own count is used up: Retry the reviews is what lets it ask again (the count starts again once, for the press). Asking for changes is not offered here as the way on: it is a new version, and the count is the task's. */
+    readonly nextTaskCallLimit: "Retry the reviews to let Rovara ask again, or close the task.";
+    /**
+     * The same states in one short sentence each, for the headline, the pill and the status line (the headline holds `TASK_VIEW_HEADLINE_MAX` characters, reason and next step together: the full sentences above were cut off mid-sentence
+     * there, and the next step with them). The full sentence stays what the merge view and the press say.
+     */
+    readonly short: {
+        readonly foundProblems: (level: string) => string;
+        readonly couldNotRun: (level: string) => string;
+        readonly taskCallLimit: () => string;
+        readonly callLimit: () => string;
+        readonly unsupported: (level: string) => string;
+        readonly noReviewer: (level: string) => string;
+        readonly cap: (level: string, limit?: "task" | "project" | "day" | "spend_unknown" | "no_room" | "room_short") => string;
+    };
     readonly nextRunning: "Rovara tells you when the reviews are done.";
     /** Found problems, or could not run on this version: a new version gets new reviews. */
-    readonly nextNeedsYou: "Send the change back to coding, or close the task.";
+    readonly nextNeedsYou: "Ask for changes to get a new version reviewed, or close the task.";
     /** Could not run: a retry asks for the reviews again on this version. */
-    readonly nextRetry: "Retry the reviews, send the change back to coding for a new version, or close the task.";
-    readonly nextUnsupported: "Choose another model for the checking steps, then retry the reviews, or close the task.";
+    readonly nextRetry: "Retry the reviews, ask for changes to get a new version reviewed, or close the task.";
+    /** The reviews cannot run on this version and a retry would meet the same answer (it is too large, or this version used its own calls): a new version is reviewed afresh. */
+    readonly nextNewVersion: "Ask for changes to get a new version reviewed, or close the task.";
+    /** Why a press of Retry the reviews was refused (the move is offered only where a retry can help; each cause says what will work). */
+    readonly retryRefused: {
+        readonly mustFix: "The reviews found problems that must be fixed, and a retry would not change that. Ask for changes to get a new version reviewed, or close the task.";
+        readonly cap: "A spending limit stopped the reviews, and a retry cannot lift it. Raise the limit (or wait for it to reset) and Rovara runs them again by itself, or close the task.";
+        readonly version: "Rovara has already asked the reviewer as many times as it will for this version, so a retry would be refused again. Ask for changes to get a new version reviewed, or close the task.";
+        readonly nothing: "There are no reviews to retry on this version right now.";
+    };
+    readonly nextUnsupported: "Choose another checking model, or close the task.";
     readonly nextRaiseLimit: "Raise the task's spending limit, or close the task.";
     /** The project's per-task limit stopped them: a project admin, or a company owner or admin, raises it in the project's settings. */
     readonly nextRaiseProjectLimit: "Ask a project admin to raise the project's per-task limit, or close the task.";
     /** Rovara could not read what the task has spent: it looks again by itself; a person can ask whoever runs the install. */
     readonly nextSpendUnknown: "Rovara looks again by itself. If this stays, ask whoever runs the install, or close the task.";
     /** The company's limit for the day stopped them: it resets by itself, or an owner raises it. */
-    readonly nextDayLimit: "Wait for the company's daily limit to reset, or ask an owner to raise it, or close the task.";
+    readonly nextDayLimit: "Wait for the limit to reset, ask an owner to raise it, or close the task.";
     readonly nextNoReviewer: "Merge it on the code host after your own review, or close the task.";
 };
 /** "1st", "2nd", "3rd", "11th": a place in line, in words. */
@@ -267,6 +301,8 @@ export declare const QUEUED_PLAIN_WORDS = "Queued. Starts as soon as a place fre
 export declare const queuedWords: (position: number, why: QueuedWhy, others?: boolean) => string;
 /** The reason line of a queued task's status, which anyone may read (it is the sentence after "Queued: "): the place in line and the cause, with no word of the owner's own tasks. */
 export declare const queuedStatusReason: (position: number, reason?: QueueReason) => string;
+/** The reason line of a task whose run waits in the machine line (no worker machine was free: the install's limit, or EC2 had none): its place in that line, in the queue's own words. Anyone may read it. */
+export declare const machineLineWords: (position: number) => string;
 /** What the owner does next for a queued task, by cause: when all their places wait on them, that they approve, merge or close one. */
 export declare const queuedNext: (reason?: QueueReason) => string;
 /** The queued status reason with only the place in line ("starts when a place frees up (2nd in line)" read before the cause was known). Kept for a caller that knows no cause. */
@@ -339,3 +375,17 @@ export declare const QUICK_SIZE_UNKNOWN_WORD = "Rovara found another reason to t
 export declare const QUICK_SIZE_LINES_MAX = 4;
 /** Code to sentence. `{paths}` is up to three planned paths and "and N more"; `{count}` the code files counted; `{service}` the outside service; `{design}` the fixed phrase of Understand's reading. Never the word "risky". */
 export declare const QUICK_SIZE_WORDS: Readonly<Record<string, string>>;
+/** The six status words (section 5.3), one table. */
+export declare const STATUS_LABEL: Readonly<Record<TaskViewStatus, string>>;
+export declare const OUTCOME_LABEL: Readonly<Record<TaskViewOutcome, string>>;
+/** The status word a reader sees: "Done · Merged" for a task that ended, else the plain word. The same on every surface. */
+export declare function statusWordOf(view: Pick<TaskView, "status" | "outcome">): string;
+/** The four steps a task moves through before it is done, in order, and the one name of each. */
+export declare const STAGE_ORDER: readonly ["plan", "build", "proof", "pull_request"];
+export declare const STAGE_LABEL: Readonly<Record<TaskViewStage, string>>;
+/** What Linear's `action` activity calls the step (present tense, for the session's feed). */
+export declare const STAGE_ACTION_LABEL: Readonly<Record<TaskViewStage, string>>;
+/** The step a workflow stage belongs to, in the view's five words (the one mapping: the task view, a retry's activity line and every surface read it). */
+export declare function stageOfWorkflowStage(stage: string | undefined, over?: boolean): TaskViewStage;
+/** The name of the step a workflow stage belongs to ("Plan", "Build", "Proof", "Pull request"). */
+export declare const stepNameOfStage: (stage: string) => string;

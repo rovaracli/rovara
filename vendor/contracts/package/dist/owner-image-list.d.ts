@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isOwnerListCatalog } from "./service-catalog-brand.js";
 import { type GcpPackFamily } from "./gcp-pack-images.js";
 import type { VerifiedCatalog } from "./service-catalog-images.js";
+import { HOSTED_AWS_EMULATOR_FAMILY } from "./hosted-aws-emulator.js";
 export { isOwnerListCatalog };
 export declare const OWNER_IMAGE_DEFAULT_REGISTRY = "docker.io";
 export declare const OWNER_IMAGE_REFERENCE_MAX = 300;
@@ -36,12 +37,14 @@ export declare const OwnerImageFamilySchema: z.ZodEnum<{
     mongodb: "mongodb";
 }>;
 /**
- * Every family a list ENTRY may have: the four an owner may approve, and the GCP pack's (gcp-pack-images.ts). The pack's families are in the STARTER list only (owner-starter-images.ts, `OWNER_GCP_PACK_IMAGES`): an owner's own approval
- * (`ownerImageRequest`, the env list, a stored approval) stays on the four, so a repository or a person can never name an image for a pack family. An entry of a pack family must name exactly the repository the pack gives it.
+ * Every family a list ENTRY may have: the four an owner may approve, the GCP pack's (gcp-pack-images.ts) and Rovara local AWS (hosted-aws-emulator.ts). The pack's families and the emulator are in the STARTER list only
+ * (owner-starter-images.ts, `OWNER_GCP_PACK_IMAGES`, `hostedStarterImages`): an owner's own approval (`ownerImageRequest`, the env list, a stored approval) stays on the four, so a repository or a person can never name an image for a
+ * pack family or for the emulator. An entry of a pack family must name exactly the repository the pack gives it; an entry of the emulator's family must be an image named `rovara-local-aws`.
  */
-export type OwnerListFamily = OwnerImageFamily | GcpPackFamily;
-export declare const OWNER_LIST_FAMILIES: readonly ["postgres", "mysql", "redis", "mongodb", "pubsub", "firestore", "datastore", "bigtable", "spanner", "gcs", "bigquery"];
+export type OwnerListFamily = OwnerImageFamily | GcpPackFamily | typeof HOSTED_AWS_EMULATOR_FAMILY;
+export declare const OWNER_LIST_FAMILIES: readonly ["postgres", "mysql", "redis", "mongodb", "pubsub", "firestore", "datastore", "bigtable", "spanner", "gcs", "bigquery", "local-aws"];
 export declare const OwnerListFamilySchema: z.ZodEnum<{
+    "local-aws": "local-aws";
     pubsub: "pubsub";
     firestore: "firestore";
     datastore: "datastore";
@@ -65,6 +68,7 @@ export declare const ownerCatalogIdOf: (family: OwnerListFamily, version: string
 export declare const OwnerListEntrySchema: z.ZodObject<{
     reference: z.ZodString;
     family: z.ZodEnum<{
+        "local-aws": "local-aws";
         pubsub: "pubsub";
         firestore: "firestore";
         datastore: "datastore";
@@ -133,7 +137,7 @@ export declare const OWNER_LIST_CATALOG_REVISION = 1000;
 export declare const OWNER_LIST_REGISTRY = "owner-list.invalid";
 export declare const OWNER_LIST_CATALOG_ENV = "owner";
 /**
- * The catalog of an owner list, or undefined for an empty one. Every entry is `backing: "local"`, `ownerApproved`, digest-pinned, in the public edition, with the family's fixed profile; there is no emulator, fake or helper entry, so a
- * dependency that needs one is "not available yet" at the broker. The highest version of each family is its default. Deterministic: the same list gives the same catalog in the broker and in the worker.
+ * The catalog of an owner list, or undefined for an empty one. Every entry is `ownerApproved`, digest-pinned, in the public edition, with the family's fixed profile; the entries are real software (`backing: "local"`) and, in the starter
+ * list only, Rovara local AWS (`backing: "emulated"`, hosted-aws-emulator.ts). There is no fake or helper entry, so a dependency that needs one is "not available yet" at the broker, and so is an AWS service while the list has no emulator. The highest version of each family is its default. Deterministic: the same list gives the same catalog in the broker and in the worker.
  */
 export declare function ownerCatalogOf(entries: readonly unknown[]): VerifiedCatalog | undefined;

@@ -69,8 +69,11 @@ export const WikiCommitSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})
 export const WikiPathSchema = z.string().min(1).max(256).regex(NO_CONTROL).refine((path) => !path.startsWith("/") && !path.includes("\\") && !path.split("/").some((part) => part === ".." || part === "." || part === ""), "not a safe path");
 export const WikiPersonIdSchema = z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/u);
 export const WikiTaskIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
-/** The kinds of page the build writes (plan.ts makes exactly these four). Kinds nothing wrote or read (data flow, glossary, patterns, how to run, docs) were removed; a later lane that builds one adds it here with its writer. */
-export const WIKI_PAGE_KINDS = ["overview", "repo", "module", "connections"];
+/**
+ * The kinds of page the build writes (plan.ts makes exactly these). `architecture`: the main parts and how a request or job moves through them, with one cited diagram. `topic`: one idea across folders ("How sign-in works"), chosen
+ * by the build's short planning step. Kinds nothing wrote or read (data flow, glossary, patterns, how to run, docs) were removed; a later lane that builds one adds it here with its writer.
+ */
+export const WIKI_PAGE_KINDS = ["overview", "repo", "module", "connections", "architecture", "topic"];
 export const WikiPageKindSchema = z.enum(WIKI_PAGE_KINDS);
 /** Which commit of a repository a page was written from. */
 export const WikiRepoCommitSchema = z.object({ repo: WikiRepoSchema, commit: WikiCommitSchema }).strict();
@@ -102,8 +105,8 @@ export const WikiClaimSchema = z.object({
 // ---- Pages ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 /**
  * The prose of a page, in order. A paragraph or a diagram names the claims it rests on, so a stale or flagged claim marks (or hides) exactly its paragraph.
- * OUT OF SCOPE FOR NOW: the build writes headings and paragraphs only; no writer produces a `diagram` block yet. It stays because its readers (the page view, the agent files, the MCP tool) already render one, so a
- * later lane that writes cited diagrams needs no schema change; until then nothing may claim the wiki has diagrams.
+ * A `diagram` block is written by the build's page check, never by a model: the model returns cited edges, code drops every edge whose source is not found and renders the Mermaid text itself, and the block names the claims
+ * (one per arrow) it rests on, so every arrow has a source. The page view, the agent files and the MCP tool render it.
  */
 export const WikiBlockSchema = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("heading"), blockId: WikiIdSchema, level: z.union([z.literal(2), z.literal(3)]), text: line(200) }).strict(),
@@ -167,6 +170,8 @@ export const WikiIndexEntrySchema = z.object({
     writtenAt: isoTime,
     /** How many of the page's claims are `found` and how many `changed` (the free freshness line: "3 of 12 cited claims may be out of date"). */
     claims: z.object({ found: z.number().int().min(0), changed: z.number().int().min(0) }).strict(),
+    /** When the free drift check last looked at this page against the default branch (a re-pin or a mark). Absent: never checked since it was written. */
+    checkedAt: isoTime.optional(),
     /** An open "Mark wrong" on the whole page (it is hidden from agents). */
     flagged: z.boolean(),
 }).strict();
@@ -211,7 +216,8 @@ export const WikiFlagSchema = z.object({
 export const WikiFlagAddSchema = z.object({ pageId: WikiPageIdSchema, claimId: WikiIdSchema.optional(), by: WikiFlaggedBySchema, reason: prose(WIKI_LIMITS.reasonChars).optional() }).strict()
     .refine((flag) => flag.reason === undefined || flag.by.kind === "person", "only a person's flag has a reason");
 // ---- Build records ----------------------------------------------------------------------------------------------------------------------------------------------------------------------
-export const WIKI_BUILD_KINDS = ["first", "refresh", "nightly"];
+/** `auto`: the build Rovara starts by itself when a project connects or gains a repository. */
+export const WIKI_BUILD_KINDS = ["first", "refresh", "nightly", "auto"];
 export const WIKI_BUILD_STATES = ["running", "done", "stopped", "failed"];
 export const WIKI_BUILD_STOP_REASONS = ["cap", "person", "repo_unreadable", "no_ai_key", "unpriced_model", "failed"];
 /** Why a claim was dropped (W1's `ClaimDropReason`): fixed words, never the claim's or the file's text. */
@@ -234,6 +240,9 @@ export const WikiBuildRecordSchema = z.object({
     skipped: z.array(z.object({ repo: WikiRepoSchema, path: WikiPathSchema.optional(), reason: z.enum(WIKI_SKIP_REASONS) }).strict()).max(WIKI_LIMITS.skippedPerBuild),
     /** What the build spent so far, in cents. */
     spentCents: z.number().int().min(0).optional(),
+    /** Measured cost data (cost per build): the pages the build planned and the dearest single page, in cents. Absent on a record written before. */
+    pagesPlanned: z.number().int().min(0).max(1_000).optional(),
+    maxPageCents: z.number().int().min(0).max(1_000_000).optional(),
     stopReason: z.enum(WIKI_BUILD_STOP_REASONS).optional(),
 }).strict();
 // ---- Answer records (J1 writes them; they expire) ---------------------------------------------------------------------------------------------------------------------------------------

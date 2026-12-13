@@ -8,21 +8,14 @@ import { reply } from "./fixtures.js";
 type ReadCase = {
  name: string;
  query?: string;
- slot?: "project" | "setup" | "answer";
  select?: "detail";
  marker: string;
  role?: "link" | "heading" | "button";
 };
 const cases: ReadCase[] = [
- { name: "Wiki index", query: "?tab=wiki", role: "link", marker: "Product overview" },
- { name: "Wiki page", query: "?tab=wiki&page=overview", marker: "Private page text: requests enter the API." },
- { name: "disputed sections", query: "?tab=wiki&view=disputed", marker: "Check the retry policy" },
- { name: "answer gaps", query: "?tab=wiki&view=gaps", role: "heading", marker: "How are retries handled?" },
  { name: "current Skills", query: "?tab=skills", role: "button", marker: "Open safe-retries" },
  { name: "retired Skills", query: "?tab=skills", role: "button", marker: "Open old-retries" },
  { name: "local skill text", query: "?tab=skills", select: "detail", marker: "Private skill text: cap retries at three." },
- { name: "Wiki setup", slot: "setup", marker: "3 of 8 planned pages written" },
- { name: "existing answer fallback", slot: "answer", marker: "Existing answer: Can't tell yet." },
 ];
 function assertNoWrites(f: ReturnType<typeof mount>) {
  expect(f.container.querySelectorAll("form, textarea, [type=submit], [role=switch], [contenteditable=true]")).toHaveLength(0);
@@ -30,7 +23,7 @@ function assertNoWrites(f: ReturnType<typeof mount>) {
  expect(f.calls.every(r => r.method === "GET")).toBe(true);
 }
 it.each(cases)("zero write controls or mutation requests on $name including refetch", async item => {
- const f = mount("/app/projects/web" + (item.query ?? ""), reply, undefined, item.slot);
+ const f = mount("/app/projects/web" + (item.query ?? ""), reply);
  const view = within(f.container);
  async function settleRenderedRead() {
   if (item.select === "detail") {
@@ -50,7 +43,7 @@ it.each(cases)("zero write controls or mutation requests on $name including refe
  try {
   // Request start or query success alone does not prove React committed the leaf.
   await settleRenderedRead();
-  expect(f.calls.length).toBeGreaterThan(item.slot === "answer" ? 0 : 1);
+  expect(f.calls.length).toBeGreaterThan(1);
   assertNoWrites(f);
   const before = f.calls.length;
   await act(async () => { await f.client.refetchQueries({ queryKey: ["g3"] }); });
@@ -59,12 +52,9 @@ it.each(cases)("zero write controls or mutation requests on $name including refe
   assertNoWrites(f);
  } finally { f.close(); }
 });
-// The ONLY files of the area that reach the old live actions, each for the one named reason. Everything else stays a reader.
+// The wiki reader itself (Mark wrong, notes, Ask, Refresh now, the settings drawer) lives in screens/wiki-reader, outside this read-only area; the lists below stay here. The ONLY files of the area that reach the old live actions, each for the one named reason. Everything else stays a reader.
 const ACTION_HOSTS: Record<string, { reason: string; may: RegExp }> = {
- "ProjectAnswerReadPanel.tsx": { reason: "the Ask box (ask, Start a Quick task, Not right)", may: /Answer(Box|View)|api\/(answers|projects)/ },
- "WikiPageReadScreen.tsx": { reason: "Mark wrong, notes, lesson offer, Ask to retire", may: /WikiCorrections|wiki-text|wiki-model|TeamLessons|api\/projects/ },
  "WikiCorrectionsReadScreen.tsx": { reason: "close disputed marks", may: /WikiCorrections|wiki-text|api\/wiki|useWikiRefresh/ },
- "WikiIndexReadScreen.tsx": { reason: "the full-text search words and the answers switch", may: /wiki-text|api\/(wiki|answers)/ },
  "SkillDetailReadPanel.tsx": { reason: "approve, edit and retire a skill", may: /SkillActions|api\/skills/ },
  "ReadEntry.tsx": { reason: "reads the wiki again after a write", may: /api\/wiki/ },
  "read-model.ts": { reason: "the skill readers", may: /api\/skills/ },

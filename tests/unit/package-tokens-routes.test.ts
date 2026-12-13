@@ -265,3 +265,71 @@ describe("the token goes nowhere but the one PUT body to Code", () => {
     expect(mine.join("\n")).not.toContain("secret-scope-name");
   });
 });
+
+// PRIVATE-REGISTRIES (owner 2026-12-12): Maven and Python through the same route. Cloud forwards `format`, `url` and `username` only together and only in the shape the form sends; a status line keeps its format, address and `needsAllow`;
+// the user name and the token never come back; a refusal that repeats a PyPI-style token is replaced by the fixed words.
+describe("Maven and Python registries", () => {
+  const NEXUS_BODY = (extra: Record<string, unknown> = {}) => put({ host: "nexus.acme-corp.dev", format: "maven", url: "https://nexus.acme-corp.dev/repository/maven-releases", scopes: ["com.acme"], token: "tok-" + "y".repeat(30), ...extra });
+  const PYPI_TOKEN = "pypi-" + "AgEIcHlwaS5vcmc".repeat(4);
+
+  it("forwards a Maven body as the form sends it (format and address together, a user name with them), and a Python name in any spelling", async () => {
+    // Code's own answer: the registry's status line, with the format it kept (Python names come back normalized).
+    const s = setUp((call) => {
+      if (call.method !== "PUT" || call.path !== PACKAGE_REGISTRIES_PATH) return undefined;
+      const body = call.body as { host: string; format: string; url: string; scopes: string[] };
+      return json(200, { host: body.host, format: body.format, url: body.url, state: "set", revision: 1, scopes: body.format === "pypi" ? body.scopes.map((scope) => scope.toLowerCase().replace(/[-_.]+/gu, "-")) : body.scopes, setAt: "2026-12-12T09:00:00.000Z", setBy: ID("e") });
+    });
+    const mel = await s.as("mel-token");
+    expect((await s.send("PUT", PATH, mel, NEXUS_BODY({ username: "svc-rovara" }))).status).toBe(200);
+    expect((await s.send("PUT", PATH, mel, put({ host: "artifactory.acme-corp.dev", format: "pypi", url: "https://artifactory.acme-corp.dev/simple", scopes: ["Acme_Core"], token: PYPI_TOKEN }))).status).toBe(200);
+    const sent = s.pkgCalls().filter((call) => call.method === "PUT").map((call) => call.body as Record<string, unknown>);
+    expect(sent[0]).toEqual({ requestId: RID, expectedRevision: 0, host: "nexus.acme-corp.dev", scopes: ["com.acme"], token: "tok-" + "y".repeat(30), format: "maven", url: "https://nexus.acme-corp.dev/repository/maven-releases", username: "svc-rovara" });
+    expect(sent[1]).toMatchObject({ format: "pypi", scopes: ["Acme_Core"] });
+    const answer = await s.send("PUT", PATH, mel, put({ host: "artifactory.acme-corp.dev", format: "pypi", url: "https://artifactory.acme-corp.dev/simple", scopes: ["Acme_Core"], token: PYPI_TOKEN, requestId: RID2 }));
+    expect(PackageRegistryStatusSchema.parse(answer.body)).toMatchObject({ format: "pypi", scopes: ["acme-core"], url: "https://artifactory.acme-corp.dev/simple" });
+    expect(answer.text).not.toContain(PYPI_TOKEN);
+    expect(answer.text).not.toContain("svc-rovara");
+  });
+
+  it("refuses, without asking Code, a body whose pieces do not fit: format without an address or the reverse, a user name with no format, a groupId that is an npm scope, an npm scope that is a groupId, a bad user name, an unknown format, an extra field", async () => {
+    const s = setUp();
+    const mel = await s.as("mel-token");
+    const noUrl: Record<string, unknown> = NEXUS_BODY();
+    delete noUrl["url"];
+    const noFormat: Record<string, unknown> = NEXUS_BODY();
+    delete noFormat["format"];
+    const bad: Array<Record<string, unknown>> = [noUrl, noFormat, put({ username: "svc" }), NEXUS_BODY({ scopes: ["@acme"] }), NEXUS_BODY({ scopes: ["com..acme"] }), put({ scopes: ["com.acme"] }), NEXUS_BODY({ username: "a b" }),
+      NEXUS_BODY({ format: "npm" }), NEXUS_BODY({ format: "gradle" }), NEXUS_BODY({ extra: 1 }), NEXUS_BODY({ url: "x".repeat(600) }), NEXUS_BODY({ url: "https://nexus.acme-corp.dev/\n" })];
+    for (const body of bad) {
+      const answer = await s.send("PUT", PATH, mel, body);
+      expect([answer.status, errorOf(answer)]).toEqual([400, { code: "CONFIG_INVALID", message: PACKAGE_TOKEN_WORDS.invalid }]);
+    }
+    expect(s.pkgCalls().filter((call) => call.method === "PUT")).toHaveLength(0);
+  });
+
+  it("a remove names the format of a registry the company runs; a format on its own is the only extra field a remove may carry", async () => {
+    const s = setUp();
+    const mel = await s.as("mel-token");
+    expect((await s.send("DELETE", PATH, mel, del({ host: "nexus.acme-corp.dev", format: "maven" }))).status).toBe(200);
+    expect(s.pkgCalls().find((call) => call.method === "DELETE")!.body).toEqual({ requestId: RID2, expectedRevision: 1, host: "nexus.acme-corp.dev", format: "maven" });
+    for (const body of [del({ format: "npm" }), del({ format: "gradle" }), del({ url: "https://x.example.dev" })]) expect((await s.send("DELETE", PATH, mel, body)).status).toBe(400);
+  });
+
+  it("a status line keeps its format, address and needsAllow, and nothing else of Code's; a line whose scopes do not fit its format, or whose address is not text, is refused as unavailable", async () => {
+    const line = { host: "nexus.acme-corp.dev", format: "maven", url: "https://nexus.acme-corp.dev/r", needsAllow: true, state: "set", revision: 2, scopes: ["com.acme"], setAt: "2026-12-12T09:00:00.000Z", setBy: ID("e"), token: "x", username: "svc" };
+    expect(packageTokensAnswer({ registries: [line] })).toEqual({ registries: [{ host: line.host, format: "maven", url: line.url, needsAllow: true, state: "set", revision: 2, scopes: ["com.acme"], setAt: line.setAt, setBy: line.setBy }] });
+    expect(packageTokensAnswer({ registries: [{ ...line, scopes: ["@acme"] }] })).toBeUndefined();
+    expect(packageTokensAnswer({ registries: [{ ...line, format: "pypi", scopes: ["acme core"] }] })).toBeUndefined();
+    expect(packageTokensAnswer({ registries: [{ ...line, url: 5 }] })).toBeUndefined();
+    expect(packageTokensAnswer({ registries: [{ ...line, format: "gradle" }] })).toBeUndefined();
+    // An older Code's npm line (no format) reads as before.
+    expect(packageTokensAnswer({ registries: [{ host: HOST, state: "set", revision: 1, scopes: ["@acme"], setAt: line.setAt, setBy: line.setBy }] })).toMatchObject({ registries: [{ host: HOST, scopes: ["@acme"] }] });
+  });
+
+  it("a refusal that repeats a PyPI-style token or the token sent reads as the fixed unavailable words; Code's own words pass", () => {
+    const error = (message: string) => new CodeError(400, { error: { code: "CONFIG_INVALID", message } });
+    expect(packageTokensRefusal(error(`bad ${PYPI_TOKEN}`), "PUT", "tok-sent").body).toEqual({ error: { code: "RUNTIME_UNAVAILABLE", message: PACKAGE_TOKEN_WORDS.unavailable } });
+    expect(packageTokensRefusal(error("rejected tok-sent"), "PUT", "tok-sent").body).toEqual({ error: { code: "RUNTIME_UNAVAILABLE", message: PACKAGE_TOKEN_WORDS.unavailable } });
+    expect(packageTokensRefusal(error("That is a public registry."), "PUT", "tok-sent").body).toEqual({ error: { code: "CONFIG_INVALID", message: "That is a public registry." } });
+  });
+});

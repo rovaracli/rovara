@@ -292,6 +292,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "task.stop_requested": "task.stop_requested";
         "ticket_updates.changed": "ticket_updates.changed";
         "ticket_updates.status_default_on": "ticket_updates.status_default_on";
+        "tracker.account_confirmed": "tracker.account_confirmed";
         "tracker.account_linked": "tracker.account_linked";
         "tracker.account_unlinked": "tracker.account_unlinked";
         "upkeep.upkeep_switched": "upkeep.upkeep_switched";

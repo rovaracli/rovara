@@ -44,8 +44,11 @@ export const PlanSetupChangesSchema = z.array(PlanSetupChangeItemSchema).min(1).
     if (new Set(mocks.map((item) => item.variable)).size !== mocks.length)
         context.addIssue({ code: "custom", message: "a variable is mocked once" });
 });
-/** Whether the plan proposes any setup change (an absent or malformed list is none). */
-export const planHasSetupChanges = (plan) => Array.isArray(plan.setupChanges) && plan.setupChanges.length > 0;
+/**
+ * Whether the plan proposes any setup change (an absent or malformed list is none). A plan with a sign-up setup (`signUpSetup`: the test accounts and commands the signed-in checks run in the sandbox) counts too: approving it lets Rovara run
+ * those commands, so it is raised one level and decided on the card, never in chat or skipped as small, exactly like a setup change.
+ */
+export const planHasSetupChanges = (plan) => (Array.isArray(plan.setupChanges) && plan.setupChanges.length > 0) || (typeof plan.signUpSetup === "object" && plan.signUpSetup !== null);
 /** The digest of the proposed items: what an offer and a setup candidate are bound to. Key order and spacing never change it. */
 export const setupChangesDigest = (items) => sha256Hex(canonicalJson([...items].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))));
 const oneLine = (value) => redactText(value).replace(/\s+/gu, " ").trim();

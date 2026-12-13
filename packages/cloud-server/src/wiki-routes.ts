@@ -26,6 +26,7 @@ import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 /** The one sentence under "Team lessons for this area" (Code's `TEAM_LESSONS_NOTE`; a test holds the two equal). A lessons answer without it does not read. */
 export const TEAM_LESSONS_NOTE = "These are the team's approved lessons for this area. Agents are told them as notes, not commands, and the code wins when they disagree.";
+export const WIKI_READERS_LINE = "Everyone with a role on this project can read the wiki.";
 export const WIKI_TRUST_LINE = "Written by Rovara from the code. It can be wrong. The code is the truth.";
 export const WIKI_WORDS = Object.freeze({
   notFound: "project not found",
@@ -55,12 +56,16 @@ const COMMIT = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/u;
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const NEWLINES_OK = /^(?:[^\p{Cc}\p{Cf}]|\n)*$/u;
-const KINDS = ["overview", "repo", "module", "connections", "data_flow", "glossary", "patterns", "how_to_run", "docs"] as const;
+const KINDS = ["overview", "repo", "module", "connections", "architecture", "topic", "data_flow", "glossary", "patterns", "how_to_run", "docs"] as const;
 const SOURCE_STATES = ["found", "changed", "not_found"] as const;
-const BUILD_KINDS = ["first", "refresh", "nightly"] as const;
+const BUILD_KINDS = ["first", "refresh", "nightly", "auto"] as const;
 const BUILD_STATES = ["running", "done", "stopped", "failed"] as const;
 const STOP_REASONS = ["cap", "person", "repo_unreadable", "no_ai_key", "unpriced_model", "failed"] as const;
 const LIMITS = { pages: 300, blocks: 120, claims: 80, citations: 3, claimsPerBlock: 12, repos: 20, notes: 50, files: 240, ranges: 240, searchResults: 20, teamLessons: 30 } as const;
+const TREE_GROUPS = ["overview", "architecture", "topics", "repositories", "connections"] as const;
+const AUTO_STATES = ["not_started", "started", "waiting", "not_applicable"] as const;
+const TREE_LIMITS = { depth: 6, nodes: 300 } as const;
+const END_WORD = /^[a-z][a-z0-9_]{0,39}$/u;
 const LESSON_TYPES = ["fact", "convention", "pitfall", "procedure", "preference", "review_check"] as const;
 const LESSON_ID = /^[A-Za-z0-9_-]{4,64}$/u;
 
@@ -88,6 +93,26 @@ export const rec = (value: unknown): Plain => need(plain(value), value as Plain)
 
 const repoCommit = (value: unknown): Plain => { const v = rec(value); return { repo: need(repoName(v["repo"]), v["repo"]), commit: need(commit(v["commit"]), v["commit"]) }; };
 
+
+const repoCommits = (value: unknown, max = 100): Plain[] => list(value, max).map(repoCommit);
+/** One freshness object (the whole wiki's): Code's sentence is kept as sent (one line); numbers and commits are checked. */
+export function freshnessAnswer(value: unknown): Plain {
+  const f = rec(value), upkeep = rec(f["upkeep"]);
+  return {
+    state: need(oneOf(f["state"], ["current", "behind", "unknown", "empty"] as const), f["state"]), line: need(text(f["line"], 300), f["line"]), pinned: repoCommits(f["pinned"]),
+    ...(f["head"] === undefined ? {} : { head: repoCommits(f["head"]) }), ...opt<string>(f["checkedAt"], when, "checkedAt"),
+    pagesChanged: need(whole(f["pagesChanged"], 0, 100_000), f["pagesChanged"]), pagesRepinned: need(whole(f["pagesRepinned"], 0, 100_000), f["pagesRepinned"]), pagesTotal: need(whole(f["pagesTotal"], 0, 100_000), f["pagesTotal"]),
+    upkeep: { ran: need(typeof upkeep["ran"] === "boolean", upkeep["ran"]), ...opt<string>(upkeep["reason"], (r) => text(r, 300), "reason"), ...opt<string>(upkeep["at"], when, "at") },
+  };
+}
+function pageFreshnessAnswer(value: unknown): Plain {
+  const f = rec(value);
+  return {
+    state: need(oneOf(f["state"], ["current", "behind", "changed", "unknown"] as const), f["state"]), pinned: repoCommits(f["pinned"]), ...(f["head"] === undefined ? {} : { head: repoCommits(f["head"]) }), ...opt<string>(f["checkedAt"], when, "checkedAt"),
+    changedClaims: need(whole(f["changedClaims"], 0, 100_000), f["changedClaims"]), totalClaims: need(whole(f["totalClaims"], 0, 100_000), f["totalClaims"]), line: need(text(f["line"], 300), f["line"]),
+  };
+}
+
 /** Code's page list for THIS project, rebuilt from its known fields only; throws Unreadable on anything off. */
 export function indexAnswer(value: unknown, project: string): Plain {
   const v = rec(value);
@@ -106,11 +131,12 @@ export function indexAnswer(value: unknown, project: string): Plain {
       return {
         pageId: p["pageId"], kind: need(oneOf(p["kind"], KINDS), p["kind"]), title: need(text(p["title"], 120), p["title"]), summary: need(text(p["summary"], 300, 0), p["summary"]),
         ...opt<string>(p["parentId"], slug, "parentId"), order: need(whole(p["order"], 0, 10_000), p["order"]),
-        repos: list(p["repos"], LIMITS.repos).map(repoCommit), writtenAt: need(when(p["writtenAt"]), p["writtenAt"]),
+        repos: list(p["repos"], LIMITS.repos).map(repoCommit), writtenAt: need(when(p["writtenAt"]), p["writtenAt"]), ...opt<string>(p["checkedAt"], when, "checkedAt"),
         claims: { found: need(whole(claims["found"], 0, 100_000), claims["found"]), changed: need(whole(claims["changed"], 0, 100_000), claims["changed"]) },
         flagged: need(typeof p["flagged"] === "boolean", p["flagged"]),
       };
     }),
+    ...(v["freshness"] === undefined ? {} : { freshness: freshnessAnswer(v["freshness"]) }),
     ...(last === undefined ? {} : {
       lastBuild: {
         buildId: need(wikiId(last["buildId"]), last["buildId"]), kind: need(oneOf(last["kind"], BUILD_KINDS), last["kind"]), state: need(oneOf(last["state"], BUILD_STATES), last["state"]),
@@ -162,6 +188,30 @@ export function pageAnswer(value: unknown, project: string, id: string): Plain {
       default: throw new Unreadable();
     }
   });
+  // The reader's additions, each optional (an older Code sends none): contents, numbered marks, the marks at each block, diagrams with a mark on every arrow, the blocks whose claims changed, and the page's freshness.
+  const headings = new Set(blocks.filter((b) => b.kind === "heading").map((b) => b.blockId as string)), diagramBlocks = new Set(blocks.filter((b) => b.kind === "diagram").map((b) => b.blockId as string)), plainBlocks = new Set(blocks.filter((b) => b.kind !== "heading").map((b) => b.blockId as string));
+  const markNumbers = new Set<number>();
+  const marks = v["marks"] === undefined ? undefined : list(v["marks"], LIMITS.claims).map((one) => {
+    const m = rec(one), repo = need(repoName(m["repo"]), m["repo"]) as string, first = need(whole(m["line"], 1, 10_000_000), m["line"]) as number, n = need(whole(m["n"], 1, 10_000), m["n"]) as number;
+    need(!markNumbers.has(n) && typeof m["claimId"] === "string" && claimIds.has(m["claimId"]) && commits.get(repo) === m["commit"], undefined);
+    markNumbers.add(n);
+    return {
+      n, claimId: m["claimId"], repo, path: need(safePath(m["path"]), m["path"]), line: first, ...(m["lineEnd"] === undefined ? {} : { lineEnd: need(whole(m["lineEnd"], first, 10_000_000), m["lineEnd"]) }), commit: m["commit"],
+      state: need(oneOf(m["state"], SOURCE_STATES), m["state"]), flagged: need(typeof m["flagged"] === "boolean", m["flagged"]), codeHostPath: need(text(m["codeHostPath"], 400), m["codeHostPath"]),
+    };
+  });
+  const contents = v["contents"] === undefined ? undefined : list(v["contents"], LIMITS.blocks).map((one) => { const c = rec(one); need(typeof c["blockId"] === "string" && headings.has(c["blockId"]), undefined); return { blockId: c["blockId"], level: need(c["level"] === 2 || c["level"] === 3, c["level"]), text: need(text(c["text"], 200), c["text"]) }; });
+  const blockMarks = v["blockMarks"] === undefined ? undefined : (() => {
+    const m = rec(v["blockMarks"]), out: Record<string, number[]> = {};
+    for (const [key, numbers] of Object.entries(m)) { need(plainBlocks.has(key), undefined); out[key] = list(numbers, LIMITS.claimsPerBlock).map((n) => need(whole(n, 1, 10_000) && (marks === undefined || markNumbers.has(n)), n) as number); }
+    return out;
+  })();
+  const diagrams = v["diagrams"] === undefined ? undefined : list(v["diagrams"], LIMITS.blocks).map((one) => {
+    const d = rec(one);
+    need(typeof d["blockId"] === "string" && diagramBlocks.has(d["blockId"]), undefined);
+    return { blockId: d["blockId"], mermaid: need(prose(d["mermaid"], 4_000), d["mermaid"]), edges: list(d["edges"], 40).map((e) => { const edge = rec(e); return { from: need(text(edge["from"], 80), edge["from"]), to: need(text(edge["to"], 80), edge["to"]), label: need(text(edge["label"], 80), edge["label"]), mark: need(whole(edge["mark"], 1, 10_000) && (marks === undefined || markNumbers.has(edge["mark"])), edge["mark"]) }; }) };
+  });
+  const staleBlockIds = v["staleBlockIds"] === undefined ? undefined : list(v["staleBlockIds"], LIMITS.blocks).map((id) => need(typeof id === "string" && blockIds.has(id), id) as string);
   const noteIds = new Set<string>();
   const notes = list(v["notes"], LIMITS.notes).map((one) => {
     const n = rec(one);
@@ -181,6 +231,8 @@ export function pageAnswer(value: unknown, project: string, id: string): Plain {
       pageId: id, kind: need(oneOf(p["kind"], KINDS), p["kind"]), title: need(text(p["title"], 120), p["title"]), summary: need(text(p["summary"], 300, 0), p["summary"]),
       ...opt<string>(p["parentId"], slug, "parentId"), repos, writtenAt: need(when(p["writtenAt"]), p["writtenAt"]), blocks, claims,
     },
+    ...(contents === undefined ? {} : { contents }), ...(marks === undefined ? {} : { marks }), ...(blockMarks === undefined ? {} : { blockMarks }), ...(diagrams === undefined ? {} : { diagrams }), ...(staleBlockIds === undefined ? {} : { staleBlockIds }),
+    ...(v["freshness"] === undefined ? {} : { freshness: pageFreshnessAnswer(v["freshness"]) }),
     notes, openFlags: need(whole(v["openFlags"], 0, 100_000), v["openFlags"]), trustLine: WIKI_TRUST_LINE,
   };
 }
@@ -202,11 +254,75 @@ export function sourcesAnswer(value: unknown, project: string, id: string): Plai
   };
 }
 
-type Kind = "index" | "search" | "page" | "sources" | "lessons";
+
+/** Code's page tree for THIS project: nested nodes in fixed groups, each page once, bounded depth and size; throws Unreadable on anything off. */
+export function treeAnswer(value: unknown, project: string): Plain {
+  const v = rec(value);
+  need(v["project"] === project, undefined);
+  const seen = new Set<string>();
+  const node = (one: unknown, depth: number): Plain => {
+    need(depth <= TREE_LIMITS.depth, undefined);
+    const n = rec(one);
+    need(slug(n["pageId"]) && !seen.has(n["pageId"]) && seen.size < TREE_LIMITS.nodes, undefined);
+    seen.add(n["pageId"] as string);
+    return {
+      pageId: n["pageId"], kind: need(oneOf(n["kind"], KINDS), n["kind"]), title: need(text(n["title"], 120), n["title"]), summary: need(text(n["summary"], 300, 0), n["summary"]), order: need(whole(n["order"], 0, 10_000), n["order"]),
+      ...opt<string>(n["parentId"], slug, "parentId"), attention: need(oneOf(n["attention"], ["none", "changed", "disputed"] as const), n["attention"]), children: list(n["children"], TREE_LIMITS.nodes).map((child) => node(child, depth + 1)),
+    };
+  };
+  const groups = list(v["groups"], TREE_GROUPS.length).map((one) => { const g = rec(one); return { group: need(oneOf(g["group"], TREE_GROUPS), g["group"]), title: need(text(g["title"], 80), g["title"]), nodes: list(g["nodes"], TREE_LIMITS.nodes).map((child) => node(child, 1)) }; });
+  need(new Set(groups.map((g) => g.group)).size === groups.length, undefined);
+  const state = need(oneOf(v["state"], ["empty", "ready"] as const), v["state"]);
+  need(whole(v["pageCount"], 0, TREE_LIMITS.nodes) && v["pageCount"] === seen.size && (state === "ready" || seen.size === 0), undefined);
+  return { project, state, groups, pageCount: v["pageCount"] };
+}
+
+function historyEntry(value: unknown): Plain {
+  const b = rec(value);
+  return {
+    buildId: need(wikiId(b["buildId"]), b["buildId"]), kind: need(oneOf(b["kind"], BUILD_KINDS), b["kind"]), state: need(oneOf(b["state"], BUILD_STATES), b["state"]), startedAt: need(when(b["startedAt"]), b["startedAt"]),
+    ...opt<string>(b["endedAt"], when, "endedAt"), startedBy: need(oneOf(b["startedBy"], ["a person", "Rovara"] as const), b["startedBy"]), pagesWritten: need(whole(b["pagesWritten"], 0, 100_000), b["pagesWritten"]),
+    claimsKept: need(whole(b["claimsKept"], 0, 10_000_000), b["claimsKept"]), claimsDropped: need(whole(b["claimsDropped"], 0, 10_000_000), b["claimsDropped"]),
+    ...opt<number>(b["spentCents"], (n) => whole(n, 0, 100_000_000), "spentCents"), ...opt<string>(b["stopReason"], (r) => oneOf(r, STOP_REASONS), "stopReason"), repos: repoCommits(b["repos"], 200),
+  };
+}
+/** Code's build records for THIS project, newest first (Code's order is kept), at most 30. */
+export function historyAnswer(value: unknown, project: string): Plain {
+  const v = rec(value);
+  need(v["project"] === project, undefined);
+  const builds = list(v["builds"], 30).map(historyEntry);
+  need(new Set(builds.map((b) => b["buildId"])).size === builds.length, undefined);
+  return { project, builds };
+}
+/** Code's settings for the drawer: last build report, freshness, agents, upkeep, the automatic build and the estimate. No dollar figure beyond what Code states as cents. */
+export function settingsAnswer(value: unknown, project: string): Plain {
+  const v = rec(value);
+  need(v["project"] === project && v["readers"] === WIKI_READERS_LINE, undefined);
+  const agents = rec(v["agents"]), upkeep = rec(v["upkeep"]), auto = rec(v["auto"]), estimate = rec(v["estimate"]);
+  const last = v["lastBuild"] === undefined ? undefined : rec(v["lastBuild"]);
+  const report = last === undefined ? undefined : rec(last["report"]);
+  return {
+    project, canManage: need(typeof v["canManage"] === "boolean", v["canManage"]),
+    ...(last === undefined || report === undefined ? {} : { lastBuild: { ...historyEntry(last), report: {
+      ...opt<number>(report["pagesPlanned"], (n) => whole(n, 0, 100_000), "pagesPlanned"), pagesWritten: need(whole(report["pagesWritten"], 0, 100_000), report["pagesWritten"]), claimsKept: need(whole(report["claimsKept"], 0, 10_000_000), report["claimsKept"]),
+      claimsDropped: need(whole(report["claimsDropped"], 0, 10_000_000), report["claimsDropped"]), skipped: need(whole(report["skipped"], 0, 10_000_000), report["skipped"]), ...opt<string>(report["endWord"], (w) => typeof w === "string" && END_WORD.test(w), "endWord"),
+    } } }),
+    freshness: freshnessAnswer(v["freshness"]), agents: { on: need(typeof agents["on"] === "boolean", agents["on"]) },
+    upkeep: { on: need(typeof upkeep["on"] === "boolean", upkeep["on"]), ran: need(typeof upkeep["ran"] === "boolean", upkeep["ran"]), ...opt<string>(upkeep["reason"], (r) => text(r, 300), "reason") },
+    auto: { state: need(oneOf(auto["state"], AUTO_STATES), auto["state"]), ...opt<string>(auto["reason"], (r) => text(r, 300), "reason"), ...opt<string>(auto["at"], when, "at") },
+    estimate: {
+      basis: need(oneOf(estimate["basis"], ["measured", "not_measured"] as const), estimate["basis"]), builds: need(whole(estimate["builds"], 0, 100_000), estimate["builds"]), ...opt<number>(estimate["perPageCents"], (n) => whole(n, 0, 100_000_000), "perPageCents"),
+      pages: need(whole(estimate["pages"], 0, 100_000), estimate["pages"]), ...opt<number>(estimate["estimateCents"], (n) => whole(n, 0, 100_000_000), "estimateCents"), capCents: need(whole(estimate["capCents"], 0, 100_000_000), estimate["capCents"]), line: need(text(estimate["line"], 300), estimate["line"]),
+    },
+    readers: WIKI_READERS_LINE,
+  };
+}
+
+type Kind = "index" | "search" | "page" | "sources" | "lessons" | "tree" | "history" | "settings";
 /** Code's refusal: its own sentence for a 400/403/503 (as sent); Cloud's fixed words for the rest. Only Code's exact unknown-route 404 means "not on Code yet"; any other 404 is "not found". */
 export function wikiRefusal(kind: Kind, error: CodeError): RouteAnswer {
   const body = plain(error.body) && plain(error.body["error"]) ? error.body["error"] : undefined;
-  if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? A.notYet : kind === "index" || kind === "search" ? A.notFound : A.noPage;
+  if (error.status === 404) return body?.["code"] === "NOT_FOUND" && body["message"] === "route not found" ? A.notYet : kind === "index" || kind === "search" || kind === "tree" || kind === "history" || kind === "settings" ? A.notFound : A.noPage;
   // W2 answers 403 only to a script token, which Cloud never uses; a no-role caller on an existing project gets the same 404 as a missing one. If Code ever answers 403 for a no-role caller, this becomes an existence oracle: map it to the 404 then.
   // Code's own sentence for its 400/403/503 refusals is shown as sent, with Code's status; a 403 stays a 403.
   const shown = engineRefusal(error);
@@ -292,6 +408,39 @@ function rebuilt(build: () => Plain): RouteAnswer {
 }
 
 export const WIKI_ROUTES: Route[] = [
+  {
+    method: "GET", path: /^\/projects\/([^/]+)\/wiki\/tree$/u,
+    answer: async (context) => {
+      const at = await scope(context);
+      if ("refusal" in at) return at.refusal;
+      if ([...context.query.keys()].length > 0) return A.invalid;
+      const got = await fromCode(context, "tree", wikiPath(at.project, "/tree"));
+      if ("refusal" in got) return got.refusal;
+      return rebuilt(() => treeAnswer(got.value, at.project));
+    },
+  },
+  {
+    method: "GET", path: /^\/projects\/([^/]+)\/wiki\/history$/u,
+    answer: async (context) => {
+      const at = await scope(context);
+      if ("refusal" in at) return at.refusal;
+      if ([...context.query.keys()].length > 0) return A.invalid;
+      const got = await fromCode(context, "history", wikiPath(at.project, "/history"));
+      if ("refusal" in got) return got.refusal;
+      return rebuilt(() => historyAnswer(got.value, at.project));
+    },
+  },
+  {
+    method: "GET", path: /^\/projects\/([^/]+)\/wiki\/settings$/u,
+    answer: async (context) => {
+      const at = await scope(context);
+      if ("refusal" in at) return at.refusal;
+      if ([...context.query.keys()].length > 0) return A.invalid;
+      const got = await fromCode(context, "settings", wikiPath(at.project, "/settings"));
+      if ("refusal" in got) return got.refusal;
+      return rebuilt(() => settingsAnswer(got.value, at.project));
+    },
+  },
   {
     method: "GET", path: /^\/projects\/([^/]+)\/wiki\/search$/u,
     answer: async (context) => {

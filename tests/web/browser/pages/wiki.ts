@@ -8,13 +8,13 @@ export async function setWiki(page: Page, project: string, options: { state?: "r
   expect(answer.status()).toBe(200);
 }
 
-/** The project's Wiki pages (G3, rebuilt on the design system): the index with search, one page of section cards, the corrections and Ask views. They draw their own project frame; the "Wiki" pill of its How we work row marks them. */
+/** The project's wiki reader (WIKI-CLOUD): its own page, with the page tree, the page and its numbered sources, search, Ask and the settings drawer. The Wiki link in the project header opens it; Setup keeps a one-row summary. */
 export class WikiPage {
   readonly page: Page;
-  /** The Wiki entry in the project page's own tab list (the way in from the overview). */
-  readonly tab: Locator;
-  /** The Wiki section's heading on the Setup tab: there only when Code serves the wiki. */
-  readonly sectionHeading: Locator;
+  /** The Wiki link in the project page's header (the way in): there only when Code serves the wiki. */
+  readonly headerLink: Locator;
+  /** The Setup tab's one-row wiki summary. */
+  readonly summaryRow: Locator;
   readonly root: Locator;
   /** Kept for the specs that wait for "the page is shown": the whole rebuilt Wiki / Skills surface. */
   readonly article: Locator;
@@ -23,20 +23,19 @@ export class WikiPage {
   readonly rows: Locator;
   constructor(page: Page) {
     this.page = page;
-    // One-plan C.3: the wiki is a section of the project's Setup tab (it was a tab of its own).
-    this.tab = page.getByRole("tab", { name: "Setup" });
-    this.sectionHeading = page.getByRole("heading", { name: "Wiki", level: 2, exact: true });
+    this.headerLink = page.getByTestId("project-wiki-link");
+    this.summaryRow = page.getByTestId("setup-wiki-row");
     this.root = page.locator(".rv-wiki-skills-read");
     this.article = this.root;
     this.empty = this.root.locator(".rv-wsr-line, .rv-wsr-held");
     this.search = page.getByRole("searchbox", { name: "Search the wiki" });
-    this.rows = this.root.getByRole("list", { name: "All pages" }).getByRole("listitem");
+    this.rows = this.root.getByRole("navigation", { name: "Wiki pages" }).getByRole("listitem");
   }
   async open(project: string, pageId?: string): Promise<void> {
-    await this.page.goto(`${ROUTES.project(project)}?tab=wiki${pageId === undefined ? "" : `&page=${pageId}`}`);
+    await this.page.goto(`${ROUTES.project(project)}/wiki${pageId === undefined ? "" : `?page=${pageId}`}`);
   }
-  async openView(project: string, view: "disputed" | "gaps" | "setup" | "ask"): Promise<void> {
-    await this.page.goto(`${ROUTES.project(project)}?tab=wiki&view=${view}`);
+  async openView(project: string, view: "disputed" | "gaps" | "ask"): Promise<void> {
+    await this.page.goto(`${ROUTES.project(project)}/wiki?view=${view}`);
   }
   heading(name: RegExp | string): Locator { return this.root.getByRole("heading", { name }); }
   /** The section card with this title (a level-3 heading inside it). */

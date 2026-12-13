@@ -56,10 +56,16 @@ export declare const WorkspaceSessionSchema: z.ZodObject<{
     subnetId: z.ZodOptional<z.ZodString>;
     instanceId: z.ZodOptional<z.ZodString>;
     instanceType: z.ZodOptional<z.ZodString>;
+    failureKind: z.ZodOptional<z.ZodEnum<{
+        quota: "quota";
+        capacity: "capacity";
+    }>>;
+    failedAt: z.ZodOptional<z.ZodString>;
     machineFallback: z.ZodCatch<z.ZodOptional<z.ZodLiteral<"size-unavailable">>>;
     privateIp: z.ZodOptional<z.ZodIPv4>;
     launchedAt: z.ZodOptional<z.ZodString>;
     readyAt: z.ZodOptional<z.ZodString>;
+    firstReadyAt: z.ZodOptional<z.ZodString>;
     lastActivityAt: z.ZodOptional<z.ZodString>;
     executionArn: z.ZodOptional<z.ZodString>;
     waitingOutboxIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -95,10 +101,17 @@ export declare const ProjectSetupRunnerEnvironmentSchema: z.ZodObject<{
     runtime: z.ZodString;
 }, z.core.$strict>;
 export type ProjectSetupRunnerEnvironment = z.infer<typeof ProjectSetupRunnerEnvironmentSchema>;
+/**
+ * The ONE Node 22 patch release the Rovara worker, verifier and images are pinned to (a security pin: the supervisor refuses any other process.version).
+ * Everything in code reads this; the places that cannot (Dockerfile tags and digests, .node-version, ci-images.json, release.yml, JSON fixtures) are kept equal to it by
+ * tests/contract/node-pin.test.ts. To move the pin: change these two lines, then run that test and follow its messages.
+ */
+export declare const PINNED_NODE_SEMVER: "22.24.0";
+export declare const PINNED_NODE_VERSION: "v22.24.0";
 /** Exact supervisor Node executable and host identity selected by the ready-only verifier registry. */
 export declare const ProjectSetupRunnerToolchainSchema: z.ZodObject<{
     execPath: z.ZodString;
-    version: z.ZodLiteral<"v22.23.2">;
+    version: z.ZodLiteral<"v22.24.0">;
     platform: z.ZodString;
     arch: z.ZodString;
 }, z.core.$strict>;

@@ -78,6 +78,12 @@ export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
             smoke: "smoke";
         }>>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+        proofNote: z.ZodOptional<z.ZodString>;
+        servicesNotStarted: z.ZodOptional<z.ZodObject<{
+            names: z.ZodArray<z.ZodString>;
+            reason: z.ZodString;
+        }, z.core.$strict>>;
+        docsFake: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     extraTry: z.ZodEnum<{
         not_needed: "not_needed";

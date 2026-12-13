@@ -51,19 +51,36 @@ export declare function wikiPageFits(spentCents: unknown, limits: Pick<WikiBuild
  * The page kinds a build writes (a subset of the store's `WIKI_PAGE_KINDS`), and their stages, in order: (1) the overview and one page per repository; (2) module pages, most active first;
  * (3) "How the repos connect", only with two or more repositories. The file map (W0) is the free stage 0 before any of these.
  */
-export declare const WIKI_BUILD_PAGE_KINDS: readonly ["overview", "repo", "module", "connections"];
+export declare const WIKI_BUILD_PAGE_KINDS: readonly ["overview", "repo", "module", "connections", "architecture", "topic"];
 export type WikiBuildPageKind = (typeof WIKI_BUILD_PAGE_KINDS)[number];
-export declare const WIKI_STAGE_OF: Readonly<Record<WikiBuildPageKind, 1 | 2 | 3>>;
+/** Stage 4 is written last: the architecture page and the topic pages can then be given the earlier pages as a map. */
+export declare const WIKI_STAGE_OF: Readonly<Record<WikiBuildPageKind, 1 | 2 | 3 | 4>>;
+/** The id of the build's short planning step (a pseudo page: it writes no page; its answer is the list of topic pages). */
+export declare const WIKI_TOPIC_PLAN_ID: "plan-topics";
+/** The most topic pages one build plans, and the longest title and purpose a planned topic may have. */
+export declare const WIKI_TOPICS_MAX = 12;
+export declare const WIKI_TOPIC_TITLE_MAX = 80;
+export declare const WIKI_TOPIC_PURPOSE_MAX = 200;
+export declare const WIKI_TOPIC_FOLDERS_MAX = 6;
 /** One page the run will write: what it is about. No text from a repository decides it; the paths come from the file map's own listing. The id is the store's page id (W2). */
 export declare const WikiPagePlanSchema: z.ZodObject<{
     id: z.ZodString;
     kind: z.ZodEnum<{
+        architecture: "architecture";
         repo: "repo";
         connections: "connections";
         overview: "overview";
         module: "module";
+        topic: "topic";
+        topic_plan: "topic_plan";
     }>;
-    stage: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>]>;
+    stage: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+    title: z.ZodOptional<z.ZodString>;
+    purpose: z.ZodOptional<z.ZodString>;
+    folders: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        repo: z.ZodString;
+        path: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>>;
     repo: z.ZodOptional<z.ZodString>;
     path: z.ZodOptional<z.ZodString>;
     parentId: z.ZodOptional<z.ZodString>;
@@ -141,6 +158,25 @@ export declare const WikiDraftLinkSchema: z.ZodObject<{
     }, z.core.$strict>;
 }, z.core.$strict>;
 export type WikiDraftLink = z.infer<typeof WikiDraftLinkSchema>;
+/**
+ * One arrow of a page's diagram: `from` and `to` are short names of two parts, `label` says what passes between them, and ONE citation says where in the code that is true. The model never writes diagram syntax: the broker drops an
+ * edge whose source is not found and renders the Mermaid text itself, so every arrow has a source.
+ */
+export declare const WikiDraftEdgeSchema: z.ZodObject<{
+    from: z.ZodString;
+    to: z.ZodString;
+    label: z.ZodString;
+    citation: z.ZodObject<{
+        repo: z.ZodString;
+        path: z.ZodString;
+        commit: z.ZodString;
+        line: z.ZodNumber;
+        quote: z.ZodString;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export type WikiDraftEdge = z.infer<typeof WikiDraftEdgeSchema>;
+/** Edges one page's diagram may carry. */
+export declare const WIKI_DIAGRAM_EDGES_MAX = 24;
 export declare const WikiPageDraftSchema: z.ZodObject<{
     pageId: z.ZodString;
     sections: z.ZodArray<z.ZodObject<{
@@ -173,8 +209,37 @@ export declare const WikiPageDraftSchema: z.ZodObject<{
             quote: z.ZodString;
         }, z.core.$strict>;
     }, z.core.$strict>>>;
+    diagram: z.ZodOptional<z.ZodObject<{
+        edges: z.ZodArray<z.ZodObject<{
+            from: z.ZodString;
+            to: z.ZodString;
+            label: z.ZodString;
+            citation: z.ZodObject<{
+                repo: z.ZodString;
+                path: z.ZodString;
+                commit: z.ZodString;
+                line: z.ZodNumber;
+                quote: z.ZodString;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type WikiPageDraft = z.infer<typeof WikiPageDraftSchema>;
+/**
+ * The planning step's answer: topic pages (one idea each, across folders). Plain data: the broker cleans every title, keeps only folders the file map lists, caps the count and decides the page ids. Nothing in it names a path to read or an instruction.
+ */
+export declare const WikiTopicPlanDraftSchema: z.ZodObject<{
+    pageId: z.ZodLiteral<"plan-topics">;
+    topics: z.ZodArray<z.ZodObject<{
+        title: z.ZodString;
+        purpose: z.ZodString;
+        folders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            repo: z.ZodString;
+            path: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>>>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+export type WikiTopicPlanDraft = z.infer<typeof WikiTopicPlanDraftSchema>;
 /**
  * `built`: every planned page was handed out. `budget_used`: the next page did not fit under the cap, or the gateway refused for a spent limit. `page_too_large`: ONE page needed more than its own reserve (`pageReserveCents`), so its
  * session was stopped before it could cost more; the build cap itself is not used up, and a Continue tries that page once more and then skips it. `pages_used`: the page limit. `time_used`: the clock. `stopped_by_person`: Stop.

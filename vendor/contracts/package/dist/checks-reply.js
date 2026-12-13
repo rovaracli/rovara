@@ -1,6 +1,9 @@
 // Spec 051 FR-009: AgentX's own verdict leads the Slack reply, and the agent's account follows it.
 import { EVIDENCE_TRUST_CLASS_WORDS } from "./check-kinds.js";
+import { docsFakeOf, docsFakeSupportWords } from "./outside-api-docs.js";
 import { TEST_RESULT_WORDS, checkResultNote } from "./check-result-notes.js";
+import { inertEvidenceText } from "./evidence-inert.js";
+import { joinProofNotes } from "./proof-note.js";
 export const AGENT_ACCOUNT_LABEL = "*Agent's account:*";
 /** Ruling Z: the line a turn adds when the pull request it opened is a draft, whatever the turn's own reports said. */
 export const DRAFT_PULL_REQUEST_LINE = "Opened as a draft: Rovara's checks found failures.";
@@ -21,6 +24,12 @@ function testResultLines(report) {
         return note.needs.length === 0 ? [] : [`${check.label}: ${TEST_RESULT_WORDS.needsShort(note.needs)}.`];
     });
 }
+/** Owner decision 12-13: checks a Rovara-made fake answered are said apart. An approved fake drafted from public API docs is ADDED evidence (a pass, with extra words); any other keeps "Made by Rovara, never change proof". */
+function madeWordsOf(passing) {
+    const made = passing.filter((check) => check.madeByRovara === true && docsFakeOf(check) === undefined).length;
+    const docsServices = passing.flatMap((check) => { const service = docsFakeOf(check); return service === undefined ? [] : [service]; });
+    return [...(made === 0 ? [] : [`${made} ${EVIDENCE_TRUST_CLASS_WORDS.made_by_rovara}, never change proof`]), ...(docsServices.length === 0 ? [] : [docsFakeSupportWords(docsServices)])].join("; ");
+}
 /** The verdict of a report whose checks all rerun without a regression. Only checks that passed now count: not already-failing, failing-with-no-earlier-result or not-rerun ones. */
 function verifiedLine(report) {
     const rerun = report.checks.filter((check) => check.class !== "not_rerun").length;
@@ -31,8 +40,7 @@ function verifiedLine(report) {
     const skipped = skips.reduce((sum, skip) => sum + (skip?.all === true ? 0 : skip?.skipped ?? 0), 0);
     const ran = count - skips.filter((skip) => skip?.all === true).length;
     // General fakes (DEC 234): checks a Rovara-made fake answered are counted apart, in fixed words, never as plain passes.
-    const made = passing.filter((check) => check.madeByRovara === true).length;
-    const madeWords = made === 0 ? "" : `${made} ${EVIDENCE_TRUST_CLASS_WORDS.made_by_rovara}, never change proof`;
+    const madeWords = madeWordsOf(passing);
     const what = report.source === "agent_commands" ? `${count} of the agent's own test commands, rerun by Rovara` : `${count} project ${count === 1 ? "check" : "checks"}`;
     // With nothing passing (only checks that fail with no earlier result), "Checks passed" would mislead.
     if (count === 0)
@@ -66,6 +74,10 @@ function reportLines(report) {
     for (const label of labels(report, "failing_no_before"))
         lines.push(`Fails now, with no earlier result: ${label}.`);
     lines.push(...testResultLines(report));
+    // CLEAN-PROOF-2: a check that ran with something Rovara could not fully vouch for (private packages from the task's workspace, a round not on a clean copy) is said in the reply too, never only on the Proof tab.
+    const notes = [...new Set(report.checks.flatMap((check) => (check.proofNote !== undefined && (check.after === "passed" || check.after === "failed" || check.after === "timed_out") ? [check.proofNote] : [])))];
+    if (notes.length > 0)
+        lines.push(`Proof note: ${inertEvidenceText(notes.reduce((joined, note) => joinProofNotes(joined, note), undefined), 160)}.`);
     return lines;
 }
 /**

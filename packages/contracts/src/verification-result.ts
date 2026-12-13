@@ -124,6 +124,12 @@ export const TestingRowSchema = z
     passedTests: z.number().int().min(0).max(TESTING_PASSED_DETAIL_MAX).optional(),
     /** Code API 1.36: a blocked row that could not run: why, in Code's own plain words ("pnpm isn't installed", "needs secret NAME"). */
     detail: line(160).optional(),
+    /** General fakes: a Rovara-made fake answered this check, so its result is said with the Made by Rovara words and is never folded into a plain count. */
+    madeByRovara: z.literal(true).optional(),
+    /** CLEAN-PROOF-2 (Code `proofNote`): the check's proof note, said beside the row's result. Only on a row whose check ran to a result. */
+    proofNote: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
+    /** Owner decision 12-13 (Code `docsFake`): the Rovara-made fake that answered was an approved one drafted from this service's public API docs (the service's name). Only with `madeByRovara`. */
+    docsFake: line(60).optional(),
   })
   .strict()
   .superRefine((row, context) => {

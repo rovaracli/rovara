@@ -247,14 +247,14 @@ describe("a second registry: npmjs.com beside GitHub Packages", () => {
   const em = (text: string | null) => (text ?? "").includes("\u2014");
 
   it("the page knows both registries, in order, with what each token is called", () => {
-    expect(PACKAGE_REGISTRIES.map((one) => [one.host, one.name, one.tokenLabel, one.tokenStart])).toEqual([[HOST, "GitHub Packages", "GitHub token", "ghp_"], [NPMJS, "npmjs.com", "npm token", "npm_"]]);
+    expect(PACKAGE_REGISTRIES.map((one) => [one.host, one.name, one.tokenLabel, one.tokenStart])).toEqual([[HOST, "GitHub Packages", "GitHub token", "ghp_"], [NPMJS, "npmjs.com", "npm token", "npm_"], ["maven.pkg.github.com", "GitHub Packages (Maven)", "GitHub token", "ghp_"]]);
   });
 
   it("with nothing stored the owner picks the registry: GitHub Packages first, then npmjs.com shows npm's steps and an npm token field (a password box), and sends nothing yet", async () => {
     const f = mount("owner", () => viewOf(line(), npmLine()));
     await formReady();
     const picker = screen.getByLabelText<HTMLSelectElement>("Registry");
-    expect([...picker.options].map((option) => option.textContent)).toEqual(["GitHub Packages", "npmjs.com"]);
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["GitHub Packages", "npmjs.com", "GitHub Packages (Maven)", "Maven repository you run yourself", "Python package index you run yourself"]);
     expect(picker.value).toBe(HOST);
     fireEvent.change(picker, { target: { value: NPMJS } });
     const secret = await screen.findByLabelText("npm token");
@@ -291,7 +291,7 @@ describe("a second registry: npmjs.com beside GitHub Packages", () => {
     f.close();
   });
 
-  it("GitHub Packages connected: the card says so and offers 'Add another registry' (the mock's row); it opens npmjs.com's form (the only one left), saves it by its own host, and Close hides it", async () => {
+  it("GitHub Packages connected: the card says so and offers 'Add another registry' (the mock's row); it opens the picker (npmjs.com first), saves npmjs.com by its own host, and Close hides it", async () => {
     let npm: Record<string, unknown> = npmLine();
     const f = mount("owner", (r) => { if (r.method === "PUT") { npm = npmConnected({ revision: 1 }); return { status: 200, body: npm }; } return viewOf(connected(), npm); });
     const github = await rowOf(HOST);
@@ -300,8 +300,9 @@ describe("a second registry: npmjs.com beside GitHub Packages", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "Close" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.queryByLabelText("Registry")).toBeNull();
-    expect((await card()).textContent).toContain("Registry: npmjs.com");
+    const picker = screen.getByLabelText<HTMLSelectElement>("Registry");
+    expect([...picker.options].map((option) => option.textContent)).toEqual(["npmjs.com", "GitHub Packages (Maven)", "Maven repository you run yourself", "Python package index you run yourself"]);
+    expect(picker.value).toBe(NPMJS);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByLabelText("npm token")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add another registry" }));
@@ -311,19 +312,20 @@ describe("a second registry: npmjs.com beside GitHub Packages", () => {
     await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
     expect(calls(f, "PUT")[0]!.body).toMatchObject({ expectedRevision: 0, host: NPMJS, token: NPM_TOKEN });
     await waitFor(() => expect(screen.getAllByTestId("private-packages-state").map((badge) => badge.textContent)).toEqual(["Connected", "Connected"]));
-    expect(screen.queryByRole("button", { name: "Add another registry" })).toBeNull();
+    // GitHub's Maven registry and a Maven or Python registry of the company's own can still be added.
+    expect(screen.getByRole("button", { name: "Add another registry" })).toBeTruthy();
     expect(leaks(f, NPM_TOKEN)).toEqual([]);
     f.close();
   });
 
-  it("both stored side by side: each registry has its scopes, who connected it, and its own Replace and Remove; no 'Add another registry' is left to offer", async () => {
+  it("both stored side by side: each registry has its scopes, who connected it, and its own Replace and Remove; 'Add another registry' still offers Maven and Python", async () => {
     const f = mount("owner", () => viewOf(connected(), npmConnected()));
     const github = await rowOf(HOST), npm = await rowOf(NPMJS);
     await waitFor(() => expect(npm.getByTestId("private-packages-by").textContent).toContain("Priya"));
     expect(github.getByText(/@acme, @acme-labs/u)).toBeTruthy();
     expect(npm.getByText(/@acme-npm/u)).toBeTruthy();
     for (const row of [github, npm]) { expect(row.getByRole("button", { name: "Replace" })).toBeTruthy(); expect(row.getByRole("button", { name: "Remove" })).toBeTruthy(); }
-    expect(screen.queryByRole("button", { name: "Add another registry" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add another registry" })).toBeTruthy();
     expect(screen.queryByTestId("private-packages-add")).toBeNull();
     expect(em((await card()).textContent)).toBe(false);
     await expectNoAxeViolations(document.body);
@@ -400,6 +402,161 @@ describe("a second registry: npmjs.com beside GitHub Packages", () => {
     const f = mount("owner", () => view(connected()));
     await rowOf(HOST);
     expect(screen.getByRole("button", { name: "Add another registry" })).toBeTruthy();
+    f.close();
+  });
+});
+
+// PRIVATE-REGISTRIES (owner 2026-12-12): Maven and Python on the same card. The same form, route and rules: the token goes out once in one body, is gone from the page after it, and a Maven or Python registry also sends its address
+// (and a user name where the registry takes one). A fake token is built at run time.
+describe("Maven and Python registries", () => {
+  const MVN_HOST = "maven.pkg.github.com";
+  const MVN_ADDRESS = "https://maven.pkg.github.com/acme/libs";
+  const NEXUS = "nexus.acme-corp.dev", NEXUS_URL = `https://${NEXUS}/repository/maven-releases`;
+  const ART = "artifactory.acme-corp.dev", ART_URL = `https://${ART}/artifactory/api/pypi/pypi-local/simple`;
+  const CUSTOM_TOKEN = ["tok", "-", "z".repeat(30)].join("");
+  const rowOf = async (key: string) => within(await screen.findByTestId(`private-packages-row-${key}`));
+  const mvnLine = (over: Record<string, unknown> = {}) => ({ host: MVN_HOST, format: "maven", state: "not_set", revision: 0, scopes: [], ...over });
+  const nexusLine = (over: Record<string, unknown> = {}) => ({ host: NEXUS, format: "maven", url: NEXUS_URL, state: "set", revision: 1, scopes: ["com.acme"], setAt: "2026-12-12T09:00:00.000Z", setBy: ME, needsAllow: true, ...over });
+  const artLine = (over: Record<string, unknown> = {}) => ({ host: ART, format: "pypi", url: ART_URL, state: "set", revision: 1, scopes: ["acme-core"], setAt: "2026-12-12T09:00:00.000Z", setBy: ME, ...over });
+  /** Opens the picker on one option. */
+  const pick = async (value: string) => { await formReady(); fireEvent.change(screen.getByLabelText("Registry"), { target: { value } }); };
+  const typeScopes = async (name: string, scopes: string[]) => { for (const scope of scopes) await userEvent.type(screen.getByRole("combobox", { name }), `${scope}{Enter}`); };
+
+  it("GitHub Packages' Maven registry: asks for the address and the GitHub user name beside the token, says what to do, and sends host, format, address, user name, groupIds and token in one body", async () => {
+    let state: Record<string, unknown> = mvnLine();
+    const f = mount("owner", (r) => { if (r.method === "PUT") { state = { host: MVN_HOST, format: "maven", url: MVN_ADDRESS, state: "set", revision: 1, scopes: ["com.acme"], setAt: "2026-12-12T09:00:00.000Z", setBy: ME }; return { status: 200, body: state }; } return viewOf(line(), npmLine(), state); });
+    await pick(MVN_HOST);
+    const text = (await card()).textContent ?? "";
+    for (const part of ["private Maven packages", "read:packages", "GitHub user name", "maven.pkg.github.com/your-org/your-repository", "one repository address"]) expect(text, part).toContain(part);
+    expect(screen.getByLabelText<HTMLInputElement>("Registry address").value).toBe("https://maven.pkg.github.com/");
+    fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: MVN_ADDRESS } });
+    fireEvent.change(screen.getByLabelText("GitHub token"), { target: { value: TOKEN } });
+    await typeScopes("Maven groupIds", ["com.acme"]);
+    // The user name is required for GitHub's Maven registry: nothing is sent without it.
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect((await within(await card()).findByTestId("private-packages-error")).textContent).toContain("needs your GitHub user name");
+    expect(calls(f, "PUT")).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("GitHub token"), { target: { value: TOKEN } });
+    fireEvent.change(screen.getByLabelText("GitHub user name"), { target: { value: "acme-bot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    expect(calls(f, "PUT")[0]!.body).toMatchObject({ expectedRevision: 0, host: MVN_HOST, format: "maven", url: MVN_ADDRESS, scopes: ["com.acme"], token: TOKEN, username: "acme-bot" });
+    const row = await rowOf(MVN_HOST);
+    await waitFor(() => expect(row.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    expect(row.getByText(/Maven groupIds:/u)).toBeTruthy();
+    expect((await card()).textContent).toContain(MVN_ADDRESS);
+    expect(leaks(f, TOKEN)).toEqual([]);
+    expect(document.body.innerHTML).not.toContain("acme-bot");
+    f.close();
+  });
+
+  it("a Maven repository of the company's own: address, optional user name, token and groupIds; the host is the address's; no user name is sent when none is given; the row names it, shows the address and warns when the host is not on the built-in list", async () => {
+    let state: Record<string, unknown> | undefined;
+    const f = mount("owner", (r) => { if (r.method === "PUT") { state = nexusLine(); return { status: 200, body: state }; } return viewOf(line(), npmLine(), mvnLine(), ...(state === undefined ? [] : [state])); });
+    await pick("own:maven");
+    const text = (await card()).textContent ?? "";
+    for (const part of ["your own Maven repository", "Nexus, Artifactory, GitLab or AWS CodeArtifact", "bearer token", "came from this repository and from nowhere else", "ask whoever runs your Rovara install"]) expect(text, part).toContain(part);
+    fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: NEXUS_URL } });
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value: CUSTOM_TOKEN } });
+    await typeScopes("Maven groupIds", ["com.acme"]);
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    const sent = calls(f, "PUT")[0]!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ expectedRevision: 0, host: NEXUS, format: "maven", url: NEXUS_URL, scopes: ["com.acme"], token: CUSTOM_TOKEN });
+    expect(Object.hasOwn(sent, "username")).toBe(false);
+    const row = await rowOf(`maven:${NEXUS}`);
+    await waitFor(() => expect(row.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    expect(row.getByText(/Maven repository at nexus.acme-corp.dev/u)).toBeTruthy();
+    expect(row.getByText(new RegExp(NEXUS_URL.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&"), "u"))).toBeTruthy();
+    expect(row.getByTestId("private-packages-needs-allow").textContent).toContain(`${NEXUS} is not on the built-in one`);
+    expect(leaks(f, CUSTOM_TOKEN)).toEqual([]);
+    await expectNoAxeViolations(document.body);
+    f.close();
+  });
+
+  it("a Python index of the company's own: package names and a user name are sent with the address; a Maven and a Python registry of one host are two rows; Remove names the format", async () => {
+    let python: Record<string, unknown> | undefined;
+    let removed: Record<string, unknown> | undefined;
+    const maven = nexusLine({ host: ART, url: `https://${ART}/maven`, needsAllow: undefined });
+    const f = mount("owner", (r) => {
+      if (r.method === "PUT") { python = artLine(); return { status: 200, body: python }; }
+      if (r.method === "DELETE") { removed = artLine({ state: "being_removed", revision: 2, removedAt: "2026-12-12T10:00:00.000Z" }); return { status: 200, body: removed }; }
+      return viewOf(line(), npmLine(), mvnLine(), maven, ...(removed ?? python === undefined ? [] : [removed ?? python]));
+    });
+    await rowOf(`maven:${ART}`);
+    fireEvent.click(screen.getByRole("button", { name: "Add another registry" }));
+    fireEvent.change(await screen.findByLabelText("Registry"), { target: { value: "own:pypi" } });
+    const text = (await card()).textContent ?? "";
+    for (const part of ["your own Python package index", "__token__", "every other name from pypi.org only"]) expect(text, part).toContain(part);
+    fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: ART_URL } });
+    fireEvent.change(screen.getByLabelText("User name (optional)"), { target: { value: "svc-rovara" } });
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value: CUSTOM_TOKEN } });
+    await typeScopes("Python packages", ["acme-core"]);
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(calls(f, "PUT")).toHaveLength(1));
+    expect(calls(f, "PUT")[0]!.body).toMatchObject({ host: ART, format: "pypi", url: ART_URL, scopes: ["acme-core"], token: CUSTOM_TOKEN, username: "svc-rovara" });
+    const py = await rowOf(`pypi:${ART}`);
+    await waitFor(() => expect(py.getByTestId("private-packages-state").textContent).toBe("Connected"));
+    expect((await rowOf(`maven:${ART}`)).getByTestId("private-packages-state").textContent).toBe("Connected");
+    expect(document.body.innerHTML).not.toContain("svc-rovara");
+    expect(leaks(f, CUSTOM_TOKEN)).toEqual([]);
+    fireEvent.click(await py.findByRole("button", { name: "Remove" }));
+    const ask = await screen.findByTestId("private-packages-remove-confirm");
+    expect(ask.textContent).toContain("revoke it in your registry");
+    fireEvent.click(within(ask).getByRole("button", { name: "Remove token" }));
+    await waitFor(() => expect(calls(f, "DELETE")).toHaveLength(1));
+    expect(calls(f, "DELETE")[0]!.body).toMatchObject({ host: ART, format: "pypi", expectedRevision: 1 });
+    f.close();
+  });
+
+  it("what does not fit is refused on the page and nothing is sent: an http address, another host's address for GitHub, a groupId that is an npm scope, a Python name with a slash, a token with other characters, a bad user name", async () => {
+    const f = mount("owner", () => viewOf(line(), npmLine(), mvnLine()));
+    await pick("own:maven");
+    const fill = async (over: { address?: string; token?: string; username?: string; scopes?: string[] }) => {
+      fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: over.address ?? NEXUS_URL } });
+      fireEvent.change(screen.getByLabelText("User name (optional)"), { target: { value: over.username ?? "" } });
+      fireEvent.change(screen.getByLabelText("Token"), { target: { value: over.token ?? CUSTOM_TOKEN } });
+      for (const scope of over.scopes ?? ["com.acme"]) await userEvent.type(screen.getByRole("combobox", { name: "Maven groupIds" }), `${scope}{Enter}`);
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      return (await within(await card()).findByTestId("private-packages-error")).textContent ?? "";
+    };
+    expect(await fill({ address: `http://${NEXUS}/repository/x` })).toContain("public https address");
+    expect(await fill({ address: "not an address" })).toContain("public https address");
+    expect(await fill({ token: `${CUSTOM_TOKEN}!` })).toContain("letters, numbers and . _ ~ + / = -");
+    expect(await fill({ username: "a b" })).toContain("A user name has letters");
+    expect(calls(f, "PUT")).toHaveLength(0);
+    f.close();
+    const g = mount("owner", () => viewOf(line(), npmLine(), mvnLine()));
+    await pick("own:pypi");
+    fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: ART_URL } });
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value: CUSTOM_TOKEN } });
+    await userEvent.type(screen.getByRole("combobox", { name: "Python packages" }), "acme/core{Enter}");
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect((await within(await card()).findByTestId("private-packages-error")).textContent).toContain("Python package name");
+    expect(calls(g, "PUT")).toHaveLength(0);
+    g.close();
+  });
+
+  it("Code's refusal words show as given; words that carry a token read as the fixed unavailable words; the token field is empty afterwards", async () => {
+    const words = "That is a public registry (Maven Central or pypi.org). It needs no token, and Rovara does not keep a token for it.";
+    for (const [reply, expected] of [[err(400, "CONFIG_INVALID", words), words], [err(400, "CONFIG_INVALID", `rejected ${CUSTOM_TOKEN}`), PACKAGE_TOKEN_WORDS.unavailable], [err(400, "CONFIG_INVALID", "pypi-AgENdGVzdC5weXBpLm9yZwIkYjFmMzQ1NjctYWJjZA"), PACKAGE_TOKEN_WORDS.unavailable]] as const) {
+      const f = mount("owner", (r) => (r.method === "PUT" ? reply : viewOf(line(), npmLine(), mvnLine())));
+      await pick("own:maven");
+      fireEvent.change(screen.getByLabelText("Registry address"), { target: { value: NEXUS_URL } });
+      fireEvent.change(screen.getByLabelText("Token"), { target: { value: CUSTOM_TOKEN } });
+      await typeScopes("Maven groupIds", ["com.acme"]);
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+      expect((await within(await card()).findByRole("alert")).textContent).toBe(expected);
+      expect(screen.getByLabelText<HTMLInputElement>("Token").value).toBe("");
+      expect(leaks(f, CUSTOM_TOKEN)).toEqual([]);
+      f.close();
+    }
+  });
+
+  it("an older Code that sends no format reads the same lines as before (a fixed host's format is the table's)", async () => {
+    const f = mount("owner", () => viewOf(connected(), npmLine()));
+    const row = within(await screen.findByTestId(`private-packages-row-${HOST}`));
+    expect(row.getByText(/npm scopes:/u)).toBeTruthy();
     f.close();
   });
 });

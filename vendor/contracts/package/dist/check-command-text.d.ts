@@ -13,3 +13,12 @@ export declare function shellCommandCodeSpanText(command: {
     executable: string;
     args: readonly string[];
 }): string;
+/**
+ * The program and arguments of a line written by `shellCommandText`, read back WITHOUT a shell: each word is either plain (the safe characters only) or made of single-quoted parts and `\'`, the only forms `shellQuoteArgument`
+ * writes, and words are parted by one space. Anything else (a `;`, `&&`, `|`, `$(...)`, a backtick, a redirect, a double quote, an unclosed quote) is not such a line: undefined. So a line can be run as its program with its
+ * arguments, with nothing a shell would do to it first.
+ */
+export declare function shellCommandWords(line: string): {
+    executable: string;
+    args: string[];
+} | undefined;

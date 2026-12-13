@@ -95,7 +95,7 @@ describe("frame 09: Admin Spending", () => {
    expect(source.textContent).toContain("about $131.30"); expect(source.textContent).not.toContain("about $268.10");
    expect(screen.getAllByText("$412.60").length).toBeGreaterThan(1);
    const steps = screen.getByRole("table", { name: "Spending by step" });
-   expect(within(steps).getAllByRole("row").slice(1).map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Build", "Review", "Not recordedSpend with no recorded step: calls made before the split was recorded."]);
+   expect(within(steps).getAllByRole("row").slice(1).map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Build", "Proof", "Not recordedSpend with no recorded step: calls made before the split was recorded."]);
    expect(steps.textContent).toContain("$58.20"); expect(steps.textContent).toContain("about $62.40"); expect(steps.textContent).toContain("$28.10");
    const projects = screen.getByRole("table", { name: "Spending by project" });
    expect(projects.textContent).toContain("$6.92"); expect(projects.textContent).toContain("41"); expect(projects.textContent).toContain("22");
@@ -122,7 +122,7 @@ describe("frame 09: Admin Spending", () => {
   const read = readSpendSplit(SPLIT);
   expect(read.bySource.map(row => [row.name, row.spentUsd, row.estimated])).toEqual([["rovara_ai:anthropic", 268.1, false], ["company_key:anthropic", 131.3, true], ["company_key:bedrock", 13.2, true]]);
   expect(read.taskCounts.get("Orders web")).toBe(41);
-  expect(splitStepRows(read.byStep).map(row => [row.step, row.spentUsd])).toEqual([["Plan", 58.2], ["Build", 263.9], ["Review", 28.1], ["Not recorded", 62.4]]);
+  expect(splitStepRows(read.byStep).map(row => [row.step, row.spentUsd])).toEqual([["Plan", 58.2], ["Build", 263.9], ["Proof", 28.1], ["Not recorded", 62.4]]);
   expect(splitStepRows([{ name: "pr", spentUsd: 1, estimated: false }, { name: "Docs sweep", spentUsd: 2, estimated: false }]).map(row => row.step)).toEqual(["Pull request", "Docs sweep"]);
   expect(() => readSpendSplit({ ...SPLIT, bySource: [{ source: "rovara_ai:anthropic", spentUsd: "1" }] })).toThrow();
   expect(() => readSpendSplit({ ...SPLIT, month: "December" })).toThrow();
@@ -136,8 +136,9 @@ describe("frame 09: Admin Spending", () => {
   expect(whoBills("bedrock_byo")).toBe("AWS, directly");
  });
  it("has one list of four step names", () => {
-  expect(STEP_NAMES).toEqual(["Plan", "Build", "Check", "Review"]);
-  expect(["understand", "plan", "plan_check", "build", "verify", "code_review", "security_review"].map(stage => stepOfStage(stage))).toEqual(["Plan", "Plan", "Plan", "Build", "Check", "Review", "Review"]);
+  // Code's own step names (contracts `STAGE_LABEL`), the same four the task page says.
+  expect(STEP_NAMES).toEqual(["Plan", "Build", "Proof", "Pull request"]);
+  expect(["understand", "plan", "plan_check", "build", "verify", "code_review", "security_review", "pull_request", "pr", "merged", "mystery"].map(stage => stepOfStage(stage))).toEqual(["Plan", "Plan", "Plan", "Build", "Proof", "Proof", "Proof", "Pull request", "Pull request", undefined, undefined]);
  });
 });
 
@@ -157,7 +158,7 @@ describe("frame 10: Admin Models", () => {
   const f = mount("/app/admin/ai-spending");
   try {
    const table = await screen.findByRole("table", { name: "Model for each step" });
-   expect(within(table).getAllByRole("row").slice(1).map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Build", "Check", "Review"]);
+   expect(within(table).getAllByRole("row").slice(1).map(row => row.querySelector("td")?.textContent)).toEqual(["Plan", "Build", "Proof", "Pull request"]);
    const build = within(screen.getByTestId("step-pick-build")).getByRole<HTMLSelectElement>("combobox");
    expect(build.options[build.selectedIndex]!.textContent).toBe("Pick a model");
    expect(screen.getByTestId("step-until-build").textContent).toBe("Until you pick, tasks use Rovara's choice: Balanced.");
@@ -165,12 +166,9 @@ describe("frame 10: Admin Models", () => {
    expect(plan.options[plan.selectedIndex]!.textContent).toBe("Most capable");
    expect(screen.queryByTestId("step-pick-understand")).toBeNull(); expect(screen.queryByTestId("step-pick-security_review")).toBeNull();
    expect(within(screen.getByTestId("step-pick-plan_check")).getByRole("combobox")).toBeTruthy();
-   // Check has no stage of its own in this read: a disabled picker with the model tasks use (the company model) and the reason, and the footnote says so.
-   const check = screen.getByTestId("step-fixed-check"), fixed = within(check).getByRole<HTMLSelectElement>("combobox");
-   expect(fixed.disabled).toBe(true); expect(fixed.options[fixed.selectedIndex]!.textContent).toBe("Most capable");
-   expect(check.textContent).toContain("Tasks use this model for this step. It can't be changed here yet.");
-   expect(document.body.textContent).toContain("Check shows its picker greyed out");
-   expect(document.body.textContent).not.toContain("Each step has a picker.");
+   // Every step has a stage in this read (the code review stands for Proof, the pull request feedback for Pull request), so each row has its picker.
+   expect(within(screen.getByTestId("step-pick-code_review")).getByRole("combobox")).toBeTruthy(); expect(within(screen.getByTestId("step-pick-pull_request")).getByRole("combobox")).toBeTruthy();
+   expect(document.body.textContent).toContain("Each step has a picker."); expect(document.body.textContent).toContain("the security review is part of Proof");
    expect(document.body.textContent).not.toMatch(/Understand and plan|Review \(code and security\)/u);
   } finally { f.close(); }
  });
@@ -185,13 +183,14 @@ describe("frame 10: Admin Models", () => {
    expect(sent.body).toEqual({ action: "set", stage: "build", model: "claude-haiku-4-5", expectedRevision: 3 });
   } finally { f.close(); }
  });
- it("groups Code's stages under the four names without inventing a Check row", () => {
+ it("groups Code's stages under Code's four step names and draws a step Code serves no pick for as a fixed one", () => {
   const data = readAgentModels(MODELS);
   const rows = stepRows(data);
-  expect(rows.map(row => row.step)).toEqual(["Plan", "Build", "Check", "Review"]);
-  expect(rows.map(row => row.main?.stage)).toEqual(["plan", "build", undefined, "code_review"]);
+  expect(rows.map(row => row.step)).toEqual(["Plan", "Build", "Proof", "Pull request"]);
+  expect(rows.map(row => row.main?.stage)).toEqual(["plan", "build", "code_review", "pull_request"]);
   expect(rows[0]!.extras.map(extra => extra.stage)).toEqual(["plan_check"]);
-  expect(rows[1]!.extras.map(extra => extra.stage)).toEqual(["pull_request"]);
+  expect(rows[2]!.extras.map(extra => extra.stage)).toEqual([]);
+  expect(stepRows({ ...data, steps: data.steps.filter(read => read.stage !== "pull_request") }).map(row => row.main?.stage)).toEqual(["plan", "build", "code_review", undefined]);
  });
  it("builds the source rows from the read alone", () => {
   expect(connectedCount(sourceRows(SOURCES as never))).toBe(3);

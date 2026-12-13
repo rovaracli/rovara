@@ -43,10 +43,12 @@ export type WikiAgentClaim = z.infer<typeof WikiAgentClaimSchema>;
 export declare const WikiAgentPageSchema: z.ZodObject<{
     pageId: z.ZodString;
     kind: z.ZodEnum<{
+        architecture: "architecture";
         repo: "repo";
         connections: "connections";
         overview: "overview";
         module: "module";
+        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -100,10 +102,12 @@ export declare const WikiContextSchema: z.ZodObject<{
     pages: z.ZodArray<z.ZodObject<{
         pageId: z.ZodString;
         kind: z.ZodEnum<{
+            architecture: "architecture";
             repo: "repo";
             connections: "connections";
             overview: "overview";
             module: "module";
+            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -185,7 +189,7 @@ export interface WikiUseKey {
 }
 /** `ORG#<company>#WIKIUSE#<project>`: the project's switch and the per-task page reports. The company purge removes it by its `ORG#<company>#` prefix. */
 export declare function wikiUsePartition(orgId: OrgId, project: string): string;
-/** The project's "Give the wiki to agents" switch row. Absent means OFF. */
+/** The project's "Give the wiki to agents" switch row. Absent means: ON once the project has a good build. */
 export declare const wikiAgentSwitchKey: (orgId: OrgId, project: string) => WikiUseKey;
 /** What one task's agents were given and read of this project's wiki (keyed company, project and task). */
 export declare const wikiUseKey: (orgId: OrgId, project: string, taskId: string) => WikiUseKey;

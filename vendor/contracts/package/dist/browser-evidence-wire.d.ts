@@ -48,17 +48,17 @@ export declare const BrowserEvidencePageChecksPayloadSchema: z.ZodArray<z.ZodObj
                 option: "option";
                 form: "form";
                 group: "group";
+                heading: "heading";
+                checkbox: "checkbox";
+                button: "button";
                 strong: "strong";
                 banner: "banner";
                 alert: "alert";
                 document: "document";
-                button: "button";
                 definition: "definition";
                 application: "application";
                 log: "log";
                 directory: "directory";
-                heading: "heading";
-                checkbox: "checkbox";
                 paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
@@ -157,17 +157,17 @@ export declare const BrowserEvidenceSignedInPayloadSchema: z.ZodObject<{
                     option: "option";
                     form: "form";
                     group: "group";
+                    heading: "heading";
+                    checkbox: "checkbox";
+                    button: "button";
                     strong: "strong";
                     banner: "banner";
                     alert: "alert";
                     document: "document";
-                    button: "button";
                     definition: "definition";
                     application: "application";
                     log: "log";
                     directory: "directory";
-                    heading: "heading";
-                    checkbox: "checkbox";
                     paragraph: "paragraph";
                     alertdialog: "alertdialog";
                     article: "article";
@@ -254,6 +254,40 @@ export declare const BrowserEvidenceSignedInPayloadSchema: z.ZodObject<{
         framework: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     auth: z.ZodType<import("./project-profile.js").AuthFacts, unknown, z.core.$ZodTypeInternals<import("./project-profile.js").AuthFacts, unknown>>;
+    signUp: z.ZodOptional<z.ZodObject<{
+        roles: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            role: z.ZodEnum<{
+                member: "member";
+                admin: "admin";
+            }>;
+            how: z.ZodLiteral<"form">;
+            path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+            fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                label: z.ZodString;
+                value: z.ZodString;
+            }, z.core.$strict>>>;
+            confirmByEmail: z.ZodBoolean;
+            setRole: z.ZodOptional<z.ZodObject<{
+                executable: z.ZodString;
+                args: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>, z.ZodObject<{
+            role: z.ZodEnum<{
+                member: "member";
+                admin: "admin";
+            }>;
+            how: z.ZodLiteral<"command">;
+            command: z.ZodObject<{
+                executable: z.ZodString;
+                args: z.ZodArray<z.ZodString>;
+            }, z.core.$strict>;
+        }, z.core.$strict>], "how">>;
+        mail: z.ZodOptional<z.ZodObject<{
+            hostEnv: z.ZodOptional<z.ZodString>;
+            portEnv: z.ZodOptional<z.ZodString>;
+            urlEnv: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 /** The invocation payload's field: the project's recipe, as the owner set it. Strict, so a worker that reads it reads exactly what was validated. */
 export declare const BrowserEvidencePayloadSchema: z.ZodObject<{
@@ -424,17 +458,17 @@ export declare const BrowserEvidenceExecutorPlanSchema: z.ZodObject<{
                 option: "option";
                 form: "form";
                 group: "group";
+                heading: "heading";
+                checkbox: "checkbox";
+                button: "button";
                 strong: "strong";
                 banner: "banner";
                 alert: "alert";
                 document: "document";
-                button: "button";
                 definition: "definition";
                 application: "application";
                 log: "log";
                 directory: "directory";
-                heading: "heading";
-                checkbox: "checkbox";
                 paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";

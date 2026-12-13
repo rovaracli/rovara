@@ -12,36 +12,35 @@ import { Scope, useRead, failed } from "../../../../packages/ui/src/screens/wiki
 import { ReadState } from "../../../../packages/ui/src/screens/wiki-skills-read/ReadState.js";
 import { readClock } from "../../../../packages/ui/src/screens/wiki-skills-read/parts.js";
 import { mount } from "./test-support.js";
-import { corrections, detail, fixtureHost, index, page, reply, sources } from "./fixtures.js";
+import { corrections, detail, fixtureHost, index, page, reply } from "./fixtures.js";
 
-it.each(["page", "sources", "corrections", "skill"])("subject guard refuses a valid response for the wrong %s", async kind => {
+it.each(["page", "corrections", "skill"])("subject guard refuses a valid response for the wrong %s", async kind => {
  const f = mount(kind === "skill" ? "/app/projects/web?tab=skills" : "/app/projects/web?tab=wiki&page=overview", r => {
   if (kind === "page" && r.path.endsWith("/pages/overview")) return { status: 200, body: { ...page, page: { ...page.page, pageId: "other" } } };
-  if (kind === "sources" && r.path.endsWith("/sources")) return { status: 200, body: { ...sources, pageId: "other" } };
   if (kind === "corrections" && r.path.endsWith("/corrections")) return { status: 200, body: { ...corrections, pageId: "other" } };
   if (kind === "skill" && r.path.endsWith("/skills/safe-retries")) return { status: 200, body: { ...detail, skill: { ...detail.skill, name: "other" } } };
   return reply(r);
  });
  try {
   if (kind === "skill") fireEvent.click((await screen.findAllByRole("button", { name: "Open safe-retries" }))[0]!);
-  if (kind === "sources" || kind === "corrections") await screen.findByText("Couldn't read " + (kind === "sources" ? "the source files" : "the corrections") + " just now. Earlier information is hidden.");
+  if (kind === "corrections") await screen.findByText("Couldn't read the corrections just now. Earlier information is hidden.");
   else await screen.findByRole("alert");
-  expect(f.client.getQueryCache().findAll().find(q => q.queryKey.at(-1) === ({ page: "page:overview", sources: "sources:overview", corrections: "corrections:overview", skill: "skill:safe-retries" }[kind]))?.state.data).toBeUndefined();
+  expect(f.client.getQueryCache().findAll().find(q => q.queryKey.at(-1) === ({ page: "page:overview", corrections: "corrections:overview", skill: "skill:safe-retries" }[kind]))?.state.data).toBeUndefined();
  } finally { f.close(); }
 });
 
 it("a sibling success issued before refusal cannot refill the denied scope", async () => {
  let release!: (value: ReturnType<typeof reply>) => void, delayed = false;
- const f = mount("/app/projects/web?tab=wiki&page=overview", r => delayed && r.path.endsWith("/sources") ? new Promise(resolve => { release = resolve; }) : delayed && r.path.endsWith("/pages/overview") ? { status: 403, body: {} } : reply(r));
+ const f = mount("/app/projects/web?tab=wiki&page=overview", r => delayed && r.path.endsWith("/corrections") ? new Promise(resolve => { release = resolve; }) : delayed && r.path.endsWith("/pages/overview") ? { status: 403, body: {} } : reply(r));
  try {
   await screen.findByText("Private page text: requests enter the API.");
   delayed = true;
   let pending!: Promise<void>;
-  await act(async () => { pending = f.client.refetchQueries({ predicate: q => q.queryKey.at(-1) === "sources:overview" }); });
+  await act(async () => { pending = f.client.refetchQueries({ predicate: q => q.queryKey.at(-1) === "corrections:overview" }); });
   await waitFor(() => expect(release).toBeTypeOf("function"));
   await act(async () => { await f.client.refetchQueries({ predicate: q => q.queryKey.at(-1) === "page:overview" }); });
   await screen.findByRole("heading", { name: "Access ended" });
-  await act(async () => { release({ status: 200, body: sources }); await pending; });
+  await act(async () => { release({ status: 200, body: corrections }); await pending; });
   expect(f.client.getQueryCache().findAll().filter(q => String(q.queryKey.at(-1)).includes(":" )).every(q => q.state.data === undefined)).toBe(true);
   expect(screen.queryByText("Private page text: requests enter the API.")).toBeNull();
  } finally { f.close(); }
@@ -51,7 +50,7 @@ it("identity refusal purges only resource scopes, retaining unrelated host metad
  let denied = false;
  const f = mount(undefined, r => denied && r.path === "/v1/app/me" ? { status: 403, body: {} } : reply(r));
  try {
-  await screen.findByRole("link", { name: "Product overview" });
+  await screen.findByRole("heading", { name: "Product overview" });
   const key = f.client.getQueryCache().findAll().find(q => q.queryKey.at(-1) === "identity")!.queryKey;
   const other = [...key.slice(0, 2), "metadata"];
   f.client.setQueryData(other, { independent: true });

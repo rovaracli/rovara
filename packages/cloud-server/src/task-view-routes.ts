@@ -15,6 +15,7 @@
 import type { Route, RouteAnswer } from "./routes.js";
 import { CodeError, isCodeAnsweredWithoutBody } from "./code-client.js";
 import { isCodeRouteMissing } from "./core-task-actions.js";
+import { PromptChecksViewSchema } from "@agentx/contracts";
 
 const SESSION = "(ses_[0-9a-z]{20})";
 /** The action id as the contract spells it (task-view-action.ts TaskViewActionIdSchema). */
@@ -50,11 +51,23 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
 const whole = (raw: string | null): number | undefined => (raw !== null && /^[0-9]{1,16}$/u.test(raw) && Number(raw) <= VERSION_MAX ? Number(raw) : undefined);
 
+/**
+ * The Proof tab's AI behaviour checks (`proof.promptChecks`), read with Code's own `PromptChecksViewSchema` (the schema reaches Node-only code, so it is read here and not in the browser): what the schema reads is what the page gets,
+ * and a block it cannot read is left out (the page then draws nothing, never a guess). Every other member of the view is passed on as sent.
+ */
+function withReadChecks(view: Obj): Obj {
+  const proof = view["proof"];
+  if (!isObj(proof) || proof["promptChecks"] === undefined) return view;
+  const read = PromptChecksViewSchema.safeParse(proof["promptChecks"]);
+  const { promptChecks: _sent, ...rest } = proof; void _sent;
+  return { ...view, proof: read.success ? { ...rest, promptChecks: read.data } : rest };
+}
+
 /** Code's answer as a view of `taskId`: `{ view }` or the view itself. Undefined when it is not a view of that task. */
 export function viewOf(raw: unknown, taskId: string): Obj | undefined {
   const view = isObj(raw) && isObj(raw["view"]) ? raw["view"] : raw;
   if (!isObj(view) || view["id"] !== taskId || typeof view["version"] !== "number" || !Number.isSafeInteger(view["version"]) || view["version"] < 0) return undefined;
-  return view;
+  return withReadChecks(view);
 }
 
 export const TASK_VIEW_ROUTES: Route[] = [
@@ -130,10 +143,15 @@ export const TASK_VIEW_ROUTES: Route[] = [
 /** A press answer Cloud cannot read as done or held: never shown as done. */
 const unconfirmed: RouteAnswer = { status: 502, body: { error: { code: "INVALID_RESPONSE", message: "Rovara couldn't confirm that. Refresh to check." } } };
 
+/** At most eight fields (Code's `InputSpec` bound), each a plain object, the whole under 20,000 characters when written out; anything else is not passed on. */
+function formFieldsOf(raw: unknown): unknown[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 8 || !raw.every(isObj)) return undefined;
+  return JSON.stringify(raw).length <= 20_000 ? raw : undefined;
+}
 /** The confirm as lines (Code API 1.46+, `confirmLines`): a title, up to 20 lines (the risk and each reason on its own line) and the button's own word. Absent from an older Code, which sends the one sentence. */
 export type ConfirmLines = { title?: string; lines: string[]; button?: string; danger?: true };
 /** A press Code holds: until the person confirms (with Code's sentence), or until someone approves (who, when Code names them). */
-export type PressPending = { kind: "confirm"; words?: string; lines?: ConfirmLines; digest?: string; changed?: true } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
+export type PressPending = { kind: "confirm"; words?: string; lines?: ConfirmLines; digest?: string; fields?: unknown[]; title?: string; changed?: true } | { kind: "approval"; approver: "admin" | "owner"; words?: string; approvers: string[] };
 const CONFIRM_CODES = new Set(["NEEDS_CONFIRMATION", "CONFIRMATION_REQUIRED", "CONFIRM_REQUIRED"]), ADMIN_CODES = new Set(["NEEDS_ADMIN_APPROVAL", "APPROVAL_REQUIRED", "ADMIN_APPROVAL_REQUIRED"]);
 /** The most characters of a confirm sentence Cloud passes on (Code's own `CONFIRM_WORDS_MAX` keeps the risk lines whole; 300 cut them). */
 const CONFIRM_WORDS_MAX = 1200;
@@ -164,7 +182,9 @@ export function pendingOf(raw: unknown): PressPending | undefined {
   if ((key !== undefined && CONFIRM_CODES.has(key)) || words(raw["confirm"], CONFIRM_WORDS_MAX) !== undefined || lines !== undefined) {
     // The digest of THIS confirm (Code API 1.46): the yes counts only with it. A value that is not a digest is dropped, never passed on.
     const digest = typeof raw["confirmDigest"] === "string" && DIGEST.test(raw["confirmDigest"]) ? raw["confirmDigest"] : undefined;
-    return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }) };
+    // The form the confirm asks for (Code API 1.48 `fields`, Close with unpublished work) and the dialog's own title: passed on as Code sent them, bounded; the page reads them tolerantly and Code judges the values again.
+    const fields = formFieldsOf(raw["fields"]), title = words(raw["title"], 120);
+    return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }), ...(fields === undefined ? {} : { fields }), ...(title === undefined ? {} : { title }) };
   }
   return undefined;
 }

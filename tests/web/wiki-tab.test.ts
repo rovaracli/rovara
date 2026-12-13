@@ -61,7 +61,7 @@ describe("the page tree and a page", () => {
     for (const name of ["Product overview", "How the repos connect", "Glossary", "beacon-api", "billing", "beacon-agents", "beacon-legacy"]) expect(nav.getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
     expect(nav.getByRole("button", { name: /^Product overview/ }).getAttribute("aria-current")).toBe("page");
     const meta = screen.getByTestId("wiki-meta");
-    expect(meta.textContent).toMatch(/^Written by Rovara from the code\|as of 4 commits, one per repo, \d+d ago1 of 5 cited claims may be out of date$/u);
+    expect(meta.textContent).toMatch(/^Written by Rovara from the code\|as of 4 commits, one per repo, \d+d ago1 of 7 cited claims may be out of date$/u);
     expect(within(meta).getAllByText(/cited claims may be out of date|Up to date|Out of date/u)).toHaveLength(1);
     expect(screen.getByTestId("wiki-truth").textContent).toContain("Written by Rovara from the code. It can be wrong. The code is the truth.");
     expect(screen.queryByText(/verified/iu)).toBeNull();
@@ -220,7 +220,7 @@ describe("what needs a warning, and only there", () => {
     const f = mount();
     const a = await article();
     const fold = a.getByText("Diagram (text form)").closest("details")!;
-    expect(fold.querySelector("pre")?.textContent).toContain("flowchart LR");
+    expect(fold.querySelector("pre")?.textContent).toContain("graph LR");
     expect(a.queryByRole("img")).toBeNull();
     expect(document.querySelector("svg[role=img], iframe, script")).toBeNull();
     f.close();
@@ -389,15 +389,6 @@ describe("review fixes", () => {
     f.close();
   });
 
-  it("a deep link to the Wiki tab does not show Overview first", async () => {
-    const f = mount({}, "screen");
-    await screen.findByRole("heading", { name: "payments" });
-    expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();
-    // The rebuilt Wiki page (G3) is the page at this address.
-    expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-    f.close();
-  });
-
   it("shows a pinned note whose author name is not readable as 'a former member'", async () => {
     const page = wikiPage("payments", "beacon-api--billing")!;
     page.notes = [{ ...page.notes[0]!, author: "a former member" }];
@@ -407,21 +398,17 @@ describe("review fixes", () => {
   });
 });
 
-describe("the tab on the project page", () => {
-  it("is offered when Code serves a wiki, opens from the address, and is hidden when Code has none or the person has none", async () => {
-    const on = mount({}, "screen");
-    // The rebuilt Wiki page (G3) opens from the address inside the project page's one frame: a section of the Setup tab (one-plan C.3).
-    expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Setup" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("heading", { name: "Wiki", level: 2 })).toBeTruthy();
+describe("the Wiki link on the project page", () => {
+  it("the Wiki link in the header is offered when Code serves a wiki, and is not when Code has none or the person has none", async () => {
+    const on = mount({ initial: "/app/projects/payments" }, "screen");
+    expect((await screen.findByTestId("project-wiki-link")).getAttribute("href")).toBe("/app/projects/payments/wiki");
     expect(screen.queryByRole("navigation", { name: "Project sections" })).toBeNull();
     on.close();
     for (const answer of [refusal(501, "NOT_ON_CODE_YET", WORDS.notYet), refusal(404, "NOT_FOUND", WORDS.notFound), refusal(403, "FORBIDDEN", WORDS.forbidden)]) {
-      const off = mount({ index: () => answer, initial: "/app/projects/payments?tab=wiki" }, "screen");
+      const off = mount({ index: () => answer, initial: "/app/projects/payments" }, "screen");
       await screen.findByRole("heading", { name: "payments" });
       await waitFor(() => expect(off.calls("/wiki").length).toBeGreaterThan(0));
-      expect(screen.queryByRole("heading", { name: "Wiki", level: 2 })).toBeNull();
-      expect(screen.queryByTestId("wiki")).toBeNull();
+      expect(screen.queryByTestId("project-wiki-link")).toBeNull();
       off.close();
     }
   });

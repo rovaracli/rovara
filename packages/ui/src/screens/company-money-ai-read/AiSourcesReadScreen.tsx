@@ -21,6 +21,7 @@ import { Dialog } from '../../design/Dialog.js';
 import { ApiError } from '../../api/errors.js';
 import { ConnectAi, SpendingSection, agentAiReader } from './SpendingParts.js';
 import { AGENT_AI_PATH } from '../../api/admin-agent-ai.js';
+import { STEP_NAMES } from "../../text/step-names.js";
 import { ENGINE_MODEL_PATH, readEngineModel } from '../../api/ai-spend.js';
 /** The board's "Change a model": one dialog with the company model, each step's model and the learning model. Same handlers and refusals as the live page; the choices read as model names. */
 function ChangeModel({ orgId, developerId, role, company, label = 'Change a model' }: { orgId: string; developerId: string; role: 'owner' | 'admin' | 'member'; company: string; label?: string }) {
@@ -109,7 +110,7 @@ export function AiSourcesReadScreen() {
     </>}</ReadState>
    </SourcesCard>
   </div>
-  {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <div id="ai-models"><Card title="Model for each step" label="Effective step models" sub="Plan, Build, Check, Review: the same names on every page." actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
+  {(freshFacts(models) !== undefined || !models.isError || modelsNotServed) && <div id="ai-models"><Card title="Model for each step" label="Effective step models" sub={`${STEP_NAMES.join(", ")}: the same names on every page.`} actions={!sources.isError && (modelsNotServed || (!models.isError && stepModelsAllow)) ? <ChangeModel {...{ orgId, developerId, role, company }} /> : undefined}>
    {engine?.defaultNotOffered !== undefined && engine.model !== null && <HeldLine role="status">{`Rovara is using ${modelName(engine.model)} because your sources can't run ${modelName(engine.defaultNotOffered)}.`}</HeldLine>}
    <ReadState read={models} label="Step models" scope="section">{data => <>
     {/* A step refused: Code says no offered model can run it (the company model, or a step's own, is not one the sources in the order serve). Said once, above the rows. */}

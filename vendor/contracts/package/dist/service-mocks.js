@@ -187,6 +187,11 @@ const FixtureResponseSchema = z
 })
     .strict()
     .refine((response) => new Set(response.headers.map((header) => header.name)).size === response.headers.length, { message: "a header is listed once", path: ["headers"] });
+/**
+ * Where an imported set's answers were read from: the public API documentation page (or OpenAPI file) of the service, as a plain https address, and the sha-256 of the exact bytes Rovara read. It is part of the set, so it is part of the
+ * digest a person approves: a different page, or the same page changed, is a different set that needs its own approval.
+ */
+export const FixtureSourceSchema = z.object({ url: z.string().url().max(300).regex(/^https:\/\/[^\s@]+$/u, "a plain https address"), sha256: Sha256Schema, retrievedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "a date") }).strict();
 export const FixtureEntrySchema = z.object({ requestHash: Sha256Schema, request: FixtureRequestSchema, response: FixtureResponseSchema }).strict();
 export const FixtureSetSchema = z
     .object({
@@ -196,6 +201,8 @@ export const FixtureSetSchema = z
     revision: z.number().int().min(1),
     recordedAt: z.string().datetime().optional(),
     writtenBy: line(80).optional(),
+    /** An imported set says which public documentation it was drafted from (and no other set does). */
+    source: FixtureSourceSchema.optional(),
     /** Recorded or written from synthetic inputs only; the data guard has scanned the entries. */
     syntheticOnly: z.literal(true),
     requestSchema: ServiceMockJsonSchemaSchema.optional(),
@@ -254,6 +261,10 @@ export const FixtureSetSchema = z
     });
     if (new TextEncoder().encode(JSON.stringify(set)).length > FIXTURE_SET_MAX_BYTES)
         problem([], "a fixture set is at most 4 MiB");
+})
+    .superRefine((set, context) => {
+    if (set.source !== undefined && set.origin !== "imported")
+        context.addIssue({ code: "custom", path: ["source"], message: "only an imported set names the documentation it came from" });
 });
 /** The digest a v2 fixture set is pinned by (`fixtureSetRef`): the canonical JSON of the parsed set. */
 export function fixtureSetDigest(set) {

@@ -42,8 +42,8 @@ describe('Unavailable steps on the AI and spending page', () => {
   spendingPage({ agentModels: refusedModels });
   const table = await screen.findByRole('table', { name: 'Model for each step' });
   await waitFor(() => expect(within(table).getAllByText(/Unavailable: no model your AI source offers can run this step/u).length).toBeGreaterThan(0));
-  // The four step names: Understand and Security review are part of Plan and Review. A step with a refused pick keeps its picker.
-  for (const name of ['Plan', 'Review']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
+  // Code's four step names: Understand is part of Plan and Security review is part of Proof. A step with a refused pick keeps its picker.
+  for (const name of ['Plan', 'Proof']) expect(within(table).getAllByText(name).length).toBeGreaterThan(0);
   expect(within(table).queryByText('Understand')).toBeNull(); expect(within(table).queryByText('Security review')).toBeNull();
   expect(within(table).getByRole('combobox', { name: 'Plan' })).toBeTruthy();
  });
@@ -51,10 +51,10 @@ describe('Unavailable steps on the AI and spending page', () => {
   const served = { status: 200, body: { revision: 3, canChange: true, offered: ['fixture-model'], steps: ['understand', 'plan', 'plan_check', 'code_review', 'security_review'].map(stage => ({ stage, setting: null, refused: false, effective: { model: 'fixture-model', companyDefault: true } })) } };
   spendingPage({ agentModels: served });
   const table = await screen.findByRole('table', { name: 'Model for each step' });
-  // Four rows now: the pick for Plan also covers Understand and the pick for Review also covers the security review (said once, under the Review picker).
+  // Four rows now: the pick for Plan also covers Understand and the pick for Proof (the code review) also covers the security review (said once, under that picker).
   await waitFor(() => expect(within(table).getAllByText(/Also used for/u).length).toBe(1));
   const rowOf = (name: string) => within(table).getAllByText(name).map(cell => cell.closest('tr')!.textContent ?? '')[0] ?? '';
-  expect(rowOf('Review')).toContain('Also used for Security review');
+  expect(rowOf('Proof')).toContain('Also used for Security review');
   expect(within(table).queryByText('Understand')).toBeNull();
   expect(within(table).queryAllByText(/Plan check.*Also used for/u)).toEqual([]);
  });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type InputField } from "./task-actions.js";
 /**
  * The id a press sends back through the one action door (`POST /tasks/{id}/actions/{actionId}`). The known task actions are `TASK_ACTION_IDS` (task-actions.ts); stops and gaps add their own
  * (add a secret, reconnect GitHub, ask an admin, keep going, ...), so a reader takes any well-formed id and never refuses one it does not know.
@@ -20,6 +21,13 @@ export type TaskViewAction = {
     } | undefined;
     /** The press opens a form or a confirm first (layout only; the door judges the press again). */
     needsDialog?: boolean | undefined;
+    /**
+     * JOURNEY-CODE: the form this press needs, in the registry's own field shapes (the same list the door validates `values` with). A surface draws any form from this one list; it never keeps a table of forms by action id. Absent: the form,
+     * if any, is only known at the press (Close, Merge): the door's confirm answer then carries `fields`.
+     */
+    fields?: InputField[] | undefined;
+    /** The dialog's own title when it is not the label (a question put to the person). */
+    title?: string | undefined;
 };
 export declare const TaskViewActionSchema: z.ZodType<TaskViewAction, unknown>;
 /** A person as a view names them: a stable id and the name to show. */

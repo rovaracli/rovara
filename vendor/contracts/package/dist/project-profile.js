@@ -4,6 +4,8 @@
 import { z } from "zod";
 import { TaskViewActionSchema } from "./task-view-action.js";
 import { listOf, maybe, shortText } from "./tolerant-read.js";
+import { ProjectCommandSchema } from "./project.js";
+import { TEST_ENV_CANDIDATE_MAX, TestEnvDependencyCandidateSchema } from "./test-environment-wire.js";
 export const CAPABILITY_STATES = ["verified", "missing", "not_needed"];
 export const CAPABILITY_SOURCES = ["repo_rules", "scan", "ci", "compose", "person", "agent"];
 /** The capabilities of a unit, in the order a setup page lists them. */
@@ -53,6 +55,12 @@ const AppValue = z.object({
 });
 const AppEntrySchema = capabilityWith(AppValue, { auth: maybe(AuthFactsSchema) });
 const CiValue = z.object({ required: strings(100), statusesReadable: z.boolean(), logsReadable: z.boolean(), medianMinutes: maybe(z.number().nonnegative()) });
+const MigrateValue = z.object({ command: ProjectCommandSchema.omit({ cwd: true }), file: z.string().max(512) });
+export const UnitServicesSchema = z.object({
+    candidates: listOf(TestEnvDependencyCandidateSchema, TEST_ENV_CANDIDATE_MAX),
+    notes: listOf(z.string().max(400), 20),
+    migrate: maybe(MigrateValue),
+});
 export const UnitProfileSchema = z.object({
     path: z.string().max(1024),
     language: strings(20),
@@ -62,6 +70,7 @@ export const UnitProfileSchema = z.object({
     app: maybe(AppEntrySchema),
     ci: maybe(capabilitySchema(CiValue)),
     snapshot: maybe(z.object({ imageRef: z.string().max(1024), commit: z.string().max(64) })),
+    services: maybe(UnitServicesSchema),
 });
 export const ProjectProfileSchema = z.object({
     projectId: z.string().min(1).max(256),
