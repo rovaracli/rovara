@@ -211,6 +211,18 @@ describe("the task view of a session (ONE-PLAN 1210)", () => {
   });
 });
 
+describe("the AI behaviour checks block of the proof (PROMPT-CHECKS-ACCESS 1213)", () => {
+  const block = { state: "not_run", why: "Couldn't check: no AI key is connected for this project.", actionIds: ["add_ai_key", "retry"], cases: [], changed: [], sample: "These 0 inputs are a sample. They do not measure every case.", withAnswers: false, extraFromCode: 1 };
+  it("is read with Code's own PromptChecksViewSchema: what it reads is passed on, and a block it cannot read is left out", () => {
+    const read = viewOf({ id: TASK_A, version: 3, proof: { requirements: [], promptChecks: block } }, TASK_A) as { proof: { requirements: unknown[]; promptChecks?: Record<string, unknown> } };
+    expect(read.proof.requirements).toEqual([]);
+    expect(read.proof.promptChecks).toMatchObject({ state: "not_run", actionIds: ["add_ai_key", "retry"], extraFromCode: 1 });
+    const bad = viewOf({ id: TASK_A, version: 3, proof: { requirements: [], promptChecks: { ...block, state: "brand_new" } } }, TASK_A) as { proof: Record<string, unknown> };
+    expect(bad.proof).toEqual({ requirements: [] });
+    expect(viewOf({ id: TASK_A, version: 3, proof: { requirements: [] } }, TASK_A)).toEqual({ id: TASK_A, version: 3, proof: { requirements: [] } });
+  });
+});
+
 describe("the one action door (ONE-PLAN 1210)", () => {
   const press = (w: Awaited<ReturnType<typeof base>>, body: unknown, action = "step.retry", session = SES_A) => w.call("POST", `/v1/web/sessions/${session}/actions/${action}`, { cookie: w.ada.cookie, csrf: w.ada.csrf, body });
   it("sends one press to Code's door for the session's task, with the request id and version, and answers the new view and address only", async () => {

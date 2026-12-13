@@ -76,8 +76,8 @@ function JudgeLine({ checks }: { checks: ProofChecks }) {
  * The Proof tab's AI behaviour checks (design 4.2): the heading with how many inputs, runs and where the calls ran, the judge, every input with its result (the first that did not hold opens), what changed in the model call and "These N inputs are a
  * sample". When the whole check could not happen the panel is one line with Code's reason and Code's own moves ("Add a key" for a missing key, Retry): never drawn as a failure. `actions` are the view's moves, by which Code's `actionIds` are found.
  */
-export function PromptChecksProof({ checks, actions, presser, onWords }: { checks: ProofChecks; actions: readonly TaskViewAction[]; presser: Presser; onWords: () => void }) {
- const [opened, setOpened] = useState<Record<string, boolean>>({}), headingId = useId(), moves = checkActionsOf(checks.actionIds, actions);
+export function PromptChecksProof({ checks, actions, project, presser, onWords }: { checks: ProofChecks; actions: readonly TaskViewAction[]; project: string; presser: Presser; onWords: () => void }) {
+ const [opened, setOpened] = useState<Record<string, boolean>>({}), headingId = useId(), moves = checkActionsOf(checks.actionIds, actions, project);
  const firstOpen = checks.cases.find(one => one.compared && one.tone === "bad") ?? checks.cases[0], isOpen = (one: ProofCheckCase): boolean => opened[one.id] ?? one.id === firstOpen?.id;
  const runs = Math.max(0, ...checks.cases.map(one => one.new?.runs ?? one.old?.runs ?? 0));
  const head = <Text component="h3" id={headingId} fz="sm" fw={600} m="8px 0 0">{CHECKS_WORDS.heading}</Text>;

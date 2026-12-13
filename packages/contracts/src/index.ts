@@ -222,6 +222,7 @@ export * from "./tolerant-read.js";
 export * from "./task-view-action.js";
 export * from "./typed-stop.js";
 export * from "./proof-record.js";
+export * from "./prompt-checks-view.js";
 export * from "./task-view.js";
 export * from "./project-profile.js";
 export * from "./model-register.js";

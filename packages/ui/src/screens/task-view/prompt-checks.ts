@@ -73,7 +73,20 @@ export function proofChecksOf(proof: object): ProofChecks | undefined {
  };
 }
 
-/** The view's own moves by the ids Code named for the block ("retry", "add_ai_key", "add_prompt_checks"): an action whose id is that word or ends with it after a dot or colon. A move the view does not carry is not drawn (no button that does nothing). */
-export function checkActionsOf(ids: readonly string[], actions: readonly TaskViewAction[]): TaskViewAction[] {
- return ids.flatMap(id => { const want = id.replace(/-/gu, "_"), found = actions.find(action => { const have = action.id.replace(/-/gu, "_"); return have === want || have.endsWith(`.${want}`) || have.endsWith(`:${want}`); }); return found === undefined ? [] : [found]; });
+/** The words and the address of the one move that is Cloud's own: with no key connected, "Add a key" opens the project's Project AI screen (owner decision 12-13). */
+export const ADD_AI_KEY_LABEL = "Add a key";
+export const projectAiPath = (project: string): string => `/app/admin/product-ai?project=${encodeURIComponent(project)}&manage=1`;
+
+/**
+ * The moves Code named for the block (`actionIds`: "retry", "add_ai_key", "add_prompt_checks"), as buttons. A move the view carries (an action whose id is that word or ends with it after a dot or colon) is drawn as Code sent it, but "add_ai_key" is
+ * always the link to the project's AI screen (Code has no address for it). Cloud supplies two itself when the view carries none: "Add a key" (that link) and "Retry" (a press of the registry's `step.retry`; Code's door judges it again and says
+ * why not). "add_prompt_checks" is Code's alone: not carried, not drawn (no button that does nothing).
+ */
+export function checkActionsOf(ids: readonly string[], actions: readonly TaskViewAction[], project?: string): TaskViewAction[] {
+ return ids.flatMap(id => {
+  const want = id.replace(/-/gu, "_"), found = actions.find(action => { const have = action.id.replace(/-/gu, "_"); return have === want || have.endsWith(`.${want}`) || have.endsWith(`:${want}`); });
+  if (want === "add_ai_key") return project === undefined ? (found === undefined ? [] : [found]) : [{ ...found, id: "add_ai_key", label: found?.label ?? ADD_AI_KEY_LABEL, allowed: found?.allowed ?? true, href: projectAiPath(project) }];
+  if (found !== undefined) return [found];
+  return want === "retry" ? [{ id: "step.retry", label: "Retry", allowed: true }] : [];
+ });
 }

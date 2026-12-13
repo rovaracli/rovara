@@ -116,7 +116,7 @@ export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTas
    <H3 note={`${String(proof.pictures.length)} ${proof.pictures.length === 1 ? "page" : "pages"}, shown large. Click one to open it full size.`}>Before and after</H3>
    {proof.pictures.map((picture, index) => <PicturePair key={index} picture={picture} taskId={view.id} index={index} onOpen={onPicture} />)}
   </section>}
-  {promptChecks !== undefined && <PromptChecksProof checks={promptChecks} actions={[view.stop?.action, view.action, ...view.secondary].filter((action): action is NonNullable<typeof action> => action !== undefined)} presser={presser} onWords={onWords} />}
+  {promptChecks !== undefined && <PromptChecksProof checks={promptChecks} project={view.project.name} actions={[view.stop?.action, view.action, ...view.secondary].filter((action): action is NonNullable<typeof action> => action !== undefined)} presser={presser} onWords={onWords} />}
   <H3 note={`${checkCounts(proof.checks)}${proof.checks.length > 0 ? ". Commands are folded." : ""}`}>Checks</H3>
   {proof.checks.length === 0 ? <Text inherit component="p" c="dimmed">No checks have run yet.</Text> : <>
    {trouble.length > 0 && <Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{trouble.map((check, index) => <CheckRow key={index} check={check} taskId={view.id} />)}</Box>}

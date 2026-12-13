@@ -15,6 +15,7 @@
 import type { Route, RouteAnswer } from "./routes.js";
 import { CodeError, isCodeAnsweredWithoutBody } from "./code-client.js";
 import { isCodeRouteMissing } from "./core-task-actions.js";
+import { PromptChecksViewSchema } from "@agentx/contracts";
 
 const SESSION = "(ses_[0-9a-z]{20})";
 /** The action id as the contract spells it (task-view-action.ts TaskViewActionIdSchema). */
@@ -50,11 +51,23 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => typeof value === "object" && value !== null && !Array.isArray(value);
 const whole = (raw: string | null): number | undefined => (raw !== null && /^[0-9]{1,16}$/u.test(raw) && Number(raw) <= VERSION_MAX ? Number(raw) : undefined);
 
+/**
+ * The Proof tab's AI behaviour checks (`proof.promptChecks`), read with Code's own `PromptChecksViewSchema` (the schema reaches Node-only code, so it is read here and not in the browser): what the schema reads is what the page gets,
+ * and a block it cannot read is left out (the page then draws nothing, never a guess). Every other member of the view is passed on as sent.
+ */
+function withReadChecks(view: Obj): Obj {
+  const proof = view["proof"];
+  if (!isObj(proof) || proof["promptChecks"] === undefined) return view;
+  const read = PromptChecksViewSchema.safeParse(proof["promptChecks"]);
+  const { promptChecks: _sent, ...rest } = proof; void _sent;
+  return { ...view, proof: read.success ? { ...rest, promptChecks: read.data } : rest };
+}
+
 /** Code's answer as a view of `taskId`: `{ view }` or the view itself. Undefined when it is not a view of that task. */
 export function viewOf(raw: unknown, taskId: string): Obj | undefined {
   const view = isObj(raw) && isObj(raw["view"]) ? raw["view"] : raw;
   if (!isObj(view) || view["id"] !== taskId || typeof view["version"] !== "number" || !Number.isSafeInteger(view["version"]) || view["version"] < 0) return undefined;
-  return view;
+  return withReadChecks(view);
 }
 
 export const TASK_VIEW_ROUTES: Route[] = [
