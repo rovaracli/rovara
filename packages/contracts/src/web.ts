@@ -103,9 +103,7 @@ export * from "./project-lifecycle.js";
 export * from "./ticket-updates.js";
 export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
-// WIKI-CLOUD 1213: the reader's tree, history and settings reads are Code's own (`wiki-view.ts`, the vendored contracts). Named, because Code's module also holds the page freshness and source mark shapes that app-wiki.ts already exports.
-export { WIKI_AUTO_STATES, WIKI_HISTORY_MAX, WIKI_READERS_LINE, WIKI_TREE_GROUPS, WikiEstimateSchema, WikiHistoryEntrySchema, WikiHistoryResponseSchema, WikiSettingsResponseSchema, WikiTreeNodeSchema, WikiTreeResponseSchema } from "./wiki-view.js";
-export type { WikiEstimate, WikiHistoryEntry, WikiHistoryResponse, WikiSettingsResponse, WikiTreeNode, WikiTreeResponse } from "./wiki-view.js";
+export * from "./app-wiki-view.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
 export * from "./app-package-tokens.js";

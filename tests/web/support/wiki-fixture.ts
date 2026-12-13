@@ -1,7 +1,7 @@
 // The wiki a made-up project ("Beacon", four repos) has, in the shape Rovara Code's wiki read routes answer (Code W2 contract wiki-store.ts at 07cd73a5f; Cloud's mirror is
 // packages/contracts/src/app-wiki.ts). Used by the fake Code (tests/support/fake-code.ts, which re-exports it from tests/support/wiki-fixture.ts) and by the unit and browser tests. It lives under tests/web/support so the web tests' own TypeScript project can read it. Every name, number and line here is an example.
 import { WIKI_TRUST_LINE, type WikiBlock, type WikiFreshness, type WikiIndexResponse, type WikiPageFreshness, type WikiPageResponse, type WikiShownClaim, type WikiShownNote, type WikiSourcesResponse, type WikiSourceState } from "../../../packages/contracts/src/app-wiki.js";
-import { WIKI_READERS_LINE, type WikiHistoryResponse, type WikiSettingsResponse, type WikiTreeNode, type WikiTreeResponse } from "../../../packages/contracts/src/wiki-view.js";
+import { WIKI_READERS_LINE, type WikiHistoryResponse, type WikiSettingsResponse, type WikiTreeNode, type WikiTreeResponse } from "../../../packages/contracts/src/app-wiki-view.js";
 
 const DAY = 86_400_000;
 export const FIXTURE_NOW = Date.UTC(2026, 10, 17, 12);
@@ -121,13 +121,11 @@ export function wikiIndex(project: string, options: WikiFixtureOptions = {}): Wi
   };
 }
 
-/** Code's tree knows six page kinds (its `WikiPageKindSchema`); a fixture page of one of Cloud's extra kinds is a topic there. */
-const treeKindOf = (kind: Kind): WikiTreeNode["kind"] => (["overview", "repo", "module", "connections", "architecture", "topic"] as const).find((one) => one === kind) ?? "topic";
 const attentionOf = (def: Def): WikiTreeNode["attention"] => (def.flagged === true ? "disputed" : def.claims.some((c) => c.source === "changed") ? "changed" : "none");
 /** Code's page tree: groups in a fixed order, a repository's module pages under it. */
 export function wikiTree(project: string, options: WikiFixtureOptions = {}): WikiTreeResponse {
   if ((options.state ?? "ready") === "none" || options.state === "building") return { project, state: "empty", groups: [], pageCount: 0 };
-  const node = (def: Def): WikiTreeNode => ({ pageId: def.id, kind: treeKindOf(def.kind), title: def.title, summary: def.summary, order: def.order, ...(def.parent === undefined ? {} : { parentId: def.parent }), attention: attentionOf(def), children: DEFS.filter((child) => child.parent === def.id).map(node) });
+  const node = (def: Def): WikiTreeNode => ({ pageId: def.id, kind: def.kind, title: def.title, summary: def.summary, order: def.order, ...(def.parent === undefined ? {} : { parentId: def.parent }), attention: attentionOf(def), children: DEFS.filter((child) => child.parent === def.id).map(node) });
   const top = DEFS.filter((def) => def.parent === undefined);
   const groups = ([["overview", "Overview", (d: Def) => d.kind === "overview"], ["architecture", "Architecture", (d: Def) => d.kind === "architecture"], ["topics", "Topics", (d: Def) => d.kind === "topic"], ["repositories", "Repositories", (d: Def) => !["overview", "architecture", "topic", "connections"].includes(d.kind)], ["connections", "How the repos connect", (d: Def) => d.kind === "connections"]] as const)
     .map(([group, title, pick]) => ({ group, title, nodes: top.filter(pick).sort((a, b) => a.order - b.order).map(node) })).filter((group) => group.nodes.length > 0);

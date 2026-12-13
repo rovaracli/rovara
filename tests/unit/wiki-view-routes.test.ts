@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { answerListObject, freshnessAnswer, historyAnswer, indexAnswer, pageAnswer, settingsAnswer, treeAnswer } from "../../packages/cloud-server/src/index.js";
 import { WikiIndexResponseSchema, WikiPageResponseSchema } from "../../packages/contracts/src/app-wiki.js";
-import { WikiHistoryResponseSchema, WikiSettingsResponseSchema, WikiTreeResponseSchema } from "../../packages/contracts/src/wiki-view.js";
+import { WikiHistoryResponseSchema, WikiSettingsResponseSchema, WikiTreeResponseSchema } from "../../packages/contracts/src/app-wiki-view.js";
 import { AnswerListResponseSchema } from "../../packages/contracts/src/app-answers.js";
 import { wikiAnswers, wikiFreshness, wikiHistory, wikiIndex, wikiPage, wikiSettings, wikiTree } from "../web/support/wiki-fixture.js";
 

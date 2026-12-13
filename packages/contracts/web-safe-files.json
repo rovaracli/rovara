@@ -31,6 +31,7 @@
   "packages/contracts/src/app-setup-repair.ts",
   "packages/contracts/src/app-wiki-corrections.ts",
   "packages/contracts/src/app-wiki-setup.ts",
+  "packages/contracts/src/app-wiki-view.ts",
   "packages/contracts/src/app-wiki.ts",
   "packages/contracts/src/app-working-branches.ts",
   "packages/contracts/src/audit-search.ts",
@@ -143,6 +144,7 @@
   "packages/contracts/src/task-view-action.ts",
   "packages/contracts/src/task-view-core.ts",
   "packages/contracts/src/task-view.ts",
+  "packages/contracts/src/task-words.ts",
   "packages/contracts/src/task-workflow.ts",
   "packages/contracts/src/team-record-sources.ts",
   "packages/contracts/src/team-record.ts",
@@ -165,6 +167,5 @@
   "packages/contracts/src/web-hash.ts",
   "packages/contracts/src/web-init.ts",
   "packages/contracts/src/web.ts",
-  "packages/contracts/src/wiki-view.ts",
   "packages/contracts/src/workflow-dependencies.ts"
 ]
