@@ -17,7 +17,7 @@ import {
 } from "../../packages/contracts/src/code-contract-v0.js";
 import { DEVELOPER_EVENTS_MAX } from "../../packages/contracts/src/developer-tasks.js";
 import { taskPlanAnswer } from "../fixtures/code-answers.js";
-import { wikiIndex, wikiPage, wikiSearch, wikiSources, type WikiFixtureOptions } from "./wiki-fixture.js";
+import { wikiAnswers, wikiHistory, wikiIndex, wikiPage, wikiSearch, wikiSettings, wikiSources, wikiTree, type WikiFixtureOptions } from "./wiki-fixture.js";
 import { wikiMapOf, wikiSetupBuildView, type FakeWikiSetup } from "./wiki-setup-fixture.js";
 import { WIKI_SETUP_CODE_WORDS } from "../../packages/contracts/src/app-wiki-setup.js";
 import { createAuthP2Fake } from "./fake-code-auth-p2.js";
@@ -256,7 +256,7 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
   const wikiAnswer = (method: string, path: string, person: Person, body: unknown = {}, search: URLSearchParams = new URLSearchParams()): { status: number; body: unknown } | undefined => {
     const done = corrected(method, path, person, body);
     if (done !== undefined) return done;
-    const match = /^\/v1\/app\/projects\/([^/]+)\/wiki(?:\/(search|pages\/([^/]+)(\/sources|\/lessons)?))?$/u.exec(path);
+    const match = /^\/v1\/app\/projects\/([^/]+)\/wiki(?:\/(search|tree|history|settings|answers|pages\/([^/]+)(\/sources|\/lessons)?))?$/u.exec(path);
     if (match === null || method !== "GET") return undefined;
     const name = decodeURIComponent(match[1]!), set = wikis.get(name) ?? {};
     if (set.off) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
@@ -265,6 +265,11 @@ export async function startFakeCode(options: FakeCodeOptions = {}): Promise<Fake
     if (set.broken) return { status: 200, body: { project: "elsewhere" } };
     if (match[2] === undefined) return { status: 200, body: wikiIndex(name, set) };
     if (match[2] === "search") return { status: 200, body: wikiSearch(name, search.get("q") ?? "") };
+    // Batch WIKI-CODE's view contract: the tree, the build history, the settings drawer and the person's own earlier questions. A `legacy` Code (from before it) answers its unknown-route 404 for each.
+    if (match[2] === "tree" || match[2] === "history" || match[2] === "settings" || match[2] === "answers") {
+      if (set.legacy) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
+      return { status: 200, body: match[2] === "tree" ? wikiTree(name, set) : match[2] === "history" ? wikiHistory(name, set) : match[2] === "settings" ? wikiSettings(name, set) : wikiAnswers() };
+    }
     const id = decodeURIComponent(match[3]!);
     // Lead 4 L4-LP3W: the team's lessons for a page's area: the module page and the repository page have one; any other page has no area.
     if (match[4] === "/lessons") return wikiPage(name, id, set) === undefined ? { status: 404, body: { error: { code: "NOT_FOUND", message: "page not found" } } } : { status: 200, body: teamLessonsOf(name, id) };

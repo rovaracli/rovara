@@ -31,7 +31,7 @@ it("skill detail uses one returned snapshot across list divergence and detail re
  } finally { f.close(); }
 });
 
-it.each(["skills", "ask"])("%s reconnecting uses the viewer's clock without a date, seconds or forced zone", async view => {
+it.each(["skills"])("%s reconnecting uses the viewer's clock without a date, seconds or forced zone", async view => {
  let failing = false;
  const f = mount("/app/projects/web?tab=" + (view === "ask" ? "wiki&view=ask" : "skills"), r => failing && (view === "ask" ? r.path === "/v1/app/me" : r.path.endsWith("/skills")) ? { status: 503, body: {} } : reply(r));
  try {

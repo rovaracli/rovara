@@ -28,3 +28,5 @@
 .rv-wikis-upkeep ul { margin: 0; padding-left: 1.25rem; }
 .rv-wikis-paused { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--rv-border-strong, currentColor); border-radius: 6px; }
 .rv-wikis-paused p { margin: 2px 0; }
+/* In the reader's settings drawer the build row sits in a card: its blocks (text, then the buttons) get the same breathing room as the cards above it. */
+.rv-wsr-card .rv-wikis section > * + * { margin-top: var(--rv-space-3, 0.75rem); }

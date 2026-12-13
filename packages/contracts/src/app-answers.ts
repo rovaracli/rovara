@@ -40,6 +40,8 @@ export const AnswerAskBodySchema = z.object({
   threadId: z.string().regex(ANSWER_THREAD_PATTERN).optional(),
   context: z.string().max(300).regex(NO_CONTROL).optional(),
   taskId: z.string().regex(TASK_ID).optional(),
+  /** "Ask about this page": the wiki page the person is reading. It only tells the model where to start. */
+  pageId: z.string().regex(PAGE_ID).optional(),
 }).strict();
 export type AnswerAskBody = z.infer<typeof AnswerAskBodySchema>;
 
@@ -89,6 +91,22 @@ export const AnswerHistoryResponseSchema = z.object({
   more: z.boolean(),
 }).strict();
 export type AnswerHistoryResponse = z.infer<typeof AnswerHistoryResponseSchema>;
+
+/** Code `GET .../projects/{project}/wiki/answers` (batch WIKI-CODE): this person's own retained questions on the project, newest first. `wikiPages` are page ids. */
+export const AnswerListResponseSchema = z.object({
+  entries: z.array(z.object({
+    answerId: z.string().regex(ANSWER_ID_PATTERN),
+    threadId: z.string().regex(ANSWER_THREAD_PATTERN).optional(),
+    question: z.string().max(2_000).regex(NO_CONTROL_BUT_NEWLINES),
+    answer: z.string().max(ANSWER_TEXT_MAX).regex(NO_CONTROL_BUT_NEWLINES),
+    outcome: z.enum(["answered", "partly", "not_found"]),
+    createdAt: z.string().datetime(),
+    sources: z.array(AnswerCitationSchema).max(ANSWER_SOURCES_MAX),
+    wikiPages: z.array(z.string().regex(PAGE_ID)).max(20),
+  }).strict()).max(200),
+  more: z.boolean(),
+}).strict();
+export type AnswerListResponse = z.infer<typeof AnswerListResponseSchema>;
 
 export const AnswerActionSchema = z.object({
   kind: z.literal("quick_task"),

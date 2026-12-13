@@ -20,8 +20,8 @@ export const T = {
   FORECAST_LEDE_VIEWER: "Rovara reads your repos and writes a wiki for people to read. Agents only get it if a project admin turns on Give the wiki to agents. A project admin builds it. Here is what it expects to write.",
   FORECAST_PARTIAL: "This forecast rests on a map that is not whole, so the real number of pages may be higher.",
   TOTAL: "Total, with the overview and the cross-repo pages",
-  SPENDS_NO_KEY: "To build the wiki, connect an AI key first. A build then counts against this project's monthly limit, has its own limit, and keeps the pages it finishes. There is no cost figure yet: the first build measures it.",
-  SPENDS: "Building uses your AI key and counts against this project's monthly limit. The build has its own limit and keeps the pages it finishes. There is no cost figure yet: the first build measures it.",
+  SPENDS_NO_KEY: "To build the wiki, connect an AI key first. A build then counts against this project's monthly limit, has its own limit, and keeps the pages it finishes.",
+  SPENDS: "Building uses your AI key and counts against this project's monthly limit. The build has its own limit and keeps the pages it finishes.",
   FREE_MAP: "Mapping the files is free and uses no AI. Module pages start with the most active parts of the code. Secret-shaped files such as .env are skipped.",
   BUILD: "Build the wiki",
   // Why Build cannot start, in the words of what the reads serve (each is shown beside a disabled Build).

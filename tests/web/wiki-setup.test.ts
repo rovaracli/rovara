@@ -104,9 +104,8 @@ describe("before a build", () => {
     expect(screen.getByTestId("wiki-setup-forecast").textContent).not.toContain("for people and agents");
     expect(calls(f, "POST", ROOT + "/wiki-map")[0]!.body).toEqual({});
     expect(screen.getByTestId("wiki-forecast-pages").textContent).toBe("24");
-    // The forecast and the build say pages and no dollar figure (the upkeep cap below is the one place that names dollars: it is a limit a person sets).
+    // Without the reader's drawer (which passes Code's estimate sentence) the forecast names no dollar figure.
     expect(screen.getByTestId("wiki-setup-forecast").textContent).not.toMatch(/\$|dollar/iu);
-    expect(li.textContent).toContain("There is no cost figure yet");
     expect(screen.getByTestId("wiki-forecast-partial").textContent).toContain("real number of pages may be higher");
     expect(li.textContent).toContain("(partial: the code host cut a listing)");
     f.close();
@@ -285,7 +284,7 @@ describe("while and after a build", () => {
     expect(within(report).getByText("Sentences dropped").nextSibling!.textContent).toBe("3");
     expect(screen.getByTestId("wiki-setup-skipped").textContent).toBe("Skipped: 13 generated or vendored files, 3 lock files, 34 images and other binary files, 2 secret-shaped files (never read).");
     expect(li.textContent).toContain("web/dist");
-    expect(screen.getByTestId("wiki-setup-open").getAttribute("href")).toBe("/app/projects/web?tab=wiki");
+    expect(screen.getByTestId("wiki-setup-open").getAttribute("href")).toBe("/app/projects/web/wiki");
     expect(li.getAttribute("data-state")).toBe("done");
     f.close();
   });

@@ -79,7 +79,7 @@ export function Header({ trail, meta }: { trail: readonly string[]; meta?: strin
  const below = trail[0] === "Wiki" && trail.length > 1 && meta !== undefined;
  if (!below && (meta === undefined || meta === "")) return <></>;
  return <Stack gap={4}>
-  {below && <MantineButton component={Link} to="?tab=wiki" variant="subtle" size="compact-sm" w="fit-content">Back to Wiki</MantineButton>}
+  {below && <MantineButton component={Link} to="?" variant="subtle" size="compact-sm" w="fit-content">Back to Wiki</MantineButton>}
   {meta !== undefined && meta !== "" && <Text size="sm" c="dimmed">{meta}</Text>}
  </Stack>;
 }

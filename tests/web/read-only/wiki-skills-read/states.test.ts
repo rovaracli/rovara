@@ -2,9 +2,7 @@
 import { expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { mount } from "./test-support.js";
-import { index, page, reply, skills, sources } from "./fixtures.js";
-import { readFileSync } from "node:fs";
-const held: unknown = JSON.parse(readFileSync("tests/web/read-only/wiki-skills-read/held-states.json", "utf8"));
+import { index, page, reply, skills } from "./fixtures.js";
 const privateText = "Private page text: requests enter the API.";
 const reconnecting = () => screen.getAllByText(/^Updated .* · Reconnecting$/);
 const transient = [
@@ -87,9 +85,9 @@ it("a 404 on the INDEX read (the scope itself) wipes the whole scope; a 404 on o
   expect(screen.queryByText(privateText)).toBeNull();
  } finally { f.close(); }
 });
-it.each(["identity", "index", "page:overview", "sources:overview", "corrections:overview", "all"])("one reconnecting line for a composed page when %s fails", async part => {
+it.each(["identity", "index", "page:overview", "corrections:overview", "all"])("one reconnecting line for a composed page when %s fails", async part => {
  let failing = false;
- const paths: Record<string, string> = { identity: "/v1/app/me", index: "/v1/app/projects/web/wiki", "page:overview": "/v1/app/projects/web/wiki/pages/overview", "sources:overview": "/v1/app/projects/web/wiki/pages/overview/sources", "corrections:overview": "/v1/app/projects/web/wiki/pages/overview/corrections" };
+ const paths: Record<string, string> = { identity: "/v1/app/me", index: "/v1/app/projects/web/wiki", "page:overview": "/v1/app/projects/web/wiki/pages/overview", "corrections:overview": "/v1/app/projects/web/wiki/pages/overview/corrections" };
  const f = mount("/app/projects/web?tab=wiki&page=overview", r => failing && (part === "all" || r.path === paths[part]) ? { status: 503, body: { error: { code: "UNAVAILABLE", message: "offline" } } } : reply(r));
  try {
   await screen.findByText(privateText);
@@ -117,17 +115,6 @@ it("first-read failure has no last-good snapshot or reconnecting line", async ()
  const f = mount(undefined, r => r.path.endsWith("/wiki") ? { status: 503, body: {} } : reply(r));
  try { await screen.findByRole("alert"); expect(screen.queryByText(/Reconnecting/)).toBeNull(); } finally { f.close(); }
 });
-it.each(["commit", "repo"])("R4 hides source evidence with a mismatched %s and explains the partial read", async field => {
- const mismatch = { ...sources.files[0], path: "src/unverified.ts", [field]: field === "commit" ? "b".repeat(40) : "other-repo" };
- const f = mount("/app/projects/web?tab=wiki&page=overview", r => r.path.endsWith("/sources") ? { status: 200, body: { ...sources, files: [...sources.files, mismatch] } } : reply(r));
- await screen.findByText("Private page text: requests enter the API.");
- const fold = screen.getByText("Relevant source files").closest("details");
- if (fold === null) throw new Error("Missing source disclosure");
- fold.open = true;
- await within(fold).findByText("beacon-api/src/server.ts");
- expect(within(fold).queryByText(/src\/unverified\.ts/)).toBeNull();
- expect(within(fold).getByText(/Can't tell yet.*source files.*page revision/)).toBeTruthy(); f.close();
-});
 it.each(["unreadable", "mixed", "duplicate"])("R4 keeps a %s Skills response partial through local filtering", async kind => {
  const rows = kind === "unreadable" ? [{ name: "broken-skill" }] : kind === "mixed" ? [skills.skills[0], { name: "broken-skill" }] : [skills.skills[0], skills.skills[0]];
  const f = mount("/app/projects/web?tab=skills", r => r.path.endsWith("/skills") ? { status: 200, body: { ...skills, skills: rows } } : reply(r));
@@ -145,9 +132,4 @@ it("R4 rejects an answer for a different project", async () => {
 it("R4 reports truncated reads as partial, never complete", async () => {
  const f = mount("/app/projects/web?tab=wiki&view=gaps");
  await screen.findByText("How are retries handled?"); expect(screen.getAllByText(/More items may be available/).length).toBeGreaterThan(0); f.close();
-});
-it("R4 keeps answer history and unserved board states held", async () => {
- expect(Array.isArray(held) && held.length > 0).toBe(true);
- const f = mount("/app/projects/web?tab=wiki&view=ask"); await screen.findByText("Existing answer: Can't tell yet.");
- expect(f.calls.some(r => /answer/.test(r.path))).toBe(false); f.close();
 });

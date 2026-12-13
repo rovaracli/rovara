@@ -16,41 +16,41 @@ async function violations(page: Page, contrast = false): Promise<string[]> {
   }, contrast);
 }
 
-test("the Wiki opens at its index, then a page of section cards with source chips, a code-host link and the trust line", async ({ page }) => {
+test("the Wiki link in the project header opens the reader: a page tree, the overview with numbered sources, the trust line", async ({ page }) => {
   const wiki = new WikiPage(page);
-  await wiki.open(PROJECT);
-  await expect(wiki.heading(`What Rovara knows about ${PROJECT}`)).toBeVisible();
-  // One project frame: the name, the repository and the one tab row are the project page's, with Wiki the selected tab; the wiki draws no breadcrumb or second tab row.
-  await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
-  await expect(wiki.tab).toHaveAttribute("aria-selected", "true");
+  await page.goto(ROUTES.project(PROJECT));
   await expect(page.getByRole("tablist", { name: "Project" }).getByRole("tab")).toHaveText(["Tasks", "Setup", "Settings"]);
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
-  await expect(wiki.rows.first()).toBeVisible();
-  expect(await violations(page)).toEqual([]);
-  await wiki.root.getByRole("link", { name: "Product overview" }).first().click();
-  await expect(page).toHaveURL(/page=overview/u);
+  await wiki.headerLink.click();
+  await expect(page).toHaveURL(/\/wiki$/u);
   await expect(wiki.heading("Product overview").first()).toBeVisible();
+  await expect(wiki.rows.first()).toBeVisible();
   await expect(wiki.root).toContainText("Written by Rovara from the code. It can be wrong. The code is the truth.");
-  await expect(wiki.root.getByText("Source found").first()).toBeVisible();
+  await expect(wiki.root.getByRole("button", { name: /^Source 1: /u })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 
-test("the source fold lists the cited files (a code-host link only for a repository the project lists)", async ({ page }) => {
+test("a numbered mark opens the exact file and lines; the right column lists the same sources", async ({ page }) => {
   const wiki = new WikiPage(page);
   await wiki.open(PROJECT, "beacon-api--billing");
   await expect(wiki.heading("What it does")).toBeVisible();
-  // The pretend project lists none of the wiki's repositories, so no code-host link is built (never from wiki text).
-  await expect(wiki.root.getByRole("link", { name: /Open on/u })).toHaveCount(0);
-  await wiki.root.getByText("Relevant source files").click();
-  await expect(wiki.root.getByRole("list", { name: "Source files" })).toContainText("beacon-api/src/billing/charge.ts");
+  // A number can be shown more than once (two sentences resting on the same lines); the first one opens.
+  await wiki.root.getByRole("button", { name: /^Source 1: /u }).first().click();
+  await expect(page.getByRole("dialog", { name: /^Source 1/u })).toContainText("beacon-api/src/billing/charge.ts");
+  await page.keyboard.press("Escape");
+  await expect(wiki.root.getByRole("region", { name: /^Sources \(/u })).toContainText("beacon-api/src/billing/charge.ts");
+  await expect(wiki.root.getByRole("region", { name: "History" })).toBeVisible();
+  // A source number in the right column jumps to the sentence: its mark takes the focus.
+  await wiki.root.getByRole("region", { name: /^Sources \(/u }).getByRole("button", { name: "Go to source 3 in the text" }).click();
+  await expect(wiki.root.getByRole("button", { name: /^Source 3: /u })).toBeFocused();
 });
 
 test("a stale, not-found and marked-wrong claim says so on its section; pinned notes show with their approval", async ({ page }) => {
   const wiki = new WikiPage(page);
   await wiki.open(PROJECT, "beacon-api--billing");
   await expect(wiki.section("What it does")).toContainText("Disputed");
-  await expect(wiki.root.getByText("Source changed").first()).toBeVisible();
-  await expect(wiki.root.getByText("Source not found").first()).toBeVisible();
+  await expect(wiki.root.getByText("May be out of date").first()).toBeVisible();
+  // A section that is Disputed shows that chip alone; the missing source is still said in the Sources list (and in the mark's card).
+  await expect(wiki.root.getByRole("region", { name: /^Sources \(/u }).getByText("Not found", { exact: true })).toBeVisible();
   await expect(wiki.root.getByRole("group", { name: "Note from Priya" })).toContainText("Agents get it after a maintainer approves it, when the wiki is given to agents.");
   await expect(wiki.root.getByRole("group", { name: "Note from Sam" })).toContainText("Pinned for people, and for agents when the wiki is given to them.");
   // Priya is an administrator: she is offered the corrections (C1): one Mark wrong on each section that has an unmarked claim.
@@ -64,7 +64,7 @@ test("the index opens another page, keeps it in the address and the browser Back
   await expect(wiki.heading("Glossary").first()).toBeVisible();
   await expect(page).toHaveURL(/page=glossary/u);
   await page.goBack();
-  await expect(wiki.heading(`What Rovara knows about ${PROJECT}`)).toBeVisible();
+  await expect(wiki.heading("Product overview").first()).toBeVisible();
 });
 
 test("search looks through titles, summaries and page text, and says so when nothing matches", async ({ page }) => {
@@ -72,7 +72,7 @@ test("search looks through titles, summaries and page text, and says so when not
   await wiki.open(PROJECT);
   await expect(wiki.rows.first()).toBeVisible();
   await wiki.search.fill("refund");
-  const results = wiki.root.getByRole("list", { name: "Search results" });
+  const results = wiki.root.getByTestId("wiki-results");
   await expect(results).toContainText("billing");
   await results.getByRole("link", { name: /billing/u }).first().click();
   await expect(wiki.heading("billing").first()).toBeVisible();
@@ -91,19 +91,31 @@ test("empty and edge states: no wiki yet, a build running, a stopped build, and 
   const wiki = new WikiPage(page);
   await setWiki(page, PROJECT, { state: "none" });
   await wiki.open(PROJECT);
-  await expect(wiki.root).toContainText("No wiki pages yet.");
+  await expect(wiki.root).toContainText("No wiki yet");
   expect(await violations(page)).toEqual([]);
   await setWiki(page, PROJECT, { state: "building" });
   await page.reload();
-  await expect(wiki.root).toContainText("No wiki pages yet. The first build is running.");
+  await expect(wiki.root.getByTestId("wiki-freshness")).toBeVisible();
   await setWiki(page, PROJECT, { state: "stopped" });
   await page.reload();
-  await expect(wiki.root).toContainText("Last build: stopped");
+  await expect(wiki.root.getByTestId("wiki-freshness")).toBeVisible();
   await setWiki(page, PROJECT, { off: true });
   await page.goto(ROUTES.project(PROJECT));
+  await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
+  await expect(wiki.headerLink).toHaveCount(0);
   await page.goto(`${ROUTES.project(PROJECT)}?tab=setup`);
-  await expect(wiki.tab).toHaveAttribute("aria-selected", "true");
-  await expect(wiki.sectionHeading).toHaveCount(0);
+  await expect(wiki.summaryRow).toHaveCount(0);
+});
+
+test("the settings drawer shows the estimate and the last build's real cost, and the freshness line says how current the wiki is", async ({ page }) => {
+  const wiki = new WikiPage(page);
+  await wiki.open(PROJECT);
+  await expect(wiki.root.getByTestId("wiki-freshness")).toContainText("Up to date as of");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const drawer = page.getByRole("dialog", { name: "Wiki settings" });
+  await expect(drawer.getByTestId("wiki-estimate")).toContainText("Capped at");
+  await expect(drawer.getByTestId("wiki-last-build")).toContainText("$13.20");
+  expect(await violations(page)).toEqual([]);
 });
 
 test("a person with a role on the project (Sam) reads the wiki too", async ({ page }) => {

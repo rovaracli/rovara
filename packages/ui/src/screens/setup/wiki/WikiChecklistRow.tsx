@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { WIKI_SETUP_CODE_WORDS } from "@agentx/contracts/web";
 import { fixedWikiSetupWords, useWikiSetupApi, wikiSetupAbsent, wikiSetupKey, type WikiSetupBuild, type WikiSetupMap, type WikiSetupMapView } from "../../../api/wiki-setup.js";
 import { ApiError } from "../../../api/errors.js";
+import { paths } from "../../../paths.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../../admin/models/ChangeModelLink.js";
 import { servedReadState } from "../../../api/served-read.js";
 import { Button } from "../../../design/Button.js";
@@ -31,7 +32,7 @@ function Facts({ items }: { items: Array<[string, string | number]> }) {
   return <dl className="rv-wikis-facts">{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
-function Forecast({ map, canManage, mayBuild, keyMissing, chipsOn, onChip, notes, onNotes, disabled }: { map: WikiSetupMap; keyMissing: boolean; mayBuild: boolean; canManage: boolean; chipsOn: (id: string, fallback: boolean) => boolean; onChip: (id: string, on: boolean) => void; notes: string; onNotes: (value: string) => void; disabled: boolean }) {
+function Forecast({ map, canManage, mayBuild, keyMissing, chipsOn, onChip, notes, onNotes, disabled, estimateLine }: { /** Code's own sentence about what a build is expected to cost and its cap (the reader's settings drawer gives it). */ estimateLine?: string | undefined; map: WikiSetupMap; keyMissing: boolean; mayBuild: boolean; canManage: boolean; chipsOn: (id: string, fallback: boolean) => boolean; onChip: (id: string, on: boolean) => void; notes: string; onNotes: (value: string) => void; disabled: boolean }) {
   const first = map.chips.filter((chip) => chip.kind === "write_first"), skip = map.chips.filter((chip) => chip.kind !== "write_first");
   const chipGroup = (title: string, chips: typeof map.chips) => chips.length === 0 ? null : (
     <fieldset className="rv-wikis-chips" disabled={!canManage || disabled}><legend>{title}</legend>
@@ -56,11 +57,12 @@ function Forecast({ map, canManage, mayBuild, keyMissing, chipsOn, onChip, notes
       </div>
     </details>
     <p className="rv-muted">{keyMissing ? T.SPENDS_NO_KEY : T.SPENDS}</p>
+    {estimateLine !== undefined && <p data-testid="wiki-forecast-estimate"><VisibleText text={estimateLine} /></p>}
     <p className="rv-muted">{T.FREE_MAP}</p>
   </>;
 }
 
-export function WikiChecklistRow({ project, companyAdmin, alone = false, startOpen = false, bare = false, upkeep = true }: { project: string; companyAdmin: boolean; /** `false` leaves out the Nightly upkeep switch (the Wiki tab does: upkeep is a setting, so it lives in the project's Settings). */ upkeep?: boolean; /** Only the body: the Setup tab's "Also for this project" row names it and opens it. */ bare?: boolean; /** On its own (a finished checklist leaves the project page): the row brings its own list. */ alone?: boolean; /** Open before any build (the Wiki tab's empty state shows the row to build from). */ startOpen?: boolean }) {
+export function WikiChecklistRow({ project, companyAdmin, alone = false, startOpen = false, bare = false, upkeep = true, estimateLine }: { project: string; companyAdmin: boolean; /** Code's estimate sentence for the build (the reader's drawer passes it): shown with the forecast, where the build starts. */ estimateLine?: string | undefined; /** `false` leaves out the Nightly upkeep switch (the Wiki tab does: upkeep is a setting, so it lives in the project's Settings). */ upkeep?: boolean; /** Only the body: the Setup tab's "Also for this project" row names it and opens it. */ bare?: boolean; /** On its own (a finished checklist leaves the project page): the row brings its own list. */ alone?: boolean; /** Open before any build (the Wiki tab's empty state shows the row to build from). */ startOpen?: boolean }) {
   const api = useWikiSetupApi(), query = useQueryClient();
   const build = useQuery({ queryKey: wikiSetupKey(project, "build"), queryFn: () => api.build(project), retry: false, refetchInterval: (current) => (current.state.data?.status === "running" ? 4_000 : false) });
   const map = useQuery({ queryKey: wikiSetupKey(project, "map"), queryFn: () => api.map(project), retry: false, staleTime: 60_000 });
@@ -145,7 +147,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
         : map.isError ? <p role="status" data-testid="wiki-setup-map-error"><VisibleText text={wikiSetupAbsent(map.error) ? T.MAP_UNAVAILABLE : fixedWikiSetupWords(map.error, T.UNAVAILABLE)} /></p>
         : ready === undefined ? <><p>{canManage ? T.NO_MAP : T.NO_MAP_VIEWER}</p>{canManage && <Button variant="primary" busy={busy === "map"} data-testid="wiki-setup-map" onClick={mapFiles}>{T.MAP_FILES}</Button>}</>
         : <>
-          <Forecast map={ready} canManage={canManage} mayBuild={view.canManage} keyMissing={keyMissing} chipsOn={chipsOn} onChip={(id, on) => { setTouched((now) => ({ ...now, [id]: on })); }} notes={notes} onNotes={(value) => { setNotes(value.replace(/(?!\n)[\p{Cc}\p{Cf}]/gu, "")); }} disabled={busy !== undefined} />
+          <Forecast estimateLine={estimateLine} map={ready} canManage={canManage} mayBuild={view.canManage} keyMissing={keyMissing} chipsOn={chipsOn} onChip={(id, on) => { setTouched((now) => ({ ...now, [id]: on })); }} notes={notes} onNotes={(value) => { setNotes(value.replace(/(?!\n)[\p{Cc}\p{Cf}]/gu, "")); }} disabled={busy !== undefined} />
           {canManage && <div className="rv-wikis-actions">
             <Button variant="primary" busy={busy === "build"} disabled={keyMissing || ready.forecast.pages === 0} data-testid="wiki-setup-build" onClick={start}>{T.BUILD}</Button>
             <Button busy={busy === "map"} data-testid="wiki-setup-map" onClick={mapFiles}>{T.MAP_AGAIN}</Button>
@@ -170,7 +172,7 @@ export function WikiChecklistRow({ project, companyAdmin, alone = false, startOp
         {skipped !== undefined && <p className="rv-muted" data-testid="wiki-setup-skipped">{T.SKIPPED}: {skipped}.</p>}
         {folders.length > 0 && <details className="rv-wikis-matters"><summary>{T.SKIPPED_FOLDERS}</summary><ul>{folders.map((folder) => <li key={folder}><code><VisibleText text={folder} /></code></li>)}</ul></details>}
       </div>}
-      {hasPages && <p><Link className="rv-button rv-button-secondary" data-testid="wiki-setup-open" to={`/app/projects/${encodeURIComponent(project)}?tab=wiki`}>{T.OPEN}</Link></p>}
+      {hasPages && <p><Link className="rv-button rv-button-secondary" data-testid="wiki-setup-open" to={paths.projectWiki(project)}>{T.OPEN}</Link></p>}
     </section>;
   }
 

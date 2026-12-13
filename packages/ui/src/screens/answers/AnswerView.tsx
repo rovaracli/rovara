@@ -9,6 +9,7 @@ import { NOT_RIGHT_WORDS, type AnswerCitation, type AnswerResponse } from "@agen
 import { createAnswersApi } from "../../api/answers.js";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { paths } from "../../paths.js";
 import { hostLink } from "../project/wiki/wiki-model.js";
 import { A, breakAfterSeparators, headline, pieces } from "./answer-text.js";
 import "../../design/parts/chips-buttons.css";
@@ -68,7 +69,7 @@ export function AnswerView({ project, answer, repositories, onStart, starting, n
   const text = useMemo<ReactNode>(() => pieces(answer.text, sources.length).map((piece, index) => piece.kind === "text"
    ? <VisibleText key={index} text={piece.text} />
    : <sup key={index}><a href={"#" + sourcePrefix + (piece.n <= 4 ? "" : "all-") + String(piece.n)} aria-label={"Source " + String(piece.n)}>[{piece.n}]</a></sup>), [answer.text, sources.length, sourcePrefix]);
-  const wikiLink = (id: string, title: string) => <Link to={`/app/projects/${encodeURIComponent(project)}?tab=wiki&page=${encodeURIComponent(id)}`}><VisibleText text={title} /></Link>;
+  const wikiLink = (id: string, title: string) => <Link to={`${paths.projectWiki(project)}?page=${encodeURIComponent(id)}`}><VisibleText text={title} /></Link>;
   const source = (cite: AnswerCitation) => { const href = link(cite); return <li key={cite.n} id={sourcePrefix + "all-" + String(cite.n)}>[{cite.n}] {href === undefined ? <code className={kindClass(cite)}><Place cite={cite} /></code> : <a href={href} target="_blank" rel="noopener noreferrer"><code className={kindClass(cite)}><Place cite={cite} /></code></a>}</li>; };
   const hasMore = sources.length > shown.length || answer.wikiPages.length > 1 || answer.unconfirmed.length > 0;
   return (
