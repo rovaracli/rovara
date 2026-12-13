@@ -195,12 +195,31 @@ describe("the buttons are the view's own actions", () => {
   expect(request!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.approve`);
   expect(request!.body).toMatchObject({ version: 7 });
  });
- it("Ask for changes opens the message box under the card, in place, and posts nothing to the door", () => {
-  const fake = draw(view("plan-approval-card"));
+ it("Ask for changes opens a \"What should change?\" form in the card, sends nothing until it is answered, and then presses plan.request-changes with the reason", async () => {
+  const fake = draw(view("plan-approval-card"), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
   expect(pressed(fake)).toHaveLength(0);
+  // The decision is made by the action, not by a note: no message box opens under the card.
+  expect(screen.queryByTestId("task-view-message")).toBeNull();
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
-  expect(box().nextElementSibling?.getAttribute("data-testid")).toBe("task-view-message");
+  const why = within(screen.getByTestId("plan-card-field-changes-reason")).getByRole("textbox", { name: /What should change\?/u });
+  fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Say what should change.");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(why, { target: { value: "Also cover cancelled orders." } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.request-changes`);
+  expect(pressed(fake)[0]!.body).toMatchObject({ version: 7, values: { reason: "Also cover cancelled orders." } });
+  expect(pressed(fake).some(request => request.path.endsWith("/task-messages"))).toBe(false);
+ });
+ it("Go back closes the Ask for changes form without sending", () => {
+  const fake = draw(view("plan-approval-card"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
+  fireEvent.click(screen.getByTestId("plan-card-changes-cancel"));
+  expect(screen.queryByTestId("plan-card-field-changes-reason")).toBeNull();
+  expect(within(box()).getByRole("button", { name: "Ask for changes" })).toBeTruthy();
+  expect(pressed(fake)).toHaveLength(0);
  });
  it("a button this reader may not press stays, locked with Code's reason, and shows no button Code did not send", () => {
   draw(view("plan-approval-card", { action: { id: "plan.approve", label: "Approve", allowed: false, whyNot: "A requester may not approve their own plan." }, secondary: [] }));

@@ -15,7 +15,7 @@ import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
 import { ASK_CHANGES_WORDS, MESSAGE_LABEL, messageEchoWords } from "../session/stream/task-message-words.js";
-import { ActionBox, StageTrack, decidesHere, StatusPill, needsWords, type Presser } from "./parts.js";
+import { ActionBox, StageTrack, decidesHere, StatusPill, opensBox, type Presser } from "./parts.js";
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
@@ -100,15 +100,17 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
    return answer;
   },
  };
- // A press that needs the person's own words (request changes, answer) goes to the message box, which is the action door's text path (5.6).
- // While a card asks for a decision the box is not on the page until "Ask for changes" (or another press that needs words) is pressed; it then opens under the card and takes focus.
+ // A press that needs the person's own words (answer, a message about a pull request) goes to the message box, the task message's text path. A press with a typed value of its own (request changes on a plan, Reject) never does: it opens a form of its
+ // own beside its button (parts.tsx `typedFieldsOf`) and the value is sent with the press. While a card asks for a decision the box is not on the page until a press that writes in it is made; it then opens under the card and takes focus.
  const [asked, setAsked] = useState(false), [echo, setEcho] = useState<string>(), focusBox = useRef(false);
  const toWords = useCallback(() => { focusBox.current = true;setEcho(undefined);setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(sourceLinkOf(view.source));
- const asks = [view.action, ...view.secondary].some(action => action !== undefined && needsWords(action));
+ // Only a press that goes to the message box counts here: "Ask for changes" on a plan and Reject are decided by the action itself, with the typed reason in a form of their own (parts.tsx `typedFieldsOf`), so no box opens for them.
+ const merging = view.wait?.code === "READY_TO_MERGE";
+ const asks = [view.action, ...view.secondary].some(action => action !== undefined && opensBox(action, merging));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  // A pull request that is ready to merge takes asks for changes (Code says so: `canMessage`) and nothing is running: Code offers no button that opens the box there, so the box sits under the card beside Merge.
@@ -116,7 +118,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
  // A grown change whose reviews need a person (Code's `REVIEW_FINDINGS` wait with only Close to press): the reviews cannot be asked again from here, so asking for changes is how a new version gets new reviews. Code offers no button that opens the box
  // there, so the box sits under the card, as it does beside Merge.
- const merging = view.wait?.code === "READY_TO_MERGE", growthAsk = view.status === "needs_you" && view.wait?.code === "REVIEW_FINDINGS" && card === undefined && !asks && askPr !== undefined, pullRequestAsk = merging || growthAsk;
+ const growthAsk = view.status === "needs_you" && view.wait?.code === "REVIEW_FINDINGS" && card === undefined && !asks && askPr !== undefined, pullRequestAsk = merging || growthAsk;
  const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked || (pullRequestAsk && !asks));
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
  // An open pull request this person may not ask changes of in the app (Code says so: `canMessage` false): the way to ask is a comment on the pull request, said where the box would be, never nothing.

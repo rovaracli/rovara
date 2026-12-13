@@ -57,6 +57,10 @@ export interface Presser {
  press(action: TaskViewAction, confirmed?: boolean, extras?: PressExtras): Promise<PressAnswer | undefined>;
 }
 const WRITES_IN_THE_BOX = /(?:^|[._-])(?:request-changes|answer|send-back|message)$/u;
+/** An approval of a document the page has no card for: Code may still ask for the person's reason (a design, a high risk plan), and says so in its refusal (`TASK_ACTION_NEEDS_INPUT`); the page then asks for it and sends it as `reason`. */
+const APPROVES_WITH_REASON = /(?:^|[._-])approve$/u;
+const NEEDS_INPUT = "TASK_ACTION_NEEDS_INPUT";
+const WHY_APPROVE = { label: "Why approve it?", missing: "Say why you are approving this plan." } as const;
 export const needsWords = (action: TaskViewAction): boolean => WRITES_IN_THE_BOX.test(action.id);
 
 /** The confirm Code showed, as lines: its title, then each line of it on its own (a "- " line is a reason, a bullet under the risk line above it). */
@@ -82,13 +86,15 @@ function ConfirmList({ lines }: { lines: NonNullable<Extract<PressPending, { kin
 export function ActionButton({ action, presser, primary, onWords, form, wide = false }: { action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void; form?: PressForm | undefined; wide?: boolean }) {
  const [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>(), confirmRef = useRef<HTMLButtonElement>(null), errorId = useId();
  // Code held the last press: for the person's confirmation (its sentence, then the confirm step sends `confirmed`), or for an approval (who can approve; the button stays to press again).
- const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>();
+ const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>(), [why, setWhy] = useState<string>();
  useEffect(() => { if (asking) confirmRef.current?.focus(); }, [asking]);
  useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
  async function go(confirmed = false) {
-  if (needsWords(action)) { onWords();return; }
+  // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
+  if (form === undefined && needsWords(action)) { onWords();return; }
   // The form (a plan approval's reason and acceptances) must be whole before anything is sent; what is missing is said beside the button.
-  const given = form?.();
+  let given = form?.();
+  if (form === undefined && why !== undefined) { const said = why.trim(); if (said === "") { setError(WHY_APPROVE.missing);return; }given = { values: { reason: said } }; }
   if (given !== undefined && "missing" in given) { setError(given.missing);return; }
   // The yes to a confirm counts only for the confirm Code showed: its digest goes back with the press.
   const digest = confirmed && held?.kind === "confirm" ? held.digest : undefined;
@@ -100,7 +106,10 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
    // Accepted with no new view in the answer: the page reads the view again; say so instead of nothing.
    else if (answer?.pending === undefined && answer?.done === true && answer.view === undefined && answer.href === undefined) setNote("Done. Refreshing…");
   }
-  catch (failure) { setError(failure instanceof ApiError && failure.status === 501 ? "This button isn't available on this Rovara yet. Reload the page in a moment." : failure instanceof ApiError && failure.message !== "" ? failure.message : "That didn't go through. Try again."); }
+  catch (failure) {
+   if (failure instanceof ApiError && failure.code === NEEDS_INPUT && form === undefined && why === undefined && APPROVES_WITH_REASON.test(action.id)) setWhy("");
+   setError(failure instanceof ApiError && failure.status === 501 ? "This button isn't available on this Rovara yet. Reload the page in a moment." : failure instanceof ApiError && failure.message !== "" ? failure.message : "That didn't go through. Try again.");
+  }
   finally { setBusy(false); }
  }
  const confirmWords = held?.kind === "confirm" ? (held.words ?? action.confirm ?? "Confirm to go ahead.") : action.confirm ?? "";
@@ -122,7 +131,8 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
     </Stack>
    </Paper>
    : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id} {...full}
-    onClick={() => { if (action.confirm !== undefined && !needsWords(action)) { const given = form?.();if (given !== undefined && "missing" in given) { setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
+    onClick={() => { if (action.confirm !== undefined && (form !== undefined || !needsWords(action))) { const given = form?.();if (given !== undefined && "missing" in given) { setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
+  {why !== undefined && !asking && <Textarea wrapperProps={{ "data-testid": "task-view-approve-reason" }} label={<>{WHY_APPROVE.label}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={why} autoFocus onChange={event => { setWhy(event.target.value); }} />}
   {error !== undefined && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><VisibleText text={error} /></Text>}
   {held?.kind === "approval" && <Text span display="block" mt={6} size="sm" c="var(--rv-text)" role="status" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</Text>}
   {note !== undefined && <Text span inherit c="dimmed" role="status" data-testid="task-view-done">{note}</Text>}
@@ -130,7 +140,7 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
 }
 
 /** One input of an override form as Code describes it on the action (`inputs`: a `text`, or a `choice` drawn as one tick box). Read tolerantly: an input this page cannot draw is left out. */
-export interface OverrideField { id: string; kind: "text" | "tick"; label: string; required: boolean; min?: number | undefined; max?: number | undefined; value?: string | undefined; heading?: string | undefined; lines: string[] }
+export interface OverrideField { /** What is said beside the button while a required answer is missing (the page's own words for the moves it knows; else "Answer first: <label>"). */ missing?: string | undefined; id: string; kind: "text" | "tick"; label: string; required: boolean; min?: number | undefined; max?: number | undefined; value?: string | undefined; heading?: string | undefined; lines: string[] }
 const HOLD_RELEASE = /^hold\.release$/u;
 /** Code's label of the reason box (`OVERRIDE_WORDS.reasonLabel`), used only when the action came without it. */
 const OVERRIDE_REASON_LABEL = `Why go past this? (at least ${String(OVERRIDE_REASON_LIMITS.min)} characters; your name and this reason go on the record)`;
@@ -153,34 +163,80 @@ export function overrideFieldsOf(action: TaskViewAction): OverrideField[] {
  });
 }
 
+/** The ids a form's parts carry, so each place that draws one keeps its own test hooks. */
+export interface FormIds { open: string; form: string; field: (id: string) => string; cancel: string }
+const HOLD_IDS: FormIds = { open: "hold-release-open", form: "task-view-override-form", field: id => `override-field-${id}`, cancel: "hold-release-cancel" };
+const ACTION_IDS: FormIds = { open: "task-view-action", form: "task-view-form", field: id => `task-view-form-field-${id}`, cancel: "task-view-form-cancel" };
+const REASON_REJECT = /(?:^|[._-])reject$/u, REASON_CHANGES = /(?:^|[._-])request-changes$/u, SEND_BACK = /(?:^|[._-])send-back$/u, FEEDBACK_ANSWER = /(?:^|[._-])feedback\.answer$/u;
+/** The words Code's own descriptions use for the typed value of a move (`describeRequestChanges`, `describeReject`, `describeSendBack`, `describeAnswer` on feedback); used only when the action came without its own `inputs`. */
+const typed = (id: string, label: string, required: boolean, max: number, missing?: string): OverrideField => ({ id, kind: "text", label, required, max, lines: [], ...(missing === undefined ? {} : { missing }) });
+const TYPED_VALUE_WORDS: ReadonlyArray<readonly [RegExp, OverrideField]> = [
+ [REASON_CHANGES, typed("reason", "What should change?", true, 500, "Say what should change.")],
+ [REASON_REJECT, typed("reason", "Why reject it?", true, 500, "Say why you are rejecting this plan.")],
+ [SEND_BACK, typed("instructions", "What should coding do?", false, 1000)],
+ [FEEDBACK_ANSWER, typed("note", "Your answer (the feedback is reviewed again)", true, 2000)],
+];
+/**
+ * The typed values an action's press needs, in Code's words: the action's own `inputs` when Code sent them, else the words of the moves Code is known to describe with a typed value. A press made with none of them is refused, so the page asks first and sends
+ * them with the press. `merging`: at a pull request that is ready to merge, "request changes" is the message to Rovara about the pull request (the message box), not a plan decision. Release the hold has its own form.
+ */
+export function typedFieldsOf(action: TaskViewAction, merging = false): OverrideField[] {
+ if (isHoldRelease(action)) return [];
+ const sent = overrideFieldsOf(action);
+ if (sent.length > 0) return sent;
+ if (merging && REASON_CHANGES.test(action.id)) return [];
+ const known = TYPED_VALUE_WORDS.find(([pattern]) => pattern.test(action.id));
+ return known === undefined ? [] : [known[1]];
+}
+/** Whether a press of this action goes to the message box (the page's text path): it writes in the box and no typed value of its own is asked. */
+export const opensBox = (action: TaskViewAction, merging = false): boolean => needsWords(action) && typedFieldsOf(action, merging).length === 0;
+
+/**
+ * One action whose press needs typed values (Code's description of it): a button that opens the inline form (the inputs as Code described them, a typed line or a tick), then the same action button, which sends the values with the press and says what is missing
+ * beside the button. Nothing is sent until every required input has an answer. Release the hold (a reason and a tick) and "Ask for changes" and Reject on a plan are this one form.
+ */
+export function FormAction({ action, fields, presser, onWords, primary = false, wide = false, ids = ACTION_IDS, label }: { action: TaskViewAction; fields: OverrideField[]; presser: Presser; onWords: () => void; primary?: boolean; wide?: boolean; ids?: FormIds; /** The button's words when the page names it its own way ("Ask for changes"). */ label?: string }) {
+ const [open, setOpen] = useState(false), [given, setGiven] = useState<Record<string, string>>({}), [ticks, setTicks] = useState<Record<string, boolean>>({}), uid = useId(), shown = label === undefined ? action : { ...action, label };
+ const form: PressForm = () => {
+  const values: Record<string, string> = {};
+  for (const field of fields) {
+   const said = (given[field.id] ?? "").trim(), least = field.min ?? (field.kind === "text" && field.id === "override_reason" ? OVERRIDE_REASON_LIMITS.min : undefined);
+   if (field.kind === "text") { if (field.required && said === "") return { missing: field.missing ?? `Answer first: ${field.label}` }; if (said !== "" && least !== undefined && Array.from(said).length < least) return { missing: `Say a little more (at least ${String(least)} characters): ${field.label}` }; if (said !== "") values[field.id] = said; }
+   else { const ticked = ticks[field.id] === true; if (field.required && !ticked) return { missing: `Answer first: ${field.label}` }; if (ticked && field.value !== undefined) values[field.id] = field.value; }
+  }
+  return { values };
+ };
+ const full = wide ? { style: { width: "100%" } } : {};
+ if (!action.allowed) return <ActionButton action={shown} presser={presser} primary={primary} onWords={onWords} wide={wide} />;
+ if (!open) return <Button variant={primary ? "primary" : "quiet"} onClick={() => { setOpen(true); }} aria-expanded={false} data-testid={ids.open} data-action={action.id} data-primary={primary || undefined} {...full}>{shown.label}</Button>;
+ const firstText = fields.find(field => field.kind === "text")?.id;
+ return <Stack gap={8} data-testid={ids.form}>
+  {fields.map(field => <Stack key={field.id} gap={4} data-testid={ids.field(field.id)}>
+   {field.kind === "text"
+    ? <Textarea id={`${uid}-${field.id}`} label={<>{field.label}<Text span inherit c="dimmed"> ({field.required ? "required" : "optional"})</Text></>} rows={wide ? 2 : 3} maxLength={field.max ?? OVERRIDE_REASON_LIMITS.max} value={given[field.id] ?? ""} autoFocus={field.id === firstText} onChange={event => { setGiven({ ...given, [field.id]: event.target.value }); }} />
+    : <Fieldset variant="unstyled" p={0} {...(field.heading === undefined ? {} : { legend: field.heading })}>{field.lines.length > 0 && <Gaps lines={field.lines} />}
+     <Checkbox checked={ticks[field.id] === true} onChange={event => { setTicks({ ...ticks, [field.id]: event.currentTarget.checked }); }} label={<><VisibleText text={field.label} />{field.required && <Text span inherit c="dimmed"> (required)</Text>}</>} /></Fieldset>}
+  </Stack>)}
+  <ActionRow wide={wide}><ActionButton action={shown} presser={presser} primary={primary} onWords={onWords} form={form} wide={wide} /><Button variant="quiet" onClick={() => { setOpen(false); }} data-testid={ids.cancel} {...full}>{CARD_WORDS.goBack}</Button></ActionRow>
+ </Stack>;
+}
+
 /**
  * "Release the hold" (Code's `hold.release`, owner decision 12-11), beside Send back at a login-bypass hold. It opens a form drawn from the action's own `inputs`: the typed reason (10 to 400 characters, multiline) and the tick that says what the person saw
  * (how many findings, or "unchecked"); the press then goes to Code's danger confirm, which lists the files and kinds. Nothing is sent until both are answered.
  */
 export function OverrideAction({ action, presser, onWords }: { action: TaskViewAction; presser: Presser; onWords: () => void }) {
- const [open, setOpen] = useState(false), [typed, setWords] = useState<Record<string, string>>({}), [ticks, setTicks] = useState<Record<string, boolean>>({}), ids = useId();
  // Code sends the form with the action; an action that came without a reason input still asks for the reason (Code refuses a press without one).
  const sent = overrideFieldsOf(action), fields = sent.some(field => field.kind === "text") ? sent : [{ id: "override_reason", kind: "text" as const, label: OVERRIDE_REASON_LABEL, required: true, min: OVERRIDE_REASON_LIMITS.min, max: OVERRIDE_REASON_LIMITS.max, lines: [] }, ...sent];
- const form: PressForm = () => {
-  const values: Record<string, string> = {};
-  for (const field of fields) {
-   const given = (typed[field.id] ?? "").trim(), least = field.min ?? (field.kind === "text" && field.id === "override_reason" ? OVERRIDE_REASON_LIMITS.min : undefined);
-   if (field.kind === "text") { if (field.required && given === "") return { missing: `Answer first: ${field.label}` }; if (given !== "" && least !== undefined && Array.from(given).length < least) return { missing: `Say a little more (at least ${String(least)} characters): ${field.label}` }; if (given !== "") values[field.id] = given; }
-   else { const ticked = ticks[field.id] === true; if (field.required && !ticked) return { missing: `Answer first: ${field.label}` }; if (ticked && field.value !== undefined) values[field.id] = field.value; }
-  }
-  return { values };
- };
- if (!action.allowed) return <ActionButton action={action} presser={presser} primary={false} onWords={onWords} />;
- if (!open) return <Button variant="quiet" onClick={() => { setOpen(true); }} aria-expanded={false} data-testid="hold-release-open">{action.label}</Button>;
- return <Stack gap={8} data-testid="task-view-override-form">
-  {fields.map(field => <Stack key={field.id} gap={4} data-testid={`override-field-${field.id}`}>
-   {field.kind === "text"
-    ? <Textarea id={`${ids}-${field.id}`} label={<>{field.label}{field.required && <Text span inherit c="dimmed"> (required)</Text>}</>} rows={3} maxLength={field.max ?? OVERRIDE_REASON_LIMITS.max} value={typed[field.id] ?? ""} onChange={event => { setWords({ ...typed, [field.id]: event.target.value }); }} />
-    : <Fieldset variant="unstyled" p={0} {...(field.heading === undefined ? {} : { legend: field.heading })}>{field.lines.length > 0 && <Gaps lines={field.lines} />}
-     <Checkbox checked={ticks[field.id] === true} onChange={event => { setTicks({ ...ticks, [field.id]: event.currentTarget.checked }); }} label={<><VisibleText text={field.label} />{field.required && <Text span inherit c="dimmed"> (required)</Text>}</>} /></Fieldset>}
-  </Stack>)}
-  <ActionRow><ActionButton action={action} presser={presser} primary={false} onWords={onWords} form={form} /><Button variant="quiet" onClick={() => { setOpen(false); }} data-testid="hold-release-cancel">{CARD_WORDS.goBack}</Button></ActionRow>
- </Stack>;
+ return <FormAction action={action} fields={fields} presser={presser} onWords={onWords} ids={HOLD_IDS} />;
+}
+
+/** One button of a box: the form of its typed values when the action needs them (see `typedFieldsOf`), else the plain button. */
+export function ActionFor({ action, presser, primary, onWords, form, wide = false, merging = false, label, ids }: { ids?: FormIds | undefined; action: TaskViewAction; presser: Presser; primary: boolean; onWords: () => void; form?: PressForm | undefined; wide?: boolean; merging?: boolean; label?: string }) {
+ if (isHoldRelease(action)) return <OverrideAction action={action} presser={presser} onWords={onWords} />;
+ const fields = form === undefined ? typedFieldsOf(action, merging) : [];
+ const named = label === undefined ? action : { ...action, label };
+ return fields.length > 0 ? <FormAction action={action} fields={fields} presser={presser} onWords={onWords} primary={primary} wide={wide} {...(label === undefined ? {} : { label })} {...(ids === undefined ? {} : { ids })} /> : <ActionButton action={named} presser={presser} primary={primary} onWords={onWords} form={form} wide={wide} />;
 }
 
 /** The row of a box's buttons; in the decision column (`wide`) they are one under the other. */
@@ -354,6 +410,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id).slice(0, TASK_VIEW_SECONDARY_MAX);
  // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; an older Code sends none, and the page counts the proof itself.
  const counts = proofCounts(view.proof), merging = primary !== undefined && MERGE.test(primary.id) && view.stop === undefined;
+ // The same test the page uses (`TaskViewPage`) for whether a request to change is the message box's: at a pull request that is ready to merge, even beside a stop, it never presses a plan decision.
+ const mergeWait = view.wait?.code === "READY_TO_MERGE";
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
  const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
@@ -368,8 +426,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
  const actions = (primary !== undefined || quiet.length > 0) && <ActionRow wide={wide}>
-  {primary !== undefined && <ActionButton action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} />}
-  {quiet.map(action => isHoldRelease(action) ? <OverrideAction key={action.id} action={action} presser={presser} onWords={onWords} /> : <ActionButton key={action.id} action={merging && needsWords(action) && /request-changes$/u.test(action.id) ? { ...action, label: CARD_WORDS.askForChanges } : action} presser={presser} primary={false} onWords={onWords} wide={wide} />)}
+  {primary !== undefined && <ActionFor action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} merging={mergeWait} />}
+  {quiet.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={false} onWords={onWords} wide={wide} merging={mergeWait} {...(merging && needsWords(action) && /request-changes$/u.test(action.id) ? { label: CARD_WORDS.askForChanges } : {})} />)}
  </ActionRow>;
  const note = primary?.confirm !== undefined && view.stop === undefined && <Text inherit component="p" c="dimmed"><VisibleText text={primary.confirm} /></Text>;
  const head = <>

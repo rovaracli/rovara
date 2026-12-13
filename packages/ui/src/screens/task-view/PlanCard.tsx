@@ -7,16 +7,18 @@ import { PLAN_CARD_WORDS, TASK_VIEW_SECONDARY_MAX, planCardApprovalCovers, planC
 import { Anchor, Box, Checkbox, Fieldset, Flex, Stack, Text, Textarea } from "@mantine/core";
 import { VisibleText } from "../../design/VisibleText.js";
 import { Button } from "../../design/Button.js";
-import { ActionButton, ActionRow, Banner, DecisionCard, FactRows, Facts, Gaps, Kicker, MarkList, ReqRow, needsWords, type PressForm, type Presser } from "./parts.js";
+import { ActionButton, ActionFor, ActionRow, Banner, DecisionCard, FactRows, Facts, Gaps, Kicker, MarkList, ReqRow, needsWords, type FormIds, type PressForm, type Presser } from "./parts.js";
 import { RULE, linkProps, useBelow } from "./links.js";
 import { CARD_WORDS, OVERRIDE_REASON_LIMITS, approvalFieldsOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 import { agoWords } from "./words.js";
 
 const APPROVE = /(?:^|[._-])approve$/u, APPROVE_ANYWAY = /(?:^|[._-])approve-anyway$/u, REQUEST_CHANGES = /request-changes$/u;
-/** Reject needs the person's reason (Code refuses it without one): the card asks for it before the button is pressed, and says what is missing beside the button. */
+/** Reject and "Ask for changes" need the person's reason (Code refuses either without one): the card asks for it before the button is pressed (the same inline form, `typedFieldsOf`), and says what is missing beside the button. */
 const REJECT = /(?:^|[._-])reject$/u;
-const REJECT_WORDS = { label: "Why reject it?", missing: "Say why you are rejecting this plan." } as const;
+const formIds = (key: "reject" | "changes"): FormIds => ({ open: key === "reject" ? "plan-card-reject-open" : "task-view-action", form: `plan-card-${key}-form`, field: () => `plan-card-field-${key}-reason`, cancel: `plan-card-${key}-cancel` });
+const REJECT_IDS = formIds("reject"), CHANGES_IDS = formIds("changes");
+const idsOf = (action: TaskViewAction): FormIds | undefined => (REJECT.test(action.id) ? REJECT_IDS : REQUEST_CHANGES.test(action.id) ? CHANGES_IDS : undefined);
 const isReasonId = (id: string): boolean => id === "override_reason";
 const lowerFirst = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`;
 /** Every numbered line the plan has, as Code counts it (`requirementsTotal`; an older Code sends only how many top-level ones it left out). */
@@ -149,7 +151,7 @@ function AdminWaitBox({ wait, remind, presser, onWords, now }: { wait: AdminWait
 
 /**
  * The plan card in the action box's place. When this reader may decide (`approval.state` `needs_you`) the view's approve action reads "Approve" on a design or requirements and "Approve and build" on a plan (`planCardApproveLabel`) and its
- * request-changes action "Ask for changes" (which opens the message box under the card); every other action of the view stays as it is. While the plan check found blocking problems there is no Approve at all (the view should send none; one that
+ * request-changes action "Ask for changes" (which opens the same inline "What should change?" form as Reject and presses the action with that reason; a note in the message box would reach nothing while the plan waits); every other action of the view stays as it is. While the plan check found blocking problems there is no Approve at all (the view should send none; one that
  * comes is not drawn) and "Ask for changes" is the one primary button. When someone else decides (`waiting_on`) there is no approve button and the card says who, in Code's sentence.
  */
 export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view: OneTaskView; card: PlanCard; presser: Presser; onWords: () => void; onFullPlan: () => void }) {
@@ -163,8 +165,6 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
  const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, TASK_VIEW_SECONDARY_MAX);
  const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} }), [overriding, setOverriding] = useState(false);
- const [rejecting, setRejecting] = useState(false), [rejectWhy, setRejectWhy] = useState("");
- const rejectForm: PressForm = () => (rejectWhy.trim() === "" ? { missing: REJECT_WORDS.missing } : { values: { reason: rejectWhy.trim() } });
  // The form of a press, sent as its `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
  const formOf = (list: ApprovalField[]): PressForm | undefined => list.length === 0 ? undefined : () => {
   const values: Record<string, string | string[]> = {};
@@ -214,16 +214,8 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
    <FactRows rows={[["Cost", cost, "cost"], ["Limit", card.limitUsd === undefined ? undefined : `${planCardUsd(card.limitUsd)} for this task`, "limit"], ["Risk", card.risk.word, "risk"], ["Can approve", card.approval.canApprove === undefined ? undefined : <VisibleText text={card.approval.canApprove} />, "can-approve"]]} />
    {(overriding && anyway !== undefined ? anywayFields : blocked ? [] : fields).map(field => <Question key={field.id} field={field} left={card.notInPlan} answers={answers} onChange={setAnswers} />)}
    {(primary !== undefined || others.length > 0 || anyway !== undefined) && <ActionRow wide>
-    {primary !== undefined && <ActionButton wide action={relabelled(primary)} presser={presser} primary onWords={onWords} form={APPROVE.test(primary.id) ? form : undefined} />}
-    {others.map(action => REJECT.test(action.id) && action.allowed && !rejecting
-     ? <Button key={action.id} variant="quiet" onClick={() => { setRejecting(true); }} data-testid="plan-card-reject-open" aria-expanded={false} style={{ width: "100%" }}>{action.label}</Button>
-     : REJECT.test(action.id) && action.allowed
-      ? <Stack key={action.id} gap={8}>
-       <Textarea wrapperProps={{ "data-testid": "plan-card-field-reject-reason" }} label={<>{REJECT_WORDS.label}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={rejectWhy} autoFocus onChange={event => { setRejectWhy(event.target.value); }} />
-       <ActionButton wide action={relabelled(action)} presser={presser} primary={false} onWords={onWords} form={rejectForm} />
-       <Button variant="quiet" onClick={() => { setRejecting(false); }} data-testid="plan-card-reject-cancel" style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>
-      </Stack>
-      : <ActionButton wide key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} />)}
+    {primary !== undefined && <ActionFor wide action={relabelled(primary)} presser={presser} primary onWords={onWords} form={APPROVE.test(primary.id) ? form : undefined} ids={idsOf(primary)} />}
+    {others.map(action => <ActionFor wide key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} ids={idsOf(action)} />)}
     {anyway !== undefined && (!anyway.allowed || overriding
      ? <><ActionButton wide action={anyway} presser={presser} primary={false} onWords={onWords} form={anywayForm} />{overriding && <Button variant="quiet" onClick={() => { setOverriding(false); }} data-testid="plan-card-approve-anyway-cancel" style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>}</>
      : <Button variant="quiet" onClick={() => { setOverriding(true); }} data-testid="plan-card-approve-anyway-open" aria-expanded={false} style={{ width: "100%" }}>{anyway.label}</Button>)}

@@ -37,15 +37,19 @@ describe("review fixes", () => {
   expect(within(tried).getByText("What Rovara tried")).toBeTruthy();
   expect(within(tried).getAllByRole("listitem").map(item => item.textContent)).toHaveLength(3);
  });
- it("the message box is not on a decision card until Ask for changes is pressed, then it opens under the card", async () => {
-  for (const name of ["mock-01-plan-approval", "mock-06-ready-to-merge"]) {
-   draw(view(name));
-   expect(screen.queryByTestId("task-view-message")).toBeNull();
-   expect(screen.queryByRole("textbox")).toBeNull();
-   fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
-   expect(await screen.findByTestId("task-view-message")).toBeTruthy();
-   cleanup();
-  }
+ it("the message box is not on a pull request that is ready to merge until Ask for changes is pressed, then it opens under the card", async () => {
+  draw(view("mock-06-ready-to-merge"));
+  expect(screen.queryByTestId("task-view-message")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
+  expect(await screen.findByTestId("task-view-message")).toBeTruthy();
+ });
+ it("Ask for changes on a plan card opens the reason form of the action, never the message box", () => {
+  draw(view("mock-01-plan-approval"));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
+  expect(screen.queryByTestId("task-view-message")).toBeNull();
+  expect(screen.getByTestId("plan-card-field-changes-reason")).toBeTruthy();
  });
  it("a Working task with nothing to decide keeps its message box", () => {
   draw(view("mock-08-working"));
