@@ -133,6 +133,17 @@ describe("the action box", () => {
   await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
   expect(pressed(fake)[1]!.body).toMatchObject({ values: { reason: "Reviewed the design." } });
  });
+ it("Send back opens its optional \"What should coding do?\" form (not the message box) and sends the typed instructions", async () => {
+  const fake = draw(view("plan-approval", { action: undefined, secondary: [{ id: "work.send-back", label: "Send back", allowed: true }] }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Send back" }));
+  expect(pressed(fake)).toHaveLength(0);
+  expect(screen.queryByTestId("task-view-message")).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: /What should coding do\?/u }), { target: { value: "Cover the empty cart." } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Send back" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/work.send-back`);
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { instructions: "Cover the empty cart." } });
+ });
  it("an action Code sent with its own inputs opens those inputs as a form before any press", async () => {
   const typed = { id: "plan.request-changes", label: "Request changes", allowed: true, inputs: { fields: [{ kind: "text", id: "note", label: "Tell Rovara what to change", required: true, max: 300 }] } };
   const fake = draw(view("plan-approval", { secondary: [typed] }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
@@ -152,6 +163,14 @@ describe("the action box", () => {
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   expect(text(await screen.findByTestId("message-sent"))).toBe("Sent. Rovara reads it at its next step.");
   expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+ });
+ it("at a pull request ready to merge a request to change is the message box's, never a plan decision, even beside a stop", () => {
+  const stop = { code: "MERGE_CONFLICT", params: {}, cause: "The pull request conflicts with main.", fixer: "requester", action: { id: "step.retry", label: "Update and retry", allowed: true } };
+  const fake = draw(view("ready-to-merge", { stop, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }] }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  expect(screen.queryByRole("textbox", { name: /What should change\?/u })).toBeNull();
+  expect(pressed(fake)).toHaveLength(0);
+  expect(document.activeElement?.tagName).toBe("TEXTAREA");
  });
  it("a press with a confirm sentence asks once, in place; Merge shows the merge sentence before anything is sent", async () => {
   const fake = draw(view("ready-to-merge"));

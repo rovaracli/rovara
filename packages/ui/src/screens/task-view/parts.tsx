@@ -410,6 +410,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id).slice(0, TASK_VIEW_SECONDARY_MAX);
  // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; an older Code sends none, and the page counts the proof itself.
  const counts = proofCounts(view.proof), merging = primary !== undefined && MERGE.test(primary.id) && view.stop === undefined;
+ // The same test the page uses (`TaskViewPage`) for whether a request to change is the message box's: at a pull request that is ready to merge, even beside a stop, it never presses a plan decision.
+ const mergeWait = view.wait?.code === "READY_TO_MERGE";
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
  const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
@@ -424,8 +426,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
  const actions = (primary !== undefined || quiet.length > 0) && <ActionRow wide={wide}>
-  {primary !== undefined && <ActionFor action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} merging={merging} />}
-  {quiet.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={false} onWords={onWords} wide={wide} merging={merging} {...(merging && needsWords(action) && /request-changes$/u.test(action.id) ? { label: CARD_WORDS.askForChanges } : {})} />)}
+  {primary !== undefined && <ActionFor action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} merging={mergeWait} />}
+  {quiet.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={false} onWords={onWords} wide={wide} merging={mergeWait} {...(merging && needsWords(action) && /request-changes$/u.test(action.id) ? { label: CARD_WORDS.askForChanges } : {})} />)}
  </ActionRow>;
  const note = primary?.confirm !== undefined && view.stop === undefined && <Text inherit component="p" c="dimmed"><VisibleText text={primary.confirm} /></Text>;
  const head = <>
