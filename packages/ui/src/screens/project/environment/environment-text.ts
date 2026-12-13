@@ -86,10 +86,15 @@ export const LATEST_SETUP = {
  failed: (title: string, failure: { stage: string; step: number; command?: string | undefined }) =>
   `Your latest task, "${title}", could not finish setting up: ${failure.stage === "readiness" ? "project test command" : "setup step"} ${String(failure.step)}${failure.command === undefined ? "" : ` (${failure.command})`} failed. The status above comes from Get ready's own run, so the two can differ.`,
  open: "Open that task",
+ /** Get ready passed, but on lines nobody has saved: new tasks still use the saved lines, so the old failure is not called stale until they are saved. */
+ draftPassed: "Get ready passed with your unsaved changes. Save them so tasks use them.",
+ draftPassedMember: "Get ready passed with unsaved changes. A project admin can save them so tasks use them.",
+ review: "Review and save",
 } as const;
 /**
  * Whether the Get ready run supersedes a task's failed setup: the run began AFTER that task did, finished, and every repository it read is ready (or ready with limits). A task's failure older than a clean Get ready is stale,
  * so the tab drops its banner instead of saying "Ready" beside "could not finish setting up" (beta 1213 round 2, X9). A run still going, stopped or failed, or one with no start time, never clears it.
+ * This says the run is newer and clean, not which lines it passed on: the tab then asks `unsavedDrafts` (GetReady.tsx) whether those lines are saved, and says so instead of hiding the banner when they are not.
  */
 export function getReadyClearsLatestSetup(view: Pick<RunView, "status" | "repos" | "startedAt"> | undefined, taskAt: string): boolean {
   if (view === undefined || view.status !== "done" || view.startedAt === undefined || view.repos.length === 0) return false;

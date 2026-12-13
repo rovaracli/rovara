@@ -1185,15 +1185,37 @@ describe("Environment tab: the latest task's setup beside what Get ready proved"
     f.close();
   });
   // Beta 1213 round 2 (go-newer): the tab said Ready while a banner above it still quoted an older task's failed "go mod download".
-  it("drops the failed-setup banner of a task that began BEFORE a clean Get ready", async () => {
-    const f = mount({ run: draftFixture(), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-28T20:00:00.000Z", failure: { stage: "setup", step: 2, command: "go mod download" } } });
+  // The run's lines equal the saved ones (api's saved revision is rev("api", 3, ["npm ci", "npm run build"]) with the "unit" check); web proposed nothing.
+  const onSaved = () => runView("done", [runRepo("api", "ready", { draft: { install: [lineOf("npm ci", "person"), lineOf("npm run build", "person")], checks: [{ id: "unit", label: "Unit tests", text: "npm test", kind: "test", source: { kind: "person" } }] } }), runRepo("web", "works_with_limits", { draft: { install: [], checks: [] } })]);
+  const failedBefore = { sessionId: SESSION, title: "Run the tests", at: "2026-11-28T20:00:00.000Z", failure: { stage: "setup", step: 2, command: "go mod download" } };
+  it("drops the failed-setup banner of a task that began BEFORE a clean Get ready that passed on the SAVED lines", async () => {
+    const f = mount({ run: onSaved(), latestSetup: failedBefore });
     await screen.findByTestId("environment-headline");
     expect(screen.queryByTestId("environment-latest-setup")).toBeNull();
+    expect(screen.queryByTestId("environment-latest-setup-draft")).toBeNull();
+    f.close();
+  });
+  it("replaces the failed-setup banner with a save hint when the clean Get ready passed on UNSAVED draft lines", async () => {
+    const f = mount({ run: draftFixture(), latestSetup: failedBefore });
+    const hint = await screen.findByTestId("environment-latest-setup-draft");
+    expect(hint.textContent).toContain("Get ready passed with your unsaved changes. Save them so tasks use them.");
+    expect(screen.queryByTestId("environment-latest-setup")).toBeNull();
+    // The existing save action: the review drawer opens on the first repository with unsaved lines.
+    fireEvent.click(within(hint).getByRole("button", { name: "Review and save" }));
+    await screen.findByTestId("install-editor");
+    f.close();
+  });
+  it("says the unsaved lines need an admin to save them when the person cannot edit, and gives no button", async () => {
+    const f = mount({ canEdit: false, run: draftFixture(), latestSetup: failedBefore });
+    const hint = await screen.findByTestId("environment-latest-setup-draft");
+    expect(hint.textContent).toBe("Get ready passed with unsaved changes. A project admin can save them so tasks use them.");
+    expect(within(hint).queryByRole("button")).toBeNull();
     f.close();
   });
   it("keeps the banner when the failed task is NEWER than the Get ready, or the Get ready itself did not finish clean", async () => {
     const newer = mount({ run: draftFixture(), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-30T20:00:00.000Z", failure: { stage: "setup", step: 2, command: "go mod download" } } });
     expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain("could not finish setting up");
+    expect(screen.queryByTestId("environment-latest-setup-draft")).toBeNull();
     newer.close();
     const unclean = mount({ run: runView("done", [runRepo("api", "failed")]), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-28T20:00:00.000Z", failure: { stage: "setup", step: 2 } } });
     expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain("could not finish setting up");
