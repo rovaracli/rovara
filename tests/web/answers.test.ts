@@ -94,7 +94,7 @@ describe("the Ask box on the wiki tab", () => {
     expect(within(answer).getByTestId("answer-text").textContent).toContain("Refunds last thirty days. [1] They go out by webhook. [2]");
     const sources = within(answer).getByTestId("answer-sources");
     expect(within(sources).getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("https://github.com/acme/web/blob/" + SHA + "/src/refund"))).toHaveLength(4);
-    expect(within(sources).getByRole("link", { name: "Product overview" }).getAttribute("href")).toBe("/app/projects/payments?tab=wiki&page=overview");
+    expect(within(sources).getByRole("link", { name: "Product overview" }).getAttribute("href")).toBe("/app/projects/payments/wiki?page=overview");
     expect(within(sources).queryByText(/refund5/u)).toBeNull();
     expect(within(answer).getByTestId("answer-honesty").textContent).toBe("I checked the code: the wiki was out of date here.");
     // One action (the fixed task button) and the one small control (Not right).

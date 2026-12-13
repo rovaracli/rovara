@@ -42,7 +42,6 @@ test("the owner maps the files, reads the forecast in pages, builds, stops, cont
   await expect(panel.byId("wiki-forecast-pages")).toHaveText("24");
   await expect(panel.row).toContainText("Pages expected");
   await expect(panel.byId("wiki-setup-forecast")).not.toContainText("$");
-  await expect(panel.row).toContainText("There is no cost figure yet");
   await panel.row.getByText("Tell Rovara what matters (optional)").click();
   await expect(panel.row.getByRole("checkbox", { name: /Skip\? web\/dist/u })).toBeChecked();
   await expect(panel.row.getByRole("checkbox", { name: /Write these first\? web\/src\/billing/u })).not.toBeChecked();
@@ -67,7 +66,7 @@ test("the owner maps the files, reads the forecast in pages, builds, stops, cont
   await expect(report).toContainText("Sentences dropped");
   await expect(report).toContainText("Skipped: 13 generated or vendored files, 3 lock files, 34 images and other binary files, 2 secret-shaped files (never read).");
   await expect(panel.byId("wiki-setup-result")).not.toContainText("$");
-  await expect(panel.byId("wiki-setup-open")).toHaveAttribute("href", /tab=wiki/u);
+  await expect(panel.byId("wiki-setup-open")).toHaveAttribute("href", /\/wiki$/u);
   expect(await violations(page)).toEqual([]);
 });
 

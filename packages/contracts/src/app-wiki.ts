@@ -40,7 +40,7 @@ export const WikiCommitSchema = z.string().regex(WIKI_COMMIT_PATTERN);
 /** A path inside a repository: relative, no `..` or `.` segment, no backslash, no control characters. */
 export const WikiPathSchema = z.string().min(1).max(256).regex(NO_CONTROL).refine((path) => !path.startsWith("/") && !path.includes("\\") && !path.split("/").some((part) => part === ".." || part === "." || part === ""), "not a safe path");
 
-export const WIKI_PAGE_KINDS = ["overview", "repo", "module", "connections", "data_flow", "glossary", "patterns", "how_to_run", "docs"] as const;
+export const WIKI_PAGE_KINDS = ["overview", "repo", "module", "connections", "architecture", "topic", "data_flow", "glossary", "patterns", "how_to_run", "docs"] as const;
 export const WikiPageKindSchema = z.enum(WIKI_PAGE_KINDS);
 export type WikiPageKind = z.infer<typeof WikiPageKindSchema>;
 export const WikiRepoCommitSchema = z.object({ repo: WikiRepoSchema, commit: WikiCommitSchema }).strict();
@@ -58,6 +58,55 @@ export const WikiBlockSchema = z.discriminatedUnion("kind", [
 ]);
 export type WikiBlock = z.infer<typeof WikiBlockSchema>;
 
+
+// ---- The reader's additions (batch WIKI-CLOUD; mirror of Code's wiki-view.ts, WIKI-VIEW-CONTRACT-1213) --------------------------------------------------------------------------------
+// Every member below is OPTIONAL on the index and page answers: a Code that does not send it yet gives the reader its older, smaller picture (it counts marks from the claims itself and builds the tree from `parentId`).
+// Every sentence in them is built by Code from fixed words and numbers; the app draws it as plain text.
+export const WikiFreshnessSchema = z.object({
+  state: z.enum(["current", "behind", "unknown", "empty"]),
+  line: z.string().min(1).max(300).regex(NO_CONTROL),
+  pinned: z.array(WikiRepoCommitSchema).max(100),
+  head: z.array(WikiRepoCommitSchema).max(100).optional(),
+  checkedAt: isoTime.optional(),
+  pagesChanged: z.number().int().min(0),
+  pagesRepinned: z.number().int().min(0),
+  pagesTotal: z.number().int().min(0),
+  upkeep: z.object({ ran: z.boolean(), reason: z.string().min(1).max(300).regex(NO_CONTROL).optional(), at: isoTime.optional() }).strict(),
+}).strict();
+export type WikiFreshness = z.infer<typeof WikiFreshnessSchema>;
+export const WikiPageFreshnessSchema = z.object({
+  state: z.enum(["current", "behind", "changed", "unknown"]),
+  pinned: z.array(WikiRepoCommitSchema).max(100),
+  head: z.array(WikiRepoCommitSchema).max(100).optional(),
+  checkedAt: isoTime.optional(),
+  changedClaims: z.number().int().min(0),
+  totalClaims: z.number().int().min(0),
+  line: z.string().min(1).max(300).regex(NO_CONTROL),
+}).strict();
+export type WikiPageFreshness = z.infer<typeof WikiPageFreshnessSchema>;
+/** A numbered source mark: the first citation of one claim, in reading order. `codeHostPath` is `path#L12` or `path#L12-L20`; the app builds the code host address from the project's own repository record. */
+export const WikiSourceMarkSchema = z.object({
+  n: z.number().int().min(1).max(10_000),
+  claimId: WikiIdSchema,
+  repo: WikiRepoSchema,
+  path: WikiPathSchema,
+  line: z.number().int().min(1),
+  lineEnd: z.number().int().min(1).optional(),
+  commit: WikiCommitSchema,
+  state: WikiSourceStateSchema,
+  flagged: z.boolean(),
+  codeHostPath: z.string().min(1).max(400).regex(NO_CONTROL),
+}).strict();
+export type WikiSourceMark = z.infer<typeof WikiSourceMarkSchema>;
+export const WikiDiagramSchema = z.object({
+  blockId: WikiIdSchema,
+  mermaid: prose(4_000),
+  edges: z.array(z.object({ from: line(80), to: line(80), label: line(80), mark: z.number().int().min(1) }).strict()).max(40),
+}).strict();
+export type WikiDiagram = z.infer<typeof WikiDiagramSchema>;
+export const WikiContentsEntrySchema = z.object({ blockId: WikiIdSchema, level: z.union([z.literal(2), z.literal(3)]), text: line(200) }).strict();
+export type WikiContentsEntry = z.infer<typeof WikiContentsEntrySchema>;
+
 export const WikiIndexEntrySchema = z.object({
   pageId: WikiPageIdSchema,
   kind: WikiPageKindSchema,
@@ -67,6 +116,8 @@ export const WikiIndexEntrySchema = z.object({
   order: z.number().int(),
   repos: z.array(WikiRepoCommitSchema),
   writtenAt: isoTime,
+  /** When the free drift check last looked at this page (absent: not checked since it was written, or a Code that does not say). */
+  checkedAt: isoTime.optional(),
   /** How many of the page's claims are `found` and how many `changed` (the free freshness line). */
   claims: z.object({ found: z.number().int().min(0), changed: z.number().int().min(0) }).strict(),
   /** An open "Mark wrong" on the whole page (it is hidden from agents). */
@@ -74,7 +125,7 @@ export const WikiIndexEntrySchema = z.object({
 }).strict();
 export type WikiIndexEntry = z.infer<typeof WikiIndexEntrySchema>;
 
-export const WIKI_BUILD_KINDS = ["first", "refresh", "nightly"] as const;
+export const WIKI_BUILD_KINDS = ["first", "refresh", "nightly", "auto"] as const;
 export const WIKI_BUILD_STATES = ["running", "done", "stopped", "failed"] as const;
 export const WIKI_BUILD_STOP_REASONS = ["cap", "person", "repo_unreadable", "no_ai_key", "unpriced_model", "failed"] as const;
 export const WikiLastBuildSchema = z.object({ buildId: WikiIdSchema, kind: z.enum(WIKI_BUILD_KINDS), state: z.enum(WIKI_BUILD_STATES), startedAt: isoTime, endedAt: isoTime.optional(), stopReason: z.enum(WIKI_BUILD_STOP_REASONS).optional() }).strict();
@@ -87,6 +138,7 @@ export const WikiIndexResponseSchema = z.object({
   agentsEnabled: z.boolean(),
   pages: z.array(WikiIndexEntrySchema).max(WIKI_LIMITS.pagesPerProject),
   lastBuild: WikiLastBuildSchema.optional(),
+  freshness: WikiFreshnessSchema.optional(),
 }).strict();
 export type WikiIndexResponse = z.infer<typeof WikiIndexResponseSchema>;
 
@@ -136,6 +188,12 @@ export const WikiPageResponseSchema = z.object({
     blocks: z.array(WikiBlockSchema),
     claims: z.array(WikiShownClaimSchema),
   }).strict(),
+  contents: z.array(WikiContentsEntrySchema).max(WIKI_LIMITS.blocksPerPage).optional(),
+  marks: z.array(WikiSourceMarkSchema).max(WIKI_LIMITS.claimsPerPage).optional(),
+  blockMarks: z.record(WikiIdSchema, z.array(z.number().int().min(1)).max(WIKI_LIMITS.claimsPerBlock)).optional(),
+  diagrams: z.array(WikiDiagramSchema).max(WIKI_LIMITS.blocksPerPage).optional(),
+  staleBlockIds: z.array(WikiIdSchema).max(WIKI_LIMITS.blocksPerPage).optional(),
+  freshness: WikiPageFreshnessSchema.optional(),
   notes: z.array(WikiShownNoteSchema),
   /** Open "Mark wrong" flags on the page and its claims (who and why are not shown here). */
   openFlags: z.number().int().min(0),

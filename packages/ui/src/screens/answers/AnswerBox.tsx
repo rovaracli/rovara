@@ -64,8 +64,8 @@ export function StartedNotes({ started }: { started: ReturnType<typeof useStartF
  * person has a role on the project; whatever Code says (no role, no set-up, a limit) is shown in Cloud's fixed words. A follow-up continues the same thread. `canStart`: this person may start work; without it the
  * answer has no button at all. `context`: for "Ask about this task", the task's title (information for the answer, never an instruction).
  */
-export function AnswerBox({ project, repositories, canStart, heading, context, presentation, submitQuestion, pending, authorityLost = false, taskId, past = [], historyMore = false, onAnswered }: {
-  taskId?: string | undefined; past?: AnswerHistoryResponse["entries"] | undefined; historyMore?: boolean | undefined; onAnswered?: (() => void) | undefined;
+export function AnswerBox({ project, repositories, canStart, heading, context, presentation, submitQuestion, pending, authorityLost = false, taskId, pageId, past = [], historyMore = false, onAnswered }: {
+  taskId?: string | undefined; /** The wiki page the person is reading ("Ask about this page"): it only tells Code where to start. */ pageId?: string | undefined; past?: AnswerHistoryResponse["entries"] | undefined; historyMore?: boolean | undefined; onAnswered?: (() => void) | undefined;
   project: string; repositories: ReadonlyArray<{ name?: string | undefined; fullName: string }>; canStart: boolean; heading?: string; context?: string | undefined; presentation?: "talk"; pending?: boolean | undefined; authorityLost?: boolean | undefined; submitQuestion?: ((body: AnswerAskBody) => Promise<AnswerResponse>) | undefined;
 }) {
   const started = useStartFromAnswer(project), host = useAppHost();
@@ -83,7 +83,7 @@ export function AnswerBox({ project, repositories, canStart, heading, context, p
     if (request.current?.question !== text || failed.current) request.current = { question: text, requestId: crypto.randomUUID() };
     failed.current = false;
     try {
-      const body = { requestId: request.current.requestId, question: text, ...(shown === undefined ? {} : { threadId: shown.answer.threadId }), ...(context === undefined ? {} : { context }), ...(taskId === undefined ? {} : { taskId }) };
+      const body = { requestId: request.current.requestId, question: text, ...(shown === undefined ? {} : { threadId: shown.answer.threadId }), ...(context === undefined ? {} : { context }), ...(taskId === undefined ? {} : { taskId }), ...(pageId === undefined ? {} : { pageId }) };
       const answer = await (submitQuestion === undefined ? questionAction.run("question", body, frozen => createAnswersApi(sessionWriteHost(host)).ask(project, frozen as unknown as AnswerAskBody)) : submitQuestion(body));
       setShown({ question: text, answer });setRecovery(undefined);onAnswered?.();
     } catch (failure) { failed.current = true;setShown(undefined);setRecovery(csrfFailure(failure) || failure instanceof ApiError && [401, 403].includes(failure.status) ? undefined : "unavailable");setError(csrfFailure(failure) ? "Couldn't change that. Your question is still here." : fixedAnswerWords(failure, A.FAILED)); }

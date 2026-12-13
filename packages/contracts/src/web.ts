@@ -103,6 +103,7 @@ export * from "./project-lifecycle.js";
 export * from "./ticket-updates.js";
 export * from "./project-setup-status.js";
 export * from "./app-wiki.js";
+export * from "./app-wiki-view.js";
 export * from "./app-wiki-corrections.js";
 export * from "./app-wiki-setup.js";
 export * from "./app-package-tokens.js";

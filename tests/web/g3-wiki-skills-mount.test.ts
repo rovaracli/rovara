@@ -88,7 +88,7 @@ function mount(options: Options = {}) {
  const query = createQueryClient();
  query.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
  query.setQueryData(["nav"], nav);
- const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [options.initial ?? `/app/projects/payments?tab=wiki&page=${BILLING}`] });
+ const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: [options.initial ?? `/app/projects/payments/wiki?page=${BILLING}`] });
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(ThemeProvider, { host: f.host, children: h(Announcer, { children: h(RouterProvider, { router }) }) }) }) }));
  return { ...f, ...ui, sends, router, query, close() { ui.unmount(); router.dispose(); query.clear(); } };
 }
@@ -98,26 +98,25 @@ const marks = () => screen.queryAllByRole("button", { name: /^Mark wrong/ });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("mounted on the real routes", () => {
- it("?tab=wiki opens the rebuilt Wiki pages (own frame, query kept), not the old tab", async () => {
+ it("?tab=wiki opens the wiki reader on its own address (query kept), not the old tab", async () => {
   const f = mount({ initial: "/app/projects/payments?tab=wiki" });
   try {
-   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
+   expect(await screen.findByRole("heading", { name: "Product overview" })).toBeTruthy();
+   await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/projects/payments/wiki"));
    expect(screen.queryByTestId("wiki")).toBeNull();
    expect(screen.queryByRole("heading", { name: "Running now" })).toBeNull();
-   fireEvent.click(await screen.findByRole("link", { name: "billing" }));
-   await waitFor(() => expect(f.router.state.location.search).toBe(`?tab=setup&page=${BILLING}`));
+   fireEvent.click(await screen.findByRole("link", { name: /^billing/ }));
+   await waitFor(() => expect(f.router.state.location.search).toBe(`?page=${BILLING}`));
    expect(await screen.findByRole("heading", { name: "billing" })).toBeTruthy();
   } finally { f.close(); }
  });
- it("the wiki page does not promise that tasks read the wiki: with the switch off it says they do not, and where an admin turns it on", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki" });
+ it("the reader does not promise that tasks read the wiki: with the switch off it says they do not, and where an admin turns it on", async () => {
+  const f = mount({ initial: "/app/projects/payments/wiki" });
   try {
-   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-   expect(document.body.textContent).not.toContain("Tasks read them before planning");
    const notice = await screen.findByText(/Tasks are not reading the wiki\./u);
+   expect(document.body.textContent).not.toContain("Tasks read them before planning");
    expect(notice.textContent).toContain("Give the wiki to agents");
-   expect(notice.textContent).toContain("Settings");
-   expect(notice.textContent).toContain("Project wiki");
+   expect(notice.textContent).toContain("settings");
   } finally { f.close(); }
  });
  it("?tab=skills opens the rebuilt Skills page; a deep link to a page or a view keeps its query", async () => {
@@ -126,7 +125,7 @@ describe("mounted on the real routes", () => {
    expect(await screen.findByRole("heading", { name: "Skills in payments" })).toBeTruthy();
    expect(screen.queryByTestId("skills-tab")).toBeNull();
   } finally { f.close(); }
-  const g = mount({ initial: `/app/projects/payments?tab=wiki&view=disputed` });
+  const g = mount({ initial: `/app/projects/payments/wiki?view=disputed` });
   try {
    expect(await screen.findByRole("heading", { name: "Corrections to decide" })).toBeTruthy();
    // Code hides a marked section from agents at once; the page must not say tasks keep reading it.
@@ -134,18 +133,18 @@ describe("mounted on the real routes", () => {
    expect(document.body.textContent).not.toContain("tasks keep reading");
   } finally { g.close(); }
  });
- it("the Setup tab of the project page opens the Wiki, a section of it (one-plan C.3)", async () => {
+ it("the Setup tab of the project page keeps one row for the wiki, linking to the reader (one-plan C.3)", async () => {
   const f = mount({ initial: "/app/projects/payments" });
   try {
    const tab = await screen.findByRole("tab", { name: "Setup" });
    fireEvent.mouseDown(tab); fireEvent.click(tab);
-   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
+   expect(within(await screen.findByTestId("setup-wiki-row")).getByRole("link", { name: "Open the wiki" }).getAttribute("href")).toBe("/app/projects/payments/wiki");
   } finally { f.close(); }
  });
- it("Wiki and Skills sit inside the project page's one frame: the same name, the same tab row, no breadcrumb and no second tab row", async () => {
+ it("the project page keeps its one frame: the same name, the same tab row, no breadcrumb and no second tab row", async () => {
   const names = ["Tasks", "Setup", "Settings"];
   // How we work is its own page now (mocks 12-11 frame 06), so the old ?view=skills address is no longer a project-frame address.
-  for (const address of ["/app/projects/payments?tab=wiki", "/app/projects/payments"]) {
+  for (const address of ["/app/projects/payments"]) {
    const f = mount({ initial: address });
    try {
     await screen.findByRole("heading", { level: 1, name: "payments" });
@@ -261,7 +260,7 @@ describe("Mark wrong, page mark and notes", () => {
    await waitFor(() => expect(f.query.isFetching()).toBeGreaterThan(0));
    expect((await within(screen.getByTestId("wiki-mark-form")).findByRole("alert")).textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
    expect(screen.queryByText("Loading the latest read…")).toBeNull();
-   expect(screen.getByText(/Wiki page · written/u)).toBeTruthy();
+   expect(screen.getByTestId("wiki-page-meta")).toBeTruthy();
    release();
    await waitFor(() => expect(f.query.isFetching()).toBe(0));
    expect(within(screen.getByTestId("wiki-mark-form")).getByRole("alert").textContent).toBe(CODE_CORRECTION_SENTENCES.needsWorkingRole);
@@ -352,7 +351,7 @@ describe("Mark wrong, page mark and notes", () => {
 
 describe("disputed marks", () => {
  it("a maintainer closes the marks of a page: one send for the page, shown once for two marks", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", write: () => json(200, { resolved: 2 }) });
+  const f = mount({ initial: "/app/projects/payments/wiki?view=disputed", write: () => json(200, { resolved: 2 }) });
   try {
    const close = await screen.findByRole("button", { name: /Close the marks on this page/ });
    expect(screen.getAllByRole("button", { name: /Close the marks on this page/ })).toHaveLength(1);
@@ -363,7 +362,7 @@ describe("disputed marks", () => {
   } finally { f.close(); }
  });
  it("a refused close keeps its sentence; a person Code does not let close marks gets no button", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) });
+  const f = mount({ initial: "/app/projects/payments/wiki?view=disputed", write: () => refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) });
   try {
    fireEvent.click(await screen.findByRole("button", { name: /Close the marks on this page/ }));
    await waitFor(() => expect(f.sends).toHaveLength(1));
@@ -371,7 +370,7 @@ describe("disputed marks", () => {
    expect(screen.getByRole("button", { name: /Close the marks on this page/ })).toBeTruthy();
    expect(f.sends).toHaveLength(1);
   } finally { f.close(); }
-  const g = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", corrections: () => json(200, { ...corrections("maintainer"), you: { ...corrections("maintainer").you, resolveMarks: false } }) });
+  const g = mount({ initial: "/app/projects/payments/wiki?view=disputed", corrections: () => json(200, { ...corrections("maintainer"), you: { ...corrections("maintainer").you, resolveMarks: false } }) });
   try {
    expect(await screen.findByRole("heading", { name: "Corrections to decide" })).toBeTruthy();
    await waitFor(() => expect(g.query.isFetching()).toBe(0));
@@ -384,7 +383,7 @@ describe("disputed marks", () => {
 describe("disputed marks: a read that starts failing", () => {
  it("takes the close button away and sends nothing", async () => {
   let failing = false;
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", disputed: () => failing ? refuse(503, "RUNTIME_UNAVAILABLE", WIKI_CORRECTION_WORDS.unavailable) : json(200, { project: "payments", more: false, items: [{ flagId: "flag-0009", pageId: BILLING, pageTitle: "billing", claimId: "c-round", claimText: "Refunds round half up.", markedBy: "Priya", markedAt: "2026-11-17T10:00:00.000Z" }] }) });
+  const f = mount({ initial: "/app/projects/payments/wiki?view=disputed", disputed: () => failing ? refuse(503, "RUNTIME_UNAVAILABLE", WIKI_CORRECTION_WORDS.unavailable) : json(200, { project: "payments", more: false, items: [{ flagId: "flag-0009", pageId: BILLING, pageTitle: "billing", claimId: "c-round", claimText: "Refunds round half up.", markedBy: "Priya", markedAt: "2026-11-17T10:00:00.000Z" }] }) });
   try {
    await screen.findByRole("button", { name: /Close the marks on this page/ });
    failing = true;
@@ -397,7 +396,7 @@ describe("disputed marks: a read that starts failing", () => {
 
 describe("search and source links", () => {
  it("from two characters Code's full-text search answers (page text too); one character filters titles locally", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki" });
+  const f = mount({ initial: "/app/projects/payments/wiki" });
   try {
    const box = await screen.findByRole("searchbox", { name: "Search the wiki" });
    fireEvent.change(box, { target: { value: "refund" } });
@@ -528,11 +527,11 @@ describe("Skills: approve, edit, retire", () => {
 });
 
 describe("Ask", () => {
- it("Ask a question opens the Ask box: one question = one send; a follow-up keeps the thread", async () => {
+ it("Ask opens the Ask box: one question = one send; a follow-up keeps the thread", async () => {
   const answer = { answerId: "ans_aaaaaaaaaaaaaaaaaaaa", threadId: "thr_aaaaaaaaaaaaaaaaaaaa", outcome: "answered", text: "Refunds are in refund.ts. [1]", sources: [{ n: 1, repo: "beacon-api", path: "src/billing/refund.ts", commit: "a".repeat(40), line: 10 }], wikiPages: [], unconfirmed: [] };
-  const f = mount({ initial: "/app/projects/payments?tab=wiki", write: () => json(200, answer) });
+  const f = mount({ initial: "/app/projects/payments/wiki", write: () => json(200, answer) });
   try {
-   fireEvent.click(await screen.findByRole("link", { name: "Ask a question" }));
+   fireEvent.click(await screen.findByRole("link", { name: "Ask" }));
    fireEvent.change(await screen.findByTestId("ask-box-text"), { target: { value: "Where are refunds?" } });
    fireEvent.click(screen.getByTestId("ask-box-submit"));
    await waitFor(() => expect(f.sends).toHaveLength(1));
@@ -571,7 +570,7 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
  });
  it("a slow index and permission re-read on the disputed view keeps the refusal sentence, the close button and the Marks closed notice", async () => {
   let gated = false, refused = true, round = gateOf();
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&view=disputed", indexGate: () => gated ? round.gate : undefined, correctionsGate: () => gated ? round.gate : undefined, write: () => { gated = true; return refused ? refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) : json(200, { resolved: 2 }); } });
+  const f = mount({ initial: "/app/projects/payments/wiki?view=disputed", indexGate: () => gated ? round.gate : undefined, correctionsGate: () => gated ? round.gate : undefined, write: () => { gated = true; return refused ? refuse(403, "FORBIDDEN", CODE_CORRECTION_SENTENCES.needsMaintainer) : json(200, { resolved: 2 }); } });
   try {
    fireEvent.click(await screen.findByRole("button", { name: /Close the marks on this page/ }));
    await waitFor(() => expect(f.sends).toHaveLength(1));
@@ -596,7 +595,7 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
  });
  it("while the index and the person's permission are read again the Disputed sections links stay", async () => {
   let gated = false; const { gate, release } = gateOf();
-  const f = mount({ initial: "/app/projects/payments?tab=wiki", indexGate: () => gated ? gate : undefined, correctionsGate: () => gated ? gate : undefined });
+  const f = mount({ initial: "/app/projects/payments/wiki", indexGate: () => gated ? gate : undefined, correctionsGate: () => gated ? gate : undefined });
   try {
    expect(await screen.findByRole("link", { name: "Disputed sections" })).toBeTruthy();
    await idle(f);
@@ -604,7 +603,7 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
    await act(async () => { void f.query.invalidateQueries({ queryKey: ["g3"] }); });
    await waitFor(() => expect(f.query.isFetching()).toBeGreaterThan(0));
    expect(screen.getByRole("link", { name: "Disputed sections" })).toBeTruthy();
-   expect(screen.getByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
+   expect(screen.getByRole("heading", { name: "Product overview" })).toBeTruthy();
    release(); await idle(f);
    expect(screen.getByRole("link", { name: "Disputed sections" })).toBeTruthy();
   } finally { release(); f.close(); }
@@ -632,11 +631,11 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
   const f = mount({ readGate: () => gated ? gate : undefined });
   try {
    await screen.findByRole("heading", { name: "What it does" });
-   await act(async () => { await f.router.navigate("/app/projects/payments?tab=wiki"); });
-   await screen.findByRole("heading", { name: "What Rovara knows about payments" });
+   await act(async () => { await f.router.navigate("/app/projects/payments/wiki"); });
+   await screen.findByRole("heading", { name: "Product overview" });
    await idle(f);
    gated = true;
-   await act(async () => { await f.router.navigate(`/app/projects/payments?tab=wiki&page=${BILLING}`); });
+   await act(async () => { await f.router.navigate(`/app/projects/payments/wiki?page=${BILLING}`); });
    expect(await screen.findByText("Loading the latest read…")).toBeTruthy();
    expect(screen.queryByRole("heading", { name: "What it does" })).toBeNull();
    release(); await idle(f);
@@ -659,13 +658,13 @@ describe("a slow re-read keeps the page on screen (last good read)", () => {
 
 describe("one page or skill that is gone is a local not-found; a refused scope is still scope-wide", () => {
  it("a deep link to a wiki page that is not there says so and the Wiki stays usable", async () => {
-  const f = mount({ initial: "/app/projects/payments?tab=wiki&page=no-such-page" });
+  const f = mount({ initial: "/app/projects/payments/wiki?page=no-such-page" });
   try {
    expect(await screen.findByText("That page isn't in this wiki.")).toBeTruthy();
    expect(screen.queryByRole("heading", { name: "Access ended" })).toBeNull();
    fireEvent.click(await screen.findByRole("link", { name: "Back to Wiki" }));
-   expect(await screen.findByRole("heading", { name: "What Rovara knows about payments" })).toBeTruthy();
-   expect(await screen.findByRole("link", { name: "billing" })).toBeTruthy();
+   expect(await screen.findByRole("heading", { name: "Product overview" })).toBeTruthy();
+   expect(await screen.findByRole("link", { name: /^billing/ })).toBeTruthy();
    expect(screen.queryByRole("heading", { name: "Access ended" })).toBeNull();
   } finally { f.close(); }
  });
@@ -685,7 +684,7 @@ describe("one page or skill that is gone is a local not-found; a refused scope i
   try {
    expect(await screen.findByRole("heading", { name: "Access ended" })).toBeTruthy();
    expect(screen.queryByText("That page isn't in this wiki.")).toBeNull();
-   expect(screen.queryByRole("link", { name: "billing" })).toBeNull();
+   expect(screen.queryByRole("link", { name: /^billing/ })).toBeNull();
   } finally { f.close(); }
  });
  it("a 403 on a skill read ends the access of the whole Skills page", async () => {

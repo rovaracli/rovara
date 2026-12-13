@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SETUP-WIKI-CLOUD-FIXES (c): the empty Wiki tab is not a dead end. For a person who may build, the tab shows "Build the wiki": the SAME row the checklist draws (its forecast, its Build button, its calls), disabled with
+// SETUP-WIKI-CLOUD-FIXES (c), now in the reader: the empty wiki is not a dead end. For a person who may build, "Set up the wiki" opens the settings drawer, which shows "Build the wiki": the SAME row the checklist draws (its forecast, its Build button, its calls), disabled with
 // the reason Code and Cloud serve while it cannot start (no AI key, no file to write about, a build read that failed). A person who may not build reads one line. Rule #14: a failed re-read takes Build away.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -42,15 +42,17 @@ function mount(options: Options = {}) {
     return json(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   });
   const query = createQueryClient();
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/web?tab=wiki"], children: h(WikiSkillsReadEntry, { project: "web" }) }) }) }), { theme: "light" });
+  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/web/wiki"], children: h(WikiSkillsReadEntry, { project: "web", area: "wiki" }) }) }) }), { theme: "light" });
   return { ...f, query, close() { ui.unmount(); query.clear(); } };
 }
+/** The empty wiki's "Set up the wiki" opens the settings drawer, where the build row is. */
+async function drawer() { fireEvent.click(await screen.findByRole("button", { name: "Set up the wiki" })); return screen.findByRole("dialog", { name: "Wiki settings" }); }
 const builds = (f: ReturnType<typeof mount>) => f.request.mock.calls.map(([r]) => r).filter(r => r.method === "POST" && r.path === ROOT + "/wiki-build");
 
-describe("the empty Wiki tab", () => {
+describe("the empty wiki", () => {
   it("shows 'Build the wiki' to a person who may build, and pressing it sends the same build call the checklist row sends (once, with the forecast's chips)", async () => {
     const f = mount();
-    const here = await screen.findByTestId("wiki-build-here");
+    const here = await drawer();
     const button = await within(here).findByRole("button", { name: "Build the wiki" });
     // One way to build on the empty tab (the scope page has nothing to show yet), and copy that names only what exists.
     expect(screen.queryByRole("link", { name: "Scope and build" })).toBeNull();
@@ -65,7 +67,7 @@ describe("the empty Wiki tab", () => {
 
   it("with no AI key the button is disabled and the reason is on screen", async () => {
     const f = mount({ build: () => json(200, build({ aiKey: "missing", connectKey: "Connect an AI key to build the wiki." })) });
-    const here = await screen.findByTestId("wiki-build-here");
+    const here = await drawer();
     const button = await within(here).findByRole("button", { name: "Build the wiki" }) as unknown as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(within(here).getByTestId("wiki-setup-connect-key").textContent).toContain("Connect an AI key to build the wiki.");
@@ -79,7 +81,7 @@ describe("the empty Wiki tab", () => {
 
   it("with nothing to write about (a forecast of 0 pages) the button is disabled and says why", async () => {
     const f = mount({ map: () => json(200, { status: "ready", canManage: true, map: map(0) }) });
-    const here = await screen.findByTestId("wiki-build-here");
+    const here = await drawer();
     const button = await within(here).findByRole("button", { name: "Build the wiki" }) as unknown as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(within(here).getByTestId("wiki-setup-no-pages").textContent).toBe(T.NO_PAGES);
@@ -88,22 +90,20 @@ describe("the empty Wiki tab", () => {
 
   it("a person who may not build sees no button, only that a project admin builds it", async () => {
     const f = mount({ role: "member", build: () => json(200, build({ canManage: false })), upkeep: () => json(200, { enabled: false, canManage: false, available: true, systemRunsOn: false, canEnableSystemRuns: true, cap: { monthlyUsd: 25, canRaise: false } }) });
-    const here = await screen.findByTestId("wiki-build-here");
-    await within(here).findByTestId("wiki-setup-read-only");
-    expect(within(here).queryByRole("button", { name: "Build the wiki" })).toBeNull();
-    // The copy names no button this person does not have, and the nightly-upkeep offer is not drawn even if the upkeep read says the company may enable it (same gate as Build).
-    expect(here.textContent).not.toContain("press Build the wiki");
-    expect(here.textContent).toContain("A project admin builds it.");
-    // Nightly upkeep is a setting: it is in the project's Settings, not on the Wiki tab.
-    expect(within(here).queryByTestId("wiki-setup-upkeep")).toBeNull();
-    expect(within(here).queryByTestId("wiki-setup-upkeep-offer")).toBeNull();
+    // No settings, no "Set up the wiki": only that a project admin builds it. The nightly-upkeep offer is not drawn either (same gate as Build).
+    expect(await screen.findByText(/A project admin builds the wiki/u)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Set up the wiki" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Build the wiki" })).toBeNull();
+    expect(screen.queryByTestId("wiki-setup-upkeep")).toBeNull();
+    expect(screen.queryByTestId("wiki-setup-upkeep-offer")).toBeNull();
     expect(builds(f)).toHaveLength(0);
     f.close();
   });
 
   it("a failed re-read takes Build away (last facts stay with one line), and a press at that moment sends nothing", async () => {
     const f = mount();
-    const here = await screen.findByTestId("wiki-build-here");
+    const here = await drawer();
     const button = await within(here).findByRole("button", { name: "Build the wiki" });
     f.query.getQueryCache().find({ queryKey: wikiSetupKey("web", "build") })!.setState({ status: "error", fetchFailureCount: 1, error: new Error("boom") });
     fireEvent.click(button);
@@ -118,7 +118,7 @@ describe("the empty Wiki tab", () => {
   it("with 0 pages forecast every repo row says 0 too, so the rows add up to the total", async () => {
     const zero = { status: "ready", canManage: true, map: { ...map(0), repositories: [{ name: "web", status: "ok", files: 0, skipped: { generated: 0, vendored: 0, lockfiles: 0, assets: 0, secret: 0 }, skippedFolders: [], pages: { modules: 0, modulesCapped: false } }] } };
     const f = mount({ map: () => json(200, zero) });
-    const here = await screen.findByTestId("wiki-build-here");
+    const here = await drawer();
     await within(here).findByTestId("wiki-setup-no-pages");
     expect(within(within(here).getByRole("row", { name: /^web/u })).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["0", "0"]);
     expect(within(here).getByTestId("wiki-forecast-pages").textContent).toBe("0");
@@ -127,8 +127,9 @@ describe("the empty Wiki tab", () => {
 
   it("when Code does not serve the build the tab draws nothing extra (no dead button)", async () => {
     const f = mount({ build: () => json(501, { error: { code: "NOT_ON_CODE_YET", message: "Building the wiki isn't available on this Rovara yet." } }) });
-    await screen.findByText(/No wiki pages yet/u);
+    await screen.findByRole("heading", { name: "No wiki yet" });
     await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === ROOT + "/wiki-build")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Set up the wiki" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Build the wiki" })).toBeNull();
     f.close();
   });

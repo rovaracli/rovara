@@ -54,7 +54,7 @@ export function modelOf(res: WikiPageResponse): PageModel {
 }
 
 /** The file and lines on GitHub, built from the project's own repository (never from wiki text): a repository the project does not list gets no link. */
-export function hostLink(repositories: ReadonlyArray<{ name?: string | undefined; fullName: string }>, cite: Pick<Cite, "repo" | "path" | "commit" | "line" | "lineEnd">): string | undefined {
+export function hostLink(repositories: ReadonlyArray<{ name?: string | undefined; fullName: string }>, cite: { repo: string; path: string; commit: string; line: number; lineEnd?: number | undefined }): string | undefined {
   const repository = repositories.find((one) => one.name === cite.repo);
   if (repository === undefined || !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/u.test(repository.fullName)) return undefined;
   const path = cite.path.split("/").map(encodeURIComponent).join("/");

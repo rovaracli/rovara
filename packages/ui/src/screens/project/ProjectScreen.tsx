@@ -1,8 +1,8 @@
 import { isQueuedTile } from "../session/QueuedTask.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
+import { Anchor, Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { FolderGit2, GitBranch } from "lucide-react";
+import { BookOpen, FolderGit2, GitBranch } from "lucide-react";
 import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
@@ -29,7 +29,8 @@ import { ProjectRepeatsMetric } from "./lessons/RepeatsLine.js";
 import { StartComposer } from "../session/StartComposer.js";
 import { ProjectChannels } from "./ProjectChannels.js";
 import { SOURCES_TAB_OFFERED } from "./sources-tab-gate.js";
-import { resolveAddress, tabSearch, type ProjectTabId } from "./project-address.js";
+import { resolveAddress, tabSearch, wikiAddress, type ProjectTabId } from "./project-address.js";
+import { WikiSummaryRow } from "./WikiSummaryRow.js";
 // Sources is its own chunk: nothing of it loads until the tab is opened. Lessons live inside How we work as its "Learned" section (DEC 231c), so the old Lessons tab is gone
 // and its address (`?tab=lessons`) is rewritten to How we work > Learned (see project-address.ts, which owns every address of this page).
 // G4: the rebuilt How we work views (Rules, Learned, Models by stage, History, Skills), its own chunk. They hold the live lesson and suggested-rule tools.
@@ -43,9 +44,7 @@ const ProjectChecklist = lazy(async () => ({ default: (await import("../setup/Pr
 const Capabilities = lazy(async () => ({ default: (await import("./capabilities/Capabilities.js")).Capabilities }));
 const EnvironmentTab = lazy(async () => ({ default: (await import("./environment/EnvironmentTab.js")).EnvironmentTab }));
 const ProjectSettingsTab = lazy(async () => ({ default: (await import("./ProjectSettingsTab.js")).ProjectSettingsTab }));
-// The project's Wiki and Skills (leads 4 W5 and L4-JA), rebuilt on the design system: their own chunk. A tab or pill is offered only when Code serves the list (the index / skills list reads once and is kept for a minute); the pages
-// load when the tab is opened. They draw only their content: this page draws the one project frame (name, facts, tabs) around them. Skills is a pill of How we work; Wiki is a tab.
-const WikiSkillsPages = lazy(async () => ({ default: (await import("../wiki-skills-read/ReadEntry.js")).WikiSkillsReadEntry }));
+// The wiki is its own page (`/app/projects/<p>/wiki`, batch WIKI-CLOUD), opened from the Wiki link in this header; Setup keeps a one-row summary of it. Skills is a section of How we work.
 import "../live/live.css";
 import "./project.css";
 /** How long the project page waits for its first read before it says so and asks again. */
@@ -54,6 +53,9 @@ const TAB_LINES: Readonly<Record<ProjectTabId, string>> = { tasks: "Give work an
 /** The old How we work, Lessons and Skills addresses (`?tab=how-we-work|lessons|skills`, with `view`) open their own pages now. The Home card's link (no view) opens the Lessons page, where the suggested rules are. */
 function oldHowWeWorkAddress(params: URLSearchParams, name: string | undefined) {
  const tab = params.get("tab"), view = params.get("view");
+ // The wiki used to live in the Setup tab (`?tab=wiki`, `?tab=setup&page=...`): it has its own page now.
+ const wiki = name === undefined ? undefined : wikiAddress(params);
+ if (name !== undefined && wiki !== undefined) return { to: { pathname: paths.projectWiki(name), search: wiki.search } };
  if (name === undefined || (tab !== "how-we-work" && tab !== "lessons" && tab !== "skills")) return undefined;
  const base = paths.projectHowWeWork(name);
  if (tab === "skills" || view === "skills") return { to: { pathname: base, hash: "#skills" } };
@@ -91,10 +93,10 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  }, [read.isPending, project, query]);
  useEffect(() => { if (ready) heading.current?.focus(); }, [ready, project]);
  const asked = params.get("tab"), askedView = params.get("view"), navigate = useNavigate(), location = useLocation(), navigationType = useNavigationType();
- const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki), wikiPending = ready && wiki.isPending && (asked === "wiki" || (asked === "setup" && (params.has("page") || askedView !== null)));
+ const wiki = useWikiIndex(project ?? "", ready), wikiTab = ready && wikiOffered(wiki);
  const skills = useSkills(project ?? "", ready), skillsTab = ready && skillsOffered(skills), skillsPending = ready && skills.isPending && (asked === "skills" || asked === "how-we-work" && askedView === "skills");
  // One address scheme (project-address.ts): an old or unknown address is rewritten to the page it opens, so the address bar always says what is shown.
- const address = resolveAddress(params, location.hash, { sources: sourcesTabOffered, wiki: wikiTab || wikiPending, skills: skillsTab || skillsPending });
+ const address = resolveAddress(params, location.hash, { sources: sourcesTabOffered, skills: skillsTab || skillsPending });
  useEffect(() => {
   if (!ready) return;
   if (address.search !== (params.toString() === "" ? "" : "?" + params.toString()) || address.hash !== location.hash) void navigate({ search: address.search, hash: address.hash }, { replace: true, ...(params.get("tab") === "how-we-work" && navigationType !== NavigationType.Replace ? { state: { [HOW_WE_WORK_ARRIVAL]: true } } : {}) });
@@ -140,6 +142,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <GitBranch size={14} aria-hidden="true" /><VisibleText text={repository.fullName} />
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
     </span>)}
+    {wikiTab && <Anchor component={Link} to={paths.projectWiki(project)} data-testid="project-wiki-link" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><BookOpen size={14} aria-hidden="true" />Wiki</Anchor>}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
     {/* The role waits for who you are: showing the project role first and the company role a moment later was the flicker (Batch 1205G, gap 20). */}
     {role !== undefined && <Text span data-testid="project-role">You: {role}</Text>}
@@ -196,7 +199,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
     <Suspense fallback={<Skeleton label="Loading the setup" />}>
      <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
     </Suspense>
-    {(wikiTab || wikiPending) && <section aria-labelledby="project-wiki" className="rv-project-tab-panel"><Title order={2} id="project-wiki" size="h4" mb="sm">Wiki</Title><Suspense fallback={<Skeleton label="Loading the wiki" />}><WikiSkillsPages project={project} area="wiki" /></Suspense></section>}
+    {wikiTab && <WikiSummaryRow project={project} index={wiki.data} />}
     {sourcesTabOffered && <section aria-labelledby="project-sources" className="rv-project-tab-panel"><Title order={2} id="project-sources" size="h4" mb="sm">Sources</Title><Suspense fallback={<Skeleton label="Loading sources" />}><SourcesTab project={project} /></Suspense></section>}
    </Stack></Tabs.Panel>
    {/* Settings (one-plan C.3): the project's settings, then How we work (the rules and checks of each step), which folded in here. */}
