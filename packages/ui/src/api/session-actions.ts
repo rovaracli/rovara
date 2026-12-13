@@ -10,7 +10,9 @@ import { createApiClient } from "./client.js";
  * Code's session answers carry a very large inferred type (a task view with every plan, proof and check shape). Named here, once, so the declaration this file emits says "SessionResponseView" instead of writing the whole shape into every member
  * (TS7056: the compiler refuses to serialize an inferred type this long).
  */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- an interface (not a type alias) is what keeps the name in the emitted declaration
 export interface SessionResponseView extends z.output<typeof SessionResponseReaderSchema> {}
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- same reason
 export interface SessionCloseResponseView extends z.output<typeof SessionCloseResponseReaderSchema> {}
 const SessionResponseNamed: z.ZodType<SessionResponseView> = SessionResponseReaderSchema;
 const SessionCloseResponseNamed: z.ZodType<SessionCloseResponseView> = SessionCloseResponseReaderSchema;
