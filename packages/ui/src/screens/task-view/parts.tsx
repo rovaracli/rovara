@@ -115,7 +115,9 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
  // "Answer first: ..." said beside the button goes away as soon as the form is whole (the tick is set, the reason is typed): it must not stay red under a button that would now go through.
  const formGiven = formError ? form?.() : undefined, shownError = formError && (formGiven === undefined || !("missing" in formGiven)) ? undefined : error;
- const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !sent.includes(field.id)) : [];
+ // A confirm asks only for what the press did not already carry: the inputs the button's own form holds now (the merge's tick, "Approve anyway"'s reason) and the ones its last press already sent. Code repeats the move's whole form with its confirm; those answers are given, so the confirm box never asks for them a second time.
+ const carried = (() => { const given = held?.kind === "confirm" ? form?.() : undefined;return new Set([...sent, ...(given !== undefined && "values" in given ? Object.keys(given.values) : [])]); })();
+ const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id)) : [];
  async function go(confirmedAsked = false, answers: FormAnswers = confirmAnswers) {
   // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
   if (form === undefined && needsWords(action)) { onWords();return; }
