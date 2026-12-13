@@ -5,6 +5,7 @@ import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea,
 import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { LinkedText } from "./LinkedText.js";
 import { ApiError } from "../../api/errors.js";
 import { RULE, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
@@ -165,7 +166,7 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
      {held?.kind === "confirm" && held.changed === true && <Text size="xs" role="status" data-testid="task-view-confirm-changed">{CONFIRM_CHANGED_WORDS}</Text>}
      {held?.kind === "confirm" && held.lines !== undefined ? <ConfirmList lines={held.lines} /> : <>{title !== undefined && <Text inherit fw={600}><VisibleText text={title} /></Text>}<Text size="xs"><VisibleText text={confirmWords} /></Text></>}
      {confirmFields.length > 0 && <Stack gap={8} data-testid="task-view-confirm-form"><FormFields fields={confirmFields} answers={confirmAnswers} onChange={onConfirmField} testId={id => `task-view-confirm-field-${id}`} compact /></Stack>}
-     {shownError !== undefined && <Text size="xs" role="alert" c="var(--rv-danger)" data-testid="task-view-confirm-error"><VisibleText text={shownError} /></Text>}
+     {shownError !== undefined && <Text size="xs" role="alert" c="var(--rv-danger)" data-testid="task-view-confirm-error"><LinkedText text={shownError} /></Text>}
      <Stack gap={6}>
       <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm" style={{ width: "100%" }}>{held?.kind === "confirm" ? held.lines?.button ?? action.label : action.label}</Button>
       <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined);setConfirmAnswers({});setError(undefined); }} style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>
@@ -174,7 +175,7 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
    </Paper>
    : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={shownError === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id} {...full}
     onClick={() => { if (action.confirm !== undefined && (form !== undefined || !needsWords(action))) { const given = form?.();if (given !== undefined && "missing" in given) { setFormError(true);setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
-  {shownError !== undefined && !asking && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><VisibleText text={shownError} /></Text>}
+  {shownError !== undefined && !asking && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><LinkedText text={shownError} /></Text>}
   {held?.kind === "approval" && <Text span display="block" mt={6} size="sm" c="var(--rv-text)" role="status" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</Text>}
   {note !== undefined && <Text span inherit c="dimmed" role="status" data-testid="task-view-done">{note}</Text>}
  </Flex>;

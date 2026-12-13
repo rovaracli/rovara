@@ -24,7 +24,7 @@ import { AnswerView } from "../answers/AnswerView.js";
 import { A } from "../answers/answer-text.js";
 import { OpenTasksToClose } from "../project/OpenTasksToClose.js";
 import { QueuedStartNotice } from "./QueuedTask.js";
-import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startRange } from "../project/StartEstimateComparison.js";
+import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, limitBelowEstimate, quoteCostSummary, startHeldBack, startPlanningUpTo, startRange, startRangeIsTypical } from "../project/StartEstimateComparison.js";
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
@@ -279,7 +279,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const limitBelow = shownQuote === undefined ? undefined : limitBelowEstimate(shownQuote, reviewPath ?? shownPath);
  // A Full quote prices only planning, so its button says that ("Start, planning up to $0.60"): both paths name a cost (G1204-83).
  const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
- const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
+ const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + (startRangeIsTypical(shownQuote!, reviewPath ?? shownPath) ? "typically " : "") + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
  const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
