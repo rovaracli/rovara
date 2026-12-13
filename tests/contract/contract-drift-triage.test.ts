@@ -2,7 +2,7 @@
 // schema; each fix has its proof here: a value shaped as Code 4ff67252e (and Code 0.5.48) sends it parses, and one shaped as before the field still parses.
 import { describe, expect, it } from "vitest";
 import { DESIGN_DROPPED_FINDINGS_MAX, DesignReviewRoundSchema } from "../../packages/contracts/src/design-review.js";
-import { VerificationResultsSchema } from "../../packages/contracts/src/task-workflow.js";
+import { TESTS_RAN_MAX, VerificationResultsSchema } from "../../packages/contracts/src/task-workflow.js";
 import { readAccepted } from "../../scripts/contract-drift/run.js";
 
 const DIGEST = "a".repeat(64);
@@ -36,9 +36,25 @@ describe("verification results: a check a Rovara-made fake answered for (results
   });
 });
 
+describe("verification results: how many tests a passed check ran (results[].testsRan, Code #2147)", () => {
+  const verification = (result: Record<string, unknown>) => ({ candidateDigest: DIGEST, producer: "worker", environmentId: "env-1", recordedAt: "2026-12-13T12:00:00.000Z", results: [{ checkId: "unit", status: "PASS", ...result }] });
+  it("reads the count Code writes (a whole number from 1 up to its bound), and a result without it", () => {
+    expect(VerificationResultsSchema.safeParse(verification({ testsRan: 1 })).success).toBe(true);
+    expect(VerificationResultsSchema.safeParse(verification({ testsRan: TESTS_RAN_MAX })).success).toBe(true);
+    expect(VerificationResultsSchema.safeParse(verification({})).success).toBe(true);
+  });
+  it("keeps Code's bounds: no zero, no fraction, nothing over the bound, no text", () => {
+    for (const bad of [0, -1, 1.5, TESTS_RAN_MAX + 1, "12"]) expect(VerificationResultsSchema.safeParse(verification({ testsRan: bad })).success).toBe(false);
+  });
+  it("matches the bound of Code's own schema in the vendored contracts", async () => {
+    const code = await import("@preplabsai/rovara-contracts/tests-ran");
+    expect(TESTS_RAN_MAX).toBe(code.TESTS_RAN_MAX);
+  });
+});
+
 describe("the ratchet proves the fixes", () => {
   it("no accepted drift names a field this triage fixed", () => {
-    const fixed = readAccepted().filter(({ key }) => /rounds\[\]\.(?:estimateUsd|unreadableFindings)|verification\.results\[\]\.madeByRovara|\bresults\[\]\.madeByRovara/u.test(key) && !/testing\.rows/u.test(key));
+    const fixed = readAccepted().filter(({ key }) => /rounds\[\]\.(?:estimateUsd|unreadableFindings)|verification\.results\[\]\.madeByRovara|\bresults\[\]\.testsRan|\bresults\[\]\.madeByRovara/u.test(key) && !/testing\.rows/u.test(key));
     expect(fixed.map(({ key }) => key)).toEqual([]);
   });
 });

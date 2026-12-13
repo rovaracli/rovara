@@ -132,6 +132,8 @@ export const AGENT_RERUN_COMMAND_MAX = 300;
 
 /** The most characters of a failed check's output Code keeps (Code's `WORKFLOW_CHECK_OUTPUT_TAIL_MAX`). */
 export const WORKFLOW_CHECK_OUTPUT_TAIL_MAX = 800;
+/** The most tests a recorded `testsRan` count can say (Code's `TESTS_RAN_MAX`: a bound, so a made-up huge number is none). */
+export const TESTS_RAN_MAX = 10_000_000;
 
 export const VerificationResultsSchema = z.object({
   candidateDigest: DigestSchema,
@@ -161,6 +163,8 @@ export const VerificationResultsSchema = z.object({
     proofNote: z.string().trim().min(1).max(160).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
     /** Owner decision 12-13 (Code `docsFake`): the Rovara-made fake that answered was an approved one drafted from this service's public API docs (the service's name, one plain line). Only with `madeByRovara`. Absent on every other result. */
     docsFake: z.string().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]*$/u).optional(),
+    /** FALSE PROVEN 1213 (Code #2147 `testsRan`): at least how many tests the runner's own summary line says passed, read by Rovara's broker from the output of a check Rovara's worker ran. Only on a passed result; absent when the line is unknown or ambiguous (never a guess). Shape only: the page shows Code's verdict sentences, not this count. */
+    testsRan: z.number().int().min(1).max(TESTS_RAN_MAX).optional(),
   }).strict()).max(100),
   /** No check was selected for this task: the candidate was validated and goes to review with no check results. */
   reviewOnly: z.boolean().optional(),

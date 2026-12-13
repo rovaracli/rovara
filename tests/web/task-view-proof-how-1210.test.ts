@@ -4,12 +4,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { PROVEN_BY, PROVEN_BY_WORDS, parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { PROVEN_BY, PROVEN_BY_WORDS, TEST_REQUIREMENT_WORDS, parseTaskView, type OneTaskView } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
-import { PICTURE_ONLY_WORDS, SANDBOX_NOTE, howLine, provenByOf, requirementResult } from "../../packages/ui/src/screens/task-view/proof-how.js";
+import { PICTURE_ONLY_WORDS, SANDBOX_NOTE, howLine, isBeingReviewed, provenByOf, requirementResult } from "../../packages/ui/src/screens/task-view/proof-how.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -28,7 +28,7 @@ const resultCells = (proof: HTMLElement) => within(within(proof).getByRole("tabl
 
 describe("the words of how a requirement was proven", () => {
  it("are exactly the owner's words, strongest first, file contents read the weakest (Code #2062 43a7d1d48)", () => {
-  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way]).filter(words => !words.includes("sign-in service"))).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test", "Proven: old and new prompt run on the same inputs; old failed, new passed", "Proven: file contents read"]);
+  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way]).filter(words => !words.includes("sign-in service"))).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test", "Proven: old and new prompt run on the same inputs; old failed, new passed", "Proven: shown by the run", "Proven: file contents read"]);
   expect(SANDBOX_NOTE).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
   expect(PICTURE_ONLY_WORDS).toBe("No check asserts this. Picture attached.");
  });
@@ -47,6 +47,24 @@ describe("the words of how a requirement was proven", () => {
   expect(requirementResult({ ...first!, provenBy: "" } as never)).toEqual({ state: "proven", word: CANT });
   const rows = [{ ...first!, id: "a", provenBy: "magic" }, { ...first!, id: "b", provenBy: "file-read" }, { ...first!, id: "c", provenBy: "test" }] as never;
   expect(howLine({ requirements: rows })).toBe(`Proven: test. Proven: file contents read. ${CANT}`);
+ });
+ it("show a requirement the run record proved as 'Proven: shown by the run', between the prompt check and the file read (Code #2143)", () => {
+  const [first] = view("ready-to-merge-how").proof.requirements;
+  expect(PROVEN_BY).toContain("run-record");
+  expect(provenByOf({ ...first!, provenBy: "run-record" } as never)).toBe("run-record");
+  expect(requirementResult({ ...first!, provenBy: "run-record" } as never)).toEqual({ state: "proven", word: "Proven: shown by the run" });
+  const rows = [{ ...first!, id: "a", provenBy: "file-read" }, { ...first!, id: "b", provenBy: "run-record" }, { ...first!, id: "c", provenBy: "test" }] as never;
+  expect(howLine({ requirements: rows })).toBe("Proven: test. Proven: shown by the run. Proven: file contents read.");
+ });
+ it("say 'being reviewed' alone for a test that is still being reviewed, never behind Couldn't check, and keep its state (Code #2156)", () => {
+  const [first] = view("ready-to-merge-how").proof.requirements;
+  const waiting = { ...first!, status: "not_checked", state: "could_not_check", provenBy: undefined, reason: "Couldn't check: " + TEST_REQUIREMENT_WORDS.review_not_asked } as never;
+  expect(TEST_REQUIREMENT_WORDS.review_not_asked).toBe("Rovara's test is being reviewed");
+  expect(isBeingReviewed("could_not_check", (waiting as { reason: string }).reason)).toBe(true);
+  expect(isBeingReviewed("could_not_check", undefined)).toBe(false);
+  expect(requirementResult({ ...(waiting as object), reason: TEST_REQUIREMENT_WORDS.review_not_asked } as never)).toEqual({ state: "could_not_check", word: "Rovara's test is being reviewed" });
+  expect(requirementResult({ ...(waiting as object), reason: "Couldn't check: Rovara's test could not be reviewed" } as never)).toEqual({ state: "could_not_check", word: "Couldn't check", sentence: "Rovara's test could not be reviewed" });
+  expect(requirementResult({ ...(waiting as object), state: "not_proven", reason: TEST_REQUIREMENT_WORDS.review_not_asked } as never).word).toBe("Not proven");
  });
  it("say Not proven with the picture and one sentence, and a plain Proven only for a Code that does not say how", () => {
   const [signedIn, , , , picture] = view("ready-to-merge-how").proof.requirements;

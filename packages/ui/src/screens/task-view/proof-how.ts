@@ -1,7 +1,7 @@
 // ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words, and the four states with their reason (ONE-PLAN 1210 UX). The ways and their words are Code's (`PROVEN_BY`,
 // `PROVEN_BY_WORDS` and `provenByWordFor` in the vendored contracts): this file draws them and keeps only what the page itself says. A `provenBy` this page does not know (a newer Code) reads "Proven (this page can't show
 // how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name. A row says its state and its reason together: Proven (how), Not proven (why), Couldn't check (why), Failed (what failed).
-import { PROOF_SHOWN_WORDS, PROVEN_BY, proofReasonOf, provenByWordFor, type ProofRequirement, type ProofShownState, type ProofSummary, type ProvenBy } from "@agentx/contracts/web";
+import { PROOF_SHOWN_WORDS, PROVEN_BY, TEST_REQUIREMENT_WORDS, proofReasonOf, provenByWordFor, type ProofRequirement, type ProofShownState, type ProofSummary, type ProvenBy } from "@agentx/contracts/web";
 import { shownStateOf } from "./words.js";
 
 /** A `provenBy` this page does not know: it must not claim a way it cannot name, so it says it cannot show how. Ranked after every way Code lists, as the weakest. */
@@ -41,6 +41,9 @@ export function howLine(proof: Requirements): string | undefined {
 /** Whether any requirement was proven by a browser signed in (the sandbox line is owed beside it): a real sign-in, or a Rovara stand-in for a hosted one. */
 export const usedSandboxAccounts = (proof: Requirements): boolean => distinctWays(proof).some(way => way === "browser-signed-in" || way === "browser-signed-in-standin");
 
+/** Rovara's own test of a requirement is still being reviewed (Code #2156 `review_not_asked`): the work is under way, not a fault and not a gap, so the row says that in Code's own sentence alone, never behind "Couldn't check:". Its state stays Couldn't check (the counts say so until the review lands and the record is replaced). */
+export const isBeingReviewed = (state: ProofShownState, reason: string | undefined): boolean => state === "could_not_check" && proofReasonOf(reason) === TEST_REQUIREMENT_WORDS.review_not_asked;
+
 /**
  * The result cell of one requirement: its state, and the sentence that goes with it.
  * Proven says HOW (Code's words; a proven requirement from a Code that does not say how reads plain "Proven"); Not proven, Couldn't check and Failed carry Code's own reason (an older Code sends none: a Not proven requirement with a
@@ -52,6 +55,7 @@ export function requirementResult(requirement: ProofRequirement): { state: Proof
   const way = provenByOf(requirement);
   return way === undefined ? { state, word: PROOF_SHOWN_WORDS.proven } : { state, word: wordsOfWay(way, [requirement]) };
  }
+ if (isBeingReviewed(state, requirement.reason)) return { state, word: TEST_REQUIREMENT_WORDS.review_not_asked };
  const reason = proofReasonOf(requirement.reason) ?? (state === "not_proven" && requirement.evidence.some(item => item.kind === "picture") ? PICTURE_ONLY_WORDS : undefined);
  return { state, word: PROOF_SHOWN_WORDS[state], ...(reason === undefined ? {} : { sentence: reason }) };
 }
