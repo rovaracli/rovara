@@ -1184,6 +1184,21 @@ describe("Environment tab: the latest task's setup beside what Get ready proved"
     expect(screen.getByTestId("run-panel")).toBeTruthy();
     f.close();
   });
+  // Beta 1213 round 2 (go-newer): the tab said Ready while a banner above it still quoted an older task's failed "go mod download".
+  it("drops the failed-setup banner of a task that began BEFORE a clean Get ready", async () => {
+    const f = mount({ run: draftFixture(), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-28T20:00:00.000Z", failure: { stage: "setup", step: 2, command: "go mod download" } } });
+    await screen.findByTestId("environment-headline");
+    expect(screen.queryByTestId("environment-latest-setup")).toBeNull();
+    f.close();
+  });
+  it("keeps the banner when the failed task is NEWER than the Get ready, or the Get ready itself did not finish clean", async () => {
+    const newer = mount({ run: draftFixture(), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-30T20:00:00.000Z", failure: { stage: "setup", step: 2, command: "go mod download" } } });
+    expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain("could not finish setting up");
+    newer.close();
+    const unclean = mount({ run: runView("done", [runRepo("api", "failed")]), latestSetup: { sessionId: SESSION, title: "Run the tests", at: "2026-11-28T20:00:00.000Z", failure: { stage: "setup", step: 2 } } });
+    expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain("could not finish setting up");
+    unclean.close();
+  });
   it("says a latest task that set up cleanly did so, and says nothing when the person has no task here", async () => {
     const ok = mount({ latestSetup: { sessionId: SESSION, title: "Fix the typo", at: "2026-12-01T20:00:00.000Z" } });
     expect((await screen.findByTestId("environment-latest-setup")).textContent).toContain('Your latest task, "Fix the typo", set the project up without a failed step.');

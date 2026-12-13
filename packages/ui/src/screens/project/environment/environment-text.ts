@@ -87,6 +87,15 @@ export const LATEST_SETUP = {
   `Your latest task, "${title}", could not finish setting up: ${failure.stage === "readiness" ? "project test command" : "setup step"} ${String(failure.step)}${failure.command === undefined ? "" : ` (${failure.command})`} failed. The status above comes from Get ready's own run, so the two can differ.`,
  open: "Open that task",
 } as const;
+/**
+ * Whether the Get ready run supersedes a task's failed setup: the run began AFTER that task did, finished, and every repository it read is ready (or ready with limits). A task's failure older than a clean Get ready is stale,
+ * so the tab drops its banner instead of saying "Ready" beside "could not finish setting up" (beta 1213 round 2, X9). A run still going, stopped or failed, or one with no start time, never clears it.
+ */
+export function getReadyClearsLatestSetup(view: Pick<RunView, "status" | "repos" | "startedAt"> | undefined, taskAt: string): boolean {
+  if (view === undefined || view.status !== "done" || view.startedAt === undefined || view.repos.length === 0) return false;
+  const started = Date.parse(view.startedAt), task = Date.parse(taskAt);
+  return Number.isFinite(started) && Number.isFinite(task) && started > task && view.repos.every(repo => repo.readiness.key === "ready" || repo.readiness.key === "works_with_limits");
+}
 export const WORDS = {
  title: "Environment",
  sub: "Tasks install a repository's saved install lines before they start.",
