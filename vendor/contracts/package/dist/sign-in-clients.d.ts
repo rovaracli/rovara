@@ -225,6 +225,7 @@ export declare const CreateClientProjectRequestSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodString>;
     setupCommands: z.ZodOptional<z.ZodArray<z.ZodString>>;
     testCommands: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    wikiAuto: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type CreateClientProjectRequest = z.infer<typeof CreateClientProjectRequestSchema>;
 /**
@@ -242,11 +243,13 @@ export declare const CreateClientProjectsRequestSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodString>;
     setupCommands: z.ZodOptional<z.ZodArray<z.ZodString>>;
     testCommands: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    wikiAuto: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type CreateClientProjectsRequest = z.infer<typeof CreateClientProjectsRequestSchema>;
 /** Guided onboarding PR 6: `POST /v1/dev/client/projects/bulk` (projects:create): one project per repository, each named after its repository. */
 export declare const BulkCreateClientProjectsRequestSchema: z.ZodObject<{
     repositories: z.ZodArray<z.ZodString>;
+    wikiAuto: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type BulkCreateClientProjectsRequest = z.infer<typeof BulkCreateClientProjectsRequestSchema>;
 /**

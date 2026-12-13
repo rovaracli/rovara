@@ -81,12 +81,12 @@ export interface ChannelLink { channel: string; workspace: string; account: stri
 
 export interface ProjectRepository { name: string; url: string; defaultBranch: string; fullName?: string }
 export interface ProjectView { name: string; latestRevision: number; access: string /* known: administrator, developer */; repositories: ProjectRepository[] }
-export interface CreateProjectRequest { repository: string; name?: string; setupCommands?: string[]; testCommands?: string[] }
+export interface CreateProjectRequest { repository: string; name?: string; setupCommands?: string[]; testCommands?: string[]; wikiAuto?: boolean }
 /** Guided onboarding PR 10 (Code PR #837): the same route with `repositories` (1 to 32) instead of `repository` makes ONE project holding them all. */
-export interface CreateProjectsRequest { repositories: string[]; name?: string; setupCommands?: string[]; testCommands?: string[] }
+export interface CreateProjectsRequest { repositories: string[]; name?: string; setupCommands?: string[]; testCommands?: string[]; wikiAuto?: boolean }
 export interface CreateProjectResponse { name: string }
 /** `POST /v1/dev/client/projects/bulk`: one project per repository; a repository that made none says why, in Code's four fixed words. */
-export interface BulkCreateProjectsRequest { repositories: string[] }
+export interface BulkCreateProjectsRequest { repositories: string[]; wikiAuto?: boolean }
 export interface BulkCreateProjectsResponse { results: Array<{ repository: string; outcome: "created"; project: string } | { repository: string; outcome: "refused"; reason: "not_available" | "name_taken" | "unavailable" | "not_started" }> }
 /** `GET /v1/dev/client/repositories/available?q=&limit=&after=`: the repositories the caller's company's connected GitHub accounts reach, with the company's own projects that hold each. */
 export interface RepositoryChoicesResponse {
@@ -1288,6 +1288,7 @@ POST /v1/app/projects/{p}/wiki-build/continue | k | later | | wiki-setup | T
 POST /v1/app/projects/{p}/wiki-build/stop | k | later | | wiki-setup | T
 POST /v1/app/projects/{p}/wiki-build/refresh | k | later | | wiki-setup | T
 POST /v1/app/projects/{p}/wiki-build/agents | k | later | | wiki-setup | T
+POST /v1/app/projects/{p}/wiki-build/auto | k | later | | wiki-setup | T
 POST /v1/app/projects/{p}/wiki-build/delete | k | later | | wiki-setup | T
 GET /v1/app/projects/{p}/upkeep | k | later | | wiki-setup | T
 PUT /v1/app/projects/{p}/upkeep | k | later | | wiki-setup | T
@@ -1306,6 +1307,8 @@ GET /v1/app/company/connections/jira/link | k | later | | connect/GenericConnect
 POST /v1/app/company/connections/jira/link/confirm | k | later | | connect/GenericConnections | T
 GET /v1/app/company/system-runs | k | later | | wiki-setup | T
 PUT /v1/app/company/system-runs | k | later | | wiki-setup | T
+GET /v1/app/company/wiki-auto | k | later | | wiki-setup | T
+PUT /v1/app/company/wiki-auto | k | later | | wiki-setup | T
 GET /v1/app/projects/{p}/setup-repair | k | later | | setup-repair | T
 POST /v1/app/projects/{p}/setup-repair/recheck | k | later | | setup-repair | T
 POST /v1/app/projects/{p}/setup-agent/command | k | later | | setup-agent | L

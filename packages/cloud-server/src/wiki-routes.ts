@@ -20,7 +20,7 @@
 //     cause. Until Code serves a route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 // cloud-server takes no package dependency, so the shapes are checked here by hand against contracts app-wiki.ts (its limits are repeated and a unit test pins them).
 import { CodeError } from "./code-client.js";
-import { engineRefusal } from "./engine-text.js";
+import { engineRefusal, engineText } from "./engine-text.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
@@ -63,7 +63,7 @@ const BUILD_STATES = ["running", "done", "stopped", "failed"] as const;
 const STOP_REASONS = ["cap", "person", "repo_unreadable", "no_ai_key", "unpriced_model", "failed"] as const;
 const LIMITS = { pages: 300, blocks: 120, claims: 80, citations: 3, claimsPerBlock: 12, repos: 20, notes: 50, files: 240, ranges: 240, searchResults: 20, teamLessons: 30 } as const;
 const TREE_GROUPS = ["overview", "architecture", "topics", "repositories", "connections"] as const;
-const AUTO_STATES = ["not_started", "started", "waiting", "not_applicable"] as const;
+const AUTO_STATES = ["not_started", "started", "waiting", "not_applicable", "deleted"] as const;
 const TREE_LIMITS = { depth: 6, nodes: 300 } as const;
 const END_WORD = /^[a-z][a-z0-9_]{0,39}$/u;
 const LESSON_TYPES = ["fact", "convention", "pitfall", "procedure", "preference", "review_check"] as const;
@@ -294,6 +294,13 @@ export function historyAnswer(value: unknown, project: string): Plain {
   need(new Set(builds.map((b) => b["buildId"])).size === builds.length, undefined);
   return { project, builds };
 }
+/** The project's automatic build switch as Code states it: the choice and Code's own two lines (the label and who may change it), as plain text. Throws `Unreadable` for anything else. */
+export function autoSwitchAnswer(value: unknown): { on: boolean; label: string; who: string } {
+  const a = rec(value);
+  const label = engineText(a["label"], 200), who = engineText(a["who"], 200);
+  need(typeof a["on"] === "boolean" && label !== undefined && who !== undefined, a["on"]);
+  return { on: a["on"] as boolean, label: label!, who: who! };
+}
 /** Code's settings for the drawer: last build report, freshness, agents, upkeep, the automatic build and the estimate. No dollar figure beyond what Code states as cents. */
 export function settingsAnswer(value: unknown, project: string): Plain {
   const v = rec(value);
@@ -308,6 +315,8 @@ export function settingsAnswer(value: unknown, project: string): Plain {
       claimsDropped: need(whole(report["claimsDropped"], 0, 10_000_000), report["claimsDropped"]), skipped: need(whole(report["skipped"], 0, 10_000_000), report["skipped"]), ...opt<string>(report["endWord"], (w) => typeof w === "string" && END_WORD.test(w), "endWord"),
     } } }),
     freshness: freshnessAnswer(v["freshness"]), agents: { on: need(typeof agents["on"] === "boolean", agents["on"]) },
+    // Batch WIKI-AUTO-SWITCH: absent on a Code that has no such switch (the drawer then shows none); present, it must read.
+    ...(v["autoSwitch"] === undefined ? {} : { autoSwitch: autoSwitchAnswer(v["autoSwitch"]) }),
     upkeep: { on: need(typeof upkeep["on"] === "boolean", upkeep["on"]), ran: need(typeof upkeep["ran"] === "boolean", upkeep["ran"]), ...opt<string>(upkeep["reason"], (r) => text(r, 300), "reason") },
     auto: { state: need(oneOf(auto["state"], AUTO_STATES), auto["state"]), ...opt<string>(auto["reason"], (r) => text(r, 300), "reason"), ...opt<string>(auto["at"], when, "at") },
     estimate: {

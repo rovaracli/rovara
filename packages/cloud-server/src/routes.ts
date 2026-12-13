@@ -41,6 +41,7 @@ import { PROJECT_SECRETS_ROUTES } from "./project-secrets-routes.js";
 import { ANSWERS_ROUTES } from "./answers-routes.js";
 import { AGENT_DIRECTORY_ROUTES } from "./agent-directory-routes.js";
 import { SYSTEM_RUNS_ROUTES } from "./system-runs-routes.js";
+import { WIKI_AUTO_DEFAULT_ROUTES } from "./wiki-auto-default-routes.js";
 import { AGENT_GUARDRAILS_ROUTES } from "./agent-guardrails-routes.js";
 import { DESIGN_REVIEW_COMPANY_ROUTES } from "./design-review-company-routes.js";
 import { PACKAGE_TOKEN_ROUTES } from "./package-tokens-routes.js";
@@ -639,14 +640,14 @@ export const ROUTES: Route[] = [
       // Guided onboarding PR 10: several repositories (one project, or one each) are project-create-routes.ts; the one-repository body below is unchanged.
       if (isCreateProjectsBody(context.body)) return createProjects(context);
       const { client, session, body, now } = context;
-      const input = (body ?? {}) as { requestId?: string; repository?: string; name?: string; setupCommand?: string; testCommand?: string; setupCommands?: string[]; testCommands?: string[] };
+      const input = (body ?? {}) as { requestId?: string; repository?: string; name?: string; setupCommand?: string; testCommand?: string; setupCommands?: string[]; testCommands?: string[]; wikiAuto?: unknown };
       const earlier = input.requestId === undefined ? undefined : session.created?.[input.requestId];
       if (earlier !== undefined) return ok({ duplicate: true, project: { definition: { name: earlier.name }, registeredAt: earlier.at } });
       const list = (single?: string, many?: string[]) => many ?? (single?.trim() ? [single.trim()] : undefined);
       const setupCommands = list(input.setupCommand, input.setupCommands), testCommands = list(input.testCommand, input.testCommands);
       const created = await client.json<{ name: string }>(session, "/v1/dev/client/projects", {
         method: "POST",
-        body: { repository: input.repository, ...(input.name ? { name: input.name } : {}), ...(setupCommands ? { setupCommands } : {}), ...(testCommands ? { testCommands } : {}) },
+        body: { repository: input.repository, ...(input.name ? { name: input.name } : {}), ...(setupCommands ? { setupCommands } : {}), ...(testCommands ? { testCommands } : {}), ...(typeof input.wikiAuto === "boolean" ? { wikiAuto: input.wikiAuto } : {}) },
       });
       const at = now().toISOString();
       if (input.requestId !== undefined) {
@@ -1376,6 +1377,7 @@ export const ROUTES: Route[] = [
   ...EVAL_CHECK_ROUTES,
   // L4-P3: the company's one control over nightly upkeep (read, allow, withdraw): company owners and admins only; Code decides again.
   ...SYSTEM_RUNS_ROUTES,
+  ...WIKI_AUTO_DEFAULT_ROUTES,
   // What Rovara may do (the guardrails' maximum autonomy): any member reads, owners and admins change; Code decides again and writes the audit entry.
   ...AGENT_GUARDRAILS_ROUTES,
   // Whether design review is allowed for the company (owner 2026-12-11): company owners and admins read and change; Code decides again and writes the audit entry.

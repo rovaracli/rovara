@@ -150,6 +150,8 @@ export const CreateClientProjectRequestSchema = z.object({
     name: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/).optional(),
     setupCommands: z.array(z.string().trim().min(1).max(1_000)).max(16).optional(),
     testCommands: z.array(z.string().trim().min(1).max(1_000)).max(16).optional(),
+    /** Batch WIKI-AUTO-SWITCH: "Build the wiki automatically?" at connect. Absent: the company's default (ON when never saved). Written as the new project's own switch row. */
+    wikiAuto: z.boolean().optional(),
 }).strict();
 /**
  * Guided onboarding PR 6: the most repositories one create names (a project holds at most 32, `project-node.ts`), and the most a bulk create names.
@@ -169,9 +171,10 @@ export const CreateClientProjectsRequestSchema = z.object({
     name: CreateClientProjectRequestSchema.shape.name,
     setupCommands: CreateClientProjectRequestSchema.shape.setupCommands,
     testCommands: CreateClientProjectRequestSchema.shape.testCommands,
+    wikiAuto: CreateClientProjectRequestSchema.shape.wikiAuto,
 }).strict();
 /** Guided onboarding PR 6: `POST /v1/dev/client/projects/bulk` (projects:create): one project per repository, each named after its repository. */
-export const BulkCreateClientProjectsRequestSchema = z.object({ repositories: uniqueRepositories }).strict();
+export const BulkCreateClientProjectsRequestSchema = z.object({ repositories: uniqueRepositories, wikiAuto: CreateClientProjectRequestSchema.shape.wikiAuto }).strict();
 /**
  * Why one repository of a bulk create made no project, in fixed words:
  * - `not_available`: not on a GitHub installation connected to the caller's company (another company's, an unconnected or suspended installation,

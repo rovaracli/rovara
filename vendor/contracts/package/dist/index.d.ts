@@ -397,6 +397,7 @@ export * from "./wiki-file-map.js";
 export * from "./wiki-build.js";
 export * from "./wiki-controls.js";
 export * from "./wiki-view.js";
+export * from "./wiki-auto.js";
 export * from "./saved-env.js";
 export * from "./saved-env-key-files.js";
 export * from "./saved-env-image.js";

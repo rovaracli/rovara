@@ -42,6 +42,11 @@ export declare const WikiControlsExtraSchema: z.ZodObject<{
     agents: z.ZodObject<{
         on: z.ZodBoolean;
     }, z.core.$strict>;
+    auto: z.ZodObject<{
+        on: z.ZodBoolean;
+        label: z.ZodLiteral<"Build and keep this project's wiki up to date automatically">;
+        who: z.ZodLiteral<"Company owners and admins, and this project's admins, can change this.">;
+    }, z.core.$strict>;
     wiki: z.ZodObject<{
         pages: z.ZodNumber;
         refreshPages: z.ZodNumber;
@@ -73,6 +78,10 @@ export declare const WIKI_BUILD_ROUTES: {
     readonly agents: {
         readonly method: "POST";
         readonly path: "/v1/app/projects/{project}/wiki-build/agents";
+    };
+    readonly auto: {
+        readonly method: "POST";
+        readonly path: "/v1/app/projects/{project}/wiki-build/auto";
     };
     readonly delete: {
         readonly method: "POST";
@@ -142,6 +151,11 @@ export declare const WikiControlsViewSchema: z.ZodIntersection<z.ZodObject<{
     agents: z.ZodObject<{
         on: z.ZodBoolean;
     }, z.core.$strict>;
+    auto: z.ZodObject<{
+        on: z.ZodBoolean;
+        label: z.ZodLiteral<"Build and keep this project's wiki up to date automatically">;
+        who: z.ZodLiteral<"Company owners and admins, and this project's admins, can change this.">;
+    }, z.core.$strict>;
     wiki: z.ZodObject<{
         pages: z.ZodNumber;
         refreshPages: z.ZodNumber;
@@ -209,6 +223,11 @@ export declare const WikiDeleteAnswerSchema: z.ZodObject<{
         connectKey: z.ZodOptional<z.ZodString>;
         agents: z.ZodObject<{
             on: z.ZodBoolean;
+        }, z.core.$strict>;
+        auto: z.ZodObject<{
+            on: z.ZodBoolean;
+            label: z.ZodLiteral<"Build and keep this project's wiki up to date automatically">;
+            who: z.ZodLiteral<"Company owners and admins, and this project's admins, can change this.">;
         }, z.core.$strict>;
         wiki: z.ZodObject<{
             pages: z.ZodNumber;

@@ -249,6 +249,52 @@ describe("the settings drawer", () => {
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Wiki settings" })).toBeNull());
     } finally { f.close(); }
   });
+  it("shows the automatic upkeep switch with the estimate and who may change it; a person who may not change it sees it disabled", async () => {
+    const f = mount({ wiki: { autoSwitch: true, canManage: false } });
+    try {
+      fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+      const drawer = await screen.findByRole("dialog", { name: "Wiki settings" });
+      const box = await within(drawer).findByTestId("wiki-auto-switch");
+      const control = within(box).getByRole("switch", { name: "Build and keep this project's wiki up to date automatically" });
+      expect(control.getAttribute("aria-checked")).toBe("true");
+      expect((control as HTMLButtonElement).disabled).toBe(true);
+      expect(within(box).getByTestId("wiki-auto-estimate").textContent).toContain("measured on 2 earlier builds");
+      expect(within(box).getByTestId("wiki-auto-who").textContent).toBe("Company owners and admins, and this project's admins, can change this.");
+      expect(f.sends).toHaveLength(0);
+    } finally { f.close(); }
+  });
+  it("turning it on sends exactly the id and the choice, one id until it succeeds, and shows the new state; a refusal shows the server's words and keeps the old state", async () => {
+    let refuse = true;
+    const f = mount({ wiki: { autoSwitch: false }, write: (request) => {
+      if (request.path !== ROOT + "/wiki-build/auto") return undefined;
+      if (refuse) { refuse = false; return json(403, { error: { code: "FORBIDDEN", message: "Only company owners and admins, or this project's admins, can change this." } }); }
+      return json(200, buildView({ auto: { on: true, label: "Build and keep this project's wiki up to date automatically", who: "Company owners and admins, and this project's admins, can change this." } }));
+    } });
+    try {
+      fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+      const drawer = await screen.findByRole("dialog", { name: "Wiki settings" });
+      const control = await within(drawer).findByRole("switch", { name: "Build and keep this project's wiki up to date automatically" });
+      expect(control.getAttribute("aria-checked")).toBe("false");
+      expect(within(drawer).getByTestId("wiki-auto-state").textContent).toContain("Nothing is built or rewritten by itself");
+      fireEvent.click(control);
+      expect((await within(drawer).findByRole("alert")).textContent).toContain("Only company owners and admins");
+      expect(control.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(control);
+      await waitFor(() => expect(f.sends.filter((send) => send.path === ROOT + "/wiki-build/auto")).toHaveLength(2));
+      const sent = f.sends.filter((send) => send.path === ROOT + "/wiki-build/auto");
+      expect(sent[0]!.body).toEqual({ requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as string, on: true });
+      expect((sent[1]!.body as { requestId: string }).requestId).toBe((sent[0]!.body as { requestId: string }).requestId);
+    } finally { f.close(); }
+  });
+  it("a Code that sends no such switch shows none", async () => {
+    const f = mount({ wiki: { autoSwitch: null } });
+    try {
+      fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+      const drawer = await screen.findByRole("dialog", { name: "Wiki settings" });
+      await within(drawer).findByTestId("wiki-estimate");
+      expect(within(drawer).queryByTestId("wiki-auto-switch")).toBeNull();
+    } finally { f.close(); }
+  });
   it("there is no choice of build size: one build writes the whole wiki", async () => {
     const f = mount();
     try {

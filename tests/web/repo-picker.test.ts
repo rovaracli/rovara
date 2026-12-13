@@ -20,10 +20,11 @@ const me = { developer: { id: "a".repeat(64), name: "Maya", orgRole: "owner" }, 
 const NAMES = ["api", "auth", "billing", "design", "docs", "infra", "mobile", "notifier", "payments", "reports", "search", "web"];
 const row = (name: string, index: number) => ({ installationId: 55, accountLogin: "acme", fullName: `acme/${name}`, githubRepositoryId: 100 + index, private: index % 2 === 0, defaultBranch: "main", projects: name === "web" ? ["web-app"] : [] });
 const project = { name: "web", description: "x", status: "active", latestRevision: 2, repositories: [{ fullName: "acme/web", defaultBranch: "main" }], myRole: "maintainer", setup: { status: "unchecked" }, settings: { setupCommands: [], testCommands: [], devcontainer: null, allowedDomains: [] }, createdAt: "2026-10-23T12:00:00.000Z", createdBy: { developerId: "a".repeat(64), name: "Maya" } };
-interface Options { names?: string[]; create?: (request: ApiRequest) => { status: number; body: unknown }; pageSize?: number }
+interface Options { names?: string[]; create?: (request: ApiRequest) => { status: number; body: unknown }; pageSize?: number; /** Batch WIKI-AUTO-SWITCH: Code's company default for "Build the wiki automatically?" (absent: a person who may not read it). */ wikiAuto?: boolean }
 function setup(options: Options = {}) {
   const names = options.names ?? NAMES;
   const f = fakeHost(async (request) => {
+    if (request.path === "/v1/app/company/wiki-auto") return options.wikiAuto === undefined ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Only company owners and admins can change whether new projects build their wiki automatically." } } } : { status: 200, body: { on: options.wikiAuto, canManage: true, question: "Build the wiki automatically?", estimateLine: "Cost not measured yet: no finished build to measure from. Capped at $25." } };
     if (request.path === "/v1/app/me") return { status: 200, body: me };
     if (request.path === "/v1/app/github/installations") return { status: 200, body: { installations: [{ installationId: 55, accountLogin: "acme", accountType: "Organization", repositorySelection: "selected", status: "active" }] } };
     if (request.path.startsWith("/v1/app/github/repository-choices")) {
@@ -231,7 +232,8 @@ it("names no company anywhere: not in a read, not in a create", async () => {
   await pick("api", "auth");
   fireEvent.click(screen.getByRole("button", { name: "Create project with 2 repos" }));
   await waitFor(() => expect(posts(f)).toHaveLength(1));
-  const sent = JSON.stringify(f.request.mock.calls.map(([r]) => [r.path, r.body]));
+  // The one company-level read is the default of "Build the wiki automatically?" (a fixed path; Code takes the company from the person's live membership).
+  const sent = JSON.stringify(f.request.mock.calls.map(([r]) => [r.path, r.body]).filter(([path]) => path !== "/v1/app/company/wiki-auto"));
   expect(sent).not.toMatch(/company|org_|installation=/iu);
   f.close();
 });
@@ -262,3 +264,41 @@ it("the choices are plain functions: above 8 is separate, an answer wins, the wo
   expect(checklistHref("my-app")).toBe("/app/projects/my-app");
 });
 void vi;
+
+it("asks 'Build the wiki automatically?' at the company's default with the estimate, and sends the one choice with the create (one project, then separate projects)", async () => {
+  const f = setup({ wikiAuto: true });
+  await pick("web");
+  const box = await screen.findByTestId("wiki-auto-connect");
+  const control = within(box).getByRole("switch", { name: "Build the wiki automatically?" });
+  expect(control.getAttribute("aria-checked")).toBe("true");
+  expect(box.textContent).toContain("Capped at $25.");
+  fireEvent.click(screen.getByRole("button", { name: "Create 1 project" }));
+  await waitFor(() => expect(posts(f)).toHaveLength(1));
+  expect(posts(f)[0]!.body).toMatchObject({ repositories: ["acme/web"], wikiAuto: true });
+  f.close();
+});
+
+it("starts OFF when the company's default is off, a change is sent as the choice, and picking again after it changes makes a new request id", async () => {
+  const f = setup({ wikiAuto: false });
+  await pick("api", "web");
+  const control = within(await screen.findByTestId("wiki-auto-connect")).getByRole("switch", { name: "Build the wiki automatically?" });
+  expect(control.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(control);
+  expect(control.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(screen.getByRole("radio", { name: /No, separate projects/u }));
+  fireEvent.click(screen.getByRole("button", { name: "Create 2 projects" }));
+  await waitFor(() => expect(posts(f)).toHaveLength(1));
+  expect(posts(f)[0]!.body).toMatchObject({ repositories: ["acme/api", "acme/web"], separate: true, wikiAuto: true });
+  f.close();
+});
+
+it("a person who cannot read the company's default is not asked and sends no choice (Code applies its default)", async () => {
+  const f = setup();
+  await pick("web");
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/company/wiki-auto")).toBe(true));
+  expect(screen.queryByTestId("wiki-auto-connect")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Create 1 project" }));
+  await waitFor(() => expect(posts(f)).toHaveLength(1));
+  expect(posts(f)[0]!.body).not.toHaveProperty("wikiAuto");
+  f.close();
+});

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../../api/onboarding.js";
+import { useWikiSetupApi, wikiAutoDefaultKey } from "../../../api/wiki-setup.js";
+import { Switch } from "../../../design/Switch.js";
+import { T as WIKI_TEXT } from "../../setup/wiki/wiki-setup-text.js";
 import { Button } from "../../../design/Button.js";
 import { TextField } from "../../../design/TextField.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -17,12 +20,15 @@ const wordsOf=(error:unknown,fallback:string)=>error instanceof Error&&error.mes
  */
 export function RepositoryPicker({onCreated}:{onCreated:(name:string)=>void}){
  const api=useOnboardingApi(),client=useQueryClient(),[retryId,setRetryId]=useState(()=>crypto.randomUUID()),[search,setSearch]=useState(""),[q,setQ]=useState(""),[selected,setSelected]=useState<string[]>([]),[answer,setAnswer]=useState<Together>(),[name,setName]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState<string>(),[rows,setRows]=useState<BulkRow[]>(),[intent,setIntent]=useState(()=>crypto.randomUUID());
+ const wikiApi=useWikiSetupApi(),wikiDefault=useQuery({queryKey:wikiAutoDefaultKey,queryFn:()=>wikiApi.wikiAutoDefault(),retry:false,staleTime:60_000,refetchOnWindowFocus:false}),[wikiPick,setWikiPick]=useState<boolean>();
+ // "Build the wiki automatically?" starts at the company's default (Code's own answer); with no answer (an install without it) the question is not asked and Code applies its default.
+ const wikiAuto=wikiDefault.data===undefined?undefined:(wikiPick??wikiDefault.data.on);
  useEffect(()=>{const timer=setTimeout(()=>setQ(search.trim().replace(/[^A-Za-z0-9_./-]+/g,"")),250);return()=>clearTimeout(timer);},[search]);
  const choices=useInfiniteQuery({queryKey:["onboard","repository-choices",q],initialPageParam:undefined as string|undefined,queryFn:({pageParam})=>api.repositoryChoices({limit:PAGE,...(q?{q}:{}),...(pageParam?{after:pageParam}:{})}),getNextPageParam:page=>page.next,retry:false});
  const listed=useMemo(()=>choices.data?.pages.flatMap(page=>page.repositories)??[],[choices.data]),incomplete=choices.data?.pages.some(page=>page.incomplete)??false;
  const count=selected.length,together=answeredTogether(answer,count),changed=()=>setIntent(crypto.randomUUID());
  function toggle(fullName:string,on:boolean){setSelected(list=>on?(list.includes(fullName)||list.length>=PICK_MAX?list:[...list,fullName]):list.filter(entry=>entry!==fullName));changed();}
- async function run(repositories:string[],separate:boolean,requestId:string){setBusy(true);setError(undefined);try{if(separate){const result=await api.createSeparate({requestId,repositories});setRows(previous=>mergeRows(previous,result.results));setIntent(crypto.randomUUID());setRetryId(crypto.randomUUID());void client.invalidateQueries({queryKey:["onboard","repository-choices"]});}else{const result=await api.createOne({requestId,repositories,...(name?{name}:{})});void client.invalidateQueries({queryKey:["onboard","repository-choices"]});onCreated(result.project.definition.name);}}catch(e){setError(wordsOf(e,"Couldn't create the projects."));}finally{setBusy(false);}}
+ async function run(repositories:string[],separate:boolean,requestId:string){setBusy(true);setError(undefined);try{if(separate){const result=await api.createSeparate({requestId,repositories,...(wikiAuto===undefined?{}:{wikiAuto})});setRows(previous=>mergeRows(previous,result.results));setIntent(crypto.randomUUID());setRetryId(crypto.randomUUID());void client.invalidateQueries({queryKey:["onboard","repository-choices"]});}else{const result=await api.createOne({requestId,repositories,...(name?{name}:{}),...(wikiAuto===undefined?{}:{wikiAuto})});void client.invalidateQueries({queryKey:["onboard","repository-choices"]});onCreated(result.project.definition.name);}}catch(e){setError(wordsOf(e,"Couldn't create the projects."));}finally{setBusy(false);}}
  const create=()=>run(selected,count>1&&together==="separate",intent);
  const label=count===0?"Create project":count===1?"Create 1 project":together==="separate"?`Create ${String(count)} projects`:`Create project with ${String(count)} repos`;
  if(rows!==undefined)return <BulkProgressTable rows={rows} busy={busy} error={error} onSetUp={onCreated} onPickAgain={repository=>{setRetryId(crypto.randomUUID());setRows(undefined);setSelected([repository]);setAnswer("one");setName("");setError(undefined);changed();}} onRetry={()=>{const again=rows.filter(row=>row.outcome!=="created"&&retryable(String(row.reason))).map(row=>row.repository);void run(again,true,retryId);}}/>;
@@ -39,6 +45,7 @@ export function RepositoryPicker({onCreated}:{onCreated:(name:string)=>void}){
    {count>SEPARATE_ABOVE&&<p role="note" data-testid="why-separate">You picked more than {String(SEPARATE_ABOVE)} repos, so separate projects is preselected. One setup run has to make every repo build, so one broken repo would block the whole project.</p>}
   </fieldset>}
   {count>=1&&(count===1||together==="one")&&<TextField label="Project name (optional)" value={name} hint={count>1?"Lowercase letters, numbers and hyphens. Leave blank to name it after the first repo you picked.":"Lowercase letters, numbers and hyphens. Leave blank to use the repository name."} pattern="[a-z][a-z0-9-]{0,62}" maxLength={63} onChange={event=>{setName(event.target.value);changed();}}/>}
+  {wikiAuto!==undefined&&wikiDefault.data!==undefined&&<div data-testid="wiki-auto-connect"><Switch label={wikiDefault.data.question} checked={wikiAuto} onCheckedChange={on=>{setWikiPick(on);changed();}} help={`${WIKI_TEXT.AUTO_CONNECT_HELP} ${wikiDefault.data.estimateLine}`}/></div>}
   <Button type="submit" variant="primary" busy={busy} disabled={count===0}>{label}</Button>
   {error&&<p role="alert"><VisibleText text={error}/></p>}
  </form>;
