@@ -6,11 +6,12 @@
 //   - Connect or reconnect: the form of the manifest's fields. A `secret` field is masked, goes out in ONE request and is gone from the page after it, whatever the answer; it is never echoed or kept. An address to paste into the
 //     tool and its signing secret, when the source asks for them, are shown once, from the connect's own answer.
 //   - Disconnect: a company owner, after confirming.
+//   - Your own link (Jira): when an admin matched a Jira account to this person, the card says so and offers "Confirm this link" (the link cannot decide from a ticket comment until the person says it is theirs).
 //   - Slack and Linear keep their own rows (people, channels, teams, re-approval): they are not drawn here.
 import { useRef, useState, type ReactNode } from "react";
 import { Alert, Badge, Button, Card, Code, Group, List, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { HAND_BUILT_CONNECTORS, type ConnectionCard, type ConnectionField, type ConnectResult } from "@agentx/contracts/web";
+import { CONNECTION_WORDS, HAND_BUILT_CONNECTORS, LINKED_CONNECTORS, type ConnectionCard, type ConnectionField, type ConnectResult } from "@agentx/contracts/web";
 import { connectionWords, connectionsAbsent, connectionsKey, useConnectionsApi } from "../../api/connections.js";
 import { MantineAppearance } from "../../design/MantineAppearance.js";
 import { viewerTime } from "../../design/viewer-time.js";
@@ -102,6 +103,35 @@ function DisconnectButton({ card, onDone }: { card: ConnectionCard; onDone: () =
  </Alert>;
 }
 
+/**
+ * The person's OWN link to their account in the source, for a source that keeps one (Jira). An admin may match an account to a member: that link serves intake and attribution but cannot decide from a ticket comment until the member
+ * confirms it is theirs. Nothing is drawn while it reads, when there is no link, when this Rovara does not serve the read, or for a link the person made or already confirmed (a line says it is linked).
+ */
+function OwnLink({ card }: { card: ConnectionCard }) {
+ const api = useConnectionsApi(), query = useQueryClient();
+ const key = connectionsKey([card.connector, "link"]);
+ const read = useQuery({ queryKey: key, queryFn: () => api.link(card.connector), retry: false, gcTime: 0, refetchOnWindowFocus: false });
+ const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [done, setDone] = useState(false);
+ async function confirm() {
+  setBusy(true); setError(undefined);
+  try { await api.confirmLink(card.connector); setDone(true); await query.invalidateQueries({ queryKey: key }); }
+  catch (caught) { setError(connectionWords(caught)); }
+  finally { setBusy(false); }
+ }
+ const link = read.data;
+ if (link === undefined || !link.linked) return null;
+ const who = link.display === undefined || link.display === "" ? link.accountId : link.display;
+ if (link.confirmed === false && !done) return <Alert color="blue" role="note" data-testid={`connections-${card.connector}-link`}>
+  <Stack gap="xs">
+   <Text><VisibleText text={CONNECTION_WORDS.confirmNeeded} /></Text>
+   {who !== undefined && <Text size="sm">{card.label} account: <b><VisibleText text={who} /></b></Text>}
+   <Group><Button loading={busy} data-testid={`connections-${card.connector}-link-confirm`} onClick={() => { void confirm(); }}>{CONNECTION_WORDS.confirmButton}</Button></Group>
+   {error !== undefined && <Text role="alert" data-testid={`connections-${card.connector}-link-error`}><VisibleText text={error} /></Text>}
+  </Stack>
+ </Alert>;
+ return <Text size="sm" data-testid={`connections-${card.connector}-link`}><VisibleText text={done ? CONNECTION_WORDS.confirmedDone : `Your ${card.label} account${who === undefined ? "" : ` (${who})`} is linked to you.`} /></Text>;
+}
+
 function CardView({ card, onChanged }: { card: ConnectionCard; onChanged: () => void }) {
  const [reconnecting, setReconnecting] = useState(false), [result, setResult] = useState<ConnectResult>();
  const state = STATE_WORDS[card.state], connectedOn = when(card.connectedAt), checkedOn = when(card.checkedAt);
@@ -115,6 +145,7 @@ function CardView({ card, onChanged }: { card: ConnectionCard; onChanged: () => 
    {connectedOn !== undefined && connectedNow && <Text size="sm" c="dimmed">Connected on <VisibleText text={connectedOn} />{checkedOn === undefined ? "" : `. Last checked on ${checkedOn}`}.</Text>}
    {card.notice !== undefined && <Alert color={card.state === "working" ? "blue" : "yellow"} role="note" data-testid={`connections-${card.connector}-notice`}><VisibleText text={card.notice} /></Alert>}
    <Text size="sm" data-testid={`connections-${card.connector}-may`}><VisibleText text={mayWords(card)} /></Text>
+   {LINKED_CONNECTORS.includes(card.connector) && connectedNow && <OwnLink card={card} />}
    {result !== undefined && <div ref={answer} tabIndex={-1}><WebhookNotice card={card} result={result} onClose={() => { setResult(undefined); }} /></div>}
    {result === undefined && form && (card.state === "disconnected" || reconnecting) && <ConnectForm card={card} onCancel={card.state === "disconnected" ? undefined : () => { setReconnecting(false); }} onDone={(done) => { setReconnecting(false); setResult(done); onChanged(); }} />}
    {result === undefined && form && card.state !== "disconnected" && !reconnecting && <Group><Button variant="default" data-testid={`connections-${card.connector}-reconnect`} onClick={() => { setReconnecting(true); }}>Reconnect {card.label}</Button>{card.may.disconnect && <DisconnectButton card={card} onDone={onChanged} />}</Group>}

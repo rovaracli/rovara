@@ -3,6 +3,8 @@
 //   GET    /company/connections               -> Code GET    /v1/app/company/connections               { cards: [one per source: manifest facts + live status + what this reader may do] }
 //   PUT    /company/connections/<connector>   { fields } -> Code PUT /v1/app/company/connections/<connector>   (connect or reconnect; Code checks the credential live BEFORE it saves anything)
 //   DELETE /company/connections/<connector>   -> Code DELETE /v1/app/company/connections/<connector>   (owner only; frees the site and removes the credential)
+//   GET    /company/connections/jira/link     -> Code GET    /v1/dev/company/sources/jira/link          (any member: their OWN Jira link: is there one, who made it, whether it may decide)
+//   POST   /company/connections/jira/link/confirm -> Code POST /v1/dev/company/sources/jira/link/confirm (any member: confirm their OWN link that an admin made; no body, nobody else's link)
 //
 // Rules (the private package token route's, because a connect form carries a pasted credential too):
 //   - A read needs a company (Code's access answer now); Code decides what the reader may do and says so in each card's `may`. A connect needs a company owner or admin, a disconnect a company owner: Cloud asks Code for the
@@ -13,12 +15,14 @@
 //   - Code's refusal WORDS reach the page as Code gave them, chosen by the error's `code` (never by matching a sentence), and only when they carry none of the values that were sent and nothing token-shaped.
 //   - The credential is in the PUT body to Code and nowhere else: not in an answer (the card never carries one), a log line, a URL or an error. The webhook secret a connect returns is passed on ONCE, in that answer, and is not kept.
 //     The log says who did what (connected or disconnected, which source, by their id), never what the person wrote.
-import { CONNECTION_CODE_KEYS, CONNECTION_WORDS, ConnectBodySchema, ConnectResultSchema, ConnectionCardSchema, DisconnectResultSchema, type ConnectBody } from "@agentx/contracts";
+import { CONNECTION_CODE_KEYS, CONNECTION_WORDS, ConfirmLinkResultSchema, ConnectBodySchema, ConnectResultSchema, ConnectionCardSchema, ConnectionLinkSchema, DisconnectResultSchema, type ConnectBody } from "@agentx/contracts";
 import { CodeError, isCodeOutcomeUnknown } from "./code-client.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 
 const CODE_PATH = "/v1/app/company/connections";
+/** Code serves the person's own Jira link under its developer routes (there is no app alias). */
+const CODE_LINK_PATH = "/v1/dev/company/sources/jira/link";
 const MESSAGE_MAX = 600;
 /** Text that looks like a token of the tools Rovara connects to (GitHub, npm, Atlassian) or a long secret-looking run. */
 const TOKEN_SHAPED = /\bgh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]{6,}|\bnpm_[A-Za-z0-9]{6,}|\bATATT[A-Za-z0-9_=-]{6,}|\bxox[a-z]-[A-Za-z0-9-]{6,}/u;
@@ -71,7 +75,7 @@ export function connectionConnectAnswer(value: unknown): ReturnType<typeof Conne
 export function connectionRefusal(error: CodeError, method: string, sent: readonly string[] = []): RouteAnswer {
   if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
   // Code's unknown-route 404 (an older Rovara), or the 501 Cloud's own client makes when a legacy Code has no /v1/app routes at all. A delete's own 404 is "not connected": Code's words, by the same rule below.
-  if ((error.status === 404 && method !== "DELETE" && method !== "PUT") || error.status === 501) return CONNECTION_ANSWERS.notYet;
+  if ((error.status === 404 && method !== "DELETE" && method !== "PUT" && method !== "POST") || error.status === 501) return CONNECTION_ANSWERS.notYet;
   const body = error.body;
   const inner = plain(body) && plain(body["error"]) ? body["error"] : undefined;
   const code = inner?.["code"], message = inner?.["message"];
@@ -99,10 +103,10 @@ async function authorised(context: RouteContext, need: "member" | "admin" | "own
 }
 
 type Asked = { ok: true; value: unknown } | { ok: false; refusal: RouteAnswer };
-async function ask(context: RouteContext, path: string, method: "GET" | "PUT" | "DELETE", body?: ConnectBody): Promise<Asked> {
+async function ask(context: RouteContext, path: string, method: "GET" | "PUT" | "DELETE" | "POST", body?: ConnectBody): Promise<Asked> {
   const sent = body === undefined ? [] : Object.values(body.fields);
   try {
-    return { ok: true, value: await context.client.json<unknown>(context.session, path, { method, ...(body === undefined ? {} : { body }) }) };
+    return { ok: true, value: await context.client.json<unknown>(context.session, path, { method, ...(body === undefined ? (method === "POST" ? { body: {} } : {}) : { body }) }) };
   } catch (error) {
     // An ended sign-in (SignInEnded) is not a CodeError: it reaches the handler, which signs the person out.
     if (error instanceof CodeError) return { ok: false, refusal: connectionRefusal(error, method, sent) };
@@ -112,7 +116,13 @@ async function ask(context: RouteContext, path: string, method: "GET" | "PUT" | 
 
 const connectorOf = (context: RouteContext): string | undefined => { const one = context.params[0]; return one !== undefined && CONNECTOR.test(one) ? one : undefined; };
 /** Who and what was done: the person's id, the action and the source, never the fields. */
-const logged = (context: RouteContext, action: "connected" | "disconnected", connector: string, developerId: string): void => { (context.log ?? ((event) => { console.log(JSON.stringify(event)); }))({ event: "cloud.connection", action, connector, developerId }); };
+const logged = (context: RouteContext, action: "connected" | "disconnected" | "link_confirmed", connector: string, developerId: string): void => { (context.log ?? ((event) => { console.log(JSON.stringify(event)); }))({ event: "cloud.connection", action, connector, developerId }); };
+
+/** The person's own link, rebuilt from the known fields (an unknown field of Code's is never passed on), or undefined. */
+export function connectionLinkAnswer(value: unknown): ReturnType<typeof ConnectionLinkSchema.parse> | undefined {
+  const parsed = ConnectionLinkSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 export const CONNECTION_ROUTES: Route[] = [
   {
@@ -158,6 +168,32 @@ export const CONNECTION_ROUTES: Route[] = [
       const result = DisconnectResultSchema.safeParse(got.value);
       if (!result.success) return CONNECTION_ANSWERS.unavailable;
       logged(context, "disconnected", connector, who.developerId);
+      return { status: 200, body: result.data };
+    },
+  },
+  {
+    method: "GET", path: /^\/company\/connections\/jira\/link$/u,
+    answer: async (context) => {
+      const who = await authorised(context, "member");
+      if ("refusal" in who) return who.refusal;
+      const got = await ask(context, CODE_LINK_PATH, "GET");
+      if (!got.ok) return got.refusal;
+      const link = connectionLinkAnswer(got.value);
+      return link === undefined ? CONNECTION_ANSWERS.unavailable : { status: 200, body: link };
+    },
+  },
+  {
+    method: "POST", path: /^\/company\/connections\/jira\/link\/confirm$/u,
+    answer: async (context) => {
+      const who = await authorised(context, "member");
+      if ("refusal" in who) return who.refusal;
+      // Nothing but the caller's own link is confirmed: Code reads the person from the sign-in, so no body is forwarded and none is accepted.
+      if (context.body !== undefined && context.body !== null && !(plain(context.body) && Object.keys(context.body).length === 0)) return CONNECTION_ANSWERS.invalid;
+      const got = await ask(context, `${CODE_LINK_PATH}/confirm`, "POST");
+      if (!got.ok) return got.refusal;
+      const result = ConfirmLinkResultSchema.safeParse(got.value);
+      if (!result.success) return CONNECTION_ANSWERS.unavailable;
+      logged(context, "link_confirmed", "jira", who.developerId);
       return { status: 200, body: result.data };
     },
   },

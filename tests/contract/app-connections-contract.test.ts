@@ -1,7 +1,7 @@
 // CONNECTIONS-CLOUD: Cloud's own reader of a Connections card (packages/contracts/src/app-connections.ts) against the cards Rovara Code's package makes from its real manifests (`connectionCardOf`, `SOURCE_MANIFESTS`).
 // The package is vendored from Code's mainline; until the vendored copy holds the source connector modules (Code's CONNECTORS batch), the comparison skips and the tests that need no package still run.
 import { describe, expect, it } from "vitest";
-import { ConnectBodySchema, ConnectionCardSchema, ConnectionsViewReaderSchema, ConnectionsViewSchema, ConnectResultSchema, HAND_BUILT_CONNECTORS } from "../../packages/contracts/src/app-connections.js";
+import { ConnectBodySchema, ConnectionCardSchema, ConnectionsViewReaderSchema, ConnectionsViewSchema, ConnectResultSchema, ConnectionLinkReaderSchema, ConnectionLinkSchema, ConfirmLinkResultSchema, HAND_BUILT_CONNECTORS, connectionLinkConfirmPath, connectionLinkPath } from "../../packages/contracts/src/app-connections.js";
 
 interface CodeSide { connectionCardOf: (manifest: unknown, status: unknown, reader: unknown) => unknown; SOURCE_MANIFESTS: Array<{ id: string }> }
 const load = async (name: string): Promise<Record<string, unknown> | undefined> => { try { return await import(/* @vite-ignore */ `@preplabsai/rovara-contracts/${name}`) as Record<string, unknown>; } catch { return undefined; } };
@@ -46,3 +46,15 @@ describe("the reader", () => {
     expect(ConnectResultSchema.safeParse({ outcome: "connected", site: "a.atlassian.net" }).success).toBe(true);
   });
 });
+
+describe("the person's own link", () => {
+  it("reads Code's two answers (no link, or a link an admin made that is not yet confirmed) and the confirm's answer; the paths are the app's", () => {
+    expect(ConnectionLinkSchema.parse({ linked: false })).toEqual({ linked: false });
+    expect(ConnectionLinkSchema.parse({ linked: true, accountId: "712020:abc", display: "Pam P", via: "admin", confirmed: false, linkedAt: "2026-12-12T10:00:00.000Z" }).confirmed).toBe(false);
+    expect(ConnectionLinkSchema.safeParse({ linked: true, via: "robot" }).success).toBe(false);
+    expect(ConnectionLinkReaderSchema.parse({ linked: true, via: "robot", extra: 1 }).linked).toBe(true);
+    expect(ConfirmLinkResultSchema.parse({ confirmed: true, already: true })).toEqual({ confirmed: true, already: true });
+    expect([connectionLinkPath("jira"), connectionLinkConfirmPath("jira")]).toEqual(["/v1/app/company/connections/jira/link", "/v1/app/company/connections/jira/link/confirm"]);
+  });
+});
+

@@ -97,7 +97,8 @@ describe("code contract v0 tables", () => {
     // B2-SCREENS-1211: plus the Spending split (`GET /org/report/spend`) and the company's design review setting (read and change, listed as later rows before): 3 rows (216 → 219).
     // LEFTOVERS-1211: minus the session shares routes (list, share, unshare; sharing is by project now): 3 rows (219 → 216).
     // CONNECTIONS-CLOUD-1213: plus the generic Connections cards (list, connect, disconnect), passed to Code's /v1/app/company/connections as the person: 3 rows (216 → 219).
-    expect(counts.appCloudServerToday).toBe(219);
+    // CONNECTORS 1213: plus the person's own Jira link (read) and its confirm: 2 rows (219 → 221).
+    expect(counts.appCloudServerToday).toBe(221);
   });
 
   it("says no route is served from the laptop core: the seven whose code exists only there arrive with E2, with nothing to cite on the deployed API", () => {

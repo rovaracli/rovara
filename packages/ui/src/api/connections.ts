@@ -2,13 +2,13 @@
 // A pasted credential goes out in ONE PUT body and nowhere else: the request is never retried or stored, and a refusal is shown in Code's own words only when they are safe to show (chosen by the error's code).
 import { useMemo } from "react";
 import type { z } from "zod";
-import { CONNECTIONS_PATH, CONNECTION_CODE_KEYS, CONNECTION_WORDS, ConnectBodySchema, ConnectResultReaderSchema, ConnectionsViewReaderSchema, DisconnectResultReaderSchema, connectionPath, type ConnectBody } from "@agentx/contracts/web";
+import { CONNECTIONS_PATH, CONNECTION_CODE_KEYS, CONNECTION_WORDS, ConfirmLinkResultReaderSchema, ConnectBodySchema, ConnectResultReaderSchema, ConnectionLinkReaderSchema, ConnectionsViewReaderSchema, DisconnectResultReaderSchema, connectionLinkConfirmPath, connectionLinkPath, connectionPath, type ConnectBody } from "@agentx/contracts/web";
 import type { ConnectionCard, ConnectResult } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 
-export type { ConnectionCard, ConnectionField, ConnectResult } from "@agentx/contracts/web";
+export type { ConnectionCard, ConnectionField, ConnectionLink, ConnectResult } from "@agentx/contracts/web";
 type ReadCard = z.output<typeof ConnectionsViewReaderSchema>["cards"][number];
 type ReadResult = z.output<typeof ConnectResultReaderSchema>;
 
@@ -29,6 +29,9 @@ export function createConnectionsApi(host: AppHost) {
   read: async () => (await api.get(CONNECTIONS_PATH, ConnectionsViewReaderSchema)).cards.map(cardOf),
   connect: async (connector: string, body: ConnectBody) => resultOf(await api.sendAnswer("PUT", connectionPath(connector), ConnectBodySchema.parse(body), ConnectResultReaderSchema, NEVER)),
   disconnect: (connector: string) => api.sendAnswer("DELETE", connectionPath(connector), undefined, DisconnectResultReaderSchema, NEVER),
+  /** The person's OWN link to their account in the source (Jira first), and the press that confirms a link an admin made. Code reads the person from the sign-in: nothing but the connector is sent. */
+  link: async (connector: string) => api.get(connectionLinkPath(connector), ConnectionLinkReaderSchema),
+  confirmLink: (connector: string) => api.sendAnswer("POST", connectionLinkConfirmPath(connector), undefined, ConfirmLinkResultReaderSchema, NEVER),
  };
 }
 export function useConnectionsApi() { const host = useAppHost(); return useMemo(() => createConnectionsApi(host), [host]); }

@@ -10,6 +10,8 @@
 //   GET    /v1/app/company/connections               any live company member   -> { cards: [one per source] }
 //   PUT    /v1/app/company/connections/<connector>   live owner or admin       { fields: { <field id>: <value> } }  -> { outcome, site?, webhook? }   (checked live BEFORE anything is saved)
 //   DELETE /v1/app/company/connections/<connector>   live owner                -> { disconnected: true, tenant? }
+//   GET    /v1/app/company/connections/jira/link             any live company member   -> { linked: false } or { linked: true, accountId, display, via, confirmed, linkedAt }   (the person's OWN Jira link; Code `GET /v1/dev/company/sources/jira/link`)
+//   POST   /v1/app/company/connections/jira/link/confirm     any live company member   (no body) -> { confirmed: true, already }   (the person confirms their OWN link that an admin made; Code `POST .../jira/link/confirm`)
 import { z } from "zod";
 import { forwardReader } from "./forward-reader.js";
 
@@ -89,6 +91,28 @@ export const ConnectionsViewReaderSchema = forwardReader(ConnectionsViewSchema);
 export const ConnectResultReaderSchema = forwardReader(ConnectResultSchema);
 export const DisconnectResultReaderSchema = forwardReader(DisconnectResultSchema);
 
+/**
+ * The person's OWN link to their account in the source (Jira first; Code `GET /v1/dev/company/sources/jira/link`). An admin may match a Jira account to a member; that link serves intake and attribution but cannot decide (approve, reject, answer, merge,
+ * stop from a ticket comment) until the member says it is theirs: `confirmed` is false for such a link, and true for one the member made or confirmed. Code sends no secret and no other member's link.
+ */
+export const LINKED_CONNECTORS: readonly string[] = ["jira"];
+export const ConnectionLinkSchema = z.object({
+  linked: z.boolean(),
+  accountId: z.string().min(1).max(200).optional(),
+  display: z.string().max(200).optional(),
+  via: z.enum(["self", "admin"]).optional(),
+  confirmed: z.boolean().optional(),
+  linkedAt: z.string().max(40).optional(),
+});
+export type ConnectionLink = z.infer<typeof ConnectionLinkSchema>;
+export const ConfirmLinkResultSchema = z.object({ confirmed: z.literal(true), already: z.boolean().optional() });
+export type ConfirmLinkResult = z.infer<typeof ConfirmLinkResultSchema>;
+export const ConnectionLinkReaderSchema = forwardReader(ConnectionLinkSchema);
+export const ConfirmLinkResultReaderSchema = forwardReader(ConfirmLinkResultSchema);
+/** The path the app calls for the person's own link, and for confirming it. */
+export const connectionLinkPath = (connector: string): string => `${connectionPath(connector)}/link`;
+export const connectionLinkConfirmPath = (connector: string): string => `${connectionLinkPath(connector)}/confirm`;
+
 /** The sources whose card is drawn by their own hand-built row (people, channels, teams, re-approval), so the generic list never draws them twice. A source is added here only when its row stays. */
 export const HAND_BUILT_CONNECTORS: readonly string[] = ["slack", "linear"];
 
@@ -99,6 +123,10 @@ export const CONNECTION_WORDS = Object.freeze({
   invalid: "That request isn't in the shape this page sends.",
   notYet: "This connection isn't available on this Rovara yet.",
   unavailable: "The connection couldn't be read or changed just now. Try again.",
+  /** The member's own Jira link that an admin made, not yet confirmed (JOURNEY: CONNECTORS 1213). */
+  confirmNeeded: "An admin linked your Jira account to you. Until you confirm it is yours, Rovara can use it to attribute work to you, but approvals, rejections, answers, merges and stops written in a Jira comment are not taken from it.",
+  confirmButton: "Confirm this link",
+  confirmedDone: "Confirmed. A decision you write in a Jira comment from this account now counts.",
 });
 /** The codes whose words Code wrote for a person (and Cloud passes on as given). Any other code reads as `unavailable`. */
 export const CONNECTION_CODE_KEYS = ["CONFIG_INVALID", "FORBIDDEN", "NOT_FOUND", "RUNTIME_UNAVAILABLE", "AUDIT_UNAVAILABLE"] as const;

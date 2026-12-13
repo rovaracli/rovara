@@ -224,3 +224,57 @@ describe("what Code's answer is rebuilt from", () => {
     expect(connectionCardsAnswer([good])).toBeUndefined();
   });
 });
+
+describe("the person's own Jira link (CONNECTORS 1213)", () => {
+  const LINK = `${JIRA}/link`, CODE_LINK = "/v1/dev/company/sources/jira/link";
+  const linkOver = (state: { confirmed: boolean; via?: string }): Override => (call) => {
+    if (call.path === CODE_LINK && call.method === "GET") return json(200, { linked: true, accountId: "712020:abc", display: "Pam P", via: state.via ?? "admin", confirmed: state.confirmed, linkedAt: "2026-12-12T10:00:00.000Z", secret: TOKEN });
+    if (call.path === `${CODE_LINK}/confirm` && call.method === "POST") return json(200, { confirmed: true, already: false, internal: TOKEN });
+    return undefined;
+  };
+
+  it("any member reads their OWN link from Code's developer route, rebuilt field by field", async () => {
+    const s = setUp(linkOver({ confirmed: false }));
+    const answer = await s.send("GET", LINK, await s.as("pam-token"));
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ linked: true, accountId: "712020:abc", display: "Pam P", via: "admin", confirmed: false, linkedAt: "2026-12-12T10:00:00.000Z" });
+    expect(answer.text).not.toContain(TOKEN);
+    expect(s.calls.filter((call) => call.path === CODE_LINK).map((call) => [call.method, call.search])).toEqual([["GET", ""]]);
+  });
+
+  it("a person with no company is refused with one fixed 403 and Code is not asked for a link", async () => {
+    const s = setUp(linkOver({ confirmed: false }));
+    const none = await s.send("GET", LINK, await s.as("nob-token"));
+    expect([none.status, errorOf(none).code]).toEqual([403, "NO_COMPANY"]);
+    expect(s.calls.filter((call) => call.path === CODE_LINK)).toHaveLength(0);
+  });
+
+  it("confirming sends Code no body of the caller's, answers Code's own result, and logs who did it (never anything else)", async () => {
+    const s = setUp(linkOver({ confirmed: false }));
+    const answer = await s.send("POST", `${LINK}/confirm`, await s.as("pam-token"));
+    expect([answer.status, answer.body]).toEqual([200, { confirmed: true, already: false }]);
+    expect(answer.text).not.toContain(TOKEN);
+    const asked = s.calls.filter((call) => call.path === `${CODE_LINK}/confirm`);
+    expect(asked.map((call) => [call.method, call.body])).toEqual([["POST", {}]]);
+    expect(s.logs.join("\n")).toContain("link_confirmed");
+  });
+
+  it("a body on the confirm is refused in fixed words without asking Code, and Code's own 'no link' words reach the page", async () => {
+    const s = setUp((call) => (call.path === `${CODE_LINK}/confirm` ? err(404, "NOT_FOUND", "No Jira account is linked to you here. Ask a company owner or admin to link it.") : undefined));
+    const bad = await s.send("POST", `${LINK}/confirm`, await s.as("pam-token"), { personId: "someone-else" });
+    expect([bad.status, errorOf(bad)]).toEqual([400, { code: "CONFIG_INVALID", message: CONNECTION_WORDS.invalid }]);
+    expect(s.calls.filter((call) => call.path === `${CODE_LINK}/confirm`)).toHaveLength(0);
+    const none = await s.send("POST", `${LINK}/confirm`, await s.as("pam-token"));
+    expect([none.status, errorOf(none)]).toEqual([404, { code: "NOT_FOUND", message: "No Jira account is linked to you here. Ask a company owner or admin to link it." }]);
+  });
+
+  it("a Code that does not serve the link read says so in Cloud's fixed words, and a link that does not read is never passed on", async () => {
+    const old = setUp((call) => (call.path === CODE_LINK ? err(404, "NOT_FOUND", "route not found") : undefined));
+    const absent = await old.send("GET", LINK, await old.as("pam-token"));
+    expect([absent.status, errorOf(absent)]).toEqual([501, { code: "NOT_ON_CODE_YET", message: CONNECTION_WORDS.notYet }]);
+    const odd = setUp((call) => (call.path === CODE_LINK ? json(200, { linked: "yes" }) : undefined));
+    const broken = await odd.send("GET", LINK, await odd.as("pam-token"));
+    expect([broken.status, errorOf(broken)]).toEqual([503, { code: "RUNTIME_UNAVAILABLE", message: CONNECTION_WORDS.unavailable }]);
+  });
+});
+

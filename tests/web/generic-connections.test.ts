@@ -33,12 +33,14 @@ const jira = (role: Role, state = "disconnected", extra: Record<string, unknown>
   routing: { picker: "typed_key", perProject: "many_sources" }, people: { link: ["admin_map"] }, may: MAY[role], custom: [], docsPath: "/docs/connections/jira", ...extra,
 });
 const other = (connector: string, label: string, kind: string) => ({ ...jira("owner"), connector, label, connect: { kind, host: "example.test" }, custom: kind === "install" ? ["invite check"] : [] });
-interface Options { cards?: unknown[]; role?: Role; connect?: (request: ApiRequest) => ApiResponse; read?: ApiResponse }
+interface Options { cards?: unknown[]; role?: Role; connect?: (request: ApiRequest) => ApiResponse; read?: ApiResponse; link?: ApiResponse | (() => ApiResponse); confirm?: ApiResponse | (() => ApiResponse) }
 function mount(options: Options = {}, ui: "generic" | "company" = "generic") {
   const role = options.role ?? "owner";
   const f = fakeHost(async (request) => {
     if (request.path === PATH && request.method === "GET") return options.read ?? { status: 200, body: { cards: options.cards ?? [jira(role)] } };
     if (request.path === JIRA && request.method === "PUT") return options.connect?.(request) ?? { status: 200, body: { outcome: "connected", site: "acme.atlassian.net", webhook: { address: "https://hooks.example.test/v1/sources/jira/events", secret: "signing-secret-shown-once" } } };
+    if (request.path === `${JIRA}/link` && request.method === "GET") return typeof options.link === "function" ? options.link() : options.link ?? { status: 200, body: { linked: false } };
+    if (request.path === `${JIRA}/link/confirm` && request.method === "POST") return typeof options.confirm === "function" ? options.confirm() : options.confirm ?? { status: 200, body: { confirmed: true, already: false } };
     if (request.path === JIRA && request.method === "DELETE") return { status: 200, body: { disconnected: true, tenant: "acme.atlassian.net" } };
     if (request.path === "/v1/app/github/connections") return { status: 200, body: { installations: [] } };
     if (request.path === "/v1/app/slack") return { status: 200, body: { workspace: { teamName: "Acme", state: "connected", connectedAt: "2026-11-17T12:00:00.000Z", connectedBy: { kind: "person", name: "Maya" } } } };
@@ -222,3 +224,49 @@ describe("where a task came from", () => {
     expect(sourceWords({ kind: "api", label: "Jira" })).toBe("in Jira");
   });
 });
+
+describe("the person's own link (a Jira account an admin matched to them)", () => {
+  const ADMIN_LINK = { linked: true, accountId: "712020:abc", display: "Pam P", via: "admin", confirmed: false, linkedAt: "2026-12-12T10:00:00.000Z" };
+  it("offers Confirm this link for an admin-made, unconfirmed link, presses once with no body, and then says it is confirmed", async () => {
+    let confirmed = false;
+    const g = mount({ role: "member", cards: [jira("member", "working")], link: () => ({ status: 200, body: confirmed ? { ...ADMIN_LINK, confirmed: true } : ADMIN_LINK }), confirm: () => { confirmed = true; return { status: 200, body: { confirmed: true, already: false } }; } });
+    const note = await screen.findByTestId("connections-jira-link");
+    expect(note.textContent).toContain("An admin linked your Jira account to you.");
+    expect(note.textContent).toContain("Pam P");
+    fireEvent.click(within(note).getByRole("button", { name: "Confirm this link" }));
+    await waitFor(() => { expect(screen.getByTestId("connections-jira-link").textContent).toContain("Confirmed."); });
+    const presses = g.request.mock.calls.map(([request]) => request).filter((request) => request.method === "POST" && request.path === `${JIRA}/link/confirm`);
+    expect(presses).toHaveLength(1);
+    expect(presses[0]!.body).toBeUndefined();
+    g.close();
+  });
+
+  it("draws nothing for no link, a plain line for a link the person made, and Code's own words when the confirm is refused", async () => {
+    const none = mount({ role: "member", cards: [jira("member", "working")] });
+    await screen.findByTestId("connections-jira");
+    await waitFor(() => { expect(sent(none, "GET", `${JIRA}/link`)).toHaveLength(1); });
+    expect(screen.queryByTestId("connections-jira-link")).toBeNull();
+    none.close();
+    const own = mount({ role: "member", cards: [jira("member", "working")], link: { status: 200, body: { ...ADMIN_LINK, via: "self", confirmed: true } } });
+    expect((await screen.findByTestId("connections-jira-link")).textContent).toBe("Your Jira account (Pam P) is linked to you.");
+    expect(screen.queryByRole("button", { name: "Confirm this link" })).toBeNull();
+    own.close();
+    const refused = mount({ role: "member", cards: [jira("member", "working")], link: { status: 200, body: ADMIN_LINK }, confirm: { status: 404, body: { error: { code: "NOT_FOUND", message: "No Jira account is linked to you here. Ask a company owner or admin to link it." } } } });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm this link" }));
+    expect((await screen.findByTestId("connections-jira-link-error")).textContent).toBe("No Jira account is linked to you here. Ask a company owner or admin to link it.");
+    refused.close();
+  });
+
+  it("asks nothing when Jira is not connected, and draws nothing on a Rovara whose Code does not serve the read", async () => {
+    const off = mount({ cards: [jira("owner")] });
+    await screen.findByTestId("connections-jira");
+    expect(sent(off, "GET", `${JIRA}/link`)).toHaveLength(0);
+    off.close();
+    const old = mount({ role: "member", cards: [jira("member", "working")], link: { status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "This connection isn't available on this Rovara yet." } } } });
+    await screen.findByTestId("connections-jira");
+    await waitFor(() => { expect(sent(old, "GET", `${JIRA}/link`)).toHaveLength(1); });
+    expect(screen.queryByTestId("connections-jira-link")).toBeNull();
+    old.close();
+  });
+});
+
