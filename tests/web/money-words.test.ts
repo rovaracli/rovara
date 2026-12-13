@@ -55,7 +55,7 @@ it("shows one task's amount the same on the task page, side card, cost report, p
   for (const option of raw.options) Object.assign(option, { range: { state: "available", value: { lowMicros: micros, highMicros: micros } } });
   const quote = parsePreviewV2(raw);
   renderUi(h(StartEstimateComparison, { quote: quote ?? (raw as never) }));
-  expect(screen.getByRole("region", { name: "Cost estimates" }).textContent).toContain("Just do it: about " + words + ".");
+  expect(screen.getByRole("region", { name: "Cost estimates" }).textContent).toContain("Just do it: typically about " + words + ".");
   document.body.innerHTML = "";
  }
 });

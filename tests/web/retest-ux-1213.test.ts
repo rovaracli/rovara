@@ -36,6 +36,11 @@ describe("R1213-RT7: checks that passed beside requirements that are not Proven"
     const proof = proofOf(["proven", "not_proven", "not_proven"], ["pass"]);
     expect(proofLinesOf(proof).find(line => line.key === "checks")?.text).toBe("All 1 check passed, but only 1 of 3 requirements are proven.");
   });
+  it("adds nothing when no check passed (every check could not run): '0 of 1 checks passed, but none of them show...' would read as nonsense", () => {
+    const proof = proofOf(["not_proven", "not_proven"], []);
+    (proof as { checks: unknown[] }).checks = [{ name: "go test", command: "go test ./...", result: "could_not_run", link: "" }];
+    expect(proofLinesOf(proof).find(line => line.key === "checks")?.text).toBe("0 of 1 checks passed.");
+  });
   it("adds nothing when every requirement is Proven, when there are no requirements, or when a check failed", () => {
     expect(proofLinesOf(proofOf(["proven", "proven"], ["pass", "pass"])).find(line => line.key === "checks")).toMatchObject({ mark: "ok", text: "All 2 checks passed." });
     expect(proofLinesOf(proofOf([], ["pass"])).find(line => line.key === "checks")?.text).toBe("All 1 check passed.");

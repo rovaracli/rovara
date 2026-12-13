@@ -181,7 +181,7 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
   const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
   const base = passed === proof.checks.length ? `All ${String(passed)} ${passed === 1 ? "check" : "checks"} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
   // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words.
-  const tail = failed > 0 ? undefined : passedNotProof(proofCounts(proof));
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof));
   const said = tail === undefined ? `${base}.` : `${base}, but ${tail}.`;
   lines.push({ key: "checks", mark: failed > 0 ? "bad" : passed === proof.checks.length && tail === undefined ? "ok" : "attention", text: clean ? `${said} No new console errors or failed requests.` : said });
  }
