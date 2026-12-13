@@ -103,6 +103,21 @@ export type TaskViewStep = {
     label: string;
     model: string;
 };
+/**
+ * Beta 12-13 (E-5): the answer of a question-only task (outcome `answered`), the words Rovara gave and the files they came from. Without it "Answered. No code change was needed." had no answer to show: the text was only in the raw details.
+ * Every surface draws THIS (the task page, the Slack reply, the Linear response, a ticket's comment): plain text, never markup. Only with the outcome `answered`.
+ */
+export type TaskViewAnswer = {
+    text: string;
+    sources: Array<{
+        repository: string;
+        path: string;
+        line?: number | undefined;
+    }>;
+};
+/** The most characters of the answer the view carries (the workflow's own limit, `INTENT_ANSWER_TEXT_MAX`) and the most sources. */
+export declare const TASK_VIEW_ANSWER_TEXT_MAX = 4000;
+export declare const TASK_VIEW_ANSWER_SOURCES_MAX = 10;
 export type TaskView = {
     id: string;
     /** Rises on every change; the ETag is this number. */
@@ -127,6 +142,8 @@ export type TaskView = {
     status: TaskViewStatus;
     /** Only with `done`. */
     outcome?: TaskViewOutcome | undefined;
+    /** Beta 12-13 (E-5): only with the outcome `answered`: what Rovara answered, and where from. Cloud draws it on the task page; the chat and ticket notices carry it. */
+    answer?: TaskViewAnswer | undefined;
     /** JOURNEY-CODE: only with `done`: the last stage the task really reached (a task closed at its plan reached `plan`; a merged one `pull_request`). A surface ticks only the stages up to it, never all four for a task that built nothing. */
     reached?: TaskViewStage | undefined;
     /** One sentence from the words table, at most 140 characters. */

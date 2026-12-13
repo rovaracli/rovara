@@ -3759,6 +3759,18 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
             status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            answer?: ({
+                text: string;
+                sources: ({
+                    repository: string;
+                    path: string;
+                    line?: number | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             reached?: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof" | undefined;
             headline: string;
             move: {
@@ -8082,6 +8094,18 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             stage: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof";
             status: "unknown" | "queued" | "done" | "stopped" | "waiting" | "working" | "needs_you";
             outcome?: "unknown" | "merged" | "closed" | "answered" | undefined;
+            answer?: ({
+                text: string;
+                sources: ({
+                    repository: string;
+                    path: string;
+                    line?: number | undefined | undefined;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             reached?: "unknown" | "plan" | "build" | "pull_request" | "done" | "proof" | undefined;
             headline: string;
             move: {
