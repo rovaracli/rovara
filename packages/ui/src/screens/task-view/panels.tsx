@@ -13,6 +13,8 @@ import { RULE, gridCols, linkProps, tabular, useBelow, useSafeLink } from "./lin
 import { PicturePair } from "./pictures.js";
 import { CHECK_WORDS, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNotes, requirementNumber } from "./words.js";
 import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-how.js";
+import { PromptChecksProof } from "./PromptChecks.js";
+import { proofChecksOf } from "./prompt-checks.js";
 
 const ASKED_SHOWN = 600;
 const ext = { target: "_blank", rel: "noopener noreferrer", ...linkProps } as const;
@@ -82,7 +84,7 @@ function RequirementResult({ requirement }: { requirement: ProofSummary["require
 export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTaskView; presser: Presser; onWords: () => void; onPicture: (index: number) => void }) {
  const proof: ProofSummary = view.proof, link = useSafeLink(view.id), phone = useBelow(640), narrow = useBelow(900);
  const trouble = proof.checks.filter(check => check.result !== "pass"), passed = proof.checks.filter(check => check.result === "pass");
- const summary = proofSummaryWords(proof), figures = proofFigures(proof, view.prs), rows = proof.requirements.map((item, index) => ({ item, number: requirementNumber(item, index) }));
+ const promptChecks = proofChecksOf(proof), summary = proofSummaryWords(proof), figures = proofFigures(proof, view.prs), rows = proof.requirements.map((item, index) => ({ item, number: requirementNumber(item, index) }));
  // A sub-requirement (a plan number with a dot) sits inside its parent's group, like the plan card's.
  const groups: Array<{ top: (typeof rows)[number]; subs: typeof rows }> = [];
  for (const row of rows) {
@@ -114,6 +116,7 @@ export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTas
    <H3 note={`${String(proof.pictures.length)} ${proof.pictures.length === 1 ? "page" : "pages"}, shown large. Click one to open it full size.`}>Before and after</H3>
    {proof.pictures.map((picture, index) => <PicturePair key={index} picture={picture} taskId={view.id} index={index} onOpen={onPicture} />)}
   </section>}
+  {promptChecks !== undefined && <PromptChecksProof checks={promptChecks} actions={[view.stop?.action, view.action, ...view.secondary].filter((action): action is NonNullable<typeof action> => action !== undefined)} presser={presser} onWords={onWords} />}
   <H3 note={`${checkCounts(proof.checks)}${proof.checks.length > 0 ? ". Commands are folded." : ""}`}>Checks</H3>
   {proof.checks.length === 0 ? <Text inherit component="p" c="dimmed">No checks have run yet.</Text> : <>
    {trouble.length > 0 && <Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{trouble.map((check, index) => <CheckRow key={index} check={check} taskId={view.id} />)}</Box>}
