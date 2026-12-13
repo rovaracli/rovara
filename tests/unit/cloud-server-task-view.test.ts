@@ -35,7 +35,7 @@ function fakeCode() {
     "orders-web:8:2": { repository: "orders-web", number: 8, page: 2, more: false, files: [file({ path: "src/gone.ts", patch: "@@ -1,2 +0,0 @@\n-x\n-y" })] },
     "ledger:3:1": { repository: "ledger", number: 3, page: 1, more: false, files: [file({ path: "secret-of-b.ts" })] },
   };
-  const flags = { view: "ok" as "ok" | "missing" | "other" | "card", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href" | "confirm-digest" | "confirm-lines" | "confirm-changed", calCanRead: true, noUrl: false };
+  const flags = { view: "ok" as "ok" | "missing" | "other" | "card", door: "view" as "view" | "bodiless" | "confirm" | "approval" | "refused-approval" | "unknown" | "other-view" | "empty" | "list" | "bad-href" | "confirm-digest" | "confirm-lines" | "confirm-changed" | "confirm-fields", calCanRead: true, noUrl: false };
   const respond = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const refuse = (status: number, code: string, message: string) => respond(status, { error: { code, message } });
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -83,6 +83,7 @@ function fakeCode() {
       if (flags.door === "bad-href") return respond(200, { href: 42 });
       if (flags.door === "confirm-digest") return respond(200, { confirm: "Merging puts the code in main.", confirmDigest: DIGEST });
       if (flags.door === "confirm-lines") return respond(200, { confirm: "Approving a high risk plan.", confirmDigest: DIGEST, confirmLines: { title: "This plan is High risk", lines: ["Approving means Rovara may change how customers are charged.", "- It touches billing.", "x".repeat(700)], button: "Approve and build", danger: true } });
+      if (flags.door === "confirm-fields") return respond(200, { confirm: "Close this task?", confirmDigest: DIGEST, title: "Close with unpublished work", fields: [{ kind: "choice", id: "discard", label: "Unpublished work in this task's workspace", required: true, options: [{ value: "discard", label: "Discard it and close" }] }] });
       if (flags.door === "confirm-changed") return respond(409, { error: { code: "TASK_ACTION_STALE", message: "What you were asked to confirm has changed. Read it again.", reason: "stale", writes: "none" }, confirm: "Merging puts the code in main, from a newer commit.", confirmDigest: DIGEST_NEW });
       if (flags.door === "confirm") return respond(202, { status: "NEEDS_CONFIRMATION", confirm: "Approving starts the build.", changes: ["Start the build"] });
       if (flags.door === "approval") return respond(202, { status: "NEEDS_ADMIN_APPROVAL", message: "This goes over the project's limit.", approvers: [{ id: "u1", name: "Ada Admin" }, "Lin Lead", 7], spendRequestId: "s-1" });
@@ -253,6 +254,15 @@ describe("the one action door (ONE-PLAN 1210)", () => {
     expect(held.pending.lines.lines).toHaveLength(2);
     w.code.flags.door = "confirm-digest";
     expect((json(await press(w, { requestId: REQUEST, version: 7 }, "task.merge")) as { pending: object }).pending).not.toHaveProperty("lines");
+  });
+  it("passes on the fields a held confirm asks for and its title (Close with unpublished work asks to discard it), and the values go back with the next press", async () => {
+    const w = await base();
+    w.code.flags.door = "confirm-fields";
+    const held = json(await press(w, { requestId: REQUEST, version: 7 }, "task.close")) as { pending: { kind: string; title: string; fields: Array<{ id: string; kind: string }> } };
+    expect(held.pending).toMatchObject({ kind: "confirm", words: "Close this task?", digest: DIGEST, title: "Close with unpublished work" });
+    expect(held.pending.fields.map(field => [field.kind, field.id])).toEqual([["choice", "discard"]]);
+    await press(w, { requestId: REQUEST, version: 7, values: { discard: "discard" } }, "task.close");
+    expect(w.code.calls[1]!.body).toEqual({ requestId: REQUEST, version: 7, values: { discard: "discard" } });
   });
   it("says the digest of a held confirm, and a confirm that changed (409 with the new confirm), never dropping the digest", async () => {
     const w = await base();

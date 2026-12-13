@@ -11,6 +11,7 @@ import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 import { sessionWriteHost } from "./session-safety.js";
+import { readFields, type FormField } from "../screens/task-view/form-spec.js";
 
 /** How often a visible task page asks, and a hidden one. */
 export const VIEW_POLL_VISIBLE_MS = 3_000;
@@ -82,7 +83,7 @@ export const UNCONFIRMED_WORDS = "Rovara couldn't confirm that. Refresh to check
 /** A press Code holds: until the person confirms (Code's sentence), or until an admin or the owner approves (who can, when Code names them). The press stays available. */
 /** The confirm as lines (Code `confirmLines`): the title, one line each (the risk and each reason), the button's own word. Absent from an older Code, which sends the one sentence. */
 export interface ConfirmLines { title?: string | undefined; lines: string[]; button?: string | undefined; danger?: boolean | undefined }
-export type PressPending = { kind: "confirm"; words?: string | undefined; lines?: ConfirmLines | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
+export type PressPending = { kind: "confirm"; words?: string | undefined; lines?: ConfirmLines | undefined; /** The digest of this confirm (Code API 1.46): the person's yes is sent with it, so it counts only for the confirm Code still shows. */ digest?: string | undefined; /** The fields this confirm asks for (Code API 1.48: Close with unpublished work asks whether to discard it) and the dialog's own title: drawn by the one generic form, and the press is made again with their values until the person says yes. */ fields?: FormField[] | undefined; title?: string | undefined; /** Code says the confirm the person said yes to is not the one it shows now (a merge's heads moved): this is the new one. Nothing was done. */ changed?: boolean | undefined } | { kind: "approval"; approver: "admin" | "owner"; words?: string | undefined; approvers: string[] };
 /** What a press adds to the door's body beyond the press itself (Code API 1.46): the digest of the confirm the person said yes to, and the move's form (a plan approval's reason, its run limit acceptance, the parts it leaves out). */
 export interface PressExtras { confirmDigest?: string | undefined; values?: Readonly<Record<string, string | readonly string[]>> | undefined }
 /** What a press of the action door answered: a newer view to show at once, an address to open, a held press, or done (the view is read again). */
@@ -104,8 +105,8 @@ export function pressPendingOf(raw: unknown): PressPending | undefined {
  const record = raw as Record<string, unknown>, said = text(record["words"], 1200);
  if (record["kind"] === "confirm") {
   const digest = typeof record["digest"] === "string" && DIGEST.test(record["digest"]) ? record["digest"] : undefined;
-  const lines = confirmLinesOf(record["lines"]);
-  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }), ...(record["changed"] === true ? { changed: true } : {}) };
+  const lines = confirmLinesOf(record["lines"]), fields = readFields(record["fields"]), title = text(record["title"], 120);
+  return { kind: "confirm", ...(said === undefined ? {} : { words: said }), ...(lines === undefined ? {} : { lines }), ...(digest === undefined ? {} : { digest }), ...(fields.length === 0 ? {} : { fields }), ...(title === undefined ? {} : { title }), ...(record["changed"] === true ? { changed: true } : {}) };
  }
  if (record["kind"] !== "approval") return undefined;
  const approvers = (Array.isArray(record["approvers"]) ? record["approvers"] : []).flatMap(one => { const name = text(one, 120); return name === undefined ? [] : [name]; }).slice(0, 5);

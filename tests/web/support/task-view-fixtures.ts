@@ -1,5 +1,9 @@
 // ONE-PLAN 1210: task views in every state the task page draws (PLAN.md 5.3, 7.6, 7.7, 7.12, Appendix C.4 and C.5), shaped as Code's view (Appendix A.1). Shared by the page's component tests, the
 // banned-words test and the pretend Code's `/v1/dev/tasks/{id}/view` (the screen captures). Plain data: a test that wants a variant spreads over one.
+// Code API 1.48: every action that needs typed values carries its form (`fields`, the registry's own `describe` list). Cloud draws it generically and knows no action id.
+export const REQUEST_CHANGES_FIELDS = [{ kind: "text", id: "reason", label: "What should change?", required: true, max: 500, multiline: true }];
+export const REJECT_FIELDS = [{ kind: "text", id: "reason", label: "Why reject it?", required: true, max: 500, multiline: true }];
+export const SEND_BACK_FIELDS = [{ kind: "text", id: "instructions", label: "What should coding do?", required: false, max: 1000, multiline: true }];
 export const VIEW_TASK_ID = "33333333-3333-4333-8333-333333333333";
 const at = "2026-12-10T19:35:00.000Z";
 const dana = { id: "d-dana", name: "Dana" };
@@ -68,7 +72,7 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
  "plan-approval": {
   ...baseView, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "PLAN_APPROVAL" },
   headline: "Approve the plan · 3 files · 2 tests + 1 picture · risk Medium · est. $0.40-0.90",
-  action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }], cost: { spentUsd: 0.12, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } },
+  action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }], cost: { spentUsd: 0.12, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } },
  },
  question: {
   ...baseView, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "QUESTION" },
@@ -165,13 +169,13 @@ const MOCK_CARD = {
  nextStep: "After you approve, Rovara writes the code and opens a pull request. Nothing merges without you.", characters: 1100, fullCharacters: 1100, tooBig: false, approval: { state: "needs_you" },
 };
 const MOCK_NEEDS_YOU = { ...MOCK_BASE, stage: "plan", status: "needs_you", move: { who: "you" }, wait: { code: "PLAN_APPROVAL" }, headline: "Approve the plan · 3 files · risk Low · about $0.40 to $0.90", cost: { spentUsd: 0.12, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } },
- action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }] };
+ action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }] };
 VIEWS["mock-01-plan-approval"] = { ...MOCK_NEEDS_YOU, card: MOCK_CARD };
 // Blocking plan-check problems: Code sends no approve action, and the card says "Ask for changes" is the way on.
-VIEWS["mock-02-plan-check-blocking"] = { ...MOCK_NEEDS_YOU, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }], cost: { spentUsd: 0.14, limitUsd: 5 },
+VIEWS["mock-02-plan-check-blocking"] = { ...MOCK_NEEDS_YOU, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }], cost: { spentUsd: 0.14, limitUsd: 5 },
  card: { ...MOCK_CARD, problems: ["Requirement 3 is a permission rule and has no check. A member could still export.", "The plan edits billing/charge.ts. Dana asked to leave billing alone."], requirements: [...MOCK_REQUIREMENTS.slice(0, 2), { ...MOCK_REQUIREMENTS[2], proof: "not_planned", noCheck: "other", how: "No check planned. Blocking: a permission rule must have one.", signedIn: undefined }, MOCK_REQUIREMENTS[3]] } };
 // The same blocked plan with Code's "Approve anyway" (owner decision 12-11): Ask for changes is the first move, "Approve anyway" is beside it, and the card's approval inputs hold the reason and the tick of how many problems the person saw.
-VIEWS["mock-02b-approve-anyway"] = { ...VIEWS["mock-02-plan-check-blocking"], action: { id: "plan.request-changes", label: "Request changes", allowed: true }, secondary: [{ id: "plan.approve-anyway", label: "Approve anyway", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }],
+VIEWS["mock-02b-approve-anyway"] = { ...VIEWS["mock-02-plan-check-blocking"], action: { id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }, secondary: [{ id: "plan.approve-anyway", label: "Approve anyway", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }],
  card: { ...(VIEWS["mock-02-plan-check-blocking"]["card"] as object), approval: { state: "needs_you", approveOffered: false, fields: [
   { id: "override_reason", kind: "text", label: "Why go past this? (at least 10 characters; your name and this reason go on the record)", required: true, min: 10 },
   { id: "problems_seen", kind: "tick", label: "I saw 2 problems from the plan check", required: true, value: "2" }] } } };
