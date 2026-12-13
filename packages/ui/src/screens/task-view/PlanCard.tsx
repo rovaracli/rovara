@@ -3,13 +3,15 @@
 // check, the price against the limit, the risk, the inputs the approve door asks for, the buttons). The column starts level with the card's title, so Approve is on the first screen however long the list is; on a phone it sits right after
 // "Rovara will" and before the list. The buttons are the view's own actions (Code decides who may press what, P1). The card is Code's (`plan-card.ts`); nothing here computes a requirement, a proof sentence, a risk or a price: sentences are drawn as sent.
 import { useState, type ReactNode } from "react";
-import { PLAN_CARD_WORDS, TASK_VIEW_SECONDARY_MAX, planCardApprovalCovers, planCardApproveLabel, planCardCostRow, planCardCountsWith, planCardUsd, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
-import { Anchor, Box, Checkbox, Fieldset, Flex, Stack, Text, Textarea } from "@mantine/core";
+import { PLAN_CARD_WORDS, planCardApprovalCovers, planCardApproveLabel, planCardCostRow, planCardCountsWith, planCardUsd, type OneTaskView, type TaskViewAction } from "@agentx/contracts/web";
+import { Anchor, Box, Flex, Stack, Text } from "@mantine/core";
 import { VisibleText } from "../../design/VisibleText.js";
 import { Button } from "../../design/Button.js";
-import { ActionButton, ActionFor, ActionRow, Banner, DecisionCard, FactRows, Facts, Gaps, Kicker, MarkList, ReqRow, needsWords, type FormIds, type PressForm, type Presser } from "./parts.js";
+import { ActionButton, ActionFor, ActionRow, Banner, DecisionCard, FactRows, Facts, Gaps, Kicker, MarkList, ReqRow, type FormIds, type PressForm, type Presser } from "./parts.js";
 import { RULE, linkProps, useBelow } from "./links.js";
-import { CARD_WORDS, OVERRIDE_REASON_LIMITS, approvalFieldsOf, type ApprovalField, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
+import { ALSO_APPROVING_LIMITS, CARD_WORDS, alsoApprovingOf, approvalFieldsOf, cardFieldToForm, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
+import { checkForm, formFieldsOf, initialAnswers, type FormAnswers, type FormField } from "./form-spec.js";
+import { FormFields } from "./FormFields.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 import { agoWords } from "./words.js";
 
@@ -19,7 +21,6 @@ const REJECT = /(?:^|[._-])reject$/u;
 const formIds = (key: "reject" | "changes"): FormIds => ({ open: key === "reject" ? "plan-card-reject-open" : "task-view-action", form: `plan-card-${key}-form`, field: () => `plan-card-field-${key}-reason`, cancel: `plan-card-${key}-cancel` });
 const REJECT_IDS = formIds("reject"), CHANGES_IDS = formIds("changes");
 const idsOf = (action: TaskViewAction): FormIds | undefined => (REJECT.test(action.id) ? REJECT_IDS : REQUEST_CHANGES.test(action.id) ? CHANGES_IDS : undefined);
-const isReasonId = (id: string): boolean => id === "override_reason";
 const lowerFirst = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`;
 /** Every numbered line the plan has, as Code counts it (`requirementsTotal`; an older Code sends only how many top-level ones it left out). */
 const cardTotal = (card: PlanCard): number => card.requirementsTotal ?? card.requirements.length + card.requirementsMore;
@@ -77,26 +78,20 @@ function PlanFacts({ card }: { card: PlanCard }) {
  return <Stack component="dl" gap={4} m={0} pt={12} fz="sm" style={{ borderTop: RULE }}>{rows.flatMap(([label, words, key]) => words === undefined ? [] : [<Facts key={key} label={label} labelWidth={88} testId={`plan-card-${key}`}><VisibleText text={words} /></Facts>])}</Stack>;
 }
 
-/** What each input of the approve door holds in the page: a line of words, a tick, or the ticked values of a list. */
-type Answers = { words: Record<string, string>; ticks: Record<string, boolean>; picks: Record<string, string[]> };
-const initialPicks = (field: ApprovalField): string[] => (field.options ?? []).filter(option => option.selected).map(option => option.value);
-
-/** One input the approve door asks for (from `approval.fields`, nothing derived): a line of words (`text`), a box to tick (`tick`: ticking sends the `value` Code gave it), or a list to tick from (`pick_many`: the ticked values are sent as a list). The parts a plan leaves out are listed under their tick. */
-function Question({ field, left, answers, onChange }: { field: ApprovalField; left: string[] | undefined; answers: Answers; onChange: (next: Answers) => void }) {
- const required = field.required && <Text span inherit c="dimmed"> (required)</Text>;
- if (field.kind === "text") return <Textarea wrapperProps={{ "data-testid": `plan-card-field-${field.id}` }} label={<>{field.label}{required}</>} rows={isReasonId(field.id) ? 3 : 2} maxLength={isReasonId(field.id) ? OVERRIDE_REASON_LIMITS.max : 500} value={answers.words[field.id] ?? ""} onChange={event => { onChange({ ...answers, words: { ...answers.words, [field.id]: event.target.value } }); }} />;
- if (field.kind === "pick_many") {
-  const picked = answers.picks[field.id] ?? initialPicks(field);
-  return <Fieldset variant="unstyled" p={0} legend={<><VisibleText text={field.label} />{required}</>} data-testid={`plan-card-field-${field.id}`}><Stack gap={4}>
-   {(field.options ?? []).map(option => <Checkbox key={option.value} checked={picked.includes(option.value)} disabled={!picked.includes(option.value) && field.max !== undefined && picked.length >= field.max} label={<VisibleText text={option.label} />}
-    onChange={event => { onChange({ ...answers, picks: { ...answers.picks, [field.id]: event.currentTarget.checked ? [...picked, option.value] : picked.filter(value => value !== option.value) } }); }} />)}
-  </Stack></Fieldset>;
- }
- return <Fieldset variant="unstyled" p={0} data-testid={`plan-card-field-${field.id}`} {...(field.id === "left_out_ack" && left !== undefined ? { legend: CARD_WORDS_NOT_IN_PLAN } : {})}>
-  {field.id === "left_out_ack" && left !== undefined && <Gaps lines={left.map(line => <VisibleText text={line} />)} />}
-  <Checkbox checked={answers.ticks[field.id] === true} onChange={event => { onChange({ ...answers, ticks: { ...answers.ticks, [field.id]: event.currentTarget.checked } }); }} label={<><VisibleText text={field.label} />{required}</>} />
- </Fieldset>;
+/** "Also approving" (Fable J17): what the approval covers besides the plan's own steps, one compact group each (sign-up setup commands, drafted fakes, auto test services, setup changes), so nobody approves commands they were never shown. Nothing when Code sends none. */
+function AlsoApproving({ card }: { card: PlanCard }) {
+ const groups = alsoApprovingOf(card);
+ if (groups.length === 0) return null;
+ return <Stack gap={8} pt={12} style={{ borderTop: RULE }} data-testid="plan-card-also-approving">
+  <Text component="h3" size="xs" fw={600}>Also approving</Text>
+  {groups.map(group => <div key={group.title} data-testid="plan-card-also-group" data-kind={group.kind}>
+   <Text inherit fw={600} fz="sm"><VisibleText text={group.title} /></Text>
+   <Gaps lines={[...group.lines.slice(0, ALSO_APPROVING_LIMITS.shown).map(line => <VisibleText text={line} />), ...(group.lines.length > ALSO_APPROVING_LIMITS.shown ? [<Text span inherit c="dimmed" key="more">and {group.lines.length - ALSO_APPROVING_LIMITS.shown} more in the full plan</Text>] : [])]} />
+   {group.after !== undefined && <Text inherit component="p" c="dimmed" mt={4}><VisibleText text={group.after} /></Text>}
+  </div>)}
+ </Stack>;
 }
+
 const CARD_WORDS_NOT_IN_PLAN = "Not in this plan";
 
 /** The plan check's lines: Code's own `planCheck` lines when it sent them (a blocking line is a problem, any other a note), else its blocking `problems`, else (none found) how many requirements have a check and which have none. Counts include every numbered line. */
@@ -156,36 +151,37 @@ function AdminWaitBox({ wait, remind, presser, onWords, now }: { wait: AdminWait
  */
 export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view: OneTaskView; card: PlanCard; presser: Presser; onWords: () => void; onFullPlan: () => void }) {
  const phone = useBelow(640), actions = [view.action, ...view.secondary].filter((action): action is TaskViewAction => action !== undefined);
- const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on", fields = waiting ? [] : approvalFieldsOf(card), anywayFields = waiting ? [] : approvalFieldsOf(card, true);
- const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: planCardApproveLabel(card.kind) } : needsWords(action) && REQUEST_CHANGES.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
+ const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on";
+ const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: planCardApproveLabel(card.kind) } : REQUEST_CHANGES.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
  const approve = blocked || waiting ? undefined : actions.find(action => APPROVE.test(action.id));
  const primary = waiting ? undefined : approve ?? actions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? actions.find(action => !APPROVE.test(action.id));
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
  // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
- const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, TASK_VIEW_SECONDARY_MAX);
- const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} }), [overriding, setOverriding] = useState(false);
- // The form of a press, sent as its `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
- const formOf = (list: ApprovalField[]): PressForm | undefined => list.length === 0 ? undefined : () => {
-  const values: Record<string, string | string[]> = {};
-  for (const field of list) {
-   const least = field.min ?? (isReasonId(field.id) ? OVERRIDE_REASON_LIMITS.min : undefined);
-   if (field.kind === "text") { const given = (answers.words[field.id] ?? "").trim(); if (field.required && given === "") return { missing: `Answer first: ${field.label}` }; if (least !== undefined && given !== "" && Array.from(given).length < least) return { missing: `Say a little more (at least ${String(least)} characters): ${field.label}` }; if (given !== "") values[field.id] = given; }
-   else if (field.kind === "tick") { const ticked = answers.ticks[field.id] === true; if (field.required && !ticked) return { missing: `Answer first: ${field.label}` }; if (ticked && field.value !== undefined && field.value !== "") values[field.id] = field.value; }
-   else { const picked = answers.picks[field.id] ?? initialPicks(field); if (field.required && picked.length === 0) return { missing: `Answer first: ${field.label}` }; values[field.id] = (field.options ?? []).map(option => option.value).filter(value => picked.includes(value)); }
-  }
-  return { values };
+ const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id)));
+ // The inputs of a press are Code's form for that action (`fields` on the approve and approve-anyway actions, the one `InputField` dialect), drawn by the one generic form. A Code that sends none on the action still sends the card's own `approval.fields`: they are read as the same fields.
+ const formFor = (action: TaskViewAction | undefined, anywayInputs: boolean): FormField[] => {
+  if (waiting || action === undefined) return [];
+  const sent = formFieldsOf(action);
+  return sent.length > 0 ? sent : approvalFieldsOf(card, anywayInputs).map(field => cardFieldToForm(field, card.notInPlan));
  };
+ const fields = waiting ? [] : approve === undefined ? approvalFieldsOf(card).map(field => cardFieldToForm(field, card.notInPlan)) : formFor(approve, false), anywayFields = formFor(anyway, true);
+ const [answers, setAnswers] = useState<FormAnswers>({}), [overriding, setOverriding] = useState(false);
+ // Nothing is sent until every required input has an answer; what is missing is said beside the button. A list that starts with options ticked (the plan's chosen checks) keeps them until the person unticks one.
+ const formOf = (list: FormField[]): PressForm | undefined => list.length === 0 ? undefined : () => checkForm(list, { ...initialAnswers(list), ...answers });
  const form: PressForm | undefined = approve === undefined ? undefined : formOf(fields), anywayForm = anyway === undefined ? undefined : formOf(anywayFields);
  const total = cardTotal(card), lines = checkLinesOf(card), problemCount = card.problems?.length ?? lines.filter(line => line.mark === "bad").length;
  const noteCount = lines.filter(line => line.mark === "note").length;
  const high = card.risk.word === "High", tone = blocked ? "bad" : waiting ? "neutral" : "attention";
  const kicker = blocked ? "Plan needs changes" : `${card.label}${high ? " · High risk" : ""}`;
  const checkName = card.kind === "design" ? "Design check" : "Plan check";
+ // Code counts the check's one-line result from the very lines beside it (`planCheck.verdict`, Code API 1.48), so the header cannot say "no problems" above listed problems: it is printed as sent, never counted here.
+ const sentVerdict = (card.planCheck as { verdict?: unknown } | undefined)?.verdict, verdict = typeof sentVerdict === "string" && sentVerdict.trim() !== "" ? sentVerdict.trim() : undefined;
  const banner: ReactNode = adminWait !== undefined ? <AdminWaitBox wait={adminWait} remind={remind} presser={presser} onWords={onWords} />
   : waiting ? <Banner tone="neutral" testId="plan-card-banner">{card.approval.waitingOn ?? "Waiting on someone to approve. You can read the plan."}</Banner>
   : blocked ? <Banner tone="bad" testId="plan-card-banner">{checkName}: {problemCount} {problemCount === 1 ? "problem" : "problems"} to fix</Banner>
   : card.kind === "requirements" ? <Banner tone="neutral" testId="plan-card-banner">{total} {total === 1 ? "requirement" : "requirements"} to approve</Banner>
+  : verdict !== undefined ? <Banner tone={blocked || problemCount > 0 ? "bad" : high ? "attention" : "ok"} testId="plan-card-banner">{checkName}: {verdict}</Banner>
   : <Banner tone={high ? "attention" : "ok"} testId="plan-card-banner">{checkName}: {noteCount > 0 ? `passed, ${String(noteCount)} ${noteCount === 1 ? "note" : "notes"}` : high ? "no blocking problems" : "no problems"}</Banner>;
  const cost = card.cost === undefined ? undefined : lowerFirst(planCardCostRow({ cost: card.cost }) ?? "");
  const fullPlan = <Text inherit component="p" c="dimmed"><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onFullPlan}>{PLAN_CARD_WORDS.showFull}</Anchor> for the files, the steps and the code it read.</Text>;
@@ -202,6 +198,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
    <Requirements card={card} onShowAll={onFullPlan} />
    {card.notInPlan !== undefined && !fields.some(field => field.id === "left_out_ack") && <div data-testid="plan-card-not-in-plan"><Text component="h3" size="xs" fw={600} mb={4}>{CARD_WORDS_NOT_IN_PLAN}</Text><Gaps lines={card.notInPlan.map(line => <VisibleText text={line} />)} /></div>}
    <PlanFacts card={card} />
+   <AlsoApproving card={card} />
    {card.tooBig && <Text inherit component="p" c="dimmed" data-testid="plan-card-too-big">{PLAN_CARD_WORDS.tooBig}</Text>}
    {fullPlan}
   </>}
@@ -212,7 +209,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
     <MarkList lines={lines} />
    </div>}
    <FactRows rows={[["Cost", cost, "cost"], ["Limit", card.limitUsd === undefined ? undefined : `${planCardUsd(card.limitUsd)} for this task`, "limit"], ["Risk", card.risk.word, "risk"], ["Can approve", card.approval.canApprove === undefined ? undefined : <VisibleText text={card.approval.canApprove} />, "can-approve"]]} />
-   {(overriding && anyway !== undefined ? anywayFields : blocked ? [] : fields).map(field => <Question key={field.id} field={field} left={card.notInPlan} answers={answers} onChange={setAnswers} />)}
+   {(() => { const shown = overriding && anyway !== undefined ? anywayFields : blocked ? [] : fields;return shown.length === 0 ? null : <FormFields fields={shown} answers={{ ...initialAnswers(shown), ...answers }} onChange={(id, value) => { setAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `plan-card-field-${id}`} compact />; })()}
    {(primary !== undefined || others.length > 0 || anyway !== undefined) && <ActionRow wide>
     {primary !== undefined && <ActionFor wide action={relabelled(primary)} presser={presser} primary onWords={onWords} form={APPROVE.test(primary.id) ? form : undefined} ids={idsOf(primary)} />}
     {others.map(action => <ActionFor wide key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} ids={idsOf(action)} />)}

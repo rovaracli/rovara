@@ -88,9 +88,9 @@ test("above 8 repos 'separate' is preselected with the reason; the table shows w
   await expect(picker.table.getByRole("heading")).toHaveText("8 of 9 projects created");
   const rows = picker.table.getByRole("row");
   await expect(rows).toHaveCount(10);
-  // `api` already exists as a project, so Code refuses that one in its fixed words; the rest wait for setup.
+  // `api` already exists as a project, so Code refuses that one in its fixed words; the rest are created, and Code starts their setup itself.
   await expect(rows.filter({ hasText: "example/api" })).toContainText("A project with this name already exists.");
-  await expect(rows.filter({ hasText: "example/auth" })).toContainText("Waiting for setup");
+  await expect(rows.filter({ hasText: "example/auth" })).not.toContainText("Waiting for setup");
   await expect(rows.filter({ hasText: "example/auth" }).getByRole("link", { name: "Open auth" })).toHaveAttribute("href", "/app/projects/auth");
   // No setup run starts: the pretend Code saw no request for one.
   await picker.table.getByRole("link", { name: "Open auth" }).click();

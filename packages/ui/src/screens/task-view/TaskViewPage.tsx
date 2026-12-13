@@ -15,7 +15,7 @@ import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
 import { TaskMessageBox } from "../session/stream/TaskMessages.js";
 import { ASK_CHANGES_WORDS, MESSAGE_LABEL, messageEchoWords } from "../session/stream/task-message-words.js";
-import { ActionBox, StageTrack, decidesHere, StatusPill, opensBox, type Presser } from "./parts.js";
+import { ActionBox, DeepLinkContext, StageTrack, decidesHere, StatusPill, opensBox, type DeepLink, type Presser } from "./parts.js";
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
@@ -83,7 +83,7 @@ function UpdatedAgo({ at, now }: { at: string; now: Date | undefined }) {
  return <time dateTime={at}>updated {agoWords(at, now ?? new Date(clock))}</time>;
 }
 
-export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date }) {
+export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now, open }: { view: OneTaskView; sessionId: string; visible: boolean; behind: boolean; onRefresh: () => void; now?: Date; /** The address named an action (`?action=<id>&answer=<option>`, Today's answer buttons): its form opens with the answer chosen. */ open?: DeepLink | undefined }) {
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink(), phone = useBelow(640);
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
  const [tab, setTab] = useState<Tab>(() => firstTab(view)), [picture, setPicture] = useState<number>();
@@ -110,15 +110,15 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(sourceLinkOf(view.source));
  // Only a press that goes to the message box counts here: "Ask for changes" on a plan and Reject are decided by the action itself, with the typed reason in a form of their own (parts.tsx `typedFieldsOf`), so no box opens for them.
  const merging = view.wait?.code === "READY_TO_MERGE";
- const asks = [view.action, ...view.secondary].some(action => action !== undefined && opensBox(action, merging));
+ const asks = [view.action, ...view.secondary].some(action => action !== undefined && opensBox(action));
  const writes = offersMessage(view) || (asks && flag(view, "canMessage") !== false);
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  // A pull request that is ready to merge takes asks for changes (Code says so: `canMessage`) and nothing is running: Code offers no button that opens the box there, so the box sits under the card beside Merge.
  // A card that does carry such a button keeps the usual pattern (the box opens on the press).
  const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
- // A grown change whose reviews need a person (Code's `REVIEW_FINDINGS` wait with only Close to press): the reviews cannot be asked again from here, so asking for changes is how a new version gets new reviews. Code offers no button that opens the box
+ // A grown change whose reviews need a person (Code's `REVIEW_FINDINGS` wait with only Close to press), or a pull request whose checks fail and nothing is fixing (`CHECKS_FAILING`: Code's headline says to write what to fix in the message box): the reviews cannot be asked again from here, so asking for changes is how a new version gets new reviews. Code offers no button that opens the box
  // there, so the box sits under the card, as it does beside Merge.
- const growthAsk = view.status === "needs_you" && view.wait?.code === "REVIEW_FINDINGS" && card === undefined && !asks && askPr !== undefined, pullRequestAsk = merging || growthAsk;
+ const growthAsk = view.status === "needs_you" && (view.wait?.code === "REVIEW_FINDINGS" || view.wait?.code === "CHECKS_FAILING") && card === undefined && !asks && askPr !== undefined, pullRequestAsk = merging || growthAsk;
  const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked || (pullRequestAsk && !asks));
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
  // An open pull request this person may not ask changes of in the app (Code says so: `canMessage` false): the way to ask is a comment on the pull request, said where the box would be, never nothing.
@@ -126,7 +126,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks || pullRequestAsk ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} pullRequest={pullRequestAsk} onSent={sent => { setAsked(false);setEcho(messageEchoWords(sent));onRefresh(); }} /></Box>;
  // What was done with the last message sent: kept on the page after the box closes (a decision card closes it), so the person is never left without an answer.
  const sentNote = echo !== undefined && <Text size="sm" role="status" data-testid="message-sent">{echo}</Text>;
- return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
+ return <DeepLinkContext.Provider value={open}><Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">
   <Flex component="header" direction={phone ? "column" : "row"} align="flex-start" justify="space-between" gap={phone ? 8 : 16}>
    <Box miw={0}>
     <Text component="p" size="xs" c="dimmed"><VisibleText text={view.project.name} /></Text>
@@ -162,18 +162,18 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
   {!decides && showBox && messageBox}
   {!decides && sentNote}
   {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
- </Stack>;
+ </Stack></DeepLinkContext.Provider>;
 }
 
 /**
  * The task page of a session: Code's task view, and nothing else (W1211 D1: Cloud's earlier task page and its fallback are deleted). While the first read is out the page says it is loading. An address Cloud has no session for may name
  * Code's own session (an old link): it is opened there. A person who may not see the task is told so; a Code that does not serve the view, or a read that keeps failing, is said plainly with Try again.
  */
-export function OneTaskPage({ sessionId }: { sessionId: string }) {
+export function OneTaskPage({ sessionId, open }: { sessionId: string; open?: DeepLink | undefined }) {
  const visible = usePageVisible(), read = useTaskView(sessionId, visible), phone = useBelow(640);
  if (read.state === "missing") return <CodeSessionRedirect id={sessionId} />;
  if (read.state === "refused") return <TaskSessionEntryReadRecoveryView accessLost onRetry={read.retry} />;
  if (read.state === "unreadable") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-unreadable"><Text {...notice}>{read.notServed === true ? NOT_SERVED_WORDS : "The task couldn't be read just now."} <Anchor component="button" type="button" mih={24} {...linkProps} onClick={read.retry}>Try again</Anchor></Text></Stack>;
  if (read.state === "loading") return <Stack component="section" gap={12} {...page(phone)} data-testid="task-view-loading" aria-busy="true"><Text inherit component="p" c="dimmed" role="status">Loading the task…</Text></Stack>;
- return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} />;
+ return <TaskViewPage view={read.view} sessionId={sessionId} visible={visible} behind={read.behind} onRefresh={read.refresh} open={open} />;
 }

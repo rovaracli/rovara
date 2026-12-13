@@ -17,6 +17,7 @@ import { HostAsks } from "./HostAsks.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
 import { ProjectSecrets } from "./ProjectSecrets.js";
+import { FakeDocs } from "./FakeDocs.js";
 import { setupNeeds } from "./setup-output.js";
 import { SetupNeeds, needsAttention } from "./SetupNeeds.js";
 import { PROJECT_SECRET_NAME, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
@@ -100,6 +101,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
   {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} journal={journal} terminalOpen={terminalOpen} onTerminalOpen={setTerminalOpen} needs={needs ?? { secrets: [], service: false }} askedHosts={new Set((hostAsks.data?.hostAsks ?? []).filter(ask => ask.status === "open" || ask.status === "approved").map(ask => ask.host))} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continuingRepo={tryingRepo} continueError={tryingRepo === undefined ? startError : undefined} tryAgainError={tryingRepo === undefined ? undefined : startError} onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }}
    onReview={(name, proposal) => { setSaved(undefined);setOpen({ repo: name, proposal }); }} />}
   <div id="project-secrets"><ProjectSecrets key={askSecret?.n ?? 0} project={project} prefill={askSecret?.name} /></div>
+  <FakeDocs project={project} />
   <Drawer opened={repo !== undefined} onClose={() => { setOpen(undefined); }} position="right" size="lg" closeButtonProps={{ "aria-label": WORDS.cancel }} title={repo === undefined ? "" : WORDS.drawerTitle(repo.repo)}>
    {repo !== undefined && <InstallEditor key={`${repo.repo}:${open?.proposal === undefined ? "own" : "run"}`} project={project} repo={repo} canEdit={canEdit} disabled={stale} proposal={open?.proposal}
     onSaved={revision => { setSaved(WORDS.saved(repo.repo, revision));setReviewed(new Map([...reviewed, [repo.repo, revision]]));setOpen(undefined); }} onChanged={reread} />}

@@ -11,7 +11,7 @@ import { PlanBody } from "../session/stream/PlanPanel.js";
 import { ActionButton, Gaps, ReqRow, type Presser } from "./parts.js";
 import { RULE, gridCols, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
-import { CHECK_WORDS, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNumber } from "./words.js";
+import { CHECK_WORDS, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNotes, requirementNumber } from "./words.js";
 import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-how.js";
 import { PromptChecksProof } from "./PromptChecks.js";
 import { proofChecksOf } from "./prompt-checks.js";
@@ -94,7 +94,7 @@ export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTas
  }
  const line = (row: (typeof rows)[number], sub: boolean) => <ReqRow key={row.item.id} ratios={[1.2, 1.4, 0.8]} num={row.number} sub={sub} cellRole="cell" role="row" data-status={row.item.status} data-state={requirementResult(row.item).state}>
   <VisibleText text={row.item.text} />
-  <RequirementResult requirement={row.item} />
+  <Stack gap={2}><RequirementResult requirement={row.item} />{requirementNotes(row.item).map((note, at) => <Text key={at} size="xs" c="dimmed" data-testid="proof-requirement-note"><VisibleText text={note} /></Text>)}</Stack>
   <Stack gap={2}>{row.item.evidence.length === 0 ? <Text span inherit c="dimmed">None</Text> : row.item.evidence.map((evidence, at) => { const href = link(evidence.link);return <span key={at}>{href === undefined ? <VisibleText text={evidence.label} /> : <Anchor href={href} {...ext}><VisibleText text={evidence.label} /></Anchor>}</span>; })}</Stack>
  </ReqRow>;
  return <Stack gap={16} pt={12} data-testid="task-view-proof">

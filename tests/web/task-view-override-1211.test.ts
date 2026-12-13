@@ -61,7 +61,7 @@ const HOLD_INPUTS = [
  { kind: "text", id: "override_reason", label: "Why go past this? (at least 10 characters; your name and this reason go on the record)", required: true, min: 10, max: 400, multiline: true },
  { kind: "choice", id: "findings_seen", label: "I saw 2 findings that hold this build", required: true, checkbox: true, heading: "Rovara found:", lines: ["src/dev-login.ts: sets a switch that skips sign-in", "src/auth/session-helper.ts: is named like a test sign-in helper"], options: [{ value: "2", label: "I saw 2 findings that hold this build" }] },
 ];
-const HOLD = { id: "hold.release", label: "Release the hold", allowed: true, inputs: { fields: HOLD_INPUTS } };
+const HOLD = { id: "hold.release", label: "Release the hold", allowed: true, fields: HOLD_INPUTS };
 const HELD = { who: "you" as const };
 const heldView = (over: Record<string, unknown> = {}) => view("mock-09-stopped", { stop: { ...(VIEWS["mock-09-stopped"]!["stop"] as object), action: { id: "work.send-back", label: "Send back with instructions", allowed: true } }, secondary: [HOLD], move: HELD, ...over });
 
@@ -99,10 +99,10 @@ describe("Release the hold", () => {
   expect(screen.queryByTestId("hold-release-open")).toBeNull();
   expect(screen.getByRole("button", { name: /Release the hold/u }).getAttribute("aria-disabled") ?? screen.getByRole("button", { name: /Release the hold/u }).hasAttribute("disabled")).toBeTruthy();
  });
- it("an action that came with no inputs still asks for the reason", () => {
+ it("an action that came with no form is a plain button: the page invents no field for it (Code decides what a move needs)", () => {
   draw(heldView({ secondary: [{ id: "hold.release", label: "Release the hold", allowed: true }] }));
-  fireEvent.click(screen.getByTestId("hold-release-open"));
-  expect(within(screen.getByTestId("task-view-override-form")).getByRole("textbox")).toBeTruthy();
+  expect(screen.queryByTestId("hold-release-open")).toBeNull();
+  expect(screen.getByRole("button", { name: "Release the hold" })).toBeTruthy();
  });
 });
 

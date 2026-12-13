@@ -12,10 +12,9 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { OneTaskPage, TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
 import { proofLine, stageMarks, statusLine, statusTone } from "../../packages/ui/src/screens/task-view/words.js";
 import { VIEW_POLL_VISIBLE_MS, VIEW_READ_MAX_MS, readTaskView, useTaskView } from "../../packages/ui/src/api/task-view.js";
-import { STEP_NAMES } from "../../packages/ui/src/text/step-names.js";
 import { bannedWordsIn } from "../../packages/ui/src/text/banned-words.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
-import { VIEWS, baseView } from "./support/task-view-fixtures.js";
+import { REJECT_FIELDS, REQUEST_CHANGES_FIELDS, SEND_BACK_FIELDS, VIEWS, baseView } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { meFixture } from "./support/fixtures.js";
@@ -97,7 +96,7 @@ describe("the action box", () => {
   expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
   fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
-  expect(text(await screen.findByRole("alert"))).toMatch("Say what should change.");
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: What should change?");
   expect(pressed(fake)).toHaveLength(0);
   fireEvent.change(screen.getByRole("textbox", { name: /What should change\?/u }), { target: { value: "please change the plan" } });
   fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
@@ -105,36 +104,30 @@ describe("the action box", () => {
   expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.request-changes`);
   expect(pressed(fake)[0]!.body).toMatchObject({ values: { reason: "please change the plan" } });
  });
- it("with no card (the card is unavailable) Reject opens its reason form, and the Approve Code refuses for a missing reason asks for the reason and sends it", async () => {
-  const unavailable = { cardUnavailable: "The plan card could not be drawn for this task.", action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }] };
-  let refuse = true;
-  const fake = draw(view("plan-approval", unavailable), async request => {
-   if (request.method !== "POST") return { status: 200, body: {} };
-   if (request.path.endsWith("/plan.approve") && refuse) { refuse = false;return { status: 400, body: { error: { code: "TASK_ACTION_NEEDS_INPUT", message: "A line on why is needed." } } }; }
-   return { status: 200, body: { done: true } };
-  });
+ it("with no card (the card is unavailable) Reject opens its reason form, and the Approve Code sent a reason field for opens that form and sends the reason with the press", async () => {
+  const approve = { id: "plan.approve", label: "Approve", allowed: true, fields: [{ kind: "text", id: "reason", label: "Why approve it?", required: true, max: 500, multiline: true }] };
+  const unavailable = { cardUnavailable: "The plan card could not be drawn for this task.", action: approve, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, fields: REQUEST_CHANGES_FIELDS }, { id: "plan.reject", label: "Reject", allowed: true, fields: REJECT_FIELDS }] };
+  const fake = draw(view("plan-approval", unavailable), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
   expect(text(screen.getByTestId("task-view-card-unavailable"))).toMatch("could not be drawn");
   // Reject: a box first, nothing sent without a reason.
   fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
   fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
-  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are rejecting this plan.");
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: Why reject it?");
   expect(pressed(fake)).toHaveLength(0);
   fireEvent.click(screen.getByTestId("task-view-form-cancel"));
-  // Approve: pressed as Code offered it; Code asks for a reason, so the page does too.
+  // Approve: Code sent the form with the action, so the page asks first and sends the reason with the press.
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: Why approve it?");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(screen.getByRole("textbox", { name: /Why approve it\?/u }), { target: { value: "Reviewed the design." } });
   fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
   await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
-  expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
-  const why = await screen.findByTestId("task-view-approve-reason");
-  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
-  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are approving this plan.");
-  expect(pressed(fake)).toHaveLength(1);
-  fireEvent.change(within(why).getByRole("textbox"), { target: { value: "Reviewed the design." } });
-  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
-  await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
-  expect(pressed(fake)[1]!.body).toMatchObject({ values: { reason: "Reviewed the design." } });
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { reason: "Reviewed the design." } });
  });
  it("Send back opens its optional \"What should coding do?\" form (not the message box) and sends the typed instructions", async () => {
-  const fake = draw(view("plan-approval", { action: undefined, secondary: [{ id: "work.send-back", label: "Send back", allowed: true }] }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
+  const fake = draw(view("plan-approval", { action: undefined, secondary: [{ id: "work.send-back", label: "Send back", allowed: true, fields: SEND_BACK_FIELDS }] }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Send back" }));
   expect(pressed(fake)).toHaveLength(0);
   expect(screen.queryByTestId("task-view-message")).toBeNull();
@@ -360,9 +353,9 @@ describe("a stopped task (7.7, C.5)", () => {
   draw(view("stopped-review"));
   openTab("Change");
   expect(stageMarks(view("stopped-review"))).toEqual(["done", "done", "stopped", "next"]);
-  expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Check, stopped here");
-  // The track says the one list of step names every other page uses.
-  expect(within(screen.getByRole("list", { name: "Where this task is" })).getAllByRole("listitem").map(item => text(item).replace(/^\W+/u, "").split(",")[0])).toEqual([...STEP_NAMES]);
+  expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Proof, stopped here");
+  // The track says the one list of step names every surface uses (Code's STAGE_LABEL).
+  expect(within(screen.getByRole("list", { name: "Where this task is" })).getAllByRole("listitem").map(item => text(item).replace(/^\W+/u, "").split(",")[0])).toEqual(["Plan", "Build", "Proof", "Pull request"]);
   expect(text(screen.getByTestId("task-view-change"))).toMatch("Add a rate limit to /login");
  });
  it("a stop another person must fix is neutral and offers Ask an admin", () => {

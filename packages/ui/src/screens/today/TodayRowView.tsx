@@ -9,6 +9,8 @@ import { useMediaQuery } from "@mantine/hooks";
 import type { TaskViewAction } from "@agentx/contracts/web";
 import { ApiError } from "../../api/errors.js";
 import { useActionDoor } from "../../api/task-view.js";
+import { FormAction, type Presser } from "../task-view/parts.js";
+import { formFieldsOf, type FormField } from "../task-view/form-spec.js";
 import { approvedByWords } from "../../api/home-extras.js";
 import type { TodayRow } from "../../api/today.js";
 import { Button } from "../../design/Button.js";
@@ -45,11 +47,26 @@ function DirectButton({ row, action, narrow }: { row: TodayRow & { sessionId: st
  return <><Button variant="primary" busy={busy} onClick={() => { void press(); }} data-testid="today-action-direct" style={narrow ? { width: "100%" } : undefined}><VisibleText text={action.label} /></Button>{error !== undefined && <Text size="sm" c="dimmed" role="alert" data-testid="today-action-error"><VisibleText text={error} /> <Anchor component={Link} to={row.to}>Open the task</Anchor></Text>}</>;
 }
 
-function Actions({ row, narrow }: { row: TodayRow; narrow: boolean }) {
- const action = row.action, to = (id: string) => row.to + "?action=" + encodeURIComponent(id), full = narrow ? { width: "100%" } : {};
+/** The form of the row's action drawn under the row (a question's options and its own words, a reason): the same generic form as the task page, pressed through the task's one action door. */
+function RowForm({ row, action, fields, narrow, onClose }: { row: TodayRow & { sessionId: string; version: number }; action: TaskViewAction; fields: FormField[]; narrow: boolean; onClose: () => void }) {
+ const host = useAppHost(), query = useQueryClient(), door = useActionDoor(row.sessionId);
+ const presser: Presser = { press: async (one, confirmed, extras) => {
+  const answer = await door(one.id, row.version, crypto.randomUUID(), confirmed === true, extras);
+  if (answer.href !== undefined) host.openExternal(answer.href);
+  if (answer.done === true) { void query.invalidateQueries({ queryKey: ["work"] });onClose(); }
+  return answer;
+ } };
+ return <Box style={{ gridColumn: "1 / -1", maxWidth: "48rem" }} data-testid="today-row-form"><FormAction action={action} fields={fields} presser={presser} onWords={() => { host.navigate(row.to); }} primary startOpen wide={narrow} onClose={onClose} /></Box>;
+}
+
+function Actions({ row, narrow, answering, onAnswer }: { row: TodayRow; narrow: boolean; answering: boolean; onAnswer: () => void }) {
+ const action = row.action, to = (id: string) => row.to + "?action=" + encodeURIComponent(id), full = narrow ? { width: "100%" } : {}, fields = action === undefined ? [] : formFieldsOf(action);
  return <Box style={{ display: "flex", flexDirection: "column", alignItems: narrow ? "stretch" : "flex-end", gap: 8, minWidth: narrow ? 0 : "8rem" }}>
   {!narrow && <Text size="sm" c="dimmed" component="span"><RelativeTime at={row.updatedAt} /></Text>}
-  {action?.allowed === true && row.answers !== undefined
+  {action?.allowed === true && fields.length > 0 && row.sessionId !== undefined && row.version !== undefined
+   // The action carries a form (Code's `fields`): the row opens it under itself. Nothing is pressed from here until the form is whole.
+   ? !answering && <MButton size="sm" onClick={onAnswer} data-testid="today-action-form" {...full}><VisibleText text={action.label} /></MButton>
+  : action?.allowed === true && row.answers !== undefined
    // A question with answers Code sent: each is a button (and "Write an answer"); a choice opens the task at the question with that answer named in the address, so nothing is sent from here.
    ? <Box style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: narrow ? "stretch" : "flex-end" }} data-testid="today-answers">
     {row.answers.map(answer => <MButton key={answer} component={Link} to={to(action.id) + "&answer=" + encodeURIComponent(answer)} size="sm" {...full}><VisibleText text={answer} /></MButton>)}
@@ -63,7 +80,7 @@ function Actions({ row, narrow }: { row: TodayRow; narrow: boolean }) {
      : <MButton component={Link} to={to(action.id)} size="sm" data-testid="today-action" {...full}><VisibleText text={action.label} /></MButton>
    : <Text size="sm" c="dimmed" ta={narrow ? "left" : "right"} maw={narrow ? undefined : "16rem"} data-testid="today-action-why-not"><VisibleText text={action.whyNot ?? "Someone else decides this."} /></Text>)}
   {action === undefined && !narrow && <MButton component={Link} to={row.to} size="sm" variant="default" aria-label={"Open " + row.title} {...full}>Open</MButton>}
-  {action?.allowed === true && row.secondary !== undefined && row.secondary.length > 0 && <Box style={narrow ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } : { display: "flex", gap: 12, alignItems: "center", justifyContent: "flex-end" }}>
+  {row.secondary !== undefined && row.secondary.length > 0 && <Box style={narrow ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } : { display: "flex", gap: 12, alignItems: "center", justifyContent: "flex-end" }}>
    {row.secondary.map((one, index) => one.allowed && (index === 0 || narrow
     ? <MButton key={one.id} component={Link} to={to(one.id)} size="sm" variant="default" {...full}><VisibleText text={one.label} /></MButton>
     : <Anchor key={one.id} component={Link} to={to(one.id)} size="sm" ta="center"><VisibleText text={one.label} /></Anchor>))}
@@ -85,6 +102,7 @@ function Notes({ row }: { row: TodayRow }) {
 }
 
 export function TodayRowView({ row }: { row: TodayRow }) {
+ const [answering, setAnswering] = useState(false), formFields = row.action === undefined ? [] : formFieldsOf(row.action);
  const narrow = useMediaQuery("(max-width: 767px)", false, { getInitialValueInEffect: false });
  const colour = DOT[row.status] ?? "var(--rv-text-muted)";
  return <Box component="li" data-status={row.status} data-has-ask={row.ask !== undefined || undefined} data-starting={row.starting === true || undefined} data-testid="today-row"
@@ -103,6 +121,7 @@ export function TodayRowView({ row }: { row: TodayRow }) {
    <Notes row={row} />
    {row.proof !== undefined && <ProofChips counts={row.proof} />}
   </Box>
-  <Actions row={row} narrow={narrow} />
+  <Actions row={row} narrow={narrow} answering={answering} onAnswer={() => { setAnswering(true); }} />
+  {answering && row.action !== undefined && row.sessionId !== undefined && row.version !== undefined && <RowForm row={{ ...row, sessionId: row.sessionId, version: row.version }} action={row.action} fields={formFields} narrow={narrow} onClose={() => { setAnswering(false); }} />}
  </Box>;
 }

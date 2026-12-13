@@ -20,6 +20,8 @@ import { paths } from "../../paths.js";
 const FinishSetup = lazy(async () => ({ default: (await import("../home/FinishSetup.js")).FinishSetup }));
 // A teammate who just joined (?joined=1) is welcomed here, once.
 const TeammateWelcome = lazy(async () => ({ default: (await import("../home/TeammateWelcome.js")).TeammateWelcome }));
+// The fakes waiting for a person (decision cards of kind `approve_fixture_set`): read after the first paint, like the cards above.
+const FakesWaiting = lazy(async () => ({ default: (await import("./FakesWaiting.js")).FakesWaiting }));
 const IntegrationNoticeCards = lazy(async () => ({ default: (await import("../connect/integration-notices.js")).IntegrationNoticeCards }));
 
 /** A slow first read says so at this point, and offers Retry at the second (PLAN.md C.10 Loading). */
@@ -77,6 +79,7 @@ function TodayContent() {
    </section>
    {today.needsYou.length + today.working.length + today.done.length === 0 && <Text size="sm" c="dimmed" data-testid="today-no-tasks">{TODAY_WORDS.noTasks} <Anchor component={Link} to={paths.newSession()}>Give work</Anchor></Text>}
   </Stack>}
+  <Suspense fallback={null}><FakesWaiting /></Suspense>
   <Suspense fallback={null}><FinishSetup compact={false} /></Suspense>
  </Box>;
 }
