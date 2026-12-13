@@ -87,6 +87,14 @@ describe("Stop and Close, and every other listed action (J2)", () => {
   draw(stopped);
   expect(within(screen.getByTestId("task-view-box")).getAllByRole("button").map(button => button.textContent)).toEqual([stopped.stop!.action.label, "Send back", "Stop", "Close", "Open the pull request"]);
  });
+ it("Close's confirm takes its own line beside Stop in a box with no card, so it never sits over the Stop button (beta 12-13)", () => {
+  draw(view("mock-08-working", { secondary: [{ id: "task.stop", label: "Stop", allowed: true }, { id: "task.close", label: "Close", allowed: true, confirm: "Close this task?" }] }));
+  fireEvent.click(within(screen.getByTestId("task-view-box")).getByRole("button", { name: "Close" }));
+  const confirm = screen.getByTestId("task-view-confirm-box"), own = confirm.closest<HTMLElement>("[data-asking]");
+  expect(own).not.toBeNull();
+  expect(own!.style.flex).toBe("1 1 100%");
+  expect(within(screen.getByTestId("task-view-box")).getByRole("button", { name: "Stop" })).toBeTruthy();
+ });
  it("Close with unpublished work: Code's confirm carries the discard choice, a change asks Code again with the values, and the yes goes with the last digest and the same values", async () => {
   const first = "a".repeat(32), second = "b".repeat(32);
   const discard = { kind: "choice", id: "discard", label: "Unpublished work in this task's workspace", required: true, options: [{ value: "discard", label: "Discard it and close" }] };
@@ -284,6 +292,8 @@ describe("the proof's caveats and the merge tick, from Code's own words (integra
   expect((await screen.findByRole("alert")).textContent).toMatch("Answer first: I accept that these 2 requirements are not proven");
   expect(posts(fake)).toHaveLength(0);
   fireEvent.click(screen.getByRole("checkbox", { name: /these 2 requirements are not proven/u }));
+  // The red "Answer first" line goes as soon as the tick is set, before the button is pressed again (beta 12-13: it stayed under the button).
+  await waitFor(() => { expect(screen.queryByRole("alert")).toBeNull(); });
   fireEvent.click(within(box()).getByRole("button", { name: "Merge pull request #8" }));
   await waitFor(() => { expect(posts(fake).length).toBeGreaterThan(0); });
   expect(JSON.stringify(posts(fake).at(-1)!.body)).toMatch(/"accept_unchecked":"2"/u);

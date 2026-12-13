@@ -19,6 +19,8 @@ import { ActionBox, DeepLinkContext, StageTrack, decidesHere, StatusPill, opensB
 import { actionLinkOf, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
+import { AnswerBox } from "./AnswerBox.js";
+import { WikiTaskUseCard } from "../session/WikiTaskUseCard.js";
 import { FeedbackAsk, asksFeedback } from "./FeedbackAsk.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
@@ -146,6 +148,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
   {unavailable !== undefined && <Text {...notice} role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={toPlan}>Read the full plan</Anchor></Text>}
   {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} asked={decidesHere(view) && asksFeedback(view) ? <FeedbackAsk sessionId={sessionId} version={view.version} /> : undefined} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
   <DraftReady view={view} sessionId={sessionId} />
+  <AnswerBox view={view} />
   {decides && showBox && messageBox}
   {decides && sentNote}
   {asksOnGitHub && <Text inherit component="p" c="dimmed" data-testid="task-view-ask-changes">{ASK_CHANGES_WORDS} {askLink !== undefined && <Anchor href={askLink} target="_blank" rel="noopener noreferrer" {...linkProps}>Open the pull request</Anchor>}</Text>}
@@ -159,6 +162,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} version={view.version} repositories={view.prs.map(pr => pr.repo)} /> : null },
    ]} />
   </Box>
+  <WikiTaskUseCard project={view.project.id} taskId={view.id} />
   {!decides && showBox && messageBox}
   {!decides && sentNote}
   {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
