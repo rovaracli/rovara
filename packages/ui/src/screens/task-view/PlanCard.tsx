@@ -79,15 +79,21 @@ function PlanFacts({ card }: { card: PlanCard }) {
 }
 
 /** "Also approving" (Fable J17): what the approval covers besides the plan's own steps, one compact group each (sign-up setup commands, drafted fakes, auto test services, setup changes), so nobody approves commands they were never shown. Nothing when Code sends none. */
-function AlsoApproving({ card }: { card: PlanCard }) {
- const groups = alsoApprovingOf(card);
+/** Code's three moves on the AI behaviour checks the plan carries (`prompt_check.edit`, `.delete`, `.add`, PROMPT-CHECKS-VIEW-CONTRACT-1213): each has its own form (Code's `fields`, drawn by the generic form), and each sits under its group, not in the decision column. */
+const PROMPT_CHECK_MOVE = /(?:^|[.:])prompt_check\.(?:edit|delete|add)$/u;
+/** How many lines of the AI behaviour checks group the card draws: every input the person approves (Code sends at most 8), never "and N more". */
+const PROMPT_CHECK_LINES_SHOWN = 8;
+function AlsoApproving({ card, moves, presser, onWords }: { card: PlanCard; moves: readonly TaskViewAction[]; presser: Presser; onWords: () => void }) {
+ // Code's moves on the AI behaviour checks stay reachable when the plan has none left (the last input was deleted): the group is then its heading and the moves.
+ const sent = alsoApprovingOf(card), groups = moves.length > 0 && !sent.some(group => group.kind === "prompt_checks") ? [...sent, { kind: "prompt_checks", title: "AI behaviour checks", lines: [] as string[] }] : sent;
  if (groups.length === 0) return null;
  return <Stack gap={8} pt={12} style={{ borderTop: RULE }} data-testid="plan-card-also-approving">
   <Text component="h3" size="xs" fw={600}>Also approving</Text>
   {groups.map(group => <div key={group.title} data-testid="plan-card-also-group" data-kind={group.kind}>
    <Text inherit fw={600} fz="sm"><VisibleText text={group.title} /></Text>
-   <Gaps lines={[...group.lines.slice(0, ALSO_APPROVING_LIMITS.shown).map(line => <VisibleText text={line} />), ...(group.lines.length > ALSO_APPROVING_LIMITS.shown ? [<Text span inherit c="dimmed" key="more">and {group.lines.length - ALSO_APPROVING_LIMITS.shown} more in the full plan</Text>] : [])]} />
+   {group.lines.length > 0 && (() => { const shown = group.kind === "prompt_checks" ? PROMPT_CHECK_LINES_SHOWN : ALSO_APPROVING_LIMITS.shown;return <Gaps lines={[...group.lines.slice(0, shown).map(line => <VisibleText text={line} />), ...(group.lines.length > shown ? [<Text span inherit c="dimmed" key="more">and {group.lines.length - shown} more in the full plan</Text>] : [])]} />; })()}
    {group.after !== undefined && <Text inherit component="p" c="dimmed" mt={4}><VisibleText text={group.after} /></Text>}
+   {group.kind === "prompt_checks" && moves.length > 0 && <Flex gap={8} wrap="wrap" mt={4} data-testid="plan-card-prompt-check-moves">{moves.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={false} onWords={onWords} />)}</Flex>}
   </div>)}
  </Stack>;
 }
@@ -154,11 +160,12 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on";
  const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: planCardApproveLabel(card.kind) } : REQUEST_CHANGES.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
  const approve = blocked || waiting ? undefined : actions.find(action => APPROVE.test(action.id));
- const primary = waiting ? undefined : approve ?? actions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? actions.find(action => !APPROVE.test(action.id));
+ const checkMoves = actions.filter(action => PROMPT_CHECK_MOVE.test(action.id)), decisions = actions.filter(action => !PROMPT_CHECK_MOVE.test(action.id));
+ const primary = waiting ? undefined : approve ?? decisions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? decisions.find(action => !APPROVE.test(action.id));
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
  // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
- const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id)));
+ const others = actions.filter(action => action !== primary && !PROMPT_CHECK_MOVE.test(action.id) && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id)));
  // The inputs of a press are Code's form for that action (`fields` on the approve and approve-anyway actions, the one `InputField` dialect), drawn by the one generic form. A Code that sends none on the action still sends the card's own `approval.fields`: they are read as the same fields.
  const formFor = (action: TaskViewAction | undefined, anywayInputs: boolean): FormField[] => {
   if (waiting || action === undefined) return [];
@@ -198,7 +205,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
    <Requirements card={card} onShowAll={onFullPlan} />
    {card.notInPlan !== undefined && !fields.some(field => field.id === "left_out_ack") && <div data-testid="plan-card-not-in-plan"><Text component="h3" size="xs" fw={600} mb={4}>{CARD_WORDS_NOT_IN_PLAN}</Text><Gaps lines={card.notInPlan.map(line => <VisibleText text={line} />)} /></div>}
    <PlanFacts card={card} />
-   <AlsoApproving card={card} />
+   <AlsoApproving card={card} moves={checkMoves} presser={presser} onWords={onWords} />
    {card.tooBig && <Text inherit component="p" c="dimmed" data-testid="plan-card-too-big">{PLAN_CARD_WORDS.tooBig}</Text>}
    {fullPlan}
   </>}

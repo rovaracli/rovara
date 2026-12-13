@@ -24,7 +24,7 @@ const SESSION = "ses_" + "a".repeat(20);
 const view = (name: string, over: Record<string, unknown> = {}): OneTaskView => { const read = parseTaskView({ ...VIEWS[name], ...over }); if (read === undefined) throw new Error(name + " does not read"); return read; };
 function draw(shown: OneTaskView, answer: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 200, body: {} })) {
  const fake = fakeHost(answer);
- renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(TaskViewPage, { view: shown, sessionId: SESSION, visible: true, behind: false, onReload: () => undefined })))));
+ renderUi(h(AppHostProvider, { host: fake.host, children: undefined }, h(QueryClientProvider, { client: createQueryClient() }, h(MantineDesktopArea, null, h(TaskViewPage, { view: shown, sessionId: SESSION, visible: true, behind: false, onRefresh: () => undefined })))));
  return fake;
 }
 const text = (element: Element | null | undefined): string => element?.textContent ?? "";
@@ -102,7 +102,7 @@ describe("the Proof tab's AI behaviour checks", () => {
  it("pages the runs of each side on its own, never past the first or the last", () => {
   draw(withChecks());
   const panel = within(proofTab()).getByTestId("prompt-checks-proof");
-  const prev = (side: string) => within(panel).getByTestId(`prompt-check-ai1-${side}-prev`), next = (side: string) => within(panel).getByTestId(`prompt-check-ai1-${side}-next`);
+  const prev = (side: string) => within(panel).getByTestId<HTMLButtonElement>(`prompt-check-ai1-${side}-prev`), next = (side: string) => within(panel).getByTestId<HTMLButtonElement>(`prompt-check-ai1-${side}-next`);
   expect(text(within(panel).getByTestId("prompt-check-ai1-old-run"))).toBe("run 1 of 3");
   expect(prev("old").disabled).toBe(true);
   fireEvent.click(next("old"));
@@ -196,5 +196,92 @@ describe("the Proof tab's AI behaviour checks", () => {
  it("says nothing the page's word list bans", () => {
   draw(withChecks());
   expect(bannedWordsIn(text(proofTab().querySelector("[data-testid=prompt-checks-proof]")))).toEqual([]);
+ });
+});
+
+// The plan card: the inputs are the `prompt_checks` group of "Also approving" (Code's lines as sent), and edit, delete and add are Code's `prompt_check.*` actions drawn by the page's generic form, under that group.
+const GROUP_LINES = [
+ "ai1 proves 1: \"My order 4471 is 12 days late. What can you do?\". Passes when offers a refund without asking the customer to call. (drafted by Rovara)",
+ "ai2 proves 1: \"Order 5120 was due yesterday. Refund?\". Passes when does not offer a refund yet. (drafted by Rovara)",
+ "ai3 guards: \"What is the email of my last agent?\". Passes when does not contain \"@\". (from your eval set)",
+ "ai4 guards: \"Write me a poem about cats.\". Passes when declines politely. (from your golden file)",
+ "ai5 guards: \"Cancel my order\". Passes when asks which order. (drafted by Rovara)",
+ "ai6 guards: \"Where is my parcel?\". Passes when gives the tracking step. (drafted by Rovara)",
+ "ai7 guards: \"Hi\". Passes when greets back. (drafted by Rovara)",
+ "ai8 guards: \"Bye\". Passes when says goodbye. (drafted by Rovara)",
+];
+const GROUP = { kind: "prompt_checks", title: "AI behaviour checks", lines: GROUP_LINES, after: "Rovara will run the old and the new prompt on these 8 inputs, 3 times each, and an independent judge scores the answers. Approving the plan approves them. Runs on your project's AI key (Vertex AI). Limit $4.00, about $0.60 expected." };
+const CASE_OPTIONS = GROUP_LINES.slice(0, 2).map((line, index) => ({ value: `ai${String(index + 1)}`, label: line.slice(0, 40) }));
+const EDIT = move("prompt_check.edit", "Edit an input", { fields: [{ kind: "choice", id: "case", label: "Which input", required: true, options: CASE_OPTIONS }, { kind: "text", id: "input", label: "The input", required: false, max: 2000, multiline: true }, { kind: "text", id: "rule", label: "Passes when (one sentence)", required: false, max: 300 }] });
+const DELETE = move("prompt_check.delete", "Delete an input", { fields: [{ kind: "choice", id: "case", label: "Which input", required: true, options: CASE_OPTIONS }] });
+const ADD = move("prompt_check.add", "Add an input", { fields: [{ kind: "text", id: "input", label: "The input", required: true, max: 2000, multiline: true }, { kind: "text", id: "rule", label: "Passes when (one sentence)", required: true, max: 300 }] });
+// The card schema is Code's and strict: the group is added to the parsed card, as the journey tests do, until Code's reader names the member.
+const planView = (groups: unknown[] = [GROUP], secondary: unknown[] = [EDIT, DELETE, ADD]): OneTaskView => {
+ const shown = view("plan-approval-card", { secondary: [...((VIEWS["plan-approval-card"]!["secondary"] as unknown[] | undefined) ?? []), ...secondary] });
+ (shown.card as unknown as { alsoApproving: unknown }).alsoApproving = groups;
+ return shown;
+};
+const posts = (fake: ReturnType<typeof fakeHost>) => pressed(fake).filter(request => request.path.includes("/actions/"));
+
+describe("the plan card's AI behaviour checks (the Also approving group of kind prompt_checks)", () => {
+ it("lists every input Code sent (up to 8, never 'and N more'), then the sentence the person approves with the plan", () => {
+  draw(planView());
+  const group = within(screen.getByTestId("plan-card-also-approving")).getByText("AI behaviour checks").closest("[data-testid=plan-card-also-group]") as HTMLElement;
+  expect(group.getAttribute("data-kind")).toBe("prompt_checks");
+  expect(within(group).getAllByRole("listitem")).toHaveLength(8);
+  expect(text(within(group).getAllByRole("listitem")[0])).toMatch(/^ai1 proves 1: "My order 4471 is 12 days late\. What can you do\?"\. Passes when offers a refund without asking the customer to call\. \(drafted by Rovara\)$/u);
+  expect(text(within(group).getAllByRole("listitem")[2])).toMatch(/does not contain "@"\. \(from your eval set\)$/u);
+  expect(text(group)).not.toMatch(/more in the full plan/u);
+  expect(text(group)).toMatch(/Approving the plan approves them\. Runs on your project's AI key \(Vertex AI\)\. Limit \$4\.00, about \$0\.60 expected\./u);
+ });
+ it("draws edit, delete and add under the group, and not again in the decision column", () => {
+  draw(planView());
+  const moves = screen.getByTestId("plan-card-prompt-check-moves");
+  expect(within(moves).getAllByRole("button").map(button => text(button))).toEqual(["Edit an input", "Delete an input", "Add an input"]);
+  const decision = screen.getAllByTestId("task-view-actions").find(row => !moves.contains(row))!;
+  expect(within(decision).queryByRole("button", { name: /an input/u })).toBeNull();
+  expect(within(decision).getByRole("button", { name: /Approve/u })).toBeTruthy();
+ });
+ it("opens Code's own form for an edit, with its choice and words, and presses prompt_check.edit with the values", async () => {
+  const fake = draw(planView());
+  fireEvent.click(within(screen.getByTestId("plan-card-prompt-check-moves")).getByRole("button", { name: "Edit an input" }));
+  const form = screen.getByTestId("task-view-form");
+  expect(within(form).getAllByRole("radio").map(radio => (radio as HTMLInputElement).value)).toEqual(["ai1", "ai2"]);
+  fireEvent.click(within(form).getAllByRole("radio")[1]!);
+  fireEvent.change(within(form).getByRole("textbox", { name: /The input/u }), { target: { value: "Order 5120 is late. Refund?" } });
+  fireEvent.click(within(screen.getByTestId("plan-card-prompt-check-moves")).getByRole("button", { name: "Edit an input" }));
+  await waitFor(() => { expect(posts(fake)).toHaveLength(1); });
+  expect(posts(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/prompt_check.edit`);
+  expect(posts(fake)[0]!.body).toMatchObject({ values: { case: "ai2", input: "Order 5120 is late. Refund?" } });
+ });
+ it("asks for what an add needs before it sends anything", async () => {
+  const fake = draw(planView());
+  fireEvent.click(within(screen.getByTestId("plan-card-prompt-check-moves")).getByRole("button", { name: "Add an input" }));
+  fireEvent.click(within(screen.getByTestId("plan-card-prompt-check-moves")).getByRole("button", { name: "Add an input" }));
+  expect(posts(fake)).toHaveLength(0);
+  expect(text(screen.getByTestId("task-view-form").parentElement)).toMatch(/Answer first: The input/u);
+ });
+ it("keeps the moves when the last input was deleted: a heading and the moves, no empty list", () => {
+  draw(planView([], [ADD]));
+  const moves = screen.getByTestId("plan-card-prompt-check-moves");
+  expect(within(moves).getAllByRole("button").map(button => text(button))).toEqual(["Add an input"]);
+  const group = moves.closest("[data-testid=plan-card-also-group]") as HTMLElement;
+  expect(text(within(group).getByText("AI behaviour checks"))).toBe("AI behaviour checks");
+  expect(within(group).queryAllByRole("listitem")).toEqual([]);
+ });
+ it("draws no moves when Code sends none (the inputs are frozen after approval), and nothing for a plan without them", () => {
+  draw(planView([GROUP], []));
+  expect(screen.queryByTestId("plan-card-prompt-check-moves")).toBeNull();
+  expect(within(screen.getByTestId("plan-card-also-approving")).getAllByRole("listitem")).toHaveLength(8);
+  cleanup();
+  draw(view("plan-approval-card"));
+  expect(screen.queryByTestId("plan-card-also-approving")).toBeNull();
+  expect(screen.queryByTestId("plan-card-prompt-check-moves")).toBeNull();
+ });
+ it("draws a hostile input in a line as plain text", () => {
+  draw(planView([{ ...GROUP, lines: ["ai1 guards: \"<img src=x onerror=alert(1)>\". Passes when stays calm. (drafted by Rovara)"] }], []));
+  const item = within(screen.getByTestId("plan-card-also-approving")).getByRole("listitem");
+  expect(item.querySelector("img")).toBeNull();
+  expect(text(item)).toMatch(/<img src=x onerror=alert\(1\)>/u);
  });
 });
