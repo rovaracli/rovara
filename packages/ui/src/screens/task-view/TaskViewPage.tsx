@@ -113,12 +113,15 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now 
  // The message box: under the card that asks for a decision, and only once "Ask for changes" opened it (mocks 01, 06); with nothing to decide (Working, mock 08) it is at the foot of the page as before.
  // A pull request that is ready to merge takes asks for changes (Code says so: `canMessage`) and nothing is running: Code offers no button that opens the box there, so the box sits under the card beside Merge.
  // A card that does carry such a button keeps the usual pattern (the box opens on the press).
- const merging = view.wait?.code === "READY_TO_MERGE", decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked || (merging && !asks));
+ const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
+ // A grown change whose reviews need a person (Code's `REVIEW_FINDINGS` wait with only Close to press): the reviews cannot be asked again from here, so asking for changes is how a new version gets new reviews. Code offers no button that opens the box
+ // there, so the box sits under the card, as it does beside Merge.
+ const merging = view.wait?.code === "READY_TO_MERGE", growthAsk = view.status === "needs_you" && view.wait?.code === "REVIEW_FINDINGS" && card === undefined && !asks && askPr !== undefined, pullRequestAsk = merging || growthAsk;
+ const decides = card !== undefined || decidesHere(view), showBox = writes && (!decides || asked || (pullRequestAsk && !asks));
  useEffect(() => { if (showBox && focusBox.current) { focusBox.current = false;box.current?.querySelector("textarea")?.focus();box.current?.scrollIntoView?.({ block: "nearest" }); } });
  // An open pull request this person may not ask changes of in the app (Code says so: `canMessage` false): the way to ask is a comment on the pull request, said where the box would be, never nothing.
- const askPr = view.prs.find(entry => entry.state === "open" || entry.state === "draft"), askLink = askPr === undefined ? undefined : link(askPr.url);
  const asksOnGitHub = !showBox && card === undefined && askPr !== undefined && flag(view, "canMessage") === false && view.status !== "done" && view.status !== "stopped" && view.status !== "queued";
- const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks || merging ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} pullRequest={merging} onSent={sent => { setAsked(false);setEcho(messageEchoWords(sent));onRefresh(); }} /></Box>;
+ const messageBox = <Box ref={box} mt={8} data-testid="task-view-message"><TaskMessageBox sessionId={sessionId} label={card !== undefined || asks || pullRequestAsk ? DECISION_LABELS.requestChanges : MESSAGE_LABEL} pullRequest={pullRequestAsk} onSent={sent => { setAsked(false);setEcho(messageEchoWords(sent));onRefresh(); }} /></Box>;
  // What was done with the last message sent: kept on the page after the box closes (a decision card closes it), so the person is never left without an answer.
  const sentNote = echo !== undefined && <Text size="sm" role="status" data-testid="message-sent">{echo}</Text>;
  return <Stack component="article" gap={12} {...page(phone)} data-testid="task-view" aria-labelledby="task-view-title">

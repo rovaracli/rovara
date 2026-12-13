@@ -168,6 +168,20 @@ describe("the action box", () => {
   draw(view("working"));
   expect(document.querySelector("[data-testid=task-view-message]")).not.toBeNull();
  });
+ it("a grown change whose reviews need a person (Close is all Code offers) has the Ask for changes box under the card, beside Close; a view with a different wait does not", () => {
+  const growth = { status: "needs_you", move: { who: "you" }, wait: { code: "REVIEW_FINDINGS" }, headline: "The risky reviews found problems to fix. Ask for changes to get a new version reviewed, or close the task.", action: { id: "task.close", label: "Close task", allowed: true }, secondary: [] };
+  draw(view("ready-to-merge", growth));
+  expect(document.querySelector("[data-testid=task-view-message]")).not.toBeNull();
+  expect(within(screen.getByTestId("task-view-message")).getByRole("textbox", { name: /Ask for changes/u })).toBeTruthy();
+  expect(actionLabels()).toEqual(["Close task"]);
+  cleanup();
+  draw(view("ready-to-merge", { ...growth, wait: { code: "QUESTION" } }));
+  expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+ });
+ it("a task whose machine is starting shows the Stop Code offers", () => {
+  draw(view("working", { secondary: [{ id: "task.stop", label: "Stop", allowed: true }] }));
+  expect(actionLabels()).toContain("Stop");
+ });
  it("a message that is taken is echoed under the box (it never just clears), and one that is refused says why in Code's words", async () => {
   const fake = draw(view("working"), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 200, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent" } } } : { status: 200, body: {} }));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "please rename the helper" } });

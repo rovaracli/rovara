@@ -14,6 +14,9 @@ import { SANDBOX_NOTE } from "./proof-how.js";
 import { agoWords } from "./words.js";
 
 const APPROVE = /(?:^|[._-])approve$/u, APPROVE_ANYWAY = /(?:^|[._-])approve-anyway$/u, REQUEST_CHANGES = /request-changes$/u;
+/** Reject needs the person's reason (Code refuses it without one): the card asks for it before the button is pressed, and says what is missing beside the button. */
+const REJECT = /(?:^|[._-])reject$/u;
+const REJECT_WORDS = { label: "Why reject it?", missing: "Say why you are rejecting this plan." } as const;
 const isReasonId = (id: string): boolean => id === "override_reason";
 const lowerFirst = (words: string): string => `${words.slice(0, 1).toLowerCase()}${words.slice(1)}`;
 /** Every numbered line the plan has, as Code counts it (`requirementsTotal`; an older Code sends only how many top-level ones it left out). */
@@ -160,6 +163,8 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
  const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id))).slice(0, TASK_VIEW_SECONDARY_MAX);
  const [answers, setAnswers] = useState<Answers>({ words: {}, ticks: {}, picks: {} }), [overriding, setOverriding] = useState(false);
+ const [rejecting, setRejecting] = useState(false), [rejectWhy, setRejectWhy] = useState("");
+ const rejectForm: PressForm = () => (rejectWhy.trim() === "" ? { missing: REJECT_WORDS.missing } : { values: { reason: rejectWhy.trim() } });
  // The form of a press, sent as its `values` (Code API 1.46): nothing is sent until every required input has an answer; what is missing is said beside the button.
  const formOf = (list: ApprovalField[]): PressForm | undefined => list.length === 0 ? undefined : () => {
   const values: Record<string, string | string[]> = {};
@@ -210,7 +215,15 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
    {(overriding && anyway !== undefined ? anywayFields : blocked ? [] : fields).map(field => <Question key={field.id} field={field} left={card.notInPlan} answers={answers} onChange={setAnswers} />)}
    {(primary !== undefined || others.length > 0 || anyway !== undefined) && <ActionRow wide>
     {primary !== undefined && <ActionButton wide action={relabelled(primary)} presser={presser} primary onWords={onWords} form={APPROVE.test(primary.id) ? form : undefined} />}
-    {others.map(action => <ActionButton wide key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} />)}
+    {others.map(action => REJECT.test(action.id) && action.allowed && !rejecting
+     ? <Button key={action.id} variant="quiet" onClick={() => { setRejecting(true); }} data-testid="plan-card-reject-open" aria-expanded={false} style={{ width: "100%" }}>{action.label}</Button>
+     : REJECT.test(action.id) && action.allowed
+      ? <Stack key={action.id} gap={8}>
+       <Textarea wrapperProps={{ "data-testid": "plan-card-field-reject-reason" }} label={<>{REJECT_WORDS.label}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={rejectWhy} autoFocus onChange={event => { setRejectWhy(event.target.value); }} />
+       <ActionButton wide action={relabelled(action)} presser={presser} primary={false} onWords={onWords} form={rejectForm} />
+       <Button variant="quiet" onClick={() => { setRejecting(false); }} data-testid="plan-card-reject-cancel" style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>
+      </Stack>
+      : <ActionButton wide key={action.id} action={relabelled(action)} presser={presser} primary={false} onWords={onWords} />)}
     {anyway !== undefined && (!anyway.allowed || overriding
      ? <><ActionButton wide action={anyway} presser={presser} primary={false} onWords={onWords} form={anywayForm} />{overriding && <Button variant="quiet" onClick={() => { setOverriding(false); }} data-testid="plan-card-approve-anyway-cancel" style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>}</>
      : <Button variant="quiet" onClick={() => { setOverriding(true); }} data-testid="plan-card-approve-anyway-open" aria-expanded={false} style={{ width: "100%" }}>{anyway.label}</Button>)}

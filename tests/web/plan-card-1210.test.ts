@@ -220,6 +220,20 @@ describe("the buttons are the view's own actions", () => {
   await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
   expect(pressed(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: digest });
  });
+ it("Reject asks why first: it sends nothing until a reason is typed, says what is missing, and sends the reason with the press", async () => {
+  const secondary = [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }];
+  const fake = draw(view("plan-approval-card", { secondary }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
+  const why = within(screen.getByTestId("plan-card-field-reject-reason")).getByRole("textbox");
+  fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are rejecting this plan.");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(why, { target: { value: "Wrong approach: use the existing export." } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.reject`);
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { reason: "Wrong approach: use the existing export." } });
+ });
  it("a refused press says why beside the button, and the button stays", async () => {
   draw(view("plan-approval-card"), async request => (request.method === "POST" ? { status: 409, body: { error: { code: "CHANGE_STALE", message: "The plan changed. Read it again before you approve it." } } } : { status: 200, body: {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Approve and build" }));
