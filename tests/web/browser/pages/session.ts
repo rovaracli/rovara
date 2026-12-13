@@ -35,79 +35,24 @@ export class NewSessionPage {
   }
 }
 
-/** A task's page (the web app calls a task and its page a session). */
+/** A task's page (the web app calls a task and its page a session). The older details page is deleted: this is Code's task view (or its honest "can't show it" line). */
 export class SessionPage {
   readonly page: Page;
-  readonly header: Locator;
-  readonly title: Locator;
-  readonly status: Locator;
   readonly notFound: Locator;
   readonly loadError: Locator;
-  /** The task page's pane (the same pane as Work's, at full width). */
-  readonly pane: Locator;
-  readonly stepRail: Locator;
-  readonly backToWork: Locator;
-  readonly steerBox: Locator;
-  readonly more: Locator;
   constructor(page: Page) {
     this.page = page;
-    this.header = page.getByTestId("session-header");
-    this.title = page.getByTestId("session-title");
-    this.status = page.getByTestId("session-status");
     this.notFound = page.getByTestId("not-found");
     this.loadError = page.getByTestId("load-error");
-    this.pane = page.getByRole("article", { name: /^Task: / });
-    this.stepRail = page.getByRole("list", { name: "Steps of this task" });
-    this.backToWork = page.getByTestId("session-header").getByRole("link", { name: "Work", exact: true });
-    this.steerBox = page.getByRole("form", { name: /^Steer / });
-    this.more = page.getByTestId("task-page").locator("details.rv-task-more");
-  }
-  /** A step of the rail (Request, Spec, Build, Proof, Pull request). */
-  step(label: string): Locator {
-    return this.stepRail.getByRole("button", { name: new RegExp(`^${label}`, "u") });
-  }
-  /** The decision card: "Your decision" and the other kinds' headings. */
-  decision(name = "Your decision"): Locator {
-    return this.pane.getByRole("region", { name, exact: true });
-  }
-  /** From the session's task page to the older details page, which stays reachable by its own address (`&legacy=1`) until it is removed (no change when already there). */
-  async details(): Promise<void> {
-    // Either view first: a task opened by its own id (no session) is already the task page.
-    await expect(this.page.getByTestId("task-page").or(taskView(this.page)).first()).toBeVisible();
-    if (await this.page.getByTestId("task-page").count() > 0) return;
-    const address = new URL(this.page.url());
-    await this.page.goto(address.pathname + "?view=details&legacy=1");
-    await expect(this.page.getByTestId("task-page")).toBeVisible();
-  }
-  /** Open the rebuilt page's disclosure before driving its existing controls. */
-  async openSection(name: string): Promise<void> {
-    await this.details();
-    const section = this.page.getByTestId("task-page").locator("details").filter({ has: this.page.locator("summary strong", { hasText: new RegExp(`^${name}$`, "u") }) }).first();
-    if (await section.getAttribute("open") === null) await section.locator(":scope > summary").click();
-  }
-  async selectStep(label: string): Promise<void> {
-    await this.openSection("Plan and changes");
-    await this.step(label).click();
-  }
-  async taskAction(name: string): Promise<void> {
-    await this.details();
-    await this.page.getByRole("button", { name: "Task actions", exact: true }).click();
-    await this.page.getByRole("menuitem", { name, exact: true }).click();
-  }
-  /** A task's page by its own id (any task the person can read, whether or not Cloud started it). */
-  async openTask(taskId: string): Promise<void> {
-    await this.page.goto(ROUTES.session(taskId));
   }
   /** The address people share for a task (what Start opens). */
   static readonly SHARE_ADDRESS = /\/s\/(ses_[0-9a-z]{20})$/u;
   async open(sessionId: string): Promise<void> {
     await this.page.goto(ROUTES.session(sessionId));
   }
-  /** The task's details page loaded with this title and a status, and no load error. */
-  async expectLoaded(title: string): Promise<void> {
-    await this.details();
-    await expect(this.title).toHaveText(title);
-    await expect(this.status).toBeVisible();
+  /** The task's page opened: Code's task view (or its "can't show it" line), and no load error. */
+  async expectOpened(): Promise<void> {
+    await expect(taskView(this.page)).toBeVisible();
     await expect(this.loadError).toHaveCount(0);
   }
   /** The id in the address the page is on. */
@@ -115,34 +60,5 @@ export class SessionPage {
     const match = SessionPage.SHARE_ADDRESS.exec(new URL(this.page.url()).pathname);
     if (match?.[1] === undefined) throw new Error(`Not on a task page: ${this.page.url()}`);
     return match[1];
-  }
-}
-
-/** The People panel on a task's page (web task channel K3): the list, the add form and the confirm step. */
-export class PeoplePanel {
-  readonly page: Page;
-  readonly panel: Locator;
-  readonly rows: Locator;
-  readonly waiting: Locator;
-  readonly message: Locator;
-  constructor(page: Page) {
-    this.page = page;
-    this.panel = page.getByTestId("people-panel");
-    this.rows = this.panel.getByTestId("people-row");
-    this.waiting = this.panel.getByTestId("people-waiting");
-    this.message = this.panel.getByTestId("people-message");
-  }
-  async open(): Promise<void> {
-    await new SessionPage(this.page).details();
-    const section = this.page.getByTestId("task-page").locator("details.rv-task-section").filter({ has: this.panel });
-    if (await section.getAttribute("open") === null) await section.locator(":scope > summary").click();
-    await this.panel.locator("summary").click();
-    await expect(this.rows.first()).toBeVisible();
-  }
-  row(name: string): Locator {
-    return this.rows.filter({ hasText: name });
-  }
-  roleOf(name: string): Locator {
-    return this.panel.getByRole("combobox", { name: `Role for ${name}` });
   }
 }

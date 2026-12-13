@@ -5,11 +5,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { OutcomeNotConfirmed } from "../../../../packages/ui/src/design/OutcomeNotConfirmed.js";
 import { MessageDelivery } from "../../../../packages/ui/src/design/MessageDelivery.js";
 import { HeldState } from "../../../../packages/ui/src/design/HeldState.js";
-import { Conversation } from "../../../../packages/ui/src/screens/session/Conversation.js";
-import { SessionMessageReaderSchema } from "@agentx/contracts/web";
 import { renderUi } from "../../support/render.js";
 import { expectNoAxeViolations } from "../../support/axe.js";
-import { messageFixture } from "../../support/session-fixture.js";
 
 const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 afterEach(() => {
@@ -95,28 +92,6 @@ it("renders exactly one quiet held line instead of a chip", () => {
 it("falls back to Unknown for an unsupported presentation receipt", () => {
  const receipt = { state: "future_observation" } as unknown as NonNullable<Parameters<typeof MessageDelivery>[0]["receipt"]>;
  renderUi(h(MessageDelivery, { receipt })); expect(screen.getByText("Unknown")).toBeTruthy(); expect(screen.queryByText("Applied")).toBeNull();
-});
-it.each([
- ["queued", "Queued for this build"], ["delivered", "Delivered"], ["not_delivered", "Not delivered This session has ended."],
-] as const)("maps only the served %s state in Conversation (R2/R4)", (state, label) => {
- const message = SessionMessageReaderSchema.parse(messageFixture({ kind: "steer", delivery: { state, at: "2026-10-23T12:00:00.000Z", ...(state === "not_delivered" ? { reason: "This session has ended." } : {}) } }));
- renderUi(h(Conversation, { agent: "Payments expert", messages: [message], events: [] }));
- expect(screen.getByRole("status").textContent).toBe(label); expect(screen.queryByText("Applied")).toBeNull();
- expect(screen.queryByText("Checking delivery")).toBeNull(); expect(screen.queryByText("Not applied: outside the plan")).toBeNull();
-});
-it("does not attach instruction delivery to a comment, even if a reader supplies a receipt (R4)", () => {
- const message = SessionMessageReaderSchema.parse(messageFixture({ kind: "comment", delivery: { state: "delivered", at: "2026-10-23T12:00:00.000Z" } }));
- renderUi(h(Conversation, { agent: "Payments expert", messages: [message], events: [] })); expect(screen.queryByRole("status")).toBeNull();
-});
-it("keeps a steer with no receipt free of delivery claims", () => {
- renderUi(h(Conversation, { agent: "Payments expert", messages: [SessionMessageReaderSchema.parse(messageFixture({ kind: "steer" }))], events: [] }));
- expect(screen.queryByRole("status")).toBeNull();
-});
-it("keeps an unsupported server receipt Unknown rather than inferring delivery (R2/R4)", () => {
- const message = SessionMessageReaderSchema.parse({ ...messageFixture({ kind: "steer" }), delivery: { state: "future_observation", at: "2026-10-23T12:00:00.000Z" } });
- renderUi(h(Conversation, { agent: "Payments expert", messages: [message], events: [] }));
- expect(screen.getByText("Unknown")).toBeTruthy(); expect(screen.queryByRole("status")).toBeNull();
- expect(screen.queryByText("Applied")).toBeNull();
 });
 it.each(["light", "dark"] as const)("passes axe for outcome, delivery and both held forms in %s", async theme => {
  const f = renderUi(h("main", {}, h(OutcomeNotConfirmed, { ...context, check }), h(MessageDelivery, { receipt: { state: "checking" } }), h(HeldState, {}), h(HeldState, { presentation: "line" })), { theme });

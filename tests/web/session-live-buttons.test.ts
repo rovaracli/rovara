@@ -2,13 +2,11 @@
 // Live buttons on the session page: "Ask about this task" (`you.live.ask`) and "Fix with agent" (`you.live.fix` with the session's errorRef).
 // Hidden when the server does not offer them (the rendered page is byte-identical to one that never knew about them) and no request is made just by opening the page.
 import { expect, it } from "vitest";
-import { useState } from "react";
-import { screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { DIAGNOSIS_ANSWER_LABEL, DIAGNOSIS_NO_PROVIDER_MESSAGE, ASK_ANSWER_LABEL, SessionViewReaderSchema } from "@agentx/contracts/web";
+import { ASK_ANSWER_LABEL, SessionViewReaderSchema } from "@agentx/contracts/web";
 import { workspaceFixture as fixture } from "./support/workspace-fixture.js";
-import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -21,7 +19,7 @@ import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
 import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 
 const ERROR_REF = { kind: "operation_failed", code: "CHECK_FAILED", subject: { taskId: "11111111-1111-4111-8111-111111111111" }, at: "2026-10-23T12:00:00.000Z" };
-const DIAGNOSIS_ID = "dgn_aaaaaaaaaaaaaaaaaaaa", ASK_ID = "ask_aaaaaaaaaaaaaaaaaaaa";
+const ASK_ID = "ask_aaaaaaaaaaaaaaaaaaaa";
 const refusal = (status: number, code: string, message: string): ApiResponse => ({ status, body: { error: { code, message } } });
 
 function sessionWith(live: { ask?: true; fix?: true } | undefined, errorRef: boolean) {
@@ -34,8 +32,6 @@ function mount(element: ReturnType<typeof h>, respond: (request: ApiRequest) => 
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
  return { ...ui, f, close() { ui.unmount(); router.dispose(); query.clear(); } };
 }
-const workspace = (session: ReturnType<typeof sessionWith>, respond: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 404, body: {} })) =>
- mount(h("main", {}, h(Workspace, { session, onComment: () => undefined })), async request => request.method === "GET" && request.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID ? { status: 200, body: { session } } : respond(request));
 const controls = (ask: boolean | undefined, respond: (request: ApiRequest) => Promise<ApiResponse> = async () => ({ status: 404, body: {} })) =>
  mount(h("main", {}, h(SessionControls, { id: SESSION_FIXTURE_ID, agent: "Payments expert", actions: ["watch", "comment", "steer"], following: false, onChanged: async () => undefined, ...(ask === undefined ? {} : { ask }) })), async request => {
   if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
@@ -44,18 +40,6 @@ const controls = (ask: boolean | undefined, respond: (request: ApiRequest) => Pr
  });
 const calls = (f: { request: { mock: { calls: Array<[ApiRequest]> } } }) => f.request.mock.calls.map(([request]) => request.method + " " + request.path);
 const idle = () => new Promise(resolve => setTimeout(resolve, 60));
-
-it("renders the page byte-identically unless the server offers Fix with agent for the error it shows", async () => {
- const html = async (session: ReturnType<typeof sessionWith>) => { const s = workspace(session);await screen.findByRole("region", { name: "Work progress" }).catch(() => undefined);await idle();const out = s.container.innerHTML.replace(/_r_[0-9a-z]+_/g, "_r_N_");s.close();return out; };
- const plain = await html(sessionWith(undefined, false));
- expect(await html(sessionWith(undefined, true))).toBe(plain);
- expect(await html(sessionWith({ fix: true }, false))).toBe(plain);
- expect(await html(sessionWith({ ask: true }, true))).toBe(plain);
- const offered = workspace(sessionWith({ fix: true }, true));
- await screen.findByRole("button", { name: "Fix with agent" });
- expect(offered.container.innerHTML.replace(/_r_[0-9a-z]+_/g, "_r_N_")).not.toBe(plain);
- offered.close();
-});
 
 it("renders the session controls byte-identically unless the server offers Ask", async () => {
  const html = async (ask: boolean | undefined) => { const s = controls(ask);await idle();const out = s.container.innerHTML;s.close();return out; };
@@ -81,16 +65,6 @@ it("keeps an unconfirmed Follow locked until Check reads the changed state", asy
  expect(await screen.findByText("Rovara still hasn't confirmed this. Check again before trying another action.")).toBeTruthy();
  expect(sends).toBe(1);
  s.close();
-});
-
-it("makes no request to ask or diagnose just by opening the page", async () => {
- const a = workspace(sessionWith({ ask: true, fix: true }, true));
- await screen.findByRole("button", { name: "Fix with agent" });
- const b = controls(true);
- await screen.findByText("Ask about this task");
- await idle();
- for (const s of [a, b]) expect(calls(s.f).filter(call => /\/ask|\/asks\/|\/diagnoses/.test(call))).toEqual([]);
- a.close();b.close();
 });
 
 it("asks a question, polls until it is answered and shows the answer as plain text with its label", async () => {
@@ -127,42 +101,7 @@ it("shows the server's refusal of an Ask plainly and no answer", async () => {
  s.close();
 });
 
-it("asks for a diagnosis of the error the session shows, then shows the explanation and proposals with no apply button", async () => {
- let reads = 0, posted: unknown;
- const proposals = [{ kind: "explain", text: "The check failed because the lockfile is stale." }, { kind: "settings_change", target: "code_settings", path: "install.command", from: "npm install", to: "npm ci", citations: ["package-lock.json"] }, { kind: "admin_steps", steps: ["Open Settings.", "Re-run setup."] }];
- const s = workspace(sessionWith({ fix: true }, true), async request => {
-  if (request.method === "POST" && request.path === "/v1/app/diagnoses") { posted = request.body;return { status: 202, body: { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "queued", errorRef: ERROR_REF } }; }
-  if (request.path === "/v1/app/diagnoses/" + DIAGNOSIS_ID) return { status: 200, body: ++reads < 2 ? { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "queued", errorRef: ERROR_REF } : { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "ready", errorRef: ERROR_REF, proposals, droppedProposals: 0 } };
-  return { status: 404, body: {} };
- });
- fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
- await screen.findByText("Looking into this error");
- expect(await screen.findByText("The check failed because the lockfile is stale.", undefined, { timeout: 8000 })).toBeTruthy();
- expect(posted).toMatchObject({ errorRef: ERROR_REF });
- expect((posted as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/);
- const text = s.container.textContent ?? "";
- expect(text).toContain("npm install");
- expect(text).toContain("npm ci");
- expect(text).toContain("Re-run setup.");
- expect(screen.getByText(DIAGNOSIS_ANSWER_LABEL)).toBeTruthy();
- expect(screen.queryByRole("button", { name: /apply/i })).toBeNull();
- await expectNoAxeViolations(s.container);
- s.close();
-}, 15000);
-
-it("shows the server's no-provider sentence exactly, and its other refusals plainly", async () => {
- const none = workspace(sessionWith({ fix: true }, true), async () => refusal(403, "MODEL_NOT_ALLOWED", DIAGNOSIS_NO_PROVIDER_MESSAGE));
- fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
- expect((await screen.findByRole("alert")).textContent).toBe("Diagnosis uses your company's AI provider. Connect one in Settings to turn it on.");
- none.close();
- const refused = workspace(sessionWith({ fix: true }, true), async () => refusal(403, "FORBIDDEN", "You can't ask for a diagnosis of this error."));
- fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
- await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("You can't ask for a diagnosis of this error."));
- refused.close();
-});
-
 const askPath = "/v1/app/sessions/" + SESSION_FIXTURE_ID + "/ask", askStatusPath = askPath.replace(/ask$/, "asks/" + ASK_ID);
-const diagnosisStatusPath = "/v1/app/diagnoses/" + DIAGNOSIS_ID;
 const bodies = (f: { request: { mock: { calls: Array<[ApiRequest]> } } }, method: string, path: string) => f.request.mock.calls.map(([request]) => request).filter(request => request.method === method && request.path === path).map(request => request.body as { requestId: string; question?: string });
 const openAsk = async (question: string) => {
  const summary = screen.queryByLabelText("Your question") === null ? await screen.findByText("Ask about this task") : undefined;
@@ -183,21 +122,6 @@ it("stops polling an Ask when reading it fails, says so plainly, and reads once 
  await waitFor(() => expect(count()).toBe(2));
  s.close();
 }, 15000);
-
-it("stops polling a diagnosis when reading it fails or its state is not one this page knows, and reads once more on Try again", async () => {
- for (const answer of [refusal(404, "NOT_FOUND", "This item wasn't found, or you no longer have access."), { status: 200, body: { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "paused", errorRef: ERROR_REF } } as ApiResponse]) {
-  const s = workspace(sessionWith({ fix: true }, true), async request => request.method === "POST" ? { status: 202, body: { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "queued", errorRef: ERROR_REF } } : answer);
-  fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
-  await screen.findByRole("button", { name: "Check this diagnosis" });
-  const count = () => calls(s.f).filter(call => call === "GET " + diagnosisStatusPath).length;
-  expect(count()).toBe(1);
-  await new Promise(resolve => setTimeout(resolve, 3500));
-  expect(count()).toBe(1);
-  fireEvent.click(screen.getByRole("button", { name: "Check this diagnosis" }));
-  await waitFor(() => expect(count()).toBe(2));
-  s.close();
- }
-}, 20000);
 
 it("sends a new request id for each new question and after a failed Ask, and keeps it only after a lost reply", async () => {
  let outcome: "answered" | "failed" = "answered", lost = false, n = 0;
@@ -238,38 +162,3 @@ it("sends a new request id for each new question and after a failed Ask, and kee
  expect(fourthAgain!.requestId).not.toBe(fourth!.requestId);
  s.close();
 }, 30000);
-
-it("locks a lost diagnosis request and Check does not start a second diagnosis", async () => {
- const s = workspace(sessionWith({ fix: true }, true), async () => refusal(503, "RUNTIME_UNAVAILABLE", "Couldn't diagnose this now."));
- const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Fix with agent" });
- await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);
- await screen.findByText(/The diagnosis was not confirmed/);
- expect(button.disabled).toBe(true);fireEvent.click(button);
- fireEvent.click(screen.getByRole("button", { name: "Check this diagnosis request" }));
- expect(bodies(s.f, "POST", "/v1/app/diagnoses")).toHaveLength(1);s.close();
-});
-
-it("gives a new error a fresh Fix with agent panel, and keeps the panel when only the error's time changes", async () => {
- let currentView = sessionWith({ fix: true }, true);
- const respond = async (request: ApiRequest): Promise<ApiResponse> => request.method === "GET" && request.path === "/v1/app/sessions/" + SESSION_FIXTURE_ID ? { status: 200, body: { session: currentView } } : request.method === "POST"
-  ? { status: 202, body: { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "queued", errorRef: ERROR_REF } }
-  : { status: 200, body: { diagnosisId: DIAGNOSIS_ID, tier: "light", state: "ready", errorRef: ERROR_REF, proposals: [{ kind: "explain", text: "Old error: stale lockfile." }] } };
- const a = sessionWith({ fix: true }, true);
- const later = SessionViewReaderSchema.parse({ ...a, errorRef: { ...ERROR_REF, at: "2026-10-23T13:00:00.000Z" } });
- const other = SessionViewReaderSchema.parse({ ...a, errorRef: { ...ERROR_REF, code: "TESTS_FAILED" } });
- let swap: (view: ReturnType<typeof sessionWith>) => void = () => undefined;
- function Host() { const [view, setView] = useState(a);swap = setView;return h(Workspace, { session: view, onComment: () => undefined }); }
- const s = mount(h("main", {}, h(Host, {})), respond);
- fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
- await screen.findByText("Old error: stale lockfile.", undefined, { timeout: 6000 });
- act(() => { currentView = later;swap(later); });
- expect(screen.getByText("Old error: stale lockfile.")).toBeTruthy();
- act(() => { currentView = other;swap(other); });
- await waitFor(() => expect(screen.queryByText("Old error: stale lockfile.")).toBeNull());
- fireEvent.click(await screen.findByRole("button", { name: "Fix with agent" }));
- await waitFor(() => expect(bodies(s.f, "POST", "/v1/app/diagnoses")).toHaveLength(2));
- const [one, two] = bodies(s.f, "POST", "/v1/app/diagnoses");
- expect(two!.requestId).not.toBe(one!.requestId);
- expect((two as unknown as { errorRef: { code: string } }).errorRef.code).toBe("TESTS_FAILED");
- s.close();
-}, 20000);

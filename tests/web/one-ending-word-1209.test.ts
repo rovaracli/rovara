@@ -2,18 +2,13 @@
 // One word for how a task ended (owner decision 2026-12-09). A task still BLOCKED waits for a person and reads "Stopped" on every surface, even when its last run failed (W-STOP 8c00199c4);
 // only a task that truly failed reads "Failed". The page header, the Work list's chip, line, card and detail, and the page's notice must all say the same word: this fails if any one of them differs.
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { SessionViewReaderSchema } from "@agentx/contracts/web";
 import { liveTile, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { readTask, workRow } from "../../packages/ui/src/api/work.js";
-import { endedWords } from "../../packages/ui/src/api/ended-words.js";
-import { endingWord, taskEnding } from "../../packages/ui/src/api/task-ending.js";
-import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { WorkRowStatus } from "../../packages/ui/src/screens/work/WorkRowStatus.js";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
-import { TaskEndedNotice } from "../../packages/ui/src/screens/session/TaskEndedNotice.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
 import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
@@ -44,24 +39,6 @@ const codeTask = (patch: Record<string, unknown>): CodeTask => taskFixture({ tit
 const sessionOf = (task: CodeTask) => SessionViewReaderSchema.parse(sessionView({ sessionId: SESSION_FIXTURE_ID, taskId: task.taskId, project: task.project, owner: sessionPerson, startedBy: sessionPerson, createdAt: task.createdAt, revision: 1 }, task, sessionPerson, "https://cell.example"));
 
 describe("a task's ending has one word on every surface", () => {
- it.each(CASES)("$name reads $word in the rule, the Work list, the page header and the notice", ({ patch, word }) => {
-  const task = codeTask(patch), read = readTask(task)!, row = workRow(read, undefined, now), session = sessionOf(task);
-  const seen: Record<string, string> = {};
-  // The rule itself, for the task read and for the session's own read (the page).
-  seen["rule (task read)"] = endedWords(read).word;
-  seen["rule (page)"] = endingWord(taskEnding(session.status, session.body.kind === "task" ? session.body.task : undefined)!);
-  // The Work list: the row's own words, its status chip, its detail line.
-  seen["row need"] = row.need ?? "";
-  { const view = inPage(h(WorkRowStatus, { row })); seen["row chip"] = screen.getByRole("img").getAttribute("aria-label") ?? ""; view.unmount(); }
-  seen["row detail"] = rowDetail(row).split(" · ")[0]!;
-  // The card (the quiet step of the peek) starts with the word.
-  { const view = inPage(h(QuietCard, { row, decisionsError: undefined, wide: true })); seen["card"] = (screen.getByTestId("decision-quiet").textContent ?? "").match(/^(Failed|Stopped)/u)?.[1] ?? "(none)"; view.unmount(); }
-  // The page header's chip.
-  { const view = inPage(h(SessionHeader, { session, onAction: () => undefined })); seen["header chip"] = within(screen.getByTestId("session-status")).getAllByRole("img")[0]!.getAttribute("aria-label") ?? ""; view.unmount(); }
-  // The notice at the top of the page: "This task failed" / "This task stopped".
-  { const ending = taskEnding(session.status, session.body.kind === "task" ? session.body.task : undefined)!; const view = inPage(h(TaskEndedNotice, { ending, hasThread: false, actions: undefined, limit: undefined, mayAnswer: true, onCheck: () => undefined })); seen["notice"] = (screen.getByTestId("task-ended-notice").textContent ?? "").match(/This task (failed|stopped)/u)?.[1]?.replace(/^./u, c => c.toUpperCase()) ?? "(none)"; view.unmount(); }
-  expect(seen, JSON.stringify(seen)).toEqual(Object.fromEntries(Object.keys(seen).map(key => [key, word])));
- });
 
  it("never offers the other word anywhere on the page's header or the row", () => {
   for (const { patch, word } of CASES) {

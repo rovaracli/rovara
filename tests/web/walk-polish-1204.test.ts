@@ -5,7 +5,6 @@ import { render, screen } from "@testing-library/react";
 import { createElement as h } from "react";
 import { readTask, workRow, workRows, involvedRows, endedWords, type ReadTask } from "../../packages/ui/src/api/work-read.js";
 import { needsYouOf } from "../../packages/ui/src/api/needs-you.js";
-import { plainEngineText, withoutKindWord } from "../../packages/ui/src/text/engine-words.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { WorkRowStatus } from "../../packages/ui/src/screens/work/WorkRowStatus.js";
 import { cutAtWord } from "../../packages/ui/src/text/title-words.js";
@@ -85,15 +84,6 @@ it("Needs you has the same rows as the Work list's own Needs you group", () => {
  expect(needs.count).toBe(2);
 });
 
-it("Code's sentences are made plain: no repeated kind word, no first person, task not session", () => {
- expect(withoutKindWord("Needs you", "Needs you: Review the plan")).toBe("Review the plan");
- expect(withoutKindWord("Failed", "failed - the build broke")).toBe("the build broke");
- expect(withoutKindWord("Done", "Merged yesterday")).toBe("Merged yesterday");
- expect(plainEngineText("I could not tell whether the tests ran. I'm checking my own notes.")).toBe("Rovara could not tell whether the tests ran. Rovara is checking its own notes.");
- expect(plainEngineText("Open session")).toBe("Open task");
- expect(plainEngineText("Your sessions")).toBe("Your tasks");
-});
-
 it("a long title is cut at the end of a whole word with an ellipsis", () => {
  const cut = cutAtWord("We'll keep the retry logic for the payment webhook handler in one place and test it end to end", 40);
  expect(cut.endsWith("…")).toBe(true);
@@ -103,12 +93,6 @@ it("a long title is cut at the end of a whole word with an ellipsis", () => {
 it("a pull request open on someone else's task never says it waits for the person added to it", () => {
  const [row] = involvedRows([waitingForMerge("pr6")], now);
  expect(row).toMatchObject({ group: "involved", need: undefined, line: "Pull request open" });
-});
-
-it("Code's sentences keep their meaning: verbs agree with Rovara, a sign-in session is not a task", () => {
- expect(plainEngineText("I need your answer. I am waiting. I have the plan. I don't know which repo.")).toBe("Rovara needs your answer. Rovara is waiting. Rovara has the plan. Rovara doesn't know which repo.");
- expect(plainEngineText("Your GitHub session expired. Open session")).toBe("Your GitHub session expired. Open task");
- expect(plainEngineText("The sign-in session ended")).toBe("The sign-in session ended");
 });
 
 it("Needs you counts every pending decision once, also one whose task is beyond the loaded task list or about no task (PR #494)", async () => {

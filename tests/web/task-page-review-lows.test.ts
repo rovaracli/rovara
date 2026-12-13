@@ -3,13 +3,12 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { MemoryRouter } from "react-router";
 import { useState } from "react";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { runDecisionAction, readDecisions, recordDecisionRead, recordDecisionReadFailure, issueDecisionRead } from "../../packages/ui/src/api/decisions.js";
 import { TaskDecisions, useDecisionActions } from "../../packages/ui/src/screens/home/NeedsYou.js";
-import { PeoplePanel } from "../../packages/ui/src/screens/session/PeoplePanel.js";
 import { CloseTaskDialog } from "../../packages/ui/src/screens/session/CloseTaskDialog.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -54,17 +53,6 @@ it("Low-1: a confirmed close clears busy before a stalled onClosed refresh", asy
  let refreshing = false;
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(CloseTaskDialog, { id: session.sessionId, open: true, onOpenChange: () => undefined, onClosed: () => { refreshing = true;return new Promise(() => undefined); } }) }) }));
  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Close and delete the machine" });await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);await waitFor(() => expect(refreshing).toBe(true));await settle();expect(button.getAttribute("aria-busy")).toBeNull();ui.unmount();query.clear();
-});
-it.each(["cancel", "expired"])("Low-4: People %s explains the unresolved lock rather than inviting another send", async kind => {
- const people = { revision: 3, orphaned: false, canManage: true, canTakeOwnership: false, people: [{ personId: "11111111-1111-4111-8111-111111111111", name: "Cal", role: "commenter", effectiveRole: "commenter", you: false }] };
- const f = fakeHost(async r => r.path === "/v1/app/me" ? { status: 200, body: me } : r.method === "POST" ? { status: 202, body: { status: "PENDING", requestId: "33333333-3333-4333-8333-333333333333", confirmUrl: "https://example.com/confirm", expiresAt: new Date(Date.now() + (kind === "expired" ? -1000 : 600000)).toISOString() } } : { status: 200, body: r.path.endsWith("/candidates") ? { candidates: [], complete: true } : { people } });
- const query = createQueryClient(), ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(PeoplePanel, { id: workspaceFixture().sessionId }) }) }));
- await act(async () => { const panel = screen.getByTestId<HTMLDetailsElement>("people-panel");panel.open = true;panel.dispatchEvent(new Event("toggle")); });
- const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Remove Cal" });await waitFor(() => expect(button.disabled).toBe(false));fireEvent.click(button);
- if (kind === "cancel") fireEvent.click(within(await screen.findByTestId("people-waiting")).getByRole("button", { name: "Cancel" }));
- await waitFor(() => expect(screen.queryByTestId("people-waiting")).toBeNull());
- expect((await screen.findByTestId("people-message")).textContent).toContain("Check");expect(screen.getByTestId("people-message").textContent).not.toContain("Try again");expect(button.disabled).toBe(true);
- fireEvent.click(button);expect(f.request.mock.calls.filter(([r]) => r.method === "POST")).toHaveLength(1);ui.unmount();query.clear();
 });
 
 it("P3-1: a server-refused Approve shows Code's words, reads again and keeps Approve available", async () => {

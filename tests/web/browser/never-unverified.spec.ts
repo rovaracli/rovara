@@ -1,7 +1,5 @@
-import { createHash } from "node:crypto";
 import { expect, test, type Page } from "./fixtures.js";
-import { FAKE_CODE_URL, HowWeWorkPage, PROJECT, ProjectPage, SessionPage } from "./pages/index.js";
-const PULL_REQUEST_TASK = "44444444-4444-4444-8444-444444444444"; // the fake Code's task waiting to merge
+import { FAKE_CODE_URL, HowWeWorkPage, PROJECT, ProjectPage } from "./pages/index.js";
 
 // Never quietly unverified: a project with no test or check Rovara can run is said so in the start box (before Start) and on How we work's Checks card, with the CI steps Rovara could not read. On the pretend
 // Code, which answers the Check stage's coverage per project. Screenshots (light) go to NEVER_UNVERIFIED_SHOT when it is set.
@@ -70,28 +68,4 @@ test("How we work's Checks card lists unread CI steps even when checks exist, an
   await expect(panel.getByTestId("check-no-checks")).toHaveCount(0);
 });
 
-const taskUnverified = async (page: Page, on: boolean): Promise<void> => { const answer = await page.request.post(`${FAKE_CODE_URL}/__fake/task-unverified`, { data: { taskId: PULL_REQUEST_TASK, on } }); expect(answer.status()).toBe(200); };
-test.afterEach(async ({ page }) => { await taskUnverified(page, false).catch(() => undefined); });
 
-test("after a task with no checks, the task page says Not verified in an amber notice, not in small text", async ({ page }) => {
-  await taskUnverified(page, true);
-  // The task's session, as the fake Code names it (it is the address an inbox row opens).
-  await page.goto(`/app/sessions/ses_${createHash("sha256").update(`task-session\n${PULL_REQUEST_TASK}`, "utf8").digest("hex").slice(0, 20)}`);
-  const task = new SessionPage(page);
-  await task.details();
-  await expect(task.title).toHaveText("Fix the README typo");
-  await task.openSection("More about this task");
-  await page.getByRole("tab", { name: "Evidence" }).click();
-  const note = page.getByTestId("task-not-verified");
-  await note.scrollIntoViewIfNeeded();
-  await expect(note).toBeVisible();
-  await expect(note).toContainText("Rovara found no tests or checks it could run for this change");
-  await expect(page.getByRole("heading", { name: "Not verified" })).toBeVisible();
-  // The step state says what is known, not "Unknown", and the outcome has no second pill: the heading, the step state and the notice are the only places the words appear.
-  const evidence = page.getByRole("region", { name: "Test evidence" });
-  await expect(evidence.getByTestId("held-proof")).toContainText("Not verified");
-  await expect(evidence.getByTestId("held-proof")).not.toContainText("Unknown");
-  await expect(page.getByTestId("task-check-outcome").getByText("Not verified", { exact: true })).toHaveCount(1);
-  const dir = process.env["NEVER_UNVERIFIED_SHOT"];
-  if (dir !== undefined) { await page.setViewportSize({ width: 1200, height: 900 }); await page.getByRole("region", { name: "Test evidence" }).screenshot({ path: `${dir}/never-unverified-task-page.png` }); }
-});

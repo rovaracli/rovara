@@ -19,4 +19,3 @@ it("O opens the selected task exactly once and ignores modifiers and text fields
  const input = document.createElement("input");f.row.querySelector("td")!.append(input);fireEvent.keyDown(input, { key: "o" });
  expect(f.onOpen).not.toHaveBeenCalled();fireEvent.keyDown(f.row, { key: "o" });expect(f.onOpen.mock.calls).toEqual([[ID.plan]]);
 });
-it("O never opens a lesson batch as a task", () => { const f = fixture("lessons:web");fireEvent.keyDown(f.row, { key: "o" });expect(f.onOpen).not.toHaveBeenCalled(); });

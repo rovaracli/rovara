@@ -5,11 +5,6 @@
 import { expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import { DECISION_LABELS } from "@agentx/contracts/web";
-import { GETTING_READY_WORDS } from "../../packages/ui/src/text/machine-start.js";
-import { statusChipLabel } from "../../packages/ui/src/design/StatusChip.js";
-import { SETUP_TITLE } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
-import { stepWords } from "../../packages/ui/src/screens/session/stream/rail-words.js";
-import { failedTaskWords } from "../../packages/ui/src/screens/work/work-read-cards.js";
 import { limitIfApprovedLine } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { receiptCurrent } from "../../packages/ui/src/api/decision-settle.js";
 import { isNotChangingCheck, requirementRows, requirementResultWords } from "../../packages/ui/src/api/work.js";
@@ -18,19 +13,6 @@ import { MergeProof } from "../../packages/ui/src/screens/task-view/parts.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
-
-
-it("W1211-06: a task before its first step has one name everywhere: the chip, the setup banner and the activity's prepare step", () => {
- expect(statusChipLabel("setting_up")).toBe(GETTING_READY_WORDS);
- expect(SETUP_TITLE).toBe(GETTING_READY_WORDS);
- expect(stepWords("prepare")).toBe(GETTING_READY_WORDS);
-});
-
-
-it("W1211-05: the peek's reason always ends its sentence before 'Open the task'", () => {
- const row = { group: "you", tone: "bad", need: "Stopped", task: { status: "FAILED", taskId: "t", hasThread: false, workflow: { stage: "VERIFY", blockReason: "The check npm test did not pass" } } } as never;
- expect(failedTaskWords(row)?.reason).toBe("The check npm test did not pass.");
-});
 
 it("W1211-36: the limit line is one whole sentence", () => {
  expect(limitIfApprovedLine("$10.00")).toBe("Limit if you approve: $10.00.");

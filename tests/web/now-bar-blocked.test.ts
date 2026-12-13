@@ -5,11 +5,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { NO_REASON_WORDS, STOP_KINDS, stopRecordOf } from "../../packages/ui/src/screens/session/stop-record.js";
-import { taskEnding } from "../../packages/ui/src/screens/session/TaskEndedNotice.js";
-import { reviewPanelFacts } from "../../packages/ui/src/screens/session/ReviewChoices.js";
-import type { ReadTask } from "../../packages/ui/src/screens/session/workspace-types.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
-import { blockedByFindings, FINDINGS } from "./support/review-fixture.js";
 
 const DIR = join(process.cwd(), "tests/fixtures/code-goldens/blocked-record");
 const goldens = Object.fromEntries(readdirSync(DIR).filter(name => name.endsWith(".json")).map(name => [name.replace(/\.json$/u, ""), JSON.parse(readFileSync(join(DIR, name), "utf8")) as Record<string, unknown>]));
@@ -42,35 +37,8 @@ it("every limit Code holds a blocked task at (keep_going, planning, task, projec
  expect(stopRecordOf({ workflow: { state: "BLOCKED" }, blocked: goldens["step_failed"]! })!.paused).toBe(false);
 });
 
-// A task paused at its limit during review is a pause, not a review stop: the task page draws the pause (Keep going, Close) and never the review-findings decision, which the server refuses for it.
-const reviewWorkflow = (paused: boolean) => ({ ...blockedByFindings(FINDINGS).workflow, revision: 16, ...(paused ? { stop: { limit: "keep_going" } } : {}) });
-const pausedReview = (blocked: Record<string, unknown> | undefined) => workspaceFixture({ status: "paused" as never, you: { ...workspaceFixture().you, actions: ["watch", "comment", "close"] as never } }, {
- status: "FAILED", ...(blocked === undefined ? {} : { blocked }), workflow: reviewWorkflow(true),
-});
-type Session = ReturnType<typeof workspaceFixture>;
-const taskOf = (session: Session) => (session.body as { task: ReadTask }).task;
-
-it("reviewPanelFacts is undefined for a paused review, and for a paused review that names only the kind", () => {
- const s = pausedReview(goldens["paused_at_limit"]);
- expect(reviewPanelFacts(s, taskOf(s))).toBeUndefined();
- const kindOnly = workspaceFixture({ status: "paused" as never }, { status: "FAILED", blocked: { kind: "paused_at_limit" }, workflow: { ...blockedByFindings(FINDINGS).workflow, revision: 16 } });
- expect(reviewPanelFacts(kindOnly, taskOf(kindOnly))).toBeUndefined();
-});
-
-it("a real review block that is not paused still has its findings decision", () => {
- const real = workspaceFixture({ status: "needs_person" as never }, { status: "SUCCEEDED", workflow: reviewWorkflow(false) });
- expect(reviewPanelFacts(real, taskOf(real))).toBeDefined();
-});
-
 it("an old stop record naming company_admin as the answerer still reads as a pause, and offers no admin line", () => {
  const old = { status: "FAILED", workflow: { state: "BLOCKED", stage: "PLAN", stop: { limit: "keep_going" } }, blocked: { ...goldens["paused_at_limit"], keepGoing: { answerer: "company_admin" } } };
  expect(stopRecordOf(old)).toMatchObject({ kind: "paused_at_limit", paused: true, answerer: undefined });
  expect(stopRecordOf(old, false)?.next).toBe("The task's owner or a co-owner can choose Keep going or close it.");
-});
-
-it("taskEnding: a cancelled task is cancelled whatever its workflow says, and a task that is only blocked keeps its blocked words", () => {
- const blockedWorkflow = { state: "BLOCKED", stage: "PLAN" };
- expect(taskEnding("cancelled", { status: "CANCELLED", workflow: blockedWorkflow, blocked: { reason: "The plan was not usable.", next: "Retry planning.", actions: ["step.retry"] } })).toEqual({ kind: "stopped", cancelled: true, reason: undefined });
- expect(taskEnding("needs_person", { status: "CANCELLED", workflow: blockedWorkflow })).toMatchObject({ cancelled: true });
- expect(taskEnding("needs_person", { status: "RUNNING", workflow: blockedWorkflow, blocked: { reason: "The plan was not usable.", next: "Retry planning." } })?.blocked).toBeDefined();
 });

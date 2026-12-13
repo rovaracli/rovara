@@ -6,7 +6,6 @@ import { RETRY_DELAYS_MS } from "../constants.js";
 import { isConfirmUrl } from "../text/links.js";
 import { ApiError, apiError, actionErrorRoutes, isServerThrottleAnswer } from "./errors.js";
 import { accessEndedCode } from "./served-read.js";
-import { noteInboxChanged } from "./inbox-changed.js";
 import { sessionEnded } from "./session-ended.js";
 /** The shared confirmation metadata a 202 may carry (the company policy save uses it); absent on ordinary confirmations. */
 export type SoleOwnerConfirmation = z.infer<typeof SoleOwnerConfirmationSchema>;
@@ -44,8 +43,6 @@ export function createApiClient(host: AppHost) {
     if (error.code === "AUTH_REQUIRED" || response.status === 401) sessionEnded(host);
     throw error;
    }
-   // An accepted write may have changed the person's inbox: the nav badge reads again, fresh (inbox-changed.ts).
-   if (!readRequest) noteInboxChanged();
    return response;
   }
  }

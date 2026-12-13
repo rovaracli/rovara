@@ -2,21 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
-import { RequestStep } from "../../packages/ui/src/screens/session/RequestStep.js";
-import { workRow } from "../../packages/ui/src/api/work.js";
-import { readEvents, readPlan, readTask } from "../../packages/ui/src/api/work.js";
-
-const instant = "2026-11-22T01:30:00.000Z";
 afterEach(() => { vi.unstubAllEnvs(); });
-for (const [zone, expected] of [["America/Los_Angeles", "Nov 21, 2026, 5:30 PM"], ["Pacific/Auckland", "Nov 22, 2026, 2:30 PM"]] as const) {
- it(`renders the request's recorded instant in ${zone}`, () => {
-  vi.stubEnv("TZ", zone);
-  const row = workRow(readTask({ taskId: "11111111-1111-4111-8111-111111111111", title: "Fix", project: "web", phase: "BUILD", createdAt: instant, updatedAt: instant })!, undefined, new Date(instant));
-  const view = renderUi(h(RequestStep, { row, plan: undefined }));
-  expect(view.container.textContent).toContain(expected);
-  expect(view.container.textContent).not.toContain("UTC");
- });
-}
 
 import { screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -24,9 +10,8 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { ProjectScopeContext } from "../../packages/ui/src/screens/admin/admin-context.js";
-import { ReadSection, checkedTime } from "../../packages/ui/src/screens/admin/models/read.js";
+import { ReadSection } from "../../packages/ui/src/screens/admin/models/read.js";
 import { ReadState } from "../../packages/ui/src/screens/admin/projects/read.js";
-import { localWhenWords, whenWords } from "../../packages/ui/src/screens/session/DecisionsCard.js";
 import { mount as mountCompanyAdmin } from "./read-only/company-admin-read/mount.js";
 import { reply as companyAdminReply } from "./read-only/company-admin-read/fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -40,13 +25,6 @@ function mountScreen(element: ReactElement, respond: (request: ApiRequest) => Ap
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { children: h(ProjectScopeContext.Provider, { value: scope, children: element }) }) }) }));
  return { ...view, query, close() { view.unmount();query.clear(); } };
 }
-it("renders decision and setup-expiry words in both viewer zones", async () => {
- await inViewerZones(async expected => {
-  expect(whenWords(VIEWER_INSTANT)).toBe(expected.clock);
-  expect(localWhenWords(VIEWER_INSTANT)).toBe(expected.clock);
-  expect(checkedTime(VIEWER_INSTANT)).toBe(expected.timestamp);
- });
-});
 // Use a real query result with retained data, rather than fabricating UseQueryResult fields.
 function ReadTimes({ project = false, stale = false }: { project?: boolean; stale?: boolean }) {
  const read = useQuery({ queryKey: ["viewer-local-read"], queryFn: () => Promise.reject(new Error("offline")), enabled: stale, retry: false });
@@ -78,39 +56,8 @@ it("renders audit record instants locally while retaining explicitly UTC range i
   });
  } finally { vi.useRealTimers(); }
 });
-
-
-import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
-import { TaskSideCards } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { KnownFailingMarks } from "../../packages/ui/src/screens/project/KnownFailingMarks.js";
 import { dateWords } from "../../packages/ui/src/screens/project/lessons/lessons-text.js";
-import { EvidenceTab } from "../../packages/ui/src/screens/session/EvidenceTab.js";
-import { taskFixture } from "./support/session-fixture.js";
-
-for (const named of [true, false]) it(`renders ${named ? "plan-task" : "unassigned"} build activity locally in both viewer zones`, async () => {
- await inViewerZones(async expected => {
-  const events = readEvents({ events: [{ seq: 1, at: VIEWER_INSTANT, kind: "progress", text: "Building", ...(named ? { taskItemId: "T1" } : {}) }] });
-  const tasks = named ? readPlan({ tasks: [{ id: "T1", title: "Build", status: "running" }] }).tasks : [];
-  const f = renderUi(h(BuildStep, { tasks, events }));
-  try {
-   const stamp = f.container.querySelector("time");
-   expect(f.container.querySelector('[role="log"] b')?.textContent).toBe(expected.zone === "America/Los_Angeles" ? "17:30:00" : "14:30:00");
-   expect(stamp?.getAttribute("datetime")).toBe(VIEWER_INSTANT);
-  } finally { f.unmount(); }
- });
-});
-it("renders task history locally in both viewer zones and retains its machine instant", async () => {
- await inViewerZones(async expected => {
-  const task = readTask({ taskId: "11111111-1111-4111-8111-111111111111", title: "Fix", project: "web", phase: "BUILD", createdAt: VIEWER_INSTANT, updatedAt: VIEWER_INSTANT })!;
-  const events = readEvents({ events: [{ seq: 1, at: VIEWER_INSTANT, kind: "progress", text: "Started" }] });
-  const f = renderUi(h(TaskSideCards, { task, plan: undefined, events }));
-  try {
-   const stamp = f.container.querySelector('[aria-label="History"] .mono');
-   expect(stamp?.textContent).toBe(expected.zone === "America/Los_Angeles" ? "17:30" : "14:30");
-   expect(stamp?.getAttribute("datetime")).toBe(VIEWER_INSTANT);
-  } finally { f.unmount(); }
- });
-});
 it("renders known-failing mark dates locally in both viewer zones", async () => {
  await inViewerZones(async expected => {
   const f = mountScreen(h(KnownFailingMarks, { project: "web" }), () => ({ status: 200, body: { max: 500, marks: [{ name: "unit", checkId: "check", markedBy: "b".repeat(64), markedByName: "Maya", markedByYou: false, markedAt: VIEWER_INSTANT, epoch: 1 }] } }));
@@ -121,26 +68,7 @@ it("formats lesson dates locally rather than slicing the UTC date", async () => 
  await inViewerZones(async expected => { expect(dateWords(Date.parse(VIEWER_INSTANT))).toBe(expected.date); });
 });
 
-it("renders evidence service recording dates locally in both viewer zones", async () => {
- await inViewerZones(async expected => {
-  const task = taskFixture({ evidence: { schemaVersion: 1, candidateDigest: "a".repeat(64), checks: [], api: [], browser: [], notTested: [], selection: { method: "full", selected: 0, total: 0 }, environment: { tier: "sandbox", envRevision: 1, data: "synthetic", accounts: [], services: [{ name: "Payments", mode: "mocked", recordedAt: VIEWER_INSTANT }] } } });
-  const f = mountScreen(h(EvidenceTab, { task }), () => ({ status: 404, body: {} }));
-  try { expect(screen.getByText(`: mocked, recorded ${expected.date}`)).toBeTruthy(); } finally { f.close(); }
- });
-});
-
-it("keeps an unreadable request instant visible rather than inventing a local date", () => {
- const row = workRow(readTask({ taskId: "11111111-1111-4111-8111-111111111111", title: "Fix", project: "web", phase: "BUILD", createdAt: instant, updatedAt: instant })!, undefined, new Date(instant));
- row.task.createdAt = "not-a-recorded-instant";
- const view = renderUi(h(RequestStep, { row, plan: undefined }));
- expect(view.container.textContent).toContain("Started not-a-recorded-instant");
-});
-it("keeps an unreadable task-page decision instant visible", () => {
- expect(localWhenWords("not-a-recorded-instant")).toBe("not-a-recorded-instant");
-});
-
 import { BedrockConnection } from "../../packages/ui/src/screens/admin/ai-spending/BedrockConnection.js";
-import { Clock } from "../../packages/ui/src/screens/session/merge-parts.js";
 it("renders the Bedrock check and recovery deadline locally in both viewer zones", async () => {
  await inViewerZones(async expected => {
   const at = Date.parse(VIEWER_INSTANT);
@@ -153,15 +81,5 @@ it("renders the Bedrock check and recovery deadline locally in both viewer zones
    expect(await screen.findByText(`Region: us-west-2. Connected: Yes. Checked: ${expected.timestamp}`)).toBeTruthy();
    expect(await screen.findByText(`Recovery available until ${expected.timestamp}.`)).toBeTruthy();
   } finally { f.close(); }
- });
-});
-it("renders the merge clock's full hover instant locally and retains its machine instant", async () => {
- await inViewerZones(async expected => {
-  const f = renderUi(h(Clock, { at: VIEWER_INSTANT }));
-  try {
-   const stamp = f.container.querySelector("time");
-   expect(stamp?.getAttribute("title")).toBe(expected.timestamp);
-   expect(stamp?.getAttribute("datetime")).toBe(VIEWER_INSTANT);
-  } finally { f.unmount(); }
  });
 });

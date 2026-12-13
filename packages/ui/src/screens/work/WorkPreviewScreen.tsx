@@ -6,7 +6,6 @@ import { QueueActions } from "./QueueActions.js";
 import { WorkSearchField } from "./WorkSearchField.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useWorkAdvance } from "./useWorkAdvance.js";
 import { useNavigate, useSearchParams } from "react-router";
 import { useDecisions } from "../../api/decisions-read.js";
 import { ApiError, NOT_AVAILABLE_YET } from "../../api/errors.js";
@@ -23,7 +22,6 @@ import { servedReadState } from "../../api/served-read.js";
 import { StaleReads } from "./StaleReads.js";
 import { AgentsRow } from "./AgentsRow.js";
 import { LessonBatchCard } from "./LessonBatchCard.js";
-import { WorkPeek } from "./WorkPeek.js";
 import { WorkPreviewList, batchId } from "./WorkPreviewList.js";
 import { BackButton, ErrorBlock, readFailureTodo, readFailureWords, QueueEmpty, QueueLayout, QueuePeek, QueueTabs, QuietNote, updatedWords, useNow } from "./queue-preview.js";
 import "./work.css";
@@ -41,8 +39,8 @@ const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRun
 export const tabCount = (loaded: number, more: boolean): string | undefined => !more ? String(loaded) : loaded === 0 ? undefined : `${String(loaded)} or more`;
 
 /**
- * Work (boards 2c and 2f): every task in one table, the selected task as a short peek beside it, and on a phone the full-width view with Back. After the list loads the
- * first task is selected. The selection is in the address (`?task=`), so a link opens the same task. Loading, could-not-load and empty are said in the list; a route Code
+ * Work (boards 2c and 2f): every task in one table. A task row opens the task page (the Tasks peek is deleted, owner 12-13); a saved `?task=<id>` link opens that page too. A project's lesson batch is the one row that still
+ * opens a short peek beside the table (its selection is in the address as `?task=lessons:<project>`). Loading, could-not-load and empty are said in the list; a route Code
  * does not serve yet says so there, never a spinner. The peek and inline questions reuse the live handlers; retained facts never grant write authority.
  */
 export function WorkPreviewScreen() { return <MantineDesktopArea><QueueActions><WorkPreviewContent /></QueueActions></MantineDesktopArea>; }
@@ -67,8 +65,8 @@ function WorkPreviewContent() {
  const matches = (title: string, project: string) => (title + " " + project).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
  const visible = rows.filter(row => inFilter(filter, row) && matches(row.title, row.project)).sort((a, b) => (filter === "waiting" ? (a.task.queuePosition ?? 0) - (b.task.queuePosition ?? 0) : 0));
  const visibleBatches = filter === "running" || filter === "waiting" || filter === "finished" ? [] : batches.filter(batch => matches("Review lessons", batch.project));
- const selected = selectedBatch !== undefined ? undefined : wanted === null ? visible[0] : rows.find(row => row.id === wanted);
- const shownBatch = selectedBatch ?? (selected === undefined && !tasks.isPending && wanted === null ? visibleBatches[0] : undefined);
+ const wantedRow = selectedBatch !== undefined || wanted === null ? undefined : rows.find(row => row.id === wanted);
+ const shownBatch = selectedBatch ?? (visible.length === 0 && !tasks.isPending && wanted === null ? visibleBatches[0] : undefined);
  const inboxFailed = inbox.isError && !lessonsOff(inbox.error) && !notServed(inbox.error);
  const restore = useRef<string | null>(null), heading = useRef<HTMLDivElement>(null);
  // The page is a lazy chunk: its heading takes focus when it arrives (unless a task is already open), so a keyboard or screen-reader user starts at the top of the page.
@@ -79,7 +77,9 @@ function WorkPreviewContent() {
  // A task started in Cloud opens by its session's address (the one people share); any other by its task id.
  const fullPage = (row: { id: string; task: { sessionId: string | undefined } }) => paths.session(row.task.sessionId ?? row.id);
  const select = (id: string) => { const next = new URLSearchParams(params);next.set("task", id);setParams(next, { replace: true }); };
- const onDecided = useWorkAdvance(rows, select);
+ const open = (id: string) => { const row = rows.find(entry => entry.id === id);if (row !== undefined) void navigate(fullPage(row)); };
+ // A saved `?task=<id>` link (the peek's address) opens the task page itself.
+ useEffect(() => { if (wantedRow !== undefined) void navigate(fullPage(wantedRow), { replace: true }); }, [wantedRow]); // eslint-disable-line react-hooks/exhaustive-deps
  const error = tasks.isError ? tasks.error : undefined, isAdmin = host.kind === "web" && host.features.admin;
  const routeUnavailable = error instanceof ApiError && error.status === 501 && error.code === "NOT_ON_CODE_YET" && error.message === NOT_AVAILABLE_YET;
  // A count is shown only from a current read; a failed or loading list has none.
@@ -94,10 +94,9 @@ function WorkPreviewContent() {
   : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status" data-testid={emptyWaiting ? "work-empty-tab" : undefined}>{emptyWaiting
     ? <><h2>Nothing is waiting to start.</h2>{startingCount > 0 && <p>{startingCount === 1 ? "1 task is" : `${String(startingCount)} tasks are`} starting right now. <Anchor component="button" type="button" fz="inherit" onClick={() => { updateFilter("filter", "running"); }}>See {startingCount === 1 ? "it" : "them"} in Running</Anchor></p>}</>
     : <><h2>No tasks match this filter</h2><p>Clear the filter to see every task shown.</p><Button onClick={() => { const next = new URLSearchParams(params);next.delete("filter");next.delete("q");setParams(next, { replace: true }); }}>Clear filters</Button></>}</section>
-  : <WorkPreviewList rows={visible} now={now} selectedId={tasksFresh && shownBatch !== undefined ? batchId(shownBatch.project) : selected?.id} onSelect={select} onOpen={id => { const row = rows.find(entry => entry.id === id), page = row === undefined ? undefined : fullPage(row);if (page !== undefined) void navigate(page); }} lessonBatches={visibleBatches} current={tasksFresh} />;
+  : <WorkPreviewList rows={visible} now={now} selectedId={tasksFresh && shownBatch !== undefined ? batchId(shownBatch.project) : undefined} onSelect={select} onOpen={open} lessonBatches={visibleBatches} current={tasksFresh} />;
  const peek = keptTasks.data !== undefined && shownBatch !== undefined ? <QueuePeek key={"lessons:" + shownBatch.project} label="Selected lessons" backLabel="Back to Work" onBack={back} project={shownBatch.project} updated="" title="Review lessons" status={null}><fieldset disabled={!inbox.isSuccess || inbox.failureCount > 0} className="rv-qp-action-fields"><LessonBatchCard batch={shownBatch} frozen={!inbox.isSuccess || inbox.failureCount > 0} onDone={() => { back();void query.invalidateQueries({ queryKey: ["learned", "inbox"] }); }} /></fieldset></QueuePeek>
-  : keptTasks.data !== undefined && selected !== undefined ? <WorkPeek key={selected.id} row={selected} now={now} back={back} current={tasksFresh && decisionsFresh} onDecided={onDecided} decisionsError={decisions.isError ? decisions.error : undefined} />
-  : wanted !== null && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
+  : wanted !== null && wantedRow === undefined && tasksFresh && !involved.isPending ? <section className="rv-qp-peek rv-qp-peek-plain" aria-label="Selected task"><BackButton label="Back to Work" onClick={back} /><p role="status" data-testid="work-selection-unavailable">Rovara can't tell yet which task this link refers to. Choose a task from the current list.</p></section> : null;
  const searchExpanded = searching || search !== "";
  const searchField = <WorkSearchField value={search} narrow={narrow} labelProps={{ className: "rv-visually-hidden" }} onCommit={value => updateFilter("q", value)} />;
  const headingContent = <div ref={heading} tabIndex={-1} className="rv-qp-heading">
