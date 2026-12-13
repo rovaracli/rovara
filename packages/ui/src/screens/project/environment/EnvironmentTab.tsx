@@ -12,7 +12,7 @@ import { Skeleton } from "../../../design/Skeleton.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { NotFound } from "../../../shell/NotFound.js";
 import { useHostAsks } from "../../../api/setup-agent.js";
-import { GetReady, reviewable } from "./GetReady.js";
+import { GetReady, proposalOf, reviewable, unsavedDrafts } from "./GetReady.js";
 import { HostAsks } from "./HostAsks.js";
 import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
@@ -48,8 +48,10 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
   if (read.isError && isAccessEnded(read.error)) return <NotFound />;
   return <Alert color="red" role="alert" data-testid="environment-failed"><Group justify="space-between"><Text size="sm">{WORDS.readFailed}</Text><Button size="xs" variant="default" onClick={() => { void read.refetch(); }}>{WORDS.retry}</Button></Group></Alert>;
  }
- // A failed setup of a task that began before a clean Get ready is old news: the banner is dropped, never shown beside "Ready".
- const latest = latestSetup !== undefined && latestSetup.failure !== undefined && getReadyClearsLatestSetup(runView, latestSetup.at) ? undefined : latestSetup;
+ // A failed setup of a task that began before a clean Get ready is old news: the banner is dropped, never shown beside "Ready", when that run passed on the SAVED lines. When it passed on lines nobody has saved,
+ // new tasks still use the saved ones, so the failure banner gives way to one plain hint to save them (Code does not serve which lines a run installed: the run's draft, compared with the saved revision now, is the signal).
+ const supersedes = latestSetup !== undefined && latestSetup.failure !== undefined && getReadyClearsLatestSetup(runView, latestSetup.at);
+ const unsaved = supersedes && runView !== undefined ? unsavedDrafts(runView, data) : [], latest = supersedes ? undefined : latestSetup;
  const stale = staleSince !== undefined, saves = data.repos.filter(repo => repo.state === "set_up").length, repo = data.repos.find(one => one.repo === open?.repo);
  const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void read.refetch(); };
  // What the output says is needed, without the secrets already saved.
@@ -80,6 +82,10 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
       <Text data-testid="environment-headline">{runView === undefined || !runServed ? headline(saves, data.repos.length) : resultHeadline(runView, saves, data.repos.length, needs, canEdit) ?? headline(saves, data.repos.length)}</Text>
       {needsFirst && <SetupNeeds needs={needs} canEdit={canEdit} onAddSecret={askFor} />}
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
+      {unsaved.length > 0 && <Group gap="sm" data-testid="environment-latest-setup-draft">
+       <Text size="sm" role="status">{canEdit ? LATEST_SETUP.draftPassed : LATEST_SETUP.draftPassedMember}</Text>
+       {canEdit && <Button size="xs" variant="default" disabled={stale} onClick={() => { setSaved(undefined); const first = unsaved[0]!, proposal = proposalOf(first); setOpen(proposal === undefined ? { repo: first.repo } : { repo: first.repo, proposal }); }}>{LATEST_SETUP.review}</Button>}
+      </Group>}
       {latest !== undefined && <Text size="sm" {...(latest.failure === undefined ? { c: "dimmed" } : { role: "status", "data-failed": "" })} data-testid="environment-latest-setup">
        <VisibleText text={latest.failure === undefined ? LATEST_SETUP.ok(latest.title) : LATEST_SETUP.failed(latest.title, latest.failure)} /> <Link to={"/s/" + latest.sessionId}>{LATEST_SETUP.open}</Link>
       </Text>}

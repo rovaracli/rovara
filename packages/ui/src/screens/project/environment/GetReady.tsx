@@ -38,6 +38,13 @@ export function reviewable(repo: RunRepoView, env: EnvironmentRepoView | undefin
  const draft = repo.draft;
  return draft !== undefined && (draft.install.length > 0 || draft.checks.length > 0) && OK_KEYS.includes(repo.readiness.key) && writable(env) && !alreadySaved(repo, env);
 }
+/**
+ * The repositories whose Get ready lines are NOT the saved lines (a draft that proposes something and differs from the saved revision, in a repository the save can write): a clean run passed on those lines, but new tasks still use the saved ones.
+ * Compared at render time against the saved revision the page holds now, so saving (here or elsewhere) empties it. A run that proposed nothing to save changed nothing, so it is not in the list. Code does not serve which lines a run installed, so the draft is the run's lines.
+ */
+export function unsavedDrafts(view: RunView, env: EnvironmentView): RunRepoView[] {
+ return view.repos.filter(repo => reviewable(repo, env.repos.find(one => one.repo === repo.repo)));
+}
 /** A draft the one-press bar may save: reviewable, whole (no member was dropped), made against the setup that is saved now, and not already handled here. */
 export function savable(repo: RunRepoView, env: EnvironmentRepoView | undefined, startedAt: string | undefined, handled: boolean, base?: number): boolean {
  return reviewable(repo, env) && repo.draft?.damaged !== true && !savedSinceRun(env, startedAt, base) && !handled;
