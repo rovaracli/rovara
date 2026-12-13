@@ -43,12 +43,12 @@ export function splitSourceLabel(source: string): string {
  if (kind === "company_key") return provider === "bedrock" || provider === "amazon-bedrock" ? "Your Bedrock" : provider === "custom" ? "Your own endpoint" : `Your ${providerName(provider)} key`;
  return "Another source";
 }
-/** The steps of a split, as the four step names every page uses; Code's `plan_check` and `review` land under Plan and Review. A step with no name here (`pr`, `other`, a company's own) keeps its own row, after the four. */
+/** The steps of a split, as the four step names every page uses (Code's: Plan, Build, Proof, Pull request); `plan_check` lands under Plan and the reviews under Proof. A step with no name here (`other`, a company's own) keeps its own row, after the four. */
 export function splitStepRows(parts: readonly SplitPart[]): Array<{ step: string; spentUsd: number; estimated: boolean; note?: string }> {
  const named = new Map<StepName, { spentUsd: number; estimated: boolean }>(), rest: Array<{ step: string; spentUsd: number; estimated: boolean; note?: string }> = [];
  for (const part of parts) {
   const step = stepOfStage(part.name);
-  if (step === undefined) { rest.push({ step: part.name === "pr" ? "Pull request" : part.name === "other" ? "Not recorded" : part.name, spentUsd: part.spentUsd, estimated: part.estimated, ...(part.note === undefined ? {} : { note: part.note }) }); continue; }
+  if (step === undefined) { rest.push({ step: part.name === "other" ? "Not recorded" : part.name, spentUsd: part.spentUsd, estimated: part.estimated, ...(part.note === undefined ? {} : { note: part.note }) }); continue; }
   const kept = named.get(step);
   named.set(step, { spentUsd: (kept?.spentUsd ?? 0) + part.spentUsd, estimated: (kept?.estimated ?? false) || part.estimated });
  }

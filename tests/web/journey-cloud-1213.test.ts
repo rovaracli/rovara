@@ -101,6 +101,8 @@ describe("Stop and Close, and every other listed action (J2)", () => {
   fireEvent.click(within(box()).getByRole("button", { name: "Close" }));
   const confirm = await screen.findByTestId("task-view-confirm-box");
   expect(within(confirm).getByText("Close with unpublished work")).toBeTruthy();
+  // The field's own label heads the tick (the tick itself says "Discard it and close").
+  expect(within(confirm).getByText("Unpublished work in this task's workspace")).toBeTruthy();
   // The press is not made while the choice the confirm asks for has no answer: the page says so beside the button.
   fireEvent.click(within(confirm).getByTestId("task-view-confirm"));
   expect((await within(confirm).findByRole("alert")).textContent).toMatch("Answer first: Discard it and close");
@@ -163,9 +165,8 @@ describe("the plan card's Also approving (J17)", () => {
   { kind: "fakes", title: "Fake services drafted from their docs", lines: ["Payments: 3 operations, from docs.example.com/api"] },
  ];
  it("draws what the approval covers beside the plan, one compact group each, and nothing when Code sends none", () => {
-  // The card schema is Code's and strict: the member is added to the parsed card, as Code's own reader will once it names it.
   const shown = view("plan-approval-card");
-  (shown.card as unknown as { alsoApproving: unknown }).alsoApproving = groups;
+  shown.card!.alsoApproving = groups as never;
   draw(shown);
   const also = screen.getByTestId("plan-card-also-approving");
   expect(within(also).getByText("Also approving")).toBeTruthy();
@@ -175,6 +176,14 @@ describe("the plan card's Also approving (J17)", () => {
   cleanup();
   draw(view("plan-approval-card"));
   expect(screen.queryByTestId("plan-card-also-approving")).toBeNull();
+ });
+ it("draws every line of a group (up to Code's eight): approving approves them, so none hides behind \"and N more\"", () => {
+  const shown = view("plan-approval-card"), lines = Array.from({ length: 8 }, (_, index) => `Command ${String(index + 1)}`);
+  shown.card!.alsoApproving = [{ kind: "sign_up_setup", title: "Sign-up setup", lines }] as never;
+  draw(shown);
+  const also = screen.getByTestId("plan-card-also-approving");
+  expect(within(also).getAllByRole("listitem").map(item => item.textContent)).toEqual(lines);
+  expect(also.textContent).not.toMatch(/more in the full plan/u);
  });
  it("reads the groups tolerantly: a group with no title or no lines is left out", () => {
   expect(alsoApprovingOf({ alsoApproving: [{ title: "", lines: ["a"] }, { title: "T", lines: [] }, 3, { title: "Ok", lines: ["x", 4] }] } as never)).toEqual([{ kind: "other", title: "Ok", lines: ["x"] }]);
@@ -296,6 +305,18 @@ describe("the fake approval pieces (integration check, issue 3)", () => {
   const section = await screen.findByTestId("today-fakes");
   expect(within(section).getByText("Fakes waiting for you")).toBeTruthy();
   expect(within(section).getByRole("button", { name: /Approve/u })).toBeTruthy();
+ });
+ it("Today shows a fake to a project's administrator who is not a company admin (Code's nav marks them a maintainer), and asks nobody else", async () => {
+  const f = fakeHost(async request => {
+   const path = request.path.split("?")[0]!;
+   if (path === "/v1/app/sessions") return { status: 200, body: { tasks: [] } };
+   if (path === "/v1/app/me") return { status: 200, body: meFixture() };
+   if (path === "/v1/app/decisions") return { status: 200, body: fixture.views["approve_fixture_set"] };
+   return { status: 200, body: { notices: [], next: "settled" } };
+  }), query = createQueryClient();
+  query.setQueryData(["nav"], navFixture({ me: { developerId: FIXTURE_DEVELOPER, name: "Sam", orgRole: "member" }, projects: [{ name: "payments", agents: [], myRole: "maintainer" }] }));
+  renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app"], children: h(Routes, {}, h(Route, { path: "/app", element: h(TodayScreen, {}) })) }) }) }));
+  expect(within(await screen.findByTestId("today-fakes")).getByRole("button", { name: /Approve/u })).toBeTruthy();
  });
  it("the Environment tab names the services Rovara saw and saves the documentation address of one, through the one generic form", async () => {
   let saved: unknown;

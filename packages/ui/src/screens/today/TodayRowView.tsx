@@ -1,7 +1,7 @@
 // One Today row (mocks 12-11 frames 01 and 02): the status word, what is asked (bold), why it came to this reader, the facts, and the main action ON the row. A low-risk Approve or Merge (Code says so with
 // `needs.actionId`) is pressed here, through the task's one action door; a high-risk or problem item opens the task.
 // Mantine components and style props only (the legacy-UI ratchet counts `rv-` class names and own CSS files). On a phone the row is one column: the ask takes the place of the status word and the buttons go full width.
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Anchor, Box, Button as MButton, Group, Text } from "@mantine/core";
@@ -10,7 +10,7 @@ import type { TaskViewAction } from "@agentx/contracts/web";
 import { ApiError } from "../../api/errors.js";
 import { useActionDoor } from "../../api/task-view.js";
 import { FormAction, type Presser } from "../task-view/parts.js";
-import { formFieldsOf, type FormField } from "../task-view/form-spec.js";
+import { formFieldsOf, titleOf, type FormField } from "../task-view/form-spec.js";
 import { approvedByWords } from "../../api/home-extras.js";
 import type { TodayRow } from "../../api/today.js";
 import { Button } from "../../design/Button.js";
@@ -55,8 +55,10 @@ function RowForm({ row, action, fields, narrow, onClose }: { row: TodayRow & { s
   if (answer.href !== undefined) host.openExternal(answer.href);
   if (answer.done === true) { void query.invalidateQueries({ queryKey: ["work"] });onClose(); }
   return answer;
- } };
- return <Box style={{ gridColumn: "1 / -1", maxWidth: "48rem" }} data-testid="today-row-form"><FormAction action={action} fields={fields} presser={presser} onWords={() => { host.navigate(row.to); }} primary startOpen wide={narrow} onClose={onClose} /></Box>;
+ } }, area = useRef<HTMLDivElement>(null);
+ // The button that opened the form is gone: focus moves to the form's first control (a question's options have no text box to take it), so a keyboard user is not left at the top of the page.
+ useEffect(() => { area.current?.querySelector<HTMLElement>("textarea, input, select, button")?.focus(); }, []);
+ return <Box ref={area} role="group" aria-label={titleOf(action) ?? action.label} style={{ gridColumn: "1 / -1", maxWidth: "48rem" }} data-testid="today-row-form"><FormAction action={action} fields={fields} presser={presser} onWords={() => { host.navigate(row.to); }} primary startOpen wide={narrow} onClose={onClose} /></Box>;
 }
 
 function Actions({ row, narrow, answering, onAnswer }: { row: TodayRow; narrow: boolean; answering: boolean; onAnswer: () => void }) {

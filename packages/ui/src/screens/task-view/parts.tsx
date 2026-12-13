@@ -2,7 +2,7 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ApiError } from "../../api/errors.js";
@@ -30,7 +30,7 @@ export function StatusPill({ view }: { view: OneTaskView }) {
  </>;
 }
 
-/** Plan ✓ ── Build ✓ ── Check ✕ ── Review ○ (the one list of step names), with each mark said in words for a screen reader. */
+/** Plan ✓ ── Build ✓ ── Proof ✕ ── Pull request ○ (Code's one list of step names), with each mark said in words for a screen reader. */
 export function StageTrack({ view }: { view: OneTaskView }) {
  const phone = useBelow(640), marks = stageMarks(view), why = view.status === "stopped" && view.stop?.short !== undefined && view.stop.short.trim() !== "" ? view.stop.short.trim() : undefined;
  const markColor = { done: "var(--rv-status-done)", current: "var(--rv-status-running)", stopped: "var(--rv-status-failed)", next: "dimmed" } as const;
@@ -190,11 +190,13 @@ export const opensBox = (action: TaskViewAction): boolean => needsWords(action);
 export function FormAction({ action, fields, presser, onWords, primary = false, wide = false, ids, label, startOpen = false, onClose }: { action: TaskViewAction; fields: FormField[]; presser: Presser; onWords: () => void; primary?: boolean; wide?: boolean; ids?: FormIds; /** The button's words when the page names it its own way ("Ask for changes"). */ label?: string; /** The form is open at once (a list row opens it under itself), and `onClose` says when "Go back" shut it. */ startOpen?: boolean; onClose?: () => void }) {
  const link = useContext(DeepLinkContext), named = link?.action === action.id, formIds = ids ?? idsFor(action);
  const [open, setOpen] = useState(named || startOpen), [answers, setAnswers] = useState<FormAnswers>(() => startAnswers(fields, link, action.id)), shown = label === undefined ? action : { ...action, label };
- const form: PressForm = () => checkForm(fields, answers);
+ const form: PressForm = () => checkForm(fields, answers), area = useRef<HTMLDivElement>(null);
+ // The button that opened the form is gone: focus goes to the form's first control (a text box takes it itself; a choice or a tick has none), so a keyboard user is never dropped at the top of the page.
+ useEffect(() => { if (open && action.allowed) area.current?.querySelector<HTMLElement>("textarea, input, select")?.focus(); }, [open, action.allowed]);
  const full = wide ? { style: { width: "100%" } } : {};
  if (!action.allowed) return <ActionButton action={shown} presser={presser} primary={primary} onWords={onWords} wide={wide} />;
  if (!open) return <Button variant={primary ? "primary" : "quiet"} onClick={() => { setOpen(true); }} aria-expanded={false} data-testid={formIds.open} data-action={action.id} data-primary={primary || undefined} {...full}>{shown.label}</Button>;
- return <Stack gap={8} data-testid={formIds.form} {...(titleOf(action) === undefined ? {} : { role: "group", "aria-label": titleOf(action) })}>
+ return <Stack ref={area} gap={8} data-testid={formIds.form} {...(titleOf(action) === undefined ? {} : { role: "group", "aria-label": titleOf(action) })}>
   {titleOf(action) !== undefined && <Text size="sm" fw={600}><VisibleText text={titleOf(action)!} /></Text>}
   <FormFields fields={fields} answers={answers} onChange={(id, value) => { setAnswers(previous => ({ ...previous, [id]: value })); }} testId={formIds.field} autoFocus compact={wide} />
   <ActionRow wide={wide}><ActionButton action={shown} presser={presser} primary={primary} onWords={onWords} form={form} wide={wide} /><Button variant="quiet" onClick={() => { setOpen(false);onClose?.(); }} data-testid={formIds.cancel} {...full}>{CARD_WORDS.goBack}</Button></ActionRow>
@@ -301,7 +303,7 @@ export function kickerOf(view: OneTaskView): string | undefined {
  if (view.status === "stopped") return view.stop?.short === undefined ? "Stopped" : `Stopped: ${view.stop.short}`;
  if (view.starting === true && view.status === "working") return "Starting";
  if (view.wait?.code === "READY_TO_MERGE") return "Ready to merge";
- if (view.status === "working") return ({ plan: "Planning", build: "Building", proof: "Checking", pull_request: "Opening the pull request", done: "Finishing" } as const)[view.stage];
+ if (view.status === "working") return STAGE_ACTION_LABEL[view.stage];
  return undefined;
 }
 /** A box with something to decide (needs you, stopped, ready to merge) is the two-column card; a box with nothing to decide is two lines and leaves the page to the activity. */
@@ -315,6 +317,8 @@ export function costColumnWords(cost: OneTaskView["cost"]): string | undefined {
 }
 
 const MERGE = /(?:^|[._-])merge$/u;
+/** The merge's inputs in the one form dialect: Code's `form` when it sends one, else its older `fields` read as the same dialect. */
+const mergeFieldsOf = (approval: NonNullable<OneTaskView["mergeApproval"]>): FormField[] => { const form = readFields(approval.form); return form.length > 0 ? form : readFields(approval.fields); };
 /**
  * Merge's two owner rules (2026-12-11), drawn from the proof record: a requirement that could not be checked needs a tick ("I accept that these N couldn't be checked"), and a failed one needs the person's own typed reason, with "Ask Rovara to fix"
  * beside it. The press does not go until each is answered. Code is told nothing of them yet (it names no field for either): recording the tick and the reason with the person's name is Code's, and waits for its field.
@@ -382,8 +386,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
  const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
  const [ticked, setTicked] = useState(false), [reason, setReason] = useState(""), [mergeAnswers, setMergeAnswers] = useState<FormAnswers>({});
- // The merge's own inputs are Code's form (`mergeApproval.fields`: the tick whose label and value Code worded, and the reason a failed requirement needs), drawn by the one generic form. An older Code that sends none keeps the page's own counting above.
- const mergeFields = view.mergeApproval === undefined ? [] : readFields(view.mergeApproval.fields), mergeForm = view.mergeApproval !== undefined && (mergeFields.length > 0 || ask.could_not_check + ask.failed === 0);
+ // The merge's own inputs are Code's form (`mergeApproval.form`, else the older `fields`: the tick whose label and value Code worded, and the reason a failed requirement needs), drawn by the one generic form. An older Code that sends none keeps the page's own counting above.
+ const mergeFields = view.mergeApproval === undefined ? [] : mergeFieldsOf(view.mergeApproval), mergeForm = view.mergeApproval !== undefined && (mergeFields.length > 0 || ask.could_not_check + ask.failed === 0);
  const form: PressForm | undefined = !merging ? undefined : mergeForm ? () => checkForm(mergeFields, mergeAnswers) : () => {
   if (unchecked > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check, checks.length) };
   const need = view.mergeApproval?.fields.find(field => field.id === "failed_reason")?.min ?? MERGE_FAILED_REASON_MIN;

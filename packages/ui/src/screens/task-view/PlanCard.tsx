@@ -9,8 +9,8 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { Button } from "../../design/Button.js";
 import { ActionButton, ActionFor, ActionRow, Banner, DecisionCard, FactRows, Facts, Gaps, Kicker, MarkList, ReqRow, type FormIds, type PressForm, type Presser } from "./parts.js";
 import { RULE, linkProps, useBelow } from "./links.js";
-import { ALSO_APPROVING_LIMITS, CARD_WORDS, alsoApprovingOf, approvalFieldsOf, cardFieldToForm, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
-import { checkForm, formFieldsOf, initialAnswers, type FormAnswers, type FormField } from "./form-spec.js";
+import { ALSO_APPROVING_LIMITS, CARD_WORDS, alsoApprovingOf, approvalFieldsOf, OVERRIDE_FIELD_IDS, cardFieldToForm, type PlanCard, type PlanCardRequirement } from "./plan-card.js";
+import { checkForm, formFieldsOf, initialAnswers, readFields, type FormAnswers, type FormField } from "./form-spec.js";
 import { FormFields } from "./FormFields.js";
 import { SANDBOX_NOTE } from "./proof-how.js";
 import { agoWords } from "./words.js";
@@ -84,7 +84,7 @@ function AlsoApproving({ card }: { card: PlanCard }) {
  if (groups.length === 0) return null;
  return <Stack gap={8} pt={12} style={{ borderTop: RULE }} data-testid="plan-card-also-approving">
   <Text component="h3" size="xs" fw={600}>Also approving</Text>
-  {groups.map(group => <div key={group.title} data-testid="plan-card-also-group" data-kind={group.kind}>
+  {groups.map(group => <div key={`${group.kind}:${group.title}`} data-testid="plan-card-also-group" data-kind={group.kind}>
    <Text inherit fw={600} fz="sm"><VisibleText text={group.title} /></Text>
    <Gaps lines={[...group.lines.slice(0, ALSO_APPROVING_LIMITS.shown).map(line => <VisibleText text={line} />), ...(group.lines.length > ALSO_APPROVING_LIMITS.shown ? [<Text span inherit c="dimmed" key="more">and {group.lines.length - ALSO_APPROVING_LIMITS.shown} more in the full plan</Text>] : [])]} />
    {group.after !== undefined && <Text inherit component="p" c="dimmed" mt={4}><VisibleText text={group.after} /></Text>}
@@ -160,12 +160,18 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));
  const others = actions.filter(action => action !== primary && !APPROVE.test(action.id) && !APPROVE_ANYWAY.test(action.id) && !(adminWait !== undefined && REMIND_ADMINS.test(action.id)));
  // The inputs of a press are Code's form for that action (`fields` on the approve and approve-anyway actions, the one `InputField` dialect), drawn by the one generic form. A Code that sends none on the action still sends the card's own `approval.fields`: they are read as the same fields.
+ const fromCard = (anywayInputs: boolean): FormField[] => {
+  const form = readFields(card.approval.form).filter(field => anywayInputs || !OVERRIDE_FIELD_IDS.includes(field.id));
+  return form.length > 0 ? form : approvalFieldsOf(card, anywayInputs).map(field => cardFieldToForm(field, card.notInPlan));
+ };
  const formFor = (action: TaskViewAction | undefined, anywayInputs: boolean): FormField[] => {
   if (waiting || action === undefined) return [];
   const sent = formFieldsOf(action);
-  return sent.length > 0 ? sent : approvalFieldsOf(card, anywayInputs).map(field => cardFieldToForm(field, card.notInPlan));
+  if (sent.length > 0) return sent;
+  // Code's card carries the same inputs in the one dialect (`approval.form`): drawn when the action has none; the older `approval.fields` is read only when neither is sent.
+  return fromCard(anywayInputs);
  };
- const fields = waiting ? [] : approve === undefined ? approvalFieldsOf(card).map(field => cardFieldToForm(field, card.notInPlan)) : formFor(approve, false), anywayFields = formFor(anyway, true);
+ const fields = waiting ? [] : approve === undefined ? fromCard(false) : formFor(approve, false), anywayFields = formFor(anyway, true);
  const [answers, setAnswers] = useState<FormAnswers>({}), [overriding, setOverriding] = useState(false);
  // Nothing is sent until every required input has an answer; what is missing is said beside the button. A list that starts with options ticked (the plan's chosen checks) keeps them until the person unticks one.
  const formOf = (list: FormField[]): PressForm | undefined => list.length === 0 ? undefined : () => checkForm(list, { ...initialAnswers(list), ...answers });
@@ -176,7 +182,7 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const kicker = blocked ? "Plan needs changes" : `${card.label}${high ? " · High risk" : ""}`;
  const checkName = card.kind === "design" ? "Design check" : "Plan check";
  // Code counts the check's one-line result from the very lines beside it (`planCheck.verdict`, Code API 1.48), so the header cannot say "no problems" above listed problems: it is printed as sent, never counted here.
- const sentVerdict = (card.planCheck as { verdict?: unknown } | undefined)?.verdict, verdict = typeof sentVerdict === "string" && sentVerdict.trim() !== "" ? sentVerdict.trim() : undefined;
+ const sentVerdict = card.planCheck?.verdict, verdict = sentVerdict !== undefined && sentVerdict.trim() !== "" ? sentVerdict.trim() : undefined;
  const banner: ReactNode = adminWait !== undefined ? <AdminWaitBox wait={adminWait} remind={remind} presser={presser} onWords={onWords} />
   : waiting ? <Banner tone="neutral" testId="plan-card-banner">{card.approval.waitingOn ?? "Waiting on someone to approve. You can read the plan."}</Banner>
   : blocked ? <Banner tone="bad" testId="plan-card-banner">{checkName}: {problemCount} {problemCount === 1 ? "problem" : "problems"} to fix</Banner>

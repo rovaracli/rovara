@@ -39,10 +39,10 @@ export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"
 export const STAGES: ReadonlyArray<{ stage: Exclude<TaskViewStage, "done">; label: string }> = STAGE_ORDER.map(stage => ({ stage, label: STAGE_LABEL[stage] }));
 export type StageMark = "done" | "current" | "stopped" | "next";
 /** Each stage's mark, from the view's stage and status alone: before the current stage done, the current one current (or stopped), after it next; a done task has every stage done. */
-export function stageMarks(view: Pick<OneTaskView, "stage" | "status">): StageMark[] {
+export function stageMarks(view: Pick<OneTaskView, "stage" | "status" | "reached">): StageMark[] {
  // A finished task ticks only the steps it reached (Code's `reached`, Code API 1.48): one closed at its plan never built anything. An older Code says none, and every step is ticked as before.
  if (view.stage === "done") {
-  const reached = (view as { reached?: unknown }).reached, upTo = STAGES.findIndex(entry => entry.stage === reached);
+  const reached = view.reached, upTo = STAGES.findIndex(entry => entry.stage === reached);
   return STAGES.map((_, index) => (upTo < 0 || index <= upTo ? "done" : "next"));
  }
  const at = STAGES.findIndex(entry => entry.stage === view.stage);

@@ -39,14 +39,14 @@ export const CARD_WORDS = {
 
 /** One group of what approving the plan also approves (JOURNEY 1213, Fable J17): the setup changes it makes, the sign-up commands its signed-in checks run, the fake services Rovara drafted, the test services started for it. Code's finished sentences, drawn as sent. */
 export interface AlsoApprovingGroup { kind: string; title: string; lines: string[]; /** What approving this group does, said once under its lines. */ after?: string | undefined }
-/** The most groups, lines in a group and characters in a line the card draws (the rest is "and N more"; the full plan has everything). */
-export const ALSO_APPROVING_LIMITS = { groups: 4, shown: 5, line: 400 } as const;
+/** Code's own bounds (`AlsoApprovingGroupSchema`: at most five groups, one per kind, and eight lines of 240 characters in each). Every line is drawn: approving the plan approves them, so none is cut to "and N more". */
+export const ALSO_APPROVING_LIMITS = { groups: 5, shown: 8, line: 240 } as const;
 const said = (value: unknown, max: number): string | undefined => (typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined);
 /**
- * The card's `alsoApproving` groups, read tolerantly (an older Code sends none and the card shows none: nothing is guessed). The member is not in the vendored card schema yet; it is read off the card as Code sends it. A group with no title or no line is left out.
+ * The card's `alsoApproving` groups (Code API 1.48), read tolerantly (an older Code sends none and the card shows none: nothing is guessed). A group with no title or no line is left out.
  */
 export function alsoApprovingOf(card: PlanCard): AlsoApprovingGroup[] {
- const raw = (card as { alsoApproving?: unknown }).alsoApproving;
+ const raw: unknown = card.alsoApproving;
  if (!Array.isArray(raw)) return [];
  return raw.flatMap((entry): AlsoApprovingGroup[] => {
   if (typeof entry !== "object" || entry === null) return [];

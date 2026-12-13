@@ -69,8 +69,7 @@ function Field({ field, answers, onChange, testId, focus, compact, textMax }: { 
         {field.items.map(item => {
           const choice = text(item.id), noted = field.noteRequiredFor !== undefined && choice === field.noteRequiredFor;
           return <Stack key={item.id} gap={4} data-testid={`${testId}-${item.id}`}>
-            <Text size="sm"><VisibleText text={item.text} /></Text>
-            <Radio.Group value={choice} aria-label={item.text} onChange={value => { onChange(item.id, value, true); }}>
+            <Radio.Group value={choice} label={<VisibleText text={item.text} />} onChange={value => { onChange(item.id, value, true); }}>
               <Group gap={16} mt={2}>{field.choices.map(option => <Radio key={option.value} value={option.value} label={<VisibleText text={option.label} />} />)}</Group>
             </Radio.Group>
             {noted && <Textarea label={<>Why<Required show /></>} rows={2} maxLength={field.noteMax} value={text(`${item.id}#note`)} onChange={event => { onChange(`${item.id}#note`, event.target.value, false); }} onBlur={event => { onChange(`${item.id}#note`, event.target.value, true); }} />}

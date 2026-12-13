@@ -46,7 +46,8 @@ export function readFields(raw: unknown): FormField[] {
    case "choice": {
     const options = optionsOf(field["options"]);
     // A choice with one option is one box to tick; ticking sends that option's value (the count the person saw, or "unchecked").
-    if (options.length === 1) return [{ ...base, kind: "tick", required, label: options[0]!.label, value: options[0]!.value }];
+    // The field's own label is not lost: it heads the tick (as its legend) unless Code sent a heading or the two say the same.
+    if (options.length === 1) return [{ ...base, kind: "tick", required, label: options[0]!.label, value: options[0]!.value, ...(base.heading === undefined && label !== options[0]!.label ? { heading: label } : {}) }];
     return options.length === 0 ? [] : [{ ...base, kind: "choice", required, options, ...(words(field["initial"], 200) === undefined ? {} : { initial: words(field["initial"], 200) }) }];
    }
    case "pick-many": case "pick_many": {

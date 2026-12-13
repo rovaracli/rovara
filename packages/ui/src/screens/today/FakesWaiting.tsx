@@ -1,5 +1,5 @@
-// JOURNEY-CLOUD 1213 (integration check, issue 3): the fakes of outside services that wait for a person to approve them. Code (FAKES-PROD) lists each as a decision card of kind `approve_fixture_set`, only for people who may decide it (a
-// company owner or admin, or the project's administrator). Today reads task rows only, and the Inbox that listed decision cards is folded into it, so without this section no screen draws the card. It is the page's own card
+// JOURNEY-CLOUD 1213 (integration check, issue 3): the fakes of outside services that wait for a person to approve them. Code (FAKES-PROD) lists each as a decision card of kind `approve_fixture_set`, and lists it only for the people who may decide
+// it (a company owner or admin, or the project's administrator). Today reads task rows only, and the Inbox that listed decision cards is folded into it, so without this section no screen draws the card. It is the page's own card
 // (`DecisionCard`, through `DecisionList`), nothing new: Approve and Not now go through the decision routes Code serves for the kind.
 import { Text } from "@mantine/core";
 import { useDecisions } from "../../api/decisions.js";
@@ -8,10 +8,15 @@ import { useNav } from "../account/use-nav.js";
 
 export const FAKES_WORDS = { title: "Fakes waiting for you", note: "Rovara drafted these answers for outside services your tasks call. Tasks use them in place of the real service once you approve them." } as const;
 
-/** Only a company owner or admin is asked: the decision list is a heavy read, and Code lists a fake for the people who may decide it (a company owner or admin, or the project's administrator, who finds it on the plan card of their task). */
+/**
+ * Who may approve a fake is Code's call: Code's list of decisions holds a fake only for a person who may decide it (a company owner or admin, or the administrator of that project). The list is a heavy read, so it is asked only of a person Code's own
+ * nav marks as one of those: a company owner or admin, or a maintainer of any project (`projects[].myRole`, the project's administrator). What the list holds is then drawn as sent; nothing here decides whether a fake is shown.
+ */
+const mayDecideFakes = (nav: ReturnType<typeof useNav>): boolean => nav !== undefined && (nav.me.orgRole === "owner" || nav.me.orgRole === "admin" || nav.projects.some(project => project.myRole === "maintainer"));
+
 export function FakesWaiting() {
  const nav = useNav();
- return nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin" ? <FakesList /> : null;
+ return mayDecideFakes(nav) ? <FakesList /> : null;
 }
 
 function FakesList() {
