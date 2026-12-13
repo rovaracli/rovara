@@ -107,7 +107,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view);
- const money = moneyLine(view.cost), from = sourceWords(view.source.kind), sourceLink = link(sourceLinkOf(view.source));
+ const money = moneyLine(view.cost), from = sourceWords(view.source), sourceLink = link(sourceLinkOf(view.source));
  // Only a press that goes to the message box counts here: "Ask for changes" on a plan and Reject are decided by the action itself, with the typed reason in a form of their own (parts.tsx `typedFieldsOf`), so no box opens for them.
  const merging = view.wait?.code === "READY_TO_MERGE";
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && opensBox(action));

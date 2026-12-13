@@ -224,3 +224,5 @@ export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, me
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";
+// CONNECTIONS-CLOUD: the generic Connections cards (Jira first) and the connect form's body.
+export { CONNECTIONS_PATH, connectionPath, CONNECTION_STATES, CONNECTION_FIELDS_MAX, CONNECTION_VALUE_MAX, CONNECTION_WORDS, CONNECTION_CODE_KEYS, HAND_BUILT_CONNECTORS, ConnectBodySchema, ConnectionsViewReaderSchema, ConnectResultReaderSchema, DisconnectResultReaderSchema, type ConnectionCard, type ConnectionField, type ConnectionState, type ConnectBody, type ConnectResult, type DisconnectResult } from "./app-connections.js";

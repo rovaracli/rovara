@@ -226,3 +226,4 @@ export * from "./prompt-checks-view.js";
 export * from "./task-view.js";
 export * from "./project-profile.js";
 export * from "./model-register.js";
+export * from "./app-connections.js";
