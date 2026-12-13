@@ -64,12 +64,14 @@ describe("the reader", () => {
   expect(["contains \"x\"", "does not contain \"@\"", "matches \"^ok\"", "valid JSON", "at most 400 characters"].map(isExactRule)).toEqual([true, true, true, true, true]);
   expect(["Offers a refund without asking.", "Does not contain secrets", "Contains no rude words"].map(isExactRule)).toEqual([false, false, false]);
  });
- it("finds Code's moves for the block by the ids it named; Cloud's own for Add a key (the project's AI screen) and Retry; Add checks only when Code carries it", () => {
+ it("finds Code's moves for the block by the ids it named; Cloud's own only for Add a key (the project's AI screen); Retry and Add checks only when Code carries them", () => {
   const actions = [move("retry-checks", "x"), move("checks.retry", "Retry"), move("project.add_ai_key", "Add a key")] as never[];
   expect(checkActionsOf(["add_ai_key", "retry", "add_prompt_checks"], actions).map(action => action.label)).toEqual(["Add a key", "Retry"]);
   const own = checkActionsOf(["add_ai_key", "retry", "add_prompt_checks"], [], "My App");
-  expect(own.map(action => [action.id, action.label, action.href])).toEqual([["add_ai_key", "Add a key", "/app/admin/product-ai?project=My%20App&manage=1"], ["step.retry", "Retry", undefined]]);
-  // Code's action for the key is drawn with Code's words but still opens the project's AI screen, whatever address it sent.
+  // A step.retry the view does not list is never invented.
+  expect(own.map(action => [action.id, action.label, action.href])).toEqual([["add_ai_key", "Add a key", "/app/admin/product-ai?project=My%20App&manage=1"]]);
+  // Code's action for the key is drawn with Code's words and Code's own address when it sent one; with none it opens the project's AI screen.
+  expect(checkActionsOf(["add_ai_key"], [move("project.add_ai_key", "Add a key", { href: "/app/projects/p/settings" })] as never[], "p").map(action => [action.label, action.href])).toEqual([["Add a key", "/app/projects/p/settings"]]);
   expect(checkActionsOf(["add_ai_key"], actions, "p").map(action => [action.label, action.href])).toEqual([["Add a key", "/app/admin/product-ai?project=p&manage=1"]]);
   expect(checkActionsOf(["add_prompt_checks"], actions, "p")).toEqual([]);
  });
@@ -176,15 +178,14 @@ describe("the Proof tab's AI behaviour checks", () => {
   draw(withChecks({ state: "not_run", why: "Couldn't check: the AI provider refused, throttled or was down.", actionIds: ["retry"], cases: [] }, keyMoves));
   expect(within(within(proofTab()).getByTestId("prompt-checks-proof")).getAllByRole("button").map(button => text(button))).toEqual(["Retry"]);
  });
- it("draws Cloud's own Add a key (the project's AI screen) and Retry when the view carries neither", async () => {
+ it("draws Cloud's own Add a key (the project's AI screen) but never a Retry the view does not list", async () => {
   const fake = draw(withChecks({ state: "not_run", why: "Couldn't check: no AI key is connected for this project.", actionIds: ["add_ai_key", "retry"], cases: [], judgeLine: undefined }));
   const panel = within(proofTab()).getByTestId("prompt-checks-proof");
-  expect(within(panel).getAllByRole("button").map(button => text(button))).toEqual(["Add a key", "Retry"]);
+  expect(within(panel).getAllByRole("button").map(button => text(button))).toEqual(["Add a key"]);
   fireEvent.click(within(panel).getByRole("button", { name: "Add a key" }));
   await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith(expect.stringMatching(/\/app\/admin\/product-ai\?project=Orders%20web&manage=1$/u)); });
   expect(pressed(fake)).toEqual([]);
-  fireEvent.click(within(panel).getByRole("button", { name: "Retry" }));
-  await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
+  expect(within(panel).queryByRole("button", { name: "Retry" })).toBeNull();
  });
  it("says the unplanned change plainly, with Code's move to add checks", () => {
   draw(withChecks({ state: "unplanned", why: "AI behaviour changed (a model setting) and the plan had no prompt checks: not checked.", actionIds: ["add_prompt_checks"], cases: [] }, { secondary: [move("plan.add_prompt_checks", "Add AI behaviour checks")] }));

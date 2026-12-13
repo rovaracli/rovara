@@ -85,8 +85,8 @@ export const projectAiPath = (project: string): string => `/app/admin/product-ai
 export function checkActionsOf(ids: readonly string[], actions: readonly TaskViewAction[], project?: string): TaskViewAction[] {
  return ids.flatMap(id => {
   const want = id.replace(/-/gu, "_"), found = actions.find(action => { const have = action.id.replace(/-/gu, "_"); return have === want || have.endsWith(`.${want}`) || have.endsWith(`:${want}`); });
-  if (want === "add_ai_key") return project === undefined ? (found === undefined ? [] : [found]) : [{ ...found, id: "add_ai_key", label: found?.label ?? ADD_AI_KEY_LABEL, allowed: found?.allowed ?? true, href: projectAiPath(project) }];
+  if (want === "add_ai_key") return project === undefined ? (found === undefined ? [] : [found]) : [{ ...found, id: "add_ai_key", label: found?.label ?? ADD_AI_KEY_LABEL, allowed: found?.allowed ?? true, href: found?.href ?? projectAiPath(project) }];
   if (found !== undefined) return [found];
-  return want === "retry" ? [{ id: "step.retry", label: "Retry", allowed: true }] : [];
+  return [];
  });
 }
