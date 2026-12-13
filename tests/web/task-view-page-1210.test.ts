@@ -90,15 +90,64 @@ describe("the action box", () => {
   expect(request!.body).toMatchObject({ version: 7 });
   expect((request!.body as { requestId: string }).requestId).toMatch(/^[0-9a-f-]{36}$/u);
  });
- it("Request changes goes to the message box (the person's own words), not the door", () => {
-  const fake = draw(view("plan-approval"));
+ it("Request changes without a card opens the inline \"What should change?\" form and presses the door with the reason (the message box would reach nothing while a plan waits)", async () => {
+  const fake = draw(view("plan-approval"), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
   fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
   expect(pressed(fake)).toHaveLength(0);
+  expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Say what should change.");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(screen.getByRole("textbox", { name: /What should change\?/u }), { target: { value: "please change the plan" } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.path).toBe(`/v1/app/sessions/${SESSION}/actions/plan.request-changes`);
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { reason: "please change the plan" } });
+ });
+ it("with no card (the card is unavailable) Reject opens its reason form, and the Approve Code refuses for a missing reason asks for the reason and sends it", async () => {
+  const unavailable = { cardUnavailable: "The plan card could not be drawn for this task.", action: { id: "plan.approve", label: "Approve", allowed: true }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }, { id: "plan.reject", label: "Reject", allowed: true }] };
+  let refuse = true;
+  const fake = draw(view("plan-approval", unavailable), async request => {
+   if (request.method !== "POST") return { status: 200, body: {} };
+   if (request.path.endsWith("/plan.approve") && refuse) { refuse = false;return { status: 400, body: { error: { code: "TASK_ACTION_NEEDS_INPUT", message: "A line on why is needed." } } }; }
+   return { status: 200, body: { done: true } };
+  });
+  expect(text(screen.getByTestId("task-view-card-unavailable"))).toMatch("could not be drawn");
+  // Reject: a box first, nothing sent without a reason.
+  fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Reject" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are rejecting this plan.");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.click(screen.getByTestId("task-view-form-cancel"));
+  // Approve: pressed as Code offered it; Code asks for a reason, so the page does too.
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).not.toHaveProperty("values");
+  const why = await screen.findByTestId("task-view-approve-reason");
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Say why you are approving this plan.");
+  expect(pressed(fake)).toHaveLength(1);
+  fireEvent.change(within(why).getByRole("textbox"), { target: { value: "Reviewed the design." } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Approve" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(2); });
+  expect(pressed(fake)[1]!.body).toMatchObject({ values: { reason: "Reviewed the design." } });
+ });
+ it("an action Code sent with its own inputs opens those inputs as a form before any press", async () => {
+  const typed = { id: "plan.request-changes", label: "Request changes", allowed: true, inputs: { fields: [{ kind: "text", id: "note", label: "Tell Rovara what to change", required: true, max: 300 }] } };
+  const fake = draw(view("plan-approval", { secondary: [typed] }), async request => ({ status: 200, body: request.method === "POST" ? { done: true } : {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  expect(text(await screen.findByRole("alert"))).toMatch("Answer first: Tell Rovara what to change");
+  expect(pressed(fake)).toHaveLength(0);
+  fireEvent.change(screen.getByRole("textbox", { name: /Tell Rovara what to change/u }), { target: { value: "x" } });
+  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  await waitFor(() => { expect(pressed(fake)).toHaveLength(1); });
+  expect(pressed(fake)[0]!.body).toMatchObject({ values: { note: "x" } });
  });
  it("on a decision card the box closes after a send, and the echo stays on the page", async () => {
-  draw(view("plan-approval"), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 201, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent" } } } : { status: 200, body: {} }));
-  fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
+  draw(view("ready-to-merge"), async (request) => (request.method === "POST" && request.path.endsWith("/task-messages") ? { status: 201, body: { message: { messageId: "msg_1", source: "web", author: { developerId: "d", name: "A" }, text: "hi", at: "2026-12-10T20:00:00.000Z", state: "sent" } } } : { status: 200, body: {} }));
+  fireEvent.click(within(box()).getByRole("button", { name: "Ask for changes" }));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "please change the plan" } });
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   expect(text(await screen.findByTestId("message-sent"))).toBe("Sent. Rovara reads it at its next step.");
@@ -177,6 +226,13 @@ describe("the action box", () => {
   cleanup();
   draw(view("ready-to-merge", { ...growth, wait: { code: "QUESTION" } }));
   expect(document.querySelector("[data-testid=task-view-message]")).toBeNull();
+ });
+ it("a task whose first step has not started (Code says firstStepStarted false) draws the Stop Code offers beside nothing else, and the machine line", () => {
+  draw(view("working", { status: "queued", firstStepStarted: false, action: undefined, secondary: [{ id: "task.stop", label: "Stop", allowed: true, confirm: "Stop this task? The change so far is kept." }] }));
+  expect(actionLabels()).toEqual(["Stop"]);
+  expect(screen.getByTestId("machine-start")).toBeTruthy();
+  fireEvent.click(within(box()).getByRole("button", { name: "Stop" }));
+  expect(text(screen.getByTestId("task-view-confirm-box"))).toMatch("Stop this task?");
  });
  it("a task whose machine is starting shows the Stop Code offers", () => {
   draw(view("working", { secondary: [{ id: "task.stop", label: "Stop", allowed: true }] }));
