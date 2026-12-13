@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Combobox, Group, ScrollArea, Text, useCombobox } from "@mantine/core";
 import { Check, ChevronDown, Search } from "lucide-react";
 
@@ -29,14 +29,14 @@ export function SessionOptionMenu({ label, emptyLabel, icon, options, value, onC
  const shown = options.find(option => option.value === value)?.label ?? emptyLabel;
  const filter = search.trim().toLocaleLowerCase();
  const visible = options.filter(option => option.label.toLocaleLowerCase().includes(filter));
+ // What is typed decides what is listed AND what is highlighted: the first match is the highlighted one as soon as the list is filtered, so Enter, like a click on the top row, picks the project that was typed for
+ // and never the row that was first before the filter applied.
+ useEffect(() => { if (searchable && filter !== "") store.selectFirstOption(); }, [searchable, filter, store]);
+ const pick = (value: string) => { onChange?.(value); store.closeDropdown(); store.focusTarget(); };
 
  return <Combobox store={store} position="bottom-start" offset={5} withinPortal={false}
   radius="md" shadow="md" width={searchable ? "min(340px, calc(100vw - 40px))" : "min(220px, calc(100vw - 40px))"}
-  transitionProps={{ duration: 0 }} onOptionSubmit={next => {
-   onChange?.(next);
-   store.closeDropdown();
-   store.focusTarget();
-  }}>
+  transitionProps={{ duration: 0 }} onOptionSubmit={pick}>
   <Combobox.Target targetType="button" withExpandedAttribute>
    <Button type="button" variant="subtle" color="gray" c="var(--rv-text-muted)" size="compact-sm" fw={500} mih={30} maw="100%"
     aria-label={label + ": " + shown} leftSection={icon} rightSection={<ChevronDown size={12} aria-hidden="true" />}
@@ -49,7 +49,15 @@ export function SessionOptionMenu({ label, emptyLabel, icon, options, value, onC
     leftSection={<Search size={15} aria-hidden="true" />} onChange={event => {
      setSearch(event.currentTarget.value);
      store.updateSelectedOptionIndex();
-    }} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />}
+    }} onKeyDown={event => {
+     // Enter picks the highlighted match (the first one when nothing was moved to); with no match it does nothing.
+     if (event.key !== "Enter") return;
+     event.preventDefault();
+     const first = visible.find(option => !(option.disabled ?? false));
+     const highlighted = store.getSelectedOptionIndex();
+     const chosen = highlighted >= 0 ? visible.filter(option => !(option.disabled ?? false))[highlighted] ?? first : first;
+     if (chosen !== undefined && filter !== "") pick(chosen.value);
+    }} />}
    <ScrollArea.Autosize mah={244} scrollbars="y" type="auto">
     <Combobox.Options aria-label={label}>
      {visible.map(option => <Combobox.Option key={option.value} value={option.value} disabled={option.disabled ?? false}
