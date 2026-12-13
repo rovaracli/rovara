@@ -1299,6 +1299,9 @@ POST /v1/app/projects/{p}/answers/{a}/not-right | k | later | | answers | T
 GET /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
 PUT /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
 DELETE /v1/app/company/package-registries | k | later | | admin/connections/PrivatePackages | T
+GET /v1/app/company/connections | k | later | | connect/GenericConnections | T
+PUT /v1/app/company/connections/{c} | k | later | | connect/GenericConnections | T
+DELETE /v1/app/company/connections/{c} | k | later | | connect/GenericConnections | T
 GET /v1/app/company/system-runs | k | later | | wiki-setup | T
 PUT /v1/app/company/system-runs | k | later | | wiki-setup | T
 GET /v1/app/projects/{p}/setup-repair | k | later | | setup-repair | T

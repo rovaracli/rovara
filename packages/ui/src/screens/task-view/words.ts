@@ -52,9 +52,15 @@ export function stageMarks(view: Pick<OneTaskView, "stage" | "status">): StageMa
 }
 export const STAGE_MARK_WORDS: Readonly<Record<StageMark, string>> = { done: "done", current: "now", stopped: "stopped here", next: "not yet" };
 
-/** Where the task came from, as a person says it. A kind a newer Code adds (read as "unknown") is left out rather than guessed. */
-export function sourceWords(kind: TaskSourceKind | "unknown"): string | undefined {
- return ({ web: "on the web", slack: "in Slack", linear: "in Linear", github: "on GitHub", api: "through the API" } as Record<string, string>)[kind];
+/**
+ * Where the task came from, as a person says it. The five kinds that were always there keep their own words; any other source (Jira, and every source added after it) is said by the name Code gives it (`source.label`, one display name:
+ * "in Jira"). A kind a newer Code adds with no name (read as "unknown") is left out rather than guessed.
+ */
+export function sourceWords(source: { kind: TaskSourceKind | "unknown"; label?: string | undefined } | TaskSourceKind | "unknown"): string | undefined {
+ const kind = typeof source === "string" ? source : source.kind, label = typeof source === "string" ? undefined : source.label?.trim();
+ const known = ({ web: "on the web", slack: "in Slack", linear: "in Linear", github: "on GitHub", api: "through the API" } as Record<string, string>)[kind];
+ if (known !== undefined && !(kind === "api" && label !== undefined && label !== "" && label !== "API")) return known;
+ return label === undefined || label === "" ? undefined : `in ${label}`;
 }
 
 /** Dollars with cents, tabular. */
