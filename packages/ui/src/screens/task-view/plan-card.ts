@@ -3,7 +3,7 @@
 // else's approval. The shape and the fixed words are Code's, imported from the vendored contracts (they were mirrored here until the contracts were re-vendored at Code's op-integ-1211). The card is the task view's `card`, present only
 // while the task waits on the approval of its requirements, design or plan; when it should be there and is not, the view's `cardUnavailable` says why and the page says it (never a silent fallback).
 import type { FormField } from "./form-spec.js";
-import { PLAN_CARD_WORDS, type OneTaskView, type PlanCardApprovalField, type PlanCardRequirement, type PlanCardView } from "@agentx/contracts/web";
+import { PLAN_CARD_WORDS, TaskViewActionSchema, type OneTaskView, type PlanCardApprovalField, type PlanCardRequirement, type PlanCardView, type TaskViewAction } from "@agentx/contracts/web";
 
 export type PlanCard = PlanCardView;
 export type ApprovalField = PlanCardApprovalField;
@@ -38,7 +38,7 @@ export const CARD_WORDS = {
 } as const;
 
 /** One group of what approving the plan also approves (JOURNEY 1213, Fable J17): the setup changes it makes, the sign-up commands its signed-in checks run, the fake services Rovara drafted, the test services started for it. Code's finished sentences, drawn as sent. */
-export interface AlsoApprovingGroup { kind: string; title: string; lines: string[]; /** What approving this group does, said once under its lines. */ after?: string | undefined }
+export interface AlsoApprovingGroup { kind: string; title: string; lines: string[]; /** What approving this group does, said once under its lines. */ after?: string | undefined; /** The moves Code puts on the group (the AI behaviour checks' edit, delete and add), each read with Code's own action schema. */ actions?: TaskViewAction[] | undefined }
 /** Code's own bounds (`AlsoApprovingGroupSchema`: at most five groups, one per kind, and eight lines of 240 characters in each). Every line is drawn: approving the plan approves them, so none is cut to "and N more". */
 export const ALSO_APPROVING_LIMITS = { groups: 5, shown: 8, line: 240 } as const;
 const said = (value: unknown, max: number): string | undefined => (typeof value === "string" && value.trim() !== "" && value.length <= max ? value.trim() : undefined);
@@ -53,7 +53,9 @@ export function alsoApprovingOf(card: PlanCard): AlsoApprovingGroup[] {
   const group = entry as Record<string, unknown>, title = said(group["title"], 120), kind = said(group["kind"], 40) ?? "other";
   const lines = (Array.isArray(group["lines"]) ? group["lines"] : []).flatMap(line => { const one = said(line, ALSO_APPROVING_LIMITS.line); return one === undefined ? [] : [one]; });
   const after = said(group["after"], 400);
-  return title === undefined || lines.length === 0 ? [] : [{ kind, title, lines, ...(after === undefined ? {} : { after }) }];
+  // A group whose last input was deleted has no line left but still carries the moves (add): it is kept when it has actions.
+  const actions = (Array.isArray(group["actions"]) ? group["actions"] : []).flatMap((one): TaskViewAction[] => { const read = TaskViewActionSchema.safeParse(one); return read.success ? [read.data] : []; }).slice(0, 3);
+  return title === undefined || (lines.length === 0 && actions.length === 0) ? [] : [{ kind, title, lines, ...(after === undefined ? {} : { after }), ...(actions.length === 0 ? {} : { actions }) }];
  }).slice(0, ALSO_APPROVING_LIMITS.groups);
 }
 

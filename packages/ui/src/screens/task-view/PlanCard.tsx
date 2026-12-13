@@ -160,7 +160,9 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  const blocked = (card.problems?.length ?? 0) > 0 || card.approval.approveOffered === false, waiting = card.approval.state === "waiting_on";
  const relabelled = (action: TaskViewAction): TaskViewAction => (APPROVE.test(action.id) ? { ...action, label: planCardApproveLabel(card.kind) } : REQUEST_CHANGES.test(action.id) ? { ...action, label: PLAN_CARD_WORDS.askForChanges } : action);
  const approve = blocked || waiting ? undefined : actions.find(action => APPROVE.test(action.id));
- const checkMoves = actions.filter(action => PROMPT_CHECK_MOVE.test(action.id)), decisions = actions.filter(action => !PROMPT_CHECK_MOVE.test(action.id));
+ // Code's edit, delete and add ride on the card's `prompt_checks` group (`alsoApproving[].actions`); an older Code that sends them in the view's own action list is still read (the group's own win by id).
+ const groupMoves = alsoApprovingOf(card).filter(group => group.kind === "prompt_checks").flatMap(group => group.actions ?? []).filter(action => PROMPT_CHECK_MOVE.test(action.id));
+ const checkMoves = [...groupMoves, ...actions.filter(action => PROMPT_CHECK_MOVE.test(action.id) && !groupMoves.some(one => one.id === action.id))], decisions = actions.filter(action => !PROMPT_CHECK_MOVE.test(action.id));
  const primary = waiting ? undefined : approve ?? decisions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? decisions.find(action => !APPROVE.test(action.id));
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
  // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.

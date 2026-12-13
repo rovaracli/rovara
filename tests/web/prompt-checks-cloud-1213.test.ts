@@ -64,9 +64,14 @@ describe("the reader", () => {
   expect(["contains \"x\"", "does not contain \"@\"", "matches \"^ok\"", "valid JSON", "at most 400 characters"].map(isExactRule)).toEqual([true, true, true, true, true]);
   expect(["Offers a refund without asking.", "Does not contain secrets", "Contains no rude words"].map(isExactRule)).toEqual([false, false, false]);
  });
- it("finds Code's moves for the block by the ids it named, and leaves out one the view does not carry", () => {
+ it("finds Code's moves for the block by the ids it named; Cloud's own for Add a key (the project's AI screen) and Retry; Add checks only when Code carries it", () => {
   const actions = [move("retry-checks", "x"), move("checks.retry", "Retry"), move("project.add_ai_key", "Add a key")] as never[];
   expect(checkActionsOf(["add_ai_key", "retry", "add_prompt_checks"], actions).map(action => action.label)).toEqual(["Add a key", "Retry"]);
+  const own = checkActionsOf(["add_ai_key", "retry", "add_prompt_checks"], [], "My App");
+  expect(own.map(action => [action.id, action.label, action.href])).toEqual([["add_ai_key", "Add a key", "/app/admin/product-ai?project=My%20App&manage=1"], ["step.retry", "Retry", undefined]]);
+  // Code's action for the key is drawn with Code's words but still opens the project's AI screen, whatever address it sent.
+  expect(checkActionsOf(["add_ai_key"], actions, "p").map(action => [action.label, action.href])).toEqual([["Add a key", "/app/admin/product-ai?project=p&manage=1"]]);
+  expect(checkActionsOf(["add_prompt_checks"], actions, "p")).toEqual([]);
  });
  it("keeps a side's counts and drops one that does not add up", () => {
   const read = proofChecksOf({ promptChecks: checks({ cases: [caseOf({ old: { runs: 3, passes: 5 }, new: side(2, NEW_PASS.slice(0, 2)) })] }) })!;
@@ -171,6 +176,16 @@ describe("the Proof tab's AI behaviour checks", () => {
   draw(withChecks({ state: "not_run", why: "Couldn't check: the AI provider refused, throttled or was down.", actionIds: ["retry"], cases: [] }, keyMoves));
   expect(within(within(proofTab()).getByTestId("prompt-checks-proof")).getAllByRole("button").map(button => text(button))).toEqual(["Retry"]);
  });
+ it("draws Cloud's own Add a key (the project's AI screen) and Retry when the view carries neither", async () => {
+  const fake = draw(withChecks({ state: "not_run", why: "Couldn't check: no AI key is connected for this project.", actionIds: ["add_ai_key", "retry"], cases: [], judgeLine: undefined }));
+  const panel = within(proofTab()).getByTestId("prompt-checks-proof");
+  expect(within(panel).getAllByRole("button").map(button => text(button))).toEqual(["Add a key", "Retry"]);
+  fireEvent.click(within(panel).getByRole("button", { name: "Add a key" }));
+  await waitFor(() => { expect(fake.host.openExternal).toHaveBeenCalledWith(expect.stringMatching(/\/app\/admin\/product-ai\?project=Orders%20web&manage=1$/u)); });
+  expect(pressed(fake)).toEqual([]);
+  fireEvent.click(within(panel).getByRole("button", { name: "Retry" }));
+  await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
+ });
  it("says the unplanned change plainly, with Code's move to add checks", () => {
   draw(withChecks({ state: "unplanned", why: "AI behaviour changed (a model setting) and the plan had no prompt checks: not checked.", actionIds: ["add_prompt_checks"], cases: [] }, { secondary: [move("plan.add_prompt_checks", "Add AI behaviour checks")] }));
   const panel = within(proofTab()).getByTestId("prompt-checks-proof");
@@ -260,6 +275,18 @@ describe("the plan card's AI behaviour checks (the Also approving group of kind 
   fireEvent.click(within(screen.getByTestId("plan-card-prompt-check-moves")).getByRole("button", { name: "Add an input" }));
   expect(posts(fake)).toHaveLength(0);
   expect(text(screen.getByTestId("task-view-form").parentElement)).toMatch(/Answer first: The input/u);
+ });
+ it("reads the moves off the group itself (alsoApproving[].actions), with no copy in the view's own list; the group's win over a copy by id", () => {
+  draw(planView([{ ...GROUP, actions: [EDIT, DELETE, ADD] }], []));
+  const moves = screen.getByTestId("plan-card-prompt-check-moves");
+  expect(within(moves).getAllByRole("button").map(button => text(button))).toEqual(["Edit an input", "Delete an input", "Add an input"]);
+  cleanup();
+  draw(planView([{ ...GROUP, actions: [EDIT] }], [{ ...EDIT, label: "Edit (copy)" }, DELETE]));
+  expect(within(screen.getByTestId("plan-card-prompt-check-moves")).getAllByRole("button").map(button => text(button))).toEqual(["Edit an input", "Delete an input"]);
+ });
+ it("keeps a group with no line left when it still carries the moves, and drops an action it cannot read", () => {
+  draw(planView([{ kind: "prompt_checks", title: "AI behaviour checks", lines: [], actions: [ADD, { id: "", label: 3 }] }], []));
+  expect(within(screen.getByTestId("plan-card-prompt-check-moves")).getAllByRole("button").map(button => text(button))).toEqual(["Add an input"]);
  });
  it("keeps the moves when the last input was deleted: a heading and the moves, no empty list", () => {
   draw(planView([], [ADD]));
