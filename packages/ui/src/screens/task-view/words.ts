@@ -141,8 +141,8 @@ export function attemptsLine(attempts: number | undefined): string | undefined {
 }
 
 /** A time as "25 min ago" under a day, else the date in the reader's zone (copy rule 4). The time is the view's `updatedAt`: when the thing happened, never when the page read it (rule 5). */
-export function agoWords(iso: string, now: Date = new Date()): string {
- const at = Date.parse(iso);
+export function agoWords(iso: string | number, now: Date = new Date()): string {
+ const at = typeof iso === "number" ? iso : Date.parse(iso);
  if (Number.isNaN(at)) return "";
  const minutes = Math.max(0, Math.round((now.getTime() - at) / 60_000));
  if (minutes < 1) return "just now";

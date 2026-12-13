@@ -15,7 +15,7 @@ export function MachineStartNote({ startedAt, stop, now }: { startedAt: string |
  const clock = useClock(), line = machineStartWords(startedAt, now ?? clock), since = startedAt === undefined ? NaN : new Date(startedAt).getTime();
  return <Group gap={8} my={8} fz="xs" c="dimmed" role="status" data-testid="machine-start" data-slow={line.slow ? "true" : "false"}>
   <Box component="span" w={8} h={8} bg="var(--rv-accent)" opacity={0.6} aria-hidden="true" style={{ borderRadius: "50%" }} />
-  <span>{line.words}</span>{Number.isFinite(since) && <span data-testid="machine-start-since">Asked {agoWords(new Date(since).toISOString(), new Date(now ?? clock))}.</span>}
+  <span>{line.words}</span>{startedAt !== undefined && Number.isFinite(since) && <span data-testid="machine-start-since">Asked {agoWords(startedAt, new Date(now ?? clock))}.</span>}
   {line.slow && stop}
  </Group>;
 }
