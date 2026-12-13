@@ -142,7 +142,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
      <GitBranch size={14} aria-hidden="true" /><VisibleText text={repository.fullName} />
      <span className="rv-muted">(<VisibleText text={repository.defaultBranch} />)</span>
     </span>)}
-    {wikiTab && <Anchor component={Link} to={paths.projectWiki(project)} data-testid="project-wiki-link" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><BookOpen size={14} aria-hidden="true" />Wiki</Anchor>}
+    {wikiTab && <Anchor component={Link} to={paths.projectWiki(project)} c="var(--rv-text)" underline="always" data-testid="project-wiki-link" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><BookOpen size={14} aria-hidden="true" />Wiki</Anchor>}
     <ProjectChannels project={project} canEdit={data.you.canEditSettings} />
     {/* The role waits for who you are: showing the project role first and the company role a moment later was the flicker (Batch 1205G, gap 20). */}
     {role !== undefined && <Text span data-testid="project-role">You: {role}</Text>}

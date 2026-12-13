@@ -27,14 +27,15 @@ export function sectionsOf(blocks: readonly WikiBlock[]): Section[] {
 /** The address fragment a contents link points to: a section is named by its heading's block. */
 export const sectionAnchor = (id: string) => "wiki-section-" + id;
 
-function Marks({ marks, repositories }: { marks: readonly ViewMark[]; repositories: Repositories }) {
-  return <>{marks.map((mark) => <SourceMark key={mark.n} cite={mark} href={hostLink(repositories, mark)} />)}</>;
+/** The numbered marks of one block; a number that first appears in this block (`view.anchors`) carries the id the Sources list jumps to. */
+function Marks({ marks, repositories, view, blockId }: { marks: readonly ViewMark[]; repositories: Repositories; view: PageView; blockId: string }) {
+  return <>{marks.map((mark) => <SourceMark key={mark.n} cite={mark} href={hostLink(repositories, mark)} anchor={view.anchors.get(mark.n) === blockId} />)}</>;
 }
 
 /** A paragraph with its numbered marks after the sentence each rests on (all at the end when a sentence cannot be told apart in the text). */
 function Paragraph({ block, claims, view, repositories }: { block: Extract<WikiBlock, { kind: "paragraph" }>; claims: ReadonlyMap<string, WikiShownClaim>; view: PageView; repositories: Repositories }) {
   const pieces = placeMarks(block.text, block.claimIds, claims), stale = view.stale.has(block.blockId);
-  return <Text component="p" m={0} data-stale={stale || undefined} style={{ lineHeight: 1.6, overflowWrap: "anywhere" }}>{pieces.map((piece, index) => piece.kind === "text" ? <VisibleText key={index} text={piece.text} /> : <Fragment key={index}><Marks marks={((mark) => (mark === undefined ? [] : [mark]))(view.markOfClaim(piece.claimId))} repositories={repositories} /></Fragment>)}
+  return <Text component="p" m={0} data-stale={stale || undefined} style={{ lineHeight: 1.6, overflowWrap: "anywhere" }}>{pieces.map((piece, index) => piece.kind === "text" ? <VisibleText key={index} text={piece.text} /> : <Fragment key={index}><Marks marks={((mark) => (mark === undefined ? [] : [mark]))(view.markOfClaim(piece.claimId))} repositories={repositories} view={view} blockId={block.blockId} /></Fragment>)}
     {stale && <> <Chip icon="clock">May be out of date</Chip></>}</Text>;
 }
 
@@ -59,7 +60,7 @@ export function PageBody({ data, view, corrections, marked, project, repositorie
       const chip = disputed ? <Chip tone="attention">Disputed</Chip> : changed ? <Chip icon="clock">May be out of date</Chip> : missing ? <Chip icon="dash" dashed>Source not found</Chip> : found ? <Chip tone="ok">Sources found</Chip> : undefined;
       return <Box key={section.id} id={sectionAnchor(section.id)} style={{ scrollMarginTop: "var(--rv-space-6)" }}><Card level={3} {...(section.title === undefined ? {} : { title: section.title })} {...(disputed ? { tone: "attention" as const } : {})} {...(chip === undefined ? {} : { chip })}>
         {section.blocks.map((block) => block.kind === "paragraph" ? <Paragraph key={block.blockId} block={block} claims={claims} view={view} repositories={repositories} />
-          : block.kind === "diagram" ? <FlowDiagram key={block.blockId} source={block.mermaid} edges={view.edgesOf(block.blockId)} label={"Diagram" + (section.title === undefined ? "" : ": " + section.title)} marks={<Group gap={4} m={0} c="dimmed" style={{ fontSize: "var(--rv-font-sm)" }}><span>Sources</span><Marks marks={view.marksOfBlock(block.blockId)} repositories={repositories} /></Group>} />
+          : block.kind === "diagram" ? <FlowDiagram key={block.blockId} source={block.mermaid} edges={view.edgesOf(block.blockId)} label={"Diagram" + (section.title === undefined ? "" : ": " + section.title)} marks={<Group gap={4} m={0} c="dimmed" style={{ fontSize: "var(--rv-font-sm)" }}><span>Sources</span><Marks marks={view.marksOfBlock(block.blockId)} repositories={repositories} view={view} blockId={block.blockId} /></Group>} />
           : null)}
         {disputed && <Text size="sm" c="dimmed" m={0}>The section stays marked Disputed until a maintainer decides.</Text>}
         {corrections?.you.markWrong === true && mark.length > 0 && (marking === section.id

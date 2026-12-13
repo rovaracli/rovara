@@ -21,7 +21,8 @@ export class AskBox {
     this.box = page.getByTestId("ask-box");
     this.text = page.getByTestId("ask-box-text");
     this.submit = page.getByTestId("ask-box-submit");
-    this.answer = page.getByTestId("answer");
+    // The reader lists the person's earlier answers above the box (each one is an `answer` too): the one just asked is the last on the page.
+    this.answer = page.getByTestId("answer").last();
     this.error = page.getByTestId("ask-box-error");
     this.card = page.getByTestId("start-choice-card");
   }

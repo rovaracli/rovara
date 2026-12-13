@@ -141,6 +141,23 @@ describe("numbered source marks", () => {
       expect(document.getElementById(link.getAttribute("href")!.slice(1))).toBeTruthy();
     } finally { f.close(); }
   });
+  it("a source number in the right column jumps to the sentence it rests on: the mark is scrolled into view and focused", async () => {
+    const f = mount(), scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      const sources = (await screen.findByRole("region", { name: /^Sources \(/u }));
+      const jump = within(sources).getByRole("button", { name: "Go to source 1 in the text" });
+      const target = document.querySelector<HTMLElement>('[data-mark-anchor="1"]')!;
+      expect(target.getAttribute("aria-label")).toMatch(/^Source 1: /u);
+      // One drawing of a number carries the id, even when the number is shown twice (a paragraph and a diagram).
+      expect(document.querySelectorAll('[data-mark-anchor="1"]')).toHaveLength(1);
+      fireEvent.click(jump);
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(target);
+      // Every number in the list that is shown in the text can be reached the same way.
+      for (const button of within(sources).getAllByRole("button", { name: /^Go to source \d+ in the text$/u })) expect(document.querySelector(`[data-mark-anchor="${/\d+/u.exec(button.getAttribute("aria-label")!)![0]}"]`)).toBeTruthy();
+    } finally { f.close(); }
+  });
   it("a section that changed says it may be out of date, and a disputed claim marks its section", async () => {
     const f = mount();
     try {
@@ -224,6 +241,10 @@ describe("the settings drawer", () => {
       expect(within(drawer).getByText("Everyone with a role on this project can read the wiki.")).toBeTruthy();
       // The build row's own controls: the give-to-agents switch and Refresh now.
       expect(await within(drawer).findByRole("switch", { name: /Give the wiki to agents/u })).toBeTruthy();
+      // The build row is a card like Cost and Freshness (not bare text under them).
+      const buildCard = within(drawer).getByRole("heading", { name: "Build and upkeep" }).closest(".rv-wsr-card");
+      expect(buildCard).not.toBeNull();
+      expect(within(buildCard as HTMLElement).getByRole("switch", { name: /Give the wiki to agents/u })).toBeTruthy();
       fireEvent.click(within(drawer).getByRole("button", { name: "Close the wiki settings" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Wiki settings" })).toBeNull());
     } finally { f.close(); }

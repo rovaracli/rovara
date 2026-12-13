@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { ancestorsOf, buildTree, firstPage, inTreeOrder, needsLook } from "../../packages/ui/src/screens/wiki-reader/page-tree.js";
 import { placeMarks } from "../../packages/ui/src/screens/wiki-reader/marks.js";
-import { describeFlow, directionOf, flowFromEdges, layoutFlow, parseFlow, wrapLabel } from "../../packages/ui/src/screens/wiki-reader/flow-diagram.js";
+import { describeFlow, directionOf, flowFromEdges, labelWidth, layoutFlow, parseFlow, shortEdgeLabel, wrapLabel } from "../../packages/ui/src/screens/wiki-reader/flow-diagram.js";
 import { freshnessOf } from "../../packages/ui/src/screens/wiki-reader/freshness.js";
 import { pageViewOf } from "../../packages/ui/src/screens/wiki-reader/page-view.js";
 import { wikiIndex, wikiPage } from "./support/wiki-fixture.js";
@@ -55,6 +55,15 @@ describe("numbered marks in a paragraph", () => {
     expect(legacy.contents).toEqual(modern.contents);
     expect([...legacy.stale].sort()).toEqual([...modern.stale].sort());
     expect(modern.stale.size).toBeGreaterThan(0);
+  });
+  it("names the block that first shows each number, so the Sources list can jump to it (a number shown nowhere has no target)", () => {
+    const view = pageViewOf(wikiPage("p", "beacon-api--billing")!);
+    expect(view.anchors.size).toBeGreaterThan(0);
+    for (const [n, blockId] of view.anchors) { expect(view.marks.some((mark) => mark.n === n)).toBe(true); expect(blockId).toMatch(/\S/u); }
+    const overview = pageViewOf(wikiPage("p", "overview")!);
+    // A number only a diagram shows is anchored to the diagram's block.
+    const diagramBlock = wikiPage("p", "overview")!.page.blocks.find((block) => block.kind === "diagram");
+    if (diagramBlock !== undefined) for (const mark of overview.marksOfBlock(diagramBlock.blockId)) expect(overview.anchors.has(mark.n)).toBe(true);
   });
 });
 
@@ -110,6 +119,21 @@ describe("diagram reader", () => {
     expect(down.nodes.find((box) => box.node.id === "a")!.y).toBeLessThan(down.nodes.find((box) => box.node.id === "b")!.y);
     const back = layoutFlow(parseFlow("graph RL\n a --> b")!);
     expect(back.nodes.find((box) => box.node.id === "a")!.x).toBeGreaterThan(back.nodes.find((box) => box.node.id === "b")!.x);
+  });
+});
+
+describe("arrow labels", () => {
+  it("leave room between the boxes: a long label never sits on a box, and a very long one is cut but keeps its source number", () => {
+    const flow = flowFromEdges([{ from: "web", to: "api", label: "calls the public API over REST", mark: 6 }, { from: "api", to: "agents", label: "sends matching jobs", mark: 7 }], "LR")!, layout = layoutFlow(flow);
+    for (const placed of layout.edges) {
+      const at = placed.labelAt!, half = labelWidth(placed.edge.label!) / 2;
+      for (const box of layout.nodes) expect(at.x + half <= box.x || at.x - half >= box.x + box.w || at.y + 10 <= box.y || at.y - 10 >= box.y + box.h).toBe(true);
+    }
+    expect(shortEdgeLabel("short [2]")).toBe("short [2]");
+    const long = shortEdgeLabel("x".repeat(70) + " [12]");
+    expect(long.length).toBeLessThan(40);
+    expect(long.endsWith(" [12]")).toBe(true);
+    expect(long).toContain("…");
   });
 });
 

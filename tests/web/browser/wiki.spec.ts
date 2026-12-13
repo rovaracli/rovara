@@ -33,11 +33,15 @@ test("a numbered mark opens the exact file and lines; the right column lists the
   const wiki = new WikiPage(page);
   await wiki.open(PROJECT, "beacon-api--billing");
   await expect(wiki.heading("What it does")).toBeVisible();
-  await wiki.root.getByRole("button", { name: /^Source 1: /u }).click();
+  // A number can be shown more than once (two sentences resting on the same lines); the first one opens.
+  await wiki.root.getByRole("button", { name: /^Source 1: /u }).first().click();
   await expect(page.getByRole("dialog", { name: /^Source 1/u })).toContainText("beacon-api/src/billing/charge.ts");
   await page.keyboard.press("Escape");
   await expect(wiki.root.getByRole("region", { name: /^Sources \(/u })).toContainText("beacon-api/src/billing/charge.ts");
   await expect(wiki.root.getByRole("region", { name: "History" })).toBeVisible();
+  // A source number in the right column jumps to the sentence: its mark takes the focus.
+  await wiki.root.getByRole("region", { name: /^Sources \(/u }).getByRole("button", { name: "Go to source 3 in the text" }).click();
+  await expect(wiki.root.getByRole("button", { name: /^Source 3: /u })).toBeFocused();
 });
 
 test("a stale, not-found and marked-wrong claim says so on its section; pinned notes show with their approval", async ({ page }) => {
@@ -45,7 +49,8 @@ test("a stale, not-found and marked-wrong claim says so on its section; pinned n
   await wiki.open(PROJECT, "beacon-api--billing");
   await expect(wiki.section("What it does")).toContainText("Disputed");
   await expect(wiki.root.getByText("May be out of date").first()).toBeVisible();
-  await expect(wiki.root.getByText("Source not found").first()).toBeVisible();
+  // A section that is Disputed shows that chip alone; the missing source is still said in the Sources list (and in the mark's card).
+  await expect(wiki.root.getByRole("region", { name: /^Sources \(/u }).getByText("Not found", { exact: true })).toBeVisible();
   await expect(wiki.root.getByRole("group", { name: "Note from Priya" })).toContainText("Agents get it after a maintainer approves it, when the wiki is given to agents.");
   await expect(wiki.root.getByRole("group", { name: "Note from Sam" })).toContainText("Pinned for people, and for agents when the wiki is given to them.");
   // Priya is an administrator: she is offered the corrections (C1): one Mark wrong on each section that has an unmarked claim.

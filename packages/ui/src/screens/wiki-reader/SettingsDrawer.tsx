@@ -40,7 +40,7 @@ export function SettingsDrawer({ project, companyAdmin, opened, onClose }: { pro
           </Facts>
         </Card>
       </> : notServed ? null : <Notice role="status">The wiki settings could not be read just now.</Notice>}
-      <WikiChecklistRow project={project} companyAdmin={companyAdmin} bare startOpen {...(settings === undefined ? {} : { estimateLine: settings.estimate.line })} />
+      <Card title="Build and upkeep" level={3}><WikiChecklistRow project={project} companyAdmin={companyAdmin} bare startOpen {...(settings === undefined ? {} : { estimateLine: settings.estimate.line })} /></Card>
     </Stack>
   </Drawer>;
 }

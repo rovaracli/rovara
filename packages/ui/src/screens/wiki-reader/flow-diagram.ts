@@ -111,6 +111,15 @@ export interface Placed { node: FlowNode; x: number; y: number; w: number; h: nu
 export interface PlacedEdge { edge: FlowEdge; path: string; labelAt: { x: number; y: number } | undefined }
 export interface Layout { width: number; height: number; nodes: Placed[]; edges: PlacedEdge[] }
 
+/** The label as drawn on an arrow: long ones are cut (the whole label stays in the arrow's tooltip and in the diagram's text), a trailing source number "[3]" is always kept. */
+export function shortEdgeLabel(label: string): string {
+  const tail = /\s\[\d+\]$/u.exec(label)?.[0] ?? "", body = tail === "" ? label : label.slice(0, label.length - tail.length);
+  return body.length > 30 ? body.slice(0, 29).trimEnd() + "…" + tail : label;
+}
+const LABEL_CHAR = 6.8, LABEL_PAD = 10;
+/** The width the label's box takes on the picture. */
+export const labelWidth = (label: string) => shortEdgeLabel(label).length * LABEL_CHAR + LABEL_PAD;
+
 const CHAR = 7, PAD_X = 14, LINE = 16, PAD_Y = 10, GAP_MAIN = 72, GAP_CROSS = 26, MARGIN = 12;
 const sizeOf = (node: FlowNode) => ({ w: Math.max(72, Math.max(...node.lines.map((line) => line.length)) * CHAR + PAD_X * 2), h: node.lines.length * LINE + PAD_Y * 2 });
 
@@ -150,6 +159,16 @@ export function layoutFlow(flow: Flow): Layout {
   const main = rows.map((column) => Math.max(...column.map((node) => (horizontal ? sizes.get(node.id)!.w : sizes.get(node.id)!.h))));
   const cross = rows.map((column) => column.reduce((total, node) => total + (horizontal ? sizes.get(node.id)!.h : sizes.get(node.id)!.w), 0) + GAP_CROSS * (column.length - 1));
   const widest = Math.max(...cross);
+  // The room between two layers: at least GAP_MAIN, and wide enough for the longest arrow label that crosses it when the flow runs sideways (the label sits mid-way, between the boxes, never on them).
+  const gaps = rows.map((_, index) => {
+    if (!horizontal) return GAP_MAIN;
+    let widest = 0;
+    for (const edge of flow.edges) {
+      const from = layer.get(edge.from) ?? 0, to = layer.get(edge.to) ?? 0;
+      if (edge.label !== undefined && from !== to && Math.min(from, to) === index) widest = Math.max(widest, labelWidth(edge.label));
+    }
+    return Math.max(GAP_MAIN, widest + 48);
+  });
   const placed = new Map<string, Placed>();
   let along = MARGIN;
   rows.forEach((column, index) => {
@@ -160,9 +179,9 @@ export function layoutFlow(flow: Flow): Layout {
       placed.set(node.id, { node, x, y, w: size.w, h: size.h });
       across += (horizontal ? size.h : size.w) + GAP_CROSS;
     }
-    along += main[index]! + GAP_MAIN;
+    along += main[index]! + gaps[index]!;
   });
-  const total = along - GAP_MAIN + MARGIN, span = widest + MARGIN * 2;
+  const total = along - (gaps[rows.length - 1] ?? GAP_MAIN) + MARGIN, span = widest + MARGIN * 2;
   let width = horizontal ? total : span, height = horizontal ? span : total;
   // RL and BT run the other way: mirror the finished picture.
   const mirror = flow.direction === "RL" || flow.direction === "BT";

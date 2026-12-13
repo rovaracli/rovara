@@ -10,7 +10,7 @@ const LOOK_WORDS = { disputed: "Disputed", changed: "May be out of date" } as co
 const plainList = { listStyle: "none", margin: 0, padding: 0 } as const;
 
 function Branch({ nodes, selected, href, closed, toggle, depth }: { nodes: readonly TreeNode[]; selected: string | undefined; href: (page: WikiIndexEntry) => string; closed: ReadonlySet<string>; toggle: (pageId: string) => void; depth: number }) {
-  return <Box component="ul" style={{ ...plainList, ...(depth === 0 ? {} : { paddingInlineStart: "var(--rv-space-4)" }) }} {...(depth === 0 ? {} : { role: "group" })}>{nodes.map(({ page, children }) => {
+  return <Box component="ul" style={{ ...plainList, ...(depth === 0 ? {} : { paddingInlineStart: "var(--rv-space-4)" }) }}>{nodes.map(({ page, children }) => {
     const look = needsLook(page), open = !closed.has(page.pageId), current = page.pageId === selected, kids = `wiki-kids-${page.pageId}`;
     return <li key={page.pageId}>
       <Group gap={4} wrap="nowrap" align="center" mih={32} style={{ borderRadius: "var(--rv-radius-sm)", background: current ? "var(--rv-bg-sunken)" : undefined }}>

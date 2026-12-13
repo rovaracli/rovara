@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Anchor, Box, Button as MantineButton, Flex, Group, Paper, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -91,7 +91,7 @@ export function WikiReader() {
         <Title order={1} size="h2">Wiki</Title>
         <Box component="form" role="search" onSubmit={(event) => { event.preventDefault(); }} style={{ flex: "1 1 220px", minWidth: 0, maxWidth: 420 }}><Search value={search} onChange={setSearch} /></Box>
         <Group gap="xs" ml="auto" wrap="wrap">
-          <MantineButton component={Link} variant="default" to={view === "ask" ? pageHref({ pageId: selected ?? "" }) : href({ ...(selected === undefined ? {} : { page: selected }), view: "ask" })} data-testid="wiki-ask-open" aria-expanded={view === "ask"}>Ask</MantineButton>
+          <MantineButton component={Link} variant={view === "ask" ? "light" : "default"} to={view === "ask" ? pageHref({ pageId: selected ?? "" }) : href({ ...(selected === undefined ? {} : { page: selected }), view: "ask" })} data-testid="wiki-ask-open" {...(view === "ask" ? { "aria-current": "true" as const } : {})}>Ask</MantineButton>
           {build !== undefined && <RefreshNow project={project} build={build} fresh={fresh} />}
           {canManage && <Button onClick={() => { setSettings(true); }} data-testid="wiki-settings-open" aria-haspopup="dialog">Settings</Button>}
         </Group>
@@ -101,9 +101,9 @@ export function WikiReader() {
     </Stack>
     {noWiki ? <EmptyWiki build={build} canBuild={canManage} onOpenSettings={() => { setSettings(true); }} ended={index.lastBuild !== undefined && index.lastBuild.state !== "running" && index.lastBuild.state !== "done" ? "The last build stopped before any page was written." : undefined} /> : <Flex direction={wide ? "row" : "column"} gap="lg" align="flex-start">
       <Box miw={0} w={wide ? 250 : "100%"} style={{ flex: wide ? "0 0 250px" : undefined, ...(wide ? { position: "sticky", top: "var(--rv-space-4)", maxHeight: "calc(100vh - var(--rv-space-7))", overflow: "auto" } : {}) }}>
-        {wide ? pagesColumn : <Box component="details"><Text component="summary" fw={600} mih={44} style={{ cursor: "pointer", display: "flex", alignItems: "center" }}>Pages</Text>{pagesColumn}</Box>}
+        {wide ? pagesColumn : <PagesDisclosure selected={selected}>{pagesColumn}</PagesDisclosure>}
       </Box>
-      <Stack component="section" id="wiki-main" aria-label="Wiki page" gap="md" miw={0} style={{ flex: "1 1 0" }}>
+      <Stack component="section" id="wiki-main" aria-label="Wiki page" gap="md" miw={0} w={wide ? undefined : "100%"} style={{ flex: "1 1 0" }}>
         {view === "ask" && <AskPanel project={project} page={selectedEntry === undefined ? undefined : { pageId: selectedEntry.pageId, title: selectedEntry.title }} closeHref={selected === undefined ? "?" : pageHref({ pageId: selected })} />}
         {lists ? (canOpen ? <WikiCorrectionsReadScreen view={view as "disputed" | "gaps"} canResolve={canResolve} /> : first === undefined ? <HeldLine back={back}>Can&apos;t tell yet.</HeldLine> : <ReadState read={{ ...permission, isFetching: permission.refetching }} back={back}><HeldLine back={back}>This list isn&apos;t available to you.</HeldLine></ReadState>)
           : typed !== "" ? <SearchResults typed={typed} wanted={wanted} found={found} pages={index.pages} href={pageHref} onClear={() => { setSearch(""); }} />
@@ -113,6 +113,13 @@ export function WikiReader() {
     </Flex>}
     <SettingsDrawer project={project} companyAdmin={companyAdmin} opened={settings} onClose={() => { setSettings(false); void buildRead.refetch(); }} />
   </Stack>}</ReadState>;
+}
+
+/** The page tree on a narrow screen: folded under "Pages", and folded again once a page is chosen so the page itself is what shows. */
+function PagesDisclosure({ selected, children }: { selected: string | undefined; children: ReactNode }) {
+  const [open, setOpen] = useState(false), [seen, setSeen] = useState(selected);
+  if (seen !== selected) { setSeen(selected); setOpen(false); }
+  return <Box component="details" open={open} onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => { setOpen(event.currentTarget.open); }}><Text component="summary" fw={600} mih={44} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={open ? "m4 6 4 4 4-4" : "m6 4 4 4-4 4"} /></svg>Pages</Text>{children}</Box>;
 }
 
 function PagesColumn({ groups, selected, href, canSee, hrefs }: { groups: ReturnType<typeof groupsOf>; selected: string | undefined; href: (page: Pick<WikiIndexEntry, "pageId">) => string; canSee: boolean; hrefs: { disputed: string; gaps: string } }) {

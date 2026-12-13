@@ -1,5 +1,5 @@
 import { Anchor, Code, Popover, Stack, Text, UnstyledButton } from "@mantine/core";
-import type { ViewMark } from "./page-view.js";
+import { MARK_ANCHOR, type ViewMark } from "./page-view.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { T } from "../project/wiki/wiki-text.js";
 
@@ -12,10 +12,10 @@ const BORDER = { found: "var(--rv-border-medium)", changed: "var(--rv-status-nee
  * A small number after the sentence it supports. Pressing it opens the exact place: repository, file, the lines and the commit they were read at, with a link to the code host
  * (built only from the project's own repository, never from wiki text). The same numbers list under Sources in the right column.
  */
-export function SourceMark({ cite, href }: { cite: ViewMark; href: string | undefined }) {
-  return <Popover width={320} position="bottom" withArrow shadow="md" withinPortal keepMounted={false} transitionProps={{ duration: 0 }}>
+export function SourceMark({ cite, href, anchor = false }: { cite: ViewMark; href: string | undefined; /** The first drawing of this number in the page: the Sources list jumps here. */ anchor?: boolean }) {
+  return <Popover width="min(320px, 90vw)" position="bottom" withArrow shadow="md" withinPortal keepMounted={false} transitionProps={{ duration: 0 }}>
     <Popover.Target>
-      <UnstyledButton data-source={cite.source} aria-label={`Source ${String(cite.n)}: ${citeFile(cite)}, ${citeLines(cite)}`}
+      <UnstyledButton {...(anchor ? { [MARK_ANCHOR]: String(cite.n) } : {})} data-source={cite.source} aria-label={`Source ${String(cite.n)}: ${citeFile(cite)}, ${citeLines(cite)}`}
         style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: "1.7em", height: "1.5em", marginInline: ".15em .2em", padding: "0 .25em", border: `1px ${cite.source === "not_found" ? "dashed" : "solid"} ${BORDER[cite.source]}`, borderRadius: "var(--rv-radius-sm)", background: "var(--rv-bg-raised)", color: "var(--rv-text)", font: "600 var(--rv-font-xs)/1 var(--rv-font-ui)", verticalAlign: ".1em" }}>[{cite.n}]</UnstyledButton>
     </Popover.Target>
     <Popover.Dropdown role="dialog" aria-label={`Source ${String(cite.n)}`}>

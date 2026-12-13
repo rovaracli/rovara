@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Box, Text } from "@mantine/core";
-import { describeFlow, directionOf, flowFromEdges, layoutFlow, parseFlow, type DiagramEdgeLike } from "./flow-diagram.js";
+import { describeFlow, directionOf, flowFromEdges, labelWidth, layoutFlow, parseFlow, shortEdgeLabel, type DiagramEdgeLike } from "./flow-diagram.js";
 
 const STROKE = "var(--rv-border-strong, var(--rv-border-medium))";
 const FONT = "var(--rv-font-ui)";
@@ -14,12 +14,12 @@ export function FlowDiagram({ source, edges, label, marks }: { source: string; /
   const id = useId(), arrow = "wiki-arrow-" + id.replace(/[^A-Za-z0-9_-]/gu, "");
   return <Box component="figure" m={0} data-testid="wiki-diagram" style={{ display: "flex", flexDirection: "column", gap: "var(--rv-space-3)", minWidth: 0 }}>
     {flow !== undefined && layout !== undefined ? <>
-      <Box style={{ overflow: "auto", border: "1px solid var(--rv-border)", borderRadius: "var(--rv-radius-md)", background: "var(--rv-bg)", padding: "var(--rv-space-3)" }}>
+      <Box tabIndex={0} role="group" aria-label={label + ", scrollable picture"} style={{ overflow: "auto", maxWidth: "100%", border: "1px solid var(--rv-border)", borderRadius: "var(--rv-radius-md)", background: "var(--rv-bg)", padding: "var(--rv-space-3)" }}>
         <svg viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`} width={layout.width} height={layout.height} role="img" aria-label={label + ". " + describeFlow(flow).join(". ") + "."} focusable="false" style={{ display: "block", maxWidth: "none" }}>
           <defs><marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="var(--rv-text-muted)" /></marker></defs>
           {layout.edges.map(({ edge, path, labelAt }, index) => <g key={index} data-edge={edge.style}>
             <path d={path} fill="none" stroke="var(--rv-text-muted)" strokeWidth={edge.style === "thick" ? 2.4 : 1.4} {...(edge.style === "dotted" ? { strokeDasharray: "4 3" } : {})} markerEnd={`url(#${arrow})`} />
-            {labelAt !== undefined && edge.label !== undefined && <g><rect x={labelAt.x - edge.label.length * 3.4 - 5} y={labelAt.y - 10} width={edge.label.length * 6.8 + 10} height={20} rx={4} fill="var(--rv-bg)" stroke="var(--rv-border)" /><text x={labelAt.x} y={labelAt.y + 4} textAnchor="middle" fill="var(--rv-text-muted)" fontSize={12} fontFamily={FONT}>{edge.label}</text></g>}
+            {labelAt !== undefined && edge.label !== undefined && <g><title>{edge.label}</title><rect x={labelAt.x - labelWidth(edge.label) / 2} y={labelAt.y - 10} width={labelWidth(edge.label)} height={20} rx={4} fill="var(--rv-bg)" stroke="var(--rv-border)" /><text x={labelAt.x} y={labelAt.y + 4} textAnchor="middle" fill="var(--rv-text-muted)" fontSize={12} fontFamily={FONT}>{shortEdgeLabel(edge.label)}</text></g>}
           </g>)}
           {layout.nodes.map(({ node, x, y, w, h }) => <g key={node.id} data-node={node.shape}>
             <title>{node.label}</title>
