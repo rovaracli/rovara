@@ -109,15 +109,19 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  const [held, setHeld] = useState<PressPending>(), [note, setNote] = useState<string>();
  // The fields a held confirm asks for (Close with unpublished work: discard it or not): the answers, and the answers the held confirm was made for. A change asks Code again, so the confirm and its digest always belong to the values the person sees.
  const [confirmAnswers, setConfirmAnswers] = useState<FormAnswers>({}), madeFor = useRef("");
+ // The inputs the button's own form already sent with the press ("Approve anyway": the reason and the tick). Code repeats the move's whole form with its confirm; those inputs are answered, so the confirm never asks for them a second time.
+ const [sent, setSent] = useState<string[]>([]), [formError, setFormError] = useState(false);
  useEffect(() => { if (asking) confirmRef.current?.focus(); }, [asking]);
  useEffect(() => { if (note === undefined) return;const clear = setTimeout(() => { setNote(undefined); }, 4000);return () => { clearTimeout(clear); }; }, [note]);
- const confirmFields = held?.kind === "confirm" ? held.fields ?? [] : [];
+ // "Answer first: ..." said beside the button goes away as soon as the form is whole (the tick is set, the reason is typed): it must not stay red under a button that would now go through.
+ const formGiven = formError ? form?.() : undefined, shownError = formError && (formGiven === undefined || !("missing" in formGiven)) ? undefined : error;
+ const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !sent.includes(field.id)) : [];
  async function go(confirmedAsked = false, answers: FormAnswers = confirmAnswers) {
   // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
   if (form === undefined && needsWords(action)) { onWords();return; }
   // The form (a plan approval's reason and acceptances) must be whole before anything is sent; what is missing is said beside the button.
   const given = form?.();
-  if (given !== undefined && "missing" in given) { setError(given.missing);return; }
+  if (given !== undefined && "missing" in given) { setFormError(true);setError(given.missing);return; }
   // The fields of the held confirm are part of the press: whole before it is sent, and a yes counts only for the values its confirm was made for.
   let confirmed = confirmedAsked, extra: FormValues = {};
   if (held?.kind === "confirm" && confirmFields.length > 0) {
@@ -127,9 +131,10 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
    if (confirmed && JSON.stringify(extra) !== madeFor.current) confirmed = false;
   }
   const values = { ...(given?.values ?? {}), ...extra };
+  if (given !== undefined) setSent(Object.keys(given.values));
   // The yes to a confirm counts only for the confirm Code showed: its digest goes back with the press.
   const digest = confirmed && held?.kind === "confirm" ? held.digest : undefined, keepAsking = held?.kind === "confirm" && !confirmedAsked;
-  setBusy(true);setError(undefined);if (!keepAsking) setAsking(false);setNote(undefined);
+  setBusy(true);setFormError(false);setError(undefined);if (!keepAsking) setAsking(false);setNote(undefined);
   try {
    const answer = await presser.press(action, confirmed, { ...(digest === undefined ? {} : { confirmDigest: digest }), ...(Object.keys(values).length === 0 ? {} : { values }) });
    setHeld(answer?.pending);
@@ -150,23 +155,24 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  const danger = held?.kind === "confirm" && held.lines?.danger === true, title = held?.kind === "confirm" ? held.title ?? titleOf(action) : titleOf(action);
  // A change to a field of the held confirm: a choice or a tick is a finished answer, so Code is asked again at once; a typed line when the person leaves it.
  const onConfirmField = (id: string, value: string | string[], settled: boolean) => { const next = { ...confirmAnswers, [id]: value };setConfirmAnswers(next);if (settled && !busy) void go(false, next); };
- return <Flex component="span" direction={wide ? "column" : "row"} wrap="wrap" align={wide ? "stretch" : "center"} gap={8} data-primary={primary || undefined}>
+ // A confirm drawn in a row of buttons (a task with no card, such as one still starting: Stop beside Close) takes its own full line, so it can never sit over the button beside it.
+ return <Flex component="span" direction={wide ? "column" : "row"} wrap="wrap" align={wide ? "stretch" : "center"} gap={8} data-primary={primary || undefined} {...(asking && !wide ? { style: { flex: "1 1 100%", minWidth: 0 }, "data-asking": "" } : {})}>
   {asking
    ? <Paper withBorder p={12} bg="color-mix(in srgb, var(--rv-status-needs-you) 8%, var(--rv-bg-raised))" bd={`1px solid ${danger ? "var(--rv-status-failed)" : "var(--rv-status-needs-you)"}`} role="group" aria-label={"Confirm " + (title ?? action.label)} data-danger={danger ? "" : undefined} data-testid="task-view-confirm-box">
     <Stack gap={8}>
      {held?.kind === "confirm" && held.changed === true && <Text size="xs" role="status" data-testid="task-view-confirm-changed">{CONFIRM_CHANGED_WORDS}</Text>}
      {held?.kind === "confirm" && held.lines !== undefined ? <ConfirmList lines={held.lines} /> : <>{title !== undefined && <Text inherit fw={600}><VisibleText text={title} /></Text>}<Text size="xs"><VisibleText text={confirmWords} /></Text></>}
      {confirmFields.length > 0 && <Stack gap={8} data-testid="task-view-confirm-form"><FormFields fields={confirmFields} answers={confirmAnswers} onChange={onConfirmField} testId={id => `task-view-confirm-field-${id}`} compact /></Stack>}
-     {error !== undefined && <Text size="xs" role="alert" c="var(--rv-danger)" data-testid="task-view-confirm-error"><VisibleText text={error} /></Text>}
+     {shownError !== undefined && <Text size="xs" role="alert" c="var(--rv-danger)" data-testid="task-view-confirm-error"><VisibleText text={shownError} /></Text>}
      <Stack gap={6}>
       <Button ref={confirmRef} variant={variant} pending={busy} pendingLabel={action.label + "…"} onClick={() => { void go(confirmedPress); }} data-testid="task-view-confirm" style={{ width: "100%" }}>{held?.kind === "confirm" ? held.lines?.button ?? action.label : action.label}</Button>
       <Button variant="quiet" onClick={() => { setAsking(false);setHeld(undefined);setConfirmAnswers({});setError(undefined); }} style={{ width: "100%" }}>{CARD_WORDS.goBack}</Button>
      </Stack>
     </Stack>
    </Paper>
-   : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={error === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id} {...full}
-    onClick={() => { if (action.confirm !== undefined && (form !== undefined || !needsWords(action))) { const given = form?.();if (given !== undefined && "missing" in given) { setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
-  {error !== undefined && !asking && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><VisibleText text={error} /></Text>}
+   : <Button variant={variant} pending={busy} pendingLabel={action.label + "…"} aria-describedby={shownError === undefined ? undefined : errorId} data-testid="task-view-action" data-action={action.id} {...full}
+    onClick={() => { if (action.confirm !== undefined && (form !== undefined || !needsWords(action))) { const given = form?.();if (given !== undefined && "missing" in given) { setFormError(true);setError(given.missing);return; }setError(undefined);setAsking(true); } else void go(); }}>{action.label}</Button>}
+  {shownError !== undefined && !asking && <Text span id={errorId} role="alert" size="xs" c="var(--rv-danger)"><VisibleText text={shownError} /></Text>}
   {held?.kind === "approval" && <Text span display="block" mt={6} size="sm" c="var(--rv-text)" role="status" data-testid="task-view-approval">{approvalWords(held)}{held.words !== undefined && <> <VisibleText text={held.words} /></>}</Text>}
   {note !== undefined && <Text span inherit c="dimmed" role="status" data-testid="task-view-done">{note}</Text>}
  </Flex>;

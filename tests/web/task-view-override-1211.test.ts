@@ -131,7 +131,9 @@ describe("the recorded override lines and Code's own refusal words", () => {
 
 describe("Approve anyway", () => {
  it("is offered beside Ask for changes while the plan check locks Approve; its reason and tick open on press, then Code's danger confirm lists the problems", async () => {
-  const confirm = { status: 200, body: { pending: { kind: "confirm", words: "Approve anyway", digest: "b".repeat(32), lines: { title: "Approve anyway", lines: ["The plan check found problems that would stop the build.", "- Requirement 3 is a permission rule and has no check."], button: "Approve anyway", danger: true } } } };
+  const confirm = { status: 200, body: { pending: { kind: "confirm", words: "Approve anyway", digest: "b".repeat(32), lines: { title: "Approve anyway", lines: ["The plan check found problems that would stop the build.", "- Requirement 3 is a permission rule and has no check."], button: "Approve anyway", danger: true },
+   // Code repeats the move's whole form with its confirm: the two inputs the person already answered must not be asked a second time (beta 12-13: a second stacked form, and the press never confirmed).
+   fields: [{ kind: "text", id: "override_reason", label: "Why go past this?", required: true, multiline: true }, { kind: "choice", id: "problems_seen", label: "Problems the plan check found", required: true, checkbox: true, options: [{ value: "2", label: "I saw 2 problems" }] }] } } };
   const fake = draw(view("mock-02b-approve-anyway"), [confirm, { status: 200, body: { done: true } }]);
   const column = screen.getByTestId("task-view-decision");
   // No Approve at all; Ask for changes is the primary button; the override's own fields are not drawn until Approve anyway is pressed.
@@ -153,12 +155,14 @@ describe("Approve anyway", () => {
   const box = await screen.findByTestId("task-view-confirm-box");
   expect(box.getAttribute("data-danger")).toBe("");
   expect(within(box).getByText("Requirement 3 is a permission rule and has no check.")).toBeTruthy();
+  expect(within(box).queryByTestId("task-view-confirm-form")).toBeNull();
+  expect(screen.getAllByRole("textbox")).toHaveLength(1);
   await waitFor(() => { expect(actionPosts(fake)).toHaveLength(1); });
   expect(actionPosts(fake)[0]!.path).toMatch(/\/actions\/plan\.approve-anyway$/u);
   expect(actionPosts(fake)[0]!.body).toMatchObject({ values: { override_reason: "The billing edit is a known follow-up Dana approved in the thread.", problems_seen: "2" } });
   fireEvent.click(within(box).getByTestId("task-view-confirm"));
   await waitFor(() => { expect(actionPosts(fake)).toHaveLength(2); });
-  expect(actionPosts(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: "b".repeat(32) });
+  expect(actionPosts(fake)[1]!.body).toMatchObject({ confirmed: true, confirmDigest: "b".repeat(32), values: { override_reason: "The billing edit is a known follow-up Dana approved in the thread.", problems_seen: "2" } });
  });
  it("an ordinary approval never draws or sends the override's two inputs", async () => {
   const card = VIEWS["mock-01-plan-approval"]!["card"] as { approval?: object };
