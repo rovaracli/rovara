@@ -8,6 +8,12 @@ export declare const ANSWER_LIMITS: {
     readonly codeFiles: 6;
     /** Lines of one code read. */
     readonly linesPerRead: 200;
+    /** `code_find` lookups (path and name search) one answer may make, the paths one shows, and the repository entries one search looks through. */
+    readonly codeFinds: 3;
+    readonly findHits: 20;
+    readonly findScanEntries: 20000;
+    /** The files a `code_find` lists by TEXT (the code host's own search, one request per repository). */
+    readonly findTextHits: 10;
     /** A code line longer than this is cut. */
     readonly lineChars: 400;
     /** One tool result, in UTF-8 bytes, after framing is applied to the text. */
@@ -55,6 +61,7 @@ export declare const AnswerRequestSchema: z.ZodObject<{
     }>>;
     context: z.ZodOptional<z.ZodString>;
     taskId: z.ZodOptional<z.ZodString>;
+    pageId: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type AnswerRequest = z.infer<typeof AnswerRequestSchema>;
 /** `not_set_up`: no model is set up here (hosted: the gateway's answers purpose is not wired yet). Nothing was spent, nothing was recorded, and no action is offered. */
@@ -158,6 +165,37 @@ export declare const AnswerResponseSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type AnswerResponse = z.infer<typeof AnswerResponseSchema>;
+/** GET /v1/app/projects/{project}/wiki/answers: this person's own retained questions on the project (any channel, not tied to a task), newest first. */
+export declare const AnswerListResponseSchema: z.ZodObject<{
+    entries: z.ZodArray<z.ZodObject<{
+        answerId: z.ZodString;
+        threadId: z.ZodOptional<z.ZodString>;
+        question: z.ZodString;
+        answer: z.ZodString;
+        outcome: z.ZodEnum<{
+            answered: "answered";
+            not_found: "not_found";
+            partly: "partly";
+        }>;
+        createdAt: z.ZodString;
+        sources: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+            n: z.ZodNumber;
+            repo: z.ZodString;
+            path: z.ZodString;
+            line: z.ZodNumber;
+            lineEnd: z.ZodOptional<z.ZodNumber>;
+            commit: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            n: z.ZodNumber;
+            kind: z.ZodLiteral<"task_state">;
+            taskId: z.ZodString;
+            quote: z.ZodString;
+        }, z.core.$strict>]>>;
+        wikiPages: z.ZodArray<z.ZodString>;
+    }, z.core.$strict>>;
+    more: z.ZodBoolean;
+}, z.core.$strict>;
+export type AnswerListResponse = z.infer<typeof AnswerListResponseSchema>;
 /** GET /v1/app/projects/{project}/tasks/{taskId}/answers: only this asker's retained turns. */
 export declare const AnswerHistoryResponseSchema: z.ZodObject<{
     entries: z.ZodArray<z.ZodObject<{

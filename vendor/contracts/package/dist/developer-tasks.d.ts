@@ -147,9 +147,9 @@ export declare const DeveloperTaskRunViewSchema: z.ZodObject<{
 export declare const TASK_MESSAGE_MAX_CHARS = 2000;
 /** Where a message stands: `sent` (saved, Rovara has not read it yet), `seen` (Rovara read it at a step: `seenAt`), `answered` (Rovara also replied to it as a question). */
 export declare const TaskMessageStateSchema: z.ZodEnum<{
+    seen: "seen";
     sent: "sent";
     answered: "answered";
-    seen: "seen";
 }>;
 /** The channel a message came from: the website, a Slack thread or a Linear issue. */
 export declare const TaskMessageSourceSchema: z.ZodEnum<{
@@ -175,9 +175,9 @@ export declare const TaskMessageViewSchema: z.ZodObject<{
     text: z.ZodString;
     at: z.ZodString;
     state: z.ZodEnum<{
+        seen: "seen";
         sent: "sent";
         answered: "answered";
-        seen: "seen";
     }>;
     seenAt: z.ZodOptional<z.ZodString>;
     answeredAt: z.ZodOptional<z.ZodString>;
@@ -323,9 +323,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         text: z.ZodString;
         at: z.ZodString;
         state: z.ZodEnum<{
+            seen: "seen";
             sent: "sent";
             answered: "answered";
-            seen: "seen";
         }>;
         seenAt: z.ZodOptional<z.ZodString>;
         answeredAt: z.ZodOptional<z.ZodString>;
@@ -813,6 +813,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 missingSecrets: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 outputTail: z.ZodOptional<z.ZodString>;
                 madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+                proofNote: z.ZodOptional<z.ZodString>;
+                docsFake: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             reviewOnly: z.ZodOptional<z.ZodBoolean>;
             agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{
@@ -836,8 +838,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 PASS: "PASS";
+                INTERRUPTED: "INTERRUPTED";
                 FINDINGS: "FINDINGS";
             }>;
             failureReason: z.ZodOptional<z.ZodEnum<{
@@ -3114,6 +3116,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             }>>;
             passedTests: z.ZodOptional<z.ZodNumber>;
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+            proofNote: z.ZodOptional<z.ZodString>;
+            docsFake: z.ZodOptional<z.ZodString>;
             detail: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
@@ -3232,7 +3236,21 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 blocking: z.ZodBoolean;
             }, z.core.$strict>>;
             ranAt: z.ZodOptional<z.ZodString>;
+            verdict: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                fakes: "fakes";
+                setup_change: "setup_change";
+                sign_up_setup: "sign_up_setup";
+                test_services: "test_services";
+                prompt_checks: "prompt_checks";
+            }>;
+            title: z.ZodString;
+            lines: z.ZodArray<z.ZodString>;
+            after: z.ZodOptional<z.ZodString>;
+            actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+        }, z.core.$strict>>>;
         nextStep: z.ZodString;
         characters: z.ZodNumber;
         fullCharacters: z.ZodNumber;

@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { type TaskStatusState } from "./task-words.js";
 export { TASK_STATUS_NEXT_MAX, TASK_STATUS_REASON_MAX, TaskStatusReaderSchema, taskStatusNext, taskStatusText } from "./code-api/index.js";
+/**
+ * JOURNEY-CODE (J14): the older status line said in the ONE status vocabulary (`STATUS_LABEL`: Working, Needs you, Waiting on someone, Done, Stopped, Queued), for the surfaces that only hold the person-free status: DM, email and the inbox.
+ * A ready pull request said "Ready to merge" there while Slack said "Needs you"; a step said "Planning" where the web said "Working". Now the first words are the same on every surface, and the step or the reason follows after a colon.
+ */
+export declare function taskStatusInViewWords(status: {
+    state: string;
+    reason?: string | undefined;
+}): string;
 /** The states that are over: nothing more happens on the task. */
 export declare const TASK_STATUS_ENDED: readonly TaskStatusState[];
 /**

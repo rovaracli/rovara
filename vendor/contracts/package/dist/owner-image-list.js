@@ -12,6 +12,7 @@ import { z } from "zod";
 import { registerOwnerListCatalog, isOwnerListCatalog } from "./service-catalog-brand.js";
 import { ServiceCatalogSchema } from "./service-catalog.js";
 import { GCP_PACK, GCP_PACK_FAMILIES, gcpPackSourceMatches, isGcpPackFamily } from "./gcp-pack-images.js";
+import { HOSTED_AWS_EMULATOR_FAMILY, HOSTED_AWS_EMULATOR_PROFILE, isHostedAwsEmulatorRepository } from "./hosted-aws-emulator.js";
 export { isOwnerListCatalog };
 // ---- reading a reference
 const REGISTRY = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?$/u;
@@ -78,7 +79,7 @@ export function describeImage(reference) {
 // ---- the families Rovara runs
 export const OWNER_IMAGE_FAMILIES = ["postgres", "mysql", "redis", "mongodb"];
 export const OwnerImageFamilySchema = z.enum(OWNER_IMAGE_FAMILIES);
-export const OWNER_LIST_FAMILIES = [...OWNER_IMAGE_FAMILIES, ...GCP_PACK_FAMILIES];
+export const OWNER_LIST_FAMILIES = [...OWNER_IMAGE_FAMILIES, ...GCP_PACK_FAMILIES, HOSTED_AWS_EMULATOR_FAMILY];
 export const OwnerListFamilySchema = z.enum(OWNER_LIST_FAMILIES);
 /** The family an image is by its repository's last name (`postgres`, `mysql`, `redis`, `mongo`; `valkey` runs as Redis), or undefined for any other image: nothing else has a run profile, so nothing else can be approved. */
 export function familyOfRepository(repository) {
@@ -153,6 +154,8 @@ const PROFILES = {
         reset: { kind: "restart" },
         licence: GCP_PACK.spanner.licence,
     },
+    // Rovara local AWS: the fixed profile of the signed catalog's entry (hosted-aws-emulator.ts); `ownerCatalogOf` adds the emulator block (the service tiers and the engine release) and the entry's own platform.
+    "local-aws": HOSTED_AWS_EMULATOR_PROFILE,
     // Plain HTTP and memory only (the image defaults to a self-signed https server and a data directory).
     gcs: {
         run: { user: "65532:65532", readOnlyRoot: true, tmpfs: [{ path: "/tmp", sizeMiB: 16 }], ports: [4443], extraArgs: ["gcs_http_memory"] },
@@ -185,7 +188,7 @@ export const OwnerListEntrySchema = z
         context.addIssue({ code: "custom", path: ["reference"], message: "an owner-approved image is named by registry, repository and digest only" });
     else if (entry.reference !== pinnedImageReference(parsed, parsed.digest))
         context.addIssue({ code: "custom", path: ["reference"], message: "the reference is written in its full form" });
-    else if (isGcpPackFamily(entry.family) ? !gcpPackSourceMatches(entry.family, parsed.registry, parsed.repository) : familyOfRepository(parsed.repository) !== entry.family)
+    else if (entry.family === HOSTED_AWS_EMULATOR_FAMILY ? !isHostedAwsEmulatorRepository(parsed.repository) : isGcpPackFamily(entry.family) ? !gcpPackSourceMatches(entry.family, parsed.registry, parsed.repository) : familyOfRepository(parsed.repository) !== entry.family)
         context.addIssue({ code: "custom", path: ["family"], message: "the family is the image's own" });
 });
 /** What Code keeps for each image the owner approved (or a script listed): the entry and how and when it came to be approved. */
@@ -270,8 +273,8 @@ export const OWNER_LIST_CATALOG_REVISION = 1_000;
 export const OWNER_LIST_REGISTRY = "owner-list.invalid";
 export const OWNER_LIST_CATALOG_ENV = "owner";
 /**
- * The catalog of an owner list, or undefined for an empty one. Every entry is `backing: "local"`, `ownerApproved`, digest-pinned, in the public edition, with the family's fixed profile; there is no emulator, fake or helper entry, so a
- * dependency that needs one is "not available yet" at the broker. The highest version of each family is its default. Deterministic: the same list gives the same catalog in the broker and in the worker.
+ * The catalog of an owner list, or undefined for an empty one. Every entry is `ownerApproved`, digest-pinned, in the public edition, with the family's fixed profile; the entries are real software (`backing: "local"`) and, in the starter
+ * list only, Rovara local AWS (`backing: "emulated"`, hosted-aws-emulator.ts). There is no fake or helper entry, so a dependency that needs one is "not available yet" at the broker, and so is an AWS service while the list has no emulator. The highest version of each family is its default. Deterministic: the same list gives the same catalog in the broker and in the worker.
  */
 export function ownerCatalogOf(entries) {
     const list = normalizeOwnerList(entries);
@@ -283,12 +286,15 @@ export function ownerCatalogOf(entries) {
     const catalogEntries = list.map((entry) => {
         const digest = parseImageReference(entry.reference).digest;
         const profile = PROFILES[entry.family];
+        // Rovara local AWS is the one emulated entry (hosted-aws-emulator.ts): its image is built for x86_64 only (every Rovara machine is x86), and it names the engine release and the service tiers like the signed catalog's entry.
+        const emulated = entry.family === HOSTED_AWS_EMULATOR_FAMILY;
         return {
-            id: ownerCatalogIdOf(entry.family, entry.version), family: entry.family, backing: "local", version: entry.version,
+            id: ownerCatalogIdOf(entry.family, entry.version), family: entry.family, backing: emulated ? "emulated" : "local", version: entry.version,
             status: Number(majorOfVersion(entry.version)) === highest.get(entry.family) ? "default" : "available",
-            image: { repository: `svc/${entry.family}`, digest, platforms: ["linux/arm64", "linux/amd64"] },
+            image: { repository: `svc/${entry.family}`, digest, platforms: emulated ? ["linux/amd64"] : ["linux/arm64", "linux/amd64"] },
             run: structuredClone(profile.run), health: structuredClone(profile.health), resources: structuredClone(profile.resources), connect: structuredClone(profile.connect), reset: structuredClone(profile.reset),
             licence: profile.licence ?? "owner-approved", editions: ["public"], ownerApproved: true,
+            ...(emulated ? { emulator: structuredClone(HOSTED_AWS_EMULATOR_PROFILE.emulator) } : {}),
         };
     });
     const catalog = ServiceCatalogSchema.parse({ schemaVersion: 1, revision: OWNER_LIST_CATALOG_REVISION, pinned: true, entries: catalogEntries });

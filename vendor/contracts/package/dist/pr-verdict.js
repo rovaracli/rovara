@@ -19,11 +19,18 @@
 //   V8  "No flag" is never "no weakening": a "could not compare" line is an item. Nothing is printed as "none".
 //   V9  Free text a repository, a person or a model wrote goes through `inertEvidenceText` (redacted, one line, no tag, link, mention or issue key, `<` and `&` as entities). A line the caller says is already inert (`lines`)
 //       is still made structural-safe here: control characters out, no `<` (so nothing can close a drawer or open a comment), cut. Summary lines of drawers hold fixed words and counts only.
+import { docsFakeOf, docsFakeSupportWords } from "./outside-api-docs.js";
 import { NOT_VERIFIED_WORDS, TEST_RESULT_WORDS, skippedResultOf } from "./check-result-notes.js";
 import { inertEvidenceText } from "./evidence-inert.js";
 import { EVIDENCE_FALLBACK_REASON_WORDS, EVIDENCE_TIERS } from "./evidence.js";
 import { ALREADY_FAILING_WORDS, proofChecksSentence, provenByWordsOf } from "./proof-words.js";
 import { TESTING_REASON_CLASS, TESTING_REASON_TEXT, TESTING_RESULT_LABELS } from "./verification-result.js";
+// ---- inputs
+/** A passed row a Rovara-made fake answered that is NOT an approved docs fake: the one case still an item to check. */
+const isPlainMadePass = (row) => row.status === "passed" && row.madeByRovara === true && docsFakeOf(row) === undefined;
+const docsSummaryPart = (services) => (services.length === 0 ? [] : [`${String(services.length)} ${docsFakeSupportWords(services)}`]);
+/** The service of an approved docs fake that answered a passed row (owner decision 12-13), as a list of one or none. */
+const docsServiceOfPassed = (row) => { const service = row.status === "passed" ? docsFakeOf(row) : undefined; return service === undefined ? [] : [service]; };
 /** How a requirement was proven, when its row does not say: a requirement whose every check only read files was proven by reading them, any other by a test. */
 const provenByOf = (requirement) => requirement.provenBy ?? (requirement.readOnly === true ? "file-read" : "test");
 /**
@@ -374,7 +381,8 @@ export function prVerdictOf(rawInput) {
         add("check_not_run", notRun.length === 1 ? "A check did not run." : `${notRun.length} checks did not run.`, "", notRun.map(rowLine));
     if (known.length > 0)
         add("check_already_failing", known.length === 1 ? "A check was already failing before this change." : `${known.length} checks were already failing before this change.`, "", known.map(rowLine));
-    const madeRows = input.checks.filter((row) => row.status === "passed" && row.madeByRovara === true);
+    // A pass against an approved docs fake is added evidence (its own summary part below), not an item a person must check.
+    const madeRows = input.checks.filter((row) => isPlainMadePass(row));
     if (madeRows.length > 0)
         add("check_made_by_rovara", madeRows.length === 1 ? "A check passed against a Rovara-made mock." : `${madeRows.length} checks passed against a Rovara-made mock.`, "A pass against a Rovara-made mock is not proven.", madeRows.map((row) => raw(row.label, 80)));
     // The classifier's own reasons that no row shows (a full run still pending, a claim not tested, no checks ran).
@@ -585,12 +593,13 @@ export function prVerdictOf(rawInput) {
         return count === 0 ? (riskLevel === "high" ? "The normal code review." : "The normal code review. Nothing else.") : `The ${count === 1 ? "item" : `${count} items`} below, then the normal code review.`;
     })();
     // ---- the drawers' summaries: fixed words and counts only
-    const passedRows = input.checks.filter((row) => row.status === "passed" && row.madeByRovara !== true).length;
-    const madePassed = input.checks.filter((row) => row.status === "passed" && row.madeByRovara === true).length;
+    const docsPassed = input.checks.flatMap(docsServiceOfPassed);
+    const passedRows = input.checks.filter((row) => row.status === "passed" && row.madeByRovara !== true).length + docsPassed.length;
+    const madePassed = input.checks.filter(isPlainMadePass).length;
     const tests = input.checks.reduce((sum, row) => sum + (row.status === "passed" ? row.passedTests ?? 0 : 0), 0);
     const checkParts = [
         `${passedRows + madePassed} of ${input.checks.length} passed${tests > 0 ? ` (${number(tests)} tests)` : ""}`,
-        ...(madePassed > 0 ? [`${madePassed} with a Rovara-made mock`] : []), ...(failed.length > 0 ? [`${failed.length} failed`] : []), ...(blocked.length > 0 ? [`${blocked.length} couldn't run`] : []),
+        ...(madePassed > 0 ? [`${madePassed} with a Rovara-made mock`] : []), ...docsSummaryPart(docsPassed), ...(failed.length > 0 ? [`${failed.length} failed`] : []), ...(blocked.length > 0 ? [`${blocked.length} couldn't run`] : []),
         ...(notRun.length > 0 ? [`${notRun.length} not run`] : []), ...(known.length > 0 ? [`${known.length} already failing`] : []),
     ];
     const checksSummary = input.checks.length === 0 ? "Checks: none recorded" : `Checks: ${checkParts.join(", ")}`;

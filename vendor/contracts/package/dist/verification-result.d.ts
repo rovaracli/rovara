@@ -130,6 +130,8 @@ export declare const TestingRowSchema: z.ZodObject<{
     }>>;
     passedTests: z.ZodOptional<z.ZodNumber>;
     madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+    proofNote: z.ZodOptional<z.ZodString>;
+    docsFake: z.ZodOptional<z.ZodString>;
     detail: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type TestingRow = z.infer<typeof TestingRowSchema>;
@@ -235,6 +237,8 @@ export declare const TestingViewSchema: z.ZodObject<{
         }>>;
         passedTests: z.ZodOptional<z.ZodNumber>;
         madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
+        proofNote: z.ZodOptional<z.ZodString>;
+        docsFake: z.ZodOptional<z.ZodString>;
         detail: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
 }, z.core.$strict>;

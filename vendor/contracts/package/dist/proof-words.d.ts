@@ -67,6 +67,11 @@ export declare function checkCounts(proof: ProofSummary): Record<CheckResult, nu
  * never says "proven" with a number that is not the count of proven requirements, because both come from `proofCounts`.
  */
 export declare function proofRequirementsSentence(proof: ProofSummary): string;
+/**
+ * The notes beside verdicts that did not change them ("the page check couldn't run: the app did not start"), as one sentence for a one-line surface (Slack, Linear, the GitHub check, the merge box): the distinct notes, the first three, then a count of the rest.
+ * Undefined when no requirement carries one. A note never turns a verdict: the requirements sentence beside it still says what is proven.
+ */
+export declare function proofNotesSentence(proof: ProofSummary): string | undefined;
 /** The one-line summary of the checks: "Checks: 4 passed, 1 already failing before this change, 1 failed, 1 couldn't run." Nothing for a record with no check. With no requirement proven, passed checks read "3 checks ran, but none of them proves a requirement." (the requirements sentence beside it says Not proven) */
 export declare function proofChecksSentence(proof: ProofSummary): string | undefined;
 /**
@@ -106,7 +111,7 @@ export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
 /** The words that say why a check gave no verdict on the change because it failed the same way before it. */
 export declare const ALREADY_FAILING_WORDS = "already failing before this change";
 /**
- * What Merge asks of a proof: the requirements that "Couldn't check" and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
+ * What Merge asks of a proof: the requirements that "Couldn't check", the requirements that read "Not proven" (the same tick, owner 2026-12-13) and the failures (requirements that read "Failed" plus the checks that failed: the box says "Not safe to merge yet" for either, so Merge needs a reason for either).
  * In a repo with no CI (`noCi`) Rovara's own checks are the only testing, so a check that couldn't run or was already failing, and that no requirement lists, is named too (`uncheckedChecks`, one line each) and asks the same tick.
  * The one function the task view, the action door and the merge core's own read all use, so none counts differently.
  */
@@ -116,8 +121,9 @@ export declare function mergeProofStandingOf(proof: ProofSummary, options?: {
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
 /**
- * Why the change is, or is not, safe to merge, in one or two sentences built from the counts and the checks, never from a model. `safe`: every requirement proven and no check failed. `blocked`: a requirement or a check failed (Merge then
- * needs the person's reason). `check`: nothing failed, but something is not proven or could not be checked, so the person looks first (Merge then needs their yes to what could not be checked).
+ * Why the change is, or is not, safe to merge, in one or two sentences built from the counts and the checks, never from a model. `safe`: every requirement proven and every check gave a verdict that is not a failure: "Safe to merge" never
+ * stands beside a tick (Merge asks none then, except in a repo with no CI, where a check that gave no verdict asks one, and that is `check`). `blocked`: a requirement or a check failed (Merge then needs the person's reason). `check`: nothing
+ * failed, but something is not proven, could not be checked or gave no verdict, so the person looks first (Merge then needs their yes: one tick for all of it).
  */
 export declare function proofSafeSentence(proof: ProofSummary): {
     tone: ProofSummaryLine["tone"];

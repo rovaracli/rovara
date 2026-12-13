@@ -30,9 +30,10 @@ export const STANDING_ACTION_IDS = [
     "feedback.fix", "feedback.dismiss", "feedback.answer",
     "feedback.retry-review", "pull-request.keep", "task.close",
     "task.stop", "task.merge", "task.continue",
-    "task.review", "pull-request.open", "task.answer",
+    "task.review", "task.retry-reviews", "pull-request.open", "task.answer",
     "people.view", "people.add", "people.set-role",
-    "people.take-ownership", "task.remind-admins", "design.first",
+    "people.take-ownership", "task.remind-admins", "design.first", "task.keep-going",
+    "prompt_check.edit", "prompt_check.delete", "prompt_check.add",
 ];
 const Binding = z.object({ revision: z.number().int().min(0), digest: z.string().optional() }).passthrough();
 /** One offer as a client reads it: ids and risks are plain strings, unknown keys pass through. */

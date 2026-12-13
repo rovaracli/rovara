@@ -16,10 +16,11 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  *      (a test that also passes without the change makes the claim "checked, not proven" even when another linked check does fail on the original code).
  *  T3. Weakening blocks: a skip that rose among the tests the change did not touch, or a test that ran on the original code and is gone from the new run (TestProofWeakening), is "checked, not
  *      proven". A check TESTPROOF could not compare says nothing here: only a weakening it MEASURED blocks.
- *  T4. (Visual requirements only.) Rule N, names the thing: a changed test file names what the requirement names inside a role, text, label or test-id query or an expectation (a quoted text of
+ *  T4. (Visual requirements only, and only where a screen is what the test looks at: a changed test uses a DOM or browser query API, or the requirement names a screen (a page, a route, or a part only a screen has: a dashboard, button, badge, dialog...). A node:assert, unittest or Go test of a function
+ *      that "shows" a text has no DOM to query, so it is read by T1 to T3 and T6 like any other test; beta 1212 trial 2.) Rule N, names the thing: a changed test file names what the requirement names inside a role, text, label or test-id query or an expectation (a quoted text of
  *      the requirement, else a word of three letters or more that is not a generic one) and imports a source file the change touched.
- *  T5. (Visual requirements only.) A negative alone never proves: "member does not see it" passes on the original code. The naming test file needs a positive expectation or query beside it.
- *  T5b. (Refusal requirements only, `isRefusalRequirement`: "a member is refused when they call it directly", the server half of a permission requirement.) The changed test must call the action as a member
+ *  T5. (Visual requirements only, where T4 applies.) A negative alone never proves: "member does not see it" passes on the original code. The naming test file needs a positive expectation or query beside it.
+ *  T5b. (Refusal requirements only, `isRefusalRequirement`: "a member is refused when they call it directly", the server half of a permission requirement; an input "refused with an error" is a plain failure, not a refusal.) The changed test must call the action as a member
  *      and expect a refusal (a role word and a refusal expectation, in a file that imports a source file the change touched). It is proven only when that test also fails on the original code and passes now (T1 to T3),
  *      and only with the review (T6). A test that renders the screen does not prove it, and this test does not prove the screen's half ("a member does not see it"), which is proven separately by T4 and T5.
  *  T6. (Every requirement a test Rovara wrote carries.) The independent review (`test-review-verdict.ts`): a separate model call, not the builder, answers three questions about the test, and all three
@@ -32,7 +33,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
  * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
  */
-export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
 export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
 /** The fixed sentences. Each is plain words with no test, claim or file text in it. */
 export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
@@ -46,7 +47,11 @@ export interface TestRequirementClaim {
     refusal?: boolean | undefined;
     /** The plan marks the requirement as one to keep ("Passes today, must keep passing": every check that proves it is predicted to pass on the unchanged code): a test that passes before and after proves it. */
     keepsBehaviour?: boolean | undefined;
+    /** `keepsBehaviour` holds although the plan predicted a linked check would FAIL on the unchanged code: the requirement says behaviour stays the same, and that check was measured passing there (the plan's prediction was wrong, not the test). Said on the verdict. */
+    predictionWrong?: boolean | undefined;
 }
+export declare const asksForNewBehaviour: (text: string) => boolean;
+export declare const isKeepBehaviourRequirement: (text: string) => boolean;
 /**
  * The server half of a permission requirement (plan-side requirement (b)): the planner's proof sentence says "expects a refusal", or the requirement's own words are about being refused or about calling the action
  * directly. A requirement that says something is NOT SEEN is the screen's half (a), never this.
@@ -67,6 +72,9 @@ export interface TestRequirementCheckResult {
 /** A TESTPROOF item, under the plan's check id (the caller maps `readiness:<n>` to it, as the proof table does). */
 export type TestRequirementItem = Pick<TestProofItem, "verdict" | "reason"> & {
     checkId: string;
+    /** `test`: one item per test, from the report the check wrote on both sides (`test` is its id, `file::name`). Absent or `check`: one verdict for the whole check. */
+    granularity?: "check" | "test" | undefined;
+    test?: string | undefined;
 };
 /** What TESTPROOF measured of a check's untouched tests (`TestProofWeakening`), under the plan's check id. */
 export interface TestRequirementWeakening {
@@ -94,6 +102,11 @@ export interface TestRequirementInput {
     /** The independent review of each test check, under `testReviewKey(checkId)` (`reviewRovaraTest`, once per check; older rows keep one per claim id). A check with no entry was not asked. */
     reviews: Readonly<Record<string, TestReviewOutcome | undefined>>;
     /**
+     * PER-TEST PROOF (owner 2026-12-13): the plan's links from a requirement to its own tests (`checks.provesTests`): a test file, a test name or `file::name`. A requirement with links is judged by the items of ITS tests only, so an extra new test that passes
+     * on both sides never sinks another requirement, and a requirement whose linked test did not change reads "not among the new tests". A requirement with none (or a check with no per-test report) is read as before, by the whole check, and says it was matched by the reviewer.
+     */
+    testLinks?: Readonly<Record<string, readonly string[]>> | undefined;
+    /**
      * The proof is stamped with the rules but no review (and no test text) is kept for this code yet, or it could not be kept: the rules that read the test's text (T4, T5, T5b) cannot be judged, so they are left to the
      * review, and a claim that passed T1 to T3 reads "review not asked", never Proven. Fails closed: this only ever lowers a reading.
      */
@@ -106,9 +119,23 @@ export interface TestRequirementVerdict {
     checkIds: string[];
     /** The review this verdict rests on, kept on the proof record: present when a review ran or could not run. */
     review?: TestReviewOutcome | undefined;
+    /** Set on a verdict read from the whole check, not from the requirement's own tests (no link, or no per-test report): the review matched the requirement to the test, not a test name. Said beside the verdict. */
+    matchedByReviewer?: true | undefined;
 }
 /** The sentence of a verdict: the fixed one, and for a review that failed, the reviewer's own one line. */
 export declare function testRequirementSentence(verdict: Pick<TestRequirementVerdict, "reason" | "review">): string;
+/** Whether a test id (`file::name`) is one a plan link names: the same id, a test file, or a test name (a file link may be a path suffix). */
+export declare function testMatchesLink(testId: string, link: string): boolean;
+/**
+ * The per-test items of ONE check that speak for a requirement with plan links (`links`): the new or changed tests of that check the links name (possibly none: "not among the new tests"). Undefined when the check is read as a
+ * whole for it: the requirement has no link, or the check wrote no per-test report. The rule (T1 to T3) and the review (T6) read the same tests through this one function.
+ */
+export declare function linkedTestItemsOf(links: readonly string[] | undefined, items: readonly TestRequirementItem[], checkId: string): TestRequirementItem[] | undefined;
+/**
+ * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
+ * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ */
+export declare const testReviewKeyForRequirement: (checkId: string, claimId: string) => string;
 /** The kept failures of a review that mean the install cannot review at all (no reviewer to call, no meter to price the call, no model the checking stage may use): "isn't set up", never "nobody has reviewed". */
 export declare const REVIEW_NOT_SET_UP_FAILURES: ReadonlySet<string>;
 /**

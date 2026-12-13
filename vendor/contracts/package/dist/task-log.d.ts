@@ -128,7 +128,21 @@ export declare const TaskLogEntrySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 blocking: z.ZodBoolean;
             }, z.core.$strict>>;
             ranAt: z.ZodOptional<z.ZodString>;
+            verdict: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            kind: z.ZodEnum<{
+                fakes: "fakes";
+                setup_change: "setup_change";
+                sign_up_setup: "sign_up_setup";
+                test_services: "test_services";
+                prompt_checks: "prompt_checks";
+            }>;
+            title: z.ZodString;
+            lines: z.ZodArray<z.ZodString>;
+            after: z.ZodOptional<z.ZodString>;
+            actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+        }, z.core.$strict>>>;
         nextStep: z.ZodString;
         characters: z.ZodNumber;
         fullCharacters: z.ZodNumber;
@@ -340,7 +354,21 @@ export declare const TaskLogViewSchema: z.ZodObject<{
                     blocking: z.ZodBoolean;
                 }, z.core.$strict>>;
                 ranAt: z.ZodOptional<z.ZodString>;
+                verdict: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
+            alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                kind: z.ZodEnum<{
+                    fakes: "fakes";
+                    setup_change: "setup_change";
+                    sign_up_setup: "sign_up_setup";
+                    test_services: "test_services";
+                    prompt_checks: "prompt_checks";
+                }>;
+                title: z.ZodString;
+                lines: z.ZodArray<z.ZodString>;
+                after: z.ZodOptional<z.ZodString>;
+                actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+            }, z.core.$strict>>>;
             nextStep: z.ZodString;
             characters: z.ZodNumber;
             fullCharacters: z.ZodNumber;

@@ -82,7 +82,21 @@ export declare const TASK_TOKEN_CLAIMS: readonly [{
     readonly name: "reviewer";
     readonly type: "ReviewerGrant";
     readonly required: false;
+}, {
+    readonly name: "srcs";
+    readonly type: "string[]";
+    readonly required: false;
 }];
+/**
+ * SOURCE-PIN: the AI sources a company's "Use AI from" choice allows for the call, signed by Code into the task token (`srcs`) and read by the gateway at admission. The names are the gateway's agent
+ * sources (one word each, the same words Code's source rules use). Absent: the company has no saved setup (or chose everything), and the gateway picks as it always did (the legacy behaviour). Present, even
+ * empty: the gateway considers only these sources and never falls back to another one (an empty list allows none).
+ */
+export declare const AGENT_SOURCE_NAMES: readonly ["rovara", "anthropic_key", "bedrock_byo", "openai_key", "openrouter_key", "custom_endpoint"];
+export type AgentSourceName = typeof AGENT_SOURCE_NAMES[number];
+export declare const ALLOWED_SOURCES_MAX: 6;
+/** A list of distinct known sources, at most one of each; anything else (an unknown word, a repeat, a non-array) is no list. */
+export declare function parseAllowedSources(value: unknown): AgentSourceName[] | undefined;
 export declare const WORK_ORIGINS: readonly ["app", "cli", "mcp", "slack", "linear", "jira", "github_issue", "tracker", "offer", "test_run", "event", "schedule", "chain", "nightly", "automatic"];
 export declare const COMPANY: RegExp;
 export declare const PROJECT: RegExp;
@@ -161,6 +175,8 @@ export interface TaskClaims {
     runPrice?: RunPrice;
     /** The task's own limit in whole micro-dollars; the gateway holds the task row to the lower of this and the company's per-task cap. */
     tlim?: number;
+    /** SOURCE-PIN: the sources the company's "Use AI from" choice allows (see `parseAllowedSources`). Absent: no pin. */
+    srcs?: AgentSourceName[];
 }
 export declare const record: (v: unknown) => Record<string, unknown> | undefined;
 export declare const whole: (v: unknown) => v is number;

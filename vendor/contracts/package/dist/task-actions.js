@@ -6,8 +6,9 @@ import { z } from "zod";
 export const TASK_ACTION_IDS = [
     "plan.approve", "plan.approve-anyway", "plan.request-changes", "plan.reject", "hold.release", "step.retry", "work.send-back", "findings.resolve",
     "feedback.fix", "feedback.dismiss", "feedback.answer", "feedback.retry-review", "pull-request.keep",
-    "task.close", "task.stop", "task.merge", "task.continue", "task.review", "pull-request.open", "task.answer",
-    "people.view", "people.add", "people.set-role", "people.take-ownership", "task.remind-admins", "design.first",
+    "task.close", "task.stop", "task.merge", "task.continue", "task.review", "task.retry-reviews", "pull-request.open", "task.answer",
+    "people.view", "people.add", "people.set-role", "people.take-ownership", "task.remind-admins", "design.first", "task.keep-going",
+    "prompt_check.edit", "prompt_check.delete", "prompt_check.add",
 ];
 export const TaskActionIdSchema = z.enum(TASK_ACTION_IDS);
 /** What a move costs or risks; Code decides, a surface only obeys: `money` starts paid work, `high` moves plan authority or review gates, `irreversible` cannot be taken back. */

@@ -13,6 +13,13 @@ export declare const ownerStarterEntries: () => OwnerListEntry[];
 export declare function starterImageFor(family: OwnerImageFamily, version: string): OwnerStarterImage | undefined;
 /** Whether this exact pinned reference (registry, repository and digest) is a starter image. */
 export declare const isStarterReference: (reference: string) => boolean;
+export declare const HOSTED_AWS_EMULATOR_DIGEST: string | undefined;
+/** The emulator as a starter image, or undefined while it has no digest. `digest` is for tests; the release's own is `HOSTED_AWS_EMULATOR_DIGEST`. */
+export declare function hostedAwsEmulatorImage(digest?: string | undefined): OwnerStarterImage | undefined;
+/** What Code's AWS deployment runs: the starter databases and, when it has a digest, Rovara local AWS. Never empty. */
+export declare const hostedStarterImages: (digest?: string | undefined) => readonly OwnerStarterImage[];
+/** The hosted starter list as list entries (what `normalizeOwnerList` and `ownerCatalogOf` take). */
+export declare const hostedStarterEntries: (digest?: string | undefined) => OwnerListEntry[];
 export interface OwnerGcpPackImage {
     /** What a person reads: `fsouza/fake-gcs-server:1.56.1`. */
     readonly requested: string;

@@ -27,7 +27,7 @@ export type ProofTestReview = TestReviewOutcome;
  * come from data. The order is strongest first. `browser-signed-in-standin` is a signed-in browser check that signed in through a Rovara stand-in for a hosted sign-in service (the requirement then carries `signIn`): weaker than a
  * real signed-in check, and it says so.
  */
-export declare const PROVEN_BY: readonly ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "file-read"];
+export declare const PROVEN_BY: readonly ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "prompt-check", "file-read"];
 export type ProvenBy = (typeof PROVEN_BY)[number];
 /**
  * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
@@ -47,6 +47,8 @@ export type ProofRequirement = {
     state?: ProofShownState | undefined;
     /** Why it is not proven, could not be checked or failed, as one plain sentence, so the row carries its own reason (the pull request table does). Absent for a proven requirement. */
     reason?: string | undefined;
+    /** Notes beside the verdict, one fixed sentence each, that do not change it: "the page check couldn't run: the app did not start" (a page or signed-in check that could not run, set aside because a test or other evidence settled the requirement). Absent: none. */
+    notes?: string[] | undefined;
 };
 /** `coversNoRequirement`: a check that gave no verdict (it couldn't run, or was already failing) and that no requirement lists as evidence: in a repo with no CI Merge asks the person's tick for it (`mergeProofStandingOf`). Set only for those two results. */
 export type ProofCheck = {
@@ -56,6 +58,8 @@ export type ProofCheck = {
     reason?: string | undefined;
     link: string;
     coversNoRequirement?: true | undefined;
+    /** Notes beside the check, one fixed sentence each (`proofNote`, proof-notes.ts), at most 5. Absent: none. Same shape as `ProofRequirement.notes`. */
+    notes?: string[] | undefined;
 };
 /**
  * What the page printed and requested during the before and the after visit, as the browser run kept it (`BrowserTracePair`: at most 8 console lines and 8 requests each side, redacted, the query never kept). Present only where the run
@@ -120,6 +124,12 @@ export type ProofSummaryLine = {
     tone: "safe" | "check" | "blocked";
 };
 /** The proof of one task (Appendix A.4's `ProofSummary`). `ProofRecord` is the same type under the name the build briefs use. */
+/** The AI behaviour checks block as the record carries it: `PromptChecksView` (prompt-checks-view.ts), named loosely here so this browser-read module reaches no Node import. */
+export type ProofPromptChecksBlock = {
+    readonly state: "done" | "not_run" | "unplanned";
+    readonly withAnswers: boolean;
+    readonly [key: string]: unknown;
+};
 export type ProofSummary = {
     level: ProofLevel;
     requirements: ProofRequirement[];
@@ -129,6 +139,16 @@ export type ProofSummary = {
     candidate?: ProofCandidate | undefined;
     /** The summary box's counts and two sentences. Absent in a record an older Code wrote: a client then counts the requirements itself. */
     summary?: ProofSummaryLine | undefined;
+    /**
+     * PROMPT-CHECKS (review 1213, finish b): the AI behaviour checks' one-line verdict (`promptCheckLineOf`: counts and fixed words only, never an input, an answer or a reason), said by the done message in Slack and Linear beside the proof
+     * line. Absent: the task ran no AI behaviour check.
+     */
+    aiBehaviour?: string | undefined;
+    /**
+     * PROMPT-CHECKS (the view contract's `proof.promptChecks`): the "AI behaviour checks" block under the Proof table, WITHOUT answers or inputs (`withAnswers: false`: counts, fixed words, the judge's name), so every reader of the record may see
+     * it. Absent: no AI behaviour check ran or was due.
+     */
+    promptChecks?: ProofPromptChecksBlock | undefined;
 };
 export type ProofRecord = ProofSummary;
 export declare const SummaryLineSchema: z.ZodType<ProofSummaryLine, unknown>;

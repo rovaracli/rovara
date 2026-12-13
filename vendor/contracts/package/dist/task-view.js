@@ -4,22 +4,25 @@
 import { z } from "zod";
 import { openEnum } from "./forward-reader.js";
 import { EMPTY_PROOF, ProofSummarySchema, SummaryLineSchema, PROOF_SHOWN_STATES } from "./proof-record.js";
+import { InputFieldSchema } from "./task-actions.js";
 import { PlanCardApprovalFieldSchema, PlanCardViewSchema } from "./plan-one-screen.js";
 import { PersonRefSchema, TaskViewActionIdSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { maybe, listOf, shortText } from "./tolerant-read.js";
+import { ConnectorIdSchema } from "./source-connector.js";
 import { TaskWaitSchema, TypedStopSchema } from "./typed-stop.js";
 export const TASK_VIEW_STAGES = ["plan", "build", "proof", "pull_request", "done"];
 /** The six status words. Stopped is an unplanned failure; a planned gate is Needs you (this reader can act) or Waiting on someone (they cannot). */
 export const TASK_VIEW_STATUSES = ["queued", "working", "needs_you", "waiting", "done", "stopped"];
 export const TASK_VIEW_OUTCOMES = ["merged", "answered", "closed"];
-export const TASK_SOURCE_KINDS = ["web", "slack", "linear", "github", "api"];
+/** The kinds a task says it came from. A connector of the source registry (`core/sources/registry.ts`) adds its own id here when it ships (Jira did); a reader that does not know a kind reads it tolerantly (`openEnum`). */
+export const TASK_SOURCE_KINDS = ["web", "slack", "linear", "jira", "github", "api"];
 export const TASK_MOVE_WHO = ["you", "person", "role", "rovara", "nobody"];
 export const TASK_PR_STATES = ["draft", "open", "merged", "closed"];
 export const TASK_PR_CHECKS = ["pass", "fail", "pending", "none"];
 export const TASK_VIEW_TITLE_MAX = 80;
 export const TASK_VIEW_HEADLINE_MAX = 140;
-/** At most this many secondary actions (e.g. Request changes, Design first, Reject). Three, so Reject stays on a plan card that also offers Design first (Code API 1.47, still unreleased). */
-export const TASK_VIEW_SECONDARY_MAX = 3;
+/** At most this many secondary actions (e.g. Request changes, Design first, Reject, and the Close every open task carries). Four (JOURNEY-CODE), so Close joins a plan card that offers Design first and Reject without taking either's place. */
+export const TASK_VIEW_SECONDARY_MAX = 4;
 /** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
 export const MERGE_UNPROVEN_LISTED_MAX = 20;
 const usd = z.number().finite().nonnegative();
@@ -38,7 +41,7 @@ export const TaskViewNeedsSchema = z.looseObject({
 });
 const MergeUnprovenSchema = z.looseObject({ id: z.string().min(1).max(128), text: shortText(500), state: z.enum(PROOF_SHOWN_STATES), reason: maybe(shortText(300)) });
 export const TaskViewMergeApprovalSchema = z.looseObject({
-    couldNotCheck: z.number().int().nonnegative(), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), askToFix: maybe(TaskViewActionSchema),
+    couldNotCheck: z.number().int().nonnegative(), notProvenCount: maybe(z.number().int().nonnegative()), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), form: listOf(InputFieldSchema, 5).transform((rows) => (rows.length === 0 ? undefined : rows)), askToFix: maybe(TaskViewActionSchema),
     summary: maybe(SummaryLineSchema), notProven: listOf(MergeUnprovenSchema, MERGE_UNPROVEN_LISTED_MAX).transform((rows) => (rows.length === 0 ? undefined : rows)),
 });
 /**
@@ -55,12 +58,13 @@ export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
     version: z.number().int().nonnegative(),
     project: z.looseObject({ id: z.string().min(1).max(256), name: shortText(120) }),
-    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), requestedBy: PersonRefSchema }),
+    source: z.looseObject({ kind: openEnum(TASK_SOURCE_KINDS), connector: maybe(ConnectorIdSchema), label: maybe(shortText(40)), requestedBy: PersonRefSchema }),
     asked: z.string().max(100_000),
     title: shortText(TASK_VIEW_TITLE_MAX),
     stage: z.enum(TASK_VIEW_STAGES),
     status: z.enum(TASK_VIEW_STATUSES),
     outcome: maybe(z.enum(TASK_VIEW_OUTCOMES)),
+    reached: maybe(z.enum(TASK_VIEW_STAGES)),
     headline: shortText(TASK_VIEW_HEADLINE_MAX),
     move: z.looseObject({ who: z.enum(TASK_MOVE_WHO), person: maybe(PersonRefSchema), role: maybe(shortText(80)) }),
     action: maybe(TaskViewActionSchema),

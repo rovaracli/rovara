@@ -1,5 +1,5 @@
 import { z } from "zod";
-/** "Give the wiki to agents": a person's choice, on or off. Off until a person turns it on. */
+/** "Give the wiki to agents": a person's choice, on or off. With no choice made it is ON once the project has a good build (owner decision 2026-12-13). */
 export declare const WikiAgentSwitchBodySchema: z.ZodObject<{
     requestId: z.ZodString;
     on: z.ZodBoolean;

@@ -1483,7 +1483,7 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                 runnerEnvironmentDigest: z.ZodString;
                 runnerToolchain: z.ZodObject<{
                     execPath: z.ZodString;
-                    version: z.ZodLiteral<"v22.23.2">;
+                    version: z.ZodLiteral<"v22.24.0">;
                     platform: z.ZodString;
                     arch: z.ZodString;
                 }, z.core.$strict>;
@@ -2262,7 +2262,7 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                 runnerEnvironmentDigest: z.ZodString;
                 runnerToolchain: z.ZodObject<{
                     execPath: z.ZodString;
-                    version: z.ZodLiteral<"v22.23.2">;
+                    version: z.ZodLiteral<"v22.24.0">;
                     platform: z.ZodString;
                     arch: z.ZodString;
                 }, z.core.$strict>;

@@ -10,6 +10,8 @@ export interface VerdictCheckRow {
     passedTests?: number | undefined;
     /** A Rovara-made mock answered this check: it is never counted as a plain pass. */
     madeByRovara?: true | undefined;
+    /** With `madeByRovara`: the fake was an APPROVED one drafted from this service's public API docs (owner decision 12-13). It is added evidence, never an item to check, and never lowers the verdict. */
+    docsFake?: string | undefined;
     /** Why a check could not run, in Rovara's own plain words; shown as "couldn't run: <detail>". */
     detail?: string | undefined;
 }

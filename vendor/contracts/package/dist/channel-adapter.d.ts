@@ -213,8 +213,8 @@ export declare const ChannelActionSchema: z.ZodObject<{
                 kind: z.ZodEnum<{
                     text: "text";
                     person: "person";
-                    select: "select";
                     multiline: "multiline";
+                    select: "select";
                     radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
@@ -240,8 +240,8 @@ export declare const ChannelActionSchema: z.ZodObject<{
             kind: z.ZodEnum<{
                 text: "text";
                 person: "person";
-                select: "select";
                 multiline: "multiline";
+                select: "select";
                 radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
@@ -316,8 +316,8 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     kind: z.ZodEnum<{
                         text: "text";
                         person: "person";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                         radio: "radio";
                         multiselect: "multiselect";
                         checkboxes: "checkboxes";
@@ -343,8 +343,8 @@ export declare const ChannelQueueItemSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 kind: z.ZodEnum<{
                     text: "text";
                     person: "person";
-                    select: "select";
                     multiline: "multiline";
+                    select: "select";
                     radio: "radio";
                     multiselect: "multiselect";
                     checkboxes: "checkboxes";
@@ -456,8 +456,8 @@ export declare const FormFieldSchema: z.ZodObject<{
     label: z.ZodString;
     kind: z.ZodEnum<{
         text: "text";
-        select: "select";
         multiline: "multiline";
+        select: "select";
     }>;
     required: z.ZodDefault<z.ZodBoolean>;
     initial: z.ZodOptional<z.ZodString>;
@@ -475,8 +475,8 @@ export declare const MessageActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     value: z.ZodString;
     label: z.ZodString;
     style: z.ZodOptional<z.ZodEnum<{
-        primary: "primary";
         danger: "danger";
+        primary: "primary";
     }>>;
 }, z.core.$strict>, z.ZodObject<{
     type: z.ZodLiteral<"link">;
@@ -504,8 +504,8 @@ export declare const MessageActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             label: z.ZodString;
             kind: z.ZodEnum<{
                 text: "text";
-                select: "select";
                 multiline: "multiline";
+                select: "select";
             }>;
             required: z.ZodDefault<z.ZodBoolean>;
             initial: z.ZodOptional<z.ZodString>;
@@ -548,8 +548,8 @@ export declare const MessagePartSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         value: z.ZodString;
         label: z.ZodString;
         style: z.ZodOptional<z.ZodEnum<{
-            primary: "primary";
             danger: "danger";
+            primary: "primary";
         }>>;
     }, z.core.$strict>, z.ZodObject<{
         type: z.ZodLiteral<"link">;
@@ -577,8 +577,8 @@ export declare const MessagePartSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 label: z.ZodString;
                 kind: z.ZodEnum<{
                     text: "text";
-                    select: "select";
                     multiline: "multiline";
+                    select: "select";
                 }>;
                 required: z.ZodDefault<z.ZodBoolean>;
                 initial: z.ZodOptional<z.ZodString>;
@@ -657,8 +657,8 @@ declare const eventData: {
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -686,8 +686,8 @@ declare const eventData: {
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -706,8 +706,8 @@ declare const eventData: {
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -735,8 +735,8 @@ declare const eventData: {
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -914,8 +914,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -943,8 +943,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -963,8 +963,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -992,8 +992,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -1248,8 +1248,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1277,8 +1277,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -1297,8 +1297,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1326,8 +1326,8 @@ export declare const ChannelEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -1408,8 +1408,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1437,8 +1437,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -1457,8 +1457,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1486,8 +1486,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -1538,8 +1538,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1567,8 +1567,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -1587,8 +1587,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1616,8 +1616,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -1680,8 +1680,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1709,8 +1709,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -1729,8 +1729,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1758,8 +1758,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;
@@ -1806,8 +1806,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             kind: z.ZodEnum<{
                 text: "text";
                 person: "person";
-                select: "select";
                 multiline: "multiline";
+                select: "select";
                 radio: "radio";
                 multiselect: "multiselect";
                 checkboxes: "checkboxes";
@@ -1866,8 +1866,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                 value: z.ZodString;
                 label: z.ZodString;
                 style: z.ZodOptional<z.ZodEnum<{
-                    primary: "primary";
                     danger: "danger";
+                    primary: "primary";
                 }>>;
             }, z.core.$strict>, z.ZodObject<{
                 type: z.ZodLiteral<"link">;
@@ -1895,8 +1895,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                         label: z.ZodString;
                         kind: z.ZodEnum<{
                             text: "text";
-                            select: "select";
                             multiline: "multiline";
+                            select: "select";
                         }>;
                         required: z.ZodDefault<z.ZodBoolean>;
                         initial: z.ZodOptional<z.ZodString>;
@@ -1915,8 +1915,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
             value: z.ZodString;
             label: z.ZodString;
             style: z.ZodOptional<z.ZodEnum<{
-                primary: "primary";
                 danger: "danger";
+                primary: "primary";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
             type: z.ZodLiteral<"link">;
@@ -1944,8 +1944,8 @@ export declare const ChannelCommandSchema: z.ZodDiscriminatedUnion<[z.ZodObject<
                     label: z.ZodString;
                     kind: z.ZodEnum<{
                         text: "text";
-                        select: "select";
                         multiline: "multiline";
+                        select: "select";
                     }>;
                     required: z.ZodDefault<z.ZodBoolean>;
                     initial: z.ZodOptional<z.ZodString>;

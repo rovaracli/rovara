@@ -63,7 +63,7 @@ export class StopError extends Error {
     }
 }
 /** The planned gates (Appendix A.3). */
-export const WAIT_CODES = ["PLAN_APPROVAL", "QUESTION", "REVIEW_FINDINGS", "RISK_ACCEPT", "TASK_LIMIT_REACHED", "READY_TO_MERGE", "TEAMMATE_REVIEW", "CI_RUNNING", "QUEUED_CAPACITY"];
+export const WAIT_CODES = ["PLAN_APPROVAL", "QUESTION", "REVIEW_FINDINGS", "RISK_ACCEPT", "TASK_LIMIT_REACHED", "READY_TO_MERGE", "TEAMMATE_REVIEW", "CI_RUNNING", "CHECKS_FAILING", "QUEUED_CAPACITY"];
 export const WaitCodeSchema = z.enum(WAIT_CODES);
 /** A list that reads as absent (not empty) when it is not there or nothing in it reads: a wait with no questions stays as it was. */
 function listOrAbsent(item, max) {

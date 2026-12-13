@@ -9,7 +9,9 @@ import { type NoChangeNeeded } from "./rovara-code.js";
 import { type PlanSetupChanges } from "./plan-setup-changes.js";
 import { type ExpectedTestChange } from "./test-changes.js";
 import { type PageCheck } from "./page-checks.js";
+import { type PromptCheck, type PromptRunner } from "./prompt-checks.js";
 import { type SignedInCheck } from "./signed-in-plan.js";
+import { type SignUpSetup } from "./signed-in-sign-up-setup.js";
 import { type PlanDesign } from "./plan-design.js";
 /** The info string of the fenced block that holds a plan document. */
 export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
@@ -131,6 +133,11 @@ export interface PlanDocument {
      * (for example "shows the orders page to an admin and finds the button"). Keyed by the claim's ID. A claim with no check has an entry in `noCheck` instead; the plan check asks for one or the other.
      */
     proofInWords?: Record<string, string> | undefined;
+    /**
+     * Coding plans only (per-test proof, owner 2026-12-13). For each claim a test check proves, the test or tests that prove THAT claim: a test file, a test name or `file::name`. Keyed by the claim's ID. A claim with links is proven only by
+     * its own tests (the ones the check's per-test report names): a test of another claim, or an extra new test that passes on both sides, never decides it. A claim with none is read from the whole check, and says it was matched by the reviewer.
+     */
+    provesTests?: Record<string, string[]> | undefined;
     /** Coding plans only. For each top-level claim that no check can prove, an explicit "no check" with its reason; `appearance` says it is about how something looks (before and after pictures are for a person to judge). Keyed by the claim's ID. */
     noCheck?: Record<string, PlanNoCheck> | undefined;
     /**
@@ -140,6 +147,15 @@ export interface PlanDocument {
     pageChecks?: PageCheck[] | undefined;
     /** Rung 3: signed-in page checks, each as a role (see `signed-in-plan.ts`); run on the base code and on the change as that role, and proven only by the signed-in rule. */
     signedInChecks?: SignedInCheck[] | undefined;
+    /** Path b (SIGNEDIN-SIGNUP): how each test account of the signed-in checks is made, for an app whose sign-in is its own sign-up form (see `signed-in-sign-up-setup.ts`). Approved with the plan and frozen with its digest. Absent: the plan has none. */
+    signUpSetup?: SignUpSetup | undefined;
+    /**
+     * Coding plans only. AI behaviour checks (PROMPT-CHECKS-DESIGN-1213): a few inputs for the app's AI feature and the rules an answer must pass, each tied to the requirements it speaks to. Data, never code: Rovara runs the customer's own code on the
+     * base commit and on the change, takes the answers at the model helper and judges them. Shown on the plan card, approved with the plan and frozen with its digest (prompt-checks.ts). Absent: the plan asks for no AI behaviour check.
+     */
+    promptChecks?: PromptCheck[] | undefined;
+    /** With `promptChecks`: the one command that makes the app answer one input (prompt-checks.ts). */
+    promptRunner?: PromptRunner | undefined;
     /** Designs only (G1204-186). The design itself: the approach, the changes with their reasons, the interfaces and data that change, the alternatives, the risks with what limits them, and the requirements covered. Absent: a design written before this member (its claims are all it has). */
     design?: PlanDesign | undefined;
 }
@@ -399,6 +415,10 @@ export declare const expectedTestChangeLines: (plan: PlanDocument) => string[];
 export declare const pageCheckLines: (plan: PlanDocument) => string[];
 /** The plan's "Signed-in browser checks" section (rung 3): each page as the role that opens it, what it must show and the requirements it proves, or nothing. Frozen with the plan's digest like the page checks. */
 export declare const signedInCheckLines: (plan: PlanDocument) => string[];
+/** The plan's "Sign-up setup" section (path b): how each test account is made, in the setup's own fixed words, then what approving it does. Frozen with the plan's digest. Nothing when the plan has none. */
+export declare const signUpSetupSectionLines: (plan: PlanDocument) => string[];
+/** The plan's "AI behaviour checks" section: each input, whether it proves a requirement or guards behaviour, and its rules; or nothing. The coder reads it (and writes the runner and the golden file it names); it cannot change it. */
+export declare const promptCheckLines: (plan: PlanDocument) => string[];
 /** The text of the top-level claims in ranked order, one line each, for Slack cards and prompts. */
 export declare function planSummaryLines(plan: PlanDocument, max?: number): string[];
 /** What changed between two versions of a plan: claim and decision IDs, in document order. */

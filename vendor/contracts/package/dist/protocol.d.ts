@@ -45,7 +45,7 @@ export type EvalRequest = z.infer<typeof EvalRequestSchema>;
  * The same rule as the broker's `readGatewayUrl`; the worker checks it again (`evalGatewayOriginFrom`) before it binds anything.
  */
 export declare const EvalGatewayOriginSchema: z.ZodString;
-export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.loginBypassRelease", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.browserEvidenceAssertions.v1", "task.browserEvidenceSignedIn.v1", "task.signedInRunner.v1", "task.browserEvidenceCoding.v1", "task.reviewBrowserEvidence.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1"];
+export declare const WORKER_INVOCATION_FEATURES: readonly ["task.modelPolicy", "maintain.lockfileRegeneration", "model.thinkingLevel", "task.readiness", "task.workflowMode", "task.workflowReview", "task.workflowChecks", "task.workflowFeedbackReview", "task.workflowFeedbackApproval", "publish.reportChecks", "task.workflowBase", "publish.candidateTree", "publish.workflowBase", "publish.loginBypassRelease", "publish.mode", "publish.contextDigest", "task.workflowReviewChecks", "task.structuredPlans", "task.workflowReviewPlan", "task.workflowPullRequestUpdate", "task.codeAnchors", "task.workflowReviewFeedback", "task.workflowReviewNote", "task.workflowReviewContext.v1", "task.workflowSecurityTier.v1", "task.workflowReviewers", "model.chatgpt", "task.workflowDependencies", "task.workflowE2EAdmission", "task.workflowE2EApplicationPlan", "task.workflowE2EApplicationChecks", "task.workflowE2EApplicationChecks.v2", "task.workflowE2EBaselineChecks", "task.workflowE2EBaselineSource", "task.workflowE2EAgentSteps.v1", "task.workflowE2ECaptureExtras.v1", "task.workflowE2EReplayChecks.v1", "task.workflowE2EModelFreeLimits.v1", "task.workflowE2EAgentModelChoice.v1", "task.agentStep", "task.agentRun", "task.agentGrounding.v1", "model.route", "task.workflowUnderstand", "task.workflowPlanCritique", "task.workflowParallelParts", "task.workflowFix", "task.workflowFeedbackAutonomy", "maintain.workflowSync", "task.setupDraft", "task.setupProposal.v2", "publish.branchOnly", "close.trashBundle", "task.workflowReviewRisk", "task.workflowPlanDryRun.v1", "task.workflowE2EGroundingChecks.v1", "task.workflowE2EMidStepSync.v1", "task.liveSteer.v1", "task.workflowApprovedPlan.v1", "task.setupAgent.v1", "task.environmentRun.v1", "task.environmentRun.v2", "task.setupAgent.carryOver.v1", "task.wikiBuild.v1", "task.setupRecipes.v1", "prepare.metaRepo", "task.contextSources.v1", "task.specWrite.v1", "task.workflowReviewSpec.v1", "task.learnedContext.v1", "task.wikiContext.v1", "task.knowledgeContext.v1", "task.ownerRedirect.v1", "task.peek.v1", "publish.attribution", "task.diagnosis.v1", "task.evidenceCapture.v1", "task.browserEvidence.v1", "task.browserEvidenceVideo.v1", "task.browserEvidenceAssertions.v1", "task.browserEvidenceSignedIn.v1", "task.signedInRunner.v1", "task.signedInSignUp.v1", "task.browserEvidenceCoding.v1", "task.reviewBrowserEvidence.v1", "task.evalRound.v1", "task.evalGateway.v1", "prepare.evalHealth.v1", "task.testEnvDetect.v1", "task.testEnvironment.v1", "task.testEnvCoveragePath.v1", "task.flakyRerun.v1", "task.testServices.v1", "task.testServices.aws.v1", "task.testServices.aws.allServices.v1", "task.testServices.fake.v1", "task.testServices.companyImage.v1", "task.testServices.fileSeed.v1", "task.testServices.seedLock.v1", "task.testServices.autoDerived.v1", "prepare.registries.v1", "prepare.registries.companyInstallStep.v1", "prepare.registries.companyFormats.v1", "prepare.registries.withheld.v1", "invocation.egressPolicy.v1", "prepare.savedEnv.v1", "prepare.savedEnvBuild.v1", "prepare.pins.v1", "prepare.bestEffort.v1", "prepare.pinnedBestEffort.v1", "prepare.phases.v1", "prepare.projectSecrets.v1", "repository.credentialKinds.v1", "task.workflowSecondReviewer.v1", "task.designReview.v1", "task.detectedChecks.v1", "task.nightlyRun.v1", "task.standingInstructions.v1", "task.evalFiles.v1", "task.generalFakes.v1", "task.usageCheckpoints.v1", "task.testEnvBaseline.v1", "task.testEnvMultiRepo.v1", "task.evalPromptLocations.v1", "task.rovaraSkills.v1", "task.cancelReason.v1", "task.checkReportNewTests.v1", "task.mutationCheck.v1", "task.provesTests.v1", "task.promptChecks.v1"];
 export type WorkerInvocationFeature = (typeof WORKER_INVOCATION_FEATURES)[number] | "project.setupSmoke";
 /** An agent step's payload (`agentStep`) goes only to a worker that lists this; the agent kind also needs AGENT_RUN_FEATURE. */
 export declare const AGENT_STEP_FEATURE: "task.agentStep";
@@ -67,6 +67,8 @@ export declare const AGENT_WORKER_OUTDATED = "This agent needs a newer worker. A
 /** T7a: the feature a worker lists when it can export a plan's base source and run a grounding round (see E2EWorkflowAdmissionRefSchema `purpose: "grounding"`). */
 export declare const GROUNDING_CHECKS_FEATURE: "task.workflowE2EGroundingChecks.v1";
 export declare const PLAN_DRY_RUN_FEATURE: "task.workflowPlanDryRun.v1";
+/** Per-test proof (owner 2026-12-13): a worker that lists this parses a coding plan's `provesTests` (the requirement-to-test links); the planner is asked for them only from such a worker (an older one's strict plan parser would refuse a plan that carried them). */
+export declare const PROVES_TESTS_FEATURE: "task.provesTests.v1";
 /** The whole dry run, all checks together, may take this long; a check the budget cannot start is "not-run". */
 export declare const PLAN_DRY_RUN_TOTAL_BUDGET_MS = 120000;
 /**
@@ -825,6 +827,123 @@ export declare const ModelRouteSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type InvocationModelRoute = z.infer<typeof ModelRouteSchema>;
+/**
+ * AI behaviour checks (PROMPT-CHECKS-DESIGN-1213): what a verification (CHECKS) run is asked to do for the plan's `promptChecks`, or, for a plan with none, to look for (`mode: "detect"`: the static detector reads the real diff, and the project's own golden
+ * file of an earlier task supplies guard cases). The cases, the runner and their digest are the approved plan's (the broker computes the digest; the worker recomputes it and refuses a payload whose digest differs). `access` is what the broker
+ * learned of the project's own AI source: the product row the app's calls go to, the whole-stage hold (keyed to the plan's digest, never to a stored spend approval), and the judges offered (the task's own model routes). Absent: the run says
+ * why it cannot happen (`notRun`), never a block. Verification (checks) mode only; sent only to a worker whose /ping lists "task.promptChecks.v1" (the dispatcher drops it for an older one, and the checks then read "Couldn't check").
+ */
+export declare const PromptChecksPayloadSchema: z.ZodObject<{
+    mode: z.ZodEnum<{
+        run: "run";
+        detect: "detect";
+    }>;
+    pass: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
+    digest: z.ZodOptional<z.ZodString>;
+    checks: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        proves: z.ZodArray<z.ZodString>;
+        role: z.ZodEnum<{
+            proves: "proves";
+            guards: "guards";
+        }>;
+        input: z.ZodString;
+        source: z.ZodEnum<{
+            drafted: "drafted";
+            project_eval: "project_eval";
+            golden_file: "golden_file";
+        }>;
+        sourceRef: z.ZodOptional<z.ZodString>;
+        rules: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"rubric">;
+            text: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"contains">;
+            text: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"not_contains">;
+            text: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"regex">;
+            text: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"json_valid">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"max_chars">;
+            max: z.ZodNumber;
+        }, z.core.$strict>], "kind">>;
+    }, z.core.$strict>>>;
+    runner: z.ZodOptional<z.ZodObject<{
+        command: z.ZodArray<z.ZodString>;
+        cwd: z.ZodOptional<z.ZodString>;
+        file: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    only: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    notRun: z.ZodOptional<z.ZodEnum<{
+        not_connected: "not_connected";
+        timed_out: "timed_out";
+        app_did_not_start: "app_did_not_start";
+        checks_failed: "checks_failed";
+        stopped: "stopped";
+        no_ai_key: "no_ai_key";
+        budget_not_held: "budget_not_held";
+        provider_unavailable: "provider_unavailable";
+        runner_missing: "runner_missing";
+        runner_wrote_nothing: "runner_wrote_nothing";
+        judge_unavailable: "judge_unavailable";
+        model_not_known: "model_not_known";
+        not_the_approved_checks: "not_the_approved_checks";
+        no_fresh_sandbox: "no_fresh_sandbox";
+        passes_used: "passes_used";
+        no_install_recipe: "no_install_recipe";
+    }>>;
+    spentMicros: z.ZodOptional<z.ZodNumber>;
+    access: z.ZodOptional<z.ZodObject<{
+        row: z.ZodEnum<{
+            bedrock: "bedrock";
+            anthropic: "anthropic";
+            openai: "openai";
+            endpoint: "endpoint";
+            openrouter: "openrouter";
+            gemini: "gemini";
+            vertex: "vertex";
+        }>;
+        runsOn: z.ZodString;
+        hold: z.ZodObject<{
+            company: z.ZodString;
+            project: z.ZodString;
+            selection: z.ZodString;
+            inputsDigest: z.ZodString;
+            maxCalls: z.ZodNumber;
+            maxCostMicros: z.ZodNumber;
+            claim: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>;
+        judges: z.ZodArray<z.ZodObject<{
+            model: z.ZodString;
+            modelRoute: z.ZodObject<{
+                identity: z.ZodOptional<z.ZodObject<{
+                    provider: z.ZodLiteral<"openrouter">;
+                    sourceId: z.ZodString;
+                    connectionRevision: z.ZodString;
+                    modelId: z.ZodString;
+                }, z.core.$strict>>;
+                alias: z.ZodString;
+                api: z.ZodEnum<{
+                    "anthropic-messages": "anthropic-messages";
+                    "openai-responses": "openai-responses";
+                    "openai-completions": "openai-completions";
+                }>;
+                catalog: z.ZodString;
+                limits: z.ZodOptional<z.ZodObject<{
+                    contextWindow: z.ZodNumber;
+                    maxOutputTokens: z.ZodNumber;
+                }, z.core.$strict>>;
+            }, z.core.$strict>;
+            keySlot: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type PromptChecksPayload = z.infer<typeof PromptChecksPayloadSchema>;
 /**
  * SR-1: the second reviewer of a REVIEW operation: the models it may try, in order (each with the proxy route the broker chose for it, so it is called the way the broker checked), at most two names
  * (`SECOND_REVIEW_CANDIDATES_MAX`; the worker makes at most 3 tries in all). The key may call only the aliases the broker chose for these models and no others, and the proxy is configured with no router fallbacks (`litellmConfig` writes none and the guard refuses fallback fields in a request; checked by a test for Rovara's own config, and a deferred check for company sources), so the model named is the model that answers.
@@ -2993,6 +3112,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         path: z.ZodString;
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
+                neverBlock: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
     }, z.core.$strict>;
@@ -4695,10 +4815,12 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             pages: z.ZodArray<z.ZodObject<{
                 pageId: z.ZodString;
                 kind: z.ZodEnum<{
+                    architecture: "architecture";
                     repo: "repo";
                     connections: "connections";
                     overview: "overview";
                     module: "module";
+                    topic: "topic";
                 }>;
                 title: z.ZodString;
                 summary: z.ZodString;
@@ -4906,17 +5028,17 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         option: "option";
                         form: "form";
                         group: "group";
+                        heading: "heading";
+                        checkbox: "checkbox";
+                        button: "button";
                         strong: "strong";
                         banner: "banner";
                         alert: "alert";
                         document: "document";
-                        button: "button";
                         definition: "definition";
                         application: "application";
                         log: "log";
                         directory: "directory";
-                        heading: "heading";
-                        checkbox: "checkbox";
                         paragraph: "paragraph";
                         alertdialog: "alertdialog";
                         article: "article";
@@ -5014,17 +5136,17 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                             option: "option";
                             form: "form";
                             group: "group";
+                            heading: "heading";
+                            checkbox: "checkbox";
+                            button: "button";
                             strong: "strong";
                             banner: "banner";
                             alert: "alert";
                             document: "document";
-                            button: "button";
                             definition: "definition";
                             application: "application";
                             log: "log";
                             directory: "directory";
-                            heading: "heading";
-                            checkbox: "checkbox";
                             paragraph: "paragraph";
                             alertdialog: "alertdialog";
                             article: "article";
@@ -5111,6 +5233,40 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 framework: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>;
             auth: z.ZodType<import("./project-profile.js").AuthFacts, unknown, z.core.$ZodTypeInternals<import("./project-profile.js").AuthFacts, unknown>>;
+            signUp: z.ZodOptional<z.ZodObject<{
+                roles: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    role: z.ZodEnum<{
+                        member: "member";
+                        admin: "admin";
+                    }>;
+                    how: z.ZodLiteral<"form">;
+                    path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+                    fields: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                        label: z.ZodString;
+                        value: z.ZodString;
+                    }, z.core.$strict>>>;
+                    confirmByEmail: z.ZodBoolean;
+                    setRole: z.ZodOptional<z.ZodObject<{
+                        executable: z.ZodString;
+                        args: z.ZodArray<z.ZodString>;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>, z.ZodObject<{
+                    role: z.ZodEnum<{
+                        member: "member";
+                        admin: "admin";
+                    }>;
+                    how: z.ZodLiteral<"command">;
+                    command: z.ZodObject<{
+                        executable: z.ZodString;
+                        args: z.ZodArray<z.ZodString>;
+                    }, z.core.$strict>;
+                }, z.core.$strict>], "how">>;
+                mail: z.ZodOptional<z.ZodObject<{
+                    hostEnv: z.ZodOptional<z.ZodString>;
+                    portEnv: z.ZodOptional<z.ZodString>;
+                    urlEnv: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
         evalRequest: z.ZodOptional<z.ZodObject<{
             aiChange: z.ZodLiteral<true>;
@@ -5118,6 +5274,116 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             evalPass: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
             callsAlreadyUsed: z.ZodNumber;
             costAlreadyUsedMicros: z.ZodNumber;
+        }, z.core.$strict>>;
+        promptChecks: z.ZodOptional<z.ZodObject<{
+            mode: z.ZodEnum<{
+                run: "run";
+                detect: "detect";
+            }>;
+            pass: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>]>;
+            digest: z.ZodOptional<z.ZodString>;
+            checks: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                proves: z.ZodArray<z.ZodString>;
+                role: z.ZodEnum<{
+                    proves: "proves";
+                    guards: "guards";
+                }>;
+                input: z.ZodString;
+                source: z.ZodEnum<{
+                    drafted: "drafted";
+                    project_eval: "project_eval";
+                    golden_file: "golden_file";
+                }>;
+                sourceRef: z.ZodOptional<z.ZodString>;
+                rules: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    kind: z.ZodLiteral<"rubric">;
+                    text: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"contains">;
+                    text: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"not_contains">;
+                    text: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"regex">;
+                    text: z.ZodString;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"json_valid">;
+                }, z.core.$strict>, z.ZodObject<{
+                    kind: z.ZodLiteral<"max_chars">;
+                    max: z.ZodNumber;
+                }, z.core.$strict>], "kind">>;
+            }, z.core.$strict>>>;
+            runner: z.ZodOptional<z.ZodObject<{
+                command: z.ZodArray<z.ZodString>;
+                cwd: z.ZodOptional<z.ZodString>;
+                file: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            only: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            notRun: z.ZodOptional<z.ZodEnum<{
+                not_connected: "not_connected";
+                timed_out: "timed_out";
+                app_did_not_start: "app_did_not_start";
+                checks_failed: "checks_failed";
+                stopped: "stopped";
+                no_ai_key: "no_ai_key";
+                budget_not_held: "budget_not_held";
+                provider_unavailable: "provider_unavailable";
+                runner_missing: "runner_missing";
+                runner_wrote_nothing: "runner_wrote_nothing";
+                judge_unavailable: "judge_unavailable";
+                model_not_known: "model_not_known";
+                not_the_approved_checks: "not_the_approved_checks";
+                no_fresh_sandbox: "no_fresh_sandbox";
+                passes_used: "passes_used";
+                no_install_recipe: "no_install_recipe";
+            }>>;
+            spentMicros: z.ZodOptional<z.ZodNumber>;
+            access: z.ZodOptional<z.ZodObject<{
+                row: z.ZodEnum<{
+                    bedrock: "bedrock";
+                    anthropic: "anthropic";
+                    openai: "openai";
+                    endpoint: "endpoint";
+                    openrouter: "openrouter";
+                    gemini: "gemini";
+                    vertex: "vertex";
+                }>;
+                runsOn: z.ZodString;
+                hold: z.ZodObject<{
+                    company: z.ZodString;
+                    project: z.ZodString;
+                    selection: z.ZodString;
+                    inputsDigest: z.ZodString;
+                    maxCalls: z.ZodNumber;
+                    maxCostMicros: z.ZodNumber;
+                    claim: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>;
+                judges: z.ZodArray<z.ZodObject<{
+                    model: z.ZodString;
+                    modelRoute: z.ZodObject<{
+                        identity: z.ZodOptional<z.ZodObject<{
+                            provider: z.ZodLiteral<"openrouter">;
+                            sourceId: z.ZodString;
+                            connectionRevision: z.ZodString;
+                            modelId: z.ZodString;
+                        }, z.core.$strict>>;
+                        alias: z.ZodString;
+                        api: z.ZodEnum<{
+                            "anthropic-messages": "anthropic-messages";
+                            "openai-responses": "openai-responses";
+                            "openai-completions": "openai-completions";
+                        }>;
+                        catalog: z.ZodString;
+                        limits: z.ZodOptional<z.ZodObject<{
+                            contextWindow: z.ZodNumber;
+                            maxOutputTokens: z.ZodNumber;
+                        }, z.core.$strict>>;
+                    }, z.core.$strict>;
+                    keySlot: z.ZodOptional<z.ZodString>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
         }, z.core.$strict>>;
         evalPromptLocations: z.ZodOptional<z.ZodArray<z.ZodObject<{
             repo: z.ZodString;
@@ -5225,6 +5491,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 selectArgs: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
             flakyRerun: z.ZodOptional<z.ZodLiteral<true>>;
+            autoDerived: z.ZodOptional<z.ZodLiteral<true>>;
             lastNightlyFailures: z.ZodOptional<z.ZodArray<z.ZodString>>;
             coverageMap: z.ZodOptional<z.ZodObject<{
                 builtAt: z.ZodString;
@@ -5312,6 +5579,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         path: z.ZodString;
                     }, z.core.$strict>>;
                 }, z.core.$strict>>;
+                neverBlock: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>;
             baselineCandidates: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 sha: z.ZodString;

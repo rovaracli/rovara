@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type InputField } from "./task-actions.js";
 import { NO_CHECK_KINDS } from "./plan-no-check-kinds.js";
 /** The most characters the card's text holds. */
 export declare const PLAN_ONE_SCREEN_MAX_CHARS = 1500;
@@ -75,6 +76,27 @@ export declare const PlanCardRowsSchema: z.ZodObject<{
     risk: z.ZodString;
     cost: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+/** What a plan's approval also covers, by kind (fixed list: a lane that needs another kind adds it here, with the view contract). */
+export declare const ALSO_APPROVING_KINDS: readonly ["setup_change", "sign_up_setup", "fakes", "test_services", "prompt_checks"];
+export type AlsoApprovingKind = (typeof ALSO_APPROVING_KINDS)[number];
+/**
+ * `actions` (PROMPT-CHECKS): the group's own registry moves, each a `TaskViewAction` with its form (`fields`, the registry's `InputField` list) and the plan's binding, served only to a reader who may decide the plan (the `prompt_checks` group:
+ * `prompt_check.edit`, `prompt_check.delete`, `prompt_check.add`). A surface presses them through the one door like any other action; absent for everyone else.
+ */
+export declare const AlsoApprovingGroupSchema: z.ZodObject<{
+    kind: z.ZodEnum<{
+        fakes: "fakes";
+        setup_change: "setup_change";
+        sign_up_setup: "sign_up_setup";
+        test_services: "test_services";
+        prompt_checks: "prompt_checks";
+    }>;
+    title: z.ZodString;
+    lines: z.ZodArray<z.ZodString>;
+    after: z.ZodOptional<z.ZodString>;
+    actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+}, z.core.$strict>;
+export type AlsoApprovingGroup = z.infer<typeof AlsoApprovingGroupSchema>;
 export declare const PlanOneScreenSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         plan: "plan";
@@ -153,7 +175,21 @@ export declare const PlanOneScreenSchema: z.ZodObject<{
             blocking: z.ZodBoolean;
         }, z.core.$strict>>;
         ranAt: z.ZodOptional<z.ZodString>;
+        verdict: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            fakes: "fakes";
+            setup_change: "setup_change";
+            sign_up_setup: "sign_up_setup";
+            test_services: "test_services";
+            prompt_checks: "prompt_checks";
+        }>;
+        title: z.ZodString;
+        lines: z.ZodArray<z.ZodString>;
+        after: z.ZodOptional<z.ZodString>;
+        actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+    }, z.core.$strict>>>;
     nextStep: z.ZodString;
     characters: z.ZodNumber;
     fullCharacters: z.ZodNumber;
@@ -244,10 +280,65 @@ export declare const PlanCardApprovalSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         max: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>>;
+    form: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        kind: z.ZodLiteral<"text">;
+        id: z.ZodString;
+        label: z.ZodString;
+        required: z.ZodBoolean;
+        max: z.ZodNumber;
+        min: z.ZodOptional<z.ZodNumber>;
+        multiline: z.ZodOptional<z.ZodBoolean>;
+        initial: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"choice">;
+        id: z.ZodString;
+        label: z.ZodString;
+        options: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            selected: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        required: z.ZodBoolean;
+        initial: z.ZodOptional<z.ZodString>;
+        heading: z.ZodOptional<z.ZodString>;
+        lines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        checkbox: z.ZodOptional<z.ZodLiteral<true>>;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"pick-many">;
+        id: z.ZodString;
+        label: z.ZodString;
+        options: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            selected: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        min: z.ZodNumber;
+        max: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        kind: z.ZodLiteral<"per-item">;
+        id: z.ZodString;
+        label: z.ZodString;
+        items: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            text: z.ZodString;
+            role: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+        choices: z.ZodArray<z.ZodObject<{
+            value: z.ZodString;
+            label: z.ZodString;
+            selected: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        noteRequiredFor: z.ZodOptional<z.ZodString>;
+        noteMax: z.ZodNumber;
+    }, z.core.$strict>], "kind">>>;
     canApprove: z.ZodOptional<z.ZodString>;
     approveOffered: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;
 export type PlanCardApproval = z.infer<typeof PlanCardApprovalSchema>;
+/**
+ * An approval or merge input in the registry's one form dialect (JOURNEY-CODE: no lane adds another form shape). A text is a text box; a tick is a one-option checkbox choice that sends its `value` (heading and lines above it); a pick_many is a pick-many.
+ */
+export declare function approvalFieldAsInputField(field: PlanCardApprovalField): InputField;
 /** The card as the task view serves it: the card and where this reader stands. */
 export declare const PlanCardViewSchema: z.ZodObject<{
     approval: z.ZodObject<{
@@ -285,6 +376,57 @@ export declare const PlanCardViewSchema: z.ZodObject<{
             }, z.core.$strict>>>;
             max: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>>;
+        form: z.ZodOptional<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            kind: z.ZodLiteral<"text">;
+            id: z.ZodString;
+            label: z.ZodString;
+            required: z.ZodBoolean;
+            max: z.ZodNumber;
+            min: z.ZodOptional<z.ZodNumber>;
+            multiline: z.ZodOptional<z.ZodBoolean>;
+            initial: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"choice">;
+            id: z.ZodString;
+            label: z.ZodString;
+            options: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                selected: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            required: z.ZodBoolean;
+            initial: z.ZodOptional<z.ZodString>;
+            heading: z.ZodOptional<z.ZodString>;
+            lines: z.ZodOptional<z.ZodArray<z.ZodString>>;
+            checkbox: z.ZodOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"pick-many">;
+            id: z.ZodString;
+            label: z.ZodString;
+            options: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                selected: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            min: z.ZodNumber;
+            max: z.ZodNumber;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"per-item">;
+            id: z.ZodString;
+            label: z.ZodString;
+            items: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                text: z.ZodString;
+                role: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            choices: z.ZodArray<z.ZodObject<{
+                value: z.ZodString;
+                label: z.ZodString;
+                selected: z.ZodOptional<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            noteRequiredFor: z.ZodOptional<z.ZodString>;
+            noteMax: z.ZodNumber;
+        }, z.core.$strict>], "kind">>>;
         canApprove: z.ZodOptional<z.ZodString>;
         approveOffered: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>;
@@ -365,7 +507,21 @@ export declare const PlanCardViewSchema: z.ZodObject<{
             blocking: z.ZodBoolean;
         }, z.core.$strict>>;
         ranAt: z.ZodOptional<z.ZodString>;
+        verdict: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    alsoApproving: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        kind: z.ZodEnum<{
+            fakes: "fakes";
+            setup_change: "setup_change";
+            sign_up_setup: "sign_up_setup";
+            test_services: "test_services";
+            prompt_checks: "prompt_checks";
+        }>;
+        title: z.ZodString;
+        lines: z.ZodArray<z.ZodString>;
+        after: z.ZodOptional<z.ZodString>;
+        actions: z.ZodOptional<z.ZodArray<z.ZodType<import("./task-view-action.js").TaskViewAction, unknown, z.core.$ZodTypeInternals<import("./task-view-action.js").TaskViewAction, unknown>>>>;
+    }, z.core.$strict>>>;
     nextStep: z.ZodString;
     characters: z.ZodNumber;
     fullCharacters: z.ZodNumber;

@@ -69,11 +69,17 @@ export const WorkspaceSessionSchema = z
     instanceId: z.string().regex(/^i-[0-9a-f]{8,17}$/, "invalid instance ID").optional(),
     /** The type the instance launched as (`m7g.large`); kept, like `launchedAt`, once the instance is gone, for the machine time it used. */
     instanceType: InstanceTypeSchema.optional(),
+    /** Why the last generation failed to get a machine, when EC2 had none to give: the account's own limit (`quota`) or the provider's (`capacity`). Set with `failedAt` when the generation is marked FAILED; a new generation drops both. */
+    failureKind: z.enum(["quota", "capacity"]).optional(),
+    /** When the generation was marked FAILED. */
+    failedAt: z.string().datetime().optional(),
     /** DEC 254zb: set when this generation's chosen machine size could not launch and the default size launched instead (the task says so). */
     machineFallback: MachineFallbackSchema.optional().catch(undefined),
     privateIp: z.ipv4().optional(),
     launchedAt: z.string().datetime().optional(),
     readyAt: z.string().datetime().optional(),
+    /** The first time any generation of this session became READY; kept for good. A volume of a session that never reached READY may still be blank (the machine never booted), so its next boot may format it; one that was READY once is never formatted. */
+    firstReadyAt: z.string().datetime().optional(),
     lastActivityAt: z.string().datetime().optional(),
     executionArn: z.string().startsWith("arn:aws:states:").optional(),
     /**
@@ -177,9 +183,16 @@ export const ProjectSetupRunnerEnvironmentSchema = z.object({
     ci: z.literal(true), trustNoticeShown: z.literal(false), os: z.string().min(1).max(256),
     arch: z.string().min(1).max(256), runtime: z.string().min(1).max(256),
 }).strict();
+/**
+ * The ONE Node 22 patch release the Rovara worker, verifier and images are pinned to (a security pin: the supervisor refuses any other process.version).
+ * Everything in code reads this; the places that cannot (Dockerfile tags and digests, .node-version, ci-images.json, release.yml, JSON fixtures) are kept equal to it by
+ * tests/contract/node-pin.test.ts. To move the pin: change these two lines, then run that test and follow its messages.
+ */
+export const PINNED_NODE_SEMVER = "22.24.0";
+export const PINNED_NODE_VERSION = "v22.24.0";
 /** Exact supervisor Node executable and host identity selected by the ready-only verifier registry. */
 export const ProjectSetupRunnerToolchainSchema = z.object({
-    execPath: z.string().min(1).max(4096), version: z.literal("v22.23.2"),
+    execPath: z.string().min(1).max(4096), version: z.literal(PINNED_NODE_VERSION),
     platform: z.string().min(1).max(64), arch: z.string().min(1).max(64),
 }).strict();
 /** Durable source-only setup execution metadata; its source bundle is an immutable content-addressed object. */
