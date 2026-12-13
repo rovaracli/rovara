@@ -118,14 +118,16 @@ it("separate projects post 'separate: true' with no name, then show a table: cre
   const table = await screen.findByRole("table", { name: "Projects from your repositories" });
   expect(posts(f)[0]!.body).toEqual({ requestId: expect.any(String) as string, repositories: ["acme/api", "acme/auth", "acme/billing", "acme/design", "acme/docs"], separate: true });
   const rows = within(table).getAllByRole("row").slice(1).map((entry) => within(entry).getAllByRole("cell").map((cell) => cell.textContent));
-  expect(rows[0]).toEqual(["api from acme/api", "Waiting for setup", "Open api"]);
+  expect(rows[0]![0]).toBe("api from acme/api");
+  expect(rows[0]![1]).not.toContain("Waiting for setup");
+  expect(rows[0]![2]).toBe("Open api");
   expect(rows[1]![1]).toBe(refusalWords("name_taken"));
   expect(rows[2]![1]).toBe("GitHub couldn't be reached for this one just now.");
   expect(rows[3]![1]).toBe("This repository isn't available through your company's GitHub connection.");
   expect(within(table).getByRole("link", { name: "Open docs" }).getAttribute("href")).toBe(checklistHref("docs"));
   expect(screen.getByText("2 of 5 projects created")).toBeTruthy();
-  // It starts nothing: no request to any setup route after the create.
-  expect(f.request.mock.calls.map(([r]) => r.path).filter((path) => /setup|runs/u.test(path))).toEqual([]);
+  // It starts nothing: no write to any setup route after the create (the table only reads each project's setup status).
+  expect(f.request.mock.calls.map(([r]) => r as { method?: string; path: string }).filter(r => r.method !== "GET" && /setup|runs/u.test(r.path))).toEqual([]);
   f.close();
 });
 

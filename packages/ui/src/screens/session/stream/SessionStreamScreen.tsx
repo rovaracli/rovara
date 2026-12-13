@@ -24,5 +24,6 @@ export function SessionStreamScreen() {
  if (TASK_ID.test(id)) return <OpenTaskScreen taskId={id} />;
  if (!SESSION_ID.test(id)) return <NotFound />;
  if (search.get("view") === "details") { const rest = new URLSearchParams(search);rest.delete("view");const stage = stageOfDetailsHash(location.hash);return <Navigate replace to={{ pathname: location.pathname, search: rest.size === 0 ? "" : "?" + rest.toString(), hash: stage === undefined ? "" : "#" + stage }} />; }
- return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><OneTaskPage sessionId={id} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
+ const action = search.get("action"), answer = search.get("answer"), deepLink = action === null || action === "" ? undefined : { action, ...(answer === null || answer === "" ? {} : { answer }) };
+ return <MantineDesktopArea><ConfirmationDialogScope key={id}><TaskPageBoundary><TaskSlotsProvider><OneTaskPage sessionId={id} open={deepLink} /></TaskSlotsProvider></TaskPageBoundary></ConfirmationDialogScope></MantineDesktopArea>;
 }

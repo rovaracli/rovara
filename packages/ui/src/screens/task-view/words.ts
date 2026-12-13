@@ -1,13 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.2, Appendix C.1 and C.2): how the task page SAYS what Code's task view already decided. Nothing here chooses a status, an action or who must move (P1): each
 // function turns one field of the view into words, and the six status words are the only status words the page uses. Pure, so the list, the page and the tests share one table.
-import { PROOF_SHOWN_WORDS, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage, type TaskViewStatus } from "@agentx/contracts/web";
-import { stepOfStage, type StepName } from "../../text/step-names.js";
-
-/** The six status words (section 5.3). Nothing else is ever a task's status on screen. */
-export const STATUS_WORDS: Readonly<Record<TaskViewStatus, string>> = {
- queued: "Queued", working: "Working", needs_you: "Needs you", waiting: "Waiting on someone", done: "Done", stopped: "Stopped",
-};
-const OUTCOME_WORDS = { merged: "Merged", answered: "Answered", closed: "Closed" } as const;
+import { PROOF_SHOWN_WORDS, STAGE_LABEL, STAGE_ORDER, statusWordOf, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage } from "@agentx/contracts/web";
 
 /** The hue a status is drawn in. Status colour only for status; red only for a stop THIS reader can fix (7.11); a person-closed task is neutral. */
 export type StatusTone = "neutral" | "attention" | "ok" | "bad";
@@ -30,8 +23,9 @@ export function waitingOn(move: OneTaskView["move"]): string | undefined {
 
 /** The status line as the pill shows it: "Done · Merged", "Stopped · a check still fails" (the stop's short reason), "Stopped · waiting on an admin", "Waiting on Dana", or the word alone. */
 export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"> & { stop?: Pick<NonNullable<OneTaskView["stop"]>, "short"> | undefined }): string {
- const word = STATUS_WORDS[view.status];
- if (view.status === "done" && view.outcome !== undefined) return `${word} · ${OUTCOME_WORDS[view.outcome]}`;
+ // The word is Code's one status vocabulary (`statusWordOf`), the same on the web, in Slack, in Linear and by email; only the stop's reason and who is waited on are added here.
+ const word = statusWordOf(view);
+ if (view.status === "done" && view.outcome !== undefined) return word;
  // A stop says why in the pill ("Stopped · a check still fails", mock 09): Code's own short reason, as sent.
  const why = view.status === "stopped" ? view.stop?.short?.trim() : undefined;
  if (why !== undefined && why !== "") return `${word} · ${why}`;
@@ -41,12 +35,16 @@ export function statusLine(view: Pick<OneTaskView, "status" | "outcome" | "move"
  return word;
 }
 
-/** The four stages, in order (7.6: "Four stages, one row"). `done` is the end, not a stage of its own. */
-export const STAGES: ReadonlyArray<{ stage: Exclude<TaskViewStage, "done">; label: StepName }> = (["plan", "build", "proof", "pull_request"] as const).map(stage => ({ stage, label: stepOfStage(stage)! }));
+/** The four stages, in order (7.6: "Four stages, one row"), named by Code's one step table (`STAGE_LABEL`: Plan, Build, Proof, Pull request) so the page, Slack and Linear say the same words. `done` is the end, not a stage of its own. */
+export const STAGES: ReadonlyArray<{ stage: Exclude<TaskViewStage, "done">; label: string }> = STAGE_ORDER.map(stage => ({ stage, label: STAGE_LABEL[stage] }));
 export type StageMark = "done" | "current" | "stopped" | "next";
 /** Each stage's mark, from the view's stage and status alone: before the current stage done, the current one current (or stopped), after it next; a done task has every stage done. */
 export function stageMarks(view: Pick<OneTaskView, "stage" | "status">): StageMark[] {
- if (view.stage === "done") return STAGES.map(() => "done");
+ // A finished task ticks only the steps it reached (Code's `reached`, Code API 1.48): one closed at its plan never built anything. An older Code says none, and every step is ticked as before.
+ if (view.stage === "done") {
+  const reached = (view as { reached?: unknown }).reached, upTo = STAGES.findIndex(entry => entry.stage === reached);
+  return STAGES.map((_, index) => (upTo < 0 || index <= upTo ? "done" : "next"));
+ }
  const at = STAGES.findIndex(entry => entry.stage === view.stage);
  return STAGES.map((_, index) => (index < at ? "done" : index > at ? "next" : view.status === "stopped" ? "stopped" : "current"));
 }
@@ -212,3 +210,9 @@ export type OverrideRecord = NonNullable<OneTaskView["overrides"]>[number];
 export const overridesOf = (view: OneTaskView): OverrideRecord[] => (view.overrides ?? []).filter(record => record.reason.trim() !== "");
 /** The line a recorded override reads as, in Code's own words: "Approved anyway by Dana: <reason>" or "Hold released by Dana: <reason>". */
 export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by.trim() === "" ? "a team member" : record.by.trim()}: ${record.reason.trim()}`;
+
+/** The caveats beside a requirement's verdict (Code API 1.48 `requirements[].notes`: "the page check couldn't run: the app did not start", a fake that answered, a check that was not clean): one fixed sentence each, drawn as sent. They never change the verdict. Read tolerantly: an older Code sends none. */
+export function requirementNotes(requirement: object): string[] {
+ const raw = (requirement as { notes?: unknown }).notes;
+ return (Array.isArray(raw) ? raw : []).flatMap(note => (typeof note === "string" && note.trim() !== "" && note.length <= 400 ? [note.trim()] : [])).slice(0, 6);
+}

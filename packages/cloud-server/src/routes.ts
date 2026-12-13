@@ -55,6 +55,7 @@ import { TASK_MESSAGE_ROUTES } from "./task-message-routes.js";
 import { LESSONS_EXTRAS_ROUTES } from "./lessons-extras-routes.js";
 import { HOW_WE_WORK_ROUTES } from "./how-we-work-routes.js";
 import { PROJECT_RULES_ROUTES } from "./project-rules-routes.js";
+import { FAKE_DOCS_ROUTES } from "./fake-docs-routes.js";
 import { INBOX_ROUTES } from "./inbox-routes.js";
 import { INBOX_HIDE_ROUTES } from "./inbox-hide.js";
 import { PEOPLE_ROUTES, coOwnerOf } from "./people-routes.js";
@@ -1328,6 +1329,7 @@ export const ROUTES: Route[] = [
   ...TASK_MESSAGE_ROUTES,
   ...HOW_WE_WORK_ROUTES,
   ...PROJECT_RULES_ROUTES,
+  ...FAKE_DOCS_ROUTES,
   ...PROJECT_SECRETS_ROUTES,
   // Creating a company (DEC 254a), for a person with no company yet.
   ...ONBOARDING_ROUTES,
