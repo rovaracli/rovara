@@ -22,7 +22,7 @@ import { setupNeeds } from "./setup-output.js";
 import { SetupNeeds, needsAttention } from "./SetupNeeds.js";
 import { PROJECT_SECRET_NAME, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
-import { LATEST_SETUP, RUN, WORDS, headline, resultHeadline } from "./environment-text.js";
+import { LATEST_SETUP, RUN, WORDS, getReadyClearsLatestSetup, headline, resultHeadline } from "./environment-text.js";
 
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: { project: string; canEdit: boolean; canStartWork: boolean; /** How the setup ended on the person's newest task here (the project overview's `latestSetup`). */ latestSetup?: z.infer<typeof ProjectOverviewReaderSchema>["latestSetup"] }) {
@@ -48,6 +48,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
   if (read.isError && isAccessEnded(read.error)) return <NotFound />;
   return <Alert color="red" role="alert" data-testid="environment-failed"><Group justify="space-between"><Text size="sm">{WORDS.readFailed}</Text><Button size="xs" variant="default" onClick={() => { void read.refetch(); }}>{WORDS.retry}</Button></Group></Alert>;
  }
+ // A failed setup of a task that began before a clean Get ready is old news: the banner is dropped, never shown beside "Ready".
+ const latest = latestSetup !== undefined && latestSetup.failure !== undefined && getReadyClearsLatestSetup(runView, latestSetup.at) ? undefined : latestSetup;
  const stale = staleSince !== undefined, saves = data.repos.filter(repo => repo.state === "set_up").length, repo = data.repos.find(one => one.repo === open?.repo);
  const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void read.refetch(); };
  // What the output says is needed, without the secrets already saved.
@@ -78,8 +80,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
       <Text data-testid="environment-headline">{runView === undefined || !runServed ? headline(saves, data.repos.length) : resultHeadline(runView, saves, data.repos.length, needs, canEdit) ?? headline(saves, data.repos.length)}</Text>
       {needsFirst && <SetupNeeds needs={needs} canEdit={canEdit} onAddSecret={askFor} />}
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
-      {latestSetup !== undefined && <Text size="sm" {...(latestSetup.failure === undefined ? { c: "dimmed" } : { role: "status", "data-failed": "" })} data-testid="environment-latest-setup">
-       <VisibleText text={latestSetup.failure === undefined ? LATEST_SETUP.ok(latestSetup.title) : LATEST_SETUP.failed(latestSetup.title, latestSetup.failure)} /> <Link to={"/s/" + latestSetup.sessionId}>{LATEST_SETUP.open}</Link>
+      {latest !== undefined && <Text size="sm" {...(latest.failure === undefined ? { c: "dimmed" } : { role: "status", "data-failed": "" })} data-testid="environment-latest-setup">
+       <VisibleText text={latest.failure === undefined ? LATEST_SETUP.ok(latest.title) : LATEST_SETUP.failed(latest.title, latest.failure)} /> <Link to={"/s/" + latest.sessionId}>{LATEST_SETUP.open}</Link>
       </Text>}
      </Stack>
      <Stack gap={4} align="flex-end">
