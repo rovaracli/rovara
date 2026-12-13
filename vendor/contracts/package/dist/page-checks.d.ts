@@ -542,7 +542,7 @@ export declare function pageChecksNotNamingTheirClaims(checks: readonly PageChec
 export declare const PAGE_CHECK_PROOF_RESULTS: readonly ["proven", "checked_not_proven", "failed", "could_not_check"];
 export type PageCheckProofResult = (typeof PAGE_CHECK_PROOF_RESULTS)[number];
 /** Why a requirement has its result: a fixed code, so a sentence is never built from a page's, a check's or a requirement's own words. These are the scenario rule's codes (`SCENARIO_PROOF_REASONS`) that a page check can reach. */
-export declare const PAGE_CHECK_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "passes_without_change", "negative_only", "does_not_name_requirement", "base_not_run", "needs_sign_in"];
+export declare const PAGE_CHECK_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "passes_without_change", "negative_only", "does_not_name_requirement", "base_not_run", "needs_sign_in", "app_not_started", "no_page_to_open"];
 export type PageCheckProofReason = (typeof PAGE_CHECK_PROOF_REASONS)[number];
 /** The fixed sentences: the same words the scenario rule uses for the same reasons. */
 export declare const PAGE_CHECK_PROOF_WORDS: Readonly<Record<PageCheckProofReason, string>>;
@@ -562,6 +562,8 @@ export interface PageCheckProofInput {
     claims: readonly PageCheckClaim[];
     /** The run's results, or undefined when no run took them. */
     results: readonly PageAssertionOutcome[] | undefined;
+    /** Why no run took them, when the pack says so in a fixed reason that is about the check never being asked for: said beside each requirement instead of "did not run on the change". Used only when `results` is undefined. */
+    notRun?: "app_not_started" | "no_page_to_open" | undefined;
 }
 export interface PageCheckProofVerdict {
     claimId: string;

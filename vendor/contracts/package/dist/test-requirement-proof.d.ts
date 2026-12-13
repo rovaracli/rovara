@@ -33,7 +33,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
  * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
  */
-export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "no_pictures_to_judge", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
 export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
 /** The fixed sentences. Each is plain words with no test, claim or file text in it. */
 export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
@@ -45,10 +45,14 @@ export interface TestRequirementClaim {
     visual: boolean;
     /** The requirement is the server half of a permission requirement (a member is refused when calling the action): rules T5b and T6 apply instead of T4 and T5. */
     refusal?: boolean | undefined;
+    /** The requirement asks for a PROCESS ("run the whole suite and report it", "tell me why..."): see `isProcessRequirement`. No test of the code proves it, so this rule gives it no verdict (the run record may, `run-record-proof.ts`). */
+    process?: boolean | undefined;
     /** The plan marks the requirement as one to keep ("Passes today, must keep passing": every check that proves it is predicted to pass on the unchanged code): a test that passes before and after proves it. */
     keepsBehaviour?: boolean | undefined;
     /** `keepsBehaviour` holds although the plan predicted a linked check would FAIL on the unchanged code: the requirement says behaviour stays the same, and that check was measured passing there (the plan's prediction was wrong, not the test). Said on the verdict. */
     predictionWrong?: boolean | undefined;
+    /** The plan says no check can prove the requirement and a person judges it from before and after pictures (`noCheck` kind `appearance`), or only a page check of its own can prove it, and no check or test of the plan names it directly (`judgedOnlyFromPictures`, proof-table.ts). With no pictures, a visual test that does not name it reads "couldn't check: no pictures", not a fault of the test. */
+    judgedFromPictures?: boolean | undefined;
 }
 export declare const asksForNewBehaviour: (text: string) => boolean;
 export declare const isKeepBehaviourRequirement: (text: string) => boolean;
@@ -57,6 +61,14 @@ export declare const isKeepBehaviourRequirement: (text: string) => boolean;
  * directly. A requirement that says something is NOT SEEN is the screen's half (a), never this.
  */
 export declare function isRefusalRequirement(text: string, proofSentence?: string): boolean;
+/** A requirement that says only that the project's tests pass ("Tests pass with pnpm test", "Core package tests pass"): the passing run of the suite is the whole proof. */
+export declare const isSuitePassRequirement: (text: string) => boolean;
+export declare function isProcessRequirement(text: string): boolean;
+/**
+ * A process requirement that asks for the project's TEST SUITE to be run (and reported): "The whole test suite is run and reported", "Run the full test suite and report what happened". Only such a requirement can be shown by the run record (a run of
+ * the project's own whole suite that passed). Any other process ("Investigate why the build is slow", "Tell me which tests fail", "Run the linter and report") is one the run of the suite does not show: it reads Couldn't check.
+ */
+export declare function isSuiteRunRequirement(text: string): boolean;
 /** A requirement about what a person sees or does not see on a screen. A refusal requirement is not one. */
 export declare function isVisualRequirement(text: string, proofSentence?: string): boolean;
 /**
@@ -111,6 +123,8 @@ export interface TestRequirementInput {
      * review, and a claim that passed T1 to T3 reads "review not asked", never Proven. Fails closed: this only ever lowers a reading.
      */
     reviewPending?: boolean | undefined;
+    /** The browser run took no picture for this code (its pack says why). Only changes how a requirement that is judged from pictures reads (`judgedFromPictures`). */
+    noPictures?: boolean | undefined;
 }
 export interface TestRequirementVerdict {
     claimId: string;

@@ -1,4 +1,5 @@
 import { type ScenarioProofInput, type ScenarioProofReason, type ScenarioProofResult } from "./scenario-proof.js";
+import { type RunRecordClaim, type RunRecordReason } from "./run-record-proof.js";
 import { type TestRequirementInput, type TestRequirementReason } from "./test-requirement-proof.js";
 import { type CaveatKind } from "./proof-notes.js";
 import type { SignInMark } from "./sign-in-mark.js";
@@ -20,8 +21,8 @@ import { type PromptProofReason, type PromptProofResult } from "./prompt-checks.
  *
  * Words are the fixed sentences of the kind that decided the claim. A claim no evidence is linked to has no verdict here.
  */
-export type RequirementEvidenceKind = "test" | "scenario" | "page" | "signed_in" | "prompt";
-export type RequirementProofReason = TestRequirementReason | ScenarioProofReason | PageCheckProofReason | SignedInProofReason | PromptProofReason;
+export type RequirementEvidenceKind = "test" | "scenario" | "page" | "signed_in" | "prompt" | "run";
+export type RequirementProofReason = TestRequirementReason | ScenarioProofReason | PageCheckProofReason | SignedInProofReason | PromptProofReason | RunRecordReason;
 export interface RequirementProofVerdict {
     claimId: string;
     result: ScenarioProofResult;
@@ -68,6 +69,8 @@ export interface RequirementProofInput {
         result: PromptProofResult;
         reason: PromptProofReason;
     }[] | undefined;
+    /** Requirements that ask for a PROCESS ("the whole test suite is run and reported"), read from the task's run record (`runRecordProofOf`): the only kind that can prove one. A test of the code is never linked to such a requirement here. */
+    runs?: readonly RunRecordClaim[] | undefined;
 }
 /** The fixed sentence of a verdict. */
 export declare function requirementProofWords(verdict: Pick<RequirementProofVerdict, "kind" | "reason" | "review">): string;

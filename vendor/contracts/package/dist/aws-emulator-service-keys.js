@@ -105,7 +105,7 @@ export function awsFidelityPercent(service) {
     return score === null || score === undefined ? undefined : Math.round(score * 100);
 }
 /**
- * The evidence line of one planned service: what emulated it and how far that matches AWS (`<key>: Emulated by AWS Emulator 1.0.385, AWS fidelity score 83%`, or `AWS fidelity score: not scored`). Undefined for an id the
+ * The evidence line of one planned service: what emulated it and how far that matches AWS (`<key>: Emulated by AWS Emulator 1.0.1222, AWS fidelity score 83%`, or `AWS fidelity score: not scored`). Undefined for an id the
  * table does not know. Fixed words and table values only: nothing the repository wrote.
  */
 export function awsEmulatorEvidenceLine(service) {

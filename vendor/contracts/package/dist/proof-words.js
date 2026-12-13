@@ -49,6 +49,7 @@ export const PROVEN_BY_WORDS = Object.freeze({
     "test-simulated-sign-in": "Proven: test (sign-in simulated)",
     test: "Proven: test",
     "prompt-check": "Proven: old and new prompt run on the same inputs; old failed, new passed",
+    "run-record": "Proven: shown by the run",
     "file-read": "Proven: file contents read",
 });
 /** How one method reads for these requirements: a stand-in sign-in names the service when the requirements agree on one (read from the record's `signIn`), else says "the sign-in service". */
@@ -66,7 +67,7 @@ export function provenByWordFor(method, requirements = []) {
  */
 export function provenByOfRuleKinds(kinds, facts = {}) {
     const labelOf = (kind) => ({
-        test: facts.simulatedSignIn === true ? "test-simulated-sign-in" : "test", scenario: facts.scenarioSignedIn === true ? "browser-signed-in" : "browser-signed-out", page: "browser-signed-out", prompt: "prompt-check",
+        test: facts.simulatedSignIn === true ? "test-simulated-sign-in" : "test", scenario: facts.scenarioSignedIn === true ? "browser-signed-in" : "browser-signed-out", page: "browser-signed-out", prompt: "prompt-check", run: "run-record",
         signed_in: facts.signedInStandIn === true ? "browser-signed-in-standin" : "browser-signed-in",
     }[kind]);
     const labels = kinds.map(labelOf);

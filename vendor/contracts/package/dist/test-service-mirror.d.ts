@@ -16,6 +16,13 @@ export interface TestServiceMirrorRepository {
     /** The tag the copy carries, `<major>-<first 12 of the digest>`: unique per digest, so an immutable tag never has to move. A label only. */
     readonly tag: string;
 }
+/** The repository of Rovara local AWS in an environment's mirror, whether or not the image has a digest yet (the build pushes to it BEFORE a digest exists to pin). */
+export declare function hostedAwsEmulatorRepositoryName(env: string): string;
+/** The ECR repositories an environment's mirror CREATES, in order: one per hosted starter image and always the emulator's, so its repository exists (private, empty) before the first build and before a digest is pinned. */
+export declare function testServiceMirrorRepositoryNames(env: string, starters?: readonly OwnerStarterImage[]): Array<{
+    repositoryName: string;
+    starter: string;
+}>;
 /**
  * The repositories of an environment's mirror, one per hosted starter image (the five databases and, once it has a digest, Rovara local AWS: owner-starter-images.ts `hostedStarterImages`), in the list's order. Throws on a name
  * that is not an environment name. `starters` is for tests; a release's own is the hosted starter list.

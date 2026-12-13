@@ -64,6 +64,8 @@ export declare function versionOfTag(tag: string | undefined): string | undefine
 export declare const majorOfVersion: (version: string) => string;
 /** The catalog id an owner-approved image has: `postgres@16`. */
 export declare const ownerCatalogIdOf: (family: OwnerListFamily, version: string) => string;
+/** A version: major[.minor[.patch]], three digits each, except a patch of up to five (AWS Emulator's releases run past 999: `1.0.1217`). */
+export declare const OWNER_LIST_VERSION: RegExp;
 /** The least an entry carries that the worker needs to rebuild the same catalog: the pinned reference, its family and its version. */
 export declare const OwnerListEntrySchema: z.ZodObject<{
     reference: z.ZodString;

@@ -1218,6 +1218,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             madeByRovara: z.ZodOptional<z.ZodLiteral<true>>;
             proofNote: z.ZodOptional<z.ZodString>;
             docsFake: z.ZodOptional<z.ZodString>;
+            testsRan: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>;
         reviewOnly: z.ZodOptional<z.ZodBoolean>;
         agentRerun: z.ZodOptional<z.ZodArray<z.ZodObject<{

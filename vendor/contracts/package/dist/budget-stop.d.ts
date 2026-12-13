@@ -34,10 +34,21 @@ export declare const stopLimitOfScope: (scope: string | undefined) => StopLimit;
 /** The words a stop ends a run with: its limit's own, or the generic ones for `other`. */
 export declare const stopWords: (stop: Stop) => string;
 /**
+ * The line a task held at its own spending limit says on the task page, Slack and Linear (beta 2026-12-13: "The task is blocked. Retry it, or ask for changes." never named the limit): "Stopped: reached this task's $0.10 spending limit
+ * (spent $0.03)." The limit and the spend are the task's own figures (to the nearest cent; spend under half a cent says "under $0.01", never "$0.00") and are shown only to a reader who may see them (`showFigures`); anyone else, and a stop
+ * with no figures, reads "Stopped: reached this task's spending limit." Planning's own allowance says so.
+ */
+export declare function limitStopHeadline(stop: Stop | undefined, showFigures: boolean): string;
+/**
  * The words a run ends with when a call on the customer's own key passed a limit (the call is checked after it runs, so its cost was not known in advance): the task's own limit says the task went over it; the others say
  * the limit was passed by the last call. The figure is rounded UP to the cent. A limit with no such words (`other`, the install's day limit) keeps its generic words.
  */
 export declare function afterSpendWords(limit: StopLimit, overMicros: number): string;
+/**
+ * Whether `words` are a stop's words: the current ones, or the ones written before 2026-12-13, which read a spend under half a cent as "about $0.00 spent of $0.10" (now "under $0.01 spent of $0.10"). A task blocked by the old words
+ * (or a worker that still writes them) is still read as that stop, never stranded.
+ */
+export declare const sameStopWords: (words: string | undefined, stop: Stop, current?: string) => boolean;
 /**
  * The stop a blocked workflow carries (`workflow.stop`), read tolerantly: only while the step is BLOCKED with that stop's own words (`blockReason`). A workflow that moved on, or was blocked again for another reason, has none,
  * whatever a record left behind says. Every writer and reader of the field goes through this, so a stale stop is never shown.

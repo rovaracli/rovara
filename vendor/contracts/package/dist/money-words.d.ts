@@ -18,9 +18,15 @@ export declare const planningEstimateWords: (upToUsd: number) => string;
 export declare const planEstimateWords: (typicalUsd: number | undefined, upToUsd: number) => string;
 /** A believable whole micro-dollar count (the same bound a stop's over-figure has: $1,000,000). */
 export declare const isMoneyMicros: (value: unknown) => value is number;
+/** What the nearest cent cannot show: an amount of less than half a cent reads "$0.00", which says nothing happened. */
+export declare const UNDER_A_CENT_WORDS = "under $0.01";
+/** What a task spent, to the nearest cent ("$0.03"), or "under $0.01" when that would read "$0.00" (beta 2026-12-13: "about $0.00 spent of $0.10" read as a stop for no reason). Undefined when it is not a believable figure. */
+export declare const spentAmountWords: (spentMicros: unknown) => string | undefined;
+/** A limit to the nearest cent ("$0.10"); undefined when it is not a believable figure or is $0 (no AI is not a limit that was reached). */
+export declare const limitAmountWords: (limitMicros: unknown) => string | undefined;
 /**
  * What a task spent against its own limit, as one phrase: "about $4.98 spent of $5.00". Both are to the nearest cent (a task that spent $0.0228 against a $0.01 limit says "about $0.02 spent of $0.01", never $0.03), and
- * the spend is always "about": the cent is a rounding of the real figure. Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached).
+ * the spend is "about": the cent is a rounding of the real figure. Spend under half a cent says "under $0.01 spent of $0.10", never "$0.00". Undefined when either figure is not a believable whole micro-dollar count, or the limit is $0 (no AI is not a limit that was reached).
  */
 export declare const spentOfLimitWords: (spentMicros: unknown, limitMicros: unknown) => string | undefined;
 /** The shares of a task's own spending limit that are warned about, once each, on the way to the stop (owner decision D7, 2026-12-10). Ascending. */
