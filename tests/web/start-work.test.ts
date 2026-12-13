@@ -299,8 +299,8 @@ it("opts in after typing and shows Quick/Full estimates with planning exposure a
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   expect(await screen.findByRole("region", { name: "Cost estimates" })).toBeTruthy();
-  expect(screen.getByText(/Just do it: about \$1.00 to \$3.00/)).toBeTruthy();
-  expect(screen.getByText(/Plan first: about \$4.00 to \$10.00/)).toBeTruthy();
+  expect(screen.getByText(/Just do it: typically about \$1.00 to \$3.00/)).toBeTruthy();
+  expect(screen.getByText(/Plan first: typically about \$4.00 to \$10.00/)).toBeTruthy();
   expect(screen.getAllByText(/not model-priced/).length).toBeGreaterThan(0);
   expect(screen.getByText(/No money is reserved/)).toBeTruthy();
   expect(previews(f)[0]?.body).toEqual({ quoteVersion: 2, inputText: "Fix it", scopeLabels: true });
@@ -382,12 +382,12 @@ it("starts Full in one step when its estimate was already on screen and has not 
  try {
   fireEvent.change(await box(), { target: { value: "Rewrite the module" } }); await screen.findByRole("region", { name: "Cost estimates" });
   // Rovara's pick (plan first) shows before Start, and the button names the most it should cost; the switch moves both.
-  expect(await screen.findByRole("button", { name: "Start, about $4.00 to $10.00" }, { timeout: 4000 })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Start, typically about $4.00 to $10.00" }, { timeout: 4000 })).toBeTruthy();
   pickPath("quick");
-  expect(screen.getByRole("button", { name: "Start, about $1.00 to $3.00" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start, typically about $1.00 to $3.00" })).toBeTruthy();
   pickPath("full");
-  expect(screen.getByRole("button", { name: "Start, about $4.00 to $10.00" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Start, about $4.00 to $10.00" }));
+  expect(screen.getByRole("button", { name: "Start, typically about $4.00 to $10.00" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Start, typically about $4.00 to $10.00" }));
   await waitFor(() => expect(posts(f).filter(r => r.path === CODE)).toHaveLength(1));
   expect(screen.queryByText("Plan first selected. Review before starting.")).toBeNull();
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
@@ -455,8 +455,8 @@ it("shows a Full task's planning price and says the rest is priced from the plan
   const region = await screen.findByRole("region", { name: "Cost estimates" });
   expect(region.textContent).toContain("Planning: up to about $0.60");
   expect(region.textContent).toContain("The rest is priced from the plan, before any code changes.");
-  expect(region.textContent).toContain("Just do it: about $1.00 to $3.00");
-  expect(region.textContent).not.toMatch(/Plan first: usually about|Plan first: about/);
+  expect(region.textContent).toContain("Just do it: typically about $1.00 to $3.00");
+  expect(region.textContent).not.toMatch(/Plan first: usually about|Plan first: typically about|Plan first: about/);
   // The starting limit is shown where the box shows limits (the details), not as a whole-task figure.
   expect(region.textContent).toContain("Plan first: the task starts with a limit of $1.20 for planning. Once you approve the plan, its limit is set from the plan.");
   // One explanation per path, from the quote's own numbers; the old "initial hold" figure is never told, and "Planning allowance" is not a second name for the limit.
@@ -468,7 +468,7 @@ it("shows a Full task's planning price and says the rest is priced from the plan
   pickPath("full");
   expect(screen.getByRole("button", { name: "Start, planning up to $0.60" })).toBeTruthy();
   pickPath("quick");
-  expect(screen.getByRole("button", { name: "Start, about $1.00 to $3.00" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start, typically about $1.00 to $3.00" })).toBeTruthy();
  } finally { f.close(); }
 });
 it("G1204-84: the starting limit is on the page beside the estimate, with why it is more than the up-to figure", async () => {
@@ -515,7 +515,7 @@ it("keeps the old shape working: a quote with every stage included reads as befo
  try {
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   const region = await screen.findByRole("region", { name: "Cost estimates" });
-  expect(region.textContent).toContain("Plan first: about $4.00 to $10.00");
+  expect(region.textContent).toContain("Plan first: typically about $4.00 to $10.00");
   expect(region.textContent).not.toMatch(/Planning: up to|priced from the plan/);
   expect(region.textContent).toContain("Plan first: the task starts with a limit of $6.00 for planning.");
  } finally { f.close(); }
@@ -529,9 +529,9 @@ it("refreshes the quote when the request text changes (debounced), and does not 
  try {
   const field = await box();
   fireEvent.change(field, { target: { value: "Fix it" } });
-  expect((await screen.findByRole("region", { name: "Cost estimates" })).textContent).toContain("Just do it: about $1.00 to $3.00");
+  expect((await screen.findByRole("region", { name: "Cost estimates" })).textContent).toContain("Just do it: typically about $1.00 to $3.00");
   fireEvent.change(field, { target: { value: "Fix it in src/a.ts" } });fireEvent.change(field, { target: { value: "Fix it in src/a.ts and more" } });
-  await waitFor(() => expect(screen.getByRole("region", { name: "Cost estimates" }).textContent).toContain("Just do it: about $2.00 to $6.00"));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Cost estimates" }).textContent).toContain("Just do it: typically about $2.00 to $6.00"));
   // Two quick edits are one debounced request, each asked for its own text; the stale figure never stands for the new text.
   expect(previews(f).map(request => (request.body as { inputText: string }).inputText)).toEqual(["Fix it", "Fix it in src/a.ts and more"]);
   expect(screen.queryByText(/Cost estimate changed/)).toBeNull();
@@ -566,7 +566,7 @@ it("warns before Start when the project's per-task limit is below the estimate: 
   expect(notice.parentElement!.contains(screen.getByTestId("start-work-text"))).toBe(true);
   expect(notice.compareDocumentPosition(screen.getByRole("button", { name: "Start anyway" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect([...notice.querySelectorAll("b")].map(bold => bold.textContent)).toEqual(["$1.00", "$3.00"]);
-  expect(screen.queryByRole("button", { name: /^Start, about/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Start, typically about/ })).toBeNull();
   expect(screen.queryByText("Fits the budget")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Start anyway" }));
   await waitFor(() => expect(posts(f)).toHaveLength(1));
@@ -579,7 +579,7 @@ it("Start anyway is the secondary button; a plain Start stays the primary one", 
  below.close();
  const fits = await warned(await withTaskLimit(5_000_000));
  try {
-  const start = screen.getByRole("button", { name: "Start, about $1.00 to $3.00" });
+  const start = screen.getByRole("button", { name: "Start, typically about $1.00 to $3.00" });
   expect(start.className !== classOf || start.getAttribute("data-variant") !== variant).toBe(true);
   expect(variant).toBe("default");
  } finally { fits.close(); }

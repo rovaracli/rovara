@@ -337,10 +337,10 @@ it("the page's Start says the most it should cost, like the project's Start box"
  // The estimate is asked after a keystroke made once the project is known.
  fireEvent.change(await box(), { target: { value: "Fix the typo now" } });
  await screen.findByRole("region", { name: "Cost estimates" });
- const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Start, about $1.00 to $3.00" });
+ const start = await screen.findByRole<HTMLButtonElement>("button", { name: "Start, typically about $1.00 to $3.00" });
  expect(start.getAttribute("data-testid")).toBe("start-work-submit");
  pickPath("full");
- expect((await screen.findByRole("button", { name: /^Start, about \$4\.00 to \$10\.00$/u })).textContent).toContain("about $4.00 to $10.00");
+ expect((await screen.findByRole("button", { name: /^Start, typically about \$4\.00 to \$10\.00$/u })).textContent).toContain("about $4.00 to $10.00");
  page.close();
 });
 

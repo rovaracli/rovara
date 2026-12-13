@@ -22,6 +22,6 @@ it("draws the start box's estimate with the same words", () => {
  // A quote whose stage ranges do not add up is refused by the parser: draw the fixture as it is when so.
  renderUi(h(StartEstimateComparison, { quote: quote ?? (raw as never) }));
  const region = screen.getByRole("region", { name: "Cost estimates" });
- expect(region.textContent).toContain("Just do it: about $3.00.");
+ expect(region.textContent).toContain("Just do it: typically about $3.00.");
  expect(region.textContent).not.toContain("$3.00 to $3.00");
 });

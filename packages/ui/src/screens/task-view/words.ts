@@ -179,8 +179,11 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
  if (proof.checks.length > 0) {
   const passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
   const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
-  const said = passed === proof.checks.length ? `All ${String(passed)} ${passed === 1 ? "check" : "checks"} passed.` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}.`;
-  lines.push({ key: "checks", mark: failed > 0 ? "bad" : passed === proof.checks.length ? "ok" : "attention", text: clean ? `${said} No new console errors or failed requests.` : said });
+  const base = passed === proof.checks.length ? `All ${String(passed)} ${passed === 1 ? "check" : "checks"} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
+  // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words.
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof));
+  const said = tail === undefined ? `${base}.` : `${base}, but ${tail}.`;
+  lines.push({ key: "checks", mark: failed > 0 ? "bad" : passed === proof.checks.length && tail === undefined ? "ok" : "attention", text: clean ? `${said} No new console errors or failed requests.` : said });
  }
  return lines;
 }
@@ -188,12 +191,21 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
 export function changedWords(candidate: ProofSummary["candidate"]): string | undefined {
  return candidate === undefined || candidate.files === 0 ? undefined : `${String(candidate.files)} ${candidate.files === 1 ? "file" : "files"}, +${String(candidate.plus)} −${String(candidate.minus)}`;
 }
+/**
+ * How checks that all passed stand beside requirements that are not all Proven, in the proof words (beta 2026-12-13: "2 checks passed" next to "Proven 0 of 6" read as a contradiction): a check can pass without showing the change is needed (it
+ * would pass on the code before the change too), and only a run that fails without the change proves a requirement. Undefined when there is nothing to reconcile (no requirements, or every one Proven).
+ */
+export const passedNotProof = (counts: ProofCounts): string | undefined =>
+ counts.total === 0 || counts.proven === counts.total ? undefined : counts.proven === 0 ? "none of them show the change is needed" : `only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}`;
 /** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
 export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
  const counts = proofCounts(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
  const figures: Array<{ key: string; big: string; small: string }> = [];
  if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: otherCountsLine(counts) === "" ? "nothing left" : otherCountsLine(counts) });
- if (proof.checks.length > 0) figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : "0 failed" });
+ if (proof.checks.length > 0) {
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts);
+  figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed, but ${tail}` });
+ }
  if (proof.pictures.length > 0) {
   const worse = proof.pictures.some(picture => picture.consoleErrors.after > picture.consoleErrors.before || picture.failedRequests.after > picture.failedRequests.before);
   figures.push({ key: "pictures", big: `${String(proof.pictures.length)} ${proof.pictures.length === 1 ? "page" : "pages"} pictured`, small: worse ? "new errors" : "no new errors" });

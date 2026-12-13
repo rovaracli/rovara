@@ -42,8 +42,13 @@ export const startingLimitWords = (q: PathQuote): string => name(q.path) + ": th
  * W1211-28: a default estimate says so beside its figure. Until a project has finished enough tasks, the estimate is the same starting figure for every small request (it reads only the file paths a request names), so
  * two very different requests showed the same range with nothing saying why.
  */
-export const DEFAULT_ESTIMATE_WORDS = "This is Rovara's starting estimate for a small change, the same for every request until this project has finished a few tasks. It does not size your request yet.";
+export const DEFAULT_ESTIMATE_WORDS = "This is a typical range for a small change, not an estimate for this request. It is the same for every request until this project has finished a few tasks; only the file paths a request names change it.";
 const isDefault = (q: PathQuote | RestrictedPathQuote): boolean => "basis" in q && q.basis.kind === "default";
+/**
+ * Whether the chosen path's range is the starting one (a project with too few finished tasks): the same typical range for every request (Code reads only how many files the request names). The Start button and the lines then call it
+ * "typically", never an estimate for this request (beta 2026-12-13: "Start, about $1.07 to $3.41" for a one-line README change and for a feature alike).
+ */
+export const startRangeIsTypical = (quote: PreviewV2, path: "quick" | "full"): boolean => isDefault(quote.options[path === "full" ? 1 : 0]);
 /** A task limit and the path's up-to estimate, when the limit is the smaller (and is not $0, which blocks Start outright and says so itself). */
 export interface LimitBelowEstimate { limitMicros: number; upToMicros: number }
 /**
@@ -91,7 +96,7 @@ export function StartEstimateComparison({ quote }: { quote: PreviewV2 }) {
  return <section aria-label="Cost estimates" className="rv-muted">
   {quote.options.map(q => plannedOnly(q)
    ? <div key={q.path} data-testid="start-planning-only"><p>{name(q.path)}: {pathWords(q)}.</p>{q.range.state === "available" && <p>{PLANNING_REST_LINE}</p>}</div>
-   : <p key={q.path}>{name(q.path)}: {range(q.range)}.</p>)}
+   : <p key={q.path}>{name(q.path)}: {isDefault(q) && q.range.state === "available" ? "typically " : ""}{range(q.range)}.</p>)}
   <p>An estimate, not a charge.</p>
   {quote.options.some(isDefault) && <p data-testid="start-default-estimate">{DEFAULT_ESTIMATE_WORDS}</p>}
   {quote.options.map(q => !("taskMaximumMicros" in q) && q.planningAllowanceMicros.state === "available" && <p key={q.path} data-testid="start-limit">{startingLimitWords(q)}</p>)}
