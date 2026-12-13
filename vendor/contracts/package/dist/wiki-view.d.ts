@@ -428,6 +428,29 @@ export declare const WikiEstimateSchema: z.ZodObject<{
     line: z.ZodString;
 }, z.core.$strict>;
 export type WikiEstimate = z.infer<typeof WikiEstimateSchema>;
+/**
+ * What the company's default answers: the choice, who may change it, and the estimate line the new-project step shows beside "Build the wiki automatically?". A new project has no finished build to measure from, so the
+ * estimate is the "not measured yet" line with the cap a build would run under.
+ */
+export declare const WikiAutoDefaultViewSchema: z.ZodObject<{
+    on: z.ZodBoolean;
+    canManage: z.ZodBoolean;
+    question: z.ZodLiteral<"Build the wiki automatically?">;
+    estimate: z.ZodObject<{
+        basis: z.ZodEnum<{
+            not_measured: "not_measured";
+            measured: "measured";
+        }>;
+        builds: z.ZodNumber;
+        perPageCents: z.ZodOptional<z.ZodNumber>;
+        pages: z.ZodNumber;
+        estimateCents: z.ZodOptional<z.ZodNumber>;
+        capCents: z.ZodNumber;
+        line: z.ZodString;
+    }, z.core.$strict>;
+    changedAt: z.ZodOptional<z.ZodString>;
+}, z.core.$strict>;
+export type WikiAutoDefaultView = z.infer<typeof WikiAutoDefaultViewSchema>;
 export declare const WikiSettingsResponseSchema: z.ZodObject<{
     project: z.ZodString;
     canManage: z.ZodBoolean;
@@ -517,6 +540,11 @@ export declare const WikiSettingsResponseSchema: z.ZodObject<{
     }, z.core.$strict>;
     agents: z.ZodObject<{
         on: z.ZodBoolean;
+    }, z.core.$strict>;
+    autoSwitch: z.ZodObject<{
+        on: z.ZodBoolean;
+        label: z.ZodLiteral<"Build and keep this project's wiki up to date automatically">;
+        who: z.ZodLiteral<"Company owners and admins, and this project's admins, can change this.">;
     }, z.core.$strict>;
     upkeep: z.ZodObject<{
         on: z.ZodBoolean;

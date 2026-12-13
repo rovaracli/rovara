@@ -63,19 +63,20 @@ const isRepository = (value: unknown): value is string => typeof value === "stri
 /** The one spelling Code compares repositories by: case-insensitive, without a `.git` ending. */
 const sameKey = (repository: string) => repository.toLowerCase().replace(/\.git$/u, "");
 
-export interface CreateProjectsInput { requestId: string; repositories: string[]; separate: boolean; name?: string }
+export interface CreateProjectsInput { requestId: string; repositories: string[]; separate: boolean; name?: string; /** Batch WIKI-AUTO-SWITCH: "Build the wiki automatically?" at connect; absent: the company's default (Code decides). */ wikiAuto?: boolean }
 
 /** The create body as these routes take it, or undefined when it isn't exactly that (unknown keys, repeats, a name with separate projects). */
 export function readCreateProjectsBody(body: unknown): CreateProjectsInput | undefined {
-  if (!plain(body) || !Object.keys(body).every((key) => key === "requestId" || key === "repositories" || key === "separate" || key === "name")) return undefined;
-  const { requestId, repositories, separate, name } = body;
+  if (!plain(body) || !Object.keys(body).every((key) => key === "requestId" || key === "repositories" || key === "separate" || key === "name" || key === "wikiAuto")) return undefined;
+  const { requestId, repositories, separate, name, wikiAuto } = body;
   if (typeof requestId !== "string" || !UUID.test(requestId)) return undefined;
   if (!Array.isArray(repositories) || repositories.length < 1 || repositories.length > REPOSITORIES_MAX || !repositories.every(isRepository)) return undefined;
   if (new Set(repositories.map(sameKey)).size !== repositories.length) return undefined;
   if (separate !== undefined && typeof separate !== "boolean") return undefined;
   if (name !== undefined && (typeof name !== "string" || !PROJECT_NAME.test(name))) return undefined;
   if (separate === true && name !== undefined) return undefined;
-  return { requestId, repositories: [...repositories], separate: separate === true, ...(name === undefined ? {} : { name }) };
+  if (wikiAuto !== undefined && typeof wikiAuto !== "boolean") return undefined;
+  return { requestId, repositories: [...repositories], separate: separate === true, ...(name === undefined ? {} : { name }), ...(wikiAuto === undefined ? {} : { wikiAuto }) };
 }
 
 /** Whether a POST /projects body is the several-repository form (it names `repositories`, not `repository`). */
@@ -166,7 +167,7 @@ function bulkRows(answer: unknown, asked: readonly string[]): BulkRow[] | undefi
   return rows;
 }
 
-const digestOf = (input: CreateProjectsInput) => createHash("sha256").update(JSON.stringify([input.repositories, input.separate, input.name ?? null])).digest("hex");
+const digestOf = (input: CreateProjectsInput) => createHash("sha256").update(JSON.stringify([input.repositories, input.separate, input.name ?? null, input.wikiAuto ?? null])).digest("hex");
 
 /** Keeps a creation in the session for replays: the newest REMEMBERED_CREATES_MAX in the order made (never by clock), of which only the newest REMEMBERED_BULK_MAX keep their rows. An id already kept keeps its first answer. */
 function remember(session: CodeSession, requestId: string, entry: NonNullable<CodeSession["created"]>[string]): void {
@@ -197,7 +198,7 @@ export async function createProjects(context: RouteContext): Promise<RouteAnswer
   const at = context.now().toISOString();
   try {
     if (input.separate) {
-      const answer = await context.client.json<unknown>(context.session, CODE_BULK_PATH, { method: "POST", body: { repositories: input.repositories } });
+      const answer = await context.client.json<unknown>(context.session, CODE_BULK_PATH, { method: "POST", body: { repositories: input.repositories, ...(input.wikiAuto === undefined ? {} : { wikiAuto: input.wikiAuto }) } });
       const rows = bulkRows(answer, input.repositories);
       if (rows === undefined) return PICKER_WORDS.unavailable;
       const first = rows.find((row) => row.outcome === "created");
@@ -205,7 +206,7 @@ export async function createProjects(context: RouteContext): Promise<RouteAnswer
       console.log(JSON.stringify({ event: "cloud.projects_bulk_created", companyId: who.companyId, developerId: who.developerId, requested: rows.length, created: rows.filter((row) => row.outcome === "created").length }));
       return { status: 200, body: { duplicate: false, results: rows } };
     }
-    const answer = await context.client.json<unknown>(context.session, CODE_PROJECTS_PATH, { method: "POST", body: { repositories: input.repositories, ...(input.name === undefined ? {} : { name: input.name }) } });
+    const answer = await context.client.json<unknown>(context.session, CODE_PROJECTS_PATH, { method: "POST", body: { repositories: input.repositories, ...(input.name === undefined ? {} : { name: input.name }), ...(input.wikiAuto === undefined ? {} : { wikiAuto: input.wikiAuto }) } });
     const name = plain(answer) ? answer["name"] : undefined;
     if (typeof name !== "string" || !PROJECT_NAME.test(name)) return PICKER_WORDS.unavailable;
     remember(context.session, input.requestId, { name, at, digest });

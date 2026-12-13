@@ -99,6 +99,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.signin_unlinked": "company.signin_unlinked";
         "company.slack_linked": "company.slack_linked";
         "company.slack_unlinked": "company.slack_unlinked";
+        "company.wiki_auto_default_set": "company.wiki_auto_default_set";
         "connection.removed": "connection.removed";
         "connection.saved": "connection.saved";
         "context_source.applied": "context_source.applied";
@@ -297,6 +298,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "tracker.account_unlinked": "tracker.account_unlinked";
         "upkeep.upkeep_switched": "upkeep.upkeep_switched";
         "wiki_build.agents_switched": "wiki_build.agents_switched";
+        "wiki_build.auto_switched": "wiki_build.auto_switched";
         "wiki_build.continue_requested": "wiki_build.continue_requested";
         "wiki_build.delete_requested": "wiki_build.delete_requested";
         "wiki_build.refresh_requested": "wiki_build.refresh_requested";

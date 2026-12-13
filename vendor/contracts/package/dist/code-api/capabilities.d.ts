@@ -235,6 +235,10 @@ declare const ROWS: {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Allow or withdraw automatic system runs";
     };
+    readonly "company.wiki_auto": {
+        readonly company: readonly ["owner", "admin"];
+        readonly words: "See and change whether new projects build their wiki automatically";
+    };
     readonly "company.second_review": {
         readonly company: readonly ["owner", "admin"];
         readonly words: "Change the company's second review settings";

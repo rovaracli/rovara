@@ -1,10 +1,10 @@
 {
   "name": "@preplabsai/rovara-gateway-client",
   "version": "0.10.0",
-  "rovaraCodeSha": "052a66d7afdd8151086da19b700898f6aed72890",
+  "rovaraCodeSha": "b2cab227383503fdc193345af772ea945112a8cd",
   "tarball": "preplabsai-rovara-gateway-client-0.10.0.tgz",
-  "tarballSha256": "3b874b42f57e0ba4db2d36598c9c2c30583f374475d91c4961a9b391baf9c93e",
-  "tarballBytes": 88957,
+  "tarballSha256": "acede04977da5dd7d580a8b73c5a4f8be875f631d81d52c808216b9f2b919e83",
+  "tarballBytes": 88958,
   "node": "v22.24.0",
   "typescript": "6.0.3"
 }

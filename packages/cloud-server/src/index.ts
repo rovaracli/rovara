@@ -73,6 +73,7 @@ export { LIFECYCLE_ANSWERS, LIFECYCLE_WORDS, PROJECT_LIFECYCLE_ROUTES, lifecycle
 export { WIKI_CORRECTION_ANSWERS, WIKI_CORRECTION_ROUTES, WIKI_CORRECTION_WORDS, acknowledgedAnswer, correctionsAnswer, disputedAnswer, gapsAnswer, markedAnswer, noteAddedAnswer, suggestedAnswer, wikiCorrectionRefusal } from "./wiki-corrections-routes.js";
 export { KNOWLEDGE_SWITCH_ROUTES, KNOWLEDGE_SWITCH_WORDS, companyAnswer as knowledgeStaysAnswer, projectAnswer as localToolsAnswer, knowledgeSwitchRefusal } from "./knowledge-switch-routes.js";
 export { PACKAGE_TOKEN_ANSWERS, PACKAGE_TOKEN_ROUTES, PACKAGE_TOKEN_WORDS, packageTokenDeleteBody, packageTokenPutBody, packageTokenStatus, packageTokensAnswer, packageTokensRefusal } from "./package-tokens-routes.js";
+export { WIKI_AUTO_DEFAULT_ROUTES, wikiAutoDefaultAnswer, wikiAutoDefaultBody, wikiAutoDefaultRefusal } from "./wiki-auto-default-routes.js";
 export { SYSTEM_RUNS_ROUTES, systemRunsAnswer, systemRunsBody, systemRunsRefusal } from "./system-runs-routes.js";
 export { AGENT_GUARDRAILS_ROUTES, AGENT_GUARDRAILS_WORDS, agentGuardrailsBody, agentGuardrailsRefusal, agentGuardrailsView } from "./agent-guardrails-routes.js";
 export { DESIGN_REVIEW_COMPANY_CODE_PATH, DESIGN_REVIEW_COMPANY_ROUTES, DESIGN_REVIEW_COMPANY_WORDS, designReviewCompanyBody, designReviewCompanyRefusal, designReviewCompanyView } from "./design-review-company-routes.js";

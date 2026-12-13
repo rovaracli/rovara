@@ -9,6 +9,7 @@
 //   POST /v1/app/projects/{p}/wiki-build/stop         { requestId }
 //   POST /v1/app/projects/{p}/wiki-build/refresh      { requestId }       Refresh now
 //   POST /v1/app/projects/{p}/wiki-build/agents       { requestId, on }   "Give the wiki to agents"
+//   POST /v1/app/projects/{p}/wiki-build/auto         { requestId, on }   "Build and keep this project's wiki up to date automatically" (batch WIKI-AUTO-SWITCH)
 //   POST /v1/app/projects/{p}/wiki-build/delete       { requestId }       Delete wiki
 //   GET  /v1/app/projects/{p}/upkeep                  { enabled, canManage, available?, systemRunsOn?, canEnableSystemRuns?, cap?, spend? }  (Code L4-N1 + L4-P2 + L4-SR1; spend: managers only)
 //   PUT  /v1/app/projects/{p}/upkeep                  { requestId, on, allowSystemRuns? }                                       (allowSystemRuns: the company's consent, Code decides who may)
@@ -30,7 +31,7 @@ import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { ENGINE_WORD, engineRefusal, engineText } from "./engine-text.js";
-import { Unreadable, list, need, oneOf, plain, prose, rec, scope, text, when, whole } from "./wiki-routes.js";
+import { Unreadable, autoSwitchAnswer, list, need, oneOf, plain, prose, rec, scope, text, when, whole } from "./wiki-routes.js";
 
 export const WIKI_SETUP_CODE_WORDS = Object.freeze({
   busy: "Rovara is already building this project's wiki.",
@@ -286,7 +287,9 @@ export function buildAnswer(value: unknown): Record<string, unknown> {
     ...(stoppedBy === undefined ? {} : { stoppedBy: { name: text(stoppedBy["name"], 200) ? stoppedBy["name"] : "a former member", at: need(when(stoppedBy["at"]), stoppedBy["at"]) } }),
     canManage: flag(v["canManage"]), aiKey,
     ...(connectKey === undefined ? {} : { connectKey }),
-    agents: { on: flag(agents["on"]) }, wiki: { pages: need(whole(wiki["pages"], 0, 10_000), wiki["pages"]), refreshPages: need(whole(wiki["refreshPages"], 0, 10_000), wiki["refreshPages"]) },
+    agents: { on: flag(agents["on"]) },
+    // Batch WIKI-AUTO-SWITCH: absent on a Code that has no such switch; present, it must read.
+    ...(v["auto"] === undefined ? {} : { auto: autoSwitchAnswer(v["auto"]) }), wiki: { pages: need(whole(wiki["pages"], 0, 10_000), wiki["pages"]), refreshPages: need(whole(wiki["refreshPages"], 0, 10_000), wiki["refreshPages"]) },
   };
 }
 export function deleteAnswer(value: unknown): Record<string, unknown> {
@@ -427,6 +430,7 @@ export const WIKI_SETUP_ROUTES: Route[] = [
   postRoute(/^\/projects\/([^/]+)\/wiki-build\/stop$/u, "stop", "wiki-build/stop", idBody, (value) => buildAnswer(value)),
   postRoute(/^\/projects\/([^/]+)\/wiki-build\/refresh$/u, "refresh", "wiki-build/refresh", idBody, (value) => buildAnswer(value)),
   postRoute(/^\/projects\/([^/]+)\/wiki-build\/agents$/u, "agents_switch", "wiki-build/agents", switchBody, (value) => buildAnswer(value)),
+  postRoute(/^\/projects\/([^/]+)\/wiki-build\/auto$/u, "auto_switch", "wiki-build/auto", switchBody, (value) => buildAnswer(value)),
   postRoute(/^\/projects\/([^/]+)\/wiki-build\/delete$/u, "delete", "wiki-build/delete", idBody, (value) => deleteAnswer(value)),
   getRoute(/^\/projects\/([^/]+)\/upkeep$/u, "upkeep", "upkeep", (value) => upkeepAnswer(value)),
   {

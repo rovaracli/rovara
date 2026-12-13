@@ -51,7 +51,7 @@ export const WIKI_HISTORY_MAX = 30;
 export const WikiHistoryResponseSchema = z.object({ project: WikiProjectSchema, builds: z.array(WikiHistoryEntrySchema).max(WIKI_HISTORY_MAX) }).strict();
 export type WikiHistoryResponse = z.infer<typeof WikiHistoryResponseSchema>;
 
-export const WIKI_AUTO_STATES = ["not_started", "started", "waiting", "not_applicable"] as const;
+export const WIKI_AUTO_STATES = ["not_started", "started", "waiting", "not_applicable", "deleted"] as const;
 export const WikiEstimateSchema = z.object({
   /** `measured`: the per-page figure comes from this project's finished builds. `not_measured`: no dollar estimate yet, only the cap. */
   basis: z.enum(["measured", "not_measured"]),
@@ -73,6 +73,8 @@ export const WikiSettingsResponseSchema = z.object({
   }).strict().optional(),
   freshness: WikiFreshnessSchema,
   agents: z.object({ on: z.boolean() }).strict(),
+  /** Batch WIKI-AUTO-SWITCH: the project's switch for the automatic build and upkeep, the words Code gives it, and who may change it. Absent on an install whose Code is older: the drawer then shows no such switch. */
+  autoSwitch: z.object({ on: z.boolean(), label: sentence(200), who: sentence(200) }).strict().optional(),
   upkeep: z.object({ on: z.boolean(), ran: z.boolean(), reason: sentence(300).optional() }).strict(),
   auto: z.object({ state: z.enum(WIKI_AUTO_STATES), reason: sentence(300).optional(), at: isoTime.optional() }).strict(),
   estimate: WikiEstimateSchema,

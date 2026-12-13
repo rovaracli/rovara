@@ -23,8 +23,15 @@ export const TASK_VIEW_TITLE_MAX = 80;
 export const TASK_VIEW_HEADLINE_MAX = 140;
 /** At most this many secondary actions (e.g. Request changes, Design first, Reject, and the Close every open task carries). Four (JOURNEY-CODE), so Close joins a plan card that offers Design first and Reject without taking either's place. */
 export const TASK_VIEW_SECONDARY_MAX = 4;
+/** The most characters of the answer the view carries (the workflow's own limit, `INTENT_ANSWER_TEXT_MAX`) and the most sources. */
+export const TASK_VIEW_ANSWER_TEXT_MAX = 4000;
+export const TASK_VIEW_ANSWER_SOURCES_MAX = 10;
 /** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
 export const MERGE_UNPROVEN_LISTED_MAX = 20;
+const AnswerSchema = z.looseObject({
+    text: shortText(TASK_VIEW_ANSWER_TEXT_MAX),
+    sources: listOf(z.looseObject({ repository: shortText(200), path: shortText(500), line: maybe(z.number().int().positive().max(10_000_000)) }), TASK_VIEW_ANSWER_SOURCES_MAX),
+});
 const usd = z.number().finite().nonnegative();
 const PullRequestSchema = z.looseObject({
     repo: z.string().min(1).max(256), url: z.string().max(2048), number: z.number().int().positive(), state: z.enum(TASK_PR_STATES), checks: z.enum(TASK_PR_CHECKS).catch("none"),
@@ -65,6 +72,7 @@ export const TaskViewSchema = z.looseObject({
     status: z.enum(TASK_VIEW_STATUSES),
     outcome: maybe(z.enum(TASK_VIEW_OUTCOMES)),
     reached: maybe(z.enum(TASK_VIEW_STAGES)),
+    answer: maybe(AnswerSchema),
     headline: shortText(TASK_VIEW_HEADLINE_MAX),
     move: z.looseObject({ who: z.enum(TASK_MOVE_WHO), person: maybe(PersonRefSchema), role: maybe(shortText(80)) }),
     action: maybe(TaskViewActionSchema),

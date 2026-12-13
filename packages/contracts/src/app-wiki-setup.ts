@@ -28,6 +28,7 @@ export const WIKI_SETUP_PATHS = {
   stop: "wiki-build/stop",
   refresh: "wiki-build/refresh",
   agents: "wiki-build/agents",
+  auto: "wiki-build/auto",
   delete: "wiki-build/delete",
   upkeep: "upkeep",
 } as const;
@@ -67,6 +68,22 @@ export type SystemRunsBody = z.infer<typeof SystemRunsBodySchema>;
 export const SystemRunsViewSchema = z.object({ available: z.boolean(), allowed: z.boolean(), systemRunsOn: z.boolean() }).strict()
   .refine((view) => view.systemRunsOn === (view.available && view.allowed), { message: "systemRunsOn is available and allowed" });
 export type SystemRunsView = z.infer<typeof SystemRunsViewSchema>;
+
+// ---- The company's default for new projects' automatic wiki build (batch WIKI-AUTO-SWITCH, owner 2026-12-13; Code `GET`/`PUT /v1/app/company/wiki-auto`) ---------------------------------------------------
+
+/** The company-level route (the app calls it as `/v1/app/company/wiki-auto`; Code serves the same path). A company owner or admin only. */
+export const WIKI_AUTO_DEFAULT_PATH = "/v1/app/company/wiki-auto" as const;
+/** `PUT`: the company's default for projects connected from now on. A project that already has its own choice keeps it. */
+export const WikiAutoDefaultBodySchema = z.object({ requestId: z.string().uuid(), on: z.boolean() }).strict();
+export type WikiAutoDefaultBody = z.infer<typeof WikiAutoDefaultBodySchema>;
+/** The default (ON when the company never saved one), who may change it, the question the new-project step asks and Code's estimate line for it (the cap a build would run under; nothing is measured for a new project). */
+export const WikiAutoDefaultViewSchema = z.object({
+  on: z.boolean(),
+  canManage: z.boolean(),
+  question: line(200),
+  estimateLine: line(300),
+}).strict();
+export type WikiAutoDefaultView = z.infer<typeof WikiAutoDefaultViewSchema>;
 
 // ---- Words ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -205,6 +222,8 @@ export const WikiSetupBuildSchema = z.object({
   /** The sentence shown with Build when no AI key is connected (Code's own, as plain text). */
   connectKey: z.string().min(1).max(200).regex(NO_CONTROL).optional(),
   agents: z.object({ on: z.boolean() }).strict(),
+  /** Batch WIKI-AUTO-SWITCH: the project's "Build and keep this project's wiki up to date automatically" switch. Absent on an install whose Code is older: the page then shows no such switch. */
+  auto: z.object({ on: z.boolean(), label: line(200), who: line(200) }).strict().optional(),
   wiki: z.object({ pages, refreshPages: pages }).strict(),
 }).strict();
 export type WikiSetupBuild = z.infer<typeof WikiSetupBuildSchema>;

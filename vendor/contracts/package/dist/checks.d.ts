@@ -89,6 +89,7 @@ export declare const CheckEntrySchema: z.ZodObject<{
         names: z.ZodArray<z.ZodString>;
         reason: z.ZodString;
     }, z.core.$strict>>;
+    toolchainRefused: z.ZodOptional<z.ZodString>;
     docsFake: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type CheckEntry = z.infer<typeof CheckEntrySchema>;
@@ -177,6 +178,7 @@ export declare const CheckReportSchema: z.ZodObject<{
             names: z.ZodArray<z.ZodString>;
             reason: z.ZodString;
         }, z.core.$strict>>;
+        toolchainRefused: z.ZodOptional<z.ZodString>;
         docsFake: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     extraTry: z.ZodEnum<{

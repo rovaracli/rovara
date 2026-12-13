@@ -85,7 +85,7 @@ const DEFS: Def[] = [
 
 export type WikiVariant = "ready" | "none" | "building" | "stopped";
 /** `legacy`: a Code from before the reader's contract (no freshness, marks, contents or diagram arrows on the index and the page), so the reader's fallbacks are exercised. `behind`: the code has moved since the wiki was written. */
-export interface WikiFixtureOptions { state?: WikiVariant; agentsEnabled?: boolean; legacy?: boolean; behind?: boolean }
+export interface WikiFixtureOptions { state?: WikiVariant; agentsEnabled?: boolean; legacy?: boolean; behind?: boolean; /** The project's automatic build switch (batch WIKI-AUTO-SWITCH): on or off. `null`: a Code that sends no such switch. */ autoSwitch?: boolean | null; canManage?: boolean }
 
 const shown = (c: ClaimDef): WikiShownClaim => ({
   claimId: c.id, text: c.text, source: c.source ?? "found", flagged: c.flagged ?? false,
@@ -144,8 +144,10 @@ export function wikiSettings(project: string, options: WikiFixtureOptions = {}):
   const none = (options.state ?? "ready") === "none" || options.state === "building";
   const last = wikiHistory(project, options).builds[1];
   return {
-    project, canManage: true, ...(last === undefined || none ? {} : { lastBuild: { ...last, report: { pagesPlanned: DEFS.length, pagesWritten: last.pagesWritten, claimsKept: last.claimsKept, claimsDropped: last.claimsDropped, skipped: 3 } } }),
-    freshness: wikiFreshness(options), agents: { on: options.agentsEnabled ?? false }, upkeep: { on: false, ran: false, reason: "Nightly upkeep is off" }, auto: { state: "not_applicable" },
+    project, canManage: options.canManage ?? true, ...(last === undefined || none ? {} : { lastBuild: { ...last, report: { pagesPlanned: DEFS.length, pagesWritten: last.pagesWritten, claimsKept: last.claimsKept, claimsDropped: last.claimsDropped, skipped: 3 } } }),
+    freshness: wikiFreshness(options), agents: { on: options.agentsEnabled ?? false },
+    ...(options.autoSwitch === null ? {} : { autoSwitch: { on: options.autoSwitch ?? false, label: "Build and keep this project's wiki up to date automatically", who: "Company owners and admins, and this project's admins, can change this." } }),
+    upkeep: { on: false, ran: false, reason: "Nightly upkeep is off" }, auto: { state: "not_applicable" },
     estimate: none ? { basis: "not_measured", builds: 0, pages: 0, capCents: 2500, line: "Nothing measured yet. A build is capped at $25.00." } : { basis: "measured", builds: 2, perPageCents: 160, pages: DEFS.length, estimateCents: 160 * DEFS.length, capCents: 2500, line: `About ${String(DEFS.length)} pages, about $${(1.6 * DEFS.length).toFixed(2)} (measured on 2 earlier builds). Capped at $25.00.` },
     readers: WIKI_READERS_LINE,
   };

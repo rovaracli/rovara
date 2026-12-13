@@ -7,6 +7,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { WikiChecklistRow } from "../setup/wiki/WikiChecklistRow.js";
 import { Card, Fact, Facts, Notice, dayTime } from "../wiki-skills-read/parts.js";
 import { ApiError } from "../../api/errors.js";
+import { AutoSwitch } from "./AutoSwitch.js";
 import type { WikiSettingsResponse } from "./types.js";
 
 const plural = (n: number, one: string, many: string) => String(n) + " " + (n === 1 ? one : many);
@@ -31,11 +32,12 @@ export function SettingsDrawer({ project, companyAdmin, opened, onClose }: { pro
             <Fact label="Last build"><span data-testid="wiki-last-build"><LastBuild settings={settings} /></span></Fact>
           </Facts>
         </Card>
+        {settings.autoSwitch !== undefined && <Card title="Automatic upkeep" level={3}><AutoSwitch project={project} autoSwitch={settings.autoSwitch} canManage={settings.canManage} estimateLine={settings.estimate.line} /></Card>}
         <Card title="Freshness" level={3}>
           <Facts>
             <Fact label="Wiki"><VisibleText text={settings.freshness.line} /></Fact>
             <Fact label="Nightly upkeep">{settings.upkeep.on ? (settings.upkeep.ran ? "On" : "On, not running") : "Off"}{settings.upkeep.reason !== undefined && <> · <VisibleText text={settings.upkeep.reason} /></>}</Fact>
-            {settings.auto.state !== "not_applicable" && <Fact label="Automatic build">{settings.auto.state === "started" ? "Started" : settings.auto.state === "waiting" ? "Waiting" : "Not started"}{settings.auto.reason !== undefined && <> · <VisibleText text={settings.auto.reason} /></>}</Fact>}
+            {settings.auto.state !== "not_applicable" && <Fact label="Automatic build">{settings.auto.state === "started" ? "Started" : settings.auto.state === "waiting" ? "Waiting" : settings.auto.state === "deleted" ? "Not rebuilt (the wiki was deleted)" : "Not started"}{settings.auto.reason !== undefined && <> · <VisibleText text={settings.auto.reason} /></>}</Fact>}
             <Fact label="Who can read"><VisibleText text={settings.readers} /></Fact>
           </Facts>
         </Card>

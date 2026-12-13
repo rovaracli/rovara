@@ -247,7 +247,8 @@ export type ActionResult = {
 export type ActionDescription = {
     status: "refused";
     code: AgentXErrorCode;
-    reason: TaskActionRefusalReason;
+    reason: TaskActionRefusalReason; /** Words that say more than the reason's fixed line (a merge GitHub holds says why). */
+    said?: string;
 } | {
     status: "ok";
     label: string; /** A dialog's own title when it is not the button's label (a question put to the person). */

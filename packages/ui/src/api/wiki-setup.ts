@@ -2,7 +2,7 @@
 // A refusal is shown in the words the server sent (Code's own, or Cloud's), as plain text (fixedWikiSetupWords); no list of sentences is checked. Every answer is read with a strict schema; no dollar figure is in any of them.
 import { useMemo } from "react";
 import {
-  ProjectOverviewProjectSchema, SYSTEM_RUNS_PATH, SystemRunsBodySchema, SystemRunsViewSchema, WIKI_SETUP_PATHS, WIKI_SETUP_TEXT_MAX, WikiRequestBodySchema, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema, WikiStartBodySchema, WikiSwitchBodySchema, WikiUpkeepBodySchema,
+  ProjectOverviewProjectSchema, SYSTEM_RUNS_PATH, WIKI_AUTO_DEFAULT_PATH, WikiAutoDefaultBodySchema, WikiAutoDefaultViewSchema, SystemRunsBodySchema, SystemRunsViewSchema, WIKI_SETUP_PATHS, WIKI_SETUP_TEXT_MAX, WikiRequestBodySchema, WikiSetupBuildSchema, WikiSetupDeleteAnswerSchema, WikiSetupMapViewSchema, WikiSetupUpkeepSchema, WikiStartBodySchema, WikiSwitchBodySchema, WikiUpkeepBodySchema,
   type WikiStartBody,
 } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
@@ -10,7 +10,7 @@ import { serverWords } from "./server-words.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 
-export type { SystemRunsView, WikiSetupBuild, WikiSetupChip, WikiSetupMap, WikiSetupMapView, WikiSetupRepo, WikiSetupUpkeep, WikiSetupUpkeepCap, WikiSetupUpkeepSpend } from "@agentx/contracts/web";
+export type { WikiAutoDefaultView, SystemRunsView, WikiSetupBuild, WikiSetupChip, WikiSetupMap, WikiSetupMapView, WikiSetupRepo, WikiSetupUpkeep, WikiSetupUpkeepCap, WikiSetupUpkeepSpend } from "@agentx/contracts/web";
 
 const base = (name: string, tail: string) => "/v1/app/projects/" + encodeURIComponent(ProjectOverviewProjectSchema.shape.name.parse(name)) + "/" + tail;
 const P = WIKI_SETUP_PATHS;
@@ -27,6 +27,11 @@ export function createWikiSetupApi(host: AppHost) {
   stop: (project: string, requestId: string) => api.sendAnswer("POST", base(project, P.stop), WikiRequestBodySchema.parse({ requestId }), WikiSetupBuildSchema, NEVER),
   refresh: (project: string, requestId: string) => api.sendAnswer("POST", base(project, P.refresh), WikiRequestBodySchema.parse({ requestId }), WikiSetupBuildSchema, NEVER),
   agents: (project: string, requestId: string, on: boolean) => api.sendAnswer("POST", base(project, P.agents), WikiSwitchBodySchema.parse({ requestId, on }), WikiSetupBuildSchema, NEVER),
+  /** Batch WIKI-AUTO-SWITCH: "Build and keep this project's wiki up to date automatically" (a company owner or admin, or the project's admin; Code decides). */
+  autoSwitch: (project: string, requestId: string, on: boolean) => api.sendAnswer("POST", base(project, P.auto), WikiSwitchBodySchema.parse({ requestId, on }), WikiSetupBuildSchema, NEVER),
+  /** The company's default for new projects' automatic wiki build (company owners and admins only; Code decides). */
+  wikiAutoDefault: () => api.get(WIKI_AUTO_DEFAULT_PATH, WikiAutoDefaultViewSchema),
+  setWikiAutoDefault: (requestId: string, on: boolean) => api.sendAnswer("PUT", WIKI_AUTO_DEFAULT_PATH, WikiAutoDefaultBodySchema.parse({ requestId, on }), WikiAutoDefaultViewSchema, NEVER),
   delete: (project: string, requestId: string) => api.sendAnswer("POST", base(project, P.delete), WikiRequestBodySchema.parse({ requestId }), WikiSetupDeleteAnswerSchema, NEVER),
   upkeep: (project: string) => api.get(base(project, P.upkeep), WikiSetupUpkeepSchema),
   /** The project switch (`allowSystemRuns` absent), or the setup choice: the company's consent AND the project switch in one act (`allowSystemRuns: true`, a company owner or admin; Code decides). */
@@ -43,6 +48,8 @@ export function useWikiSetupApi() { const host = useAppHost(); return useMemo(()
 export const wikiSetupKey = (project: string, part: "map" | "build" | "upkeep" | "cap") => ["wiki-setup", project, part] as const;
 /** The company control's own read (not a project's). */
 export const systemRunsKey = ["wiki-setup", "company", "system-runs"] as const;
+/** The company's default for new projects' automatic wiki build. */
+export const wikiAutoDefaultKey = ["wiki-setup", "company", "wiki-auto"] as const;
 
 export const SPEND_LIMITS_PATH = "/v1/app/org/spend-limits";
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

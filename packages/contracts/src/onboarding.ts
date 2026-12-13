@@ -23,6 +23,8 @@ export const CreateProjectBodySchema = z.object({
   testCommand: z.string().max(COMMAND_MAX_LENGTH).optional(),
   setupCommands: commandList.optional(),
   testCommands: commandList.optional(),
+  /** Batch WIKI-AUTO-SWITCH: "Build the wiki automatically?" at connect. Absent: the company's default. */
+  wikiAuto: z.boolean().optional(),
 }).strict().superRefine((body, context) => {
   for (const [single, list] of [["setupCommand", "setupCommands"], ["testCommand", "testCommands"]] as const) {
     if (body[single] !== undefined && body[list] !== undefined) context.addIssue({ code: "custom", path: [list], message: `give ${single} or ${list}, not both` });
@@ -41,6 +43,8 @@ export const CreateProjectsBodySchema = z.object({
     .refine((list) => new Set(list.map((value) => value.toLowerCase().replace(/\.git$/, ""))).size === list.length, "repositories must be different"),
   separate: z.boolean().optional(),
   name: AgentXNameSchema.optional(),
+  /** Batch WIKI-AUTO-SWITCH: the one choice for every project this create makes. Absent: the company's default. */
+  wikiAuto: z.boolean().optional(),
 }).strict().refine((body) => !(body.separate === true && body.name !== undefined), { path: ["name"], message: "separate projects are named after their repositories" });
 /** Why one repository of a separate-projects create made no project (Code's four fixed reasons, `BULK_PROJECT_REFUSALS`). */
 export const BULK_REFUSAL_REASONS = ["not_available", "name_taken", "unavailable", "not_started"] as const;
