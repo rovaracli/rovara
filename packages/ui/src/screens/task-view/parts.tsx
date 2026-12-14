@@ -14,6 +14,7 @@ import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
 import { CARD_WORDS } from "./plan-card.js";
 import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type FormAnswers, type FormField, type FormValues } from "./form-spec.js";
 import { FormFields } from "./FormFields.js";
+import { GrowthFindings, growthFindingsOf } from "./GrowthFindings.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
 import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
@@ -439,7 +440,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
   // The values the merge needs of this standing: the count the person saw and their reason, as Code's merge core checks them.
   return { values: { ...(unchecked > 0 ? { accept_unchecked: String(unchecked) } : {}), ...(ask.failed > 0 ? { failed_reason: reason.trim() } : {}) } };
  };
- const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
+ const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0, growth = growthFindingsOf(view);
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
  const askToFix = view.mergeApproval?.askToFix, fixAction = askToFix === undefined ? undefined : <ActionButton action={askToFix} presser={presser} primary={isPrimary(askToFix, false)} onWords={onWords} wide />;
  const actions = (primary !== undefined || quiet.length > 0) && <ActionRow wide={wide}>
@@ -454,6 +455,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  </>;
  if (!wide) return <Stack component="section" gap={8} p={16} {...boxProps(statusTone(view))} data-tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box">
   {head}
+  {growth !== undefined && <GrowthFindings found={growth} />}
   {showsProof(view) && <ProofLine proof={view.proof} onProof={onProof} />}
   {note}{actions}
  </Stack>;
@@ -468,6 +470,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  return <DecisionCard tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column head={head}
   body={<>
    {asked}
+   {growth !== undefined && <GrowthFindings found={growth} />}
    {merging && <MergeProofList view={view} onProof={onProof} />}
    {pictures && <>
     <PicturePair picture={picture} taskId={view.id} index={0} onOpen={onPicture} compact />

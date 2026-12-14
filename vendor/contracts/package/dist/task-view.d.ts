@@ -202,6 +202,21 @@ export type TaskView = {
     overrides?: TaskViewOverride[] | undefined;
     /** The model each step ran on (one per job, in the order the page shows them). Absent when the task recorded no model choice. */
     steps?: TaskViewStep[] | undefined;
+    /** Whether Ask about this task is on for THIS reader now: the install answers an Ask (an Ask answerer is set up and the route is served) and the reader may ask. False when it does not, so the page never offers a button that cannot answer. Absent: this Code does not say. */
+    canAsk?: boolean | undefined;
+    /** BETA 12-14 (C-3): only while a grown change's higher-level reviews found problems (the stop that says "The standard reviews found problems to fix"): what they found, so the page lists it. Read-only for every reader: the reviews of a grown change have no accept move, a new version is reviewed afresh. Absent at every other stop. */
+    growthFindings?: TaskViewGrowthFindings | undefined;
+};
+/** The findings that must be fixed from the reviews of a grown change: how many the reviews counted, and the words of each that were kept (a version reviewed before the words were kept has a count and no items). */
+export declare const GROWTH_FINDINGS_ITEMS_MAX = 10;
+export declare const GROWTH_FINDING_TEXT_MAX = 300;
+export type TaskViewGrowthFindings = {
+    level: string;
+    mustFix: number;
+    items: Array<{
+        review: "code" | "security";
+        text: string;
+    }>;
 };
 /** The merge inputs of a task now: the same list the action door and Slack offer (`mergeProofInputsOf`), with the counts they answer. */
 /** One requirement the merge card lists as not proven: its id, its words, its state (never `proven`) and the record's reason. */

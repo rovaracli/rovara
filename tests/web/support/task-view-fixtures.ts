@@ -61,6 +61,8 @@ export const baseView = {
  stage: "build", status: "working", headline: "Building · running tests, 2 of 3 · 6 min. Rovara is quiet while tests run.", move: { who: "rovara" },
  secondary: [{ id: "task.stop", label: "Stop", allowed: true, confirm: "Stop this task? The change so far is kept." }],
  proof: NOTHING, cost: { spentUsd: 0.31, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } }, prs: [], proofHere: "Proof here: tests and pictures. Not CI.", updatedAt: at,
+ /** Ask is on for this reader (Code's K2 `canAsk`): the page offers Ask only when Code says so. */
+ canAsk: true,
 };
 
 /** Every state the page draws, by name. The names are the screen captures' file names (taskpage-<name>.png). */
