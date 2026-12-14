@@ -18,6 +18,7 @@ import { InstallEditor, type Proposal } from "./InstallEditor.js";
 import { RepoTable } from "./RepoTable.js";
 import { ProjectSecrets } from "./ProjectSecrets.js";
 import { FakeDocs } from "./FakeDocs.js";
+import { LocalAwsLine } from "./LocalAwsLine.js";
 import { setupNeeds } from "./setup-output.js";
 import { SetupNeeds, needsAttention } from "./SetupNeeds.js";
 import { PROJECT_SECRET_NAME, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
@@ -105,6 +106,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
     {stale && <Text size="sm" c="dimmed" role="status" data-testid="environment-stale">{WORDS.reconnecting(clock(staleSince))}</Text>}
     {saved !== undefined && <Text size="sm" role="status" data-testid="environment-saved">{saved}</Text>}
     <RepoTable repos={data.repos} canEdit={canEdit} disabled={stale} addIsNext={addIsNext} onOpen={name => { setSaved(undefined);setOpen({ repo: name }); }} />
+    <LocalAwsLine project={project} />
    </Stack>
   </Paper>
   {runServed && runView !== undefined && runView.status !== "none" && <GetReady key={runView.taskId ?? runView.sessionId ?? "run"} project={project} canEdit={canEdit} journal={journal} terminalOpen={terminalOpen} onTerminalOpen={setTerminalOpen} needs={needs ?? { secrets: [], service: false }} askedHosts={new Set((hostAsks.data?.hostAsks ?? []).filter(ask => ask.status === "open" || ask.status === "approved").map(ask => ask.host))} view={runView} env={data} disabled={stale} reviewed={reviewed} reconnectingAt={run.isError && running ? clock(run.dataUpdatedAt) : undefined} onChanged={reread} continuing={controls.start.isPending} continuingRepo={tryingRepo} continueError={tryingRepo === undefined ? startError : undefined} tryAgainError={tryingRepo === undefined ? undefined : startError} onContinue={more => { if (pressed.current) return; pressed.current = true; controls.start.mutate(more, { onSettled: () => { pressed.current = false; } }); }}

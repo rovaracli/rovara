@@ -2,6 +2,7 @@
 //   GET /v1/web/projects/{p}/environment          -> Code GET /v1/dev/projects/{p}/environment
 //   PUT /v1/web/projects/{p}/environment/{repo}   -> Code PUT /v1/dev/projects/{p}/environment/{repo}
 //   GET /v1/web/projects/{p}/environment/scan?repo=<name> -> Code GET /v1/dev/projects/{p}/environment/scan?repo=<name>   (one repository per call)
+//   GET /v1/web/projects/{p}/environment/local-aws -> Code GET /v1/app/projects/{p}/test-environment, answering only its `localAws` member (state, engine, services, one line) that the Setup tab draws
 //   GET|POST /v1/web/projects/{p}/environment/session, POST .../session/stop, GET .../session/journal?after=n -> Code's same paths under /v1/dev (the Get ready run)
 //   POST /v1/web/projects/{p}/environment/session/skip {repo, skipped} -> Code POST .../session/skip (the person's "Skip for now" for a repository that waits for a package token; Code keeps it)
 //   POST /v1/web/projects/{p}/environment/session/message {requestId, text} -> Code POST /v1/app/sessions/{session}/messages {requestId, kind: "steer", text}   (PR2b: a message to the run that is going; the session id is the one Code's own read of the run names)
@@ -9,7 +10,7 @@
 // unchanged, so the person reads Code's words. Cloud only (1) refuses a body that is not the SHAPE of a save (the rules inside it are Code's to judge), and (2) refuses to hand on an answer it cannot read: that is a 502, never a guess. An unknown outcome of the PUT
 // (Code did not answer) passes through as Code's client made it, and the PUT is never sent twice.
 import { z } from "zod";
-import { EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunSkipBodySchema, RunSkippedReaderSchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
+import { LocalAwsAnswerReaderSchema, EnvironmentSavedReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunMessageBodySchema, RunSkipBodySchema, RunSkippedReaderSchema, RunStartBodySchema, RunStartedReaderSchema, RunStopBodySchema, RunViewReaderSchema, ScanRepoReaderSchema, EnvironmentViewReaderSchema } from "@agentx/contracts";
 import { codeOutcomeUnknown } from "./code-client.js";
 import { CODE_NO_SESSION, codeSessionOf, refusalOf } from "./core-task-actions.js";
 import type { Route, RouteAnswer } from "./routes.js";
@@ -162,4 +163,19 @@ export const ENVIRONMENT_ROUTES: readonly Route[] = [
     },
   },
   ...RUN_ROUTES,
+];
+
+/** GET READY LOCAL AWS: kept apart from `ENVIRONMENT_ROUTES` so that list keeps its order (the tests and the registry read it by place). */
+export const LOCAL_AWS_ROUTES: readonly Route[] = [
+  {
+    // GET READY LOCAL AWS: Code's own line about Rovara local AWS for this project. Only `localAws` is handed on (the rest of Code's test-environment answer is not the Setup tab's); a Code that has none answers 404 or 501, which passes
+    // through, and an answer with no `localAws` is an empty 200 (the page then draws nothing). An answer that does not read is a 502, never a guess.
+    method: "GET", path: /^\/projects\/([^/]+)\/environment\/local-aws$/u,
+    async answer({ client, session, params }) {
+      const project = params[0]!;
+      if (!PROJECT.test(project)) return NOT_FOUND;
+      const read = LocalAwsAnswerReaderSchema.safeParse(await client.json<unknown>(session, `/v1/app/projects/${encodeURIComponent(project)}/test-environment`));
+      return read.success ? { status: 200, body: read.data.localAws === undefined ? {} : { localAws: read.data.localAws } } : UNREADABLE;
+    },
+  },
 ];

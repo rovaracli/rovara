@@ -101,6 +101,14 @@ export function getReadyClearsLatestSetup(view: Pick<RunView, "status" | "repos"
   const started = Date.parse(view.startedAt), task = Date.parse(taskAt);
   return Number.isFinite(started) && Number.isFinite(task) && started > task && view.repos.every(repo => repo.readiness.key === "ready" || repo.readiness.key === "works_with_limits");
 }
+/** GET READY LOCAL AWS: the Setup tab's line about Rovara local AWS. Code's own sentence (`words`) is the one line; these name its parts. */
+export const LOCAL_AWS = {
+ label: "Local AWS",
+ state: { available: "Available", not_available: "Not available" },
+ engine: (engine: string) => `AWS Emulator ${engine}`,
+ services: (names: readonly string[]) => `For this project: ${names.join(", ")}`,
+} as const;
+
 export const WORDS = {
  title: "Environment",
  sub: "Tasks install a repository's saved install lines before they start.",
