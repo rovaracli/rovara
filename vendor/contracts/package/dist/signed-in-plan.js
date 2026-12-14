@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { isBrowserEvidenceRoute } from "./browser-evidence.js";
 import { E2E_SIGNED_IN_ROLES } from "./e2e-node.js";
+import { LEDGER_VERDICT_WORDS, isLedgerVerdictReason } from "./proof-ledger.js";
 import { PAGE_EXPECTATIONS_MAX, PageExpectationSchema, isPositivePageExpectation } from "./page-checks.js";
 import { AuthFactsSchema } from "./project-profile.js";
 import { SignInMarkSchema } from "./sign-in-mark.js";
@@ -117,6 +118,9 @@ const OWN_WORDS = {
 };
 /** The fixed sentence of a signed-in verdict; a "couldn't check" reads "Couldn't check: ..." like the other kinds. */
 export function signedInProofWords(reason) {
+    // P1: a planned check no run took, with the ledger's reason (`proof-ledger.ts`).
+    if (isLedgerVerdictReason(reason))
+        return LEDGER_VERDICT_WORDS[reason];
     return reason in OWN_WORDS ? OWN_WORDS[reason] : SIGNED_IN_WORDS[reason];
 }
 export const SIGNED_IN_PROOF_LABEL = "Browser check as a test admin and a test member";

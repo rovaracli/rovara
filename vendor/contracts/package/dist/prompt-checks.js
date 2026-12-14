@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { modelBelongsToFamily, VENDOR_FAMILIES } from "./vendor-family.js";
 import { PROMPT_CHANGE_KINDS } from "./prompt-change.js";
+import { LEDGER_VERDICT_WORDS } from "./proof-ledger.js";
 /** The worker feature that takes `promptChecks` in a CHECKS run. */
 export const PROMPT_CHECKS_FEATURE = "task.promptChecks.v1";
 /** The artifact a CHECKS run saves: the per-case results, bound to the candidate digest and the checks digest. */
@@ -336,6 +337,8 @@ export const PROMPT_PROOF_REASONS = [
 /** The fixed sentences, in the same register as the page-check ones. */
 export const PROMPT_PROOF_WORDS = Object.freeze({
     ...PROMPT_NOT_RUN_WORDS,
+    // P1: a planned check no run took, with the ledger's reason (`proof-ledger.ts`).
+    ...LEDGER_VERDICT_WORDS,
     changed_as_required: "Old and new prompt run on the same inputs: old failed, new passed",
     candidate_failed: "AI behaviour check: it fails on the change",
     already_true_before: "Not proven: the old prompt already did this",

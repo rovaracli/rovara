@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type LedgerVerdictReason } from "./proof-ledger.js";
 import { type PageAssertion } from "./page-checks.js";
 import type { ScenarioProofResult } from "./scenario-proof.js";
 import { type SignInMark } from "./sign-in-mark.js";
@@ -502,6 +503,7 @@ export declare const SignedInUnitRowSchema: z.ZodDiscriminatedUnion<[z.ZodObject
     reason: z.ZodEnum<{
         app_did_not_start: "app_did_not_start";
         sign_in_failed: "sign_in_failed";
+        worker_cannot_run: "worker_cannot_run";
         session_path_not_available: "session_path_not_available";
         assertion_not_run: "assertion_not_run";
         egress_attempted: "egress_attempted";
@@ -512,14 +514,13 @@ export declare const SignedInUnitRowSchema: z.ZodDiscriminatedUnion<[z.ZodObject
         sandbox_services_missing: "sandbox_services_missing";
         no_session_path: "no_session_path";
         host_failed: "host_failed";
-        worker_cannot_run: "worker_cannot_run";
         check_shape: "check_shape";
         too_many_checks: "too_many_checks";
     }>;
 }, z.core.$strict>], "status">;
 export type SignedInUnitRow = z.infer<typeof SignedInUnitRowSchema>;
 export declare const SIGNED_IN_ROWS_MAX = 6;
-export type SignedInProofReason = SignedInReason | "worker_cannot_run" | "check_shape" | "too_many_checks" | "no_verdict" | "no_check_planned";
+export type SignedInProofReason = SignedInReason | "worker_cannot_run" | "check_shape" | "too_many_checks" | "no_verdict" | "no_check_planned" | LedgerVerdictReason;
 export interface SignedInRequirementVerdict {
     claimId: string;
     result: ScenarioProofResult;

@@ -118,6 +118,13 @@ export declare const ALREADY_FAILING_WORDS = "already failing before this change
 export declare function mergeProofStandingOf(proof: ProofSummary, options?: {
     noCi?: boolean | undefined;
 }): MergeProofStanding;
+/** How many checks gave no result (could not run, or were already failing before the change): the checks the merge ask table counts as "gave no result". */
+export declare function noResultCheckCount(proof: ProofSummary): number;
+/**
+ * How many requirements wait on the independent review of Rovara's test: a requirement not proven that carries the record's structural flag (`ProofRequirement.reviewPending`, set from the rule's reason `review_not_asked`), so a rewording of the
+ * displayed sentence never switches the merge refusal off. A record an older Code wrote has no flag: there the review's own "being asked" sentence, as that Code wrote it, still counts. The fallback can only add a refusal, never remove one.
+ */
+export declare function reviewPendingCount(proof: ProofSummary): number;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
 /**

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type VendorFamily } from "./vendor-family.js";
 import { type PromptChangeKind } from "./prompt-change.js";
+import { type LedgerVerdictReason } from "./proof-ledger.js";
 /** The worker feature that takes `promptChecks` in a CHECKS run. */
 export declare const PROMPT_CHECKS_FEATURE: "task.promptChecks.v1";
 /** The artifact a CHECKS run saves: the per-case results, bound to the candidate digest and the checks digest. */
@@ -453,7 +454,7 @@ export declare const PROMPT_PROOF_RESULTS: readonly ["proven", "checked_not_prov
 export type PromptProofResult = (typeof PROMPT_PROOF_RESULTS)[number];
 export declare const PROMPT_PROOF_REASONS: readonly ["changed_as_required", "candidate_failed", "already_true_before", "unsteady_before", "unsteady_after", "changed_prompt_not_used", "guard_broke", "not_compared", "not_run", "not_the_approved_checks"];
 /** A run that could not happen says why in the run's own fixed reason (no key, the provider down, ...), so the note beside a proven requirement is the real one. */
-export type PromptProofReason = (typeof PROMPT_PROOF_REASONS)[number] | PromptNotRunReason;
+export type PromptProofReason = (typeof PROMPT_PROOF_REASONS)[number] | PromptNotRunReason | LedgerVerdictReason;
 /** The fixed sentences, in the same register as the page-check ones. */
 export declare const PROMPT_PROOF_WORDS: Readonly<Record<PromptProofReason, string>>;
 /** What a proof row's evidence label says for each reason: short, fixed. */

@@ -16,15 +16,39 @@ export type MergeProofStanding = {
     failedChecks?: number | undefined;
     /** No-CI repo only: one line for each check that couldn't run or was already failing and that covers no requirement. They are accepted by the same tick as `couldNotCheck`, which counts them (`uncheckedCount`). */
     uncheckedChecks?: string[] | undefined;
+    /** Requirements whose independent test review is still being asked ("Rovara's test is being reviewed"; absent: none). The merge is refused while any is, on every route (`MERGE_PROOF_WORDS.reviewPending`); the proof is not final until the review lands. */
+    reviewPending?: number | undefined;
+    /** The plan names no requirement, so nothing is proven (absent: it names some). The same tick accepts it. */
+    noRequirements?: true | undefined;
+    /** Every requirement is proven but this many checks gave no result (absent: none; a repo with no CI lists its own as `uncheckedChecks`, which this does not count again). The same tick accepts them. */
+    noResultChecks?: number | undefined;
+    /** The task has no proof record (not a 1.1.0 task, or no candidate yet). The same tick accepts it: nothing is known of the change's proof. */
+    noProofRecord?: true | undefined;
 };
+/** The standing of a task that has no proof record: nothing to count, and the merge asks the person's tick for that. */
+export declare const NO_PROOF_RECORD_STANDING: MergeProofStanding;
 /** What the one tick accepts: the requirements that couldn't be checked, the requirements that are not proven, and the checks that gave no verdict. The tick's value is this number. */
 export declare const uncheckedCount: (standing: MergeProofStanding) => number;
+/** The gaps the tick accepts beside the counts (`MergeProofStanding.noRequirements`, `noResultChecks`, `noProofRecord`), as the words' own input. */
+export type MergeAcceptGaps = {
+    noRequirements?: boolean | undefined;
+    noResultChecks?: number | undefined;
+    noProofRecord?: boolean | undefined;
+};
+/** The fixed words of each gap, in one voice: "no requirements were written for this change", "a check gave no result", "Rovara has no proof record for this change". */
+export declare const MERGE_GAP_WORDS: {
+    readonly noRequirements: "no requirements were written for this change";
+    readonly noResultChecks: (count: number) => string;
+    readonly noProofRecord: "Rovara has no proof record for this change";
+};
 export declare const MERGE_PROOF_WORDS: {
-    readonly acceptUnchecked: (count: number, checks?: number, notProven?: number) => string;
+    readonly acceptUnchecked: (count: number, checks?: number, notProven?: number, gaps?: MergeAcceptGaps) => string;
     readonly failedReason: `Why is it OK to merge with a failed requirement or check? (at least ${string} characters)`;
     readonly askToFix: "Ask Rovara to fix";
     /** The refusals, in the words a person reads. */
-    readonly needsAccept: (count: number, checks?: number, notProven?: number) => string;
+    readonly needsAccept: (count: number, checks?: number, notProven?: number, gaps?: MergeAcceptGaps) => string;
+    /** A test review is still being asked: nothing is merged until it lands, whatever the person ticked (every route: the page, Today, a chat, a ticket, a direct call). */
+    readonly reviewPending: "Rovara is still checking the tests; try again in a minute.";
     readonly needsReason: `Say why it is OK to merge with a failed requirement or check (at least ${string} characters), or ask Rovara to fix it.`;
     /** The typed reason is longer than the record keeps: it is refused, never cut. */
     readonly reasonTooLong: `That reason is too long. Keep it to ${string} characters or fewer.`;
@@ -35,6 +59,8 @@ export declare const MERGE_PROOF_WORDS: {
     /** Slack cannot type a reason: the person goes to the task page for a failed requirement. */
     readonly needsPage: "A failed requirement or check needs a reason, which can't be typed here. Open the task page to merge it, or ask Rovara to fix it.";
 };
+/** The words of every gap the standing's one tick accepts, in order (none: it accepts no gap). The audit, the confirm and the tick all say them from here. */
+export declare const mergeGapWordsOf: (standing: MergeProofStanding | undefined) => string[];
 /**
  * The inputs the merge needs of THIS standing: nothing for a clean proof; `accept_unchecked` (a tick whose `value` is the count, so a client never parses it from the label) while a requirement could not be checked or is not proven (or, with no CI, a check gave no verdict: its lines ride on the tick); `failed_reason` (text of at
  * least `MERGE_FAILED_REASON_MIN` characters) while one failed. Both can stand together.
@@ -46,10 +72,10 @@ export type MergeProofAnswer = {
     failedReason?: string | undefined;
 };
 /**
- * Judges a press against the standing now: undefined when it may go on, else the refusal words and its kind (`needs_input`: an input is missing; `changed`: the count is not the count now). A tick that names a different count than the
+ * Judges a press against the standing now: undefined when it may go on, else the refusal words and its kind (`pending`: a test review is still being asked; `needs_input`: an input is missing; `changed`: the count is not the count now). A tick that names a different count than the
  * count now is `changed`, never accepted; a reason shorter than the minimum (spaces left out at the ends) is missing.
  */
 export declare function mergeProofRefusal(standing: MergeProofStanding | undefined, answer: MergeProofAnswer): {
-    kind: "needs_input" | "changed";
+    kind: "needs_input" | "changed" | "pending";
     words: string;
 } | undefined;

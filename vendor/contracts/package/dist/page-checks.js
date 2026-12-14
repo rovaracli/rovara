@@ -11,6 +11,7 @@
 //   5. The assertions are the approved plan's, frozen with its digest. Nothing here reads one from anywhere else, and nothing here can change one.
 // Browser-safe and pure: nothing here imports a Node module, reads a file or runs anything.
 import { z } from "zod";
+import { LEDGER_VERDICT_WORDS } from "./proof-ledger.js";
 import { BROWSER_EVIDENCE_NOT_RUN_WORDS, BROWSER_EVIDENCE_ROUTES_MAX, isBrowserEvidenceRoute } from "./browser-evidence.js";
 /** Checks a plan may carry, expectations in one check, and assertions in one run (the executor's plan holds the same most). */
 export const PAGE_CHECKS_MAX = 10;
@@ -171,6 +172,8 @@ export const PAGE_CHECK_PROOF_WORDS = {
     // The browser run was never asked for, and the pack says why (`browserEvidenceNotRunLine`): the same fixed words, here beside the requirement.
     app_not_started: `Couldn't check: ${BROWSER_EVIDENCE_NOT_RUN_WORDS.app_not_started}`,
     no_page_to_open: `Couldn't check: ${BROWSER_EVIDENCE_NOT_RUN_WORDS.no_page_to_open}`,
+    // P1: a planned check that no run took, and the ledger says why (`proof-ledger.ts`).
+    ...LEDGER_VERDICT_WORDS,
 };
 const checkIdOf = (assertion) => assertion.id.slice(0, assertion.id.indexOf("."));
 /** The witness rule (rules 2 and 4): a positive assertion that failed on the base and itself names the requirement, with each quoted text named by a positive of the same check. */

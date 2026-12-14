@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type LedgerVerdictReason } from "./proof-ledger.js";
 import { type BrowserEvidenceAssertionResult } from "./browser-evidence.js";
 /** Checks a plan may carry, expectations in one check, and assertions in one run (the executor's plan holds the same most). */
 export declare const PAGE_CHECKS_MAX = 10;
@@ -543,7 +544,7 @@ export declare const PAGE_CHECK_PROOF_RESULTS: readonly ["proven", "checked_not_
 export type PageCheckProofResult = (typeof PAGE_CHECK_PROOF_RESULTS)[number];
 /** Why a requirement has its result: a fixed code, so a sentence is never built from a page's, a check's or a requirement's own words. These are the scenario rule's codes (`SCENARIO_PROOF_REASONS`) that a page check can reach. */
 export declare const PAGE_CHECK_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "passes_without_change", "negative_only", "does_not_name_requirement", "base_not_run", "needs_sign_in", "app_not_started", "no_page_to_open"];
-export type PageCheckProofReason = (typeof PAGE_CHECK_PROOF_REASONS)[number];
+export type PageCheckProofReason = (typeof PAGE_CHECK_PROOF_REASONS)[number] | LedgerVerdictReason;
 /** The fixed sentences: the same words the scenario rule uses for the same reasons. */
 export declare const PAGE_CHECK_PROOF_WORDS: Readonly<Record<PageCheckProofReason, string>>;
 /** What the executor said of one assertion on each side of the run. A missing row is `not_run`. */

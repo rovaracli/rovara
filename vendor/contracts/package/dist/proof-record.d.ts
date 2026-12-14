@@ -51,6 +51,11 @@ export type ProofRequirement = {
     reviewerWords?: string | undefined;
     /** Notes beside the verdict, one fixed sentence each, that do not change it: "the page check couldn't run: the app did not start" (a page or signed-in check that could not run, set aside because a test or other evidence settled the requirement). Absent: none. */
     notes?: string[] | undefined;
+    /**
+     * The requirement waits on the independent review of Rovara's test (the rule's reason `review_not_asked`; its words, "Rovara's test is being reviewed", are for display only). Merge is refused while any requirement carries it, on every route
+     * (`reviewPendingCount`): the structural signal, so no rewording of the sentence can switch the refusal off. Absent: not waiting.
+     */
+    reviewPending?: true | undefined;
 };
 /** `coversNoRequirement`: a check that gave no verdict (it couldn't run, or was already failing) and that no requirement lists as evidence: in a repo with no CI Merge asks the person's tick for it (`mergeProofStandingOf`). Set only for those two results. */
 export type ProofCheck = {
