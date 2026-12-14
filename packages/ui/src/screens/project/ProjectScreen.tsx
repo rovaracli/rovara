@@ -119,6 +119,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const data = read.data, selected = address.tab, role = me.isPending && ready ? undefined : roleWords(me.data?.developer.orgRole, data.you.role);
  // A task closed from its card leaves the list at once; the project's reads are asked again behind it (the card is not kept until a reload).
  const running = withTaskMoney(tasksRead.data?.pages.flatMap(page => page.running) ?? [], priced.data?.running).filter(tile => !closed.has(tile.sessionId)), latestSetup = tasksRead.data?.pages[0]?.latestSetup, tasksLoading = tasksRead.isPending, tasksFailed = tasksRead.isError && tasksRead.data === undefined;
+ // A tile's action changed a task: the tiles come from the tasks read (and their cost from its priced twin), so both are asked again with the frame (U1).
+ const tasksChanged = () => Promise.all([query.invalidateQueries({ queryKey: ["project", project, "overview"] }), query.invalidateQueries({ queryKey: ["project", project, "tasks"] }), query.invalidateQueries({ queryKey: ["project", project, "tasks-money"] })]);
  const closedHere = (sessionId: string) => { setClosed(old => new Set(old).add(sessionId));void query.invalidateQueries({ queryKey: ["project", project] });void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["nav"] }); };
  // Tasks that wait in the person's line (Code 1.21) are listed apart from the running ones, in the order they will start.
  // "Your" only while every task listed is the viewer's own: a company or project admin who sees someone else's task reads "Tasks".
@@ -163,9 +165,9 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
        <Title order={2}>{yoursOnly ? "Your tasks" : "Tasks"}</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
        {tasksLoading ? <Skeleton label="Loading your tasks" /> : tasksFailed ? <div role="alert" data-testid="project-tasks-error"><Text size="sm" mb="xs">Couldn't load the tasks in this project.</Text><Button variant="default" size="xs" onClick={() => { void tasksRead.refetch(); }}>Try again</Button></div> : running.length === 0 ? <p className="rv-muted">{yoursOnly ? "None of your tasks in this project are running right now." : "No tasks in this project are running right now."}</p> : <>
-        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><CollapsibleTiles tiles={going} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
-        {needsPerson.length > 0 && <section aria-label="Needs you" data-testid="tasks-needs-person"><Title order={3} size="h5" mt="sm" mb="xs">Needs you</Title><CollapsibleTiles tiles={needsPerson} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
-        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><CollapsibleTiles tiles={waiting} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
+        {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><CollapsibleTiles tiles={going} onClosed={closedHere} onChanged={tasksChanged} /></section>}
+        {needsPerson.length > 0 && <section aria-label="Needs you" data-testid="tasks-needs-person"><Title order={3} size="h5" mt="sm" mb="xs">Needs you</Title><CollapsibleTiles tiles={needsPerson} onClosed={closedHere} onChanged={tasksChanged} /></section>}
+        {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><CollapsibleTiles tiles={waiting} onClosed={closedHere} onChanged={tasksChanged} /></section>}
        </>}
        {tasksRead.hasNextPage && <Button variant="default" size="xs" mt="sm" loading={tasksRead.isFetchingNextPage} data-testid="project-tasks-more" onClick={() => { void tasksRead.fetchNextPage(); }}>Show more tasks</Button>}
       </Paper>

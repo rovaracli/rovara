@@ -436,8 +436,9 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   const me = context.session.access.developerId;
   const sessions = (await context.work.startedBy(me)).slice(0, HOME_SESSIONS_READ);
   const origin = context.origin.replace(/\/+$/u, "");
-  // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it.
-  const listed = sessions.length === 0 ? undefined : await listedTasks(context);
+  // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it. No card draws a cost, so the list is asked without it (`money=0`, U1): the
+  // same read as Today's and the Work list's, so all three share one call to Code (task-list-cache.ts).
+  const listed = sessions.length === 0 ? undefined : await listedTasks(context, { money: false });
   const read = await sessionTasksOf(context, sessions, listed);
   const cards: HomeCard[] = [];
   for (const { record, task } of read) {

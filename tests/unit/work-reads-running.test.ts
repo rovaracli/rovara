@@ -12,7 +12,7 @@ const answerFor = async (taskRead: unknown, sessionBacked = false, refused = fal
   const answer = await listRoute.answer({
     client: { json: async (_session: unknown, path: string) => {
       paths.push(path);
-      if (path === "/v1/dev/tasks?detail=1&limit=50") return { tasks: [task] };
+      if (path === "/v1/dev/tasks?detail=1&limit=50&money=0") return { tasks: [task] };
       if (refused) throw new Error("task read refused");
       return taskRead;
     } },
@@ -26,7 +26,7 @@ const answerFor = async (taskRead: unknown, sessionBacked = false, refused = fal
 describe("the running task projection", () => {
   it("carries the authenticated task reader's verified run into a direct task-id list row", async () => {
     const { answer, paths } = await answerFor({ task: { taskId: ID, status: "RUNNING", run } });
-    expect(paths).toEqual(["/v1/dev/tasks?detail=1&limit=50", `/v1/dev/tasks/${ID}?events=0`]);
+    expect(paths).toEqual(["/v1/dev/tasks?detail=1&limit=50&money=0", `/v1/dev/tasks/${ID}?events=0`]);
     expect((answer.body as { tasks: Array<Record<string, unknown>> }).tasks[0]).toMatchObject({
       taskId: ID,
       run: { state: "RUNNING", currentStep: { id: "build", name: "Build" }, steps: [{ id: "build", name: "Build", status: "running" }], pendingApprovals: [] },

@@ -53,7 +53,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
  const supersedes = latestSetup !== undefined && latestSetup.failure !== undefined && getReadyClearsLatestSetup(runView, latestSetup.at);
  const unsaved = supersedes && runView !== undefined ? unsavedDrafts(runView, data) : [], latest = supersedes ? undefined : latestSetup;
  const stale = staleSince !== undefined, saves = data.repos.filter(repo => repo.state === "set_up").length, repo = data.repos.find(one => one.repo === open?.repo);
- const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void read.refetch(); };
+ // The latest setup result rides the project's tasks read (U1), not the frame: both are asked again.
+ const reread = () => { void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void query.invalidateQueries({ queryKey: ["project", project, "tasks"] });void read.refetch(); };
  // What the output says is needed, without the secrets already saved.
  const haveSecrets = new Set((secrets.data?.secrets ?? []).filter(one => one.state === "set").map(one => one.name));
  const asked = runView === undefined || runView.status === "none" || running ? undefined : setupNeeds(runView, journal.data), needs = asked === undefined ? undefined : { secrets: asked.secrets.filter(name => !haveSecrets.has(name)), service: asked.service };

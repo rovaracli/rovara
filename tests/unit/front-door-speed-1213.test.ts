@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession, type WorkSession } from "../../packages/cloud-server/src/index.js";
 import { createCloudHandler } from "../support/browser-jar.js";
 import { PROJECT_TASKS_PAGE } from "../../packages/cloud-server/src/routes.js";
+import { routeShape } from "../../packages/cloud-server/src/handler.js";
 
 /** What a first paint of Today or of a project page may wait for, with 30 tasks (the release gate's number). */
 const LOAD_BUDGET_MS = 3_000;
@@ -32,7 +33,7 @@ const row = (n: number, money: boolean): Obj => ({
 
 function setUp() {
   const calls: Call[] = [];
-  const listGate = { delayMs: SLOW_LIST_MS };
+  const listGate: { delayMs: number; finished?: boolean } = { delayMs: SLOW_LIST_MS };
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     calls.push({ method: init?.method ?? "GET", path: url.pathname, search: url.search });
@@ -42,7 +43,7 @@ function setUp() {
       await wait(listGate.delayMs);
       const money = url.searchParams.get("money") !== "0";
       const only = url.searchParams.get("project");
-      const rows = Array.from({ length: TASKS }, (_, n) => n + 1).filter(() => only === null || only === "payments").map((n) => row(n, money));
+      const rows = Array.from({ length: TASKS }, (_, n) => n + 1).filter(() => only === null || only === "payments").map((n) => (listGate.finished === true ? { ...row(n, money), status: "SUCCEEDED", workflow: undefined } : row(n, money)));
       return reply(200, { tasks: rows.slice(0, 50) });
     }
     await wait(READ_MS);
@@ -127,5 +128,30 @@ describe("the front door's load times (U1)", () => {
     expect(new URLSearchParams(listed[0]!.search).get("money")).toBe("0");
     // No row is read a second time: the list's rows carry Code's view.
     expect(w.calls.filter((call) => /^\/v1\/dev\/tasks\/[0-9a-f-]{36}$/u.test(call.path))).toHaveLength(0);
+  });
+
+  it("a finished task in Today's cost-free list is still Finished: Code's view says it was read (no cost, no workflow, no pull request is not 'unread')", async () => {
+    const w = setUp();
+    const ada = await w.signIn();
+    w.listGate.delayMs = 0;
+    w.listGate.finished = true;
+    const today = await w.send("/v1/web/sessions", ada);
+    expect(today.status).toBe(200);
+    expect(today.body.tasks).toHaveLength(TASKS);
+    expect(today.body.tasks!.every((task) => task["detail"] === undefined), JSON.stringify(today.body.tasks![0])).toBe(true);
+  });
+
+  it("the slow-route line names the route's shape only: no project, person, email, secret or id", () => {
+    expect(routeShape("/projects/payments/tasks")).toBe("/projects/:project/tasks");
+    expect(routeShape("/projects/payments/members/ada%40acme.com")).toBe("/projects/:project/members/:id");
+    expect(routeShape("/org/members/maya/role")).toBe("/org/members/:id/role");
+    expect(routeShape("/org/members/dev_abc123/removal-preview")).toBe("/org/members/:id/removal-preview");
+    expect(routeShape("/sessions/ses_00000000000000000001/retry")).toBe("/sessions/:id/retry");
+    expect(routeShape("/projects/payments/environment/scan")).toBe("/projects/:project/environment/scan");
+    expect(routeShape("/projects/payments/environment/web")).toBe("/projects/:project/environment/:id");
+    expect(routeShape("/projects/payments/secrets/npm-token")).toBe("/projects/:project/secrets/:id");
+    expect(routeShape("/projects/payments/tasks/00000000-0000-4000-8000-000000000001/answers")).toBe("/projects/:project/tasks/:id/answers");
+    expect(routeShape("/company/connections/github")).toBe("/company/connections/:id");
+    expect(routeShape("/me")).toBe("/me");
   });
 });

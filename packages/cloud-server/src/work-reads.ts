@@ -83,8 +83,11 @@ export const LIST_PAGE = 50;
 const CURSOR_MAX = 2_000;
 /** A closed or cancelled task needs no stage: the list says what it is from its status alone. */
 const NO_DETAIL: ReadonlySet<string> = new Set(["CLOSED", "CANCELLED"]);
-/** The fields `GET /v1/dev/tasks?detail=1` adds to a row (Code #1045, contracts DeveloperTaskListDetailSchema). */
-const DETAIL_FIELDS = ["workflow", "pullRequests", "costUsd", "runLimitUsd", "money"] as const;
+/**
+ * The fields `GET /v1/dev/tasks?detail=1` adds to a row (Code #1045, contracts DeveloperTaskListDetailSchema). `view` and `startedFrom` count too: a list asked for without cost (`money=0`, U1) has no `costUsd` or `runLimitUsd`, and a
+ * page of tasks with no workflow or pull request would otherwise read as a Code that serves no detail (every open row "unread").
+ */
+const DETAIL_FIELDS = ["workflow", "pullRequests", "costUsd", "runLimitUsd", "money", "view", "startedFrom"] as const;
 /** Code's pull request states on a list row (the workflow's own, upper case) in the task view's words (lower case), which the app reads. UNKNOWN says nothing. */
 const PULL_STATE: Readonly<Record<string, string>> = Object.freeze({ OPEN: "open", CLOSED: "closed", MERGED: "merged" });
 
@@ -448,8 +451,9 @@ const WORK_READS: Route[] = [
       const from = query.get("cursor") ?? undefined;
       if (from !== undefined && (from === "" || from.length > CURSOR_MAX)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "cursor: not a cursor this list gave." } } };
       const { rows, served, next } = await detailedTasks(client, session, 1, LIST_PAGE, from, undefined, { money: false });
-      // A SUCCEEDED row that carries no detail at all (no workflow, pull request, cost or limit) may be a task between steps whose detail Code could not read: never "Finished".
-      const bare = (view: Record<string, unknown>) => view["status"] === "SUCCEEDED" && ["workflow", "pullRequests", "spent", "runLimit"].every((key) => view[key] === undefined || (Array.isArray(view[key]) && (view[key] as unknown[]).length === 0));
+      // A SUCCEEDED row that carries no detail at all (no workflow, pull request, cost or limit, nor Code's own task view) may be a task between steps whose detail Code could not read: never "Finished".
+      // U1: this list asks for no cost (`money=0`), so Code's view is what tells a read row from a bare one; without it every SUCCEEDED task with no workflow or pull request would read as unread.
+      const bare = (view: Record<string, unknown>) => view["status"] === "SUCCEEDED" && ["workflow", "pullRequests", "spent", "runLimit", "view"].every((key) => view[key] === undefined || (Array.isArray(view[key]) && (view[key] as unknown[]).length === 0));
       const views = rows.flatMap((task) => { const view = workTask(task); return view === undefined ? [] : [NO_DETAIL.has(String(view["status"])) || (served && !bare(view)) ? view : { ...view, detail: "unread" }]; });
       // The detailed list does not promise a run. Reuse Code's existing authenticated task reader for running rows only; it re-checks this same person's access.
       // At most TASK_READ_CONCURRENCY reads are out at once; results keep the list's order.

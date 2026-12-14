@@ -134,8 +134,22 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 /** An answer that took this long is logged with its route's shape (`cloud.slow_route`). */
 export const SLOW_ROUTE_MS = 500;
-/** A request path as a route shape: ids and the project's name are left out, so a log line names the route and nothing of the person's. */
-export const routeShape = (apiPath: string): string => apiPath.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9a-z]{20}/giu, ":id").replace(/^\/projects\/[^/]+/u, "/projects/:project").slice(0, 120);
+/** The path segments after which a route takes a name or id (a person, a secret, a connection, a page, an answer, a task), never a fixed word. */
+const NAMED_AFTER = new Set(["members", "secrets", "connections", "pages", "answers", "tasks", "environment"]);
+/** The fixed words a route path is made of (lowercase words and hyphens). Anything else in a path is a name or an id. */
+const ROUTE_WORD = /^[a-z][a-z-]{0,39}$/u;
+const ENVIRONMENT_WORDS = new Set(["scan", "session"]);
+/**
+ * A request path as a route shape: the project's name and every segment that is not one of a route's fixed words (an id, a person, an email, a secret's name) are left out, so a log line names the route and nothing of the person's.
+ * `/org/members/<person>/role` is `/org/members/:id/role`; `/projects/<p>/environment/scan` keeps its word.
+ */
+export const routeShape = (apiPath: string): string => apiPath.replace(/^\/projects\/[^/]+/u, "/projects/:project").split("/")
+  .map((segment, at, all) => {
+    if (at === 0 || segment === ":project") return segment;
+    const after = all[at - 1] ?? "";
+    const named = NAMED_AFTER.has(after) && !(after === "environment" && ENVIRONMENT_WORDS.has(segment));
+    return !named && ROUTE_WORD.test(segment) ? segment : ":id";
+  }).join("/").slice(0, 120);
 
 /** How many times a request runs when another server changed what it read meanwhile (StoreConflict, a refresh done elsewhere). */
 const REQUEST_ATTEMPTS = 3;
