@@ -14,7 +14,7 @@ import { ProjectChecklist } from "../../packages/ui/src/screens/setup/ProjectChe
 import { CompanySetupLine } from "../../packages/ui/src/screens/setup/CompanySetupLine.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { ProjectSettingsTab } from "../../packages/ui/src/screens/project/ProjectSettingsTab.js";
-import { FinishSetup } from "../../packages/ui/src/screens/home/FinishSetup.js";
+import { FinishSetup, FinishSetupSection, useFinishSetup } from "../../packages/ui/src/screens/home/FinishSetup.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -40,7 +40,7 @@ function checklist(extra: Record<string, unknown> = {}) {
   };
 }
 
-interface Options { status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown; run?: unknown }
+interface Options { storage?: Record<string, string>; status?: () => ApiResponse; post?: (request: ApiRequest) => ApiResponse; role?: "owner" | "admin" | "member"; projects?: string[]; archived?: boolean; slack?: unknown; environment?: unknown; run?: unknown }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request) => {
     if (request.path === "/v1/app/projects/web/setup-status") return options.status?.() ?? { status: 200, body: checklist() };
@@ -58,6 +58,7 @@ function mount(element: ReactElement, options: Options = {}) {
     if (request.path === "/v1/app/projects/web/lifecycle") return { status: 200, body: { status: options.archived ? "archived" : "active", actions: options.role === "member" ? [] : [options.archived ? "restore" : "archive"] } };
     return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
   });
+  for (const [key, value] of Object.entries(options.storage ?? {})) f.host.storage.set(key, value);
   const query = createQueryClient();
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/web"], children: element }) }) }), { theme: "light" });
   return { ...f, close() { ui.unmount(); query.clear(); } };
@@ -290,6 +291,52 @@ describe("only the optional Invite row left", () => {
     const f = mount(h(FinishSetup, {}), { status: onlyInvite });
     await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/web/setup-status")).toBe(true));
     expect(screen.queryByTestId("home-finish-setup")).toBeNull();
+    f.close();
+  });
+});
+
+describe("Home's reads of the setup checklists (beta 12-14: they ran beside the task list that paints Today)", () => {
+  const setups = (f: ReturnType<typeof mount>) => calls(f, "GET", "/v1/app/projects/web/setup-status");
+  /** What Today does: the section is drawn from `useFinishSetup(after)`, `after` being "the task list has answered". */
+  function Today({ after }: { after: boolean }) { const state = useFinishSetup(after); return state === undefined ? null : h(FinishSetupSection, { state }); }
+  it("asks nothing until the task list has answered, then asks", async () => {
+    const f = mount(h(Today, { after: false }));
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/nav")).toBe(true));
+    await new Promise((done) => setTimeout(done, 60));
+    expect(setups(f)).toHaveLength(0);
+    expect(screen.queryByTestId("home-finish-setup")).toBeNull();
+    f.close();
+    const g = mount(h(Today, { after: true }));
+    expect(await screen.findByTestId("home-finish-setup")).toBeTruthy();
+    expect(setups(g)).toHaveLength(1);
+    g.close();
+  });
+  it("asks about the first three projects only", async () => {
+    const f = mount(h(Today, { after: true }), { projects: ["web", "p2", "p3", "p4", "p5", "p6"] });
+    await screen.findByTestId("home-finish-setup");
+    await new Promise((done) => setTimeout(done, 60));
+    const asked = f.request.mock.calls.map(([r]) => String(r.path)).filter((path) => path.endsWith("/setup-status"));
+    expect(asked.length).toBeLessThanOrEqual(3);
+    f.close();
+  });
+  it("remembers a project with nothing left to do, and does not ask about it again on the next visit", async () => {
+    const whole = () => ({ status: 200, body: checklist({ firstTask: { state: "done", hasTask: true, canStart: false } }) });
+    const f = mount(h(Today, { after: true }), { status: whole });
+    await waitFor(() => expect(setups(f)).toHaveLength(1));
+    await waitFor(() => expect(f.storage.get("rovara.finish-setup-complete.web")).toBeDefined());
+    const at = f.storage.get("rovara.finish-setup-complete.web")!;
+    f.close();
+    const g = mount(h(Today, { after: true }), { status: whole, storage: { "rovara.finish-setup-complete.web": at } });
+    await waitFor(() => expect(g.request.mock.calls.some(([r]) => r.path === "/v1/app/nav")).toBe(true));
+    await new Promise((done) => setTimeout(done, 60));
+    expect(setups(g)).toHaveLength(0);
+    g.close();
+  });
+  it("asks again once that memory is six hours old, and about a project that is not finished", async () => {
+    const old = String(Date.now() - 7 * 36e5);
+    const f = mount(h(Today, { after: true }), { storage: { "rovara.finish-setup-complete.web": old } });
+    expect(await screen.findByTestId("home-finish-setup")).toBeTruthy();
+    expect(setups(f)).toHaveLength(1);
     f.close();
   });
 });

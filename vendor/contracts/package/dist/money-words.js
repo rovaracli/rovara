@@ -37,6 +37,8 @@ const nearestCentWords = (micros) => {
 export const UNDER_A_CENT_WORDS = "under $0.01";
 /** What a task spent, to the nearest cent ("$0.03"), or "under $0.01" when that would read "$0.00" (beta 2026-12-13: "about $0.00 spent of $0.10" read as a stop for no reason). Undefined when it is not a believable figure. */
 export const spentAmountWords = (spentMicros) => !isMoneyMicros(spentMicros) ? undefined : Math.round(spentMicros / 10_000) === 0 ? UNDER_A_CENT_WORDS : nearestCentWords(spentMicros);
+/** TODAY-SPEED 1214: what the next step would cost (an estimate), as the phrase a stop shows: "about $3.41" (nearest cent), or "under $0.01". Undefined when it is not a believable figure. */
+export const nextStepAmountWords = (nextMicros) => !isMoneyMicros(nextMicros) ? undefined : Math.round(nextMicros / 10_000) === 0 ? UNDER_A_CENT_WORDS : `about ${nearestCentWords(nextMicros)}`;
 /** A limit to the nearest cent ("$0.10"); undefined when it is not a believable figure or is $0 (no AI is not a limit that was reached). */
 export const limitAmountWords = (limitMicros) => (isMoneyMicros(limitMicros) && limitMicros > 0 ? nearestCentWords(limitMicros) : undefined);
 /**

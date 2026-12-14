@@ -43,7 +43,7 @@ it("puts Projects above Workspace and who is signed in at the foot, with no acco
  expect(projectLinks.map(link => link.textContent)).toEqual(projects.map(project => project.name));
  expect(within(section("Projects")).getByRole("link", { name: "Onboard a project" }).getAttribute("href")).toBe("/app/onboard");
  const account = screen.getByTestId("account-menu");
- expect(within(account).getByText("Priya Raman")).toBeTruthy();expect(within(account).getByText("PR")).toBeTruthy();
+ expect(within(account).getByText("Priya Raman")).toBeTruthy();expect(account.querySelector("[data-avatar-initials]")?.getAttribute("data-avatar-initials")).toBe("PR");expect(account.textContent).not.toContain("PR");
  expect(sidebar().contains(account)).toBe(true);expect(document.querySelector(".rv-shell-header")?.contains(account)).toBe(false);
  // The empty "Shared with me" section is not drawn.
  expect(within(sidebar()).queryByRole("region", { name: "Shared with me" })).toBeNull();f.close();
@@ -112,7 +112,7 @@ it("keeps Workspace quiet when Code does not serve the task list", async () => {
 });
 it("opens a menu of Settings, the company pages and Sign out from the account at the foot", async () => {
  const f = shell();const user = userEvent.setup();
- await user.click(await screen.findByRole("button", { name: "Open account menu" }));
+ await user.click(await screen.findByRole("button", { name: /^Open account menu/u }));
  const items = (await screen.findAllByRole("menuitem")).map(item => item.textContent);
  expect(items[0]).toBe("Settings");expect(items.at(-1)).toBe("Sign out");expect(items).toEqual(expect.arrayContaining(["Admin", "Usage"]));
  await user.click(screen.getByRole("menuitem", { name: "Admin" }));

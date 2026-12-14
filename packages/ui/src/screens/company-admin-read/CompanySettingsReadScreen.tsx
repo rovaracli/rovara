@@ -160,7 +160,7 @@ export function CompanySettingsReadScreen() {
    <section className="rv-car-card" aria-labelledby="company-settings-upkeep"><h2 id="company-settings-upkeep">Nightly upkeep for the company</h2><p className="rv-car-lede">One choice for every project.</p><CompanyUpkeep /></section>
    <ReadSection title="Wiki for new projects"><p>One choice for every project connected from now on.</p><CompanyWikiAuto /></ReadSection>
    <ReadSection title="Edited elsewhere, one home each">
-    <Rows>{edited.map(([where, what, to]) => <li key={where}><Link to={to} aria-label={where}><p><span aria-hidden="true" className="rv-car-dash">&ndash;</span>{what}</p><span className="rv-car-row-side"><span className="rv-car-row-label">{where}</span><Chevron /></span></Link></li>)}</Rows>
+    <Rows>{edited.map(([where, what, to]) => <li key={where}><Link to={to}><p><span aria-hidden="true" className="rv-car-dash">&ndash;</span>{what}</p><span className="rv-car-row-side"><span className="rv-car-row-label">{where}</span><Chevron /></span></Link></li>)}</Rows>
    </ReadSection>
   </>}>{settings => {
   const rules: ReactNode = !settings.instructionsKnown ? <p>Rovara can&apos;t tell yet which company rules apply.</p> : settings.instructions.length === 0 ? <p>No company rules yet. Every task follows each project&apos;s own rules.</p> : <RuleList rules={settings.instructions} />;

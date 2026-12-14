@@ -29,8 +29,8 @@ test("the start box prices a Full task's planning only, says the rest is priced 
   const region = page.getByRole("region", REGION);
   await expect(region).toContainText("Planning: up to about $0.60");
   await expect(region).toContainText("The rest is priced from the plan, before any code changes.");
-  await expect(region).toContainText("Just do it: about $1.00 to $3.00");
-  await expect(region).not.toContainText(/Plan first: about \$\d/u);
+  await expect(region).toContainText("Just do it: typically about $1.00 to $3.00");
+  await expect(region).not.toContainText(/Plan first: (?:typically )?about \$\d/u);
 });
 
 test("the start box reads an older Code's quote as before: a whole-task range for Full, no planning words", async ({ page }) => {
@@ -39,7 +39,7 @@ test("the start box reads an older Code's quote as before: a whole-task range fo
   await project.open(PROJECT);
   await project.text.fill("Rewrite the billing module");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Plan first: about $4.00 to $10.00");
+  await expect(region).toContainText("Plan first: typically about $4.00 to $10.00");
   await expect(region).not.toContainText("Planning: up to");
   await expect(region).not.toContainText("priced from the plan");
 });
@@ -50,9 +50,9 @@ test("the Quick quote follows the request text: a longer text naming files asks 
   await project.open(PROJECT);
   await project.text.fill("Fix the typo");
   const region = page.getByRole("region", REGION);
-  await expect(region).toContainText("Just do it: about $1.00 to $3.00");
+  await expect(region).toContainText("Just do it: typically about $1.00 to $3.00");
   await project.text.fill("Fix the typo in src/a.ts");
-  await expect(region).toContainText("Just do it: about $2.00 to $6.00");
+  await expect(region).toContainText("Just do it: typically about $2.00 to $6.00");
   expect(asked).toEqual(["Fix the typo", "Fix the typo in src/a.ts"]);
   await expect(page.getByText(/Cost estimate changed/u)).toHaveCount(0);
 });

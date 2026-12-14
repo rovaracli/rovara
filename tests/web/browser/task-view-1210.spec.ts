@@ -101,6 +101,9 @@ test.describe("the task page from Code's task view", () => {
   // Frame 06 and 07: the proof, the pictures large, and the viewer.
   await request.post(`${FAKE_CODE_URL}/__fake/task-view`, { data: { taskId: TASK, view: VIEWS["mock-06-ready-to-merge"] } });
   await page.goto(`/app/sessions/${SESSION}`);
+  // A pull request ready to merge shows its proof once, in the card above; the Proof tab is one click away, not open under it (firstTab).
+  await expect(page.getByRole("tab", { name: "Proof" })).toHaveAttribute("aria-selected", "false");
+  await page.getByRole("tab", { name: "Proof" }).click();
   await expect(page.getByRole("tab", { name: "Proof" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("proof-summary-words")).toBeVisible();
   if (SHOTS !== undefined) await page.screenshot({ path: join(SHOTS, "taskpage-mock-06-proof.png"), fullPage: true });

@@ -8,6 +8,8 @@ import { LOCAL_AWS } from "./environment-text.js";
 export function LocalAwsLine({ project }: { project: string }) {
  const read = useLocalAws(project), view = read.data?.localAws;
  if (view === undefined) return null;
+ // A project whose files show no AWS service (served or not) has nothing to say about local AWS: the block is for AWS projects only (beta 12-14: it read "no AWS services it serves" on a Go project).
+ if (view.services.length === 0 && view.notServed.length === 0) return null;
  const available = view.state === "available";
  return <Paper withBorder component="section" p="md" data-testid="local-aws" data-state={view.state} aria-label={LOCAL_AWS.label}>
   <Stack gap={4}>

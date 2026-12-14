@@ -10,6 +10,9 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  *  T2. TESTPROOF measured the test FAILING on the original code (`proves_change`): an assertion that failed, or the test's own failure to find code the change added (`new_code_missing_on_old`: a test of a new function
  *      calls it, and it is not there; beta 1212). Any other load failure (`load_failure_on_old`, `test_missing_on_old`: a package that is missing, a file that does not parse, a name nobody added) never proves: a test of a
  *      brand-new component fails to load whatever it asserts. A failure TESTPROOF could not tell (`unrecognized_failure_on_old`), a timeout, a stop or no proof at all is "could not check".
+ *      Rules 3 (ONE-PROOF-PATH P3): `failed_on_old` (the runner's report shows the test ran on the original code and failed) and `needs_change_to_load` (it could not build or load there while the original code's own tests ran green,
+ *      so only the change's non-test files make it load; a changed build file was ruled out by a run with the change's build files) are `proves_change` too, and still need the review (T6). `old_code_does_not_build` (the original
+ *      code's own tests do not build or pass here, so its failure says nothing about the change) is "could not check".
  *      A test that passed on the original code too proves nothing ("it passes without the change"), except for a requirement the plan marks to KEEP (`keepsBehaviour`, the plan's "Passes today, must keep passing"): there a test
  *      that passes before and after IS the proof that behaviour is unchanged (`test_unchanged_passes_both`). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
  *      "the suite passed and the tests could not load there" reading no longer proves it. ONE WEAK LINK BLOCKS: the checks linked to a claim are read one by one and the claim is as proven as its weakest
@@ -33,7 +36,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
  * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
  */
-export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "no_pictures_to_judge", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_old_code_does_not_build", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "no_pictures_to_judge", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
 export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
 /** The fixed sentences. Each is plain words with no test, claim or file text in it. */
 export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
@@ -118,7 +121,7 @@ export interface TestRequirementInput {
     changedTests: readonly ChangedTestSource[];
     /** The non-test files the change touched. */
     changedSources: readonly string[];
-    /** The independent review of each test check, under `testReviewKey(checkId)` (`reviewRovaraTest`, once per check; older rows keep one per claim id). A check with no entry was not asked. */
+    /** The independent review's answer for each requirement on each test check, under `testReviewKeyForRequirement(checkId, claimId)` (`reviewRovaraTest` answers per requirement id). A requirement with no entry was not asked. */
     reviews: Readonly<Record<string, TestReviewOutcome | undefined>>;
     /**
      * PER-TEST PROOF (owner 2026-12-13): the plan's links from a requirement to its own tests (`checks.provesTests`): a test file, a test name or `file::name`. A requirement with links is judged by the items of ITS tests only, so an extra new test that passes
@@ -153,15 +156,15 @@ export declare function testMatchesLink(testId: string, link: string): boolean;
  */
 export declare function linkedTestItemsOf(links: readonly string[] | undefined, items: readonly TestRequirementItem[], checkId: string): TestRequirementItem[] | undefined;
 /**
- * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
- * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ * Where the review's answer for ONE requirement on one check is kept (per-test proof 1213; every requirement since REVIEW PER REQUIREMENT 1214): the reviewer answers each requirement it is shown by its id, and the answer is kept
+ * under this key, so no answer ever stands for a requirement it was not given. A requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof.
  */
 export declare const testReviewKeyForRequirement: (checkId: string, claimId: string) => string;
 /** The kept failures of a review that mean the install cannot review at all (no reviewer to call, no meter to price the call, no model the checking stage may use): "isn't set up", never "nobody has reviewed". */
 export declare const REVIEW_NOT_SET_UP_FAILURES: ReadonlySet<string>;
 /**
- * Where the review of one test check is kept in `reviews`: the review is of Rovara's TEST, asked once per check that carries it (owner 1212), and its verdict applies to every requirement that check covers, named or
- * inherited. A review kept under a requirement's own id (rows written before 1212) still answers for that requirement.
+ * The key a review of one test check was kept under before REVIEW PER REQUIREMENT (1214): one verdict for every requirement the check covered, whether it was shown them or not. It is NEVER read as a requirement's review
+ * (`reviewVerdict` reads `testReviewKeyForRequirement` only), and a row that still holds one is older than `TEST_REVIEW_RULES_VERSION` and is asked again. Kept only so a reader can name what an old row held.
  */
 export declare const testReviewKey: (checkId: string) => string;
 /**

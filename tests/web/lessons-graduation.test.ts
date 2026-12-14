@@ -59,7 +59,7 @@ const week = () => screen.findByTestId("permanent-card");
 /** "Make permanent" is a button on the lesson's card in In use; it opens the same card in place. */
 const openWeek = async () => { fireEvent.click(await screen.findByRole("button", { name: "Make it a rule" })); return week(); };
 /** "N used least: review" is a link in the In use header; it opens the same checklist in place. */
-const openTidy = async () => { fireEvent.click(await screen.findByRole("button", { name: /least used: retire\? Review$/u })); return screen.findByTestId("tidy-card"); };
+const openTidy = async () => { fireEvent.click(await screen.findByRole("button", { name: /used least: review$/u })); return screen.findByTestId("tidy-card"); };
 /** Every card keeps its longer notes behind a "Details" button; open them all. */
 const openDetails = async () => { for (const button of await screen.findAllByRole("button", { name: "Details" })) if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button); };
 /** The draft tasks are one quiet fold under Proposed. */

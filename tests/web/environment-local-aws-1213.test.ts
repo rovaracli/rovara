@@ -77,4 +77,24 @@ describe("Setup tab: local AWS", () => {
       cleanup();
     }
   });
+
+  // Beta 12-14: a Go project (fx-go-small) showed "Local AWS AVAILABLE ... This project's files show no AWS services it serves." A project whose files show no AWS service has nothing to say about local AWS.
+  it("draws nothing for a project whose files show no AWS service, available or not", async () => {
+    const none = "Rovara local AWS (AWS Emulator 1.0.1222) is available: Get ready and a task's checks run a test against a local copy of AWS, with no AWS account. This project's files show no AWS services it serves.";
+    for (const localAws of [{ state: "available", engine: "1.0.1222", services: [], notServed: [], words: none }, { state: "not_available", services: [], notServed: [], words: "Rovara local AWS is not available: test services are switched off on this install." }]) {
+      const f = mount(() => ({ status: 200, body: { localAws } }));
+      await screen.findByTestId("environment-repo-api");
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(f.reads.length).toBeGreaterThan(0);
+      expect(screen.queryByTestId("local-aws")).toBeNull();
+      f.close();
+      cleanup();
+    }
+  });
+
+  it("still draws the block when the project uses AWS services the emulator does not serve", async () => {
+    const f = mount(() => ({ status: 200, body: { localAws: { state: "available", engine: "1.0.1222", services: [], notServed: ["Bedrock"], words: "Rovara local AWS is available. Not served: Bedrock." } } }));
+    expect(await screen.findByTestId("local-aws")).toBeTruthy();
+    f.close();
+  });
 });

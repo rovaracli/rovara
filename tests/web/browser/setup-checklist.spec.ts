@@ -37,7 +37,9 @@ test("Settings holds Also set up, Archive, Slack and Linear; the Setup address o
   const home = new HomePage(page);
   await page.goto(ROUTES.home);
   await home.expectLoaded();
-  await expect(checklist.homeCard.first()).toContainText("Finish setting up");
+  // Today's "Finish setting up" section (12-13 design) draws one line per project with its steps done, the next step and Continue setup.
+  await expect(checklist.homeCard.first()).toContainText("steps done");
+  await expect(checklist.homeCard.first()).toContainText("Continue setup");
 });
 
 test("the company setup is two steps (GitHub, Pick repos); Slack and AI still open by address", async ({ page }) => {

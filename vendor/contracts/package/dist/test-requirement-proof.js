@@ -9,6 +9,9 @@ import { testReviewFailureWords, testReviewPasses } from "./test-review-verdict.
  *  T2. TESTPROOF measured the test FAILING on the original code (`proves_change`): an assertion that failed, or the test's own failure to find code the change added (`new_code_missing_on_old`: a test of a new function
  *      calls it, and it is not there; beta 1212). Any other load failure (`load_failure_on_old`, `test_missing_on_old`: a package that is missing, a file that does not parse, a name nobody added) never proves: a test of a
  *      brand-new component fails to load whatever it asserts. A failure TESTPROOF could not tell (`unrecognized_failure_on_old`), a timeout, a stop or no proof at all is "could not check".
+ *      Rules 3 (ONE-PROOF-PATH P3): `failed_on_old` (the runner's report shows the test ran on the original code and failed) and `needs_change_to_load` (it could not build or load there while the original code's own tests ran green,
+ *      so only the change's non-test files make it load; a changed build file was ruled out by a run with the change's build files) are `proves_change` too, and still need the review (T6). `old_code_does_not_build` (the original
+ *      code's own tests do not build or pass here, so its failure says nothing about the change) is "could not check".
  *      A test that passed on the original code too proves nothing ("it passes without the change"), except for a requirement the plan marks to KEEP (`keepsBehaviour`, the plan's "Passes today, must keep passing"): there a test
  *      that passes before and after IS the proof that behaviour is unchanged (`test_unchanged_passes_both`). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
  *      "the suite passed and the tests could not load there" reading no longer proves it. ONE WEAK LINK BLOCKS: the checks linked to a claim are read one by one and the claim is as proven as its weakest
@@ -41,6 +44,7 @@ export const TEST_REQUIREMENT_REASONS = [
     "test_passes_without_change",
     "test_needed_new_code",
     "test_old_run_unclear",
+    "test_old_code_does_not_build",
     "test_weakened_existing",
     "test_does_not_name_requirement",
     "test_not_about_the_change",
@@ -63,6 +67,7 @@ export const TEST_REQUIREMENT_WORDS = {
     test_passes_without_change: "Not proven: the test also passes without the change",
     test_needed_new_code: "Not proven: on the unchanged code the test could not load, so it did not show the requirement failing",
     test_old_run_unclear: "Couldn't check: the run on the unchanged code gave no clear answer",
+    test_old_code_does_not_build: "Couldn't check: the project's own tests do not build or pass on the unchanged code here, so its failure says nothing about the change",
     test_weakened_existing: "Not proven: the change weakened an existing test",
     test_does_not_name_requirement: "Not proven: the test does not name what the requirement names",
     test_not_about_the_change: "Not proven: the test does not use the code the change touched",
@@ -287,12 +292,14 @@ function backedChecksOf(claimId, input) {
         .map(([checkId]) => checkId);
 }
 /** How one TESTPROOF item reads, weakest last (a measurement against the claim is weaker than no answer): the one reading of what the test did on the original code (T2). */
-const ITEM_ORDER = ["strong", "unclear", "needed_new_code", "passes_without_change"];
+const ITEM_ORDER = ["strong", "unclear", "old_code_does_not_build", "needed_new_code", "passes_without_change"];
 function itemReading(item) {
     if (item.verdict === "proves_change")
         return "strong";
     if (item.verdict === "could_not_run_on_old" && (item.reason === "load_failure_on_old" || item.reason === "test_missing_on_old"))
         return "needed_new_code";
+    if (item.verdict === "could_not_run_on_old" && item.reason === "old_code_does_not_build")
+        return "old_code_does_not_build";
     if (item.verdict === "does_not_prove")
         return "passes_without_change";
     return "unclear";
@@ -300,6 +307,7 @@ function itemReading(item) {
 const ITEM_VERDICT = {
     needed_new_code: { result: "checked_not_proven", reason: "test_needed_new_code" },
     unclear: { result: "could_not_check", reason: "test_old_run_unclear" },
+    old_code_does_not_build: { result: "could_not_check", reason: "test_old_code_does_not_build" },
     passes_without_change: { result: "checked_not_proven", reason: "test_passes_without_change" },
 };
 /**
@@ -374,8 +382,8 @@ export function linkedTestItemsOf(links, items, checkId) {
     return perTest.filter((item) => links.some((link) => testMatchesLink(item.test, link)));
 }
 /**
- * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
- * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ * Where the review's answer for ONE requirement on one check is kept (per-test proof 1213; every requirement since REVIEW PER REQUIREMENT 1214): the reviewer answers each requirement it is shown by its id, and the answer is kept
+ * under this key, so no answer ever stands for a requirement it was not given. A requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof.
  */
 export const testReviewKeyForRequirement = (checkId, claimId) => `check:${checkId}#claim:${claimId}`;
 /** T4 and T5: a visual requirement's test has to name the thing, be about the change and hold a positive expectation. */
@@ -406,19 +414,18 @@ function refusalVerdict(input) {
 /** The kept failures of a review that mean the install cannot review at all (no reviewer to call, no meter to price the call, no model the checking stage may use): "isn't set up", never "nobody has reviewed". */
 export const REVIEW_NOT_SET_UP_FAILURES = new Set(["no_reviewer", "no_meter", "no_model"]);
 /**
- * Where the review of one test check is kept in `reviews`: the review is of Rovara's TEST, asked once per check that carries it (owner 1212), and its verdict applies to every requirement that check covers, named or
- * inherited. A review kept under a requirement's own id (rows written before 1212) still answers for that requirement.
+ * The key a review of one test check was kept under before REVIEW PER REQUIREMENT (1214): one verdict for every requirement the check covered, whether it was shown them or not. It is NEVER read as a requirement's review
+ * (`reviewVerdict` reads `testReviewKeyForRequirement` only), and a row that still holds one is older than `TEST_REVIEW_RULES_VERSION` and is asked again. Kept only so a reader can name what an old row held.
  */
 export const testReviewKey = (checkId) => `check:${checkId}`;
-/** The review that answers for one check of a requirement: the check's own, else one kept under the requirement's id (older rows). */
-const reviewOfCheck = (input, checkId, claimId) => input.reviews[testReviewKey(checkId)] ?? input.reviews[claimId];
 /**
  * T6: the independent review of every test check linked to the requirement. Every other rule has to pass first, so a test that fails them is never paid for a review. The weakest review wins: a review that failed, then one
  * that could not run, then one not asked yet; only when every linked test passed its review is the requirement Proven.
  */
 function reviewVerdict(claimId, checkIds, input, provenReason) {
-    // A check read from the requirement's own linked tests answers only through the review asked for THIS requirement and those tests: never the check's shared review, never an older row's.
-    const reviews = checkIds.map((checkId) => (linkedTestItemsOf(input.testLinks?.[claimId], input.proofItems, checkId) === undefined ? reviewOfCheck(input, checkId, claimId) : input.reviews[testReviewKeyForRequirement(checkId, claimId)]));
+    // REVIEW PER REQUIREMENT (1214): a requirement answers only through the answer the reviewer gave for ITS id, on each of its checks: never another requirement's answer, never a check's shared verdict, never an older row's.
+    // A requirement the reviewer was not shown, or did not answer, has no entry here and reads "not asked" or "couldn't check", never Proven.
+    const reviews = checkIds.map((checkId) => input.reviews[testReviewKeyForRequirement(checkId, claimId)]);
     const failed = reviews.find((review) => review?.ran === true && !testReviewPasses(review.verdict));
     if (failed !== undefined)
         return { verdict: verdictOf("checked_not_proven", "review_failed"), review: failed };

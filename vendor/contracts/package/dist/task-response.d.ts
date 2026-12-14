@@ -210,6 +210,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 overMicros: z.ZodOptional<z.ZodNumber>;
                 spentMicros: z.ZodOptional<z.ZodNumber>;
                 limitMicros: z.ZodOptional<z.ZodNumber>;
+                nextMicros: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strip>>;
             blockStop: z.ZodOptional<z.ZodObject<{
                 reason: z.ZodString;
@@ -2848,6 +2849,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 provider_outage: "provider_outage";
                 timed_out: "timed_out";
                 check_failed: "check_failed";
+                host_blocked: "host_blocked";
                 regression_found: "regression_found";
                 new_failing_test: "new_failing_test";
                 e2e_assertion_failed: "e2e_assertion_failed";
@@ -2868,7 +2870,6 @@ export declare const TaskResponseSchema: z.ZodObject<{
                 leftover_processes: "leftover_processes";
                 fails_on_original_code: "fails_on_original_code";
                 setup_failed_in_task: "setup_failed_in_task";
-                host_blocked: "host_blocked";
                 build_host_offline: "build_host_offline";
                 browser_runner_missing: "browser_runner_missing";
                 full_suite_pending: "full_suite_pending";
@@ -2898,6 +2899,7 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     provider_outage: "provider_outage";
                     timed_out: "timed_out";
                     check_failed: "check_failed";
+                    host_blocked: "host_blocked";
                     regression_found: "regression_found";
                     new_failing_test: "new_failing_test";
                     e2e_assertion_failed: "e2e_assertion_failed";
@@ -2918,7 +2920,6 @@ export declare const TaskResponseSchema: z.ZodObject<{
                     leftover_processes: "leftover_processes";
                     fails_on_original_code: "fails_on_original_code";
                     setup_failed_in_task: "setup_failed_in_task";
-                    host_blocked: "host_blocked";
                     build_host_offline: "build_host_offline";
                     browser_runner_missing: "browser_runner_missing";
                     full_suite_pending: "full_suite_pending";
@@ -4065,7 +4066,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             mergeAsk?: ({
-                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check";
+                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check" | "host_blocked";
                 ask: string;
                 oneTap: boolean;
                 openLabel: string;
@@ -4366,6 +4367,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -4946,6 +4948,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            canAsk?: boolean | undefined | undefined;
+            growthFindings?: ({
+                level: string;
+                mustFix: number;
+                items: ({
+                    review: "code" | "unknown" | "security";
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -5053,6 +5068,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 overMicros?: number | undefined;
                 spentMicros?: number | undefined;
                 limitMicros?: number | undefined;
+                nextMicros?: number | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7257,13 +7273,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         testing?: ({
             schemaVersion: 1;
             result: "unknown" | "verified" | "code_failed" | "partially_verified" | "blocked_by_environment";
-            reasons: ("unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only")[];
+            reasons: ("unknown" | "provider_outage" | "timed_out" | "check_failed" | "host_blocked" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only")[];
             rows: ({
                 label: string;
                 command: string;
                 status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
-                reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
+                reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "host_blocked" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
                 proofNote?: string | undefined;
@@ -8436,7 +8452,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             mergeAsk?: ({
-                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check";
+                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check" | "host_blocked";
                 ask: string;
                 oneTap: boolean;
                 openLabel: string;
@@ -8737,6 +8753,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -9317,6 +9334,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            canAsk?: boolean | undefined | undefined;
+            growthFindings?: ({
+                level: string;
+                mustFix: number;
+                items: ({
+                    review: "code" | "unknown" | "security";
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -9424,6 +9454,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 overMicros?: number | undefined;
                 spentMicros?: number | undefined;
                 limitMicros?: number | undefined;
+                nextMicros?: number | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -11628,13 +11659,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
         testing?: ({
             schemaVersion: 1;
             result: "unknown" | "verified" | "code_failed" | "partially_verified" | "blocked_by_environment";
-            reasons: ("unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only")[];
+            reasons: ("unknown" | "provider_outage" | "timed_out" | "check_failed" | "host_blocked" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only")[];
             rows: ({
                 label: string;
                 command: string;
                 status: "unknown" | "failed" | "passed" | "not_run" | "blocked" | "pending" | "known_failing";
                 what?: string | undefined;
-                reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "host_blocked" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
+                reason?: "unknown" | "provider_outage" | "timed_out" | "check_failed" | "host_blocked" | "regression_found" | "new_failing_test" | "e2e_assertion_failed" | "app_failed" | "round_refused" | "check_could_not_start" | "check_runner_failed" | "check_command_broken" | "executor_failed" | "mock_unavailable" | "runner_busy" | "test_machine_renewed" | "test_machine_expired" | "test_machine_unusable" | "test_machine_drifted" | "login_failed" | "setup_changed_files" | "leftover_processes" | "fails_on_original_code" | "setup_failed_in_task" | "build_host_offline" | "browser_runner_missing" | "full_suite_pending" | "full_suite_not_run" | "claim_not_tested" | "scenario_not_tested" | "check_not_run" | "real_service_not_tested" | "no_checks_ran" | "evidence_missing" | "evidence_unreadable" | "known_failing_only" | undefined;
                 passedTests?: number | undefined;
                 madeByRovara?: true | undefined;
                 proofNote?: string | undefined;

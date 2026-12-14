@@ -10,8 +10,11 @@ export type TestResultStatus = (typeof TEST_RESULT_STATUSES)[number];
 /** Why a command run has no structured report. Fixed codes only; never the runner's own text. */
 export declare const REPORT_NONE_REASONS: readonly ["no_runner_report", "flag_not_added", "flag_refused", "not_written", "unreadable", "output_cut", "disagrees_with_exit", "stale_files", "timed_out"];
 export type ReportNoneReason = (typeof REPORT_NONE_REASONS)[number];
-/** The sides a command runs on in the clean round (design 1.2): the candidate; the original code with the change's test files laid over it; the original code as it was. */
-export declare const COMMAND_RUN_SIDES: readonly ["head", "base_with_new_tests", "base_control"];
+/**
+ * The sides a command runs on in the clean round (design 1.2): the candidate; the original code with the change's test files laid over it; the original code as it was; and (P3's build-file guard) the original code with the change's test files
+ * AND its build files laid over it.
+ */
+export declare const COMMAND_RUN_SIDES: readonly ["head", "base_with_new_tests", "base_control", "base_with_head_build"];
 export type CommandRunSide = (typeof COMMAND_RUN_SIDES)[number];
 /** The most tests one run's report keeps in the pack; the totals count all of them. A report with more than `TEST_REPORT_MAX_TESTS` tests (50 000) is not read at all. */
 export declare const COMMAND_RUN_TESTS_MAX = 5000;
@@ -84,6 +87,7 @@ export declare const CommandRunSchema: z.ZodObject<{
         head: "head";
         base_with_new_tests: "base_with_new_tests";
         base_control: "base_control";
+        base_with_head_build: "base_with_head_build";
     }>;
     exitCode: z.ZodNullable<z.ZodNumber>;
     report: z.ZodDiscriminatedUnion<[z.ZodObject<{
@@ -142,6 +146,7 @@ export declare const CommandRunsSchema: z.ZodArray<z.ZodObject<{
         head: "head";
         base_with_new_tests: "base_with_new_tests";
         base_control: "base_control";
+        base_with_head_build: "base_with_head_build";
     }>;
     exitCode: z.ZodNullable<z.ZodNumber>;
     report: z.ZodDiscriminatedUnion<[z.ZodObject<{

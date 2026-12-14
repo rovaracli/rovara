@@ -229,6 +229,12 @@ export declare const GROWTH_WORDS: {
     readonly running: (level: string) => string;
     /** The short reason a pill or status line carries while they run. */
     readonly runningReason: (level: string) => string;
+    /**
+     * The same two states for a change of documents only whose lines Rovara cannot clear as plain prose (a command, a link, a KEY=value, markup): it did not "grow" in size, so the words say what is in it. A README line is
+     * one line; "this change grew" read as if the person had asked for more than they did.
+     */
+    readonly docsRunning: (level: string) => string;
+    readonly docsRunningReason: (level: string) => string;
     /** They ran and found something that must be fixed. */
     readonly foundProblems: (level: string) => string;
     /** They could not run (no reviewer, an answer that could not be read, a change too large to put to them). */

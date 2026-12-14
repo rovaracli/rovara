@@ -3,12 +3,12 @@
 // the limit tree (each money number once, in plain words), and Rovara's pick in Give work (no Quick or Full).
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { ProjectProfile } from "@agentx/contracts/web";
 import { resolveAddress } from "../../packages/ui/src/screens/project/project-address.js";
-import { Capabilities } from "../../packages/ui/src/screens/project/capabilities/Capabilities.js";
+import { Capabilities, testDetailOf } from "../../packages/ui/src/screens/project/capabilities/Capabilities.js";
 import { ADMIN_SECTIONS, visibleAdminSections } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { LimitTree } from "../../packages/ui/src/screens/admin/spend-limits/LimitTree.js";
 import { PICK_WORDS, PICK_UNSIZED_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
@@ -72,6 +72,16 @@ describe("Setup: what Rovara can check here", () => {
   expect(text).not.toMatch(/Stopped|Failed|Error/u);
   expect(bannedWordsIn(text)).toEqual([]);
  });
+ it("a test run that passed clean with no countable report reads Ran clean, never 0 tests; a counted run keeps its count", async () => {
+  const facts = profile();
+  facts.units[0]!.test = { state: "verified", source: "scan", value: { command: "npm run test", tests: 0, minutes: 1, baselineRef: "" } };
+  mountWith(h(Capabilities, { project: "orders", canEdit: true }), path => path === "/v1/app/projects/orders/profile" ? { status: 200, body: facts } : { status: 404, body: {} });
+  const units = await screen.findAllByTestId("capabilities-unit");
+  expect(within(units[0]!).getByTestId("capability-test").textContent).toContain("Works · npm run test · Ran clean");
+  expect(within(units[0]!).getByTestId("capability-test").textContent).not.toContain("0 tests");
+  expect(testDetailOf({ command: "npm test", tests: 312, baselineRef: "b/1" })).toBe("npm test · 312 tests");
+  expect(testDetailOf({ command: "npm test", tests: 0, baselineRef: "" })).toBe("npm test · Ran clean");
+ });
  it("draws the real facts: the test command, the app's start command and port, and each variable a person must add, with one link to the secrets", async () => {
   const facts = profile();
   facts.units[1]!.app = { state: "verified", source: "scan", value: { start: "npm run dev", port: 3000, health: "/health", pages: ["/"], services: [], env: [{ name: "SESSION_SECRET", kind: "rovara_makes" }, { name: "STRIPE_KEY", kind: "person" }, { name: "DATABASE_URL", kind: "person" }] } };
@@ -96,6 +106,40 @@ describe("Setup: what Rovara can check here", () => {
   expect(screen.getByTestId("capabilities-never").textContent).not.toContain("first time a task runs");
   expect(screen.getAllByText("Not checked yet")).toHaveLength(5);
   expect(screen.queryByRole("alert")).toBeNull();
+ });
+});
+
+// Beta 12-14: after a clean Get ready the top card said "Test: Not checked ... Run Get ready" right under an Environment block that said "Check Tests ... passed". The card now reads Get ready's own result when it is newer than the profile.
+describe("Setup: the Test card reads Get ready's result", () => {
+ const baselineGap = { why: "The tests ran, but the failing tests were not saved as a baseline.", fix: { id: "run_setup", label: "Run Get ready", allowed: true } };
+ const unproven = (): ProjectProfile => { const facts = profile();facts.updatedAt = "2026-12-14T07:00:00.000Z";facts.units[0]!.test = { state: "missing", source: "scan", gap: baselineGap };return facts; };
+ const run = (over: Record<string, unknown> = {}) => ({ status: "done", startedAt: "2026-12-14T08:15:00.000Z", todos: [], cost: { aiCents: 0 }, repos: [{ repo: "orders", readiness: { key: "ready", words: "Ready", detail: "" }, asks: [], pending: [], notes: [], aiCents: 0 }],
+  report: { headline: "Ready", validation: [{ repo: "orders", install: "passed", checks: { passed: 1, failed: 0, slow: 0, notRun: 0, total: 1 }, cleanCopy: "checked", sources: "" }], actionRequired: [] }, ...over });
+ const answer = (facts: ProjectProfile, view: unknown) => (path: string): ApiResponse => path === "/v1/app/projects/orders/profile" ? { status: 200, body: facts } : path === "/v1/app/projects/orders/environment/session" ? (view === undefined ? { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } } : { status: 200, body: view }) : { status: 404, body: {} };
+ it("says Works, and drops the baseline gap, when a newer Get ready passed the tests cleanly", async () => {
+  mountWith(h(Capabilities, { project: "orders", canEdit: true }), answer(unproven(), run()));
+  const unit = (await screen.findAllByTestId("capabilities-unit"))[0]!;
+  await waitFor(() => { expect(within(unit).getByTestId("capability-test").textContent).toContain("Works"); });
+  expect(within(unit).getByTestId("capability-test").textContent).toContain("passed in Get ready");
+  expect(within(unit).queryByTestId("capability-gap-test")).toBeNull();
+  expect(document.body.textContent).not.toContain("not saved as a baseline");
+  // The other rows are the profile's own.
+  expect(within(unit).getByTestId("capability-app").textContent).toContain("Not checked");
+ });
+ it("keeps the profile's own row when Get ready is older than the profile, still going, failed, or had a failing check", async () => {
+  const cases: Array<[string, unknown]> = [
+   ["older", run({ startedAt: "2026-12-14T06:00:00.000Z" })], ["running", run({ status: "running" })], ["no run", undefined],
+   ["needs you", run({ repos: [{ repo: "orders", readiness: { key: "needs_you", words: "Needs you", detail: "" }, asks: [], pending: [], notes: [], aiCents: 0 }] })],
+   ["failing check", run({ report: { headline: "", validation: [{ repo: "orders", install: "passed", checks: { passed: 1, failed: 1, slow: 0, notRun: 0, total: 2 }, cleanCopy: "checked", sources: "" }], actionRequired: [] } })],
+  ];
+  for (const [name, view] of cases) {
+   mountWith(h(Capabilities, { project: "orders", canEdit: true }), answer(unproven(), view));
+   const unit = (await screen.findAllByTestId("capabilities-unit"))[0]!;
+   await new Promise(resolve => setTimeout(resolve, 20));
+   expect(within(unit).getByTestId("capability-test").textContent, name).toContain("Not checked");
+   expect(within(unit).getByTestId("capability-gap-test").textContent, name).toContain("not saved as a baseline");
+   cleanup();
+  }
  });
 });
 

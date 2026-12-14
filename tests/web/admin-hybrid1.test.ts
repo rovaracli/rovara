@@ -208,7 +208,7 @@ describe("Admin's first page", () => {
 describe("Company settings", () => {
  it("says not connected yet when Cloud has no company settings, and still links the other pages", async () => {
   const f = mount("/app/admin/settings", r => (r.path === "/v1/app/org/settings" ? NOT_ON_CODE : ok({})));
-  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(screen.getAllByRole("link", { name: "Projects" })).toHaveLength(1); } finally { f.close(); }
+  try { expect(await screen.findByTestId("not-connected")).toBeTruthy(); expect(screen.getAllByRole("link", { name: "Project setup, working branches, allowed addresses and archiving Projects" })).toHaveLength(1); } finally { f.close(); }
  });
  it("shows the rules and who may start work, and no approval window (owner DEC 254zzz73)", async () => {
   const f = mount("/app/admin/settings", r => (r.path === "/v1/app/org/settings" ? ok(settingsBody()) : ok({})));

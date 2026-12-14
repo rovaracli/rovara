@@ -60,6 +60,13 @@ describe("the header controls", () => {
   expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
   expect(screen.getByTestId("task-view-people-button")).toBeTruthy();
  });
+ it("draws no Ask button unless Code's view says Ask is on (canAsk true): a Code that does not say gets none (BETA 12-14, C-2: the button asked and every question was refused)", () => {
+  draw(view("working", { canAsk: undefined }));
+  expect(screen.queryByRole("button", { name: "Ask" })).toBeNull();
+  cleanup();
+  draw(view("working", { canAsk: true }));
+  expect(screen.getByRole("button", { name: "Ask" })).toBeTruthy();
+ });
  it("asks for the People list only once, even though the header and the panel both use it", async () => {
   const { fake } = draw(view("working"));
   await waitFor(() => { expect(peopleButton().getAttribute("aria-label")).toBe("People, 4 on this task"); });

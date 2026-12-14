@@ -58,6 +58,14 @@ export function starterQuestions(view: { status: string; wait?: { code: string }
  return [...(first === undefined ? [] : [first]), "What changed?"];
 }
 
+/** The read-only list of what a grown change's reviews found (`GrowthFindings.tsx`): said once, in Code's own words for each finding. */
+export const GROWTH_FINDINGS_WORDS = {
+ title: (count: number, level: string) => `What the ${level} reviews found: ${String(count)} ${count === 1 ? "thing" : "things"} to fix`,
+ unkept: "This version was reviewed before the findings' words were kept, so only the count is known. Ask for changes and the new version is reviewed again, with its findings listed here.",
+ more: (hidden: number) => `${String(hidden)} more not shown here.`,
+ wayOn: "These cannot be accepted. Ask for changes to get a new version reviewed, or close the task.",
+} as const;
+
 export const FINDINGS_WORDS = {
  kicker: "Review found problems",
  headline: (count: number) => `The reviews found ${String(count)} ${count === 1 ? "problem" : "problems"} Rovara couldn't fix by itself.`,

@@ -1651,6 +1651,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         overMicros: z.ZodOptional<z.ZodNumber>;
         spentMicros: z.ZodOptional<z.ZodNumber>;
         limitMicros: z.ZodOptional<z.ZodNumber>;
+        nextMicros: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>>;
     blockStop: z.ZodOptional<z.ZodObject<{
         reason: z.ZodString;
@@ -3469,6 +3470,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         overMicros: z.ZodOptional<z.ZodNumber>;
         spentMicros: z.ZodOptional<z.ZodNumber>;
         limitMicros: z.ZodOptional<z.ZodNumber>;
+        nextMicros: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>>;
     blockStop: z.ZodOptional<z.ZodObject<{
         reason: z.ZodString;

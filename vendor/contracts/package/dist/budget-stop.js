@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { BUDGET_LIMIT_KINDS, budgetExhaustedWords } from "./developer-tasks-node.js";
 import { formatUsdMicros } from "./model-egress/cost.js";
-import { isMoneyMicros, limitAmountWords, spentAmountWords, spentOfLimitWords, withFigureWords } from "./money-words.js";
+import { isMoneyMicros, limitAmountWords, nextStepAmountWords, spentAmountWords, spentOfLimitWords, withFigureWords } from "./money-words.js";
 export const STOP_LIMITS = [...BUDGET_LIMIT_KINDS, "other"];
 export const StopLimitSchema = z.enum(STOP_LIMITS);
 /** The limits whose figures a person may be shown with the stop: the task's own (a company's or a person's month is not that task's to know, Z160). */
@@ -18,11 +18,11 @@ const isBudgetLimitKind = (value) => typeof value === "string" && BUDGET_LIMIT_K
 export function readStop(value) {
     if (value === null || typeof value !== "object")
         return undefined;
-    const { limit, overMicros, spentMicros, limitMicros } = value;
+    const { limit, overMicros, spentMicros, limitMicros, nextMicros } = value;
     if (typeof limit !== "string")
         return undefined;
     const kind = isStopLimit(limit) ? limit : "other";
-    const figures = STOP_FIGURE_LIMITS.includes(kind) && isMoneyMicros(spentMicros) && isMoneyMicros(limitMicros) ? { spentMicros, limitMicros } : {};
+    const figures = STOP_FIGURE_LIMITS.includes(kind) && isMoneyMicros(spentMicros) && isMoneyMicros(limitMicros) ? { spentMicros, limitMicros, ...(isMoneyMicros(nextMicros) && nextMicros > 0 ? { nextMicros } : {}) } : {};
     return validOver(overMicros) && kind !== "other" ? { limit: kind, overMicros, ...figures } : { limit: kind, ...figures };
 }
 /** The stop a run-side scope stands for (the model runtime's `ModelBudgetScope`): a limit a customer sets keeps its name, any other scope is `other`. */
@@ -38,6 +38,11 @@ export function limitStopHeadline(stop, showFigures) {
     if (stop?.limit === "planning")
         return "Stopped: planning reached its spending limit.";
     const limit = showFigures ? limitAmountWords(stop?.limitMicros) : undefined, spent = showFigures ? spentAmountWords(stop?.spentMicros) : undefined;
+    // TODAY-SPEED 1214 (beta retest: "reached this task's $0.10 spending limit (spent under $0.01)" contradicted itself): a stop the estimate made before anything was spent says so, and what the next step would cost, never a "reached" with almost nothing spent.
+    if (stop?.nextMicros !== undefined) {
+        const next = showFigures ? nextStepAmountWords(stop.nextMicros) : undefined;
+        return `Stopped before starting: this task's ${limit === undefined ? "spending " : `${limit} `}limit is below what the next step would cost${next === undefined ? "" : ` (${next})`}.`;
+    }
     return `Stopped: reached this task's ${limit === undefined ? "" : `${limit} `}spending limit${limit === undefined || spent === undefined ? "" : ` (spent ${spent})`}.`;
 }
 /** What to do about a limit that was passed (the tail of the over-limit words), per limit a customer sets. */

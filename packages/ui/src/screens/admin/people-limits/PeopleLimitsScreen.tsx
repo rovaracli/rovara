@@ -30,7 +30,7 @@ const columns: readonly Column<PersonLimitRow>[] = [
  { key: "spent", title: "Spent this month (all projects)", render: row => <span className="rv-num"><Money usd={dollars(row.spentCents)} /></span> },
  { key: "limit", title: "Monthly limit", render: row => row.limitCents === null ? <span className="rv-muted">No limit set</span> : <><span className="rv-num"><Money usd={dollars(row.limitCents)} /></span><span className="rv-muted"> {row.limitSource === "own" ? "set for this person" : "company default"}</span></> },
  { key: "standing", title: "Standing", render: row => { const state = standing(row); return state === "over" ? <span className="rv-spend-flag" data-tone="bad">{STANDING_WORDS[state]}</span> : state === "close" ? <span className="rv-spend-flag">{STANDING_WORDS[state]}</span> : <span className="rv-muted">{STANDING_WORDS[state]}</span>; } },
- { key: "change", title: "Change", render: row => <Link to={changeLimitPath(row.developerId)} aria-label={`Change the limit for ${row.name}`}>Change limit</Link> },
+ { key: "change", title: "Change", render: row => <Link to={changeLimitPath(row.developerId)} aria-label={`Change limit for ${row.name}`}>Change limit</Link> },
 ];
 
 /** The read, scoped to the signed-in person, company and role (dropped when access is lost) and to the project in force. */

@@ -1,14 +1,17 @@
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { Avatar, Divider, Menu, NavLink, Stack, Text } from "@mantine/core";
+import { Avatar, Box, Divider, Menu, NavLink, Stack, Text } from "@mantine/core";
 import { ChevronsUpDown } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { useAppHost } from "../host.js";
 import { paths } from "../paths.js";
-import { VisibleText } from "../design/VisibleText.js";
+import { VisibleText, visibleText } from "../design/VisibleText.js";
 import { ApiError } from "../api/errors.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
-/** Two letters for the avatar: the first letters of the first two words of the name, or its first two letters. */
+/**
+ * Two letters for the avatar: the first letters of the first two words of the name, or its first two letters. The avatar draws them from CSS (shell.css), not as text, so the button's visible text is only the name
+ * and its accessible name can contain it (WCAG 2.5.3, axe label-content-name-mismatch).
+ */
 export function initialsOf(name: string): string {
  const words = name.trim().split(/\s+/u).filter(Boolean);
  const letters = words.length > 1 ? [...words[0]!].slice(0, 1).concat([...words[1]!].slice(0, 1)) : [...(words[0] ?? "")].slice(0, 2);
@@ -40,8 +43,8 @@ export function AccountMenu({ nav, onNavigate, agentDirectoryOffered = AGENT_DIR
   <Divider color="var(--rv-border)" />
   <Menu position="top-start" width={220} returnFocus hideDetached={false} withinPortal={onNavigate === undefined} transitionProps={{ duration: 0 }}>
    <Menu.Target>
-    <NavLink component="button" type="button" noWrap aria-label="Open account menu" data-testid="account-menu"
-     leftSection={<Avatar size={30} radius="xl" color="indigo" aria-hidden="true">{initialsOf(nav.me.name)}</Avatar>}
+    <NavLink component="button" type="button" noWrap aria-label={`Open account menu, ${visibleText(nav.me.name)}`} data-testid="account-menu"
+     leftSection={<Avatar size={30} radius="xl" color="indigo" aria-hidden="true"><Box component="span" data-avatar-initials={initialsOf(nav.me.name)} /></Avatar>}
      label={<VisibleText text={nav.me.name} />}
      rightSection={<ChevronsUpDown size={14} strokeWidth={1.7} aria-hidden="true" />} />
    </Menu.Target>

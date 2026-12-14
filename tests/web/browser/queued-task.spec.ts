@@ -75,11 +75,11 @@ test("two waiting tasks: 2nd in line says who is ahead, the project lists them i
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText(/Queued \d{2}:\d{2}/u);
   await expect(rows.first()).not.toContainText(/\b0 s\b/u);
-  await expect(page.getByRole("button", { name: /^Waiting to start · 2$/u })).toBeVisible();
-  await page.getByRole("button", { name: /^Waiting to start/u }).click();
+  await expect(page.getByRole("button", { name: /^Queued · 2$/u })).toBeVisible();
+  await page.getByRole("button", { name: /^Queued/u }).click();
   await expect(work.rows).toHaveCount(2);
   await shot(page, "5-work-list-waiting-tab");
-  await page.getByRole("button", { name: /^Running/u }).click();
+  await page.getByRole("button", { name: /^Working/u }).click();
   await expect(work.rows.filter({ hasText: "Queued: starts" })).toHaveCount(0);
   // Cancelling the first moves the second up.
   await new ProjectPage(page).open(PROJECT);

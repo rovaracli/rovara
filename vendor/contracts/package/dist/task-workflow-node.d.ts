@@ -796,6 +796,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         overMicros: z.ZodOptional<z.ZodNumber>;
         spentMicros: z.ZodOptional<z.ZodNumber>;
         limitMicros: z.ZodOptional<z.ZodNumber>;
+        nextMicros: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strip>>;
     blockStop: z.ZodOptional<z.ZodObject<{
         reason: z.ZodString;
@@ -3037,6 +3038,7 @@ export declare function blockWorkflow(currentInput: unknown, reason: string, now
         overMicros?: number | undefined;
         spentMicros?: number | undefined;
         limitMicros?: number | undefined;
+        nextMicros?: number | undefined;
     } | undefined;
     failedE2ERound?: {
         status: "FAILED";

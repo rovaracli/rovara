@@ -22,6 +22,8 @@ export declare const isMoneyMicros: (value: unknown) => value is number;
 export declare const UNDER_A_CENT_WORDS = "under $0.01";
 /** What a task spent, to the nearest cent ("$0.03"), or "under $0.01" when that would read "$0.00" (beta 2026-12-13: "about $0.00 spent of $0.10" read as a stop for no reason). Undefined when it is not a believable figure. */
 export declare const spentAmountWords: (spentMicros: unknown) => string | undefined;
+/** TODAY-SPEED 1214: what the next step would cost (an estimate), as the phrase a stop shows: "about $3.41" (nearest cent), or "under $0.01". Undefined when it is not a believable figure. */
+export declare const nextStepAmountWords: (nextMicros: unknown) => string | undefined;
 /** A limit to the nearest cent ("$0.10"); undefined when it is not a believable figure or is $0 (no AI is not a limit that was reached). */
 export declare const limitAmountWords: (limitMicros: unknown) => string | undefined;
 /**

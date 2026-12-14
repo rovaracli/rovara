@@ -273,6 +273,7 @@ export * from "./device-evidence-android.js";
 export * from "./evidence.js";
 export * from "./never-commit.js";
 export * from "./test-paths.js";
+export * from "./rust-inline-tests.js";
 export * from "./git-path.js";
 export * from "./login-bypass.js";
 export * from "./override.js";

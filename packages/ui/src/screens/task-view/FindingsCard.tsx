@@ -13,6 +13,7 @@ import { FormFields } from "./FormFields.js";
 import { RULE, linkProps, useBelow } from "./links.js";
 import { FINDINGS_WORDS } from "./side-panel-words.js";
 import { statusTone, waitingOn } from "./words.js";
+import { FindingsList, REVIEW_NAME, REVIEW_ORDER, splitWhere, type Finding } from "./findings-list.js";
 
 type PerItem = Extract<FormField, { kind: "per-item" }>;
 export interface FindingsOf { action: TaskViewAction; field: PerItem | undefined }
@@ -27,36 +28,16 @@ export function findingsOf(view: OneTaskView): FindingsOf | undefined {
 }
 
 /** One finding as the card says it: its review, its words and where it is. Code sends one line (`Security: <text> (file:line)`); the page splits the marks off it and never rewrites the words. */
-export interface Finding { id: string; review: "security" | "code" | "other"; text: string; where?: string | undefined }
-const WHERE = /^(.*\S)\s+\(([^()\s]*[./][^()\s]*)\)$/su;
 export function findingOf(item: PerItem["items"][number]): Finding {
  const security = item.role === "SECURITY", review = security ? "security" : item.role === "CODE" ? "code" : "other";
  let text = item.text.trim();
  if (security && text.startsWith("Security: ")) text = text.slice("Security: ".length);
- const found = WHERE.exec(text);
- return { id: item.id, review, text: found?.[1] ?? text, ...(found?.[2] === undefined ? {} : { where: found[2] }) };
+ return { id: item.id, review, ...splitWhere(text) };
 }
-const REVIEW_ORDER = ["security", "code", "other"] as const;
-const REVIEW_NAME = { security: FINDINGS_WORDS.security, code: FINDINGS_WORDS.code, other: FINDINGS_WORDS.other } as const;
 /** The findings in the order they are numbered: security first, then the others, each group in Code's order. */
 export const orderedFindings = (items: PerItem["items"]): Finding[] => { const all = items.map(findingOf);return REVIEW_ORDER.flatMap(review => all.filter(finding => finding.review === review)); };
 
 const clip = (text: string, max: number): string => { const chars = Array.from(text);return chars.length <= max ? text : chars.slice(0, max - 1).join("") + "…"; };
-
-/** The evidence: each finding once, grouped by review, with its number and where it is. */
-function FindingsList({ findings }: { findings: Finding[] }) {
- return <Stack gap={12} data-testid="findings-list">
-  {REVIEW_ORDER.map(review => { const group = findings.filter(finding => finding.review === review);
-   return group.length === 0 ? null : <Stack key={review} gap={6} component="section" aria-label={REVIEW_NAME[review]} data-review={review}>
-    <Text component="h3" size="xs" fw={600} tt="uppercase" c="dimmed" style={{ letterSpacing: ".06em" }}>{REVIEW_NAME[review]}</Text>
-    <Stack component="ol" gap={10} m={0} p={0} style={{ listStyle: "none" }}>{group.map(finding => { const number = findings.indexOf(finding) + 1;
-     return <Box component="li" key={finding.id} data-testid="finding" data-finding={finding.id}>
-      <Text size="sm" style={{ overflowWrap: "anywhere" }}><Text span inherit fw={600}>{number}. </Text><VisibleText text={finding.text} /></Text>
-      {finding.where !== undefined && <Text size="xs" c="dimmed" ff="monospace" pl={20} style={{ overflowWrap: "anywhere" }}><VisibleText text={finding.where} /></Text>}
-     </Box>; })}</Stack>
-   </Stack>; })}
- </Stack>;
-}
 
 export interface Choice { answers: FormAnswers; setAnswer: (id: string, value: string) => void; touched: ReadonlySet<string>; tried: boolean; touch: (id: string) => void }
 /** One finding's choice: Fix it or Accept it, and for Accept the reason, which is required (the field says so and is marked invalid when it is empty after the person has been there or tried). */
