@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppNavReaderSchema } from "@agentx/contracts/web";
@@ -42,5 +42,30 @@ it("the real Work route keeps lessons Keep, Edit, Drop and the batch send", asyn
   fireEvent.click(within(batch).getByRole("radio", { name: /Drop/u }));
   fireEvent.change(within(batch).getByRole("combobox", { name: "Why drop it" }), { target: { value: "too_narrow" } });
   expect(within(batch).getByRole("button", { name: "Send decision" }).hasAttribute("disabled")).toBe(false);
+ } finally { f.close(); }
+});
+it("the real Work route mounts the rebuilt page (search box and the one Work tasks table), and every nav link goes to the real route", async () => {
+ const f = mount("/app/live");
+ try {
+  await screen.findByRole("searchbox", { name: "Search work" });
+  expect(await screen.findByRole("table", { name: "Work tasks" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Rovara is working" })).toBeNull();
+  expect(f.router.state.location.pathname).toBe("/app/live");
+  const nav = await screen.findByRole("navigation", { name: "Workspace" });
+  expect(nav.querySelectorAll('a[href^="/app/previews/"]')).toHaveLength(0);
+  await waitFor(() => expect(nav.querySelector('a[href="/app/live"]')).toBeTruthy());
+  expect(document.querySelector(".rv-inbox-row")).toBeNull();
+  // The Inbox is gone from the nav (owner 12-13): Today and Tasks are the two daily places.
+  expect(nav.querySelector('a[href="/app/inbox"]')).toBeNull();
+ } finally { f.close(); }
+});
+it("the unlinked /app/previews/work address redirects to /app/live and keeps its query and fragment", async () => {
+ const suffix = "?task=lessons%3Aweb&filter=needs-someone#top";
+ const f = mount("/app/previews/work" + suffix);
+ try {
+  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/live"));
+  expect(f.router.state.location.search + f.router.state.location.hash).toBe(suffix);
+  await screen.findByRole("searchbox", { name: "Search work" });
+  expect(f.request.mock.calls.every(([request]) => request.method === "GET")).toBe(true);
  } finally { f.close(); }
 });

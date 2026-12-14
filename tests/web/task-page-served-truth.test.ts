@@ -5,7 +5,8 @@ import { sessionView, type CodeTask } from "../../packages/cloud-server/src/sess
 import { failedSections, finishedSections, readTask, sectionState, STAGE_ORDER, STEPS } from "../../packages/ui/src/api/work.js";
 import { WorkflowStageSchema } from "../../packages/contracts/src/task-workflow.js";
 import { createCandidateManifest } from "../../packages/contracts/src/task-workflow-node.js";
-import { workTask } from "../../packages/cloud-server/src/work-reads.js";
+import { detailedRow, workTask } from "../../packages/cloud-server/src/work-reads.js";
+import { DeveloperTaskListItemSchema } from "../../packages/contracts/src/developer-tasks-node.js";
 import { meFixture } from "./support/fixtures.js";
 import { sessionPerson, SESSION_FIXTURE_ID, taskFixture } from "./support/session-fixture.js";
 import { workspaceWorkflow } from "./support/workspace-fixture.js";
@@ -112,6 +113,22 @@ it("a custom program reaches the page through the Work list projection too", () 
  expect(readTask(workTask(task))?.workflow?.programmed).toBe(true);
  expect(finishedSections(readTask(workTask(task)))).toEqual([]);
  expect(readTask(workTask(coreTask()))?.workflow?.programmed).toBeUndefined();
+});
+function listSummary(task: unknown) {
+ // Code's actual detail=1 projection deliberately omits both definitionId and program.
+ const parsed = DeveloperTaskViewSchema.parse(task), workflow = parsed.workflow!;
+ const row = DeveloperTaskListItemSchema.parse(parsed);
+ return detailedRow({ ...row, workflow: { stage: workflow.stage, state: workflow.state, revision: workflow.revision, path: workflow.path, ...(workflow.blockReason === undefined ? {} : { blockReason: workflow.blockReason }) } });
+}
+const customTask = () => coreTask({ workflow: { ...workspaceWorkflow(), stage: "VERIFY", state: "RUNNING", program: { steps: [{ id: "build", kind: "build" }, { id: "check", kind: "check" }] } } });
+it.each(["custom", "built-in"])("real %s list summary cannot prove the built-in order", kind => {
+ const full = DeveloperTaskViewSchema.parse(kind === "custom" ? customTask() : coreTask());
+ const listed = readTask(workTask(listSummary(full)));
+ expect(listed).toBeDefined();
+ expect(finishedSections(listed)).toEqual([]);
+ for (const step of FIXED_ORDER) expect(sectionState(listed, step)).not.toBe("done");
+ // A full built-in read still proves its earlier sections, while a custom one never does.
+ expect(finishedSections(readTask(full)).length).toBe(kind === "custom" ? 0 : 2);
 });
 it("an unknown workflow definition cannot prove the built-in order", () => {
  expect(finishedSections(readTask(workTask(coreTask({ workflow: { ...workspaceWorkflow(), definitionId: "future-workflow", stage: "VERIFY", state: "RUNNING" } }))))).toEqual([]);

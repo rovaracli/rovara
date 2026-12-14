@@ -47,7 +47,7 @@ it("a refusal, a missing task and an unreadable answer all read as not found, an
 });
 
 // 12-12: an older page address that names the task itself (`/app/sessions/<taskId>`, the sidebar's link for a task with no session yet) opens the task's session on the task page, never the old details page.
-it("an address of the task itself opens the task's session, as /t/<task> does; the old details page stays only behind its own &legacy=1", async () => {
+it("an address of the task itself opens the task's session, as /t/<task> does; the old details page is gone (its &legacy=1 link opens the task page, tests/web/inbox-redirects-1213.test.ts)", async () => {
  const { SessionStreamScreen } = await import("../../packages/ui/src/screens/session/stream/SessionStreamScreen.js");
  const f = fakeHost(async () => ({ status: 200, body: { sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } })), navigate = vi.spyOn(f.host, "navigate");
  const router = createMemoryRouter([{ path: "/app/sessions/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: ["/app/sessions/" + TASK] });

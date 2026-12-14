@@ -14,6 +14,7 @@ import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { TodayRowView } from "./TodayRowView.js";
+import { ProjectNotices } from "./ProjectNotices.js";
 import { useNav } from "../account/use-nav.js";
 import { paths } from "../../paths.js";
 // The first-project card and the admins' "connection needs attention" cards load after the first paint: Today's list never waits for them.
@@ -59,6 +60,8 @@ function TodayContent() {
   <PageHeader title={TODAY_WORDS.title} actions={<MButton component={Link} to={paths.newSession()} size="sm" data-testid="today-give-work">Give work</MButton>} />
   <Suspense fallback={null}><TeammateWelcome /></Suspense>
   <Suspense fallback={null}><Notices /></Suspense>
+  {/* Projects that need an admin (setup broken, upkeep paused): moved here from the deleted Inbox page. Read only for a person who administers something. */}
+  <ProjectNotices />
   {today === undefined && tasks.isPending && <div data-testid="today-loading">
    <Skeleton label="Loading your tasks" />
    {elapsed >= STILL_LOADING_MS && <Text size="sm" c="dimmed" my="xs" role="status">{TODAY_WORDS.stillLoading}</Text>}

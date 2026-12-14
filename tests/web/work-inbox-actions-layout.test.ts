@@ -14,6 +14,7 @@ import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 import { meFixture } from "./support/fixtures.js";
 import { sceneReplies, unitScenes } from "./support/work-inbox-scenes.js";
+import { ID } from "./support/work-fixture.js";
 const closes: Array<() => void> = [];
 afterEach(() => { closes.splice(0).forEach(close => close());localStorage.clear(); });
 function mount(route: string, scene = "work-all", outcome: ApiResponse = { status: 200, body: {} }) {
@@ -37,4 +38,13 @@ it("each lesson's Keep, Edit and Drop are one radio group in one row, with Undo 
  const send = batch.querySelector(".rv-lesson-send")!;
  expect(within(send as HTMLElement).getByRole("button", { name: "Send decision" })).toBeTruthy();
  expect(precedes(choice, send)).toBe(true);
+});
+it("the checking notice and its exit line sit before the page", async () => {
+ const route = "/app/live?task=" + ID.plan, person = meFixture();
+ localStorage.setItem("rovara:queue-action:" + JSON.stringify([person.org.orgId, person.developer.id, "task:" + ID.plan]), JSON.stringify({ request: { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["x"], requestId: "held" } }, startedAt: new Date(Date.now() - 600001).toISOString() }));
+ mount(route, "work-all");
+ const link = await screen.findByRole("link", { name: "Open the task to check" });
+ const notice = document.querySelector(".rv-outcome")!, exit = link.closest("p")!, page = document.querySelector(".rv-qp")!;
+ expect(notice.parentElement).toBe(page.parentElement);expect(exit.parentElement).toBe(page.parentElement);
+ expect(precedes(notice, exit)).toBe(true);expect(precedes(exit, page)).toBe(true);
 });

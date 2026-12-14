@@ -91,6 +91,15 @@ it.each([404, 501])("optional Work readers preserve the documented unsupported-r
  const view = renderUi(h(AppHostProvider, { host: f.host, children: h(Harness) }));closes.push(() => view.unmount());
  await expect(reads.involved()).resolves.toEqual([]);await expect(reads.remainingUsd()).resolves.toBeUndefined();
 });
+// PRICING-CLOUD-A-1202 (D4): a plain member gets the budget banner too, from the yes-or-no read, and sees no figure.
+it("a member sees 'this month's budget is used up' from the member-safe read, never asking the admin-only one", async () => {
+ const f = mount("work", false, { "/v1/app/org/budget-status": { status: 200, body: { month: "2026-12", usedUp: true } }, "/v1/app/org/spend": { status: 403, body: { error: { code: "FORBIDDEN", message: "Only a company owner or admin can view company spending." } } } }, false);
+ expect(await screen.findByText("This month's budget is used up")).toBeTruthy();
+ expect(screen.getByText(/Ask a company administrator to raise the limit/u)).toBeTruthy();
+ expect(screen.queryByRole("link", { name: "Raise the limit" })).toBeNull();
+ expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/spend")).toBe(false);
+ expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/budget-status")).toBe(true);
+});
 it("a member whose company still has room sees no banner", async () => {
  const f = mount("work", false, { "/v1/app/org/budget-status": { status: 200, body: { month: "2026-12", usedUp: false } } }, false);
  await waitFor(() => expect(f.query.getQueryState(["work", "org-spend", "member"])?.status).toBe("success"));

@@ -419,6 +419,7 @@
     "tests/web/home-order-1204q.test.ts": 3.462,
     "tests/web/how-we-work-company.test.ts": 0.222,
     "tests/web/how-we-work.test.ts": 0.521,
+    "tests/web/inbox-redirects-1213.test.ts": 0.4,
     "tests/web/keys-0-hidden.test.ts": 0.702,
     "tests/web/knowledge-switch-settings.test.ts": 0.965,
     "tests/web/known-failing-hosted.test.ts": 0.6,
@@ -633,6 +634,7 @@
     "tests/web/teammate-welcome-words.test.ts": 0.067,
     "tests/web/ticket-updates-settings.test.ts": 0.118,
     "tests/web/title-words.test.ts": 0.004,
+    "tests/web/today-project-notices-1213.test.ts": 2.5,
     "tests/web/tolerant-reader.test.ts": 0.095,
     "tests/web/tooling-smoke.test.ts": 0.053,
     "tests/web/truth-bundle.test.ts": 0.448,
@@ -661,6 +663,7 @@
     "tests/web/work-inbox-review-fixes.test.ts": 0.743,
     "tests/web/work-inbox-served-states.test.ts": 0.845,
     "tests/web/work-inbox-view-only-graph.test.ts": 0.303,
+    "tests/web/work-list-1213.test.ts": 3.5,
     "tests/web/work-show-more-1204.test.ts": 0.534,
     "tests/web/work.test.ts": 0.581
   }
