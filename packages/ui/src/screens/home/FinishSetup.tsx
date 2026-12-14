@@ -7,7 +7,7 @@ import { Box, Button as MButton, Group, Menu, Text, ActionIcon } from "@mantine/
 import { useMediaQuery } from "@mantine/hooks";
 import { Ellipsis } from "lucide-react";
 import { Link } from "react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { useNav } from "../account/use-nav.js";
 import { administersAnything } from "../today/administers.js";
@@ -31,6 +31,11 @@ export const FINISH_SETUP_WORDS = Object.freeze({
 });
 const NEXT_WORDS: Readonly<Record<string, string>> = Object.freeze({ repos: "add a repo", aiAndSpend: "connect an AI key or choose Rovara's AI", firstTask: "start your first task" });
 const NOT_NOW_KEY = "rovara.finish-setup-not-now", NOT_NOW_MS = 7 * 864e5;
+/** A project whose checklist was read whole stays unread for this long in this browser (beta 12-14: the page asked about projects that had nothing left to do on every visit, 6 to 11 s each on a busy Code). */
+const COMPLETE_KEY = (project: string) => "rovara.finish-setup-complete." + project, COMPLETE_MS = 6 * 36e5;
+const completeRecently = (host: ReturnType<typeof useAppHost>, project: string, now: number): boolean => {
+ try { const at = Number(host.storage.get(COMPLETE_KEY(project)));return Number.isFinite(at) && at > 0 && now - at < COMPLETE_MS && at <= now; } catch { return false; }
+};
 
 export interface SetupLine { project: string; done: number; total: number; next: string | undefined }
 export interface FinishSetupState {
@@ -46,12 +51,23 @@ const readNotNow = (host: ReturnType<typeof useAppHost>, now: number): Record<st
  catch { return {}; }
 };
 
-/** The checklists of the person's first projects. `undefined` until the nav has answered. */
-export function useFinishSetup(): FinishSetupState | undefined {
+/**
+ * The checklists of the person's first projects. `undefined` until the nav has answered.
+ * `after` (Today passes "the task list has answered"): the reads wait for it, so they never share Code with the list that paints the page. A project read whole and complete is not read again in this browser for six hours.
+ */
+export function useFinishSetup(after = true): FinishSetupState | undefined {
  const nav = useNav(), api = useSetupChecklistApi(), host = useAppHost();
- const [hidden, setHidden] = useState(() => readNotNow(host, Date.now()));
+ const [hidden, setHidden] = useState(() => readNotNow(host, Date.now())), [openedAt] = useState(() => Date.now());
  const projects = (nav?.projects ?? []).slice(0, FINISH_SETUP_PROJECTS).map(project => project.name), may = administersAnything(nav);
- const reads = useQueries({ queries: projects.map(project => ({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false, enabled: may })) });
+ const reads = useQueries({ queries: projects.map(project => ({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false, staleTime: 60_000, enabled: may && after && !completeRecently(host, project, openedAt) })) });
+ // A checklist with nothing left to do is remembered, so the next visit asks nothing about that project.
+ useEffect(() => {
+  reads.forEach((read, index) => {
+   if (read.data === undefined || checklistProgress(read.data).next !== undefined) return;
+   try { host.storage.set(COMPLETE_KEY(projects[index]!), String(Date.now())); } catch { /* A blocked store only means it is asked again. */ }
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [reads.map(read => read.dataUpdatedAt).join(",")]);
  if (nav === undefined) return undefined;
  const admin = nav.me.orgRole === "owner" || nav.me.orgRole === "admin";
  const lines = may ? reads.flatMap((read, index) => {

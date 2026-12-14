@@ -12,7 +12,7 @@ import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { ThemeProvider } from "../../packages/ui/src/theme.js";
 import { TeammateWelcome } from "../../packages/ui/src/screens/home/TeammateWelcome.js";
-import { IntegrationBanner, IntegrationNoticeCards, REPO_NOTICE_PACING } from "../../packages/ui/src/screens/connect/integration-notices.js";
+import { IntegrationBanner, IntegrationNoticeCards, REPO_NOTICE_PACING, REPO_NOTICE_PROJECTS } from "../../packages/ui/src/screens/connect/integration-notices.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -26,7 +26,7 @@ const checklistWith = (channels: unknown[], repoItems: unknown[] = []) => ({
   repos: { state: "done", count: 1, items: repoItems }, setupRun: { state: "done", status: "ready", approval: "approved", check: { status: "ready" } }, evalConfirm: { state: "done", report: "confirmed" }, aiAndSpend: { state: "done", source: "default", companyModelSaved: false, modelBudgetUsd: null },
   slackChannel: { state: channels.length > 0 ? "done" : "optional", channels }, linear: { state: "optional", team: null }, invites: { state: "optional" }, firstTask: { state: "done", hasTask: true, canStart: true },
 });
-interface Options { repoItems?: unknown[]; path?: string; role?: "owner" | "admin" | "member"; projects?: string[]; github?: unknown; slack?: unknown; linear?: unknown; storage?: Record<string, string> }
+interface Options { holdTaskList?: boolean; repoItems?: unknown[]; path?: string; role?: "owner" | "admin" | "member"; projects?: string[]; github?: unknown; slack?: unknown; linear?: unknown; storage?: Record<string, string> }
 function mount(element: ReactElement, options: Options = {}) {
   const f = fakeHost(async (request): Promise<ApiResponse> => {
     if (request.path === "/v1/app/nav") return { status: 200, body: navFixture({ me: { developerId: "a".repeat(64), name: "Sam", orgRole: options.role ?? "member" }, projects: (options.projects ?? ["payments"]).map((name) => ({ name, agents: [] })) }) };
@@ -38,8 +38,11 @@ function mount(element: ReactElement, options: Options = {}) {
   });
   for (const [key, value] of Object.entries(options.storage ?? {})) f.host.storage.set(key, value);
   const query = createQueryClient();
+  // The page's task list is still being read (Today's slowest read): a promise nobody settles until `releaseTaskList`.
+  let releaseTaskList = () => undefined as void;
+  if (options.holdTaskList === true) void query.prefetchQuery({ queryKey: ["work", "tasks"], queryFn: () => new Promise<string[]>((done) => { releaseTaskList = () => { done([]); }; }) });
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [options.path ?? "/app?joined=1"], children: element }) }) }), { theme: "light" });
-  return { ...f, close() { ui.unmount(); query.clear(); } };
+  return { ...f, releaseTaskList: () => { releaseTaskList(); }, close() { ui.unmount(); query.clear(); } };
 }
 const asked = (f: ReturnType<typeof mount>, path: string) => f.request.mock.calls.some(([request]) => request.path === path);
 
@@ -208,7 +211,8 @@ describe("repository notices (DEC 254zc(1))", () => {
     g.close();
   });
 
-  it("asks about no more than twenty projects", async () => {
+  it("asks about no more than five projects (beta 12-14: twenty reads of 6 to 11 s each ran beside Today's task list)", async () => {
+    expect(REPO_NOTICE_PROJECTS).toBe(5);
     const names = Array.from({ length: 25 }, (_, index) => `p${String(index)}`);
     const pacing = { ...REPO_NOTICE_PACING };
     Object.assign(REPO_NOTICE_PACING, { firstDelayMs: 5, stepMs: 5, atOnce: 5 });
@@ -216,14 +220,14 @@ describe("repository notices (DEC 254zc(1))", () => {
       const f = mount(h(IntegrationNoticeCards, { admin: true }), { projects: names });
       await waitFor(() => expect(asked(f, "/v1/app/nav")).toBe(true));
       await new Promise((done) => setTimeout(done, 150));
-      expect(f.request.mock.calls.filter(([request]) => String(request.path).endsWith("/setup-status")).length).toBe(20);
+      expect(f.request.mock.calls.filter(([request]) => String(request.path).endsWith("/setup-status")).length).toBe(5);
       f.close();
     } finally { Object.assign(REPO_NOTICE_PACING, pacing); }
   });
 
   // Beta 2026-12-04: the banner asked for all 7 sidebar projects' checklists the moment a page opened (7 Code reads of 2.5 to 3.7 s each, next to the page's own). It now waits for the page to settle and asks two at a time.
   it("G1204-75 does not ask for the projects' checklists while the page opens, then asks two at a time, each project once", async () => {
-    const names = Array.from({ length: 7 }, (_, index) => `p${String(index)}`);
+    const names = Array.from({ length: 5 }, (_, index) => `p${String(index)}`);
     const pacing = { ...REPO_NOTICE_PACING };
     Object.assign(REPO_NOTICE_PACING, { firstDelayMs: 300, stepMs: 200, atOnce: 2 });
     try {
@@ -234,8 +238,24 @@ describe("repository notices (DEC 254zc(1))", () => {
       expect(setups()).toHaveLength(0);
       await waitFor(() => expect(setups().length).toBeGreaterThan(0), { timeout: 2000 });
       expect(setups().length).toBeLessThanOrEqual(2);
-      await waitFor(() => expect(setups()).toHaveLength(7), { timeout: 3000 });
-      expect(new Set(setups()).size).toBe(7);
+      await waitFor(() => expect(setups()).toHaveLength(5), { timeout: 3000 });
+      expect(new Set(setups()).size).toBe(5);
+      f.close();
+    } finally { Object.assign(REPO_NOTICE_PACING, pacing); }
+  });
+
+  // Beta 12-14: the checklist reads took Code's time from the task list that paints Today. They wait until that read is done.
+  it("asks for no checklist while the task list is being read, and asks once it has answered", async () => {
+    const pacing = { ...REPO_NOTICE_PACING };
+    Object.assign(REPO_NOTICE_PACING, { firstDelayMs: 5, stepMs: 5, atOnce: 5 });
+    try {
+      const f = mount(h(IntegrationBanner, { admin: true }), { projects: ["payments", "orders"], holdTaskList: true });
+      const setups = () => f.request.mock.calls.map(([request]) => String(request.path)).filter((path) => path.endsWith("/setup-status"));
+      await waitFor(() => expect(asked(f, "/v1/app/nav")).toBe(true));
+      await new Promise((done) => setTimeout(done, 150));
+      expect(setups()).toHaveLength(0);
+      f.releaseTaskList();
+      await waitFor(() => expect(setups().length).toBeGreaterThan(0), { timeout: 2000 });
       f.close();
     } finally { Object.assign(REPO_NOTICE_PACING, pacing); }
   });

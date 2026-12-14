@@ -305,6 +305,33 @@ describe("C2: snooze, dismiss and Hidden", () => {
   expect(screen.getByTestId("today-hidden-summary").textContent).toBe("1 dismissed");
  });
 
+ // Beta 12-14: every Recently done row said "Not available right now." because the update Code keeps about a finished task sat past the 50 newest updates, the only page Today read.
+ it("a finished task whose update is not on the first page still offers Dismiss: Today looks one page further back, only for rows it could not pair, and never asks again for a paired list", async () => {
+  fakeTime();
+  const needs = [needsRow(T.a, "Approve the plan", 4), needsRow(T.b, "Fix the conflict", 8)];
+  const f = mountToday({ rows: [...needs, doneRow(T.f, "Add a version endpoint")], inboxPageSize: 2,
+   inbox: [update(T.a, "needs_you", "Approve the plan", 4), update(T.b, "needs_you", "Fix the conflict", 8), update(T.f, "done", "Add a version endpoint", 300)] });
+  await screen.findByTestId("today-done");await waitFor(() => { expect(f.calls("/v1/app/inbox?view=hidden")).toHaveLength(1); });
+  await waitFor(() => { expect(f.calls("/v1/app/inbox?limit=50&cursor=c2")).toHaveLength(1); });
+  fireEvent.click(screen.getByRole("button", { name: "Show Recently done" }));
+  await waitFor(() => { expect(screen.queryByText(/Checking/u)).toBeNull(); });
+  const user = await open("Add a version endpoint");
+  expect(await screen.findByRole("menuitem", { name: "Dismiss", hidden: true })).toBeTruthy();
+  expect(screen.queryByText("Not available right now.")).toBeNull();
+  await user.click(screen.getByRole("menuitem", { name: "Dismiss", hidden: true }));
+  await waitFor(() => expect(screen.queryByTestId("today-done")).toBeNull());
+  expect(f.writes().map(request => request.path)).toContain("/v1/app/inbox/hide");
+ });
+
+ it("reads no further page when every row has its update on the first", async () => {
+  fakeTime();
+  const f = mountToday({ rows: [needsRow(T.a, "Approve the plan", 4), doneRow(T.f, "Add a version endpoint")], inboxPageSize: 2,
+   inbox: [update(T.a, "needs_you", "Approve the plan", 4), update(T.f, "done", "Add a version endpoint", 300), update(T.g, "done", "An older one", 900)] });
+  await screen.findByTestId("today-done");await waitFor(() => { expect(f.calls("/v1/app/inbox?view=hidden")).toHaveLength(1); });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(f.calls("/v1/app/inbox?limit=50&cursor")).toHaveLength(0);
+ });
+
  it("on a phone the row menu opens as a sheet with large rows", async () => {
   fakeTime();
   const undo = phone(true);

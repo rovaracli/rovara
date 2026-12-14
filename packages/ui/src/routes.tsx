@@ -38,6 +38,8 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  { path: "live", lazy: async () => ({ Component: (await import("./screens/work/WorkPreviewScreen.js")).WorkPreviewScreen }) },
  // Work was once /app/work: a saved or typed address lands on the Work page instead of "Not found".
  { path: "work", element: <PreviewRedirect to="/app/live" /> },
+ // "Tasks" is what the app calls this page in words ("See all 37 in Tasks"), so a typed or shared /app/tasks lands on it too.
+ { path: "tasks", element: <PreviewRedirect to="/app/live" /> },
  // /app/settings is not a page of its own: company owners and admins (who have the admin area) land on Company settings, everyone else on their Account.
  { path: "settings", element: <PreviewRedirect to={features.admin ? "/app/admin/settings" : "/app/account"} /> },
  { path: "sessions/new", lazy: async () => ({ Component: (await import("./screens/session/NewSessionScreen.js")).NewSessionScreen }) },

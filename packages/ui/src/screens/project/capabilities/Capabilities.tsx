@@ -1,8 +1,9 @@
 // One-plan 6.2 and 7.8: "What Rovara can check here". Five independent capabilities per repository (Read, Build, Test, Run the app, CI), each Works, Not checked or Not needed, and for each
 // gap the reason and the one action that closes it. A missing capability (a secret Rovara does not have, say) is "Not checked", never a red stop: tasks still run, with less proof (P7).
-import type { CapabilityName, CapabilityState, ProjectProfile, UnitProfile } from "@agentx/contracts/web";
+import type { CapabilityName, CapabilityState, ProjectProfile, RunView, UnitProfile } from "@agentx/contracts/web";
 import { CAPABILITY_NAMES } from "@agentx/contracts/web";
 import { profileAbsent, useProjectProfile } from "../../../api/project-profile.js";
+import { useEnvironmentRun } from "../../../api/environment.js";
 import { ApiError } from "../../../api/errors.js";
 import { Button } from "../../../design/Button.js";
 import { RelativeTime } from "../../../design/RelativeTime.js";
@@ -22,10 +23,33 @@ export const CAPABILITIES_WORDS = Object.freeze({
  failed: "Couldn't read what Rovara can check here.",
 });
 
+/**
+ * Get ready's own result for the tests, when it is newer than the profile and clean: the run finished, every repository it read is ready (or ready with limits), and each one's test check passed with no failure.
+ * The profile's Test row is built from a saved baseline of failing tests, which Get ready does not write, so after a clean Get ready the profile still said "Not checked" right under an Environment block that said
+ * "Check Tests ... passed" (beta 12-14). A passing run has no failing tests to baseline, so the card reads the run's result instead of contradicting it. Undefined when there is no such run.
+ */
+export function getReadyTestResult(run: RunView | undefined, profileAt: string): { command: string | undefined } | undefined {
+ if (run === undefined || run.status !== "done" || run.startedAt === undefined || run.repos.length === 0) return undefined;
+ const started = Date.parse(run.startedAt), profiled = Date.parse(profileAt);
+ if (!Number.isFinite(started) || (Number.isFinite(profiled) && started <= profiled)) return undefined;
+ let command: string | undefined;
+ for (const repo of run.repos) {
+  if (repo.readiness.key !== "ready" && repo.readiness.key !== "works_with_limits") return undefined;
+  const check = repo.draft?.checks.find(one => one.kind === "test" && one.result?.status === "passed");
+  const report = run.report?.validation.find(one => one.repo === repo.repo);
+  const proved = check !== undefined || (report !== undefined && report.checks.passed >= 1 && report.checks.failed === 0 && report.checks.slow === 0);
+  if (!proved) return undefined;
+  command ??= check?.text;
+ }
+ return { command };
+}
+
 type Mark = { name: CapabilityName; state: CapabilityState | "unknown"; detail?: string | undefined };
-function marksOf(unit: UnitProfile | undefined): Mark[] {
+function marksOf(unit: UnitProfile | undefined, getReady?: { command: string | undefined }): Mark[] {
  return CAPABILITY_NAMES.map(name => {
   const capability = unit?.[name];
+  // Get ready's clean test result stands in for a Test row the profile has not proven (missing): the card and the Environment block read the same result.
+  if (name === "test" && getReady !== undefined && unit !== undefined && capability?.state === "missing") return { name, state: "verified" as const, detail: getReady.command === undefined ? "passed in Get ready" : `${getReady.command} · passed in Get ready` };
   if (capability === undefined) return { name, state: "unknown" };
   let detail: string | undefined;
   if (name === "test" && unit?.test?.value !== undefined) detail = `${unit.test.value.command} · ${String(unit.test.value.tests)} tests`;
@@ -48,8 +72,8 @@ function Marks({ marks }: { marks: readonly Mark[] }) {
 }
 
 /** The gaps of one unit, each with its reason and its one action. The action goes to the project's secrets, on this tab below (`#project-secrets`, set in EnvironmentTab), where a missing secret such as DATABASE_URL is added. */
-function Gaps({ unit, canEdit }: { unit: UnitProfile; canEdit: boolean }) {
- const gaps = CAPABILITY_NAMES.flatMap(name => { const gap = unit[name]?.state === "missing" ? unit[name]?.gap : undefined;return gap === undefined ? [] : [{ name, gap }]; });
+function Gaps({ unit, canEdit, getReady }: { unit: UnitProfile; canEdit: boolean; getReady?: { command: string | undefined } | undefined }) {
+ const gaps = CAPABILITY_NAMES.flatMap(name => { const gap = unit[name]?.state === "missing" && !(name === "test" && getReady !== undefined) ? unit[name]?.gap : undefined;return gap === undefined ? [] : [{ name, gap }]; });
  if (gaps.length === 0) return null;
  return <Box mt="sm"><Text size="sm" c="dimmed" mb="xs">{CAPABILITIES_WORDS.gapsLead}</Text><Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: "none" }}>{gaps.map(({ name, gap }) => <Group component="li" key={name} justify="space-between" wrap="wrap" gap="sm" fz="sm" data-testid={"capability-gap-" + name}>
   <span><strong>{CAPABILITY_LABELS[name]}:</strong> <VisibleText text={gap.why} /></span>
@@ -69,8 +93,9 @@ function NeedsFromYou({ unit, canEdit }: { unit: UnitProfile; canEdit: boolean }
 }
 
 export function Capabilities({ project, canEdit }: { project: string; canEdit: boolean }) {
- const read = useProjectProfile(project);
+ const read = useProjectProfile(project), run = useEnvironmentRun(project);
  const profile: ProjectProfile | undefined = read.data;
+ const getReady = profile === undefined ? undefined : getReadyTestResult(run.data, profile.updatedAt);
  return <Paper component="section" withBorder radius="lg" p="lg" aria-labelledby="capabilities-title" data-testid="capabilities">
   <Group justify="space-between" align="baseline" wrap="wrap" mb="sm"><Title order={2} fz="md" id="capabilities-title">{CAPABILITIES_WORDS.title}</Title>
    {profile !== undefined && <Text span size="sm" c="dimmed">Checked <RelativeTime at={profile.updatedAt} /></Text>}
@@ -82,8 +107,8 @@ export function Capabilities({ project, canEdit }: { project: string; canEdit: b
   </>}
   {profile !== undefined && <Stack gap="lg">{profile.units.map(unit => <Box key={unit.path} data-testid="capabilities-unit">
    {profile.units.length > 1 || unit.path !== "." ? <Title order={3} fz="sm" mb="xs"><VisibleText text={unit.path} />{unit.language.length > 0 && <Text span c="dimmed" fz="sm" fw={400}> · <VisibleText text={unit.language.join(", ")} /></Text>}</Title> : unit.language.length > 0 ? <Text size="sm" c="dimmed" mb="xs"><VisibleText text={unit.language.join(", ")} /></Text> : null}
-   <Marks marks={marksOf(unit)} />
-   <Gaps unit={unit} canEdit={canEdit} />
+   <Marks marks={marksOf(unit, getReady)} />
+   <Gaps unit={unit} canEdit={canEdit} getReady={getReady} />
    <NeedsFromYou unit={unit} canEdit={canEdit} />
   </Box>)}</Stack>}
  </Paper>;

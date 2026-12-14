@@ -77,7 +77,7 @@ function jumpTo(id: string) { const target = document.getElementById(id);target?
 
 function TodayContent() {
  const host = useAppHost(), nav = useNav(), administers = host.kind === "web" && administersAnything(nav);
- const attention = useTodayAttention(true, true, administers), { today, tasks } = attention, hide = useHideActions(), markRead = useMarkInboxRead(), setup = useFinishSetup();
+ const attention = useTodayAttention(true, true, administers), { today, tasks } = attention, hide = useHideActions(), markRead = useMarkInboxRead(), setup = useFinishSetup(today !== undefined);
  const elapsed = useElapsed(today === undefined && tasks.isPending), phone = useMediaQuery("(max-width: 767px)", false, { getInitialValueInEffect: false });
  const [needsAll, setNeedsAll] = useState(false), [waitingAll, setWaitingAll] = useState(false), [workingOpen, setWorkingOpen] = useRemembered(FOLD_KEYS.working), [doneOpen, setDoneOpen] = useRemembered(FOLD_KEYS.done);
  const failed = tasksUnread(tasks) && today === undefined;
