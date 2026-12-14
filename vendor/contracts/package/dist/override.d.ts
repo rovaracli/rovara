@@ -18,8 +18,10 @@ export declare const holdReleasedLine: (name: string | undefined, reason: string
 export declare const findingAcceptedLine: (name: string | undefined, reason: string, security: boolean) => string;
 /** Accepting a SECURITY review finding (K1, K5): where it is done, what the form asks, and the words of the refusals. Shared with every surface that says them. */
 export declare const SECURITY_ACCEPT_WORDS: {
-    /** What Slack and Linear say when a security finding is set to Accept there. */
-    readonly onlyOnPage: "Security findings can be accepted only on the task page.";
+    /** What Slack and Linear say when a security finding is set to Accept there (the design's words; the link to the task follows where the surface can show one). */
+    readonly onlyOnPage: "A security finding is accepted on the Rovara task page.";
+    /** The label before the link to the task, in the same refusal. */
+    readonly openTask: "Open task";
     readonly tickHeading: "You are accepting a security finding";
     readonly tickLabel: "I have read this security finding and I accept the risk for this change";
     /** The value the tick sends. */

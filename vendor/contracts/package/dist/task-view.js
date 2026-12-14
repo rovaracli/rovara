@@ -29,6 +29,9 @@ export const TASK_VIEW_SECONDARY_MAX = 4;
 /** The most characters of the answer the view carries (the workflow's own limit, `INTENT_ANSWER_TEXT_MAX`) and the most sources. */
 export const TASK_VIEW_ANSWER_TEXT_MAX = 4000;
 export const TASK_VIEW_ANSWER_SOURCES_MAX = 10;
+/** The findings that must be fixed from the reviews of a grown change: how many the reviews counted, and the words of each that were kept (a version reviewed before the words were kept has a count and no items). */
+export const GROWTH_FINDINGS_ITEMS_MAX = 10;
+export const GROWTH_FINDING_TEXT_MAX = 300;
 /** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
 export const MERGE_UNPROVEN_LISTED_MAX = 20;
 const AnswerSchema = z.looseObject({
@@ -64,6 +67,10 @@ export const TaskAdminWaitSchema = z.looseObject({
     words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
 });
 const OverrideSchema = z.looseObject({ kind: z.enum(OVERRIDE_KINDS), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
+const GrowthFindingsSchema = z.looseObject({
+    level: shortText(16), mustFix: z.number().int().min(0).max(10_000),
+    items: listOf(z.looseObject({ review: z.enum(["code", "security"]), text: shortText(GROWTH_FINDING_TEXT_MAX) }), GROWTH_FINDINGS_ITEMS_MAX),
+});
 const StepSchema = z.looseObject({ job: shortText(32), label: shortText(40), model: shortText(80) });
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),
@@ -102,6 +109,8 @@ export const TaskViewSchema = z.looseObject({
     adminWait: maybe(TaskAdminWaitSchema),
     overrides: maybe(listOf(OverrideSchema, 20)),
     steps: maybe(listOf(StepSchema, 8)),
+    canAsk: maybe(z.boolean()),
+    growthFindings: maybe(GrowthFindingsSchema),
 });
 /** Reads a task view; `undefined` when its required core does not read. */
 export function parseTaskView(input) {

@@ -16,8 +16,11 @@ export type PanelTab = "people" | "ask";
 /** Who is on the task, as far as the header knows: names (denied people left out), or none while the read is out or Code does not serve it. */
 export interface PeopleSummary { names: readonly string[] }
 
-/** Whether Ask is on for this reader: Code's `canAsk` when its view says (K2), else it is offered and the server's own sentence says no. */
-export const offersAsk = (view: object): boolean => { const said = (view as Record<string, unknown>)["canAsk"]; return typeof said === "boolean" ? said : true; };
+/**
+ * Whether Ask is on for this reader: only when Code's view says so (`canAsk` true, K2). A Code that does not say, or says false, gets no Ask button: hosted Code answered no Ask (POST /ask was a 501 and every question read "Not available yet.", BETA 12-14 C-2),
+ * and a button that can only refuse is never shown.
+ */
+export const offersAsk = (view: object): boolean => (view as Record<string, unknown>)["canAsk"] === true;
 
 /** The header's two controls. The People button is one button named "People, 4 on this task" (just "People" until the list is read). */
 export function HeaderTools({ summary, phone, ask, onOpen }: { summary: PeopleSummary | undefined; phone: boolean; ask: boolean; onOpen: (tab: PanelTab) => void }) {

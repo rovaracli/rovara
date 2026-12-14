@@ -277,6 +277,15 @@ export declare const TaskViewWireSchema: z.ZodObject<{
     proofHere: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     updatedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     canMessage: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    canAsk: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+    growthFindings: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+        level: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        mustFix: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+        items: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+            review: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+        }, z.core.$loose>>>>;
+    }, z.core.$loose>>>;
     card: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -562,6 +571,15 @@ export declare const TaskViewReadSchema: z.ZodObject<{
         proofHere: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         updatedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         canMessage: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+        canAsk: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+        growthFindings: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            level: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            mustFix: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+            items: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                review: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+        }, z.core.$loose>>>;
         card: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -921,6 +939,15 @@ export declare const TaskActionPressReadSchema: z.ZodObject<{
         proofHere: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         updatedAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         canMessage: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+        canAsk: z.ZodOptional<z.ZodNullable<z.ZodBoolean>>;
+        growthFindings: z.ZodOptional<z.ZodNullable<z.ZodObject<{
+            level: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            mustFix: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+            items: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodObject<{
+                review: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+                text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+            }, z.core.$loose>>>>;
+        }, z.core.$loose>>>;
         card: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             kind: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
