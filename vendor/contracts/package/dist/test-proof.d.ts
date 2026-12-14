@@ -1,8 +1,11 @@
 import { z } from "zod";
 export declare const TEST_PROOF_ARTIFACT = "test-proof.json";
 /**
- * proves_change: failed with an assertion on the original code and passes now, or (`new_code_missing_on_old`) failed only because it could not find code the change itself added (a new function the new test calls).
- * could_not_run_on_old: failed to load or compile on the original code (a missing file or symbol the change did not add, a file that does not parse), or failed in a way AgentX could not tell.
+ * proves_change: fails without the change and passes with it. `failed_on_old` (rules 3): the runner's own report shows the test RAN on the original code and failed; `needs_change_to_load` (rules 3): the test did not build or load on the
+ * original code WHILE the original code's own tests ran green (the control run), so only the change's non-test files make it load; `assertion_failed_on_old` and `new_code_missing_on_old`: the same read from the output text, for a runner
+ * with no report Rovara can read.
+ * could_not_run_on_old: failed to load or compile on the original code (a missing file or symbol the change did not add, a file that does not parse) with no control run to tell why, the original code's own tests do not build or pass
+ * here (`old_code_does_not_build`), or failed in a way AgentX could not tell.
  * does_not_prove: also passes on the original code (a warning).
  * not_checked: a timeout, a stop or an infrastructure fault, so nothing is known.
  * not_applicable: the check is not a test runner (a linter, a type check): it is neither counted nor warned about.
@@ -29,6 +32,9 @@ export declare const TestProofReasonSchema: z.ZodEnum<{
     infrastructure: "infrastructure";
     not_passed_on_new: "not_passed_on_new";
     not_a_test_check: "not_a_test_check";
+    failed_on_old: "failed_on_old";
+    needs_change_to_load: "needs_change_to_load";
+    old_code_does_not_build: "old_code_does_not_build";
 }>;
 export type TestProofReason = z.infer<typeof TestProofReasonSchema>;
 export declare const TestProofItemSchema: z.ZodObject<{
@@ -59,6 +65,9 @@ export declare const TestProofItemSchema: z.ZodObject<{
         infrastructure: "infrastructure";
         not_passed_on_new: "not_passed_on_new";
         not_a_test_check: "not_a_test_check";
+        failed_on_old: "failed_on_old";
+        needs_change_to_load: "needs_change_to_load";
+        old_code_does_not_build: "old_code_does_not_build";
     }>;
 }, z.core.$strict>;
 export type TestProofItem = z.infer<typeof TestProofItemSchema>;
@@ -82,8 +91,15 @@ export type TestProofWeakening = z.infer<typeof TestProofWeakeningSchema>;
 /**
  * The version of the proof rules a verification was written under (owner 2026-12-10, Rung 1). A proof stamped with it (2 or more) was measured for the rules that need an independent review of a test Rovara wrote: with no review kept,
  * a requirement such a test carries reads "not checked, review pending", never Proven. A proof with no stamp is from before the rules (a task verified earlier) and keeps the reading it always had.
+ * 3 (ONE-PROOF-PATH P3): "fails without the change" is read from the runner's own report and a control run of the original code, not from output text (`failed_on_old`, `needs_change_to_load`, `old_code_does_not_build`). A review kept under an
+ * older version for a proof of a newer one was asked about a different measurement: it is not read, and is asked again (`test-review-run.ts`).
  */
-export declare const PROOF_RULES_VERSION = 2;
+export declare const PROOF_RULES_VERSION = 3;
+/**
+ * The first rules version under which a requirement a Rovara-written test carries needs the independent review (Rung 1). A proof stamped with THIS or any later version is read with the rules live; only a proof stamped below it (or not at
+ * all) keeps the older reading. Never compare a stamp with `PROOF_RULES_VERSION` for this: a bump of the rules must never turn the review off for proofs written under an earlier version of them.
+ */
+export declare const REVIEW_RULES_SINCE = 2;
 /** What the WORKER writes (strict). */
 export declare const TestProofWriteSchema: z.ZodObject<{
     scriptedReplies: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodArray<z.ZodObject<{
@@ -163,6 +179,9 @@ export declare const TestProofWriteSchema: z.ZodObject<{
             infrastructure: "infrastructure";
             not_passed_on_new: "not_passed_on_new";
             not_a_test_check: "not_a_test_check";
+            failed_on_old: "failed_on_old";
+            needs_change_to_load: "needs_change_to_load";
+            old_code_does_not_build: "old_code_does_not_build";
         }>;
     }, z.core.$strict>>;
     durationMs: z.ZodNumber;
@@ -246,6 +265,9 @@ export declare const TestProofSchema: z.ZodObject<{
             infrastructure: "infrastructure";
             not_passed_on_new: "not_passed_on_new";
             not_a_test_check: "not_a_test_check";
+            failed_on_old: "failed_on_old";
+            needs_change_to_load: "needs_change_to_load";
+            old_code_does_not_build: "old_code_does_not_build";
         }>;
     }, z.core.$strict>>;
     durationMs: z.ZodNumber;

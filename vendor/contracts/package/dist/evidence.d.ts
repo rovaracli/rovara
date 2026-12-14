@@ -3815,6 +3815,9 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
                 infrastructure: "infrastructure";
                 not_passed_on_new: "not_passed_on_new";
                 not_a_test_check: "not_a_test_check";
+                failed_on_old: "failed_on_old";
+                needs_change_to_load: "needs_change_to_load";
+                old_code_does_not_build: "old_code_does_not_build";
             }>>;
         }, z.core.$strict>>;
         provenCount: z.ZodNumber;

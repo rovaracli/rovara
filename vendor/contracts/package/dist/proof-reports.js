@@ -32,8 +32,11 @@ export const REPORT_NONE_REASONS = [
     /** The command timed out or was stopped. */
     "timed_out",
 ];
-/** The sides a command runs on in the clean round (design 1.2): the candidate; the original code with the change's test files laid over it; the original code as it was. */
-export const COMMAND_RUN_SIDES = ["head", "base_with_new_tests", "base_control"];
+/**
+ * The sides a command runs on in the clean round (design 1.2): the candidate; the original code with the change's test files laid over it; the original code as it was; and (P3's build-file guard) the original code with the change's test files
+ * AND its build files laid over it.
+ */
+export const COMMAND_RUN_SIDES = ["head", "base_with_new_tests", "base_control", "base_with_head_build"];
 /** The most tests one run's report keeps in the pack; the totals count all of them. A report with more than `TEST_REPORT_MAX_TESTS` tests (50 000) is not read at all. */
 export const COMMAND_RUN_TESTS_MAX = 5_000;
 export const COMMAND_RUNS_MAX = 100;
