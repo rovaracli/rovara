@@ -142,6 +142,17 @@ describe("Activity, Live on: what the agent is doing", () => {
     await screen.findByText("The session has ended.");
   });
 
+  it("a tab opened in the background still reads the first page (never sits on Loading), then waits for the tab to come back before it reads on", async () => {
+    hidden(true);
+    const { asked } = setup([ok({ operations: [OP], events: [event(1, "progress", { message: "Planning." })], cursor: "c1", active: true }), ok({ operations: [OP], events: [event(2, "progress", { message: "Building." })], cursor: "c2", active: false })]);
+    await screen.findByText("Planning.");
+    await new Promise(resolve => setTimeout(resolve, 1_300));
+    expect(asked).toEqual([null]);
+    hidden(false);
+    await screen.findByText("Building.");
+    expect(asked).toEqual([null, "c1"]);
+  });
+
   it("says so when Code has no activity route yet, shows nothing to someone who can't see the session, and offers Try again when a read is refused", async () => {
     const older = setup([{ status: 501, body: { error: { code: "NOT_ON_CODE_YET", message: "Not yet." } } }]);
     await screen.findByText("Live activity isn't on this Rovara Code yet.");
