@@ -2,7 +2,7 @@
 // A save is sent once, never retried: when its outcome is not known the screen re-reads (`check`) and compares, it never sends again.
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunSkippedReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
+import { LocalAwsAnswerReaderSchema, EnvironmentSavedReaderSchema, EnvironmentViewReaderSchema, RunJournalReaderSchema, RunMessageAnswerSchema, RunSkippedReaderSchema, RunStartedReaderSchema, RunViewReaderSchema, ScanRepoReaderSchema, ProjectOverviewProjectSchema, type EnvironmentSaveRequest, type EnvironmentView, type RunJournal } from "@agentx/contracts/web";
 import { useAppHost, type AppHost } from "../host.js";
 import { ApiError } from "./errors.js";
 import { createApiClient } from "./client.js";
@@ -16,6 +16,8 @@ export function createEnvironmentApi(host: AppHost) {
  const api = createApiClient(host);
  return {
   read: (project: string): Promise<EnvironmentView> => api.get(base(project), EnvironmentViewReaderSchema),
+  /** GET READY LOCAL AWS: Code's line about Rovara local AWS for this project (state, engine, services, one line). An older Code answers 404 or 501 and the page draws nothing of it. */
+  localAws: (project: string) => api.get(base(project) + "/local-aws", LocalAwsAnswerReaderSchema),
   scan: (project: string, repo: string) => api.get(base(project) + "/scan?repo=" + encodeURIComponent(repo), ScanRepoReaderSchema),
   /** The Get ready run (Code API 1.10): the current or last run, start (a fresh request id per press), stop, and the commands it ran. */
   run: (project: string) => api.get(base(project) + "/session", RunViewReaderSchema),
@@ -33,6 +35,9 @@ export function createEnvironmentApi(host: AppHost) {
 export function useEnvironmentApi() { const host = useAppHost();return useMemo(() => createEnvironmentApi(host), [host]); }
 export const environmentKey = (project: string) => ["environment", project] as const;
 export function useEnvironment(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: environmentKey(project), queryFn: () => api.read(project), refetchOnWindowFocus: true }); }
+
+/** Rovara local AWS for the project (Code's `localAws`), read once per visit; never retried (a Code without it answers 404 or 501), and its absence is not an error the page shows. */
+export function useLocalAws(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: [...environmentKey(project), "local-aws"], queryFn: () => api.localAws(project), retry: false, refetchOnWindowFocus: false }); }
 
 /** The save of one repository's install lines. On success the project's read is fetched again. */
 export function useSaveEnvironment(project: string) {

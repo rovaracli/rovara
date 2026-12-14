@@ -224,3 +224,20 @@ export type RunJournal = z.infer<typeof RunJournalReaderSchema>;
 export function environmentSaveFromDraft(expectedRevision: number, draft: NonNullable<RunRepoView["draft"]>): EnvironmentSaveRequest {
   return environmentSaveFrom({ revision: expectedRevision, checks: draft.checks, ...(draft.noAutomatedTests === undefined ? {} : { noAutomatedTests: draft.noAutomatedTests }) }, draft.install.map((line) => line.text));
 }
+
+/**
+ * GET READY LOCAL AWS (12-13): whether Rovara local AWS (the AWS emulator that runs a repository's tests without an AWS account, in Get ready and in a task's checks) can be started on this install, and for which of the project's
+ * AWS services. Code's `localAws` member of its test-environment answer (`GET /v1/app/projects/{p}/test-environment`, Code `LocalAwsView`); `words` is Code's one line. Tolerant: an unknown state reads `not_available`, a missing member reads
+ * as none (an older Code), and unknown members pass through.
+ */
+export const LocalAwsReaderSchema = z.object({
+  state: z.enum(["available", "not_available"]).catch("not_available"),
+  engine: z.string().optional().catch(undefined),
+  services: z.array(z.string()).catch([]),
+  notServed: z.array(z.string()).catch([]),
+  words: z.string().catch(""),
+}).passthrough();
+export type LocalAwsView = z.infer<typeof LocalAwsReaderSchema>;
+/** The part of Code's test-environment answer the Setup tab draws (`localAws`); everything else in the answer is left where it is. */
+export const LocalAwsAnswerReaderSchema = z.object({ localAws: LocalAwsReaderSchema.optional().catch(undefined) }).passthrough();
+export type LocalAwsAnswer = z.infer<typeof LocalAwsAnswerReaderSchema>;
