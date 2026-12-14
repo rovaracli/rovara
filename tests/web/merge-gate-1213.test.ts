@@ -98,6 +98,14 @@ describe("a pending test review: no Merge from Code, and the older-Code mirror r
   expect(actionPosts(fake)).toHaveLength(0);
  });
 
+ // Kills: the mirror matching the pending review by its words only. Code marks the requirement (`reviewPending`), so a reworded reason still refuses.
+ it("a pending requirement Code marks with the flag refuses whatever its reason says", async () => {
+  const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...PENDING, reason: "an independent reviewer is reading Rovara's test", reviewPending: true }]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+  expect(actionPosts(fake)).toHaveLength(0);
+ });
+
  it("the state reads, and is never a one-press merge", () => {
   expect(MERGE_PROOF_STATES).toContain("checking");
   expect(MergeAskSchema.parse({ state: "checking", ask: "Checking the tests…", oneTap: true, openLabel: "Open the task" })).toMatchObject({ state: "checking", oneTap: false });
