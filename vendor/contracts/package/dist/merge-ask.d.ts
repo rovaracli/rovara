@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ProofSummary } from "./proof-record.js";
 import type { TaskViewAction } from "./task-view-action.js";
-/** How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. */
-export declare const MERGE_PROOF_STATES: readonly ["proven", "partly", "none", "could_not_check", "failed"];
+/** How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13). */
+export declare const MERGE_PROOF_STATES: readonly ["proven", "partly", "none", "could_not_check", "failed", "checking"];
 export type MergeProofState = (typeof MERGE_PROOF_STATES)[number];
 /** What the table decides for one pull request that waits to be merged. Sent on the task view and on every list row, so each surface draws it and none works it out. */
 export type MergeAsk = {
@@ -34,10 +34,13 @@ export type MergeAskCounts = {
     couldNotCheck: number;
     failed: number; /** Checks that failed or gave no result, beside the requirements. */
     failedChecks: number;
-    noResultChecks: number;
+    noResultChecks: number; /** Requirements whose test review is still being asked (absent: none). */
+    reviewPending?: number | undefined;
 };
 /** The one sentence a pull request that waits to be merged says, by state. Never "Ready to merge" unless every requirement is proven and no check failed. */
-export declare function mergeHeadlineOf(state: MergeProofState, counts: MergeAskCounts | undefined): string;
+export declare function mergeHeadlineOf(state: MergeProofState, counts: MergeAskCounts | undefined, options?: {
+    noRecord?: boolean | undefined;
+}): string;
 /** The state of a proof record (`undefined`: the record could not be read, which is never "proven"). `noCi`: a repo with no CI, where a check that gave no verdict also keeps the work from fully proven. */
 export declare function mergeProofStateOf(proof: ProofSummary | undefined, options?: {
     noCi?: boolean | undefined;
@@ -47,7 +50,8 @@ export declare function mergeProofStateOf(proof: ProofSummary | undefined, optio
 };
 /** What the table says for a proof record: the state, the ask, the headline and the button. */
 export declare function mergeAskOf(proof: ProofSummary | undefined, options?: {
-    noCi?: boolean | undefined;
+    noCi?: boolean | undefined; /** The task has no proof record at all (not a 1.1.0 task, or no candidate): it says so, rather than that the proof is unread. */
+    noRecord?: boolean | undefined;
 }): MergeAsk & {
     headline: string;
     primary: boolean;

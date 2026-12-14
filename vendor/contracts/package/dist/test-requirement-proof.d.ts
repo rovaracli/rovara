@@ -61,7 +61,10 @@ export declare const isKeepBehaviourRequirement: (text: string) => boolean;
  * directly. A requirement that says something is NOT SEEN is the screen's half (a), never this.
  */
 export declare function isRefusalRequirement(text: string, proofSentence?: string): boolean;
-/** A requirement that says only that the project's tests pass ("Tests pass with pnpm test", "Core package tests pass"): the passing run of the suite is the whole proof. */
+/**
+ * A requirement that says only that the project's tests pass ("Tests pass with pnpm test", "Core package tests pass", "Existing tests still pass"). Fable 1213B P0-1: it is judged by the run record alone, like a suite-run requirement
+ * (`isWholeSuiteRequirement`): only the project's own verified whole-suite run, unchanged and showing tests passed, with no test removed or skipped by the change, can show it. A check the plan proposed never proves it.
+ */
 export declare const isSuitePassRequirement: (text: string) => boolean;
 export declare function isProcessRequirement(text: string): boolean;
 /**
@@ -69,6 +72,10 @@ export declare function isProcessRequirement(text: string): boolean;
  * the project's own whole suite that passed). Any other process ("Investigate why the build is slow", "Tell me which tests fail", "Run the linter and report") is one the run of the suite does not show: it reads Couldn't check.
  */
 export declare function isSuiteRunRequirement(text: string): boolean;
+/** ONE rule for "the suite passed / ran" (Fable 1213B P0-1): a suite-pass or a suite-run requirement. Only the project's own verified whole-suite run in the run record can show it (`run-record-proof.ts`). */
+export declare const isWholeSuiteRequirement: (text: string) => boolean;
+/** A requirement the run record alone judges: a process (`isProcessRequirement`) or a suite-pass line. A test of the code, or any check the plan proposed, is never its evidence. */
+export declare const isRunRecordRequirement: (text: string) => boolean;
 /** A requirement about what a person sees or does not see on a screen. A refusal requirement is not one. */
 export declare function isVisualRequirement(text: string, proofSentence?: string): boolean;
 /**

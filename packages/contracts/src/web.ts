@@ -219,12 +219,13 @@ export { PROOF_SHOWN_STATES, PROVEN_BY, type ProofShownState, type ProvenBy, typ
 export { type BrowserTrace, type BrowserTraceConsole, type BrowserTraceRequest } from "./browser-evidence-trace.js";
 // FALSE PROVEN 1213 (Code #2156): the words a test requirement's reason says in, so the page can tell "being reviewed" (not a fault) from a real "Couldn't check".
 export { TEST_REQUIREMENT_WORDS } from "./test-requirement-proof.js";
-export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence } from "./proof-words.js";
+export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence, mergeProofStandingOf } from "./proof-words.js";
 // JOURNEY-CLOUD 1213 (J14): the ONE status vocabulary and the ONE step-name set, Code's (`task-words.ts`): every surface that says where a task is reads these.
 export { OUTCOME_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL, STAGE_ORDER, STATUS_LABEL, stageOfWorkflowStage, statusWordOf } from "./task-words.js";
 // MERGE-HONEST 1213: the ONE merge ask table (Code `merge-ask.ts`): what a pull request that waits to be merged asks, by how much of it is proven. A list, a row and the task page draw `mergeAsk`; none words a merge ask of its own.
 export { MERGE_ASK_TABLE, MERGE_PROOF_STATES, MergeAskSchema, type MergeAsk, type MergeProofState } from "./merge-ask.js";
-export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofInputsOf } from "./merge-proof-rules.js";
+// MERGE GATE 1213 (Code): the same tick also accepts "no requirements were written", "a check gave no result" and "no proof record"; a pending test review refuses Merge. The page reads them from Code's own standing, never its own count.
+export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_GAP_WORDS, MERGE_PROOF_WORDS, mergeProofInputsOf, type MergeAcceptGaps, type MergeProofStanding } from "./merge-proof-rules.js";
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";
