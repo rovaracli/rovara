@@ -382,8 +382,8 @@ export function linkedTestItemsOf(links, items, checkId) {
     return perTest.filter((item) => links.some((link) => testMatchesLink(item.test, link)));
 }
 /**
- * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
- * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ * Where the review's answer for ONE requirement on one check is kept (per-test proof 1213; every requirement since REVIEW PER REQUIREMENT 1214): the reviewer answers each requirement it is shown by its id, and the answer is kept
+ * under this key, so no answer ever stands for a requirement it was not given. A requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof.
  */
 export const testReviewKeyForRequirement = (checkId, claimId) => `check:${checkId}#claim:${claimId}`;
 /** T4 and T5: a visual requirement's test has to name the thing, be about the change and hold a positive expectation. */
@@ -414,19 +414,18 @@ function refusalVerdict(input) {
 /** The kept failures of a review that mean the install cannot review at all (no reviewer to call, no meter to price the call, no model the checking stage may use): "isn't set up", never "nobody has reviewed". */
 export const REVIEW_NOT_SET_UP_FAILURES = new Set(["no_reviewer", "no_meter", "no_model"]);
 /**
- * Where the review of one test check is kept in `reviews`: the review is of Rovara's TEST, asked once per check that carries it (owner 1212), and its verdict applies to every requirement that check covers, named or
- * inherited. A review kept under a requirement's own id (rows written before 1212) still answers for that requirement.
+ * The key a review of one test check was kept under before REVIEW PER REQUIREMENT (1214): one verdict for every requirement the check covered, whether it was shown them or not. It is NEVER read as a requirement's review
+ * (`reviewVerdict` reads `testReviewKeyForRequirement` only), and a row that still holds one is older than `TEST_REVIEW_RULES_VERSION` and is asked again. Kept only so a reader can name what an old row held.
  */
 export const testReviewKey = (checkId) => `check:${checkId}`;
-/** The review that answers for one check of a requirement: the check's own, else one kept under the requirement's id (older rows). */
-const reviewOfCheck = (input, checkId, claimId) => input.reviews[testReviewKey(checkId)] ?? input.reviews[claimId];
 /**
  * T6: the independent review of every test check linked to the requirement. Every other rule has to pass first, so a test that fails them is never paid for a review. The weakest review wins: a review that failed, then one
  * that could not run, then one not asked yet; only when every linked test passed its review is the requirement Proven.
  */
 function reviewVerdict(claimId, checkIds, input, provenReason) {
-    // A check read from the requirement's own linked tests answers only through the review asked for THIS requirement and those tests: never the check's shared review, never an older row's.
-    const reviews = checkIds.map((checkId) => (linkedTestItemsOf(input.testLinks?.[claimId], input.proofItems, checkId) === undefined ? reviewOfCheck(input, checkId, claimId) : input.reviews[testReviewKeyForRequirement(checkId, claimId)]));
+    // REVIEW PER REQUIREMENT (1214): a requirement answers only through the answer the reviewer gave for ITS id, on each of its checks: never another requirement's answer, never a check's shared verdict, never an older row's.
+    // A requirement the reviewer was not shown, or did not answer, has no entry here and reads "not asked" or "couldn't check", never Proven.
+    const reviews = checkIds.map((checkId) => input.reviews[testReviewKeyForRequirement(checkId, claimId)]);
     const failed = reviews.find((review) => review?.ran === true && !testReviewPasses(review.verdict));
     if (failed !== undefined)
         return { verdict: verdictOf("checked_not_proven", "review_failed"), review: failed };

@@ -22,6 +22,7 @@ export interface Stop {
     overMicros?: number; /** PRICING-REVIEW-1202 PR2: what the task had spent and the limit it was held to when it stopped (micro-dollars), only for the task's own limits (`task`, `project_task`): the words then say "($4.98 spent of $5.00)". Both or neither. */
     spentMicros?: number;
     limitMicros?: number;
+    /** TODAY-SPEED 1214: what the NEXT step would have cost (micro-dollars, an estimate), when the stop came from that estimate BEFORE anything was spent (the pre-call check refused a call that could carry the task past its limit). Only with the task's own figures; absent for a stop that real spend reached. */ nextMicros?: number;
 }
 /** The limits whose figures a person may be shown with the stop: the task's own (a company's or a person's month is not that task's to know, Z160). */
 export declare const STOP_FIGURE_LIMITS: readonly StopLimit[];
@@ -61,6 +62,7 @@ export declare function workflowStopOf(workflow: {
         overMicros?: number | undefined;
         spentMicros?: number | undefined;
         limitMicros?: number | undefined;
+        nextMicros?: number | undefined;
     } | undefined;
 }): Stop | undefined;
 /** The task-limit or planning stop of a workflow blocked by the words those stops had before the one ceiling (see `legacyStopWords`); undefined for any other block. */
@@ -72,6 +74,7 @@ export declare function legacyWorkflowStopOf(workflow: {
         overMicros?: number | undefined;
         spentMicros?: number | undefined;
         limitMicros?: number | undefined;
+        nextMicros?: number | undefined;
     } | undefined;
 }): Stop | undefined;
 /** A stop's words as the sentence that follows "Rovara stopped this run.": a leading "Stopped: " is dropped (the line already says it) and the first letter is a capital. The worker writes it and the broker's check for a line already said uses it. */

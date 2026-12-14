@@ -591,6 +591,19 @@ export declare const ReadyHoldSchema: z.ZodObject<{
     detail: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
 export type ReadyHold = z.infer<typeof ReadyHoldSchema>;
+/**
+ * What the code host's OWN merge rules say about a pull request, read from its merge state (GitHub's `mergeable_state`) with the checks and reviews Rovara counted: `clear` (the host's rules hold nothing), `needs_review` (blocked, checks fine, nobody who counts approved: a
+ * required approving review), `checks_pending` (blocked while a required check has not passed), `blocked` (blocked by a rule Rovara cannot name) and `unknown` (the host has not said: never read as clear).
+ */
+export declare const MERGE_HOST_HOLDS: readonly ["clear", "needs_review", "checks_pending", "blocked", "unknown"];
+export declare const MergeHostHoldSchema: z.ZodEnum<{
+    unknown: "unknown";
+    clear: "clear";
+    blocked: "blocked";
+    needs_review: "needs_review";
+    checks_pending: "checks_pending";
+}>;
+export type MergeHostHoldState = z.infer<typeof MergeHostHoldSchema>;
 /** The separate item that holds what GitHub says about one pull request of a task (`DEVTASK#<taskId>` / `MERGE_TRACKING#<repositoryId>#<number>`). `decisionDigest` hashes every field but `observedAt`, `version` and itself. */
 export declare const MergeTrackingItemSchema: z.ZodObject<{
     orgId: z.ZodString;
@@ -730,6 +743,13 @@ export declare const MergeTrackingItemSchema: z.ZodObject<{
         up_to_date: "up_to_date";
         conflicted: "conflicted";
     }>;
+    hostHold: z.ZodOptional<z.ZodEnum<{
+        unknown: "unknown";
+        clear: "clear";
+        blocked: "blocked";
+        needs_review: "needs_review";
+        checks_pending: "checks_pending";
+    }>>;
     headByRovara: z.ZodBoolean;
     lastRovaraPushAt: z.ZodOptional<z.ZodString>;
     readyAt: z.ZodOptional<z.ZodString>;

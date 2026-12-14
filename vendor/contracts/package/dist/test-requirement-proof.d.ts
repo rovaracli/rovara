@@ -121,7 +121,7 @@ export interface TestRequirementInput {
     changedTests: readonly ChangedTestSource[];
     /** The non-test files the change touched. */
     changedSources: readonly string[];
-    /** The independent review of each test check, under `testReviewKey(checkId)` (`reviewRovaraTest`, once per check; older rows keep one per claim id). A check with no entry was not asked. */
+    /** The independent review's answer for each requirement on each test check, under `testReviewKeyForRequirement(checkId, claimId)` (`reviewRovaraTest` answers per requirement id). A requirement with no entry was not asked. */
     reviews: Readonly<Record<string, TestReviewOutcome | undefined>>;
     /**
      * PER-TEST PROOF (owner 2026-12-13): the plan's links from a requirement to its own tests (`checks.provesTests`): a test file, a test name or `file::name`. A requirement with links is judged by the items of ITS tests only, so an extra new test that passes
@@ -156,15 +156,15 @@ export declare function testMatchesLink(testId: string, link: string): boolean;
  */
 export declare function linkedTestItemsOf(links: readonly string[] | undefined, items: readonly TestRequirementItem[], checkId: string): TestRequirementItem[] | undefined;
 /**
- * Where the PER-REQUIREMENT review of one check is kept (per-test proof, owner 2026-12-13): a requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof, so one review of a check never
- * answers for a requirement whose tests it was not asked about. A requirement read from the whole check keeps the check's review (`testReviewKey`).
+ * Where the review's answer for ONE requirement on one check is kept (per-test proof 1213; every requirement since REVIEW PER REQUIREMENT 1214): the reviewer answers each requirement it is shown by its id, and the answer is kept
+ * under this key, so no answer ever stands for a requirement it was not given. A requirement read from its own linked tests is reviewed on its own, told exactly which tests are its proof.
  */
 export declare const testReviewKeyForRequirement: (checkId: string, claimId: string) => string;
 /** The kept failures of a review that mean the install cannot review at all (no reviewer to call, no meter to price the call, no model the checking stage may use): "isn't set up", never "nobody has reviewed". */
 export declare const REVIEW_NOT_SET_UP_FAILURES: ReadonlySet<string>;
 /**
- * Where the review of one test check is kept in `reviews`: the review is of Rovara's TEST, asked once per check that carries it (owner 1212), and its verdict applies to every requirement that check covers, named or
- * inherited. A review kept under a requirement's own id (rows written before 1212) still answers for that requirement.
+ * The key a review of one test check was kept under before REVIEW PER REQUIREMENT (1214): one verdict for every requirement the check covered, whether it was shown them or not. It is NEVER read as a requirement's review
+ * (`reviewVerdict` reads `testReviewKeyForRequirement` only), and a row that still holds one is older than `TEST_REVIEW_RULES_VERSION` and is asked again. Kept only so a reader can name what an old row held.
  */
 export declare const testReviewKey: (checkId: string) => string;
 /**

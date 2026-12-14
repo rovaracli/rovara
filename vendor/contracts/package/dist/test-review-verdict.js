@@ -41,6 +41,13 @@ export const TestReviewVerdictSchema = z.object({
             context.addIssue({ code: "custom", path: [question, "reason"], message: "a question that fails needs a reason" });
     }
 });
+/**
+ * The version of the review rules a kept review was asked under (REVIEW PER REQUIREMENT, 1214). 1: one review per test check, one yes or no answering for every requirement the check covers (the requirements joined and cut
+ * at 4,000 characters), so one failed requirement sank every other one and a kept review answered for requirements it was never shown. 2: the reviewer answers each requirement by its id, every requirement it is shown whole (the
+ * list is split over several calls, never cut), and each answer is kept under that requirement's own key (`testReviewKeyForRequirement`). A kept row below this version is read as nothing reviewed and asked again
+ * (`test-review-run.ts` `readKeptRow`); it is never a reason to skip a review (`REVIEW_RULES_SINCE` is about the proof's stamp, not this).
+ */
+export const TEST_REVIEW_RULES_VERSION = 2;
 /** Reads a reviewer's reply. The reply is untrusted: anything that is not exactly the three answers is `undefined` (the review did not run). A reason longer than the limit is cut, not refused. */
 export function readTestReviewVerdict(reply) {
     if (reply === null || typeof reply !== "object" || Array.isArray(reply))

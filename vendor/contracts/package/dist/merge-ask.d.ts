@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { ProofSummary } from "./proof-record.js";
 import type { TaskViewAction } from "./task-view-action.js";
-/** How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13). */
-export declare const MERGE_PROOF_STATES: readonly ["proven", "partly", "none", "could_not_check", "failed", "checking"];
+/**
+ * How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13).
+ * `host_blocked` (owner 2026-12-14, retest defect 6): the code host's OWN merge rules hold the pull request (a required approving review, required checks not passed, another branch rule, or a merge state the host has not said): Rovara says so, offers no Merge, and never works around the rule.
+ */
+export declare const MERGE_PROOF_STATES: readonly ["proven", "partly", "none", "could_not_check", "failed", "checking", "host_blocked"];
 export type MergeProofState = (typeof MERGE_PROOF_STATES)[number];
 /** What the table decides for one pull request that waits to be merged. Sent on the task view and on every list row, so each surface draws it and none works it out. */
 export type MergeAsk = {
@@ -25,6 +28,24 @@ export type MergeAskRow = {
 };
 /** THE table. One row per proof state; the headline sentence is built from the counts by `mergeHeadlineOf`. */
 export declare const MERGE_ASK_TABLE: Readonly<Record<MergeProofState, MergeAskRow>>;
+/** What the code host's own rules hold (the tracking item's `hostHold` without `clear`). */
+export declare const MERGE_HOST_HOLD_KINDS: readonly ["needs_review", "checks_pending", "blocked", "unknown"];
+export type MergeHostHold = (typeof MERGE_HOST_HOLD_KINDS)[number];
+/** The bold ask of a list row, per hold (never longer than the ask's limit). */
+export declare const MERGE_HOST_ASKS: Readonly<Record<MergeHostHold, string>>;
+/**
+ * The reason a hold gives, in Rovara's words, for the card's headline (the headline holds 140 characters: `TASK_VIEW_HEADLINE_MAX`, a longer one is cut). A required review is the merge core's own words (`MERGE_NOT_READY_MESSAGES.hostNeedsReview`, which the
+ * press's refusal says too); the others are the same meaning, shorter. Never a way around the host's rule: a person gets it approved, waits for the checks, or opens the pull request.
+ */
+export declare const MERGE_HOST_HEADLINES: Readonly<Record<MergeHostHold, string>>;
+/**
+ * What a held Merge says (the headline) and why it cannot be pressed (the reason beside the button, with the pull request's address when the whole of it fits). The same words on the task page, a list, Slack and Linear;
+ * a chat and a ticket also name the address on its own line.
+ */
+export declare function mergeHostWordsOf(hold: MergeHostHold, pullRequestUrl?: string): {
+    headline: string;
+    whyNot: string;
+};
 /** The ask of a failed pull request whose requirements did not fail but a check did. */
 export declare const FAILED_CHECK_ASK = "A check failed";
 /** The numbers a merge headline is made of. `undefined` counts mean the proof could not be read. */
@@ -50,12 +71,18 @@ export declare function mergeProofStateOf(proof: ProofSummary | undefined, optio
 };
 /** What the table says for a proof record: the state, the ask, the headline and the button. */
 export declare function mergeAskOf(proof: ProofSummary | undefined, options?: {
-    noCi?: boolean | undefined; /** The task has no proof record at all (not a 1.1.0 task, or no candidate): it says so, rather than that the proof is unread. */
+    noCi?: boolean | undefined;
+    /** The task has no proof record at all (not a 1.1.0 task, or no candidate): it says so, rather than that the proof is unread. */
     noRecord?: boolean | undefined;
+    /** What the code host's own merge rules hold (the tracking's `hostHold`, never `clear`). Absent: the host holds nothing, or was not read (a row written before). */
+    hostHold?: MergeHostHold | undefined;
+    /** The pull request's address, named in the host's reason. */
+    pullRequestUrl?: string | undefined;
 }): MergeAsk & {
     headline: string;
     primary: boolean;
-    mergeLabel: string;
+    mergeLabel: string; /** Set while the host holds it: why Merge is not offered (the reason without the address). */
+    whyNot?: string;
 };
 /** What a core carries that the table changes. */
 type MergeAskCore = {

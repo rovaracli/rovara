@@ -393,6 +393,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             overMicros: z.ZodOptional<z.ZodNumber>;
             spentMicros: z.ZodOptional<z.ZodNumber>;
             limitMicros: z.ZodOptional<z.ZodNumber>;
+            nextMicros: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strip>>;
         blockStop: z.ZodOptional<z.ZodObject<{
             reason: z.ZodString;
@@ -3031,6 +3032,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             provider_outage: "provider_outage";
             timed_out: "timed_out";
             check_failed: "check_failed";
+            host_blocked: "host_blocked";
             regression_found: "regression_found";
             new_failing_test: "new_failing_test";
             e2e_assertion_failed: "e2e_assertion_failed";
@@ -3051,7 +3053,6 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             leftover_processes: "leftover_processes";
             fails_on_original_code: "fails_on_original_code";
             setup_failed_in_task: "setup_failed_in_task";
-            host_blocked: "host_blocked";
             build_host_offline: "build_host_offline";
             browser_runner_missing: "browser_runner_missing";
             full_suite_pending: "full_suite_pending";
@@ -3081,6 +3082,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 provider_outage: "provider_outage";
                 timed_out: "timed_out";
                 check_failed: "check_failed";
+                host_blocked: "host_blocked";
                 regression_found: "regression_found";
                 new_failing_test: "new_failing_test";
                 e2e_assertion_failed: "e2e_assertion_failed";
@@ -3101,7 +3103,6 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 leftover_processes: "leftover_processes";
                 fails_on_original_code: "fails_on_original_code";
                 setup_failed_in_task: "setup_failed_in_task";
-                host_blocked: "host_blocked";
                 build_host_offline: "build_host_offline";
                 browser_runner_missing: "browser_runner_missing";
                 full_suite_pending: "full_suite_pending";
