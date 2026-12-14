@@ -54,7 +54,7 @@ test("all filters fit on a narrow desktop", async ({ page }) => {
   await work.open();
   await work.expectLoaded();
   expect(await work.filters.evaluate(group => group.scrollWidth <= group.clientWidth)).toBe(true);
-  const running = work.filters.getByRole("button", { name: /^Running/u });
+  const running = work.filters.getByRole("button", { name: /^Working/u });
   await running.click();
   await expect(running).toHaveAttribute("aria-pressed", "true");
   await expect(work.rowByTitle(RUNNING_TASK)).toBeVisible();

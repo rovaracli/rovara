@@ -54,7 +54,7 @@ test("People and limits draws the people in name order with spend against their 
   await expect(page.locator("main")).not.toContainText(/merged|rank|quality|score|total/iu);
   await page.getByLabel("Show people on").selectOption("web");
   await expect.poll(() => asked.some(search => search === "?project=web")).toBe(true);
-  await page.getByRole("link", { name: "Change the limit for Bo Tanaka" }).click();
+  await page.getByRole("link", { name: "Change limit for Bo Tanaka" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/admin/money/limits\\?person=${BO}$`, "u"));
   await expect(admin.heading("Limits")).toBeVisible();
 });

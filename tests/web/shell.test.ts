@@ -70,7 +70,7 @@ it("opens the workspace menu and returns focus when it closes", async () => {
  }
 });
 it("signs out from the account menu through the host without beginning another sign in", async () => {
- const f = shell();await screen.findByRole("heading", { name: "Today" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: "Open account menu" }));await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+ const f = shell();await screen.findByRole("heading", { name: "Today" });const user = userEvent.setup();await user.click(await screen.findByRole("button", { name: /^Open account menu/u }));await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
  await waitFor(() => expect(f.host.signOut).toHaveBeenCalledTimes(1));expect(f.host.signIn).not.toHaveBeenCalled();f.close();
 });
 it("shows the environment's label beside the logo on a labelled environment, and nothing on production", async () => {

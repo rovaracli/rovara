@@ -91,7 +91,7 @@ describe("People and limits: the page", () => {
  it("links each person to their limit on the Spending limits page", async () => {
   const f = mount(PATH, () => ok(body()));
   try {
-   const link = await screen.findByRole("link", { name: "Change the limit for Bo" });
+   const link = await screen.findByRole("link", { name: "Change limit for Bo" });
    expect(link.getAttribute("href")).toBe(`/app/admin/money/limits?person=${BO}`);
    expect(screen.getByRole("link", { name: "Set or change a limit on the Spending limits page." }).getAttribute("href")).toBe("/app/admin/money/limits");
   } finally { f.close(); }

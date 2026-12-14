@@ -1,5 +1,4 @@
 import { Link } from "react-router";
-import { tidyTitle } from "../../../api/graduation.js";
 import { useGraduation, lessonsOff, notServed } from "../../../api/learned.js";
 import { ApiError } from "../../../api/errors.js";
 import { useWeeklyLessons } from "../../../api/lessons-extras.js";
@@ -21,7 +20,7 @@ import { WriteRegion } from "../write-freeze.js";
 export function TidyLink({ project }: { project: string }) {
   const { tidy } = useWeekRead(project), band = useBandState();
   if (tidy === undefined) return null;
-  return <button type="button" className="hww-link hww-need-link" aria-expanded={band.tidyOpen} aria-controls="hww-tidy" aria-label={tidyTitle(tidy.lessons.length) + " Review"} onClick={() => { band.setTidyOpen(!band.tidyOpen); }}>{tidy.lessons.length} used least: review</button>;
+  return <button type="button" className="hww-link hww-need-link" aria-expanded={band.tidyOpen} aria-controls="hww-tidy" onClick={() => { band.setTidyOpen(!band.tidyOpen); }}>{tidy.lessons.length} used least: review</button>;
 }
 export function TidyPanel({ project }: { project: string }) {
   const { tidy } = useWeekRead(project), band = useBandState();

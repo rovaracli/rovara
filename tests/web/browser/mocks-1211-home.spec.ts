@@ -61,6 +61,6 @@ test("f03: Tasks tabs, a starting task under Running, a place in line and an emp
   await mockShot(page, "f03-tasks-queue-tabs-b-waiting");
   await page.route("**/v1/web/sessions*", (route) => route.fulfill({ json: { tasks: tasks.filter((one) => one.taskId !== "t8aaaaaaaaaaaaaaaaaa") } }));
   await page.goto(`${ROUTES.work}?filter=waiting`);
-  await expect(page.getByTestId("work-empty-tab")).toContainText("1 task is starting right now. See it in Running");
+  await expect(page.getByTestId("work-empty-tab")).toContainText("1 task is starting right now. See it in Working");
   await mockShot(page, "f03-tasks-queue-tabs-c-empty");
 });
