@@ -255,6 +255,31 @@ it("starting with another agent sends the run to that agent, without Quick/Full 
  f.close();
 });
 
+it("RR1214-7: the page variant's box takes focus once it is on the screen, even when focus had been left on the page; the compact box never takes it", async () => {
+ const page = mount("page");
+ const pageBox = await box();
+ await waitFor(() => expect(document.activeElement).toBe(pageBox));
+ page.close();
+ const compact = mount("compact");
+ const compactBox = await box();
+ expect(document.activeElement).not.toBe(compactBox);
+ compact.close();
+});
+
+it("RR1214-7: a person who has moved on to another control is not pulled back into the box", async () => {
+ const page = mount("page");
+ const pageBox = await box();
+ await waitFor(() => expect(document.activeElement).toBe(pageBox));
+ const other = document.createElement("button");
+ document.body.append(other);
+ other.focus();
+ expect(document.activeElement).toBe(other);
+ await new Promise(resolve => setTimeout(resolve, 50));
+ expect(document.activeElement).toBe(other);
+ other.remove();
+ page.close();
+});
+
 it("the page variant grabs focus on arrival and limits the text to the route's maximum; the compact one does neither", async () => {
  const page = mount("page");
  const pageBox = await box();

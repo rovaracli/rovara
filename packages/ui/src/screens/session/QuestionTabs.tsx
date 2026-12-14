@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { isTypingKey } from "../../design/typing.js";
 import { ANSWER_EVERY_QUESTION_MESSAGE, INTENT_ANSWER_MAX_CHARS } from "@agentx/contracts/web";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
@@ -48,7 +49,7 @@ export function QuestionTabs({ open, send, onSent, onStale, idPrefix = "", locke
  }
  function onPanelKey(event: KeyboardEvent<HTMLElement>, question: Question) {
   if (event.defaultPrevented) return;
-  if (event.target instanceof HTMLTextAreaElement || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (isTypingKey(event)) return;
   const number = Number.parseInt(event.key, 10), option = Number.isInteger(number) && number >= 1 ? question.options?.[number - 1] : undefined;
   if (option !== undefined) { event.preventDefault();pick(question, option.id); }
  }
