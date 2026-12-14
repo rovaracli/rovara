@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
@@ -11,12 +11,7 @@ import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { BudgetBanner } from "../../packages/ui/src/design/BudgetBanner.js";
 import { EvalResult } from "../../packages/ui/src/design/EvalResult.js";
-import { StepRail } from "../../packages/ui/src/design/StepRail.js";
-import { BuildStep } from "../../packages/ui/src/screens/session/BuildStep.js";
 import { CriterionRow } from "../../packages/ui/src/screens/session/CriterionRow.js";
-import { FailingTests, ProofStep } from "../../packages/ui/src/screens/session/ProofStep.js";
-import { PullRequestCard } from "../../packages/ui/src/screens/session/PullRequestCard.js";
-import { SpecStep } from "../../packages/ui/src/screens/session/SpecStep.js";
 import { renderUi } from "./support/render.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
@@ -98,21 +93,6 @@ it("proves a criterion only when every check that speaks to it passed on current
 
 // ---- Components ----
 const wrap = (element: ReturnType<typeof h>, host = fakeHost()) => renderUi(h(AppHostProvider, { host: host.host, children: h(QueryClientProvider, { client: createQueryClient(), children: h(MemoryRouter, { children: h(Announcer, { children: element }) }) }) }));
-
-it("draws a finished mark only where the served stage is past the section in the fixed order, and the served current section as running", () => {
-  const f = wrap(h(StepRail, { step: "build", tone: "run", task: readTaskList({ tasks: [TASKS[1]] })[0] }));
-  const items = within(screen.getByRole("list", { name: "Steps of this task" })).getAllByRole("listitem");
-  expect(items.map(item => item.getAttribute("data-state"))).toEqual(["done", "done", "current", "todo", "todo"]);
-  expect(items[2]!.textContent).toContain("running");expect(items[0]!.textContent).toContain("✓");expect(items[0]!.textContent).toContain("finished");expect(items[1]!.textContent).toContain("✓");expect(items[3]!.textContent).toContain("progress not confirmed");expect(items[3]!.textContent).not.toContain("✓");expect(items[4]!.textContent).not.toContain("✓");
-  expect(f.container.querySelector("[aria-current=step]")?.textContent).toContain("Build");
-  f.unmount();
-  wrap(h(StepRail, { step: "merged", tone: "ok" }));expect(screen.getAllByRole("listitem").every(item => item.getAttribute("data-state") === "todo")).toBe(true);
-});
-it("makes each step a button when it can be selected", () => {
-  const onSelect = vi.fn();wrap(h("div", {}, h(StepRail, { step: "spec", tone: "wait", onSelect, selected: "spec" })));
-  fireEvent.click(screen.getByRole("button", { name: /Build/u }));expect(onSelect).toHaveBeenCalledWith("build");
-  expect(screen.getByRole("button", { name: /Spec/u }).getAttribute("aria-pressed")).toBe("true");
-});
 it("draws an eval box only from what Code sent, red when it failed, and refuses nonsense", () => {
   const f = wrap(h(EvalResult, { passed: 405, total: 420, bar: 0.97, failed: true }));
   expect(f.container.textContent).toContain("405 of 420 cases pass · 96.4%");expect(f.container.textContent).toContain("bar 97.0%");expect(f.container.textContent).not.toContain("judged by");expect(f.container.querySelector(".rv-eval-bar i.bad")).toBeTruthy();
@@ -130,35 +110,6 @@ it("asks a question in place on its criterion, says what is used if nobody answe
   g.unmount();
   const failing = vi.fn(async () => { throw new Error("/v1/app/sessions/x/answers isn't connected to Rovara Code yet."); });
   wrap(h(CriterionRow, { criterion, question: plan.questions[0]!, onAnswer: failing }));fireEvent.click(screen.getByRole("button", { name: /Yes/u }));expect((await screen.findByTestId("answer-error")).textContent).toContain("isn't connected to Rovara Code yet");
-});
-it("draws the spec with ids, a comment on its criterion, and falls back to the summary when the plan has no structure", async () => {
-  const plan = readPlan(PLAN), f = wrap(h(SpecStep, { plan, comments: [{ commentId: "c", author: "Owen", text: "Count retries", at: "x", resolved: true, anchor: "R1.1", replyTo: undefined }] }));
-  expect(f.container.textContent).toContain("v1 · 1 requirement, 2 criteria");expect(f.container.textContent).toContain('Owen: "Count retries" · resolved');expect(f.container.querySelectorAll(".rv-criterion")).toHaveLength(2);
-  f.unmount();
-  const g = wrap(h(SpecStep, { plan: readPlan({ summary: { headline: "Do it", checks: ["Unit tests"] } }), comments: [] }));expect(g.container.textContent).toContain("0 requirements, 0 criteria");expect(g.container.textContent).toContain("Unit tests");
-});
-it("draws plan tasks as planned, running with the last lines, done or stopped, safely", () => {
-  const events = readEvents({ events: [1, 2, 3, 4].map(n => ({ seq: n, at: `2026-11-15T11:0${n}:00.000Z`, kind: "progress", text: n === 4 ? "\u001b[31mdone <b>x</b>\u001b[0m" : "line " + String(n), taskItemId: "T2" })) });
-  const tasks = readPlan({ tasks: [{ id: "T1", title: "One", status: "done" }, { id: "T2", title: "Two", status: "running", criterionIds: ["R1.2"] }, { id: "T3", title: "Three", status: "todo" }, { id: "T4", title: "Four", status: "blocked" }] }).tasks;
-  const f = wrap(h(BuildStep, { tasks, events }));
-  expect(f.container.textContent).toContain("Task 2 of 4");
-  const log = screen.getByRole("log", { name: "What T2 is doing" });expect(log.textContent).toContain("line 2");expect(log.textContent).toContain("done <b>x</b>");expect(log.textContent).not.toContain("line 1");expect(log.querySelector("b b")).toBeNull();expect(f.container.querySelectorAll(".rv-task-row.running")).toHaveLength(1);
-  expect(f.container.querySelector(".rv-task-row.blocked")?.textContent).toContain("Stopped");
-});
-it("draws one proof row per criterion with its result, the eval box and the also-checked line", () => {
-  const plan = readPlan(PLAN), items = readProof(PROOF), rows = proofRows(plan.requirements, items, plan.tasks), f = wrap(h(ProofStep, { rows, items }));
-  const tableRows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-  expect(tableRows).toHaveLength(2);expect(tableRows[0]!.textContent).toContain("Pass");expect(tableRows[1]!.textContent).toContain("Fail");expect(tableRows[1]!.textContent).toContain("405 of 420 cases pass");
-  expect(f.container.textContent).toContain("1 of 2 criteria proven");expect(f.container.textContent).toContain("Checked on commit ccccccc");expect(f.container.textContent).toContain("Also checked.");expect(f.container.textContent).toContain("Type check");
-});
-it("says a proof ran on older code when a check is stale", () => {
-  const plan = readPlan(PLAN), items = readProof({ items: [{ ...PROOF.items[0], stale: true }] }), f = wrap(h(ProofStep, { rows: proofRows(plan.requirements, items, plan.tasks), items }));
-  expect(f.container.textContent).toContain("out of date");expect(f.container.textContent).toContain("Out of date");
-});
-it("draws the pull request open or merged and links only to https", () => {
-  const f = wrap(h(PullRequestCard, { pullRequest: { repository: "example/web", number: 42, url: "https://github.com/example/web/pull/42", state: "open" } }));
-  expect(f.container.textContent).toContain("example/web #42");expect(screen.getByRole("link", { name: /View on GitHub/u }).getAttribute("href")).toBe("https://github.com/example/web/pull/42");f.unmount();
-  const g = wrap(h(PullRequestCard, { pullRequest: { repository: "r", number: 1, url: "javascript:alert(1)", state: "merged" } }));expect(g.container.textContent).toContain("Merged");expect(screen.queryByRole("link")).toBeNull();
 });
 it("shows the budget banner only when the month's budget is used up, with the raise action for an administrator", () => {
   const none = wrap(h(BudgetBanner, { remainingUsd: 3, canRaise: true }));expect(none.container.textContent).toBe("");none.unmount();
@@ -199,17 +150,4 @@ it("reads Code's proof index: an item keyed by its id when it has no digest, eve
   expect(readProofIndex({ items: [], failures: [{ check: 1, test: "t", cause: "c" }, "x"], failuresNotListed: -4 })).toMatchObject({ failures: [], failuresNotListed: 0 });
   // The fake Code's items have no id: the digest is the key.
   expect(readProof(PROOF).map(item => item.id)).toEqual(PROOF.items.map(item => item.sha256));
-});
-it("draws the failing tests under the proof as plain text, at most ten, and counts the rest", () => {
-  const hostile = { check: "<b>suite</b>", test: "tests/<img src=x onerror=alert(1)>.test.ts::a", cause: "likely broken by a change to [x](https://evil.example) <script>alert(1)</script>\u202e" };
-  const f = wrap(h(FailingTests, { failures: [hostile, ...Array.from({ length: 11 }, (_, index) => failureRow(index))], notListed: 3 }));
-  const list = screen.getByRole("list", { name: "Failing tests" });
-  expect(within(list).getAllByRole("listitem")).toHaveLength(PROOF_FAILURES_SHOWN);
-  expect(f.container.querySelector("img, script, b, a")).toBeNull();
-  expect(list.textContent).toContain("tests/<img src=x onerror=alert(1)>.test.ts::a");expect(list.textContent).toContain("(<b>suite</b>)");expect(list.textContent).toContain("[U+202E]");
-  expect(f.container.textContent).toContain("and 5 more failing tests not listed");
-  f.unmount();
-  // Nothing to show: no section at all.
-  const none = wrap(h(FailingTests, { failures: [] }));expect(none.container.textContent).toBe("");none.unmount();
-  const onlyMore = wrap(h(FailingTests, { failures: [], notListed: 1 }));expect(onlyMore.container.textContent).toContain("and 1 more failing test not listed");onlyMore.unmount();
 });

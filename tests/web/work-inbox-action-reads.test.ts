@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DecisionCardsViewReaderSchema, InboxPageReaderSchema } from "@agentx/contracts/web";
+import { DecisionCardsViewReaderSchema } from "@agentx/contracts/web";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions-read.js";
 import { readTaskList } from "../../packages/ui/src/api/work-read.js";
@@ -39,11 +39,6 @@ it.each(["allowed", "hidden", "permission", "missing"])("lesson feedback require
  const query = createQueryClient();query.setQueryData(["learned", "project", "web", "task", ID.plan], [{ lessonId: state === "missing" ? "les_other001" : "les_logs0001", visible: state !== "hidden", canMark: state !== "permission" }]);
  expect(queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/projects/web/tasks/" + ID.plan + "/lessons/les_logs0001/not-helpful", body: {} })[0]!.permitted()).toBe(state === "allowed");query.clear();
 });
-it.each(["allowed", "read", "missing", "empty"])("inbox mark ids pin %s", state => {
- const query = createQueryClient(), page = InboxPageReaderSchema.parse({ items: [{ id: "ses_aaaaaaaaaaaaaaaaaaaa.needs_you.1763208000000", kind: "needs_you", title: "Update", status: "Waiting.", at: "2026-11-15T11:00:00.000Z", read: state === "read", open: "/s/ses_aaaaaaaaaaaaaaaaaaaa" }], unread: 1 });
- query.setQueryData(["inbox", "list"], { pages: [page], pageParams: [undefined] });
- expect(queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: state === "empty" ? [] : [state === "missing" ? "missing" : page.items[0]!.id] } })[0]!.permitted()).toBe(state === "allowed");query.clear();
-});
 it("an unallocated write has no authority source", () => { const query = createQueryClient();expect(queueActionReads(fakeHost().host, query, { method: "POST", path: "/unallocated", body: {} })).toEqual([]);query.clear(); });
 it("decision receipts must match the displayed card, and evidence uses its existing reader", () => {
  const query = createQueryClient(), host = fakeHost().host;
@@ -60,22 +55,6 @@ it("criterion answers require the independent current plan as well as the task r
  const query = createQueryClient();query.setQueryData(["work", "tasks"], readTaskList({ tasks: [task(ID.plan, "Spec", { sessionId: "ses_aaaaaaaaaaaaaaaaaaaa" })] }));
  const reads = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa/answers", body: {} });
  expect(reads).toHaveLength(2);expect(reads[1]!.key).toEqual(["work", "plan", ID.plan]);query.clear();
-});
-it("each write binds only its own subject's served facts", () => {
- const query = createQueryClient(), host = fakeHost().host;
- const decisions = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView([CARDS[0]!, CARDS[1]!])));query.setQueryData(["decisions"], decisions);
- const decision = queueActionReads(host, query, { method: "POST", path: "/v1/app/decisions/approve_plan/" + ID.plan + "/approve", body })[0]!;
- expect(decision.basis?.(decisions)).toEqual([decisions[0]]);
- const tasks = readTaskList({ tasks: [task(ID.plan, "Subject"), task(ID.running, "Other")] });query.setQueryData(["work", "tasks"], tasks);
- const answers = queueActionReads(host, query, { method: "POST", path: "/v1/app/tasks/" + ID.plan + "/answers", body: {} })[0]!;
- expect(answers.basis?.(tasks)).toMatchObject([{ taskId: ID.plan }]);expect(answers.basis?.(tasks)).toHaveLength(1);
- const lessons = [{ lessonId: "les_logs0001", visible: true, canMark: true }, { lessonId: "les_other001", visible: true, canMark: true }];query.setQueryData(["learned", "project", "web", "task", ID.plan], lessons);
- const mark = queueActionReads(host, query, { method: "POST", path: "/v1/app/projects/web/tasks/" + ID.plan + "/lessons/les_logs0001/not-helpful", body: {} })[0]!;
- expect(mark.basis?.(lessons)).toEqual([lessons[0]]);
- const batch = { project: "web", lessons: [] }, otherBatch = { project: "other", lessons: [] }, inbox = { state: "on", batches: [batch, otherBatch], unavailable: [] };query.setQueryData(["learned", "inbox"], inbox);
- const batchSource = queueActionReads(host, query, { method: "POST", path: "/v1/app/projects/web/lessons/decisions", body: { decisions: [] } })[0]!;expect(batchSource.basis?.(inbox)).toEqual([batch]);
- const updates = { pages: [{ items: [{ id: "first", read: false }, { id: "other", read: false }] }], pageParams: [undefined] };query.setQueryData(["inbox", "list"], updates);
- const updateSource = queueActionReads(host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["first"] } })[0]!;expect(updateSource.basis?.(updates)).toEqual([{ id: "first", read: false }]);query.clear();
 });
 it.each(["unchanged", "removed", "decided", "digest"])("decision lock observes only its own later %s basis", state => {
  const query = createQueryClient(), cards = readDecisions(DecisionCardsViewReaderSchema.parse(decisionsView([CARDS[0]!, CARDS[1]!])));
@@ -124,11 +103,6 @@ it.each(["marked", "unmarked", "hidden", "missing", "unspecified"])("feedback lo
  const next = [{ lessonId: state === "missing" ? "other" : "les_logs0001", visible: state !== "hidden", ...(state === "unspecified" ? {} : { canMark: state === "unmarked" }) }];
  expect(source.observed?.(next)).toBe(state === "marked");query.clear();
 });
-it.each(["read", "unread", "missing", "empty", "undefined"])("Inbox lock needs every exact id observed %s", state => {
- const query = createQueryClient();query.setQueryData(["inbox", "list"], { pages: [], pageParams: [undefined] });
- const source = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: state === "undefined" ? {} : { ids: state === "empty" ? [] : ["one", "two"] } })[0]!;
- expect(source.observed?.({ pages: [{ items: [{ id: "one", read: true }, { id: state === "missing" ? "other" : "two", read: state !== "unread" }] }] })).toBe(state === "read");query.clear();
-});
 
 it.each(["NEEDS_CONFIRMATION", "NEEDS_OWNER_APPROVAL"])("the existing design-spend %s answer passes to its live reader", status => {
  const query = createQueryClient(), path = "/v1/app/tasks/" + ID.plan + "/design-review/spend/raise-cap";
@@ -137,22 +111,6 @@ it.each(["NEEDS_CONFIRMATION", "NEEDS_OWNER_APPROVAL"])("the existing design-spe
  const source = queueActionReads(fakeHost().host, query, { method: "POST", path, body })[0]!;
  expect(source.pending?.({ status: 202, body: { status, changes: ["Raise cap"], confirmUrl: "https://cell.example/v1/app/approve/apr_aaaaaaaaaaaaaaaaaaaa" } })).toBe(true);
  expect(source.pending?.({ status: 202, body: { status } })).toBe(false);query.clear();
-});
-it.each(["missing", "already read"])("Inbox preflight refuses a mixed selection containing an %s id", state => {
- const query = createQueryClient();query.setQueryData(["inbox", "list"], { pages: [{ items: [{ id: "one", read: false }, { id: "two", read: true }] }], pageParams: [undefined] });
- const source = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["one", state === "missing" ? "missing" : "two"] } })[0]!;
- expect(source.permitted()).toBe(false);query.clear();
-});
-it.each(["snoozed unread", "snoozed already read", "dismissed", "not hidden at all"])("Inbox read of an id that is not in the list is allowed only for a %s", state => {
- const query = createQueryClient();query.setQueryData(["inbox", "list"], { pages: [{ items: [{ id: "one", read: false }] }], pageParams: [undefined] });
- const entry = { id: "held", kind: "done", title: "t", status: "s", at: "2026-11-16T10:00:00.000Z", open: "/x", read: state === "snoozed already read", hidden: { mode: state === "dismissed" ? "dismiss" : "snooze", since: "2026-11-16T10:00:00.000Z" } };
- query.setQueryData(["inbox", "hidden"], { available: true, items: state === "not hidden at all" ? [] : [entry] });
- const sources = queueActionReads(fakeHost().host, query, { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["one", "held"] } });
- expect(sources[0]!.permitted()).toBe(state === "snoozed unread");
- // The hidden list is checked fresh too, and must show the id read afterwards.
- expect(sources).toHaveLength(2);expect(sources[1]!.key).toEqual(["inbox", "hidden"]);expect(sources[1]!.permitted()).toBe(state === "snoozed unread");
- expect(sources[0]!.observed?.({ pages: [{ items: [{ id: "one", read: true }] }], hidden: [{ id: "held", read: true }] })).toBe(true);
- expect(sources[0]!.observed?.({ pages: [{ items: [{ id: "one", read: true }] }], hidden: [{ id: "held", read: false }] })).toBe(false);query.clear();
 });
 it.each([false, true])("saved %s decision identity comes from the wire when the cache has no card", spend => {
  const query = createQueryClient(), path = spend ? "/v1/app/tasks/" + ID.plan + "/design-review/spend/raise-cap" : "/v1/app/decisions/approve_plan/" + ID.plan + "/approve";

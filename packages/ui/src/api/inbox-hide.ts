@@ -6,11 +6,13 @@ import { createReadClient } from "./read-client.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
 import { noteInboxChanged } from "./inbox-changed.js";
+import { INBOX_LIST_KEY } from "./inbox-read.js";
 
 /**
- * Dismiss and snooze (Batch 1204AD). A person hides an inbox UPDATE (a row of Code's own inbox list, by exactly the id Code gave it) for THEMSELVES: the task and its pull request never change. Code keeps the hidden items per person
- * and drops them from the inbox and its unread count; this page keeps the person's hidden list in one query (`["inbox","hidden"]`) so the Updates list loses a hidden row at once. Nothing here touches "Needs you" or Home:
- * work that still waits for the person (a plan, a pull request, a limit stop, a failure) is never hideable, and Home's count is the work that waits, not the notices.
+ * Snooze and dismiss on Today (Batch 1204AD, rebuilt for Today 12-13). A person hides the update Code keeps about a task (a row of Code's own inbox list, by exactly the id Code gave it) for THEMSELVES: the task and its pull request
+ * never change, and nobody else's list does. Code keeps the hidden items per person; the page keeps the person's hidden list in one query (`["inbox","hidden"]`) so a hidden row leaves Today at once and the badge drops with it.
+ * What Code allows per row is Code's (`allowed`): a spending-limit stop (`paused`) allows neither, an item that waits on a decision (`needs_you`) allows Snooze only (a Code change makes it both, and the page then offers both with no
+ * change of its own), everything else allows both. Anything new on the task brings a hidden row back (Code's rule: a hide holds only for the exact item), and a dismiss ends by itself after 90 days.
  * Everything here is optional on the install: a Code without it answers 404 or 501 (Cloud's 501 NOT_ON_CODE_YET), which turns the controls off.
  */
 export const HIDDEN_KEY = ["inbox", "hidden"] as const;
@@ -19,17 +21,17 @@ export interface HiddenEntry {
  hidden: { mode: string; until?: string | undefined; since: string };
 }
 export interface HiddenState { available: boolean; items: HiddenEntry[] }
-/** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden tab. */
+/** What a row needs to be hidden and, until Code's list has it, to be drawn in the Hidden fold. */
 export interface HideTarget { key: string; kind: string; title: string; status: string; at: string; open: string; /** Whether the row was read when it was hidden: hiding never changes that. */ read: boolean }
 /** What a row may be hidden by, as Code says per row (`allowed`): a limit stop allows neither, a row that still waits for the person allows Snooze only, a notice allows both. Code silent: neither (nothing is guessed from the kind). */
 export const hideActionsOf = (item: { allowed?: { dismiss: boolean; snooze: boolean } | undefined }): { dismiss: boolean; snooze: boolean } => ({ dismiss: item.allowed?.dismiss === true, snooze: item.allowed?.snooze === true });
-/** A row that still waits for the person even while snoozed: Snooze is all it allows (it can never be dismissed). */
+/** A row that still waits for the person even while hidden: its Hidden line says so. */
 export const stillWaits = (entry: { kind: string }): boolean => entry.kind === "needs_you";
 /** An inbox row (the id is Code's own, as the inbox list gave it) as what Dismiss and Snooze hide. */
 export const hideTargetOf = (item: { id: string; kind: string; title: string; status: string; at: string; open: string; read: boolean }): HideTarget => ({ key: item.id, kind: item.kind, title: item.title, status: item.status, at: item.at, open: item.open, read: item.read });
 /** An update of Code's own inbox list, as far as hiding needs it. */
 export interface InboxNotice { id: string; kind: string; title: string; status: string; at: string; read: boolean; open: string; allowed?: { dismiss: boolean; snooze: boolean } | undefined }
-/** How a "Needs you" row finds the inbox update about its task: by Code's session id (the id of an update starts with it) or by where the update opens. */
+/** How a Today row finds the inbox update about its task: by the session id (the id of an update starts with it) or by where the update opens. */
 export interface HideRef { sessionIds: readonly string[]; opens: readonly string[] }
 export const sameTask = (entry: { id: string; open: string }, ref: HideRef): boolean => ref.sessionIds.some(sessionId => entry.id.startsWith(sessionId + ".")) || ref.opens.includes(entry.open);
 
@@ -47,8 +49,6 @@ export function createInboxHideApi(host: AppHost) {
  };
 }
 
-/** Whether a row leaves the Updates list while hidden: every hidden row does, except a limit stop (kind paused), which Code keeps in the list because the task still cannot spend. */
-export const leavesWhenHidden = (kind: string): boolean => kind !== "paused";
 /** The ids that are hidden now: a dismissed one, and a snoozed one until its time. */
 export const activeHidden = (items: readonly HiddenEntry[], now: number): HiddenEntry[] => items.filter(entry => entry.hidden.mode !== "snooze" || entry.hidden.until === undefined || Date.parse(entry.hidden.until) > now);
 
@@ -56,7 +56,7 @@ export const activeHidden = (items: readonly HiddenEntry[], now: number): Hidden
  * The person's hidden list. `canHide` is false until Code has answered, and for good when it says it has no hiding (the controls and the Hidden tab then do not draw). A failed read keeps the last list,
  * and a person whose read has never answered still gets the controls: a hide that Code refuses says so in words.
  */
-export function useHiddenInbox(enabled = true) {
+export function useHiddenInbox(enabled = true, poll = false) {
  const host = useAppHost(), api = useMemo(() => createInboxHideApi(host), [host]), web = host.kind === "web";
  const query = useQuery({
   enabled: enabled && web, queryKey: HIDDEN_KEY, retry: false, refetchOnWindowFocus: false,
@@ -64,7 +64,7 @@ export function useHiddenInbox(enabled = true) {
    try { return { available: true, items: (await api.hidden()).items }; }
    catch (error) { if (hideNotAvailable(error)) return { available: false, items: [] };throw error; }
   },
-  refetchInterval: current => (current.state.data?.available === false ? false : INBOX_POLL_MS),
+  refetchInterval: current => (!poll || current.state.data?.available === false ? false : INBOX_POLL_MS),
  });
  const data = query.data;
  // Recounted whenever the list is read again, so a snooze that has ended stops hiding its row.
@@ -95,7 +95,26 @@ export function whenWords(until: Date, now: Date): string {
  return until.getTime() - now.getTime() < 6 * 864e5 ? `${until.toLocaleDateString("en-US", { weekday: "short" })} ${clock(until)}` : `${until.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${clock(until)}`;
 }
 
-const TOLD_KEY = "rovara.inbox-hide-told", TOAST_MS = 10_000;
+const TOLD_KEY = "rovara.inbox-hide-told", TOAST_MS = 10_000, SNOOZED_KEY = "rovara.today-snoozed";
+/** The task a hidden update belongs to: the first part of Code's id (`<session>.<kind>.<time>`). */
+export const sessionOfInboxId = (id: string): string => id.split(".")[0] ?? id;
+/**
+ * What this browser remembers of the snoozes it made (task, until when), only so a row that comes back on its snooze time can say "Back from snooze". It holds no task text, and a snooze older than three days past its time is dropped.
+ * `snoozeReturned` is the tasks whose time has arrived; `forgetSnooze` ends the note (the row was opened, or hidden again).
+ */
+export function rememberSnooze(host: AppHost, id: string, until: string): void {
+ try { host.storage.set(SNOOZED_KEY, JSON.stringify({ ...readSnoozes(host), [sessionOfInboxId(id)]: until })); } catch { /* A blocked store only loses the note. */ }
+}
+export function forgetSnooze(host: AppHost, id: string): void {
+ try { const next = readSnoozes(host);delete next[sessionOfInboxId(id)];host.storage.set(SNOOZED_KEY, JSON.stringify(next)); } catch { /* A blocked store only loses the note. */ }
+}
+function readSnoozes(host: AppHost): Record<string, string> {
+ try {
+  const raw = JSON.parse(host.storage.get(SNOOZED_KEY) ?? "{}") as unknown, now = Date.now();
+  return typeof raw === "object" && raw !== null ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string" && Date.parse(entry[1]) + 3 * 864e5 > now)) : {};
+ } catch { return {}; }
+}
+export const snoozeReturned = (host: AppHost, id: string, now: number): boolean => { const until = readSnoozes(host)[sessionOfInboxId(id)];return until !== undefined && Date.parse(until) <= now; };
 const setState = (client: QueryClient, change: (state: HiddenState) => HiddenState) => { client.setQueryData<HiddenState>(HIDDEN_KEY, old => change(old ?? { available: true, items: [] })); };
 const without = (state: HiddenState, id: string): HiddenState => ({ ...state, items: state.items.filter(entry => entry.id !== id) });
 const entryOf = (target: HideTarget, mode: InboxHideMode, until: string | undefined, now: Date): HiddenEntry => ({ id: target.key, kind: target.kind, title: target.title, status: target.status, at: target.at, read: target.read, open: target.open, hidden: { mode, ...(until === undefined ? {} : { until }), since: now.toISOString() } });
@@ -112,7 +131,7 @@ export function useHideActions() {
  const inFlight = useRef(new Map<string, Promise<unknown>>());
  // The toast stays long enough to Undo, then goes.
  useEffect(() => { if (toast === undefined) return;const timer = setTimeout(() => { setToast(undefined); }, TOAST_MS);return () => { clearTimeout(timer); }; }, [toast]);
- const settle = useCallback(() => { noteInboxChanged();void client.invalidateQueries({ queryKey: HIDDEN_KEY });void client.invalidateQueries({ queryKey: ["inbox", "list"] }); }, [client]);
+ const settle = useCallback(() => { noteInboxChanged();void client.invalidateQueries({ queryKey: HIDDEN_KEY });void client.invalidateQueries({ queryKey: INBOX_LIST_KEY }); }, [client]);
  const turnOff = useCallback(() => { setState(client, () => ({ available: false, items: [] })); }, [client]);
  const restore = useCallback(async (entry: HiddenEntry) => {
   setFailure(undefined);setToast(undefined);setState(client, state => without(state, entry.id));
@@ -130,13 +149,13 @@ export function useHideActions() {
   const sent = api.hide({ requestId: crypto.randomUUID(), ids: [target.key], mode, ...(until === undefined ? {} : { until }) });
   inFlight.current.set(target.key, sent);
   // Said once: it is remembered only after Code accepted the hide, so a refused one saves nothing.
-  try { await sent;if (!told) host.storage.set(TOLD_KEY, "1");settle(); }
+  try { await sent;if (!told) host.storage.set(TOLD_KEY, "1");if (mode === "snooze" && until !== undefined) rememberSnooze(host, target.key, until);settle(); }
   catch (error) {
    setToast(undefined);
    if (hideNotAvailable(error)) turnOff();else setState(client, state => without(state, entry.id));
    // An item that has moved on is not "back in your list": the list is read again and drops it.
-   if (hideItemGone(error)) void client.invalidateQueries({ queryKey: ["inbox", "list"] });
-   setFailure(hideItemGone(error) ? failureWords(error, "That item is no longer in your Inbox.") : `${failureWords(error, "Couldn't hide this.")} "${target.title}" is back in your list.`);
+   if (hideItemGone(error)) void client.invalidateQueries({ queryKey: INBOX_LIST_KEY });
+   setFailure(hideItemGone(error) ? failureWords(error, "That item has moved on.") : `${failureWords(error, "Couldn't hide this.")} "${target.title}" is back in your list.`);
   } finally { inFlight.current.delete(target.key); }
  }, [api, client, host, restore, settle, turnOff]);
  return { hide, restore, toast, clearToast: () => { setToast(undefined); }, failure };

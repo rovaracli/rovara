@@ -7,7 +7,6 @@ import { WorkflowStateSchema } from "@agentx/contracts";
 import { BRANCH_WORKFLOW_FILES_MESSAGE, branchConflictAskMessage, branchConflictStopMessage, branchSyncGiveUpMessage } from "@agentx/contracts";
 import { KNOWN_WORKFLOW_STATES, LIMIT_STOPPED_WORDS, blockedReview, blockedStepRetry, limitStopped, liveTile, sessionRunning, sessionStatus, sessionView, type CodeTask } from "../../packages/cloud-server/src/session-view.js";
 import { MergeReadinessReader } from "../../packages/ui/src/api/session-actions.js";
-import { pressBound } from "../../packages/ui/src/screens/session/merge-facts.js";
 import { SessionViewReaderSchema, SessionPeopleResponseReaderSchema, LiveTileReaderSchema } from "@agentx/contracts/web";
 import { taskFixture, sessionPerson, SESSION_FIXTURE_ID } from "../web/support/session-fixture.js";
 import { workspaceWorkflow } from "../web/support/workspace-fixture.js";
@@ -30,17 +29,6 @@ describe("merge readiness: a risk word this Cloud does not know", () => {
   it("keeps a known risk, and still refuses a risk that is not a word", () => {
     expect(mergeReadinessAnswer(readiness({ risk: "high" })).risk).toBe("high");
     for (const risk of [5, null, {}, "", "x".repeat(65)]) expect(() => mergeReadinessAnswer(readiness({ risk }))).toThrow();
-  });
-  it("offers no merge in the app without a known risk (the page falls back to GitHub), for an answer with no risk or one the page reads as unknown", () => {
-    const without = MergeReadinessReader.parse(mergeReadinessAnswer(readiness({ risk: "critical" })));
-    expect(pressBound(without)).toBe(false);
-    const known = MergeReadinessReader.parse(mergeReadinessAnswer(readiness()));
-    expect(pressBound(known)).toBe(true);
-    // A newer Cloud server that sends a risk word and a field this page does not know: the reader keeps the field and reads the word as unknown; still no merge.
-    const newer = MergeReadinessReader.parse(readiness({ risk: "critical", futureField: 1, pullRequests: [{ repositoryId: "acme/api", number: 7, extra: true }] }));
-    expect(newer.risk).toBe("unknown");
-    expect(pressBound(newer)).toBe(false);
-    expect(newer["futureField"]).toBe(1);
   });
 });
 

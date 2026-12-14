@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { actionSubject, createActionRecords, fenceFor, fencedRead, isFinalActionRefusal } from "../../packages/ui/src/safe-action.js";
-import { parsePending, parseAccepted, type PendingPress, type AcceptedAnswer } from "../../packages/ui/src/screens/session/merge-pending.js";
+import { parsePending, parseAccepted, type PendingPress, type AcceptedAnswer } from "./support/pending-press.js";
 import "./support/render.js";
 const subject = actionSubject({ orgId: "org_aaaaaaaaaaaaaaaaaaaa", developerId: "person-a", subjectId: "ses_aaaaaaaaaaaaaaaaaaaa" });
 afterEach(() => { localStorage.clear(); });

@@ -11,6 +11,7 @@ import { maybe, listOf, shortText } from "./tolerant-read.js";
 import { ConnectorIdSchema } from "./source-connector.js";
 import { TaskWaitSchema, TypedStopSchema } from "./typed-stop.js";
 import { MergeAskSchema } from "./merge-ask.js";
+import { OVERRIDE_KINDS } from "./override.js";
 export const TASK_VIEW_STAGES = ["plan", "build", "proof", "pull_request", "done"];
 /** The six status words. Stopped is an unplanned failure; a planned gate is Needs you (this reader can act) or Waiting on someone (they cannot). */
 export const TASK_VIEW_STATUSES = ["queued", "working", "needs_you", "waiting", "done", "stopped"];
@@ -52,6 +53,7 @@ const MergeUnprovenSchema = z.looseObject({ id: z.string().min(1).max(128), text
 export const TaskViewMergeApprovalSchema = z.looseObject({
     couldNotCheck: z.number().int().nonnegative(), notProvenCount: maybe(z.number().int().nonnegative()), failed: z.number().int().nonnegative(), fields: listOf(PlanCardApprovalFieldSchema, 5), form: listOf(InputFieldSchema, 5).transform((rows) => (rows.length === 0 ? undefined : rows)), askToFix: maybe(TaskViewActionSchema),
     summary: maybe(SummaryLineSchema), notProven: listOf(MergeUnprovenSchema, MERGE_UNPROVEN_LISTED_MAX).transform((rows) => (rows.length === 0 ? undefined : rows)),
+    acceptedFindings: maybe(z.looseObject({ count: z.number().int().min(1).max(1000), security: z.number().int().min(0).max(1000), by: listOf(shortText(80), 3) })),
 });
 /**
  * The tolerant reader of a task view. Required and validated: the id, version, project, source, the request, title, stage, the status word, headline, whose move and the time.
@@ -61,7 +63,7 @@ export const TaskViewMergeApprovalSchema = z.looseObject({
 export const TaskAdminWaitSchema = z.looseObject({
     words: shortText(200), admins: listOf(shortText(80), 5), moreAdmins: maybe(z.number().int().min(0).max(100_000)), adminsLine: maybe(shortText(300)), taskLink: maybe(z.string().max(2048)), lastRemindedAt: maybe(z.string().min(1).max(64)),
 });
-const OverrideSchema = z.looseObject({ kind: z.enum(["plan_check", "login_bypass"]), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
+const OverrideSchema = z.looseObject({ kind: z.enum(OVERRIDE_KINDS), by: shortText(80), at: z.string().min(1).max(64), reason: shortText(600) });
 const StepSchema = z.looseObject({ job: shortText(32), label: shortText(40), model: shortText(80) });
 export const TaskViewSchema = z.looseObject({
     id: z.string().min(1).max(256),

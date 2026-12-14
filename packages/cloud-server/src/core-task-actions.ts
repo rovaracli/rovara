@@ -42,7 +42,8 @@ export const CORE_ACTION_WORDS = Object.freeze({
   /** The page route refused: not the task's owner or a co-owner (Code reads it as no such task). */
   acceptNotYours: "Only the task's owner or a co-owner on its People list can accept these findings. Nothing was accepted.",
   unreadable: "Rovara Code sent an answer Cloud couldn't read.",
-  securityNotHere: "Rovara accepts a security finding only on its own task page, and that isn't available for this task in Rovara Cloud yet. Nothing was accepted. Send the work back to coding to fix it.",
+  /** The legacy accept-findings route's one answer for a security finding (K1): the task page's action door is the only place it is accepted. Fixed words; Code's own refusal is never passed through. */
+  securityNotHere: "Open the task page to accept findings. Nothing was accepted.",
   planOnCard: "This plan is decided on its card on the session page.",
   planNotHere: "Rovara Code runs this task on its new engine, which takes a plan decision only on the plan's decision card, and that card isn't showing for you yet. Nothing was decided. Open the session and try again in a moment.",
   closeFirstAsk: "Rovara can't check this task for unpublished work yet, so closing it now may delete work that was never published.",
@@ -144,35 +145,16 @@ export async function planDecidedOnCard(client: CodeClient, session: CodeSession
   return (await pendingPlanCards(client, session)).has(taskId.toLowerCase());
 }
 
-/** Code's refusal of an accept that includes a security finding: `page` (the core takes it only on the web page's own route: FORBIDDEN), or undefined for any other error. */
+/** The start of Code's words when its action door refuses a security accept that did not come from the web task page (`SECURITY_ACCEPT_WORDS.onlyOnPage`, code TASK_ACTION_NEEDS_WEB). */
+export const CODE_SECURITY_ACCEPT_ON_THE_TASK_PAGE = "A security finding is accepted on the Rovara task page";
+
+/** Code's refusal of an accept that includes a security finding: `page` (Code takes it only on the web task page: the core's FORBIDDEN, or the action door's NEEDS_WEB), or undefined for any other error. Only the kind is read: the words are never passed on. */
 export function securityAcceptRefusal(error: unknown): "page" | undefined {
   const refusal = refusalOf(error);
-  if (refusal === undefined || refusal.status !== 403 || typeof refusal.message !== "string" || !refusal.message.startsWith(CODE_SECURITY_ACCEPT_ON_THE_PAGE)) return undefined;
-  return refusal.code === "FORBIDDEN" ? "page" : undefined;
+  if (refusal === undefined || typeof refusal.message !== "string") return undefined;
+  if (refusal.status === 403 && refusal.code === "FORBIDDEN" && refusal.message.startsWith(CODE_SECURITY_ACCEPT_ON_THE_PAGE)) return "page";
+  return refusal.code === "TASK_ACTION_NEEDS_WEB" && refusal.message.startsWith(CODE_SECURITY_ACCEPT_ON_THE_TASK_PAGE) ? "page" : undefined;
 }
 
 /** The findings accept the web page sends, exactly as the workflow route takes it (Cloud builds it from Code's task, never from the browser). */
 export interface FindingsAccept { requestId: string; expectedRevision: number; candidateDigest: string; resolutions: Array<{ findingId: string; action: "ACCEPT"; note: string }> }
-
-/**
- * The web page's own accept of review findings that include a SECURITY finding on a core task (Code #1045, `POST /v1/app/tasks/{taskId}/review-findings`), as the person with
- * Cloud's token. Code's refusals become fixed words: Cloud's client not being the web app's (FORBIDDEN) or a Code that does not serve the route says the page can't do it here; a person who is not the
- * task's owner or a co-owner (Code's no-such-task) is told so. The answer's task must be the one asked about.
- */
-export async function acceptOnPage(client: CodeClient, session: CodeSession, taskId: string, body: FindingsAccept): Promise<{ task: CodeTask } | { answer: RouteAnswer }> {
-  let raw: unknown;
-  try {
-    raw = await client.json<unknown>(session, `/v1/app/tasks/${encodeURIComponent(taskId)}/review-findings`, { method: "POST", body });
-  } catch (error) {
-    const refusal = refusalOf(error);
-    if (refusal === undefined) throw error;
-    if ((refusal.status === 403 && refusal.code === "FORBIDDEN") || (refusal.status === 404 && refusal.code === "NOT_FOUND")) return { answer: fail(409, "SECURITY_ACCEPT_NOT_HERE", CORE_ACTION_WORDS.securityNotHere) };
-    if (refusal.status === 404 && refusal.code === "TASK_NOT_FOUND") return { answer: fail(403, "FORBIDDEN", CORE_ACTION_WORDS.acceptNotYours) };
-    throw error;
-  }
-  const task = isObj(raw) && isObj(raw["task"]) ? raw["task"] : undefined;
-  if (task === undefined || typeof task["taskId"] !== "string" || task["taskId"].toLowerCase() !== taskId.toLowerCase() || typeof task["title"] !== "string" || typeof task["project"] !== "string") {
-    return { answer: fail(502, "RUNTIME_UNAVAILABLE", CORE_ACTION_WORDS.unreadable) };
-  }
-  return { task: task as unknown as CodeTask };
-}

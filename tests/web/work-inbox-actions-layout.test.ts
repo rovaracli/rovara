@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // ACTIONS-LAYOUT round: where the restored live controls sit. Layout pins only; the send, lock and authority rules stay in work-inbox-action-complete.test.ts.
 import { afterEach, expect, it } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppNavReaderSchema } from "@agentx/contracts/web";
@@ -27,40 +27,6 @@ function mount(route: string, scene = "work-all", outcome: ApiResponse = { statu
  return { ...f, view };
 }
 const precedes = (first: Element, second: Element) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
-it("the peek says what is asked and opens the task page: no Approve, Not now or evidence row (owner pick 6)", async () => {
- mount("/app/live?task=" + ID.plan);
- const peek = await screen.findByLabelText("Selected task");
- const asked = await within(peek).findByTestId("peek-decision");
- expect(within(asked).getByRole("link", { name: "Open the task to decide" }).getAttribute("href")).toBe("/app/sessions/" + ID.plan);
- expect(within(peek).queryByRole("button", { name: /^Approve/u })).toBeNull();
- expect(within(peek).queryByText("Not now", { selector: "summary" })).toBeNull();
- expect(peek.querySelector(".rv-decision-pane")).toBeNull();
-});
-it("a merge decision is not drawn in the peek either: its question and the link to the task page", async () => {
- mount("/app/live?task=" + ID.merge);
- const peek = await screen.findByLabelText("Selected task");
- await within(peek).findByTestId("peek-decision");
- expect(within(peek).queryByRole("button", { name: /Merge/u })).toBeNull();
- expect(within(peek).queryByText("Open the evidence to approve", { selector: "summary" })).toBeNull();
- expect(within(peek).getByRole("link", { name: "Open the task to decide" })).toBeTruthy();
-});
-it("a task that asks nothing shows its quiet step above the lessons used, never after them", async () => {
- mount("/app/live?filter=running&task=" + ID.running);
- const peek = await screen.findByLabelText("Selected task");
- const quiet = await within(peek).findByTestId("decision-quiet");
- const lessons = await within(peek).findByTestId("lessons-used");
- expect(precedes(quiet, lessons)).toBe(true);
-});
-it("the lesson batch asks for the wide peek, and an ordinary task does not", async () => {
- mount("/app/live?task=lessons%3Aweb", "work-lessons-batch");
- await screen.findByTestId("lesson-batch");
- expect(screen.getByTestId("work").getAttribute("data-peek-wide")).toBe("true");
- closes.splice(0).forEach(close => close());
- mount("/app/live?task=" + ID.plan);
- await screen.findByTestId("peek-decision");
- expect(screen.getByTestId("work").getAttribute("data-peek-wide")).toBe("false");
-});
 it("each lesson's Keep, Edit and Drop are one radio group in one row, with Undo after a choice and Send at the foot", async () => {
  mount("/app/live?task=lessons%3Aweb", "work-lessons-batch");
  const batch = await screen.findByTestId("lesson-batch");
@@ -73,20 +39,10 @@ it("each lesson's Keep, Edit and Drop are one radio group in one row, with Undo 
  expect(within(send as HTMLElement).getByRole("button", { name: "Send decision" })).toBeTruthy();
  expect(precedes(choice, send)).toBe(true);
 });
-it("Mark all as read stays in the header actions; an unlisted refusal stays unknown in a failure line under it", async () => {
- const f = mount("/app/inbox", "inbox-updates-populated", { status: 409, body: { error: { code: "REFUSED", message: "The server refused this request." } } });
- const button = await screen.findByRole("button", { name: "Mark all as read" });
- expect(button.closest(".rv-page-header .rv-actions")).not.toBeNull();
- fireEvent.click(button);
- const failure = await screen.findByText("Rovara didn't confirm this yet. Check its outcome before another change.");
- expect(failure.closest("p")?.className).toContain("rv-qp-failure");
- expect(failure.closest("[role=alert]")).not.toBeNull();
- await waitFor(() => expect(f.request.mock.calls.filter(([input]) => input.method !== "GET")).toHaveLength(1));
-});
-it.each(["/app/live?task=" + ID.plan, "/app/inbox"])("the checking notice and its exit line sit before the page: %s", async route => {
- const person = meFixture(), subject = route.includes("inbox") ? "inbox" : "task:" + ID.plan;
- localStorage.setItem("rovara:queue-action:" + JSON.stringify([person.org.orgId, person.developer.id, subject]), JSON.stringify({ request: { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["x"], requestId: "held" } }, startedAt: new Date(Date.now() - 600001).toISOString() }));
- mount(route, route.includes("inbox") ? "inbox-updates-populated" : "work-all");
+it("the checking notice and its exit line sit before the page", async () => {
+ const route = "/app/live?task=" + ID.plan, person = meFixture();
+ localStorage.setItem("rovara:queue-action:" + JSON.stringify([person.org.orgId, person.developer.id, "task:" + ID.plan]), JSON.stringify({ request: { method: "POST", path: "/v1/app/inbox/read", body: { ids: ["x"], requestId: "held" } }, startedAt: new Date(Date.now() - 600001).toISOString() }));
+ mount(route, "work-all");
  const link = await screen.findByRole("link", { name: "Open the task to check" });
  const notice = document.querySelector(".rv-outcome")!, exit = link.closest("p")!, page = document.querySelector(".rv-qp")!;
  expect(notice.parentElement).toBe(page.parentElement);expect(exit.parentElement).toBe(page.parentElement);

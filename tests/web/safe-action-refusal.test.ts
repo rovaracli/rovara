@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
 import { actionLock, actionSubject, createActionRecords, fenceFor, fencedRead, handleActionFailure, isFinalActionRefusal, recordUnknownActionCheck, useUnknownActionExit } from "../../packages/ui/src/safe-action.js";
-import { parseAccepted, parsePending, type AcceptedAnswer, type PendingPress } from "../../packages/ui/src/screens/session/merge-pending.js";
+import { parseAccepted, parsePending, type AcceptedAnswer, type PendingPress } from "./support/pending-press.js";
 import "./support/render.js";
 
 const sid = "ses_aaaaaaaaaaaaaaaaaaaa", task = "11111111-1111-4111-8111-111111111111";

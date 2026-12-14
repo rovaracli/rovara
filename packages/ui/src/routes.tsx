@@ -41,12 +41,11 @@ export function appRoutes(features: AppNav["features"]): RouteObject[] {
  // /app/settings is not a page of its own: company owners and admins (who have the admin area) land on Company settings, everyone else on their Account.
  { path: "settings", element: <PreviewRedirect to={features.admin ? "/app/admin/settings" : "/app/account"} /> },
  { path: "sessions/new", lazy: async () => ({ Component: (await import("./screens/session/NewSessionScreen.js")).NewSessionScreen }) },
- // One-plan C.3: Today is the one "Needs you" list and the sidebar's one count; Inbox is no longer in the sidebar. Its page stays at its address until Today can decide a
- // task in place (the action door): saved links, Slack links and the hide list still open it.
- { path: "inbox", lazy: async () => ({ Component: (await import("./screens/inbox/InboxPreviewScreen.js")).InboxPreviewScreen }) },
+ // The Inbox page is deleted (owner 12-13): Today is the one "Needs you" list. A saved link, an email link (`/app/inbox`) and the old preview address land on Today.
+ { path: "inbox", element: <PreviewRedirect to="/app" /> },
  // The unlinked preview addresses redirect to the real pages and keep the query and the fragment (a saved ?task= or ?item= link still opens the same item).
  { path: "previews/work", element: <PreviewRedirect to="/app/live" /> },
- { path: "previews/inbox", element: <PreviewRedirect to="/app/inbox" /> },
+ { path: "previews/inbox", element: <PreviewRedirect to="/app" /> },
  // There is no project list page: `/app/projects` goes to Home, where the projects are listed.
  { path: "projects", element: <Navigate to="/app" replace /> },
  { path: "projects/:name", lazy: async () => ({ Component: (await import("./screens/project/ProjectScreen.js")).ProjectScreen }) },

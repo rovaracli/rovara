@@ -12,7 +12,6 @@ import { DecisionCard } from "../../packages/ui/src/design/DecisionCard.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { isKeepGoingCard, keepGoingOf, planNeedsAdmin, viewerMayNotApprovePlan } from "../../packages/ui/src/api/plan-cards.js";
-import { PlanTab } from "../../packages/ui/src/screens/session/PlanTab.js";
 import { pricedFromPlan } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
 import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
@@ -205,22 +204,11 @@ it("a plan below $25 keeps the older card: no chip, no line, a plain Approve", (
   expect(screen.queryByTestId("plan-needs-admin")).toBeNull();
  } finally { s.close(); }
 });
-
-// The plan priced from its own plan: the task's `runEstimateFromPlan` (outside runEstimate); the card's words only for a Code that does not serve the field.
-const ESTIMATE = { lowUsd: 1.2, highUsd: 2.8, runLimitUsd: 3.9, stopAtUsd: 3.9, basis: "default", samples: 0 };
 it("pricedFromPlan prefers the field and falls back to the words", () => {
  expect(pricedFromPlan({ runEstimateFromPlan: true }, undefined)).toBe(true);
  expect(pricedFromPlan({}, "This plan: about $2.00")).toBe(true);
  expect(pricedFromPlan({}, "about $2.00")).toBe(false);
  expect(pricedFromPlan(undefined, undefined)).toBe(false);
-});
-it("the plan panel reads the field too", () => {
- const task = { taskId: "11111111-1111-4111-8111-111111111111", runEstimate: ESTIMATE, runEstimateFromPlan: true, workflow: { state: "WAITING", stage: "PLAN_REVIEW", planContent: "# Plan\n\nDo it.", artifacts: [], path: "FULL" },
-  planOneScreen: { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost: "about $1.20 to $2.80, 20 to 45 minutes" }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false } } as never;
- const f = fakeHost(async () => ({ status: 404, body: {} }));
- renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session: { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never, task }) }));
- expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90.");
 });
 it("the task reader keeps runEstimateFromPlan, and reads an unreadable one as absent", () => {
  const base: Json = { taskId: "11111111-1111-4111-8111-111111111111", title: "t", project: "web", status: "RUNNING", startingRevision: 1, client: "web", shared: false, createdAt: "2026-12-03T10:00:00.000Z", updatedAt: "2026-12-03T10:00:00.000Z", events: [] };

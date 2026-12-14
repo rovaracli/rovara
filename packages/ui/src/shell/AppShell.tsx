@@ -15,6 +15,7 @@ import { VisibleText } from "../design/VisibleText.js";
 const Sidebar = lazy(async () => ({ default: (await import("./Sidebar.js")).Sidebar }));
 import { NewSessionLink } from "./NewSessionLink.js";
 import { SidebarFallback } from "./SidebarFallback.js";
+import { TodayAttentionEffects } from "./TodayAttentionEffects.js";
 import { TrialBanner } from "./TrialBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
 import { EnvironmentPill } from "./EnvironmentPill.js";
@@ -90,6 +91,7 @@ function WorkspaceShell() {
    {!collapsed && <Text size="sm" c="var(--rv-text-muted)" truncate px="xs" mb="sm"><VisibleText text={nav.data.org.name} /></Text>}
    <Suspense fallback={<SidebarFallback nav={nav.data} collapsed={collapsed} />}><Sidebar nav={nav.data} collapsed={collapsed} currentProject={project} /></Suspense>
   </Stack>}
+  {host.kind === "web" && <TodayAttentionEffects nav={nav.data} />}
   <Box component="main" id="main" ref={main} tabIndex={-1} className="rv-shell-main" miw={0} flex={1} data-bleed={bleed || undefined}>
    <Container size={1360} fluid={bleed} px={bleed ? 0 : desktop ? "var(--rv-page-gutter)" : "md"} py={bleed ? 0 : desktop ? "xl" : "lg"}>
     <NamePrompt me={nav.data.me} /><TrialBanner state={nav.data.org.trial?.state} />

@@ -14,8 +14,8 @@ async function control(page: Page, data: Record<string, unknown>): Promise<{ tas
 }
 test.afterEach(async ({ page }) => { await control(page, { reset: true }); });
 
-test("Work lists the tasks I was added to under Involved, apart from my own, and opens one beside the list", async ({ page }) => {
-  const added = await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
+test("Work lists the tasks I was added to under Involved, apart from my own, and opens one on its page", async ({ page }) => {
+  await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
   const work = new WorkPage(page);
   await work.open();
   await work.expectLoaded();
@@ -24,11 +24,10 @@ test("Work lists the tasks I was added to under Involved, apart from my own, and
   await expect(work.rowByTitle(INVOLVED_TASK)).toHaveCount(1);
   await expect(work.rowByTitle(INVOLVED_TASK)).toBeVisible();
   await expect(work.status(INVOLVED_TASK, "Needs you")).toHaveCount(0);
-  await work.rowByTitle(INVOLVED_TASK).click();
-  await expect(work.paneTitle).toHaveText(INVOLVED_TASK);
-  await expect(page).toHaveURL(new RegExp(`[?&]task=${added.taskId}`, "u"));
-  await expect(work.pane.getByTestId("decision-quiet")).toContainText("You're involved in this task");
   await expect(work.loadError).toHaveCount(0);
+  // The Tasks peek is deleted: the row opens the task's page (by its id, which finds or makes the task's session).
+  await work.rowByTitle(INVOLVED_TASK).click();
+  await expect(page).toHaveURL(/\/s\/ses_[0-9a-z]{20}$/u);
 });
 
 test("Work shows nothing extra and no error when Code does not serve the involved list yet", async ({ page }) => {
@@ -45,7 +44,7 @@ test("Work shows nothing extra and no error when Code does not serve the involve
 
 test("Today is the person's own work: a task I was added to is not listed there, and Tasks in the sidebar opens it in Work", async ({ page }) => {
   // One-plan Today (Needs you, Working, Recently done) replaced Home and its short list of involved tasks: those tasks live under Involved in Work.
-  const added = await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
+  await control(page, { involve: true, as: "priya", title: INVOLVED_TASK });
   const home = new HomePage(page);
   await home.open();
   await home.expectLoaded();
@@ -55,6 +54,5 @@ test("Today is the person's own work: a task I was added to is not listed there,
   await work.expectLoaded();
   await expect(work.rowByTitle(INVOLVED_TASK)).toBeVisible();
   await work.rowByTitle(INVOLVED_TASK).click();
-  await expect(page).toHaveURL(new RegExp(`/app/live\\?task=${added.taskId}`, "u"));
-  await expect(work.paneTitle).toHaveText(INVOLVED_TASK);
+  await expect(page).toHaveURL(/\/s\/ses_[0-9a-z]{20}$/u);
 });

@@ -42,7 +42,7 @@ for (const action of ["send-back", "accept-findings"]) {
 }
 add(route("send-back"), 400, "CONFIG_INVALID", "validation", "The note is at most 1,000 characters.", { requestId, note: "n".repeat(1001) });
 add(route("accept-findings"), 400, "CONFIG_INVALID", "validation", "Give a reason of up to 500 characters for accepting the findings.", { requestId, reason: "" });
-add(route("accept-findings"), 409, "SECURITY_ACCEPT_NOT_HERE", "security", "Rovara accepts a security finding only on its own task page, and that isn't available for this task in Rovara Cloud yet. Nothing was accepted. Send the work back to coding to fix it.");
+add(route("accept-findings"), 409, "SECURITY_ACCEPT_NOT_HERE", "security", "Open the task page to accept findings. Nothing was accepted.");
 for (const path of [route("answers"), `/v1/web/tasks/${taskId}/answers`]) {
  for (const [status, code] of [[403, "FORBIDDEN"], [409, "IDEMPOTENCY_CONFLICT"], [409, "INTENT_NOT_WAITING"]] as const) add(path, status, code);
  // Exercise each exact Cloud validation sentence, not an upstream imitation.
@@ -91,7 +91,7 @@ it.each(cases)("$path $status $code ($source): real Cloud answer remains final",
  const answer = await handler({ method: "POST", path: row.path, query: new URLSearchParams(), headers: { cookie: "rovara_cloud_session=cookie", "x-rovara-csrf": "csrf" }, body: JSON.stringify(body) });
  const result = JSON.parse(answer!.body) as { error: { code: string; message: string } };
  expect([answer?.status, result.error.code, result.error.message]).toEqual([row.status, row.code, row.message]);
- expect(writes).toHaveLength(row.source === "code" ? 1 : row.source === "security" ? 2 : 0);
+ expect(writes).toHaveLength(row.source === "code" ? 1 : row.source === "security" ? 1 : 0);
  const failure = new ApiError(answer!.status, result.error.code, result.error.message);
  expect(isFinalActionRefusal(failure, { route: row.path, pullCount: 1 })).toBe(true);
  expect(isFinalActionRefusal(failure, { route: row.path.replace("/v1/web/", "/v1/app/"), pullCount: 1 })).toBe(true);

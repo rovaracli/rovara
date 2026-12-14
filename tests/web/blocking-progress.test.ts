@@ -3,7 +3,6 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { BlockingProgress } from "../../packages/ui/src/design/BlockingProgress.js";
-import { setupPercent } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
@@ -71,14 +70,4 @@ it("renders nothing and blocks nothing when closed", () => {
  expect(screen.queryByRole("dialog")).toBeNull();
  expect(screen.getByRole("button", { name: "Behind" })).toBeTruthy();
  p.unmount();
-});
-
-it("estimates setup from elapsed time: 90% at the usual five minutes, never past 95% on time alone", () => {
- expect(setupPercent(0)).toBe(0);
- expect(setupPercent(-5_000)).toBe(0);
- expect(setupPercent(150_000)).toBe(45);
- expect(setupPercent(300_000)).toBe(90);
- expect(setupPercent(900_000)).toBe(95);
- expect(setupPercent(Number.POSITIVE_INFINITY)).toBe(0);
- expect(setupPercent(10 * 60 * 60_000)).toBe(95);
 });

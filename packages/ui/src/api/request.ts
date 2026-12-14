@@ -38,7 +38,7 @@ export function createRequest(host: AppHost) {
     if (error.code === "AUTH_REQUIRED" || response.status === 401) sessionEnded(host);
     throw error;
    }
-   // An accepted write may have changed the person's inbox: the nav badge reads again, fresh (inbox-changed.ts).
+   // An accepted write may have changed the person's inbox: the badge and Today read it again, fresh (inbox-changed.ts).
    if (!readRequest) noteInboxChanged();
    return response;
   }

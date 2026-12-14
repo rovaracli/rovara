@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return, @typescript-eslint/unbound-method */
 // @vitest-environment jsdom
-// Lead 4 slice J3: the smart Just answer in the web app. The Ask box (wiki tab, "Ask about this task") and the start box's routing (DEC 173) are always on: there is no deployment switch. An answer shows its text with source marks, up to four sources, one wiki
+// Lead 4 slice J3: the smart Just answer in the web app. The Ask box (wiki tab) and the start box's routing (DEC 173) are always on: there is no deployment switch. An answer shows its text with source marks, up to four sources, one wiki
 // page link, an honesty line and at most one fixed button; "not set up" says so in fixed words with nothing to press; no cost, no score. Refusals are Cloud's fixed words.
 import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -11,7 +11,6 @@ import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packag
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { WikiTab } from "./support/legacy-wiki-skills/WikiTab.js";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
-import { TaskAnswers } from "../../packages/ui/src/screens/answers/TaskAnswers.js";
 import { ANSWER_FRAME, pieces, taskTextFromAnswer } from "../../packages/ui/src/screens/answers/answer-text.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -40,7 +39,7 @@ interface Options {
   notRight?: (body: any) => ApiResponse;
   canStart?: boolean; ask?: (body: any) => ApiResponse; suggest?: (body: any) => ApiResponse; start?: (body: any) => ApiResponse; initial?: string;
 }
-function mount(options: Options = {}, element: "wiki" | "project" | "task" = "wiki") {
+function mount(options: Options = {}, element: "wiki" | "project" = "wiki") {
   const overview = projectFixture({ you: { role: "contributor", canStartWork: options.canStart !== false, canEditSettings: false, canViewSpend: false } });
   const repositories: Array<{ name?: string; fullName: string; defaultBranch: string }> = [{ name: "web", fullName: "acme/web", defaultBranch: "main" }];
   overview.project.repositories = repositories;
@@ -62,7 +61,7 @@ function mount(options: Options = {}, element: "wiki" | "project" | "task" = "wi
     return refusal(404, "NOT_FOUND", "route not found");
   });
   const query = createQueryClient();
-  const body = element === "wiki" ? h(WikiTab, { project: "payments" }) : element === "task" ? h(TaskAnswers, { project: "payments", title: "Fix duplicate refunds" }) : h(ProjectScreen);
+  const body = element === "wiki" ? h(WikiTab, { project: "payments" }) : h(ProjectScreen);
   const route = element === "project" ? h(Route, { path: "/app/projects/:name", element: body }) : h(Route, { path: "*", element: body });
   const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [options.initial ?? (element === "project" ? "/app/projects/payments" : "/app/projects/payments?tab=wiki")], children: h(Announcer, { children: h(Routes, { children: route }) }) }) }) }));
   const posts = (suffix: string) => f.request.mock.calls.map(([request]) => request).filter((request) => request.method === "POST" && request.path.endsWith(suffix));
@@ -215,21 +214,6 @@ describe("the Ask box on the wiki tab", () => {
     fireEvent.click(screen.getByTestId("ask-box-submit"));
     expect((await screen.findByTestId("ask-box-error")).textContent).toBe(ANSWER_WORDS.unavailable);
     expect(document.body.textContent).not.toContain("CANARY");
-    f.close();
-  });
-});
-
-describe("Ask about this task", () => {
-  it("is drawn when the setting is on, asks the project's answers with the task as context, and is a fold", async () => {
-    const f = mount({}, "task");
-    const fold = await screen.findByTestId("task-answers");
-    expect(within(fold).getByText("Ask about this task", { selector: "summary" })).toBeTruthy();
-    fireEvent.click(within(fold).getByText("Ask about this task", { selector: "summary" }));
-    await screen.findByRole("textbox", { name: "Ask about this task" });
-    type("Ask about this task", "Why did this fail?");
-    fireEvent.click(screen.getByTestId("ask-box-submit"));
-    await screen.findByTestId("answer");
-    expect(f.posts("/answers")[0]!.body).toMatchObject({ question: "Why did this fail?", context: "Task: Fix duplicate refunds" });
     f.close();
   });
 });

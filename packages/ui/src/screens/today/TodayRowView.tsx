@@ -16,6 +16,7 @@ import type { TodayRow } from "../../api/today.js";
 import { Button } from "../../design/Button.js";
 import { RelativeTime } from "../../design/RelativeTime.js";
 import { VisibleText } from "../../design/VisibleText.js";
+import { VisuallyHidden } from "../../design/VisuallyHidden.js";
 import { useAppHost } from "../../host.js";
 
 /** Status by word and dot together, never colour alone. */
@@ -104,27 +105,34 @@ function Notes({ row }: { row: TodayRow }) {
  </>;
 }
 
-export function TodayRowView({ row }: { row: TodayRow }) {
+/** The small marks a row can carry: new (a dot, a bold ask and hidden words, never colour alone), back from a snooze. */
+const NEW_DOT: CSSProperties = { display: "inline-block", width: 8, height: 8, borderRadius: "50%", flexShrink: 0, boxSizing: "border-box", background: "var(--rv-accent-text, var(--rv-status-running))", marginRight: 8 };
+
+export function TodayRowView({ row, isNew = false, menu, note, onOpen }: { row: TodayRow; /** Code's unread mark for this person on the row's update. */ isNew?: boolean; /** The "..." button and its menu, drawn at the right end of the row. */ menu?: React.ReactNode; /** A line under the row ("Back from snooze"). */ note?: string | undefined; /** The task was opened from this row: its update is read. */ onOpen?: (() => void) | undefined }) {
  const [answering, setAnswering] = useState(false), formFields = row.action === undefined ? [] : formFieldsOf(row.action);
  const narrow = useMediaQuery("(max-width: 767px)", false, { getInitialValueInEffect: false });
- const colour = DOT[row.status] ?? "var(--rv-text-muted)";
- return <Box component="li" data-status={row.status} data-has-ask={row.ask !== undefined || undefined} data-starting={row.starting === true || undefined} data-testid="today-row"
-  style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "9.5rem minmax(0,1fr) auto", columnGap: 16, rowGap: 8, alignItems: "start", padding: narrow ? "16px 0" : "16px 4px", borderBottom: "1px solid var(--rv-border)" }}>
+ const colour = DOT[row.status] ?? "var(--rv-text-muted)", withMenu = menu !== undefined;
+ const askWeight = isNew ? 800 : 600;
+ return <Box component="li" data-status={row.status} data-has-ask={row.ask !== undefined || undefined} data-starting={row.starting === true || undefined} data-new={isNew || undefined} data-row-id={row.id} data-testid="today-row"
+  style={{ position: "relative", display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : withMenu ? "9.5rem minmax(0,1fr) auto 2rem" : "9.5rem minmax(0,1fr) auto", columnGap: 16, rowGap: 8, alignItems: "start", padding: narrow ? "16px " + (withMenu ? "44px" : "0") + " 16px 0" : "16px 4px", borderBottom: "1px solid var(--rv-border)" }}>
   {!(narrow && row.ask !== undefined) && <Group gap={8} wrap="nowrap" fz="sm" fw={600} pt={2} style={{ whiteSpace: "nowrap" }}>
-   {row.word !== "" && <span aria-hidden="true" style={dot(colour, row.starting === true)} />}{row.word}
+   {isNew && <span aria-hidden="true" style={NEW_DOT} data-testid="today-new-dot" />}
+   {row.word !== "" && <span aria-hidden="true" style={dot(colour, row.starting === true)} />}{row.word}{isNew && <VisuallyHidden>. New.</VisuallyHidden>}
   </Group>}
   <Box miw={0}>
    {/* A phone leads with the ask (the mock's status slot); a computer names the task first and the ask under it. */}
-   {narrow && row.ask !== undefined && <Text fw={600} m={0} mb={2} data-testid="today-ask" style={{ overflowWrap: "anywhere" }}><span aria-hidden="true" style={{ ...dot(colour), marginRight: 8 }} /><VisibleText text={row.ask} /></Text>}
+   {narrow && row.ask !== undefined && <Text fw={askWeight} m={0} mb={2} data-testid="today-ask" style={{ overflowWrap: "anywhere" }}>{isNew && <span aria-hidden="true" style={NEW_DOT} data-testid="today-new-dot" />}<span aria-hidden="true" style={{ ...dot(colour), marginRight: 8 }} /><VisibleText text={row.ask} />{isNew && <VisuallyHidden>. New.</VisuallyHidden>}</Text>}
    <Group gap={8} align="baseline" wrap="wrap" miw={0}>
-    <Anchor component={Link} to={row.to} title={row.title} c="var(--rv-text)" fw={500} underline="hover" style={{ overflowWrap: "anywhere" }}><VisibleText text={row.title} /></Anchor>
+    <Anchor component={Link} to={row.to} title={row.title} c="var(--rv-text)" fw={500} underline="hover" style={{ overflowWrap: "anywhere" }} onClick={onOpen}><VisibleText text={row.title} /></Anchor>
     <Text span size="sm" c="dimmed"><VisibleText text={row.project} /></Text>
    </Group>
-   {!narrow && row.ask !== undefined && <Text fw={600} m={0} mt={2} data-testid="today-ask" style={{ overflowWrap: "anywhere" }}><VisibleText text={row.ask} /></Text>}
+   {!narrow && row.ask !== undefined && <Text fw={askWeight} m={0} mt={2} data-testid="today-ask" style={{ overflowWrap: "anywhere" }}><VisibleText text={row.ask} /></Text>}
    <Notes row={row} />
+   {note !== undefined && <Text size="sm" c="dimmed" mt={2} data-testid="today-back-from-snooze">{note}</Text>}
    {row.proof !== undefined && <ProofChips counts={row.proof} />}
   </Box>
   <Actions row={row} narrow={narrow} answering={answering} onAnswer={() => { setAnswering(true); }} />
+  {withMenu && <Box style={narrow ? { position: "absolute", top: 4, right: 0 } : { gridColumn: 4, gridRow: 1 }}>{menu}</Box>}
   {answering && row.action !== undefined && row.sessionId !== undefined && row.version !== undefined && <RowForm row={{ ...row, sessionId: row.sessionId, version: row.version }} action={row.action} fields={formFields} narrow={narrow} onClose={() => { setAnswering(false); }} />}
  </Box>;
 }

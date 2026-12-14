@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -32,15 +32,6 @@ function fixture() {
  const check = (explicit = false) => checkQueuePending(f.host, query, me, key, explicit);
  return { ...f, query, me, key, input, api, seed, record, check, page: () => page, read: () => { page = { ...page, items: page.items.map(item => ({ ...item, read: true })), unread: 0 }; }, writes: () => f.request.mock.calls.filter(([input]) => input.method !== "GET") };
 }
-it("503 then observed read settles only that press, allowing another inbox subject action", async () => {
- const f = fixture();await expect(f.api.transport.request(f.input)).rejects.toBeTruthy();
- await f.check();expect(localStorage.getItem(f.key)).not.toBeNull();
- f.read();await new Promise(resolve => setTimeout(resolve, 0));await f.check();expect(localStorage.getItem(f.key)).toBeNull();
- // The next current unread read supplies authority for a distinct update.
- f.seed();f.query.setQueryData(["inbox", "list"], { pages: [{ ...f.page(), items: f.page().items.map(item => ({ ...item, read: false })) }], pageParams: [undefined] });
- f.request.mockImplementation(async input => input.method === "GET" ? { status: 200, body: input.path === "/v1/app/me" ? f.me : { ...f.page(), items: f.page().items.map(item => ({ ...item, read: false })) } } : { status: 200, body: { marked: 1 } });
- await new Promise(resolve => setTimeout(resolve, 0));await expect(f.api.transport.request(f.input)).resolves.toMatchObject({ status: 200 });expect(f.writes()).toHaveLength(2);
-});
 it.each(["unread", "missing", "refused", "identity", "active identity", "failure count", "storage changed", "no source", "malformed"])("Check keeps %s unknown and never writes", async state => {
  const f = fixture();f.record();f.read();
  if (state === "unread") f.request.mockImplementation(async input => ({ status: 200, body: input.path === "/v1/app/me" ? f.me : { ...f.page(), items: f.page().items.map(item => ({ ...item, read: false })) } }));
@@ -64,25 +55,6 @@ it("a source read changing identity during Check cannot settle a press", async (
  const f = fixture();f.record();f.read();
  f.request.mockImplementation(async input => { if (input.path !== "/v1/app/me") f.query.setQueryData(["queue", "identity"], meFixture({ developer: { ...f.me.developer, id: "b".repeat(64) } }));return { status: 200, body: input.path === "/v1/app/me" ? f.me : f.page() }; });
  await f.check();expect(localStorage.getItem(f.key)).not.toBeNull();
-});
-it("a Check cannot settle a send still in flight", async () => {
- const f = fixture();let release!: () => void;const hold = new Promise<void>(resolve => { release = resolve; });
- f.request.mockImplementation(async input => { if (input.method !== "GET") { await hold;return { status: 503, body: {} }; }return { status: 200, body: input.path === "/v1/app/me" ? f.me : f.page() }; });
- const sent = f.api.transport.request(f.input);await waitFor(() => expect(f.writes()).toHaveLength(1));f.read();await f.check();expect(localStorage.getItem(f.key)).not.toBeNull();release();await expect(sent).rejects.toBeTruthy();
-});
-it.each(["checks", "time"])("shared unknown exit after %s keeps the lock and Check available", async mode => {
- const f = fixture();f.record();
- if (mode === "time") { const entry = JSON.parse(localStorage.getItem(f.key)!) as { startedAt: string };entry.startedAt = new Date(Date.now() - 600001).toISOString();localStorage.setItem(f.key, JSON.stringify(entry)); }
- const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: f.query, children: h(MemoryRouter, { children: h(QueueActions, { children: null }) }) }) }));close.push(() => view.unmount());
- const check = await screen.findByRole("button", { name: "Check current state" });
- if (mode === "checks") for (let i = 0; i < 3; i++) { await act(async () => { fireEvent.click(check);await new Promise(resolve => setTimeout(resolve, 20)); });if (i < 2) expect(screen.queryByRole("link", { name: "Open the task to check" })).toBeNull(); }
- expect((await screen.findByRole("link", { name: "Open the task to check" })).getAttribute("href")).toBe("/app/inbox");
- expect(localStorage.getItem(f.key)).not.toBeNull();expect((check as HTMLButtonElement).disabled).toBe(false);expect(f.writes()).toHaveLength(0);
-});
-it("later reads settle pending without another press", async () => {
- const f = fixture();f.record();const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: f.query, children: h(MemoryRouter, { children: h(QueueActions, { children: null }) }) }) }));close.push(() => view.unmount());
- await screen.findByRole("button", { name: "Check current state" });await act(async () => { await new Promise(resolve => setTimeout(resolve, 30));f.read();f.seed(); });
- await waitFor(() => expect(localStorage.getItem(f.key)).toBeNull());expect(f.writes()).toHaveLength(0);
 });
 it.each(["error", "fetchFailureReason"])("StaleReads excludes access-ended %s even with retained observed data", field => {
  const query = createQueryClient(), key = ["supplementary"], observer = new QueryObserver(query, { queryKey: key, enabled: false });

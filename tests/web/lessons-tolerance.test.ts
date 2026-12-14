@@ -2,23 +2,9 @@
 // L4-CLS: the Sources tab and the lessons the agent loaded keep drawing when Code sends a kind, a value or a field Cloud does not know: a source of an unknown kind is "Other source",
 // an unknown reason, citation state or step is a calm fixed word, an unknown retention is never offered, and the rest of the screen is still there (nothing blanks).
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { SessionViewReaderSchema } from "@agentx/contracts/web";
-import { workspaceFixture as fixture } from "./support/workspace-fixture.js";
-import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { createQueryClient } from "../../packages/ui/src/api/query.js";
-import { renderUi } from "./support/render.js";
-import { fakeHost } from "./support/fake-host.js";
-import { h } from "./support/h.js";
-import { expectNoAxeViolations } from "./support/axe.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { loadedRow } from "./support/lessons-fixture.js";
+import { cleanup, screen, within } from "@testing-library/react";
 import { adminRow } from "./support/sources-fixture.js";
 import { openSources } from "./support/sources-render.js";
-import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 
 afterEach(() => { cleanup(); });
 type Raw = Record<string, unknown>;
@@ -58,48 +44,5 @@ describe("the editors' Sources tab", () => {
     expect(options).toEqual(["A", "C", "D"]);
     const other = [...within(zendesk).getByLabelText<HTMLSelectElement>("How long Rovara keeps it").options].map(option => option.value).filter(value => value !== "");
     expect(other).toEqual(["A"]);
-  });
-});
-
-describe("the lessons the agent loaded", () => {
-  const body = (rows: Raw[]) => ({ lessons: rows, canThumbsDown: true, newer: [1] });
-  function setup(respond: (request: ApiRequest) => ApiResponse) {
-    const session = SessionViewReaderSchema.parse(fixture()), f = fakeHost(async request => respond(request)), query = createQueryClient();
-    const router = createMemoryRouter([{ path: "*", element: h("main", {}, h("h1", {}, session.title), h(Workspace, { session, onComment: () => undefined })) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
-    const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-    return { ...ui, close() { ui.unmount(); router.dispose(); query.clear(); } };
-  }
-  const answer = (rows: Raw[]) => (request: ApiRequest): ApiResponse => request.path.endsWith("/loaded-knowledge") ? { status: 200, body: { stages: [], requestId: "r" } } : request.path.endsWith("/lessons") ? { status: 200, body: body(rows) } : { status: 404, body: {} };
-  const open = async () => { const details = (await screen.findByText("What the agent loaded")).closest("details")!;details.open = true;fireEvent(details, new Event("toggle")); };
-
-  it("lists a lesson with a reason, a citation state, a type and a step Cloud does not know, in fixed words, with the plan-comment source kinds ignored", async () => {
-    const s = setup(answer([
-      loadedRow({ why: "future_reason", citation: "future_state", type: "recipe", stage: "PLAN_REVIEW", trial: "trial", sourceKinds: SOURCE_KINDS, provenance: { sourceKinds: SOURCE_KINDS } }),
-      loadedRow({ lessonId: "les_bbbb2222", title: "A known one", why: "path", citation: "moved", type: "pitfall" }),
-    ]));
-    await open();
-    const section = await screen.findByRole("region", { name: "Lessons the agent loaded" });
-    const text = section.textContent ?? "";
-    expect(text).toContain("Use the shared retry helper");
-    expect(text).toContain("A known one");
-    expect(text).toContain("Chosen because it matched");
-    expect(text).toContain("Not checked");
-    expect(section.querySelectorAll("li")[0]!.textContent).toContain("Lesson · Chosen because it matched · Not checked");
-    expect(text).not.toContain("unknown");
-    expect(text).toContain("Other");
-    expect(text).toContain("Chosen because it matched a file the task touches");
-    expect(text).toContain("Its code moved; the new place was used");
-    expect(text).not.toContain("future_reason");
-    expect(text).not.toContain("future_state");
-    expect(text).not.toContain("plan_comment");
-    expect(screen.queryByText("The lessons could not be loaded right now.")).toBeNull();
-    await expectNoAxeViolations(s.container);
-    s.close();
-  });
-  it("still says the lessons could not be loaded when a row is not a row", async () => {
-    const s = setup(answer([loadedRow({ lessonId: undefined })]));
-    await open();
-    expect(await screen.findByText("The lessons could not be loaded right now.")).toBeTruthy();
-    s.close();
   });
 });

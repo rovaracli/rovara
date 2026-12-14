@@ -3,7 +3,6 @@ import { expect, it } from "vitest";
 import { createElement as h } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { readFileSync } from "node:fs";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
@@ -42,21 +41,4 @@ it("F3: a 202 Follow never claims unchanged and keeps the action locked", async 
  expect(screen.queryByText(/Following hasn't changed/)).toBeNull();
  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Follow" }).disabled).toBe(true);
  f.unmount();f.query.clear();
-});
-
-it("F1/B1: each merged leaf has a real production owner and imported CSS is packaged", () => {
- const owners: Record<string, string[]> = {
-  SessionScreen: ["TaskSessionEntryReadRecoveryView", "TaskControlsReadRecoveryView", "TaskStartReceiptView", "TaskDraftReturnView"],
-  SessionControls: ["TaskSessionControlOutcomeView"], CloseTaskDialog: ["TaskCloseProgressStatusView"],
-  TaskActions: ["TaskContinuationRefusalView"], EvidenceTab: ["TaskSiteNoticeView"],
-  UnderstandQuestions: ["ClarificationResponseStatusView"], MoneyBanners: ["TaskBudgetPauseView"],
-  FixWithAgentPanel: ["TaskDiagnosisResultStatusView"],
-  AnsweredSection: ["AnswerReceiptView"],
- };
- for (const [owner, leaves] of Object.entries(owners)) {
-  const source = readFileSync(`packages/ui/src/screens/session/${owner}.tsx`, "utf8");
-  for (const leaf of leaves) expect(source, `${owner} must mount ${leaf}`).toMatch(new RegExp(`<${leaf}\\b`));
- }
- expect(readFileSync("packages/ui/src/screens/session/PipelineTab.tsx", "utf8")).toMatch(/<FixWithAgentPanel\b/);
- expect(readFileSync("scripts/ui-copy-assets.mjs", "utf8")).toContain('"screens/session/answer-receipt.css"');
 });

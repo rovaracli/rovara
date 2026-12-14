@@ -180,6 +180,63 @@ export declare const ProofPackV3Schema: z.ZodObject<{
         skipRise: z.ZodNullable<z.ZodNumber>;
         lostTests: z.ZodNullable<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>;
+    commandRuns: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        side: z.ZodEnum<{
+            head: "head";
+            base_with_new_tests: "base_with_new_tests";
+            base_control: "base_control";
+        }>;
+        exitCode: z.ZodNullable<z.ZodNumber>;
+        report: z.ZodDiscriminatedUnion<[z.ZodObject<{
+            state: z.ZodLiteral<"read">;
+            kind: z.ZodEnum<{
+                junit: "junit";
+                "vitest-json": "vitest-json";
+                "jest-json": "jest-json";
+                "go-json": "go-json";
+                trx: "trx";
+                "rspec-json": "rspec-json";
+                "libtest-json": "libtest-json";
+            }>;
+            source: z.ZodEnum<{
+                rovara_flag: "rovara_flag";
+                customer_flag: "customer_flag";
+                default_folder: "default_folder";
+            }>;
+            totals: z.ZodObject<{
+                passed: z.ZodNumber;
+                failed: z.ZodNumber;
+                skipped: z.ZodNumber;
+                error: z.ZodNumber;
+            }, z.core.$strict>;
+            tests: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                status: z.ZodEnum<{
+                    error: "error";
+                    skipped: "skipped";
+                    failed: "failed";
+                    passed: "passed";
+                }>;
+                message: z.ZodOptional<z.ZodString>;
+            }, z.core.$strict>>;
+            truncated: z.ZodBoolean;
+            digest: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            state: z.ZodLiteral<"none">;
+            reason: z.ZodEnum<{
+                unreadable: "unreadable";
+                timed_out: "timed_out";
+                not_written: "not_written";
+                no_runner_report: "no_runner_report";
+                flag_not_added: "flag_not_added";
+                flag_refused: "flag_refused";
+                output_cut: "output_cut";
+                disagrees_with_exit: "disagrees_with_exit";
+                stale_files: "stale_files";
+            }>;
+        }, z.core.$strict>], "state">;
+    }, z.core.$strict>>>;
 }, z.core.$strict>;
 export type ProofPackV3 = z.infer<typeof ProofPackV3Schema>;
 /**

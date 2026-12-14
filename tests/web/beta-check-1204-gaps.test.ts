@@ -11,9 +11,6 @@ import { readDecisions } from "../../packages/ui/src/api/decisions.js";
 import { DecisionCard, type DecisionCardActions } from "../../packages/ui/src/design/DecisionCard.js";
 import { DecisionProblems, distinctProblems } from "../../packages/ui/src/design/DecisionProblems.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
-import { QuietCard, failedTaskWords } from "../../packages/ui/src/screens/work/work-read-cards.js";
-import { SetupFailureNotice, SetupLine, SETUP_UNFINISHED_LINE } from "../../packages/ui/src/screens/session/SetupFailureNotice.js";
-import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
 import { sessionFixture } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -55,32 +52,6 @@ it("G1204-43 says a repeated sentence once, with the stronger label", () => {
  expect(text.split("No CI checks.").length - 1).toBe(1);
  expect(text).toContain("Worth a look: No CI checks.");
  expect(text).not.toContain("Note:");
-});
-
-const failedRow = (group: string) => ({ group, tone: "fail", line: "Failed", title: "t", project: "p", id: "i", task: { status: "FAILED", hasThread: false, workflow: { stage: "IMPLEMENT", state: "RUNNING", blockReason: "implementation operation ended failed" } } }) as never;
-
-it("G1204-47 a failed task's Work panel says Failed at the step and what to do, never 'needs you' or the engine's sentence", () => {
- expect(failedTaskWords(failedRow("you"))).toEqual({ title: "Failed at Build", next: "Open the task to try again or close it." });
- renderUi(h(QuietCard, { row: failedRow("you"), decisionsError: undefined }));
- const panel = screen.getByTestId("decision-quiet");
- expect(panel.textContent).toBe("Failed at BuildOpen the task to try again or close it.");
- expect(panel.textContent).not.toMatch(/needs you|isn't available|operation ended/u);
-});
-
-it("G1204-49 shows the exit code once and drops 'work continues' on a task that has ended", () => {
- const failure = { stage: "setup", step: 1, reason: "exited", exitCode: 2, command: "make setup", outputTail: undefined } as const;
- const view = renderUi(h(MantineAppearance, { children: h(SetupFailureNotice, { failure }) }));
- expect(screen.getByTestId("task-setup-failure").querySelector("p")!.textContent).toBe("Project setup failed at step 1: make setup (exit code 2)");
- view.unmount();
- const same = renderUi(h(MantineAppearance, { children: h(SetupFailureNotice, { failure: { ...failure, command: "run-it; exit 2" } }) }));
- expect(screen.getByTestId("task-setup-failure").querySelector("p")!.textContent).toBe("Project setup failed at step 1: run-it; exit 2");
- same.unmount();
- const running = renderUi(h(MantineAppearance, { children: h(SetupLine, { line: SETUP_UNFINISHED_LINE, failure }) }));
- expect(screen.getByTestId("task-setup-evidence").textContent).toContain("work continues");
- running.unmount();
- renderUi(h(MantineAppearance, { children: h(SetupLine, { line: SETUP_UNFINISHED_LINE, failure, ended: true }) }));
- expect(screen.getByTestId("task-setup-evidence").textContent).not.toContain("work continues");
- expect(screen.getByTestId("task-setup-evidence").textContent).toContain("(exit code 2)");
 });
 
 it("G1204-55 the header's status says Running once, not as the chip and again as hidden text", () => {

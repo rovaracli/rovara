@@ -15,7 +15,7 @@ import { CARD_WORDS } from "./plan-card.js";
 import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type FormAnswers, type FormField, type FormValues } from "./form-spec.js";
 import { FormFields } from "./FormFields.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
-import { PROOF_WORDS, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
+import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -122,7 +122,8 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  const formGiven = formError ? form?.() : undefined, shownError = formError && (formGiven === undefined || !("missing" in formGiven)) ? undefined : error;
  // A confirm asks only for what the press did not already carry: the inputs the button's own form holds now (the merge's tick, "Approve anyway"'s reason) and the ones its last press already sent. Code repeats the move's whole form with its confirm; those answers are given, so the confirm box never asks for them a second time.
  const carried = (() => { const given = held?.kind === "confirm" ? form?.() : undefined;return new Set([...sent, ...(given !== undefined && "values" in given ? Object.keys(given.values) : [])]); })();
- const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id)) : [];
+ // A per-item field (each finding's Fix or Accept) is answered by its items' own values, keyed by their ids: when the press carries those, Code's repeat of the field is not drawn a second time.
+ const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id) && !(field.kind === "per-item" && field.items.some(item => carried.has(item.id)))) : [];
  async function go(confirmedAsked = false, answers: FormAnswers = confirmAnswers) {
   // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
   if (form === undefined && needsWords(action)) { onWords();return; }
@@ -358,7 +359,7 @@ export function Kicker({ tone, testId, children }: { tone: string; testId: strin
 }
 
 /** A box on the task page: a raised, bordered panel with a coloured edge for a tone that needs the reader. */
-const boxProps = (tone: string) => { const edge = TONE_COLOR[tone];return { bg: "var(--rv-bg-raised)", bdrs: "md", style: { border: RULE, borderLeft: edge === undefined ? RULE : `3px solid ${edge}` } } as const; };
+export const boxProps = (tone: string) => { const edge = TONE_COLOR[tone];return { bg: "var(--rv-bg-raised)", bdrs: "md", style: { border: RULE, borderLeft: edge === undefined ? RULE : `3px solid ${edge}` } } as const; };
 
 /**
  * The two-column card of the mocks (01 to 06, 09, 10, 11): what is decided on the left (`head`, then `body`), the decision column on the right (`side`). In the page's normal flow: no max height, no scroll, nothing sticky. The column starts
@@ -391,7 +392,8 @@ export function WhyFold({ words }: { words: string }) {
 export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: () => void }) {
  const approval = view.mergeApproval, rows = approval?.notProven ?? [], lines = proofLinesOf(view.proof), routine = view.mergeAsk === undefined || view.mergeAsk.oneTap;
  const proven = lines.find(line => line.key === "proven"), checks = lines.find(line => line.key === "checks"), shown = proofCounts(view.proof), more = Math.max(0, shown.total - shown.proven - rows.length);
- if (rows.length === 0 && proven === undefined && checks === undefined) return null;
+ const accepted = approval?.acceptedFindings;
+ if (rows.length === 0 && proven === undefined && checks === undefined && accepted === undefined) return null;
  return <Stack gap={8} data-testid="merge-proof" data-tone={approval?.summary?.tone}>
   <Text component="h3" size="sm" fw={600} m={0}>Proof{routine && <Text span inherit fw={400} c="dimmed" style={tabular}> · {proofLine(view.proof)}</Text>}</Text>
   {rows.length > 0 && <Stack component="ul" gap={10} m={0} p={0} aria-label="Not proven" data-testid="merge-not-proven" style={{ listStyle: "none" }}>
@@ -405,13 +407,14 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
   {more > 0 && <Text inherit component="p" c="dimmed">{more} more not shown here.</Text>}
   {proven !== undefined && <Text inherit component="p" m={0}><span aria-hidden="true">{"\u2713"} </span><VisibleText text={proven.text} /></Text>}
   {checks !== undefined && <Text inherit component="p" m={0} c="dimmed" data-mark={checks.mark}><VisibleText text={checks.text} /></Text>}
+  {accepted !== undefined && <Text inherit component="p" m={0} fw={600} data-testid="merge-accepted-findings"><VisibleText text={acceptedFindingsWords(accepted)} /></Text>}
   {usedSandboxAccounts(view.proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
   <Text inherit component="p" c="dimmed" m={0}><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>Every requirement with its evidence is in Proof, below</Anchor></Text>
  </Stack>;
 }
 
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words, the proof and the pictures on the left, the decision column on the right (the tick, the buttons, the facts), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
-export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
+export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, onPeople }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** Opens the side panel's People tab: a decision that waits on its owner ends with "See People" (who can let this through?). */ onPeople?: (() => void) | undefined; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
  const primary = view.stop?.action ?? view.action;
  // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones. Every action the view lists is drawn (Stop and Close included): the page never cuts the list, Code bounds it.
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id);
@@ -478,6 +481,6 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
    {!merging && proof && <ProofColumn proof={view.proof} />}
    <FactRows rows={[["Changed", changedWords(view.proof.candidate), "changed"], ["Cost", costColumnWords(view.cost), "cost"]]} />
    {!merging && actions}{note}
-   {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}
+   {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} />{onPeople !== undefined && view.wait?.code === "REVIEW_FINDINGS" && <> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onPeople} data-testid="findings-see-people">See People</Anchor></>}</Text>}
   </>} />;
 }

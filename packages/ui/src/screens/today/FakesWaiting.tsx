@@ -5,18 +5,14 @@ import { Text } from "@mantine/core";
 import { useDecisions } from "../../api/decisions.js";
 import { DecisionList } from "../home/NeedsYou.js";
 import { useNav } from "../account/use-nav.js";
+import { administersAnything } from "./administers.js";
 
 export const FAKES_WORDS = { title: "Fakes waiting for you", note: "Rovara drafted these answers for outside services your tasks call. Tasks use them in place of the real service once you approve them." } as const;
 
-/**
- * Who may approve a fake is Code's call: Code's list of decisions holds a fake only for a person who may decide it (a company owner or admin, or the administrator of that project). The list is a heavy read, so it is asked only of a person Code's own
- * nav marks as one of those: a company owner or admin, or a maintainer of any project (`projects[].myRole`, the project's administrator). What the list holds is then drawn as sent; nothing here decides whether a fake is shown.
- */
-const mayDecideFakes = (nav: ReturnType<typeof useNav>): boolean => nav !== undefined && (nav.me.orgRole === "owner" || nav.me.orgRole === "admin" || nav.projects.some(project => project.myRole === "maintainer"));
-
+/** Who may approve a fake is Code's call: Code's list of decisions holds a fake only for a person who may decide it. The list is a heavy read, so it is asked only of a person Code's own nav marks as one who administers something (`administersAnything`); what the list holds is then drawn as sent. */
 export function FakesWaiting() {
  const nav = useNav();
- return mayDecideFakes(nav) ? <FakesList /> : null;
+ return administersAnything(nav) ? <FakesList /> : null;
 }
 
 function FakesList() {
