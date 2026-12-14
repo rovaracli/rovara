@@ -256,7 +256,8 @@ describe("recording a Cloud action", () => {
       "agent_ai.endpoint.connected", "agent_ai.endpoint.removed", "agent_ai.endpoint.rotated",
       "agent_ai.source.changed",
       // "company.task_limit.changed" was added on purpose (owner decisions 2026-12-06, cost controls): a change of a task limit.
-      "company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.signin_client.changed", "company.task_limit.changed",
+      // "company.rovara_ai_allowance.changed" was added on purpose (AI-ALLOWANCE 1214): Rovara's operator set a company's one-time Rovara AI allowance; only an operator records it.
+      "company.budget.changed", "company.invite.created", "company.invite.revoked", "company.rovara_ai_allowance.changed", "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.signin_client.changed", "company.task_limit.changed",
       "hook.decide.answered", "hook.decide.unanswered", "hook.start.answered", "hook.start.unanswered", "hook.values.answered", "hook.values.unanswered",
       "install.rovara_ai.changed",
       "learning_ai.key.connected", "learning_ai.key.removed", "learning_ai.key.rotated", "learning_ai.vertex.connected", "learning_ai.vertex.removed", "learning_ai.vertex.rotated",
@@ -268,8 +269,11 @@ describe("recording a Cloud action", () => {
       "task.findings.accepted",
     ]);
     const store = new LocalCloudAuditStore();
-    const companyActions = CLOUD_AUDIT_ACTIONS.filter(action => action !== "install.rovara_ai.changed");
+    const operatorOnly: readonly string[] = ["install.rovara_ai.changed", "company.rovara_ai_allowance.changed"];
+    const companyActions = CLOUD_AUDIT_ACTIONS.filter(action => !operatorOnly.includes(action));
     for (const action of companyActions) await recordCloudAction(store, { ...input, action }, clockAt(BASE));
+    // The operator's company action is not a person's to record.
+    await expect(recordCloudAction(store, { ...input, action: "company.rovara_ai_allowance.changed" }, clockAt(BASE))).rejects.toBeInstanceOf(AuditRecordRefused);
     expect((await store.read(ACME, { max: 50 })).rows).toHaveLength(companyActions.length);
     await expect(recordCloudAction(store, { ...input, action: "task.approved" as never }, clockAt(BASE))).rejects.toBeInstanceOf(AuditRecordRefused);
   });

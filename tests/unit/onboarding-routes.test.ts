@@ -190,6 +190,30 @@ describe("creating a company (DEC 254a)", () => {
     expect(JSON.stringify(made)).not.toContain("private store failure");
   });
 
+  // AI-ALLOWANCE 1214: a new company gets the install's one-time Rovara AI allowance ($50 by default), written once at creation and never over one already there.
+  it("saves the install's one-time Rovara AI allowance for the new company, and never replaces one that is there", async () => {
+    const w = world();
+    expect((await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(201);
+    expect(await w.store.rovaraAiAllowance(B)).toMatchObject({ companyId: B, allowanceUsdMicros: 50_000_000, version: 1, updatedBy: "system:new-company-default" });
+    const kept = world();
+    kept.store.setRovaraAiAllowanceItem(B, { companyId: B, allowanceUsdMicros: 200_000_000, version: 3, updatedAt: "2026-12-14T00:00:00.000Z", updatedBy: "arn:aws:iam::123456789012:user/operator" });
+    expect((await kept.api(await kept.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(201);
+    expect(await kept.store.rovaraAiAllowance(B)).toMatchObject({ allowanceUsdMicros: 200_000_000, version: 3 });
+  });
+
+  it("creates the company even when the allowance cannot be saved, and saves none for an existing company or a refused create", async () => {
+    const failing = world();
+    vi.spyOn(failing.store, "createRovaraAiAllowance").mockRejectedValue(new Error("private store failure"));
+    const made = await failing.api(await failing.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
+    expect(made).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+    const refused = world();
+    refused.setCreate(() => respond(403, { error: { code: "FORBIDDEN", message: "bad code" } }));
+    expect((await refused.api(await refused.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(403);
+    expect(await refused.store.rovaraAiAllowance(B)).toBeUndefined();
+    // A company that already exists (made before the allowance) is never given one by any read: nothing here backfills.
+    expect(await refused.store.rovaraAiAllowance(A)).toBeUndefined();
+  });
+
   it("refuses a body that doesn't read, or names a company, before asking Code", async () => {
     const w = world();
     const nova = await w.signIn();

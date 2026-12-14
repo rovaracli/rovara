@@ -15,6 +15,7 @@ import { LEARNING_AI_ROUTES } from "./learning-ai-routes.js";
 import { AGENT_AI_ROUTES } from "./agent-ai-routes.js";
 import { MODEL_SOURCES_ROUTES } from "./model-sources-routes.js";
 import { SPEND_ROUTES } from "./spend-routes.js";
+import { AI_ALLOWANCE_ROUTES } from "./ai-allowance-routes.js";
 import { SPEND_LIMIT_ROUTES } from "./spend-limits-routes.js";
 import { BEDROCK_BYO_ROUTES } from "./bedrock-byo-routes.js";
 import { ROUTES, type OrgView, type Route, type RouteAnswer } from "./routes.js";
@@ -169,7 +170,7 @@ const signInAgain = () => json(401, { error: { code: "AUTH_REQUIRED", message: "
 
 /** The handler; it answers undefined for a path that is not Cloud's (the app's pages and assets). */
 export function createCloudHandler(options: CloudHandlerOptions): (request: CloudRequest) => Promise<CloudResponse | undefined> {
-  const routes = options.routes ?? [...ROUTES, ...(options.company === undefined ? [] : [...COMPANY_ROUTES, ...AGENT_AI_ROUTES, ...MODEL_SOURCES_ROUTES, ...SPEND_LIMIT_ROUTES, ...SPEND_ROUTES]), ...(options.productAi === undefined ? [] : [...PRODUCT_AI_ROUTES, ...LEARNING_AI_ROUTES, ...BEDROCK_BYO_ROUTES])];
+  const routes = options.routes ?? [...ROUTES, ...(options.company === undefined ? [] : [...COMPANY_ROUTES, ...AGENT_AI_ROUTES, ...MODEL_SOURCES_ROUTES, ...SPEND_LIMIT_ROUTES, ...SPEND_ROUTES, ...AI_ALLOWANCE_ROUTES]), ...(options.productAi === undefined ? [] : [...PRODUCT_AI_ROUTES, ...LEARNING_AI_ROUTES, ...BEDROCK_BYO_ROUTES])];
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((event) => { console.log(JSON.stringify(event)); });
   const presence = options.presence ?? new LocalPresenceBoard();

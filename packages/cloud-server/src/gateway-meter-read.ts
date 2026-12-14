@@ -22,6 +22,8 @@ const ATTEMPTS = 4;
 const whole = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 export const meterPartition = (issuer: string, companyId: string): string => `${COMPANY_KEY_PREFIX}${JSON.stringify([issuer, companyId])}`;
+/** The allowance row's sort key (the gateway's `ROW#["allowance","rovara_ai"]`). */
+export const allowanceRowSort = `ROW#${JSON.stringify(["allowance", "rovara_ai"])}`;
 export const personMonthSort = (personId: string, month: string): string => `ROW#${JSON.stringify(["person", personId, month])}`;
 
 export class DynamoGatewayMeterReader implements PersonSpendReader {
@@ -61,6 +63,19 @@ export class DynamoGatewayMeterReader implements PersonSpendReader {
     const row = rows[0];
     if (rows.length !== 1 || row === undefined || row["pk"] !== pk || row["sk"] !== sk || row["company"] !== companyId || row["item"] !== "company" || !whole(row["spentMicros"]) || !whole(row["reservedMicros"]) || !whole(row["committed"]) || (row["provisionalMicros"] !== undefined && !whole(row["provisionalMicros"]))) throw new Error("meter unavailable");
     return { spentMicros: row["spentMicros"], reservedMicros: row["reservedMicros"], committed: row["committed"], ...(row["provisionalMicros"] === undefined ? {} : { provisionalMicros: row["provisionalMicros"] as number }) };
+  }
+
+  /**
+   * AI-ALLOWANCE 1214: what the company has used of its one-time Rovara AI allowance: the gateway meter's lifetime allowance row (Rovara Code's meter.ts ALLOWANCE_ROW_PARTS, no month), one exact key with the web stack's GetItem
+   * grant on company keys. Settled spend; an absent row is nothing used yet. A row that is not exactly this company's allowance row, or whose amounts are not whole numbers, throws (never drawn as $0).
+   */
+  async rovaraAllowanceSpent(companyId: string): Promise<number> {
+    if (!COMPANY_ID.test(companyId)) throw new Error("meter unavailable");
+    const pk = meterPartition(this.issuer, companyId), sk = allowanceRowSort;
+    const row = (await this.db.send(new GetCommand({ TableName: this.table, Key: { pk, sk }, ConsistentRead: true }))).Item;
+    if (row === undefined) return 0;
+    if (row["pk"] !== pk || row["sk"] !== sk || row["company"] !== companyId || row["item"] !== "allowance" || !whole(row["spentMicros"]) || !whole(row["reservedMicros"]) || !whole(row["committed"])) throw new Error("meter unavailable");
+    return row["spentMicros"];
   }
 
   /** Existing BatchGet permission, same company partition; missing rollout field stays unknown. */

@@ -8,6 +8,7 @@
 //   COMPANY#<org_…>             PENDING                     a settings change waiting for a second admin (`pendingUntil`; TTL after)
 //   COMPANY#<org_…>             PROFILE                     name and plan; `version` guards writes
 //   COMPANY#<org_…>             AGENT_AI                    which AI the company's agents use (DEC 240; the model gateway reads it); `version` guards writes
+//   COMPANY#<org_…>             ROVARA_AI_ALLOWANCE         the company's one-time Rovara AI allowance (AI-ALLOWANCE 1214; the gateway reads it): written once at creation, changed only by the operator tool
 //   COMPANY#<org_…>             SPEND_LIMIT#PROJECT#<name>  a project's monthly limit over the company default (lead 3 B1; the gateway reads it); `version` guards writes
 //   COMPANY#<org_…>             SPEND_LIMIT#PERSON#<id>     a person's monthly limit, the same
 //   COMPANY#<org_…>             INVITE#<invite id>          an invite; `revision` and `inviteState` guard writes
@@ -24,7 +25,7 @@ import { createHash } from "node:crypto";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import {
-  COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, KEY_TEST_PROJECT, KEY_TEST_PROVIDERS, validKeyTest, type KeyTest, type KeyTestProvider, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
+  ROVARA_AI_ALLOWANCE_SORT_KEY, allowanceOfItem, validAllowanceMicros, type RovaraAiAllowance, COMPANY_ID, CompanyStoreConflict, INVITES_READ_MAX, KEY_TEST_PROJECT, KEY_TEST_PROVIDERS, validKeyTest, type KeyTest, type KeyTestProvider, SPEND_LIMIT_KINDS, SPEND_LIMIT_SORT_PREFIX, sameInvite, validAgentAiFallback, validAgentAiSource, validGithubUserId, validHookInstall, validSpendLimit, type CompanyTrial, type TrialUnlock,
   type AgentAiChoice, type AgentAiSource, type CompanyProfile, type CompanyStore, type HookInstall, type InviteRecord, type InviteState, type PendingSettingsChange, type SpendLimit, type SpendLimitBasis, type SpendLimitKind, type SpendLimitList, type StoredSettings,
 } from "./company-store.js";
 import type { CompanySettings } from "./company-settings.js";
@@ -192,6 +193,27 @@ export class DynamoCompanyStore implements CompanyStore {
     if (item.fallback !== undefined && !validAgentAiFallback(item.fallback, item.source)) throw new Error("agent ai choice unreadable");
     const fallback = item.fallback === undefined || item.fallback.length === 0 ? undefined : (item.fallback as string[]).slice() as AgentAiSource[];
     return { companyId, source: item.source, version: item.version, updatedAt: item.updatedAt, updatedBy: item.updatedBy, ...(fallback === undefined ? {} : { fallback }) };
+  }
+
+  async rovaraAiAllowance(companyId: string): Promise<RovaraAiAllowance | undefined> {
+    const read = allowanceOfItem(await this.get(company(companyId), ROVARA_AI_ALLOWANCE_SORT_KEY), companyId);
+    if (read === null) throw new Error("rovara ai allowance unreadable");
+    return read;
+  }
+
+  async createRovaraAiAllowance(allowance: Omit<RovaraAiAllowance, "version">): Promise<boolean> {
+    if (!validAllowanceMicros(allowance.allowanceUsdMicros)) throw new Error("invalid rovara ai allowance");
+    try {
+      await this.db.send(new PutCommand({
+        TableName: this.table, ConditionExpression: "attribute_not_exists(pk)",
+        Item: { pk: company(allowance.companyId), sk: ROVARA_AI_ALLOWANCE_SORT_KEY, companyId: allowance.companyId, allowanceUsdMicros: allowance.allowanceUsdMicros, version: 1, updatedAt: allowance.updatedAt, updatedBy: allowance.updatedBy },
+      }));
+      return true;
+    } catch (error) {
+      // One already there is kept as it is (an operator's amount is never replaced by the default).
+      if (conflicted(error)) return false;
+      throw error;
+    }
   }
 
   async putAgentAi(choice: Omit<AgentAiChoice, "version">, expectedVersion: number): Promise<number> {

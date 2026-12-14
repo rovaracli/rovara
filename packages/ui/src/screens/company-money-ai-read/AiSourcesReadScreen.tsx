@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Text } from '@mantine/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { servedReadState } from '../../api/served-read.js';
@@ -23,6 +23,9 @@ import { ConnectAi, SpendingSection, agentAiReader } from './SpendingParts.js';
 import { AGENT_AI_PATH } from '../../api/admin-agent-ai.js';
 import { STEP_NAMES } from "../../text/step-names.js";
 import { ENGINE_MODEL_PATH, readEngineModel } from '../../api/ai-spend.js';
+import { AllowanceLine } from '../../shell/AllowanceBanner.js';
+import { useAppHost } from '../../host.js';
+import { createApiClient } from '../../api/client.js';
 /** The board's "Change a model": one dialog with the company model, each step's model and the learning model. Same handlers and refusals as the live page; the choices read as model names. */
 function ChangeModel({ orgId, developerId, role, company, label = 'Change a model' }: { orgId: string; developerId: string; role: 'owner' | 'admin' | 'member'; company: string; label?: string }) {
  return <Dialog title="Change a model" description="Choose a model for the company, for one step or for learning, then save it. A running task keeps its model until its next AI call." trigger={<Button>{label}</Button>}>
@@ -59,6 +62,7 @@ function ModelsOffered({ models, sourceCount }: { models: UseQueryResult<AgentMo
 }
 /** The board's "AI": the sources in the order Rovara tries them, the models on offer, and the model each step uses now. */
 export function AiSourcesReadScreen() {
+ const allowanceHost = useAppHost(), allowanceApi = useMemo(() => createApiClient(allowanceHost), [allowanceHost]);
  const { orgId, developerId, role, company, phone = false } = useAdminContext(), client = useQueryClient(), stepScope = useModelScope('step-models-page', orgId, developerId, role);
  const sources = useMoneyAiRead('sources', '/v1/app/org/model-sources', sourcesReader(orgId, developerId));
  const models = useMoneyAiRead('models', STEP_MODELS_PATH, stepModelsReader);
@@ -103,6 +107,7 @@ export function AiSourcesReadScreen() {
   {loaded === undefined || status === undefined ? plain : <PageHeader title="AI and spending" breadcrumbs={crumbs} meta={<span className="g2-inline">{counts === undefined && <><span>Status</span>{status.chip === null ? <Unknown /> : <FactChip icon="tick">{status.chip}</FactChip>}</>}<span>{counts !== undefined ? readAt : `${status.summary}${readAt === '' ? '' : ` · ${readAt}`}`}</span></span>} focusOnMount />}
   <ReadSurface reads={[sources, models]}>
   <div id="ai-connections">
+   <AllowanceLine get={(path, reader) => allowanceApi.get(path, reader)} />
    <SourcesCard snapshot={loaded} actions={<><ConnectAi />{loaded === undefined || sources.isError ? undefined : phone ? <Text size="sm" c="dimmed" role="note" p="sm" style={{ border: "1px dashed var(--rv-border-medium)", borderRadius: "var(--rv-radius-sm)" }} data-testid="needs-larger-sources">Changing the order of AI sources needs a larger screen: you check the new order against the old one side by side.</Text> : <SourceOrderEditor label="Change order" available={!sources.isFetching && loaded.revision !== undefined && loaded.revision < Number.MAX_SAFE_INTEGER && loaded.sources.some(item => item.available)} />}</>}>
     <ReadState read={sources} label="AI sources" scope="section">{data => <>
      <SourcesBody snapshot={data} />

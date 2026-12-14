@@ -9,6 +9,8 @@ import { isDeployedEnvironment } from "./sessions.js";
 /** The Cloud actions that are recorded. Each is a name the audit list's `action` filter can match, exactly or by family (`hook.*`). */
 export const CLOUD_AUDIT_ACTIONS = Object.freeze([
   "install.rovara_ai.changed",
+  // AI-ALLOWANCE 1214: Rovara's operator set a company's one-time Rovara AI allowance (rovara-ai-allowance-operator.ts). The only company-scoped action an operator records.
+  "company.rovara_ai_allowance.changed",
   "company.rules.changed", "company.rules.proposed", "company.rules.withdrawn", "company.invite.created", "company.invite.revoked", "company.budget.changed", "company.task_limit.changed", "company.signin_client.changed",
   "product_ai.key.connected", "product_ai.key.rotated", "product_ai.key.removed", "product_ai.eval_budget.changed", "product_ai.eval_approval.recorded", "product_ai.eval_approval.withdrawn",
   "product_ai.vertex.connected", "product_ai.vertex.rotated", "product_ai.vertex.removed", "product_ai.bedrock.connected", "product_ai.bedrock.rotated", "product_ai.bedrock.linked", "product_ai.bedrock.removed", "product_ai.endpoint.connected", "product_ai.endpoint.rotated", "product_ai.endpoint.removed", "product_ai.eval_approvals.withdrawn_for_member",
@@ -118,7 +120,9 @@ export function buildAuditRecord(input: CloudActionInput, now: Date): CloudAudit
   const refuse = (what: string): never => { throw new AuditRecordRefused(`the audit record is not valid: ${what}`); };
   const companyId = checkedAuditScope(input.companyId);
   const install = companyId === INSTALL_AI_AUDIT_SCOPE;
-  if (install !== (input.action === "install.rovara_ai.changed") || (install && (input.actor.type !== "operator" || input.actor.developerId !== "operator")) || (!install && input.actor.type === "operator")) refuse("scope");
+  // The operator's actions are exactly two, each by the operator only: the install pause (install scope) and a company's Rovara AI allowance (that company's scope). No other record may name an operator.
+  const operatorAction = install || input.action === "company.rovara_ai_allowance.changed";
+  if (install !== (input.action === "install.rovara_ai.changed") || (operatorAction && (input.actor.type !== "operator" || input.actor.developerId !== "operator")) || (!operatorAction && input.actor.type === "operator")) refuse("scope");
   if (!(CLOUD_AUDIT_ACTIONS as readonly string[]).includes(input.action)) refuse("action");
   const time = now.getTime();
   if (Number.isNaN(time) || time < AUDIT_EARLIEST_MS) refuse("time");

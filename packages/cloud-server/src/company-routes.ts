@@ -40,6 +40,13 @@ export interface CompanyBackend {
   rovaraAiExempt?: ReadonlySet<string>;
   /** The model gateway's person-month spend (people-limits-routes.ts). Absent: People and limits answers 501. */
   peopleSpend?: PersonSpendReader;
+  /**
+   * AI-ALLOWANCE 1214: the one-time Rovara AI allowance a NEW company gets (CLOUD_ROVARA_AI_ALLOWANCE_USD, company-store.ts rovaraAiAllowanceDefault), in micro-dollars; null: the install's default is off (none saved).
+   * Absent: the default ($50).
+   */
+  rovaraAiAllowanceMicros?: number | null;
+  /** AI-ALLOWANCE 1214: what the company has used of its allowance (the gateway meter's allowance row, gateway-meter-read.ts). Absent: the allowance read answers the amount with no spend figure. */
+  allowanceSpend?: { rovaraAllowanceSpent(companyId: string): Promise<number> };
 }
 
 /** Code's pre-approval routes (contract v0 `company.preapprovals.create` and `.withdraw`). */

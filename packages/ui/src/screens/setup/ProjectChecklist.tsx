@@ -15,6 +15,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { StatusPill } from "../../design/StatusDot.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { CompanySetupLine } from "./CompanySetupLine.js";
+import { ChooseAiRow } from "./ChooseAiRow.js";
 import { lastRunFailure, lastRunLine } from "./setup-run-words.js";
 import { useSlackRowBody } from "../connect/SlackConnect.js";
 import "./checklist.css";
@@ -109,6 +110,8 @@ export function ProjectChecklist({ project, place = "project", canStartWork, has
     <p data-testid="checklist-ai-needs-you"><strong>{AI_NEEDS_YOU}</strong></p>
     {admin ? <p><Link className="rv-button rv-button-primary" to="/app/admin/agent-ai">Connect an AI</Link></p> : <p className="rv-muted">Ask your company's admins to connect an AI key or choose Rovara's AI.</p>}
    </Row>}
+   {/* AI-ALLOWANCE 1214: choosing the AI is a visible step for an owner or admin, never one that counts toward progress or holds a start. */}
+   {admin && <ChooseAiRow />}
    {/* AUTH-P1 (item 19): Slack is an optional row here, for an owner or admin, until a workspace is connected. It is not one of the rows that count. */}
    {admin && <SlackRow />}
    <Row name="invites" state={data.invites.state} open={open("invites")}>
