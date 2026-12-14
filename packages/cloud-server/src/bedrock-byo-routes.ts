@@ -16,6 +16,7 @@
 // app's signed-write path. Each saved change is audited. The agents use the connection only when the admin also picks "your own
 // Bedrock" under AI for your agents (agent-ai-routes.ts): one first choice; the only fallback is the company's own saved order (DEC 254zzz84(4), model-sources-routes.ts).
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
+import { adoptConnectedAccount, withAdopted } from "./agent-ai-adopt.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import type { ProductAiErrorCode, ProductAiView } from "./product-ai-routes.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
@@ -206,7 +207,9 @@ async function putBedrock(context: RouteContext): Promise<RouteAnswer> {
   const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId: BEDROCK_SOURCE_ID, key }) : backend.store.connect({ ...change, sourceId: BEDROCK_SOURCE_ID, provider: "bedrock", key }));
   if ("status" in v) return v;
   await audited(context, who, connected ? "agent_ai.bedrock.rotated" : "agent_ai.bedrock.connected");
-  return ok(view(v));
+  // AI-ALLOWANCE 1214 (owner 12-14): a newly connected own Bedrock becomes the agents' AI when the company chose none other than Rovara's (agent-ai-adopt.ts); a rotation never.
+  const adopted = connected ? undefined : await adoptConnectedAccount(context, who, "bedrock");
+  return withAdopted(ok(view(v)), adopted);
 }
 
 /**

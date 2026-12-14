@@ -47,7 +47,7 @@ export type ConnectionHold = { requestId: string; expectedRevision: number; star
 export function adoptedLineOf(body: unknown): string | undefined {
  const adopted = body !== null && typeof body === "object" ? (body as { agentAiAdopted?: unknown }).agentAiAdopted : undefined;
  const words = adopted !== null && typeof adopted === "object" ? (adopted as { words?: unknown }).words : undefined;
- return typeof words === "string" && /^Your agents now use (?:Anthropic|OpenAI|OpenRouter)\.$/u.test(words) ? words : undefined;
+ return typeof words === "string" && /^Your agents now use (?:Anthropic|OpenAI|OpenRouter|your own Bedrock)\.$/u.test(words) ? words : undefined;
 }
 
 // Bedrock and credential forms use the same live company/person/admin check, never a cached identity.

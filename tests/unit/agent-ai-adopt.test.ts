@@ -68,9 +68,39 @@ describe("connecting the company's own AI makes it the agents' AI", () => {
     expect(await w.companies.agentAi(A)).toBeUndefined();
   });
 
-  it("a connected own Bedrock is never adopted (DEC 254zzz525: only an explicit save chooses it)", async () => {
-    const { AGENT_SOURCE_OF_ACCOUNT } = await import("../../packages/cloud-server/src/agent-ai-adopt.js");
-    expect(AGENT_SOURCE_OF_ACCOUNT["bedrock"]).toBeUndefined();
+  it("owner 12-14: connecting the company's own Bedrock adopts it too, audited, under the same rules (no other own choice, switched on, never on a rotation)", async () => {
+    const model = "us.anthropic.claude-sonnet-5-5";
+    const bedrock = { bedrock: { setup: async () => undefined, command: () => { throw new Error("not used"); }, presets: () => ({}) }, bedrockCheck: async () => ({ result: "ok" as const, models: { [model]: "ready" as const } }) };
+    const form = (revision: number) => write(revision, { roleArn: "arn:aws:iam::111111111111:role/RovaraBedrockInvoke-test", region: "us-west-2", models: { "claude-sonnet-5-5": model }, allowGlobal: false });
+    // No saved choice (Rovara's default): adopted, audited, the line said.
+    const w = world({ company: true, aiSourceKinds: ALL_KINDS, ...bedrock });
+    const ada = await w.signIn("ada", 30);
+    const connect = await w.call(ada, "PUT", "/org/bedrock", form(0));
+    expect(connect.status).toBe(200);
+    expect(connect.body).toMatchObject({ agentAiAdopted: { source: "bedrock_byo", words: "Your agents now use your own Bedrock." } });
+    expect(adoptedLineOf(connect.body)).toBe("Your agents now use your own Bedrock.");
+    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 1 });
+    expect((await w.audit.read(A, { max: 50 })).rows.filter((r) => r.action === "agent_ai.source.changed").map((r) => [r.subject, r.detail])).toEqual([["agent_ai:bedrock_byo", "connected:own_account"]]);
+    // A rotation (the role was already connected) after a deliberate choice of Rovara: the choice stands.
+    expect((await w.call(ada, "PUT", PATH, { expectedVersion: 1, source: "rovara" })).status).toBe(200);
+    const rotated = await w.call(ada, "PUT", "/org/bedrock", form(1));
+    expect(rotated.status).toBe(200);
+    expect(rotated.body).not.toHaveProperty("agentAiAdopted");
+    expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara", version: 2 });
+    // An explicit choice of another own source stands.
+    const other = world({ company: true, aiSourceKinds: ALL_KINDS, ...bedrock });
+    const ada2 = await other.signIn("ada", 30);
+    await other.call(ada2, "PUT", "/org/learning-ai/key", write(0, { provider: "openai", key: openaiKey() }));
+    const second = await other.call(ada2, "PUT", "/org/bedrock", form(0));
+    expect(second.status).toBe(200);
+    expect(second.body).not.toHaveProperty("agentAiAdopted");
+    expect(await other.companies.agentAi(A)).toMatchObject({ source: "openai_key", version: 1 });
+    // Bedrock not switched on for this install: the role is saved, the choice is unchanged.
+    const off = world({ company: true, aiSourceKinds: new Set(["anthropic", "openai"]), ...bedrock });
+    const ada3 = await off.signIn("ada", 30);
+    const notOn = await off.call(ada3, "PUT", "/org/bedrock", form(0));
+    expect(notOn.body).not.toHaveProperty("agentAiAdopted");
+    expect(await off.companies.agentAi(A)).toBeUndefined();
   });
 
   it("the app shows only the fixed confirmation sentence", () => {

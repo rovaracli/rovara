@@ -10,14 +10,14 @@ import { recordCloudAction } from "./audit-log.js";
 import { agentSourceSwitchedOn, CompanyStoreConflict, explicitAgentChoice, type AgentAiSource } from "./company-store.js";
 import type { RouteAnswer, RouteContext } from "./routes.js";
 
-/** The agent source each company account becomes. A provider with none (Gemini: learning only) is never adopted. */
 /**
- * Own Bedrock is NOT adopted: DEC 254zzz525 holds that a connected Bedrock role never becomes the agents' AI without an explicit save (Admin > Models). A company that
- * connects only Bedrock chooses it there.
+ * The agent source each company account becomes. A provider with none (Gemini: learning only) is never adopted. Own Bedrock is adopted too (owner 12-14, replacing DEC 254zzz525 for a
+ * connect): connecting the company's own AWS Bedrock role makes it the agents' AI under the same rules (no explicit own choice or the choice is Rovara's, the kind switched on, audited).
+ * With no connect (the default read), a Bedrock role still never becomes the default (DEC 254zzz525 stands for the read: company-store.ts effectiveAgentSource).
  */
-export const AGENT_SOURCE_OF_ACCOUNT: Readonly<Partial<Record<string, AgentAiSource>>> = Object.freeze({ anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key" });
+export const AGENT_SOURCE_OF_ACCOUNT: Readonly<Partial<Record<string, AgentAiSource>>> = Object.freeze({ anthropic: "anthropic_key", openai: "openai_key", openrouter: "openrouter_key", bedrock: "bedrock_byo" });
 /** The provider's name in the confirmation line. */
-export const AGENT_SOURCE_NAME: Readonly<Record<string, string>> = Object.freeze({ anthropic_key: "Anthropic", openai_key: "OpenAI", openrouter_key: "OpenRouter" });
+export const AGENT_SOURCE_NAME: Readonly<Record<string, string>> = Object.freeze({ anthropic_key: "Anthropic", openai_key: "OpenAI", openrouter_key: "OpenRouter", bedrock_byo: "your own Bedrock" });
 /** The one-line confirmation the app shows: "Your agents now use OpenAI." */
 export const adoptedWords = (source: AgentAiSource): string => `Your agents now use ${AGENT_SOURCE_NAME[source] ?? source}.`;
 
