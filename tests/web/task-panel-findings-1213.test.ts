@@ -130,6 +130,28 @@ describe("the decision", () => {
 });
 
 describe("a security finding", () => {
+ it("a reason typed for a finding that was set back to Fix is not sent, and a tick does not carry over to a security accept the person set up again", async () => {
+  const { fake } = draw(stopped());
+  // f2 gets a reason, then goes back to Fix: its hidden reason must not travel with the press for f1.
+  fireEvent.click(choiceOf("f2").getByRole("radio", { name: /^Accept it/u }));
+  fireEvent.change(choiceOf("f2").getByRole("textbox"), { target: { value: "Hidden reason." } });
+  fireEvent.click(choiceOf("f2").getByRole("radio", { name: "Fix it" }));
+  fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
+  fireEvent.change(choiceOf("f1").getByRole("textbox"), { target: { value: "Known." } });
+  fireEvent.click(within(screen.getByTestId("findings-security")).getByRole("checkbox"));
+  // Set the security finding back to Fix and to Accept again: the tick is clear, so the person must read and tick again.
+  fireEvent.click(choiceOf("f1").getByRole("radio", { name: "Fix it" }));
+  fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
+  expect(within(screen.getByTestId("findings-security")).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
+  expect((await screen.findAllByRole("alert")).map(alert => alert.textContent).join(" ")).toContain("Tick the box to accept a security finding.");
+  expect(posts(fake)).toHaveLength(0);
+  fireEvent.click(within(screen.getByTestId("findings-security")).getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
+  await waitFor(() => { expect(posts(fake)).toHaveLength(1); });
+  expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("Hidden reason.");
+  expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("f2#note");
+ });
  it("adds 'You are accepting a security finding' with a required tick, and the press is not made without the tick", async () => {
   const { fake } = draw(stopped());
   expect(screen.queryByTestId("findings-security")).toBeNull();

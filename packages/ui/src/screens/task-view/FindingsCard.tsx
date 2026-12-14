@@ -78,7 +78,9 @@ export function FindingsCard({ view, found, presser, onWords, onPeople }: { view
  const accept = field?.noteRequiredFor ?? "ACCEPT", fixValue = field?.choices.find(option => option.value !== accept)?.value ?? "FIX";
  const [answers, setAnswers] = useState<FormAnswers>(() => Object.fromEntries((field?.items ?? []).map(item => [item.id, field?.choices.find(option => option.selected === true && option.value !== accept)?.value ?? fixValue])));
  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set()), [tried, setTried] = useState(false), [ticked, setTicked] = useState(false);
- const choice: Choice = { answers, setAnswer: (id, value) => { setAnswers(previous => ({ ...previous, [id]: value })); }, touched, tried, touch: id => { setTouched(previous => new Set(previous).add(id)); } };
+ const choice: Choice = { answers, setAnswer: (id, value) => { setAnswers(previous => ({ ...previous, [id]: value }));
+  // The page's own tick is for the security findings accepted when it was ticked: any change of a Fix or Accept choice clears it, so it is never carried over to a risk the person has not read.
+  if (!id.endsWith("#note")) setTicked(false); }, touched, tried, touch: id => { setTouched(previous => new Set(previous).add(id)); } };
  const accepted = findings.filter(finding => answers[finding.id] === accept), security = accepted.filter(finding => finding.review === "security");
  // Any other field Code sends with the move (a tick it asks for a security accept) is drawn as it sends it, and checked with it. A tick of Code's own replaces the page's.
  const extra = field === undefined ? [] : formFieldsOf(action).filter(one => one.kind !== "per-item"), codeTick = extra.some(one => one.kind === "tick");
@@ -86,7 +88,9 @@ export function FindingsCard({ view, found, presser, onWords, onPeople }: { view
  const sendBack: PressForm = () => ({ values: Object.fromEntries(findings.map(finding => [finding.id, fixValue])) });
  const acceptForm: PressForm = () => {
   if (field === undefined || accepted.length === 0) return { missing: FINDINGS_WORDS.chooseFirst };
-  const checked = checkForm([field, ...extra], { ...answers, ...extras });
+  // A reason typed for a finding that was then set back to Fix is not sent: only what the person can see goes with the press.
+  const shown: FormAnswers = Object.fromEntries(Object.entries({ ...answers, ...extras }).filter(([id]) => !id.endsWith("#note") || answers[id.slice(0, -"#note".length)] === accept));
+  const checked = checkForm([field, ...extra], shown);
   if ("missing" in checked) return checked;
   if (security.length > 0 && !codeTick && !ticked) return { missing: FINDINGS_WORDS.tickMissing };
   return checked;
