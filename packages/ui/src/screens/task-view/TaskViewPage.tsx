@@ -21,6 +21,10 @@ import { PlanCardBox } from "./PlanCard.js";
 import { DraftReady } from "./DraftReady.js";
 import { AnswerBox } from "./AnswerBox.js";
 import { WikiTaskUseCard } from "../session/WikiTaskUseCard.js";
+import { HeaderTools, SidePanel, offersAsk, type PanelTab } from "./SidePanel.js";
+import { usePeopleRead } from "./PeopleTab.js";
+import type { AskEntry } from "./AskTab.js";
+import { FindingsCard, findingsOf } from "./FindingsCard.js";
 import { FeedbackAsk, asksFeedback } from "./FeedbackAsk.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
@@ -89,6 +93,10 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
  const host = useAppHost(), door = useActionDoor(sessionId), link = useSafeLink(), phone = useBelow(640);
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
  const [tab, setTab] = useState<Tab>(() => firstTab(view)), [picture, setPicture] = useState<number>();
+ // The side panel (People, Ask): which tab is open, and this visit's questions (kept here so closing the panel does not lose an answer). The header's circles come from the People read, a moment after first paint and only while the page is visible.
+ const [panel, setPanel] = useState<PanelTab>(), [askThread, setAskThread] = useState<AskEntry[]>([]), people = usePeopleRead(sessionId, visible);
+ const summary = people.data === undefined ? undefined : { names: people.data.people.people.filter(person => person.role !== "denied").map(person => person.name) };
+ const openPanel = useCallback((next: PanelTab) => { setPanel(next); }, []), toPeople = useCallback(() => { setPanel("people"); }, []);
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
  useEffect(() => { host.setTitle?.(visibleText(view.title) + " · Rovara");return () => host.setTitle?.("Rovara"); }, [host, view.title]);
  const presser: Presser = {
@@ -108,7 +116,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
  const toWords = useCallback(() => { focusBox.current = true;setEcho(undefined);setAsked(true);box.current?.querySelector("textarea")?.focus(); }, []);
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
- const card = planCardOf(view), unavailable = cardUnavailableOf(view);
+ const card = planCardOf(view), unavailable = cardUnavailableOf(view), findings = findingsOf(view);
  const money = moneyLine(view.cost), from = sourceWords(view.source), sourceLink = link(sourceLinkOf(view.source));
  // Only a press that goes to the message box counts here: "Ask for changes" on a plan and Reject are decided by the action itself, with the typed reason in a form of their own (parts.tsx `typedFieldsOf`), so no box opens for them.
  const merging = view.wait?.code === "READY_TO_MERGE";
@@ -136,6 +144,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
    </Box>
    <StatusPill view={view} />
   </Flex>
+  <Flex direction={phone ? "column" : "row"} align={phone ? "flex-start" : "center"} justify="space-between" gap={phone ? 4 : 12}>
   <Text component="p" size="xs" c="dimmed">
    Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <Anchor href={sourceLink} target="_blank" rel="noopener noreferrer" {...linkProps}>{from}</Anchor>}</>}
    <span aria-hidden="true"> · </span><UpdatedAgo at={view.updatedAt} now={now} />
@@ -143,10 +152,14 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
    {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
    {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
   </Text>
+  <HeaderTools summary={summary} phone={phone} ask={offersAsk(view)} onOpen={openPanel} />
+  </Flex>
   {overridesOf(view).map((record, index) => <Text inherit key={index} component="p" c="dimmed" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></Text>)}
   {behind && <Text inherit component="p" c="dimmed" role="status" data-testid="task-view-behind">Showing the last update. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onRefresh}>Check again</Anchor></Text>}
   {unavailable !== undefined && <Text {...notice} role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={toPlan}>Read the full plan</Anchor></Text>}
-  {card === undefined ? <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} asked={decidesHere(view) && asksFeedback(view) ? <FeedbackAsk sessionId={sessionId} version={view.version} /> : undefined} /> : <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />}
+  {card !== undefined ? <PlanCardBox view={view} card={card} presser={presser} onWords={toWords} onFullPlan={toPlan} />
+   : findings !== undefined ? <FindingsCard view={view} found={findings} presser={presser} onWords={toWords} onPeople={toPeople} />
+   : <ActionBox view={view} presser={presser} onProof={toProof} onWords={toWords} onPicture={setPicture} onPeople={toPeople} asked={decidesHere(view) && asksFeedback(view) ? <FeedbackAsk sessionId={sessionId} version={view.version} /> : undefined} />}
   <DraftReady view={view} sessionId={sessionId} />
   <AnswerBox view={view} />
   {decides && showBox && messageBox}
@@ -165,6 +178,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
   <WikiTaskUseCard project={view.project.id} taskId={view.id} />
   {!decides && showBox && messageBox}
   {!decides && sentNote}
+  <SidePanel tab={panel} onTab={setPanel} onClose={() => { setPanel(undefined); }} sessionId={sessionId} view={view} phone={phone} asks={askThread} setAsks={setAskThread} canAsk={offersAsk(view)} />
   {picture !== undefined && <PictureViewer pictures={view.proof.pictures} index={picture} onIndex={setPicture} onClose={() => { setPicture(undefined); }} taskId={view.id} />}
  </Stack></DeepLinkContext.Provider>;
 }

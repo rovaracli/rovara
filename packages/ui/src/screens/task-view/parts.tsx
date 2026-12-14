@@ -351,7 +351,7 @@ export function Kicker({ tone, testId, children }: { tone: string; testId: strin
 }
 
 /** A box on the task page: a raised, bordered panel with a coloured edge for a tone that needs the reader. */
-const boxProps = (tone: string) => { const edge = TONE_COLOR[tone];return { bg: "var(--rv-bg-raised)", bdrs: "md", style: { border: RULE, borderLeft: edge === undefined ? RULE : `3px solid ${edge}` } } as const; };
+export const boxProps = (tone: string) => { const edge = TONE_COLOR[tone];return { bg: "var(--rv-bg-raised)", bdrs: "md", style: { border: RULE, borderLeft: edge === undefined ? RULE : `3px solid ${edge}` } } as const; };
 
 /**
  * The two-column card of the mocks (01 to 06, 09, 10, 11): what is decided on the left (`head`, then `body`), the decision column on the right (`side`). In the page's normal flow: no max height, no scroll, nothing sticky. The column starts
@@ -385,7 +385,7 @@ export function MergeProof({ approval }: { approval: NonNullable<OneTaskView["me
 }
 
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words and the pictures on the left, the decision column on the right (the proof, the facts, the buttons), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
-export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
+export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, onPeople }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** Opens the side panel's People tab: a decision that waits on its owner ends with "See People" (who can let this through?). */ onPeople?: (() => void) | undefined; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
  const primary = view.stop?.action ?? view.action;
  // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones. Every action the view lists is drawn (Stop and Close included): the page never cuts the list, Code bounds it.
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id);
@@ -437,6 +437,6 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
    {merging && mergeForm && mergeFields.length > 0 && <Stack gap={8} pt={8} style={{ borderTop: RULE }} data-testid="merge-form"><FormFields fields={mergeFields} answers={mergeAnswers} onChange={(id, value) => { setMergeAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `merge-field-${id}`} compact />{ask.failed > 0 && (view.mergeApproval?.askToFix === undefined ? <span><Button variant="quiet" onClick={onWords} data-testid="merge-ask-fix">Ask Rovara to fix</Button></span> : <span><ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} /></span>)}</Stack>}
    {merging && !mergeForm && <MergeRules counts={ask} checks={checks} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
    {actions}{note}
-   {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}
+   {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} />{onPeople !== undefined && view.wait?.code === "REVIEW_FINDINGS" && <> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onPeople} data-testid="findings-see-people">See People</Anchor></>}</Text>}
   </>} />;
 }
