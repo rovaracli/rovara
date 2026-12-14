@@ -502,8 +502,8 @@ describe("the failed card's log line and plan line", () => {
   expect(stageLineWords("Now at SOMETHING_NEW")).toBe("Now at something new");
   expect(stageLineWords("Task started", "failed")).toBe("Task started");
  });
- it("labels the group of tasks that ended a while ago Ended earlier, for failed and stopped tasks alike", () => {
-  expect(WORK_GROUPS.find(group => group.group === "stopped")!.label).toBe("Ended earlier");
+ it("labels the group of tasks that ended a while ago with Code's status word Stopped, for failed and stopped tasks alike", () => {
+  expect(WORK_GROUPS.find(group => group.group === "stopped")!.label).toBe("Stopped");
  });
 });
 

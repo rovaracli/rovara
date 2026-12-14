@@ -225,6 +225,9 @@ export * from "./proof-record.js";
 export * from "./test-requirement-proof.js";
 export * from "./prompt-checks-view.js";
 export * from "./task-view.js";
+// MERGE-HONEST 1213: Code's one status word and its row-view reader, for the Live tile (cloud-server `liveTile`).
+export { parseTaskRowView, type TaskRowView } from "./task-view-core.js";
+export { statusWordOf } from "./task-words.js";
 export * from "./project-profile.js";
 export * from "./model-register.js";
 export * from "./app-connections.js";

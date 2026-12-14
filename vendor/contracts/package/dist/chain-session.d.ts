@@ -4605,6 +4605,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }))[] | undefined;
                 title?: string | undefined | undefined;
+                kind?: "unknown" | "primary" | "secondary" | undefined;
+                opensBox?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4690,6 +4692,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }))[] | undefined;
                 title?: string | undefined | undefined;
+                kind?: "unknown" | "primary" | "secondary" | undefined;
+                opensBox?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -4784,6 +4788,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -4792,6 +4798,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 incidentRef?: string | undefined | undefined;
                 short?: string | undefined | undefined;
                 tried?: string[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            mergeAsk?: ({
+                state: "unknown" | "none" | "failed" | "proven" | "partly" | "could_not_check";
+                ask: string;
+                oneTap: boolean;
+                openLabel: string;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4876,6 +4890,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
+                    reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
@@ -5053,6 +5068,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -5382,6 +5399,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -5583,6 +5602,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -5607,6 +5628,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     text: string;
                     state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
+                    reviewerWords?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -5856,6 +5878,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -8187,6 +8211,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -8945,6 +8971,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }))[] | undefined;
                 title?: string | undefined | undefined;
+                kind?: "unknown" | "primary" | "secondary" | undefined;
+                opensBox?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -9030,6 +9058,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }))[] | undefined;
                 title?: string | undefined | undefined;
+                kind?: "unknown" | "primary" | "secondary" | undefined;
+                opensBox?: boolean | undefined | undefined;
             } & {
                 [other: string]: unknown;
             })[];
@@ -9124,6 +9154,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -9132,6 +9164,14 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 incidentRef?: string | undefined | undefined;
                 short?: string | undefined | undefined;
                 tried?: string[] | undefined;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
+            mergeAsk?: ({
+                state: "unknown" | "none" | "failed" | "proven" | "partly" | "could_not_check";
+                ask: string;
+                oneTap: boolean;
+                openLabel: string;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -9216,6 +9256,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     }) | undefined;
                     state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
+                    reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
@@ -9393,6 +9434,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
@@ -9722,6 +9765,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     })[] | undefined;
@@ -9923,6 +9968,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
@@ -9947,6 +9994,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     text: string;
                     state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
+                    reviewerWords?: string | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -10196,6 +10244,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }))[] | undefined;
                         title?: string | undefined | undefined;
+                        kind?: "unknown" | "primary" | "secondary" | undefined;
+                        opensBox?: boolean | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -12527,6 +12577,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }))[] | undefined;
                     title?: string | undefined | undefined;
+                    kind?: "unknown" | "primary" | "secondary" | undefined;
+                    opensBox?: boolean | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;

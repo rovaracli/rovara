@@ -60,7 +60,6 @@ export declare const SignedInMarkerSchema: z.ZodObject<{
             application: "application";
             log: "log";
             directory: "directory";
-            paragraph: "paragraph";
             alertdialog: "alertdialog";
             article: "article";
             blockquote: "blockquote";
@@ -92,6 +91,7 @@ export declare const SignedInMarkerSchema: z.ZodObject<{
             menuitemcheckbox: "menuitemcheckbox";
             menuitemradio: "menuitemradio";
             navigation: "navigation";
+            paragraph: "paragraph";
             presentation: "presentation";
             progressbar: "progressbar";
             radio: "radio";
@@ -174,7 +174,6 @@ export declare const SignedInRecipeSchema: z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -206,6 +205,7 @@ export declare const SignedInRecipeSchema: z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -517,7 +517,6 @@ export declare const SignedInPageAssertionSchema: z.ZodObject<{
             application: "application";
             log: "log";
             directory: "directory";
-            paragraph: "paragraph";
             alertdialog: "alertdialog";
             article: "article";
             blockquote: "blockquote";
@@ -549,6 +548,7 @@ export declare const SignedInPageAssertionSchema: z.ZodObject<{
             menuitemcheckbox: "menuitemcheckbox";
             menuitemradio: "menuitemradio";
             navigation: "navigation";
+            paragraph: "paragraph";
             presentation: "presentation";
             progressbar: "progressbar";
             radio: "radio";
@@ -634,7 +634,6 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
                     application: "application";
                     log: "log";
                     directory: "directory";
-                    paragraph: "paragraph";
                     alertdialog: "alertdialog";
                     article: "article";
                     blockquote: "blockquote";
@@ -666,6 +665,7 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
                     menuitemcheckbox: "menuitemcheckbox";
                     menuitemradio: "menuitemradio";
                     navigation: "navigation";
+                    paragraph: "paragraph";
                     presentation: "presentation";
                     progressbar: "progressbar";
                     radio: "radio";
@@ -741,7 +741,6 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -773,6 +772,7 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";

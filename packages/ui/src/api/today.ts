@@ -28,6 +28,8 @@ export interface TodayRow {
  starting?: boolean | undefined;
  /** The one action may be pressed on the row (Code says it is low risk); else it opens the task. */
  direct?: boolean | undefined;
+ /** The words of the button that opens the task for a merge that is not fully proven ("Review and merge"): Code's merge ask table. Absent: the action's own label. */
+ openLabel?: string | undefined;
  /** The other actions Code offers (at most two), each opens the task at that action. */
  secondary?: readonly TaskViewAction[] | undefined;
  /** Cloud's session id and the view's version: what pressing the one action on the row sends. */
@@ -70,10 +72,12 @@ const WAIT_ASK: Readonly<Record<string, string>> = Object.freeze({ PLAN_APPROVAL
 const firstSentence = (headline: string): string | undefined => { const first = headline.trim().split(/(?<=[.!?])\s/u)[0]?.replace(/[.!?]$/u, "").trim(); return first === undefined || first === "" ? undefined : first; };
 /** What a row asks, in a few words, from the gate or the stop Code sent. A merge names its pull request. */
 export function askOf(view: TaskRowView, task: Pick<ReadTask, "pullRequests">): string | undefined {
- if (view.status === "stopped") return view.stop === undefined ? "Stopped" : `Stopped: ${lowerFirst(view.stop.cause.trim().replace(/\.$/u, ""))}`;
+ // A stop says what stopped in a few words (Code's `short`); its full cause is the line under it, said once (`rowOf`).
+ if (view.status === "stopped") return view.stop === undefined ? "Stopped" : `Stopped: ${lowerFirst((view.stop.short ?? view.stop.cause).trim().replace(/\.$/u, ""))}`;
  if (view.status !== "needs_you") return undefined;
  const pull = openPull(task);
- if (view.wait?.code === "READY_TO_MERGE") return pull === undefined ? "Merge the pull request" : `Merge pull request #${String(pull.number)}`;
+ // A pull request that is not fully proven asks for a review in Code's merge ask table's words, never "Merge" (`view.mergeAsk`); a fully proven one, or an older Code that sends none, keeps the routine ask.
+ if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk !== undefined && !view.mergeAsk.oneTap ? view.mergeAsk.ask : pull === undefined ? "Merge the pull request" : `Merge pull request #${String(pull.number)}`;
  if (view.wait?.code === "TEAMMATE_REVIEW" && pull !== undefined) return `Review pull request #${String(pull.number)} on GitHub`;
  // A gate this table does not know (a newer Code's) asks in Code's own first sentence; the table is the one known leftover of "Code decides, Cloud renders" on this page.
  return view.wait === undefined ? undefined : WAIT_ASK[view.wait.code] ?? firstSentence(view.headline);
@@ -96,15 +100,19 @@ function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
  // The status word is Code's one vocabulary (`statusWordOf`: "Done · Merged", "Needs you", "Queued" ...); the one refinement is a working task whose machine is still starting.
  const word = starting ? "Starting" : statusWordOf(view);
  const ask = askOf(view, task), queue = view.status === "queued" || waitsInLine(task) ? queueRowLine(task) ?? queueNoteLine(extras.queue) : undefined, pull = openPull(task);
+ // The line under the ask: a stop's cause (its headline only repeats it), the machine-start note, or Code's headline without the ask repeated at its start.
+ const body = starting ? MACHINE_START_WORDS : view.status === "stopped" && view.stop !== undefined ? view.stop.cause.trim() : bodyOf(view.headline, ask);
  return {
-  id: task.taskId, title: task.title, project: task.project, status: view.status, word, headline: starting ? MACHINE_START_WORDS : bodyOf(view.headline, ask),
+  id: task.taskId, title: task.title, project: task.project, status: view.status, word, headline: body,
   ...(ask === undefined ? {} : { ask }),
   ...(view.action === undefined ? {} : { action: view.action }),
   ...(view.secondary.length === 0 ? {} : { secondary: view.secondary }),
   ...(view.wait?.code === "QUESTION" && extras.needs?.options !== undefined ? { answers: extras.needs.options } : {}),
   ...(extras.reason === undefined ? {} : { reason: extras.reason }),
   ...(extras.approvedBy === undefined ? {} : { approvedBy: extras.approvedBy }),
-  ...(extras.direct === true ? { direct: true } : {}),
+  // One press from Today only for a fully proven pull request (Code's merge ask table): anything else opens the task, where the proof and the accept tick are.
+  ...(extras.direct === true && view.mergeAsk?.oneTap !== false ? { direct: true } : {}),
+  ...(view.mergeAsk !== undefined && !view.mergeAsk.oneTap ? { openLabel: view.mergeAsk.openLabel } : {}),
   ...(queue === undefined ? {} : { queue }),
   ...(starting ? { starting: true } : {}),
   ...(task.sessionId === undefined ? {} : { sessionId: task.sessionId, version: view.version }),

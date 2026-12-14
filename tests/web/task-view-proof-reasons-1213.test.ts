@@ -66,7 +66,7 @@ describe("the Proof tab draws the words Code 7645bec9e sends", () => {
   it("says 'Rovara's test is being reviewed' alone, with no Couldn't check in front of it, while the review is on its way", () => {
     const proof = openProof(view([row("1", { status: "not_checked", state: "could_not_check", reason: TEST_REQUIREMENT_WORDS.review_not_asked })]));
     const cell = within(rowsOf(proof)[0]!).getAllByRole("cell")[2]!;
-    expect(cell.textContent).toBe("?Rovara's test is being reviewed");
+    expect(cell.textContent).toBe("?Checking: Rovara's test is waiting for its independent review. This is automatic and takes a few minutes.");
     expect(cell.textContent).not.toMatch(/Couldn't check/u);
     expect(rowsOf(proof)[0]!.getAttribute("data-state")).toBe("could_not_check");
   });

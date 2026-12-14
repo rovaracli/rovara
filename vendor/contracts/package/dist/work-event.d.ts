@@ -70,9 +70,9 @@ export declare const WorkEventBlockCauseSchema: z.ZodEnum<{
     not_started: "not_started";
     checks_failed: "checks_failed";
     cancelled: "cancelled";
-    budget_exhausted: "budget_exhausted";
     run_failed: "run_failed";
     review_failed: "review_failed";
+    budget_exhausted: "budget_exhausted";
     pr_closed: "pr_closed";
     no_code_change: "no_code_change";
     plan_failed: "plan_failed";
@@ -160,9 +160,9 @@ export declare const WorkEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         not_started: "not_started";
         checks_failed: "checks_failed";
         cancelled: "cancelled";
-        budget_exhausted: "budget_exhausted";
         run_failed: "run_failed";
         review_failed: "review_failed";
+        budget_exhausted: "budget_exhausted";
         pr_closed: "pr_closed";
         no_code_change: "no_code_change";
         plan_failed: "plan_failed";

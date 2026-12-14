@@ -24,7 +24,7 @@ import { WikiTaskUseCard } from "../session/WikiTaskUseCard.js";
 import { FeedbackAsk, asksFeedback } from "./FeedbackAsk.js";
 import { cardUnavailableOf, planCardOf } from "./plan-card.js";
 import { PictureViewer } from "./pictures.js";
-import { ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
+import { AskedBlock, ChangePanel, PlanPanel, ProofPanel } from "./panels.js";
 import { ActivityPanel } from "./activity.js";
 import { agoWords, moneyLine, overrideLine, overridesOf, sourceWords } from "./words.js";
 
@@ -44,7 +44,8 @@ type Tab = "change" | "proof" | "plan" | "activity";
 export function firstTab(view: OneTaskView): Tab {
  if (planCardOf(view) !== undefined || (view.status === "working" && !decidesHere(view))) return "activity";
  if (view.stage === "plan" && !startingMachine(view)) return "plan";
- if (view.wait?.code === "READY_TO_MERGE" || (view.status === "stopped" && view.stage === "proof")) return "proof";
+ // A pull request that waits to be merged shows its proof once, in the card above (the merge card's left part): the Proof tab is one click away, not open under it a second time.
+ if (view.status === "stopped" && view.stage === "proof") return "proof";
  return "change";
 }
 
@@ -140,9 +141,11 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
    Asked by <VisibleText text={view.source.requestedBy.name} />{from !== undefined && <> {sourceLink === undefined ? from : <Anchor href={sourceLink} target="_blank" rel="noopener noreferrer" {...linkProps}>{from}</Anchor>}</>}
    <span aria-hidden="true"> · </span><UpdatedAgo at={view.updatedAt} now={now} />
    {money !== undefined && <><span aria-hidden="true"> · </span><span style={tabular}>{money}</span></>}
+   {view.prs.map(pr => { const href = link(pr.url);return <span key={pr.repo + String(pr.number)} data-testid="task-view-pr-link"><span aria-hidden="true"> · </span>{href === undefined ? <>Pull request #{pr.number}</> : <Anchor href={href} target="_blank" rel="noopener noreferrer" {...linkProps}>Pull request #{pr.number} ↗</Anchor>}</span>; })}
    {view.approvedBy !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-approved-by">Approved by <VisibleText text={view.approvedBy.by.name} /></span></>}
    {view.queue !== undefined && <><span aria-hidden="true"> · </span><span data-testid="task-view-queue">{view.queue.words ?? `Queued, number ${String(view.queue.place)} in line`}</span></>}
   </Text>
+  {view.asked.trim() !== view.title.trim() && <AskedBlock text={view.asked} />}
   {overridesOf(view).map((record, index) => <Text inherit key={index} component="p" c="dimmed" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></Text>)}
   {behind && <Text inherit component="p" c="dimmed" role="status" data-testid="task-view-behind">Showing the last update. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onRefresh}>Check again</Anchor></Text>}
   {unavailable !== undefined && <Text {...notice} role="status" data-testid="task-view-card-unavailable"><VisibleText text={unavailable} /> <Anchor component="button" type="button" mih={24} {...linkProps} onClick={toPlan}>Read the full plan</Anchor></Text>}

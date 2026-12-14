@@ -65,7 +65,6 @@ export declare const BrowserEvidencePageChecksPayloadSchema: z.ZodArray<z.ZodObj
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -97,6 +96,7 @@ export declare const BrowserEvidencePageChecksPayloadSchema: z.ZodArray<z.ZodObj
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -174,7 +174,6 @@ export declare const BrowserEvidenceSignedInPayloadSchema: z.ZodObject<{
                     application: "application";
                     log: "log";
                     directory: "directory";
-                    paragraph: "paragraph";
                     alertdialog: "alertdialog";
                     article: "article";
                     blockquote: "blockquote";
@@ -206,6 +205,7 @@ export declare const BrowserEvidenceSignedInPayloadSchema: z.ZodObject<{
                     menuitemcheckbox: "menuitemcheckbox";
                     menuitemradio: "menuitemradio";
                     navigation: "navigation";
+                    paragraph: "paragraph";
                     presentation: "presentation";
                     progressbar: "progressbar";
                     radio: "radio";
@@ -475,7 +475,6 @@ export declare const BrowserEvidenceExecutorPlanSchema: z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -507,6 +506,7 @@ export declare const BrowserEvidenceExecutorPlanSchema: z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";

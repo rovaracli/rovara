@@ -1,4 +1,4 @@
-import { mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type OneTaskView, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
+import { STATUS_LABEL, mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type OneTaskView, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
 // The Work page's read layer (Hybrid 1, the split inbox, DEC 223): contract v0 shapes (code-contract-v0.ts) turned into what the list, the step rail,
 // the spec, the build activity and the proof table draw. Nothing here is invented: a field Code did not send is absent, and what the page says about a
 // task is worked out from the workflow's stage and state, the pending decision card and the proof index, in fixed words.
@@ -25,7 +25,7 @@ export const STEPS: ReadonlyArray<{ step: Exclude<Step, "merged">; label: string
  { step: "request", label: "Request" }, { step: "spec", label: "Spec" }, { step: "build", label: "Build" }, { step: "proof", label: "Proof" }, { step: "pull_request", label: "Pull request" },
 ];
 export const GROUPS: ReadonlyArray<{ group: Group; label: string }> = [
- { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Ended earlier" }, { group: "done", label: "Finished this week" },
+ { group: "you", label: STATUS_LABEL.needs_you }, { group: "run", label: STATUS_LABEL.working }, { group: "others", label: STATUS_LABEL.waiting }, { group: "stopped", label: STATUS_LABEL.stopped }, { group: "done", label: `${STATUS_LABEL.done} this week` },
  { group: "involved", label: "Involved" },
 ];
 const DAY_MS = 864e5;

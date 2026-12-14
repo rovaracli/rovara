@@ -47,6 +47,8 @@ export type ProofRequirement = {
     state?: ProofShownState | undefined;
     /** Why it is not proven, could not be checked or failed, as one plain sentence, so the row carries its own reason (the pull request table does). Absent for a proven requirement. */
     reason?: string | undefined;
+    /** Why an independent review of Rovara's test said no, in the reviewer's own words (one line, redacted again): a model's text, so a page draws it behind a fold marked as the AI reviewer's and never as the reason itself. Absent: none. */
+    reviewerWords?: string | undefined;
     /** Notes beside the verdict, one fixed sentence each, that do not change it: "the page check couldn't run: the app did not start" (a page or signed-in check that could not run, set aside because a test or other evidence settled the requirement). Absent: none. */
     notes?: string[] | undefined;
 };

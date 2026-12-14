@@ -159,7 +159,7 @@ describe("the action box", () => {
  });
  it("at a pull request ready to merge a request to change is the message box's, never a plan decision, even beside a stop", () => {
   const stop = { code: "MERGE_CONFLICT", params: {}, cause: "The pull request conflicts with main.", fixer: "requester", action: { id: "step.retry", label: "Update and retry", allowed: true } };
-  const fake = draw(view("ready-to-merge", { stop, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }] }));
+  const fake = draw(view("ready-to-merge", { stop, action: undefined, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, opensBox: true }] }));
   fireEvent.click(within(box()).getByRole("button", { name: "Request changes" }));
   expect(screen.queryByRole("textbox", { name: /What should change\?/u })).toBeNull();
   expect(pressed(fake)).toHaveLength(0);
@@ -356,7 +356,8 @@ describe("a stopped task (7.7, C.5)", () => {
   expect(text(screen.getByRole("list", { name: "Where this task is" }))).toMatch("Proof, stopped here");
   // The track says the one list of step names every surface uses (Code's STAGE_LABEL).
   expect(within(screen.getByRole("list", { name: "Where this task is" })).getAllByRole("listitem").map(item => text(item).replace(/^\W+/u, "").split(",")[0])).toEqual(["Plan", "Build", "Proof", "Pull request"]);
-  expect(text(screen.getByTestId("task-view-change"))).toMatch("Add a rate limit to /login");
+  // The request is under the title now (owner 12-13), where the decision is read; the Change tab keeps what changed.
+  expect(text(screen.getByTestId("task-view-asked"))).toMatch("Add a rate limit to /login");
  });
  it("a stop another person must fix is neutral and offers Ask an admin", () => {
   draw(view("stopped-admin"));
@@ -415,7 +416,7 @@ describe("Change and Proof", () => {
   draw(view("ready-to-merge"));
   openTab("Change");
   const change = screen.getByTestId("task-view-change");
-  expect(text(change)).toMatch("Add a CSV export button to the orders page. Admins only.");
+  expect(text(screen.getByTestId("task-view-asked"))).toMatch("Add a CSV export button to the orders page. Admins only.");
   expect(text(change)).toMatch("3 files +84 −2");
   expect(within(change).getByRole("link", { name: /Pull request #8 on GitHub/u }).getAttribute("href")).toEqual("https://github.com/acme/orders-web/pull/8");
   expect(within(change).getByRole("img", { name: "Before the change: the page /orders" })).toBeTruthy();

@@ -1,4 +1,4 @@
-import { DeveloperTaskViewSchema, mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
+import { DeveloperTaskViewSchema, STATUS_LABEL, mergeTaskMoney, parseTaskMoneyV1, parseTaskRowView, queuedLine, type TaskMoneyV1, type TaskRowView } from "@agentx/contracts/web";
 import { readProofRequirements, type ReadProofRequirements, type ReadRequirementResult } from "./work-read.js";
 export { readProofRequirements, type ReadProofRequirements, type ReadRequirementResult };
 import { nextWords } from "../text/task-words.js";
@@ -32,7 +32,7 @@ export const STEPS: ReadonlyArray<{ step: Exclude<Step, "merged">; label: string
  { step: "request", label: "Request" }, { step: "spec", label: "Spec" }, { step: "build", label: "Build" }, { step: "proof", label: "Proof" }, { step: "pull_request", label: "Pull request" },
 ];
 export const GROUPS: ReadonlyArray<{ group: Group; label: string }> = [
- { group: "you", label: "Needs you" }, { group: "run", label: "Rovara is working" }, { group: "others", label: "Waiting on others" }, { group: "stopped", label: "Ended earlier" }, { group: "done", label: "Finished this week" },
+ { group: "you", label: STATUS_LABEL.needs_you }, { group: "run", label: STATUS_LABEL.working }, { group: "others", label: STATUS_LABEL.waiting }, { group: "stopped", label: STATUS_LABEL.stopped }, { group: "done", label: `${STATUS_LABEL.done} this week` },
  { group: "involved", label: "Involved" },
 ];
 const DAY_MS = 864e5;

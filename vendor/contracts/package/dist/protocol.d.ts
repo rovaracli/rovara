@@ -4818,9 +4818,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     architecture: "architecture";
                     repo: "repo";
                     connections: "connections";
+                    topic: "topic";
                     overview: "overview";
                     module: "module";
-                    topic: "topic";
                 }>;
                 title: z.ZodString;
                 summary: z.ZodString;
@@ -5039,7 +5039,6 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         application: "application";
                         log: "log";
                         directory: "directory";
-                        paragraph: "paragraph";
                         alertdialog: "alertdialog";
                         article: "article";
                         blockquote: "blockquote";
@@ -5071,6 +5070,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                         menuitemcheckbox: "menuitemcheckbox";
                         menuitemradio: "menuitemradio";
                         navigation: "navigation";
+                        paragraph: "paragraph";
                         presentation: "presentation";
                         progressbar: "progressbar";
                         radio: "radio";
@@ -5147,7 +5147,6 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                             application: "application";
                             log: "log";
                             directory: "directory";
-                            paragraph: "paragraph";
                             alertdialog: "alertdialog";
                             article: "article";
                             blockquote: "blockquote";
@@ -5179,6 +5178,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                             menuitemcheckbox: "menuitemcheckbox";
                             menuitemradio: "menuitemradio";
                             navigation: "navigation";
+                            paragraph: "paragraph";
                             presentation: "presentation";
                             progressbar: "progressbar";
                             radio: "radio";

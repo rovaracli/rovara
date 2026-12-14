@@ -69,9 +69,9 @@ export declare const WikiPagePlanSchema: z.ZodObject<{
         architecture: "architecture";
         repo: "repo";
         connections: "connections";
+        topic: "topic";
         overview: "overview";
         module: "module";
-        topic: "topic";
         topic_plan: "topic_plan";
     }>;
     stage: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;

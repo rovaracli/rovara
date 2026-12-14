@@ -46,9 +46,9 @@ export declare const WikiAgentPageSchema: z.ZodObject<{
         architecture: "architecture";
         repo: "repo";
         connections: "connections";
+        topic: "topic";
         overview: "overview";
         module: "module";
-        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -105,9 +105,9 @@ export declare const WikiContextSchema: z.ZodObject<{
             architecture: "architecture";
             repo: "repo";
             connections: "connections";
+            topic: "topic";
             overview: "overview";
             module: "module";
-            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;

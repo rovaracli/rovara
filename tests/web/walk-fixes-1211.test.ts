@@ -14,7 +14,9 @@ import { limitIfApprovedLine } from "../../packages/ui/src/screens/session/strea
 import { receiptCurrent } from "../../packages/ui/src/api/decision-settle.js";
 import { isNotChangingCheck, requirementRows, requirementResultWords } from "../../packages/ui/src/api/work.js";
 import { readProofRequirements } from "../../packages/ui/src/api/work-read.js";
-import { MergeProof } from "../../packages/ui/src/screens/task-view/parts.js";
+import { parseTaskView } from "@agentx/contracts/web";
+import { MergeProofList } from "../../packages/ui/src/screens/task-view/parts.js";
+import { VIEWS } from "./support/task-view-fixtures.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
@@ -61,11 +63,12 @@ it("Not changing checks (nc* criteria) are regression guards, never proof", () =
  expect(isNotChangingCheck({ criterionIds: [] })).toBe(false);
 });
 
-it("W1211-23: the merge card shows the proof summary and each requirement that is not proven, with its reason", () => {
- const approval = { couldNotCheck: 0, failed: 0, fields: [], summary: { counts: { total: 4, proven: 1, notProven: 3, couldNotCheck: 0, failed: 0 }, changed: "1 file, +4 -0", safe: "3 requirements are not proven; read them before you merge.", tone: "check" }, notProven: [{ id: "1.2", text: "README ends with the test line", state: "not_proven", reason: "The check also passes on the original code" }] } as never;
- renderUi(h(MantineDesktopArea, { children: h(MergeProof, { approval }) }));
- const box = screen.getByTestId("merge-proof");
- expect(box.textContent).toContain("Proven 1 of 4 · Not proven 3");
- expect(box.textContent).toContain("3 requirements are not proven; read them before you merge.");
- expect(screen.getByTestId("merge-not-proven").textContent).toBe("1.2 README ends with the test line: Not proven. The check also passes on the original code.");
+it("W1211-23: the merge card shows each requirement that is not proven, with its state and reason, once, in the left part (merge-honest 1213)", () => {
+ const shown = parseTaskView({ ...VIEWS["mock-06-ready-to-merge"], mergeAsk: { state: "partly", ask: "Review before merging", oneTap: false, openLabel: "Review and merge" },
+  mergeApproval: { couldNotCheck: 0, failed: 0, fields: [], summary: { counts: { total: 4, proven: 1, notProven: 3, couldNotCheck: 0, failed: 0 }, changed: "1 file, +4 -0", safe: "3 requirements are not proven; read them before you merge.", tone: "check" },
+   notProven: [{ id: "1.2", text: "README ends with the test line", state: "not_proven", reason: "Not proven: the check also passes on the original code" }] } })!;
+ renderUi(h(MantineDesktopArea, { children: h(MergeProofList, { view: shown, onProof: () => undefined }) }));
+ expect(screen.getByTestId("merge-not-proven").textContent).toBe("1.2 README ends with the test lineNot proven: The check also passes on the original code.");
+ // The count is the headline's; the box does not say it again, and there is no summary sentence beside it.
+ expect(screen.getByTestId("merge-proof").textContent).not.toContain("Proven 1 of 4");
 });

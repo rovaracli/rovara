@@ -19,5 +19,7 @@ export const TaskViewActionSchema = z.looseObject({
     needsDialog: maybe(z.boolean()),
     fields: z.array(z.unknown()).optional().catch(undefined).transform((values) => { const kept = listOf(InputFieldSchema, 8).parse(values); return kept.length === 0 ? undefined : kept; }),
     title: maybe(shortText(120)),
+    kind: z.enum(["primary", "secondary"]).optional().catch(undefined),
+    opensBox: maybe(z.boolean()),
 });
 export const PersonRefSchema = z.looseObject({ id: z.string().min(1).max(256), name: shortText(120) });

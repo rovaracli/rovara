@@ -79,7 +79,8 @@ function Actions({ row, narrow, answering, onAnswer }: { row: TodayRow; narrow: 
     ? <DirectButton row={{ ...row, sessionId: row.sessionId, version: row.version }} action={action} narrow={narrow} />
     : action.href !== undefined && /^https:\/\//u.test(action.href)
      ? <MButton component="a" href={action.href} target="_blank" rel="noreferrer noopener" size="sm" data-testid="today-action" {...full}><VisibleText text={action.label} /><span aria-hidden="true">{" ↗"}</span></MButton>
-     : <MButton component={Link} to={to(action.id)} size="sm" data-testid="today-action" {...full}><VisibleText text={action.label} /></MButton>
+     // A merge that is not fully proven opens the task under Code's own words ("Review and merge") and is not the blue button (Code's `kind`).
+     : <MButton component={Link} to={to(action.id)} size="sm" {...(action.kind === "secondary" ? { variant: "default" } : {})} data-testid="today-action" {...full}><VisibleText text={row.openLabel ?? action.label} /></MButton>
    : <Text size="sm" c="dimmed" ta={narrow ? "left" : "right"} maw={narrow ? undefined : "16rem"} data-testid="today-action-why-not"><VisibleText text={action.whyNot ?? "Someone else decides this."} /></Text>)}
   {action === undefined && !narrow && <MButton component={Link} to={row.to} size="sm" variant="default" aria-label={"Open " + row.title} {...full}>Open</MButton>}
   {row.secondary !== undefined && row.secondary.length > 0 && <Box style={narrow ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } : { display: "flex", gap: 12, alignItems: "center", justifyContent: "flex-end" }}>

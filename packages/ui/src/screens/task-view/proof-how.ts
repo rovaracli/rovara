@@ -41,6 +41,8 @@ export function howLine(proof: Requirements): string | undefined {
 /** Whether any requirement was proven by a browser signed in (the sandbox line is owed beside it): a real sign-in, or a Rovara stand-in for a hosted one. */
 export const usedSandboxAccounts = (proof: Requirements): boolean => distinctWays(proof).some(way => way === "browser-signed-in" || way === "browser-signed-in-standin");
 
+/** What a requirement says while Rovara's own test waits for its independent review (Code's "Rovara's test is being reviewed", said as what happens next): on its way, automatic, not a fault. */
+export const REVIEW_WAITING_WORDS = "Checking: Rovara's test is waiting for its independent review. This is automatic and takes a few minutes.";
 /** Rovara's own test of a requirement is still being reviewed (Code #2156 `review_not_asked`): the work is under way, not a fault and not a gap, so the row says that in Code's own sentence alone, never behind "Couldn't check:". Its state stays Couldn't check (the counts say so until the review lands and the record is replaced). */
 export const isBeingReviewed = (state: ProofShownState, reason: string | undefined): boolean => state === "could_not_check" && proofReasonOf(reason) === TEST_REQUIREMENT_WORDS.review_not_asked;
 
@@ -55,7 +57,7 @@ export function requirementResult(requirement: ProofRequirement): { state: Proof
   const way = provenByOf(requirement);
   return way === undefined ? { state, word: PROOF_SHOWN_WORDS.proven } : { state, word: wordsOfWay(way, [requirement]) };
  }
- if (isBeingReviewed(state, requirement.reason)) return { state, word: TEST_REQUIREMENT_WORDS.review_not_asked };
+ if (isBeingReviewed(state, requirement.reason)) return { state, word: REVIEW_WAITING_WORDS };
  const reason = proofReasonOf(requirement.reason) ?? (state === "not_proven" && requirement.evidence.some(item => item.kind === "picture") ? PICTURE_ONLY_WORDS : undefined);
  return { state, word: PROOF_SHOWN_WORDS[state], ...(reason === undefined ? {} : { sentence: reason }) };
 }

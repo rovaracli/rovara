@@ -3,6 +3,7 @@
 // `TaskRowView` (this plus the id and version), so a list row and the task page read the SAME status and headline, and can never disagree. Display contract, read TOLERANTLY (P4). Pure zod, browser-safe.
 import { z } from "zod";
 import { TaskAdminWaitSchema, TASK_MOVE_WHO, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_OUTCOMES, TASK_VIEW_SECONDARY_MAX, TASK_VIEW_STAGES, TASK_VIEW_STATUSES } from "./task-view.js";
+import { MergeAskSchema } from "./merge-ask.js";
 import { PersonRefSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { listOf, maybe, shortText } from "./tolerant-read.js";
 import { TaskWaitSchema, TypedStopSchema } from "./typed-stop.js";
@@ -19,6 +20,7 @@ export const TaskRowViewSchema = z.looseObject({
     action: maybe(TaskViewActionSchema),
     secondary: listOf(TaskViewActionSchema, TASK_VIEW_SECONDARY_MAX),
     stop: maybe(TypedStopSchema),
+    mergeAsk: maybe(MergeAskSchema),
     wait: maybe(TaskWaitSchema),
     firstStepStarted: maybe(z.boolean()),
     starting: maybe(z.boolean()),

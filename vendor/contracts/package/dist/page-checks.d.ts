@@ -37,7 +37,6 @@ export declare const PageLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{
         application: "application";
         log: "log";
         directory: "directory";
-        paragraph: "paragraph";
         alertdialog: "alertdialog";
         article: "article";
         blockquote: "blockquote";
@@ -69,6 +68,7 @@ export declare const PageLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{
         menuitemcheckbox: "menuitemcheckbox";
         menuitemradio: "menuitemradio";
         navigation: "navigation";
+        paragraph: "paragraph";
         presentation: "presentation";
         progressbar: "progressbar";
         radio: "radio";
@@ -136,7 +136,6 @@ export declare const PageExpectationSchema: z.ZodObject<{
             application: "application";
             log: "log";
             directory: "directory";
-            paragraph: "paragraph";
             alertdialog: "alertdialog";
             article: "article";
             blockquote: "blockquote";
@@ -168,6 +167,7 @@ export declare const PageExpectationSchema: z.ZodObject<{
             menuitemcheckbox: "menuitemcheckbox";
             menuitemradio: "menuitemradio";
             navigation: "navigation";
+            paragraph: "paragraph";
             presentation: "presentation";
             progressbar: "progressbar";
             radio: "radio";
@@ -242,7 +242,6 @@ export declare const PageCheckSchema: z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -274,6 +273,7 @@ export declare const PageCheckSchema: z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -346,7 +346,6 @@ export declare const PageChecksSchema: z.ZodArray<z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -378,6 +377,7 @@ export declare const PageChecksSchema: z.ZodArray<z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -447,7 +447,6 @@ export declare const PageAssertionSchema: z.ZodObject<{
             application: "application";
             log: "log";
             directory: "directory";
-            paragraph: "paragraph";
             alertdialog: "alertdialog";
             article: "article";
             blockquote: "blockquote";
@@ -479,6 +478,7 @@ export declare const PageAssertionSchema: z.ZodObject<{
             menuitemcheckbox: "menuitemcheckbox";
             menuitemradio: "menuitemradio";
             navigation: "navigation";
+            paragraph: "paragraph";
             presentation: "presentation";
             progressbar: "progressbar";
             radio: "radio";

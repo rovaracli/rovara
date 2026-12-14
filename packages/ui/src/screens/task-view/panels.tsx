@@ -8,7 +8,7 @@ import { VisibleText } from "../../design/VisibleText.js";
 import { useTaskPlan } from "../../api/work.js";
 import { RequestedDiff } from "../session/ChangesTab.js";
 import { PlanBody } from "../session/stream/PlanPanel.js";
-import { ActionButton, Gaps, ReqRow, type Presser } from "./parts.js";
+import { ActionButton, Gaps, ReqRow, WhyFold, type Presser } from "./parts.js";
 import { RULE, gridCols, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
 import { CHECK_WORDS, checkCounts, isSubNumber, proofFigures, proofSummaryWords, requirementNotes, requirementNumber } from "./words.js";
@@ -16,19 +16,20 @@ import { SANDBOX_NOTE, requirementResult, usedSandboxAccounts } from "./proof-ho
 import { PromptChecksProof } from "./PromptChecks.js";
 import { proofChecksOf } from "./prompt-checks.js";
 
-const ASKED_SHOWN = 600;
+const ASKED_SHOWN = 240, ASKED_LINES = 3;
 const ext = { target: "_blank", rel: "noopener noreferrer", ...linkProps } as const;
 const Label = ({ children }: { children: ReactNode }) => <Text span size="xs" c="dimmed" miw={64} display="inline-block">{children}</Text>;
 /** A section heading of a panel: 14 px 600, with a quiet note beside it. */
 const H3 = ({ children, note }: { children: ReactNode; note?: ReactNode }) => <Flex component="h3" wrap="wrap" align="baseline" rowGap={4} columnGap={12} m="8px 0 0" fz="sm" fw={600}>{children}{note !== undefined && <Text span fw={400} size="xs" c="dimmed" style={tabular}>{note}</Text>}</Flex>;
 
-/** The request word for word, shortened only on screen with the rest one click away. */
-function Asked({ text }: { text: string }) {
- const [all, setAll] = useState(false), long = text.length > ASKED_SHOWN;
- return <div><Label>Asked</Label>
-  <Text inherit component="blockquote" m="4px 0 0" p="8px 12px" bg="var(--rv-bg-sunken)" style={{ borderLeft: "2px solid var(--rv-border-strong)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={long && !all ? text.slice(0, ASKED_SHOWN) + "…" : text} /></Text>
+/** The request word for word, under the title where the decision is read: its first three lines, the rest one click away ("Show all"). Never shortened in what is kept, only on screen. */
+export function AskedBlock({ text }: { text: string }) {
+ const [all, setAll] = useState(false), long = text.length > ASKED_SHOWN || text.split("\n").length > ASKED_LINES;
+ if (text.trim() === "") return null;
+ return <Box data-testid="task-view-asked">
+  <Text inherit component="blockquote" m={0} p="6px 12px" bg="var(--rv-bg-sunken)" {...(all ? {} : { lineClamp: ASKED_LINES })} style={{ borderLeft: "2px solid var(--rv-border-strong)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><VisibleText text={text} /></Text>
   {long && <Anchor component="button" type="button" mih={24} {...linkProps} aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</Anchor>}
- </div>;
+ </Box>;
 }
 
 /** One pull request's files: in the app (Cloud's diff route), opened on demand; GitHub is always one click away when the app cannot show them. */
@@ -48,7 +49,6 @@ const PR_WORDS = { draft: "draft", open: "open", merged: "merged", closed: "clos
 export function ChangePanel({ view, sessionId, onPicture }: { view: OneTaskView; sessionId: string; onPicture: (index: number) => void }) {
  const link = useSafeLink(), phone = useBelow(640), changed = view.proof.candidate;
  return <Stack gap={12} pt={12} data-testid="task-view-change">
-  <Asked text={view.asked} />
   <Flex wrap="wrap" align="baseline" rowGap={8} columnGap={12}>
    <Label>Changed</Label>
    <span style={tabular}>{changed === undefined || changed.files === 0 ? (view.outcome === "answered" ? "No code changed." : "Nothing changed yet.") : `${String(changed.files)} ${changed.files === 1 ? "file" : "files"} +${String(changed.plus)} −${String(changed.minus)}`}</span>
@@ -77,7 +77,7 @@ const STATE_COLOR = { proven: "var(--rv-status-done)", not_proven: "var(--rv-sta
 /** The result cell: the state's mark and word (how it was proven, for a proven requirement) and, after it, the one sentence that is its reason: Code's own, or for a requirement with a picture and no check the sentence that says so. */
 function RequirementResult({ requirement }: { requirement: ProofSummary["requirements"][number] }) {
  const result = requirementResult(requirement);
- return <Flex columnGap={6}><Text span inherit fw={700} w="1em" ta="center" c={STATE_COLOR[result.state]} aria-hidden="true">{STATE_MARK[result.state]}</Text><span><Text span inherit fw={600} c={STATE_COLOR[result.state]}>{result.word}</Text>{result.sentence !== undefined && <span data-testid="requirement-why">{result.word.endsWith(")") || result.word === "Proven" ? " " : ": "}<VisibleText text={result.sentence} /></span>}</span></Flex>;
+ return <Flex columnGap={6}><Text span inherit fw={700} w="1em" ta="center" c={STATE_COLOR[result.state]} aria-hidden="true">{STATE_MARK[result.state]}</Text><span><Text span inherit fw={600} c={STATE_COLOR[result.state]}>{result.word}</Text>{result.sentence !== undefined && <span data-testid="requirement-why">{result.word.endsWith(")") || result.word === "Proven" ? " " : ": "}<VisibleText text={result.sentence} /></span>}{requirement.reviewerWords !== undefined && result.state !== "proven" && <WhyFold words={requirement.reviewerWords} />}</span></Flex>;
 }
 
 /** The Proof tab, top to bottom (mocks 06, 09, 11): the summary box (one sentence of counts, four figures, each requirement with its state and its reason), the before and after pictures large, the checks, what is not covered. */

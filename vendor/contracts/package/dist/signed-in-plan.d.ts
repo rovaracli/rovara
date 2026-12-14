@@ -50,7 +50,6 @@ export declare const SignedInCheckSchema: z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -82,6 +81,7 @@ export declare const SignedInCheckSchema: z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -157,7 +157,6 @@ export declare const SignedInChecksSchema: z.ZodArray<z.ZodObject<{
                 application: "application";
                 log: "log";
                 directory: "directory";
-                paragraph: "paragraph";
                 alertdialog: "alertdialog";
                 article: "article";
                 blockquote: "blockquote";
@@ -189,6 +188,7 @@ export declare const SignedInChecksSchema: z.ZodArray<z.ZodObject<{
                 menuitemcheckbox: "menuitemcheckbox";
                 menuitemradio: "menuitemradio";
                 navigation: "navigation";
+                paragraph: "paragraph";
                 presentation: "presentation";
                 progressbar: "progressbar";
                 radio: "radio";
@@ -300,7 +300,6 @@ export declare const SignedInDispatchSchema: z.ZodObject<{
                     application: "application";
                     log: "log";
                     directory: "directory";
-                    paragraph: "paragraph";
                     alertdialog: "alertdialog";
                     article: "article";
                     blockquote: "blockquote";
@@ -332,6 +331,7 @@ export declare const SignedInDispatchSchema: z.ZodObject<{
                     menuitemcheckbox: "menuitemcheckbox";
                     menuitemradio: "menuitemradio";
                     navigation: "navigation";
+                    paragraph: "paragraph";
                     presentation: "presentation";
                     progressbar: "progressbar";
                     radio: "radio";

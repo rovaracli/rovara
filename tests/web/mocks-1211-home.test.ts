@@ -149,7 +149,7 @@ const ID_RUNNING = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", ID_STARTING = "aaaaaa
 it("frame 03 state A: a starting task counts under Running and says Starting", async () => {
  vi.setSystemTime(NOW);
  mountTasks("/app/live?filter=running", [workTask(ID_RUNNING, "Add pagination to invoices"), workTask(ID_STARTING, "Speed up the search index", { status: "STARTING", workflow: undefined })]);
- expect(await screen.findByRole("button", { name: "Running · 2" })).toBeTruthy();
+ expect(await screen.findByRole("button", { name: "Working · 2" })).toBeTruthy();
  await waitFor(() => expect(document.querySelector(`button[data-task-id="${ID_STARTING}"]`)).toBeTruthy());
  expect(screen.getAllByTestId("work-status-starting")[0]?.textContent).toBe("Starting");
 });
@@ -161,13 +161,13 @@ it("frame 03 state B: a waiting row says its place and why in one line", async (
  expect(row.textContent).toContain("1st in line. Starts when one of your 2 running tasks finishes.");
 });
 
-it("frame 03 state C: an empty Waiting to start tab says where the starting task is, with a link to Running", async () => {
+it("frame 03 state C: an empty Waiting to start tab says where the starting task is, with a link to Working", async () => {
  vi.setSystemTime(NOW);
  mountTasks("/app/live?filter=waiting", [workTask(ID_RUNNING, "Add pagination to invoices"), workTask(ID_STARTING, "Speed up the search index", { status: "STARTING", workflow: undefined })]);
  const empty = await screen.findByTestId("work-empty-tab");
- expect(empty.textContent).toContain("Nothing is waiting to start.");
- expect(empty.textContent).toContain("1 task is starting right now. See it in Running");
- fireEvent.click(within(empty).getByRole("button", { name: "See it in Running" }));
+ expect(empty.textContent).toContain("Nothing is queued.");
+ expect(empty.textContent).toContain("1 task is starting right now. See it in Working");
+ fireEvent.click(within(empty).getByRole("button", { name: "See it in Working" }));
  await waitFor(() => expect(document.querySelector(`button[data-task-id="${ID_STARTING}"]`)).toBeTruthy());
 });
 

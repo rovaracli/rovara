@@ -163,7 +163,9 @@ export function PlanCardBox({ view, card, presser, onWords, onFullPlan }: { view
  // Code's edit, delete and add ride on the card's `prompt_checks` group (`alsoApproving[].actions`); an older Code that sends them in the view's own action list is still read (the group's own win by id).
  const groupMoves = alsoApprovingOf(card).filter(group => group.kind === "prompt_checks").flatMap(group => group.actions ?? []).filter(action => PROMPT_CHECK_MOVE.test(action.id));
  const checkMoves = [...groupMoves, ...actions.filter(action => PROMPT_CHECK_MOVE.test(action.id) && !groupMoves.some(one => one.id === action.id))], decisions = actions.filter(action => !PROMPT_CHECK_MOVE.test(action.id));
- const primary = waiting ? undefined : approve ?? decisions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? decisions.find(action => !APPROVE.test(action.id));
+ // Code's own one action (`view.action`) is the primary button when it is a decision this card draws; the ids below only choose among the rest, as before (an Approve is never drawn while the plan check's problems lock it, whatever the view sends).
+ const lead = view.action !== undefined && decisions.includes(view.action) && !((blocked || waiting) && APPROVE.test(view.action.id)) ? view.action : undefined;
+ const primary = waiting ? undefined : lead ?? approve ?? decisions.find(action => !APPROVE.test(action.id) && REQUEST_CHANGES.test(action.id)) ?? decisions.find(action => !APPROVE.test(action.id));
  const adminWait = waiting ? adminWaitOf(view) : undefined, remind = actions.find(action => REMIND_ADMINS.test(action.id));
  // "Approve anyway" (Code's `plan.approve-anyway`, owner decision 12-11): offered while the plan check's problems lock Approve. It opens its own form (the reason and the tick) and then a danger confirm that lists the problems.
  const anyway = waiting || !blocked ? undefined : actions.find(action => APPROVE_ANYWAY.test(action.id));

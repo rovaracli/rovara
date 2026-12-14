@@ -27,14 +27,14 @@ const proofOf = (statuses: string[], checks: Array<"pass" | "fail">): Proof => (
 describe("R1213-RT7: checks that passed beside requirements that are not Proven", () => {
   it("says none of the passing checks show the change is needed when nothing is Proven", () => {
     const proof = proofOf(["not_proven", "not_proven", "not_proven"], ["pass", "pass"]);
-    expect(proofLinesOf(proof).find(line => line.key === "checks")).toMatchObject({ mark: "attention", text: "All 2 checks passed, but none of them show the change is needed." });
+    expect(proofLinesOf(proof).find(line => line.key === "checks")).toMatchObject({ mark: "attention", text: "2 checks passed. Passing is not proof: none of them was shown to fail without the change." });
     const checks = proofFigures(proof, []).find(figure => figure.key === "checks")!;
     expect(checks.big).toBe("2 checks passed");
-    expect(checks.small).toBe("0 failed, but none of them show the change is needed");
+    expect(checks.small).toBe("0 failed. Passing is not proof: none of them was shown to fail without the change.");
   });
   it("says how many are Proven when only some are", () => {
     const proof = proofOf(["proven", "not_proven", "not_proven"], ["pass"]);
-    expect(proofLinesOf(proof).find(line => line.key === "checks")?.text).toBe("All 1 check passed, but only 1 of 3 requirements are proven.");
+    expect(proofLinesOf(proof).find(line => line.key === "checks")?.text).toBe("1 check passed. Passing is not proof: only 1 of 3 requirements are proven.");
   });
   it("adds nothing when no check passed (every check could not run): '0 of 1 checks passed, but none of them show...' would read as nonsense", () => {
     const proof = proofOf(["not_proven", "not_proven"], []);
