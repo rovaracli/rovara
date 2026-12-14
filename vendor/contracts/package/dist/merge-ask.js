@@ -7,7 +7,7 @@ import { z } from "zod";
 import { STATUS_LINES } from "./task-words.js";
 import { checkCounts, mergeProofStandingOf, proofShownCounts } from "./proof-words.js";
 import { MERGE_PROOF_WORDS } from "./merge-proof-rules.js";
-import { MERGE_NOT_READY_MESSAGES } from "./rovara-code.js";
+import { MERGE_NOT_READY_MESSAGES } from "./merge-messages.js";
 /**
  * How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13).
  * `host_blocked` (owner 2026-12-14, retest defect 6): the code host's OWN merge rules hold the pull request (a required approving review, required checks not passed, another branch rule, or a merge state the host has not said): Rovara says so, offers no Merge, and never works around the rule.
