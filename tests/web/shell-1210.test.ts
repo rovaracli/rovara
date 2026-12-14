@@ -8,7 +8,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { ProjectProfile } from "@agentx/contracts/web";
 import { resolveAddress } from "../../packages/ui/src/screens/project/project-address.js";
-import { Capabilities } from "../../packages/ui/src/screens/project/capabilities/Capabilities.js";
+import { Capabilities, testDetailOf } from "../../packages/ui/src/screens/project/capabilities/Capabilities.js";
 import { ADMIN_SECTIONS, visibleAdminSections } from "../../packages/ui/src/screens/admin/admin-nav.js";
 import { LimitTree } from "../../packages/ui/src/screens/admin/spend-limits/LimitTree.js";
 import { PICK_WORDS, PICK_UNSIZED_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
@@ -71,6 +71,16 @@ describe("Setup: what Rovara can check here", () => {
   const text = document.body.textContent ?? "";
   expect(text).not.toMatch(/Stopped|Failed|Error/u);
   expect(bannedWordsIn(text)).toEqual([]);
+ });
+ it("a test run that passed clean with no countable report reads Ran clean, never 0 tests; a counted run keeps its count", async () => {
+  const facts = profile();
+  facts.units[0]!.test = { state: "verified", source: "scan", value: { command: "npm run test", tests: 0, minutes: 1, baselineRef: "" } };
+  mountWith(h(Capabilities, { project: "orders", canEdit: true }), path => path === "/v1/app/projects/orders/profile" ? { status: 200, body: facts } : { status: 404, body: {} });
+  const units = await screen.findAllByTestId("capabilities-unit");
+  expect(within(units[0]!).getByTestId("capability-test").textContent).toContain("Works · npm run test · Ran clean");
+  expect(within(units[0]!).getByTestId("capability-test").textContent).not.toContain("0 tests");
+  expect(testDetailOf({ command: "npm test", tests: 312, baselineRef: "b/1" })).toBe("npm test · 312 tests");
+  expect(testDetailOf({ command: "npm test", tests: 0, baselineRef: "" })).toBe("npm test · Ran clean");
  });
  it("draws the real facts: the test command, the app's start command and port, and each variable a person must add, with one link to the secrets", async () => {
   const facts = profile();
