@@ -52,6 +52,20 @@ describe("the banner", () => {
   expect(screen.queryByRole("link", { name: "Connect your own AI" })).toBeNull();
   member.close();
  });
+ it("once the agents run on the company's own AI: used up says which AI they use, never that tasks are paused, with no connect link; near the end it says nothing", () => {
+  const own: AllowanceRead = { state: "set", warn: true, usedUp: true, allowanceUsdMicros: 50_000_000, spentMicros: 50_000_000, agentsUse: "OpenAI" };
+  expect(allowanceBannerWords(own, true)).toEqual({ tone: "info", title: "Rovara AI allowance used.", body: "Your agents now use OpenAI." });
+  expect(allowanceBannerWords({ state: "set", warn: true, usedUp: true, agentsUse: "your own Bedrock" }, false)).toEqual({ tone: "info", title: "Rovara AI allowance used.", body: "Your agents now use your own Bedrock." });
+  expect(allowanceBannerWords({ state: "set", warn: true, usedUp: false, allowanceUsdMicros: 50_000_000, spentMicros: 45_000_000, agentsUse: "Anthropic" }, true)).toBeUndefined();
+  const shown = mount(h(AllowanceBannerView, { read: own, admin: true }));
+  expect(screen.getByTestId("allowance-banner").textContent).toContain("Your agents now use OpenAI.");
+  expect(screen.getByTestId("allowance-banner").textContent).not.toContain("paused");
+  expect(screen.queryByRole("link", { name: "Connect your own AI" })).toBeNull();
+  shown.close();
+  // Only the fixed names are read; anything else is no name (the old words stay).
+  expect(readAllowance({ state: "set", warn: true, usedUp: true, agentsUse: "<b>x</b>" })).toEqual({ state: "set", warn: true, usedUp: true });
+  expect(readAllowance({ state: "set", warn: true, usedUp: true, agentsUse: "OpenRouter" })).toMatchObject({ agentsUse: "OpenRouter" });
+ });
  it("nothing under 80%, and nothing for a company with no allowance", () => {
   const under = mount(h(AllowanceBannerView, { read: set(1, false, false), admin: true }));
   expect(screen.queryByTestId("allowance-banner")).toBeNull();

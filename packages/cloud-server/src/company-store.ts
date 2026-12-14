@@ -17,7 +17,11 @@ export class CompanyStoreConflict extends Error {
   }
 }
 
-export interface StoredSettings { companyId: string; settings: unknown; version: number; updatedAt?: string; updatedBy?: string }
+/**
+ * `createdAt` (AI-ALLOWANCE 1214): when Cloud first saved the company's settings (its set-up time), written once with the first save and kept by every later save, never added to an item saved without it.
+ * The model gateway reads it when a company has no Rovara AI allowance item: one at or after the install's cutoff is held to the install's default allowance (fail closed); none means a company set up before it.
+ */
+export interface StoredSettings { companyId: string; settings: unknown; version: number; updatedAt?: string; updatedBy?: string; createdAt?: string }
 export interface PendingSettingsChange {
   companyId: string;
   changeId: string;
@@ -331,20 +335,25 @@ export function rovaraAiAllowanceDefault(value: string | undefined): number | un
 }
 /** Who the default is recorded as. */
 export const DEFAULT_ALLOWANCE_BY = "system:new-company-default";
+/** How many times the default allowance is asked to be saved: once, and once again after a failure. */
+export const ALLOWANCE_SAVE_ATTEMPTS = 2;
 /**
- * Saves the install's default allowance for a company just created (never for one that has an item: it is not overwritten). Logs one line with the company id only. A failure is logged and returns false: the company is made
- * either way. `amountMicros` undefined (the install's default is off): nothing is saved.
+ * Saves the install's default allowance for a company just created (never for one that has an item: it is not overwritten). Logs one line with the company id only. A failure is tried once more; a second failure is logged at
+ * ERROR level (`cloud.company_ai_allowance_failed`, for an alarm) and returns false: the company is made either way, and the model gateway still holds it to the install's default (its settings carry a set-up time at or after
+ * the cutoff: company-caps.ts CompanyRovaraAllowance). `amountMicros` undefined (the install's default is off): nothing is saved.
  */
 export async function saveDefaultRovaraAiAllowance(store: CompanyStore, companyId: string, amountMicros: number | undefined, now: Date): Promise<boolean> {
   if (amountMicros === undefined || !COMPANY_ID.test(companyId) || !validAllowanceMicros(amountMicros)) return false;
-  try {
-    const wrote = await store.createRovaraAiAllowance({ companyId, allowanceUsdMicros: amountMicros, updatedAt: now.toISOString(), updatedBy: DEFAULT_ALLOWANCE_BY });
-    if (wrote) console.log(JSON.stringify({ event: "cloud.company_ai_allowance_saved", companyId }));
-    return wrote;
-  } catch {
-    console.log(JSON.stringify({ event: "cloud.company_ai_allowance_failed", companyId }));
-    return false;
+  for (let attempt = 1; attempt <= ALLOWANCE_SAVE_ATTEMPTS; attempt++) {
+    try {
+      const wrote = await store.createRovaraAiAllowance({ companyId, allowanceUsdMicros: amountMicros, updatedAt: now.toISOString(), updatedBy: DEFAULT_ALLOWANCE_BY });
+      if (wrote) console.log(JSON.stringify({ event: "cloud.company_ai_allowance_saved", companyId }));
+      return wrote;
+    } catch {
+      if (attempt === ALLOWANCE_SAVE_ATTEMPTS) console.error(JSON.stringify({ level: "error", event: "cloud.company_ai_allowance_failed", companyId }));
+    }
   }
+  return false;
 }
 
 /** A company's trial: unlocked by one GitHub account (L2-8). */
@@ -584,7 +593,8 @@ export class LocalCompanyStore implements CompanyStore {
 
   async putSettings(companyId: string, settings: CompanySettings, expectedVersion: number, by: string, at: string) {
     if ((this.settingsOf.get(companyId)?.version ?? 0) !== expectedVersion) throw new CompanyStoreConflict("settings");
-    this.settingsOf.set(companyId, { companyId, settings: copy(settings), version: expectedVersion + 1, updatedAt: at, updatedBy: by });
+    const createdAt = expectedVersion === 0 ? at : this.settingsOf.get(companyId)?.createdAt;
+    this.settingsOf.set(companyId, { companyId, settings: copy(settings), version: expectedVersion + 1, updatedAt: at, updatedBy: by, ...(createdAt === undefined ? {} : { createdAt }) });
     return expectedVersion + 1;
   }
 
@@ -604,7 +614,8 @@ export class LocalCompanyStore implements CompanyStore {
   async applyChange(change: PendingSettingsChange, by: string, at: string) {
     if (this.pendingOf.get(change.companyId)?.changeId !== change.changeId || (this.settingsOf.get(change.companyId)?.version ?? 0) !== change.baseVersion) throw new CompanyStoreConflict("settings");
     this.pendingOf.delete(change.companyId);
-    this.settingsOf.set(change.companyId, { companyId: change.companyId, settings: copy(change.settings), version: change.baseVersion + 1, updatedAt: at, updatedBy: by });
+    const createdAt = change.baseVersion === 0 ? at : this.settingsOf.get(change.companyId)?.createdAt;
+    this.settingsOf.set(change.companyId, { companyId: change.companyId, settings: copy(change.settings), version: change.baseVersion + 1, updatedAt: at, updatedBy: by, ...(createdAt === undefined ? {} : { createdAt }) });
     return change.baseVersion + 1;
   }
 

@@ -5,7 +5,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, defaultCompanySettings, type CloudRequest, type InviteRecord,
+  COMPANY_MONTHLY_DEFAULT_USD_MICROS, CodeClient, ensureCompanySettings, JOIN_PATH, JOIN_PROBLEM_PATH, JOIN_TICKET_TRIES, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, defaultCompanySettings, type CloudRequest, type InviteRecord,
 } from "../../packages/cloud-server/src/index.js";
 import { createCloudHandler, signInBindCookieFor } from "../support/browser-jar.js";
 
@@ -203,15 +203,43 @@ describe("creating a company (DEC 254a)", () => {
 
   it("creates the company even when the allowance cannot be saved, and saves none for an existing company or a refused create", async () => {
     const failing = world();
-    vi.spyOn(failing.store, "createRovaraAiAllowance").mockRejectedValue(new Error("private store failure"));
+    const save = vi.spyOn(failing.store, "createRovaraAiAllowance").mockRejectedValue(new Error("private store failure"));
+    const alarm = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const made = await failing.api(await failing.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
     expect(made).toEqual({ status: 201, body: { companyId: B, signInAgain: true } });
+    // Tried once more, then logged at error level for an alarm (the company id only).
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(alarm.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown)).toEqual([{ level: "error", event: "cloud.company_ai_allowance_failed", companyId: B }]);
+    alarm.mockRestore();
+    // The save that failed is not "no allowance": the company's settings carry its set-up time, so the gateway holds it to the install's default, and the app says so.
+    expect((await failing.store.settings(B))?.createdAt).toBe(new Date(START).toISOString());
+    failing.setCompany({ companyId: B, companyRole: "owner" });
+    expect((await failing.api(await failing.signIn(), "GET", "/org/ai-allowance")).body).toEqual({ state: "set", warn: false, usedUp: false, allowanceUsdMicros: 50_000_000 });
     const refused = world();
     refused.setCreate(() => respond(403, { error: { code: "FORBIDDEN", message: "bad code" } }));
     expect((await refused.api(await refused.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(403);
     expect(await refused.store.rovaraAiAllowance(B)).toBeUndefined();
     // A company that already exists (made before the allowance) is never given one by any read: nothing here backfills.
     expect(await refused.store.rovaraAiAllowance(A)).toBeUndefined();
+  });
+
+  it("a create whose outcome Code left unknown, then retried as \"already in a company\", is still held to the install's allowance: its settings carry the set-up time", async () => {
+    const w = world();
+    // Code made the company but its answer never came back: Cloud says the outcome is unknown and saves nothing.
+    w.setCreate(() => new Response("", { status: 200 }));
+    const lost = await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" });
+    expect(lost.status).toBe(503);
+    // The person tries again: Code's access check now names the company, so the create answers "already" and saves nothing either.
+    w.setCompany({ companyId: B, companyRole: "owner" });
+    expect((await w.api(await w.signIn(), "POST", "/companies", { name: "Nova Co", inviteCode: "inv_abcdefgh1234" })).status).toBe(409);
+    expect(await w.store.rovaraAiAllowance(B)).toBeUndefined();
+    expect(await w.store.settings(B)).toBeUndefined();
+    // The first read of its settings sets the company up (the lazy default) with its set-up time: the gateway holds it to the default allowance, and the app reports that.
+    const ada = await w.signIn();
+    expect((await w.api(ada, "GET", "/org/ai-allowance")).body).toEqual({ state: "none" });
+    await ensureCompanySettings(w.store, B);
+    expect((await w.store.settings(B))?.createdAt).toEqual(expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u));
+    expect((await w.api(ada, "GET", "/org/ai-allowance")).body).toEqual({ state: "set", warn: false, usedUp: false, allowanceUsdMicros: 50_000_000 });
   });
 
   it("refuses a body that doesn't read, or names a company, before asking Code", async () => {

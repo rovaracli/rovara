@@ -13,7 +13,7 @@ export const ALLOWANCE_QUERY_KEY = ["org", "ai-allowance"] as const;
 export function AllowanceBannerView({ read, admin }: { read: AllowanceRead; admin: boolean }) {
  const words = allowanceBannerWords(read, admin);
  if (words === undefined) return null;
- return <MantineAppearance><div data-testid="allowance-banner" data-tone={words.tone}><Banner tone={words.tone} title={words.title} action={admin ? <MantineButton component={Link} to={CONNECT_OWN_AI_PATH} variant="default" size="sm">{CONNECT_OWN_AI_LABEL}</MantineButton> : undefined}>
+ return <MantineAppearance><div data-testid="allowance-banner" data-tone={words.tone}><Banner tone={words.tone} title={words.title} action={admin && read.state === "set" && read.agentsUse === undefined ? <MantineButton component={Link} to={CONNECT_OWN_AI_PATH} variant="default" size="sm">{CONNECT_OWN_AI_LABEL}</MantineButton> : undefined}>
   <p>{words.body}</p>
  </Banner></div></MantineAppearance>;
 }
@@ -28,7 +28,7 @@ export function AllowanceLineView({ read }: { read: AllowanceRead }) {
  if (read.state !== "set" || read.allowanceUsdMicros === undefined) return null;
  const total = allowanceDollars(read.allowanceUsdMicros);
  const used = read.spentMicros === undefined ? undefined : allowanceDollars(Math.min(read.spentMicros, read.allowanceUsdMicros));
- return <p data-testid="allowance-line" role="note">Rovara AI allowance: {used === undefined ? `${total} included, one time.` : `${used} of ${total} used (one time, not monthly).`}{read.usedUp ? " Used up: connect your own AI key to continue." : read.warn ? " Connect your own AI key before it runs out." : ""}</p>;
+ return <p data-testid="allowance-line" role="note">Rovara AI allowance: {used === undefined ? `${total} included, one time.` : `${used} of ${total} used (one time, not monthly).`}{read.agentsUse !== undefined ? (read.usedUp ? ` Used up. Your agents now use ${read.agentsUse}.` : "") : read.usedUp ? " Used up: connect your own AI key to continue." : read.warn ? " Connect your own AI key before it runs out." : ""}</p>;
 }
 
 export function AllowanceLine({ get }: { get: (path: string, reader: { parse: (body: unknown) => AllowanceRead }) => Promise<AllowanceRead> }) {

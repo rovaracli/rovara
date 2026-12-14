@@ -101,15 +101,27 @@ export class DynamoCompanyStore implements CompanyStore {
     return {
       companyId, settings: item.settings, version: item.version,
       ...(typeof item.updatedAt === "string" ? { updatedAt: item.updatedAt } : {}), ...(typeof item.updatedBy === "string" ? { updatedBy: item.updatedBy } : {}),
+      ...(typeof item.createdAt === "string" ? { createdAt: item.createdAt } : {}),
     };
   }
 
-  private settingsItem(companyId: string, settings: CompanySettings, version: number, by: string, at: string) {
-    return { pk: company(companyId), sk: "SETTINGS", companyId, settings, version, updatedAt: at, updatedBy: by };
+  private settingsItem(companyId: string, settings: CompanySettings, version: number, by: string, at: string, createdAt: string | undefined) {
+    return { pk: company(companyId), sk: "SETTINGS", companyId, settings, version, updatedAt: at, updatedBy: by, ...(createdAt === undefined ? {} : { createdAt }) };
+  }
+
+  /**
+   * AI-ALLOWANCE 1214: the settings item's set-up time for the save that replaces version `expectedVersion`: the save's own time for the first save, else the stored item's own (read now; the version condition of the save
+   * makes sure it is the item read). An item saved before the set-up time was kept has none, and none is added.
+   */
+  private async createdAtFor(companyId: string, expectedVersion: number, at: string): Promise<string | undefined> {
+    if (expectedVersion === 0) return at;
+    const item = await this.get(company(companyId), "SETTINGS");
+    return item !== undefined && item.version === expectedVersion && typeof item.createdAt === "string" ? item.createdAt : undefined;
   }
 
   async putSettings(companyId: string, settings: CompanySettings, expectedVersion: number, by: string, at: string): Promise<number> {
-    await guarded("settings", () => this.db.send(new PutCommand({ TableName: this.table, Item: this.settingsItem(companyId, settings, expectedVersion + 1, by, at), ...versionCondition(expectedVersion) })));
+    const createdAt = await this.createdAtFor(companyId, expectedVersion, at);
+    await guarded("settings", () => this.db.send(new PutCommand({ TableName: this.table, Item: this.settingsItem(companyId, settings, expectedVersion + 1, by, at, createdAt), ...versionCondition(expectedVersion) })));
     return expectedVersion + 1;
   }
 
@@ -142,10 +154,11 @@ export class DynamoCompanyStore implements CompanyStore {
   }
 
   async applyChange(change: PendingSettingsChange, by: string, at: string): Promise<number> {
+    const createdAt = await this.createdAtFor(change.companyId, change.baseVersion, at);
     await guarded("settings", () => this.db.send(new TransactWriteCommand({
       TransactItems: [
         { Delete: { TableName: this.table, Key: { pk: company(change.companyId), sk: "PENDING" }, ConditionExpression: "changeId = :changeId", ExpressionAttributeValues: { ":changeId": change.changeId } } },
-        { Put: { TableName: this.table, Item: this.settingsItem(change.companyId, change.settings, change.baseVersion + 1, by, at), ...versionCondition(change.baseVersion) } },
+        { Put: { TableName: this.table, Item: this.settingsItem(change.companyId, change.settings, change.baseVersion + 1, by, at, createdAt), ...versionCondition(change.baseVersion) } },
       ],
     })));
     return change.baseVersion + 1;

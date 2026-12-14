@@ -87,6 +87,21 @@ describe("the allowance read", () => {
     expect((await w.call(await w.signIn("cal"), "GET", "/org/ai-allowance")).body).toEqual({ state: "set", warn: true, usedUp: false });
   });
 
+  it("once the agents run on the company's own AI it says which (also to a member: a name, no figure), and nothing about it under 80%", async () => {
+    const w = world();
+    w.store.setRovaraAiAllowanceItem(A, allowanceItem());
+    await w.store.putAgentAi({ companyId: A, source: "openai_key", updatedAt: "2026-12-14T00:00:00.000Z", updatedBy: ID("ada") }, 0);
+    w.spent.micros = 50_000_000;
+    expect((await w.call(await w.signIn("ada"), "GET", "/org/ai-allowance")).body).toMatchObject({ usedUp: true, agentsUse: "OpenAI" });
+    expect((await w.call(await w.signIn("cal"), "GET", "/org/ai-allowance")).body).toEqual({ state: "set", warn: true, usedUp: true, agentsUse: "OpenAI" });
+    w.spent.micros = 1_000_000;
+    expect((await w.call(await w.signIn("ada"), "GET", "/org/ai-allowance")).body).not.toHaveProperty("agentsUse");
+    // A saved choice of Rovara's AI: no name; the paused words stay.
+    await w.store.putAgentAi({ companyId: A, source: "rovara", updatedAt: "2026-12-14T00:00:00.000Z", updatedBy: ID("ada") }, 1);
+    w.spent.micros = 50_000_000;
+    expect((await w.call(await w.signIn("ada"), "GET", "/org/ai-allowance")).body).not.toHaveProperty("agentsUse");
+  });
+
   it("with no meter, says the amount and never a guessed spend; a stored item that does not read is an outage", async () => {
     const w = world({ meter: false });
     w.store.setRovaraAiAllowanceItem(A, allowanceItem());
