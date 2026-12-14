@@ -186,6 +186,7 @@ export declare const ProofPackV3Schema: z.ZodObject<{
             head: "head";
             base_with_new_tests: "base_with_new_tests";
             base_control: "base_control";
+            base_with_head_build: "base_with_head_build";
         }>;
         exitCode: z.ZodNullable<z.ZodNumber>;
         report: z.ZodDiscriminatedUnion<[z.ZodObject<{

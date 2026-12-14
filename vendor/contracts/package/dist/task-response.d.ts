@@ -4946,6 +4946,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            canAsk?: boolean | undefined | undefined;
+            growthFindings?: ({
+                level: string;
+                mustFix: number;
+                items: ({
+                    review: "code" | "unknown" | "security";
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
@@ -9317,6 +9330,19 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             })[] | undefined;
+            canAsk?: boolean | undefined | undefined;
+            growthFindings?: ({
+                level: string;
+                mustFix: number;
+                items: ({
+                    review: "code" | "unknown" | "security";
+                    text: string;
+                } & {
+                    [other: string]: unknown;
+                })[];
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
         } & {
             [other: string]: unknown;
         }) | undefined;
