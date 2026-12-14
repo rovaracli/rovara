@@ -22,13 +22,16 @@ export const CAPABILITIES_WORDS = Object.freeze({
  failed: "Couldn't read what Rovara can check here.",
 });
 
+/** A test run that passed on a clean copy with no countable report has no baseline and no count (`baselineRef` empty): it reads "Ran clean", never "0 tests". */
+export const testDetailOf = (value: { command: string; tests: number; baselineRef: string }): string => `${value.command} · ${value.baselineRef === "" ? "Ran clean" : `${String(value.tests)} tests`}`;
+
 type Mark = { name: CapabilityName; state: CapabilityState | "unknown"; detail?: string | undefined };
 function marksOf(unit: UnitProfile | undefined): Mark[] {
  return CAPABILITY_NAMES.map(name => {
   const capability = unit?.[name];
   if (capability === undefined) return { name, state: "unknown" };
   let detail: string | undefined;
-  if (name === "test" && unit?.test?.value !== undefined) detail = `${unit.test.value.command} · ${String(unit.test.value.tests)} tests`;
+  if (name === "test" && unit?.test?.value !== undefined) detail = testDetailOf(unit.test.value);
   if (name === "app" && unit?.app?.value !== undefined) detail = `${unit.app.value.start} on port ${String(unit.app.value.port)}`;
   if (name === "ci" && unit?.ci?.value !== undefined && unit.ci.value.required.length > 0) detail = `${String(unit.ci.value.required.length)} required`;
   return { name, state: capability.stale === true && capability.state === "verified" ? "unknown" : capability.state, detail };
