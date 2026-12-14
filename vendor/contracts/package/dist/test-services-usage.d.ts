@@ -2,6 +2,8 @@ import { z } from "zod";
 export declare const TEST_SERVICES_USAGE_SCHEMA_VERSION = 1;
 /** The key under which a candidate check's (a preparation's) usage record rides in its result. */
 export declare const TEST_SERVICES_USAGE_RESULT_KEY = "testServicesUsage";
+/** The artifact a task's run saves its cumulative usage record under after every sealed round (the newest post stands: the broker's callback keeps it replaceable). The broker reads it back for the proof and the pull request. */
+export declare const TEST_SERVICES_USAGE_ARTIFACT = "test-services-usage.json";
 /** Why a dependency is not healthy, in fixed words (never the runtime's own error text). */
 export declare const TEST_SERVICES_START_FAILURES: readonly ["pull_failed", "start_failed", "not_healthy", "seed_failed", "reset_failed"];
 export type TestServicesStartFailure = (typeof TEST_SERVICES_START_FAILURES)[number];
