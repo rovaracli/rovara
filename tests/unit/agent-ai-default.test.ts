@@ -47,26 +47,26 @@ describe("GET /org/agent-ai for the default", () => {
     expect(await w.companies.agentAi(A)).toBeUndefined();
   });
 
-  it("DEC 254zzz525: a connected Bedrock role never becomes the default (Rovara's AI stays); only an explicit save chooses it, for both billing classes", async () => {
+  it("owner 12-14 (replacing DEC 254zzz525 for a connect): connecting a Bedrock role makes it the agents' saved choice, for both billing classes; an own Anthropic key connected later does not replace it", async () => {
     for (const exempt of [true, false]) {
       const model = "us.anthropic.claude-sonnet-5-5";
       const w = world({ company: true, rovaraAiExempt: new Set(exempt ? [A] : []), bedrock: { setup: async () => undefined, command: () => { throw new Error("not used"); }, presets: () => ({}) }, bedrockCheck: async () => ({ result: "ok", models: { [model]: "ready" } }) });
       const ada = await w.signIn("ada");
       expect((await w.call(ada, "PUT", "/org/bedrock", write(0, { roleArn: "arn:aws:iam::111111111111:role/RovaraBedrockInvoke-test", region: "us-west-2", models: { "claude-sonnet-5-5": model }, allowGlobal: false }))).status).toBe(200);
-      expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ source: null, version: 0, effectiveSource: "rovara", sourceIsDefault: true, bedrockConnected: true });
-      expect(await w.companies.agentAi(A)).toBeUndefined();
-      // An own Anthropic key still precedes the billed default (unchanged); the role does not.
+      const read = await w.call(ada, "GET", PATH);
+      expect(read.body).toMatchObject({ source: "bedrock_byo", version: 1, bedrockConnected: true });
+      expect(Object.keys(read.body)).not.toContain("sourceIsDefault");
+      expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 1 });
+      // The saved own choice stands when an Anthropic key is connected after it.
       expect((await w.call(ada, "PUT", "/org/learning-ai/key", write(0, { provider: "anthropic", key: fakeKey() }))).status).toBe(200);
-      expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ source: null, effectiveSource: "anthropic_key", sourceIsDefault: true });
-      expect(await w.companies.agentAi(A)).toBeUndefined();
-      // Explicit choice: saved, reported as the saved source, never as a default.
-      const put = await w.call(ada, "PUT", PATH, { expectedVersion: 0, source: "bedrock_byo" });
+      expect((await w.call(ada, "GET", PATH)).body).toMatchObject({ source: "bedrock_byo", version: 1 });
+      // The Models page can still change it.
+      const put = await w.call(ada, "PUT", PATH, { expectedVersion: 1, source: "rovara" });
       expect(put.status).toBe(200);
-      expect(put.body).toMatchObject({ source: "bedrock_byo", version: 1 });
-      expect(Object.keys(put.body)).not.toContain("sourceIsDefault");
-      expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo" });
+      expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara", version: 2 });
     }
   });
+
 
   it("an unreadable _learning connection (the own-key read) never claims billed Rovara AI", async () => {
     const owner = "_learning";

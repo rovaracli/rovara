@@ -14,6 +14,7 @@
 // app's signed-write path (CSRF in handler.ts, the body hash at CloudFront). Write-only: the key is never answered, logged or
 // audited. Cloud records its own audit record after the change is saved; the store keeps its own audit row in the same transaction.
 import { companyCaller, isCompanyAdmin, refused } from "./company-caller.js";
+import { adoptConnectedAccount, withAdopted } from "./agent-ai-adopt.js";
 import { recordCloudAction, type CloudAuditAction } from "./audit-log.js";
 import { companySettings } from "./company-store.js";
 import { keyCheckUnavailableWords, keyRefusedWords, runNoted } from "./key-check-note.js";
@@ -222,7 +223,9 @@ async function putKey(context: RouteContext): Promise<RouteAnswer> {
   const v = await guarded(() => connected ? backend.store.rotate({ ...change, sourceId, key }) : backend.store.connect({ ...change, sourceId, provider: e.provider, key }), who.companyId);
   if (("status" in v)) return v;
   await audited(context, who, connected ? "learning_ai.key.rotated" : "learning_ai.key.connected", e.provider);
-  return answer(context, who, v);
+  // AI-ALLOWANCE 1214: a newly connected account becomes the agents' AI when the company chose none other than Rovara's (agent-ai-adopt.ts).
+  const adopted = connected ? undefined : await adoptConnectedAccount(context, who, e.provider);
+  return withAdopted(await answer(context, who, v), adopted);
 }
 
 async function removeKey(context: RouteContext): Promise<RouteAnswer> {

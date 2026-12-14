@@ -79,7 +79,7 @@ describe("AI for your agents with the switch (Cloud)", () => {
     expect(new Set(answers).size).toBe(1);
   });
 
-  it("DEC 254zzz525: a connected Bedrock role never becomes the agents' default, whatever the kinds; only an explicit choice does, and only where `bedrock` is on", async () => {
+  it("owner 12-14: connecting a Bedrock role makes it the agents' choice only where `bedrock` is on; elsewhere Rovara's AI stays the default and the choice stays closed", async () => {
     const model = "us.anthropic.claude-sonnet-5-5";
     const connect = { bedrock: { setup: async () => undefined, command: () => { throw new Error("not used"); }, presets: () => ({}) }, bedrockCheck: async () => ({ result: "ok" as const, models: { [model]: "ready" as const } }) };
     const body = (expectedRevision: number) => ({ requestId: crypto.randomUUID(), expectedRevision, roleArn: "arn:aws:iam::111111111111:role/RovaraBedrockInvoke-test", region: "us-west-2", models: { "claude-sonnet-5-5": model }, allowGlobal: false });
@@ -91,15 +91,16 @@ describe("AI for your agents with the switch (Cloud)", () => {
       // The company's role connects (that is the product route's, DEC 254zzz520) ...
       expect((await w.call(ada, "PUT", "/org/bedrock", body(0))).status).toBe(200);
       const read = await w.call(ada, "GET", "/org/agent-ai");
-      expect(read.body).toMatchObject({ bedrockConnected: true, source: null });
-      // ... and the agents stay on Rovara's AI as the default everywhere (the role alone changes nothing); the choice is explicit, and open only where `bedrock` is on.
-      expect(read.body).toMatchObject({ effectiveSource: "rovara", sourceIsDefault: true });
-      const put = await w.call(ada, "PUT", "/org/agent-ai", { expectedVersion: 0, source: "bedrock_byo" });
-      expect(put.status).toBe(billedDefault ? 400 : 200);
-      if (billedDefault) expect(await w.companies.agentAi(A)).toBeUndefined();
-      else {
-        expect(put.body).toMatchObject({ source: "bedrock_byo" });
-        expect(Object.keys(put.body)).not.toContain("sourceIsDefault");
+      // ... and (owner 12-14, replacing DEC 254zzz525 for a connect) the connect itself makes it the agents' saved choice where `bedrock` is on; elsewhere the agents stay on
+      // Rovara's AI as the default and the choice stays closed.
+      if (billedDefault) {
+        expect(read.body).toMatchObject({ bedrockConnected: true, source: null, effectiveSource: "rovara", sourceIsDefault: true });
+        expect((await w.call(ada, "PUT", "/org/agent-ai", { expectedVersion: 0, source: "bedrock_byo" })).status).toBe(400);
+        expect(await w.companies.agentAi(A)).toBeUndefined();
+      } else {
+        expect(read.body).toMatchObject({ bedrockConnected: true, source: "bedrock_byo", version: 1 });
+        expect(Object.keys(read.body)).not.toContain("sourceIsDefault");
+        expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 1 });
       }
     }
   });
@@ -110,16 +111,18 @@ describe("AI for your agents with the switch (Cloud)", () => {
     const w = world({ company: true, aiSourceKinds: new Set(["openai", "bedrock"]), ...connect });
     const ada = await w.signIn("ada");
     expect((await w.call(ada, "PUT", "/org/bedrock", { requestId: crypto.randomUUID(), expectedRevision: 0, roleArn: "arn:aws:iam::111111111111:role/RovaraBedrockInvoke-test", region: "us-west-2", models: { "claude-sonnet-5-5": model }, allowGlobal: false })).status).toBe(200);
-    await w.companies.putAgentAi({ companyId: A, source: "bedrock_byo", updatedAt: "2026-11-01T00:00:00.000Z", updatedBy: "backfill:DEC254zzz279" }, 0);
+    // The connect adopted the role (owner 12-14: version 1, by the person); the row is then overwritten as the old backfill wrote it, to read that row.
+    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 1 });
+    await w.companies.putAgentAi({ companyId: A, source: "bedrock_byo", updatedAt: "2026-11-01T00:00:00.000Z", updatedBy: "backfill:DEC254zzz279" }, 1);
     const read = await w.call(ada, "GET", "/org/agent-ai");
-    expect(read.body).toMatchObject({ source: null, version: 1, effectiveSource: "rovara", sourceIsDefault: true, bedrockConnected: true });
+    expect(read.body).toMatchObject({ source: null, version: 2, effectiveSource: "rovara", sourceIsDefault: true, bedrockConnected: true });
     // The order screen shows no order; its revision is the row's.
-    expect((await w.call(ada, "GET", "/org/model-sources")).body).toMatchObject({ order: [], revision: 1 });
+    expect((await w.call(ada, "GET", "/org/model-sources")).body).toMatchObject({ order: [], revision: 2 });
     // A company's own save (the same source, by a person) is then a real choice.
-    const put = await w.call(ada, "PUT", "/org/agent-ai", { expectedVersion: 1, source: "bedrock_byo" });
+    const put = await w.call(ada, "PUT", "/org/agent-ai", { expectedVersion: 2, source: "bedrock_byo" });
     expect(put.status).toBe(200);
-    expect(put.body).toMatchObject({ source: "bedrock_byo", version: 2 });
-    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 2 });
+    expect(put.body).toMatchObject({ source: "bedrock_byo", version: 3 });
+    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 3 });
     expect((await w.call(ada, "GET", "/org/agent-ai")).body).toMatchObject({ source: "bedrock_byo" });
   });
 

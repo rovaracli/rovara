@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { type StopCode, type StopFixer, type StopParams, type TypedStop } from "./typed-stop.js";
+/** AI-ALLOWANCE 1214: the `reason` of the AI_NOT_SET_UP stop a task paused at the company's used-up one-time Rovara AI allowance carries (the stop limit `rovara_allowance`). */
+export declare const ROVARA_ALLOWANCE_REASON = "allowance_used";
+/** Its cause: the work is kept, and the company's own AI key continues it. */
+export declare const ROVARA_AI_ALLOWANCE_CAUSE = "Your company has used its Rovara AI allowance. The work so far is kept. A company admin can connect your own AI key in Admin, Models and spending; then choose Continue.";
+/** The label of the link to the place a company AI key is connected. */
+export declare const CONNECT_OWN_AI_LABEL = "Connect your own AI";
 /** What a row does: a button the task's action door handles, or a move that is someone's and has no button here (`whose`: shown as waiting on them, not pressable). A fix that lives on a page this contract cannot name (limits, AI choice, GitHub, network, CI) is the second kind: the cause says where. */
 type RowAction = {
     id: string;
@@ -36,7 +42,7 @@ export interface StopLinkFacts {
 /** The addresses of the web app's pages a stop sends the person to (`/app/projects/<name>?tab=environment` is the project's setup page, where a run's result is also read). */
 export declare const projectSettingsPath: (project: string) => string;
 /** The link that fixes a stop, for a reader who can fix it: its label and address. Undefined for a code whose fix is not on another page. */
-export declare function stopFixLinkOf(code: StopCode, links: StopLinkFacts): {
+export declare function stopFixLinkOf(code: StopCode, links: StopLinkFacts, params?: StopParams): {
     label: string;
     href: string;
 } | undefined;

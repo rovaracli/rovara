@@ -114,7 +114,8 @@ function contract(name: string, make: () => CompanyStore) {
       await expect(store.putSettings(A, settings, 0, "dev_a", iso(NOW))).rejects.toBeInstanceOf(CompanyStoreConflict);
       await expect(store.putSettings(A, settings, 2, "dev_a", iso(NOW))).rejects.toBeInstanceOf(CompanyStoreConflict);
       expect(await store.putSettings(A, { ...settings, evalBudgetUsdMicros: 2 }, 1, "dev_b", iso(NOW + 1))).toBe(2);
-      expect(await store.settings(A)).toEqual({ companyId: A, settings: { ...settings, evalBudgetUsdMicros: 2 }, version: 2, updatedAt: iso(NOW + 1), updatedBy: "dev_b" });
+      // AI-ALLOWANCE 1214: the first save's time is the company's set-up time, kept by every later save.
+      expect(await store.settings(A)).toEqual({ companyId: A, settings: { ...settings, evalBudgetUsdMicros: 2 }, version: 2, updatedAt: iso(NOW + 1), updatedBy: "dev_b", createdAt: iso(NOW) });
       expect(await store.settings(B)).toBeUndefined();
       expect(await store.putSettings(B, settings, 0, "dev_x", iso(NOW))).toBe(1);
       expect((await store.settings(A))!.version).toBe(2);
@@ -167,7 +168,7 @@ function contract(name: string, make: () => CompanyStore) {
       const fresh = change(A, 1);
       await store.proposeChange(fresh, NOW);
       expect(await store.applyChange(fresh, "dev_b", iso(NOW + 5))).toBe(2);
-      expect(await store.settings(A)).toEqual({ companyId: A, settings: fresh.settings, version: 2, updatedAt: iso(NOW + 5), updatedBy: "dev_b" });
+      expect(await store.settings(A)).toEqual({ companyId: A, settings: fresh.settings, version: 2, updatedAt: iso(NOW + 5), updatedBy: "dev_b", createdAt: iso(NOW) });
       expect(await store.pendingChange(A, NOW)).toBeUndefined();
       await expect(store.applyChange(fresh, "dev_b", iso(NOW))).rejects.toBeInstanceOf(CompanyStoreConflict);
     });
@@ -408,6 +409,27 @@ function contract(name: string, make: () => CompanyStore) {
 contract("LocalCompanyStore", () => new LocalCompanyStore());
 contract("DynamoCompanyStore (in-memory table)", () => new DynamoCompanyStore(memoryTable() as never, "companies"));
 // DEC 254zzz84(4): the agent AI row's saved order (first choice + fallback), on both stores.
+describe("DynamoCompanyStore: the settings' set-up time (AI-ALLOWANCE 1214)", () => {
+  it("an item saved before the set-up time was kept (a company set up before the cutoff) never gains one, by a save or by an applied change", async () => {
+    const table = memoryTable();
+    const store = new DynamoCompanyStore(table as never, "companies");
+    const db = table as never as { send: (command: unknown) => Promise<unknown> };
+    await db.send(new PutCommand({ TableName: "companies", Item: { pk: `COMPANY#${A}`, sk: "SETTINGS", companyId: A, settings: defaultCompanySettings(), version: 1, updatedAt: iso(NOW), updatedBy: "dev_a" } }));
+    expect(await store.putSettings(A, defaultCompanySettings(), 1, "dev_b", iso(NOW + 1))).toBe(2);
+    expect(await store.settings(A)).not.toHaveProperty("createdAt");
+    const waiting = change(A, 2);
+    await store.proposeChange(waiting, NOW);
+    expect(await store.applyChange(waiting, "dev_b", iso(NOW + 2))).toBe(3);
+    expect(await store.settings(A)).not.toHaveProperty("createdAt");
+    // A company set up now keeps its first save's time through a change.
+    expect(await store.putSettings(B, defaultCompanySettings(), 0, "dev_x", iso(NOW + 3))).toBe(1);
+    const next = change(B, 1);
+    await store.proposeChange(next, NOW);
+    await store.applyChange(next, "dev_x", iso(NOW + 4));
+    expect(await store.settings(B)).toMatchObject({ version: 2, createdAt: iso(NOW + 3) });
+  });
+});
+
 for (const [name, make] of [["LocalCompanyStore", () => new LocalCompanyStore()], ["DynamoCompanyStore", () => new DynamoCompanyStore(memoryTable() as never, "companies")]] as const) describe(`${name}: the agent AI order`, () => {
   it("saves and reads the fallback; a row without one carries none; an invalid one is refused before writing", async () => {
     const store: CompanyStore = make();

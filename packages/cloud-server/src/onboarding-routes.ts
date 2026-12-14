@@ -19,7 +19,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
-import { COMPANY_ID, saveDefaultCompanyLimit, type CompanyStore, type InviteRecord } from "./company-store.js";
+import { COMPANY_ID, rovaraAiAllowanceDefault, saveDefaultCompanyLimit, saveDefaultRovaraAiAllowance, type CompanyStore, type InviteRecord } from "./company-store.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
@@ -114,7 +114,12 @@ async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<R
   const made = companyOf({ ...access, ...(answer !== null && typeof answer === "object" ? answer as Record<string, unknown> : {}) });
   if (made === undefined || made.companyRole !== "owner") return CREATE_WORDS.failed;
   console.log(JSON.stringify({ event: "cloud.company_created", companyId: made.companyId, developerId: access.developerId }));
-  if (context.company !== undefined) await saveDefaultCompanyLimit(context.company.store, made.companyId, access.developerId, context.now());
+  if (context.company !== undefined) {
+    await saveDefaultCompanyLimit(context.company.store, made.companyId, access.developerId, context.now());
+    // AI-ALLOWANCE 1214: a new company's one-time Rovara AI allowance (the install's default). Only here: a company made before this has none, and nothing backfills one.
+    const allowance = context.company.rovaraAiAllowanceMicros === undefined ? rovaraAiAllowanceDefault(undefined) : context.company.rovaraAiAllowanceMicros ?? undefined;
+    await saveDefaultRovaraAiAllowance(context.company.store, made.companyId, allowance, context.now());
+  }
   // The sign-in Cloud holds was made with no company. Code moves such a sign-in into the person's new company when it renews it (Code API 1.42), so renew it now and read the access
   // check again: the person goes on with no second sign-in. A Code that does not (an older one ends the sign-in at the renewal), a busy or failed renewal, or an answer that still
   // names no company is the old way: the app signs the person in again, and the new sign-in carries the company.

@@ -1,7 +1,7 @@
 // DEC 238 slice 1: connecting "your own Bedrock" from Cloud. Cloud asks the model gateway (a call signed with the product key store's
 // KMS HMAC key, service-call.ts) for the company's external id and Rovara's broker role, builds the one CloudShell command, and on
 // save asks the gateway to test the role for THIS company (canaries refused) before the store seals it. Company admins only (no
-// step-up since owner DEC 254zzz73), audited; the agents use it only when the admin also picks it; two companies never meet.
+// step-up since owner DEC 254zzz73), audited; a first connect makes it the agents' AI unless the company chose another own source (owner 12-14); two companies never meet.
 // The gateway's side of these calls (its signature check, per-company limits and the probe) is Rovara Code's and tested there:
 // here a fake gateway checks Cloud's signature and answers, and the tests pin exactly what Cloud sends.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -155,8 +155,9 @@ describe("Cloud: your own Bedrock settings", () => {
     const agents = await w.call(ada, "GET", "/org/agent-ai");
     expect(agents.body).toMatchObject({ bedrockConnected: true });
     expect((agents.body.choices as Array<{ source: string; available: boolean }>).find((c) => c.source === "bedrock_byo")?.available).toBe(true);
-    expect((await w.call(ada, "PUT", "/org/agent-ai", { expectedVersion: 0, source: "bedrock_byo" })).status).toBe(200);
-    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo" });
+    // Owner 12-14: the connect itself made the role the agents' AI (no other own choice), with the confirmation line; the Models page can still change it.
+    expect(saved.body).toMatchObject({ agentAiAdopted: { source: "bedrock_byo" } });
+    expect(await w.companies.agentAi(A)).toMatchObject({ source: "bedrock_byo", version: 1 });
     const actions = (await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort();
     expect(actions).toEqual(["agent_ai.bedrock.connected", "agent_ai.source.changed"]);
     // Changing it is a rotate (tested again), removing it leaves a recovery window.
@@ -180,7 +181,7 @@ describe("Cloud: your own Bedrock settings", () => {
     expect((await w.call(bea, "GET", "/org/bedrock")).body).toMatchObject({ connection: null });
     expect((await w.call(bea, "PUT", "/org/bedrock", write(0, FORM(B)))).status).toBe(200);
     expect((await w.call(bea, "GET", "/org/bedrock")).body.connection).toMatchObject({ roleArn: ROLE(B) });
-    expect((await w.audit.read(B, { max: 50 })).rows.map((r) => r.action)).toEqual(["agent_ai.bedrock.connected"]);
+    expect((await w.audit.read(B, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.connected", "agent_ai.source.changed"]);
   });
 
   it("a removal is undone by the company's admin inside its window (same role, still theirs); B can't take the role meanwhile", async () => {
@@ -198,7 +199,7 @@ describe("Cloud: your own Bedrock settings", () => {
     const back = await w.call(await w.signIn("ada", 3600), "POST", "/org/bedrock/recover", write(2));
     expect(back.status).toBe(200);
     expect(back.body.connection).toMatchObject({ roleArn: ROLE(A), connected: true });
-    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.connected", "agent_ai.bedrock.recovered", "agent_ai.bedrock.removed"]);
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.connected", "agent_ai.bedrock.recovered", "agent_ai.bedrock.removed", "agent_ai.source.changed"]);
   });
 
   it("too open, refused and unavailable save nothing, each in its own words", async () => {
@@ -232,7 +233,7 @@ describe("Cloud: your own Bedrock settings", () => {
     expect(checked.body).toMatchObject({ revision: 2, connection: { connected: true, roleArn: ROLE(A), region: "us-west-2", checkedAt: START + 45_000, models: [{ name: "claude-sonnet-5-5", id: SONNET, state: "ready" }] } });
     expect((await w.call(ada, "GET", "/org/bedrock")).body.connection).toMatchObject({ checkedAt: START + 45_000 });
     // Audited like the other changes: who ran calls into the company's AWS account, and when.
-    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.checked", "agent_ai.bedrock.connected"]);
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.checked", "agent_ai.bedrock.connected", "agent_ai.source.changed"]);
   });
 
   it("the gateway is told the connection's product models: a connect and a Check again mark a ready product model ready (not unavailable)", async () => {
@@ -307,7 +308,7 @@ describe("Cloud: your own Bedrock settings", () => {
     expect((await w.call(ada, "POST", "/org/bedrock/check", write(0))).status).toBe(409);
     expect((await w.call(ada, "POST", "/org/bedrock/check", write(1))).status).toBe(200);
     expect(k.probes).toHaveLength(2);
-    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.checked", "agent_ai.bedrock.connected"]);
+    expect((await w.audit.read(A, { max: 50 })).rows.map((r) => r.action).sort()).toEqual(["agent_ai.bedrock.checked", "agent_ai.bedrock.connected", "agent_ai.source.changed"]);
   });
 
   it("Check again needs the same permission as connecting: a company admin only; nobody else reaches AWS", async () => {

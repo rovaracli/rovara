@@ -5,6 +5,12 @@ import { z } from "zod";
 import { StopError, TypedStopSchema } from "./typed-stop.js";
 import { ROVARA_AI_PAUSED_MESSAGE } from "./model-sources.js";
 import { RUN_PRICE_REFUSED_MESSAGE, RUN_PRICE_ROSE_MESSAGE } from "./run-price-rose.js";
+/** AI-ALLOWANCE 1214: the `reason` of the AI_NOT_SET_UP stop a task paused at the company's used-up one-time Rovara AI allowance carries (the stop limit `rovara_allowance`). */
+export const ROVARA_ALLOWANCE_REASON = "allowance_used";
+/** Its cause: the work is kept, and the company's own AI key continues it. */
+export const ROVARA_AI_ALLOWANCE_CAUSE = "Your company has used its Rovara AI allowance. The work so far is kept. A company admin can connect your own AI key in Admin, Models and spending; then choose Continue.";
+/** The label of the link to the place a company AI key is connected. */
+export const CONNECT_OWN_AI_LABEL = "Connect your own AI";
 const button = (id, label) => ({ id, label });
 const param = (params, key) => {
     const value = params[key];
@@ -61,9 +67,9 @@ export const STOP_TABLE = {
     },
     AI_NOT_SET_UP: {
         fixer: "owner", action: { whose: "owner" },
-        cause: (p) => (param(p, "reason") === "paused" ? ROVARA_AI_PAUSED_MESSAGE : "Your company has not chosen how Rovara pays for AI yet. The company owner can choose in Admin, AI and spending."),
-        // A paused install is nobody's setup to finish: the person tries again later.
-        shape: (p) => (param(p, "reason") === "paused" ? { fixer: "rovara", action: button("step.retry", "Try again") } : undefined),
+        cause: (p) => (param(p, "reason") === "paused" ? ROVARA_AI_PAUSED_MESSAGE : param(p, "reason") === ROVARA_ALLOWANCE_REASON ? ROVARA_AI_ALLOWANCE_CAUSE : "Your company has not chosen how Rovara pays for AI yet. The company owner can choose in Admin, AI and spending."),
+        // A paused install is nobody's setup to finish: the person tries again later. A used-up Rovara AI allowance is a company admin's to fix (connect the company's own AI key); the task's owner then presses Continue.
+        shape: (p) => (param(p, "reason") === "paused" ? { fixer: "rovara", action: button("step.retry", "Try again") } : param(p, "reason") === ROVARA_ALLOWANCE_REASON ? { fixer: "admin", action: { whose: "admin" } } : undefined),
     },
     MODEL_UNAVAILABLE: {
         fixer: "rovara", action: button("step.retry", "Retry now"),
@@ -107,10 +113,12 @@ const FIX_PATH = {
     ai_spending: () => "/app/admin/ai-spending",
 };
 /** The link that fixes a stop, for a reader who can fix it: its label and address. Undefined for a code whose fix is not on another page. */
-export function stopFixLinkOf(code, links) {
+export function stopFixLinkOf(code, links, params = {}) {
     const fix = FIX_PAGE[code];
     const href = fix === undefined ? undefined : FIX_PATH[fix.page](links);
-    return fix === undefined || href === undefined ? undefined : { label: fix.label, href };
+    // A used-up Rovara AI allowance is fixed by connecting the company's own AI: the link says so.
+    const label = code === "AI_NOT_SET_UP" && param(params, "reason") === ROVARA_ALLOWANCE_REASON ? CONNECT_OWN_AI_LABEL : fix?.label;
+    return fix === undefined || href === undefined || label === undefined ? undefined : { label, href };
 }
 /** "See what failed" (a failed install): the project's setup page, where the run and its result are read. Undefined when the project is not known. */
 export const INSTALL_FAILED_LINK_LABEL = "See what failed";

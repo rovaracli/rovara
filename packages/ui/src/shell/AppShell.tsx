@@ -17,6 +17,7 @@ import { NewSessionLink } from "./NewSessionLink.js";
 import { SidebarFallback } from "./SidebarFallback.js";
 import { TodayAttentionEffects } from "./TodayAttentionEffects.js";
 import { TrialBanner } from "./TrialBanner.js";
+import { AllowanceBanner } from "./AllowanceBanner.js";
 import { NamePrompt } from "./NamePrompt.js";
 import { EnvironmentPill } from "./EnvironmentPill.js";
 import { SCROLL_STORAGE_KEY, SessionEnded } from "./SessionEnded.js";
@@ -95,6 +96,7 @@ function WorkspaceShell() {
   <Box component="main" id="main" ref={main} tabIndex={-1} className="rv-shell-main" miw={0} flex={1} data-bleed={bleed || undefined}>
    <Container size={1360} fluid={bleed} px={bleed ? 0 : desktop ? "var(--rv-page-gutter)" : "md"} py={bleed ? 0 : desktop ? "xl" : "lg"}>
     <NamePrompt me={nav.data.me} /><TrialBanner state={nav.data.org.trial?.state} />
+    {host.kind === "web" && <AllowanceBanner get={(path, reader) => api.get(path, reader)} admin={nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin"} />}
     <Suspense fallback={null}><ConnectReturnNotice admin={host.kind === "web" && (nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin")} /></Suspense>
     <Suspense fallback={null}><IntegrationBanner admin={host.kind === "web" && (nav.data.me.orgRole === "owner" || nav.data.me.orgRole === "admin")} /></Suspense>
     {/* A page that cannot be drawn keeps the bar and the sidebar: the sign-in ended bar must be on every page, also one whose read just failed. */}

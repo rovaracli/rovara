@@ -17,7 +17,11 @@ export class CompanyStoreConflict extends Error {
   }
 }
 
-export interface StoredSettings { companyId: string; settings: unknown; version: number; updatedAt?: string; updatedBy?: string }
+/**
+ * `createdAt` (AI-ALLOWANCE 1214): when Cloud first saved the company's settings (its set-up time), written once with the first save and kept by every later save, never added to an item saved without it.
+ * The model gateway reads it when a company has no Rovara AI allowance item: one at or after the install's cutoff is held to the install's default allowance (fail closed); none means a company set up before it.
+ */
+export interface StoredSettings { companyId: string; settings: unknown; version: number; updatedAt?: string; updatedBy?: string; createdAt?: string }
 export interface PendingSettingsChange {
   companyId: string;
   changeId: string;
@@ -270,6 +274,10 @@ export interface CompanyStore {
   agentAi(companyId: string): Promise<AgentAiChoice | undefined>;
   /** Saves the choice at `expectedVersion + 1` (0: none saved yet). Throws CompanyStoreConflict. */
   putAgentAi(choice: Omit<AgentAiChoice, "version">, expectedVersion: number): Promise<number>;
+  /** AI-ALLOWANCE 1214: the company's one-time Rovara AI allowance, or undefined when it has none (every company made before it). An item that does not read as this company's THROWS (an outage, never "none"). */
+  rovaraAiAllowance(companyId: string): Promise<RovaraAiAllowance | undefined>;
+  /** Saves the allowance at version 1 only when the company has none: true when it wrote, false when one was already there (never overwritten). Only company creation calls this; no app route writes the item. */
+  createRovaraAiAllowance(allowance: Omit<RovaraAiAllowance, "version">): Promise<boolean>;
   /** One override, or undefined when none is saved. An item that does not read as exactly this company's, kind's and id's THROWS (an outage, never "none saved"). */
   spendLimit(companyId: string, kind: SpendLimitKind, id: string): Promise<SpendLimit | undefined>;
   /** The company's overrides, each kind at most SPEND_LIMITS_MAX (`partial` when there were more). Throws when any item does not read. */
@@ -298,6 +306,54 @@ export interface CompanyStore {
    * user id is Code's checked answer (the claim's `githubUser.id`), never anything the browser sent.
    */
   unlockTrial(githubUserId: number, companyId: string, at: string): Promise<TrialUnlock>;
+}
+
+/**
+ * AI-ALLOWANCE 1214 (owner decisions 12-14): a new company's ONE-TIME total of Rovara's own AI, in micro-dollars, never reset. `COMPANY#<org>` / `ROVARA_AI_ALLOWANCE` in the Companies table; the model gateway reads it on every
+ * call Rovara bills to the company and holds that call to the allowance (Rovara Code's company-caps.ts `allowanceOfItem` holds the same rule). Cloud writes it once, when the company is created; only the operator tool
+ * (rovara-ai-allowance-operator.ts, no route) changes it. A company with no item has no allowance.
+ */
+export interface RovaraAiAllowance { companyId: string; allowanceUsdMicros: number; version: number; updatedAt: string; updatedBy: string }
+export const ROVARA_AI_ALLOWANCE_SORT_KEY = "ROVARA_AI_ALLOWANCE";
+/** The backend's ceiling for one amount: $1,000,000 in micro-dollars (the gateway's GATEWAY_COMPANY_BUDGET_MAX). */
+export const ROVARA_AI_ALLOWANCE_MAX_MICROS = 1_000_000_000_000;
+/** Whether an amount is one an allowance may hold: whole micro-dollars from 0 to the ceiling. */
+export const validAllowanceMicros = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= ROVARA_AI_ALLOWANCE_MAX_MICROS;
+/** A stored item as an allowance: undefined for no item, null for one that does not read as this company's (the gateway refuses such a company's Rovara AI calls). */
+export function allowanceOfItem(item: Record<string, unknown> | undefined, companyId: string): RovaraAiAllowance | null | undefined {
+  if (item === undefined) return undefined;
+  const { allowanceUsdMicros, version, updatedAt, updatedBy } = item;
+  if (item["companyId"] !== companyId || !validAllowanceMicros(allowanceUsdMicros) || typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) return null;
+  return { companyId, allowanceUsdMicros, version, updatedAt: typeof updatedAt === "string" ? updatedAt : "", updatedBy: typeof updatedBy === "string" ? updatedBy : "" };
+}
+/** The install's default for new companies: CLOUD_ROVARA_AI_ALLOWANCE_USD, whole dollars (default 50); `off` saves none. Anything else throws at start, with fixed words. */
+export function rovaraAiAllowanceDefault(value: string | undefined): number | undefined {
+  if (value === undefined || value === "") return 50_000_000;
+  if (value === "off") return undefined;
+  if (!/^[0-9]{1,7}$/u.test(value) || !validAllowanceMicros(Number(value) * 1_000_000)) throw new Error("CLOUD_ROVARA_AI_ALLOWANCE_USD: give whole dollars from 0 to 1000000, or off");
+  return Number(value) * 1_000_000;
+}
+/** Who the default is recorded as. */
+export const DEFAULT_ALLOWANCE_BY = "system:new-company-default";
+/** How many times the default allowance is asked to be saved: once, and once again after a failure. */
+export const ALLOWANCE_SAVE_ATTEMPTS = 2;
+/**
+ * Saves the install's default allowance for a company just created (never for one that has an item: it is not overwritten). Logs one line with the company id only. A failure is tried once more; a second failure is logged at
+ * ERROR level (`cloud.company_ai_allowance_failed`, for an alarm) and returns false: the company is made either way, and the model gateway still holds it to the install's default (its settings carry a set-up time at or after
+ * the cutoff: company-caps.ts CompanyRovaraAllowance). `amountMicros` undefined (the install's default is off): nothing is saved.
+ */
+export async function saveDefaultRovaraAiAllowance(store: CompanyStore, companyId: string, amountMicros: number | undefined, now: Date): Promise<boolean> {
+  if (amountMicros === undefined || !COMPANY_ID.test(companyId) || !validAllowanceMicros(amountMicros)) return false;
+  for (let attempt = 1; attempt <= ALLOWANCE_SAVE_ATTEMPTS; attempt++) {
+    try {
+      const wrote = await store.createRovaraAiAllowance({ companyId, allowanceUsdMicros: amountMicros, updatedAt: now.toISOString(), updatedBy: DEFAULT_ALLOWANCE_BY });
+      if (wrote) console.log(JSON.stringify({ event: "cloud.company_ai_allowance_saved", companyId }));
+      return wrote;
+    } catch {
+      if (attempt === ALLOWANCE_SAVE_ATTEMPTS) console.error(JSON.stringify({ level: "error", event: "cloud.company_ai_allowance_failed", companyId }));
+    }
+  }
+  return false;
 }
 
 /** A company's trial: unlocked by one GitHub account (L2-8). */
@@ -416,6 +472,7 @@ export class LocalCompanyStore implements CompanyStore {
   private readonly tokens = new Map<string, { companyId: string; inviteId: string }>();
   private readonly installs = new Map<string, HookInstall>();
   private readonly agentAiOf = new Map<string, AgentAiChoice>();
+  private readonly allowanceOf = new Map<string, Record<string, unknown>>();
   private readonly githubTrials = new Map<number, string>();
   private readonly trials = new Map<string, CompanyTrial>();
   private readonly keyTestsOf = new Map<string, KeyTest>();
@@ -508,6 +565,22 @@ export class LocalCompanyStore implements CompanyStore {
 
   async agentAi(companyId: string) { const choice = this.agentAiOf.get(companyId); return choice === undefined ? undefined : copy(choice); }
 
+  async rovaraAiAllowance(companyId: string) {
+    const read = allowanceOfItem(this.allowanceOf.get(companyId), companyId);
+    if (read === null) throw new Error("rovara ai allowance unreadable");
+    return read;
+  }
+
+  async createRovaraAiAllowance(allowance: Omit<RovaraAiAllowance, "version">) {
+    if (!validAllowanceMicros(allowance.allowanceUsdMicros)) throw new Error("invalid rovara ai allowance");
+    if (this.allowanceOf.has(allowance.companyId)) return false;
+    this.allowanceOf.set(allowance.companyId, { ...copy(allowance), version: 1 });
+    return true;
+  }
+
+  /** The operator tool's write, for tests and `cloud:local` (the deployed tool writes DynamoDB itself, with its audit record). */
+  setRovaraAiAllowanceItem(companyId: string, item: Record<string, unknown> | undefined) { if (item === undefined) this.allowanceOf.delete(companyId); else this.allowanceOf.set(companyId, copy(item)); }
+
   async putAgentAi(choice: Omit<AgentAiChoice, "version">, expectedVersion: number) {
     if (choice.fallback !== undefined && !validAgentAiFallback(choice.fallback, choice.source)) throw new Error("invalid agent ai fallback");
     if ((this.agentAiOf.get(choice.companyId)?.version ?? 0) !== expectedVersion) throw new CompanyStoreConflict("agent ai");
@@ -520,7 +593,8 @@ export class LocalCompanyStore implements CompanyStore {
 
   async putSettings(companyId: string, settings: CompanySettings, expectedVersion: number, by: string, at: string) {
     if ((this.settingsOf.get(companyId)?.version ?? 0) !== expectedVersion) throw new CompanyStoreConflict("settings");
-    this.settingsOf.set(companyId, { companyId, settings: copy(settings), version: expectedVersion + 1, updatedAt: at, updatedBy: by });
+    const createdAt = expectedVersion === 0 ? at : this.settingsOf.get(companyId)?.createdAt;
+    this.settingsOf.set(companyId, { companyId, settings: copy(settings), version: expectedVersion + 1, updatedAt: at, updatedBy: by, ...(createdAt === undefined ? {} : { createdAt }) });
     return expectedVersion + 1;
   }
 
@@ -540,7 +614,8 @@ export class LocalCompanyStore implements CompanyStore {
   async applyChange(change: PendingSettingsChange, by: string, at: string) {
     if (this.pendingOf.get(change.companyId)?.changeId !== change.changeId || (this.settingsOf.get(change.companyId)?.version ?? 0) !== change.baseVersion) throw new CompanyStoreConflict("settings");
     this.pendingOf.delete(change.companyId);
-    this.settingsOf.set(change.companyId, { companyId: change.companyId, settings: copy(change.settings), version: change.baseVersion + 1, updatedAt: at, updatedBy: by });
+    const createdAt = change.baseVersion === 0 ? at : this.settingsOf.get(change.companyId)?.createdAt;
+    this.settingsOf.set(change.companyId, { companyId: change.companyId, settings: copy(change.settings), version: change.baseVersion + 1, updatedAt: at, updatedBy: by, ...(createdAt === undefined ? {} : { createdAt }) });
     return change.baseVersion + 1;
   }
 

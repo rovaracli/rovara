@@ -17,11 +17,12 @@ export declare const LESSON_TIER_REASONS: readonly ["reviewer_stage", "review_ch
  * Why learning cannot run for a project or its company right now (lessons in production, "never silent"). A fixed code and a time, nothing else: no model name, no amount, no provider text.
  * One current reason at most per project and per company; it is cleared when a learning call succeeds.
  */
-export declare const LESSONS_PAUSE_CODES: readonly ["no_provider", "all_models_forbidden", "no_suitable_model", "monthly_limit", "no_budget", "cost_too_high", "model_failed", "lessons_off"];
+export declare const LESSONS_PAUSE_CODES: readonly ["no_provider", "all_models_forbidden", "no_suitable_model", "monthly_limit", "no_budget", "cost_too_high", "model_failed", "lessons_off", "allowance_used"];
 export declare const LessonsPauseCodeSchema: z.ZodEnum<{
     no_budget: "no_budget";
     monthly_limit: "monthly_limit";
     cost_too_high: "cost_too_high";
+    allowance_used: "allowance_used";
     no_provider: "no_provider";
     all_models_forbidden: "all_models_forbidden";
     no_suitable_model: "no_suitable_model";
@@ -42,6 +43,7 @@ export declare const LessonsPausedSchema: z.ZodObject<{
         no_budget: "no_budget";
         monthly_limit: "monthly_limit";
         cost_too_high: "cost_too_high";
+        allowance_used: "allowance_used";
         no_provider: "no_provider";
         all_models_forbidden: "all_models_forbidden";
         no_suitable_model: "no_suitable_model";
@@ -702,6 +704,7 @@ export declare const LessonsViewSchema: z.ZodObject<{
             no_budget: "no_budget";
             monthly_limit: "monthly_limit";
             cost_too_high: "cost_too_high";
+            allowance_used: "allowance_used";
             no_provider: "no_provider";
             all_models_forbidden: "all_models_forbidden";
             no_suitable_model: "no_suitable_model";
@@ -1098,7 +1101,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     })[] | undefined;
     legacyHeld?: number | undefined;
     paused?: ({
-        code: "unknown" | "no_budget" | "monthly_limit" | "cost_too_high" | "no_provider" | "all_models_forbidden" | "no_suitable_model" | "model_failed" | "lessons_off";
+        code: "unknown" | "no_budget" | "monthly_limit" | "cost_too_high" | "allowance_used" | "no_provider" | "all_models_forbidden" | "no_suitable_model" | "model_failed" | "lessons_off";
         at: number;
         scope?: "unknown" | "project" | "company" | undefined;
     } & {
@@ -1488,7 +1491,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     })[] | undefined;
     legacyHeld?: number | undefined;
     paused?: ({
-        code: "unknown" | "no_budget" | "monthly_limit" | "cost_too_high" | "no_provider" | "all_models_forbidden" | "no_suitable_model" | "model_failed" | "lessons_off";
+        code: "unknown" | "no_budget" | "monthly_limit" | "cost_too_high" | "allowance_used" | "no_provider" | "all_models_forbidden" | "no_suitable_model" | "model_failed" | "lessons_off";
         at: number;
         scope?: "unknown" | "project" | "company" | undefined;
     } & {

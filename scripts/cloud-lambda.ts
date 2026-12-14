@@ -15,7 +15,7 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { KMSClient } from "@aws-sdk/client-kms";
 import {
-  CodeClient, DynamoCloudAuditStore, DynamoCompanyStore, DynamoGatewayMeterReader, DynamoPresenceBoard, DynamoSessionStore, DynamoWorkSessionStore, EnvelopeSealer, KmsKeyService, cloudConfigReader, cloudDocumentClient, createCloudHandler, parseAiSourceKinds, parseRovaraAiExempt,
+  CodeClient, DynamoCloudAuditStore, DynamoCompanyStore, DynamoGatewayMeterReader, DynamoPresenceBoard, DynamoSessionStore, DynamoWorkSessionStore, EnvelopeSealer, KmsKeyService, cloudConfigReader, cloudDocumentClient, createCloudHandler, parseAiSourceKinds, parseRovaraAiExempt, rovaraAiAllowanceDefault,
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
 import { createAppHandler, environmentOf } from "../packages/web/src/server/handler.js";
@@ -149,7 +149,9 @@ function build() {
   // AI-STORES V3-5: the gateway's ProductMeter table (CloudWebStack's GatewayProductMeterTableName: one GetItem on company keys), read only to say that the company's app-AI ceiling is
   // reached. Optional: unset, the page says the limit and nothing about reaching it (never a guess).
   const peopleSpend = companyTable && meterTable ? new DynamoGatewayMeterReader(db, meterTable, `${required("ROVARA_CODE_URL")}/v1/auth`, process.env.CLOUD_GATEWAY_PRODUCT_METER_TABLE) : undefined;
-  const company = companyTable ? { store: new DynamoCompanyStore(db, companyTable), aiSourceKinds, rovaraAiExempt, ...(peopleSpend === undefined ? {} : { peopleSpend }) } : undefined;
+  // AI-ALLOWANCE 1214: the one-time Rovara AI allowance a new company gets (whole dollars; default 50; `off`: none). A malformed setting stops the server here.
+  const rovaraAiAllowanceMicros = rovaraAiAllowanceDefault(process.env.CLOUD_ROVARA_AI_ALLOWANCE_USD) ?? null;
+  const company = companyTable ? { store: new DynamoCompanyStore(db, companyTable), aiSourceKinds, rovaraAiExempt, rovaraAiAllowanceMicros, ...(peopleSpend === undefined ? {} : { peopleSpend, allowanceSpend: peopleSpend }) } : undefined;
   const productStore = productAiStore(process.env);
   const bedrock = productStore === undefined ? undefined : bedrockBackend(process.env);
   const productAi = productStore === undefined ? undefined : { store: productStore, issuer: `${required("ROVARA_CODE_URL")}/v1/auth`, ...(bedrock === undefined ? {} : { bedrock }), ...(peopleSpend === undefined ? {} : { stops: peopleSpend }),
