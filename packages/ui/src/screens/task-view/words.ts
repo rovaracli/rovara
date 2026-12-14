@@ -226,12 +226,20 @@ export function proofSummaryWords(proof: ProofSummary): string | undefined {
  return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}`;
 }
 
-/** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`) or a login-bypass hold released (`login_bypass`). */
+/** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`), a login-bypass hold released (`login_bypass`), or a review finding accepted (`finding_accept`, `security_finding_accept`). */
 export type OverrideRecord = NonNullable<OneTaskView["overrides"]>[number];
 /** The overrides the view carries (Code's tolerant reader already drops an entry that does not read); one with no reason is left out. */
 export const overridesOf = (view: OneTaskView): OverrideRecord[] => (view.overrides ?? []).filter(record => record.reason.trim() !== "");
-/** The line a recorded override reads as, in Code's own words: "Approved anyway by Dana: <reason>" or "Hold released by Dana: <reason>". */
-export const overrideLine = (record: OverrideRecord): string => `${record.kind === "plan_check" ? "Approved anyway" : "Hold released"} by ${record.by.trim() === "" ? "a team member" : record.by.trim()}: ${record.reason.trim()}`;
+/** The line a recorded override reads as, in Code's own words (its `approvedAnywayLine`, `holdReleasedLine` and `findingAcceptedLine`): "Approved anyway by Dana: <reason>", "Hold released by Dana: <reason>", "Finding accepted by Dana: <reason>" or "Security finding accepted by Dana: <reason>". */
+export const overrideLine = (record: OverrideRecord): string => {
+ const by = record.by.trim() === "" ? "a team member" : record.by.trim(), reason = record.reason.trim();
+ switch (record.kind) {
+  case "plan_check": return `Approved anyway by ${by}: ${reason}`;
+  case "finding_accept": return `Finding accepted by ${by}: ${reason}`;
+  case "security_finding_accept": return `Security finding accepted by ${by}: ${reason}`;
+  case "login_bypass": return `Hold released by ${by}: ${reason}`;
+ }
+};
 
 /** The caveats beside a requirement's verdict (Code API 1.48 `requirements[].notes`: "the page check couldn't run: the app did not start", a fake that answered, a check that was not clean): one fixed sentence each, drawn as sent. They never change the verdict. Read tolerantly: an older Code sends none. */
 export function requirementNotes(requirement: object): string[] {

@@ -114,6 +114,13 @@ describe("the recorded override lines and Code's own refusal words", () => {
   ] }));
   expect(screen.getAllByTestId("task-view-override-line").map(line => line.textContent)).toEqual(["Approved anyway by Dana: The missing check is covered by the billing suite.", "Hold released by Sam: The flag is the staging switch."]);
  });
+ it("shows Code's K4 record lines for an accepted finding and an accepted security finding, in Code's words", () => {
+  draw(view("mock-06-ready-to-merge", { overrides: [
+   { kind: "finding_accept", by: "Dana", at: "2026-12-13T18:00:00.000Z", reason: "Tracked in LIN-482." },
+   { kind: "security_finding_accept", by: "Sam", at: "2026-12-13T19:00:00.000Z", reason: "Behind the company gate." },
+  ] }));
+  expect(screen.getAllByTestId("task-view-override-line").map(line => [line.getAttribute("data-kind"), line.textContent])).toEqual([["finding_accept", "Finding accepted by Dana: Tracked in LIN-482."], ["security_finding_accept", "Security finding accepted by Sam: Behind the company gate."]]);
+ });
  it("the old fallbacks are gone: an approval reason or overrideLines that looks like an override line is not shown", () => {
   draw(view("mock-06-ready-to-merge", { approvedBy: { by: { id: "u1", name: "Dana" }, reason: "Approved anyway by Dana: x reason here." }, overrideLines: ["Hold released by Dana: another reason."] }));
   expect(screen.queryByTestId("task-view-override-line")).toBeNull();

@@ -122,7 +122,8 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  const formGiven = formError ? form?.() : undefined, shownError = formError && (formGiven === undefined || !("missing" in formGiven)) ? undefined : error;
  // A confirm asks only for what the press did not already carry: the inputs the button's own form holds now (the merge's tick, "Approve anyway"'s reason) and the ones its last press already sent. Code repeats the move's whole form with its confirm; those answers are given, so the confirm box never asks for them a second time.
  const carried = (() => { const given = held?.kind === "confirm" ? form?.() : undefined;return new Set([...sent, ...(given !== undefined && "values" in given ? Object.keys(given.values) : [])]); })();
- const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id)) : [];
+ // A per-item field (each finding's Fix or Accept) is answered by its items' own values, keyed by their ids: when the press carries those, Code's repeat of the field is not drawn a second time.
+ const confirmFields = held?.kind === "confirm" ? (held.fields ?? []).filter(field => !carried.has(field.id) && !(field.kind === "per-item" && field.items.some(item => carried.has(item.id)))) : [];
  async function go(confirmedAsked = false, answers: FormAnswers = confirmAnswers) {
   // A press with a form of its own typed values (a reason) is made with them; only a press that writes in the message box goes there.
   if (form === undefined && needsWords(action)) { onWords();return; }

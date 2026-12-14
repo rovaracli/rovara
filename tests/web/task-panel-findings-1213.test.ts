@@ -129,8 +129,18 @@ describe("the decision", () => {
  });
 });
 
+const TICK = { kind: "choice", id: "security_ack", label: "I have read this security finding and I accept the risk for this change", required: true, checkbox: true, heading: "You are accepting a security finding", lines: ["- The export endpoint returns every customer's orders without checking the caller's company. (reason: Known.)"], options: [{ value: "accept_risk", label: "I have read this security finding and I accept the risk for this change" }] };
+const DIGEST = "cd".repeat(16);
+/** Code's door as it answers an accept of a security finding: the first press is held for a confirm whose form adds the tick (K5); the yes comes back with the digest and the tick, and Code does it. */
+const codeDoor = (done: (body: Record<string, unknown>) => void = () => undefined) => (request: { method: string; path: string; body?: unknown }): Answer => {
+ if (request.method !== "POST") return { status: 200, body: {} };
+ const body = request.body as Record<string, unknown>, values = (body["values"] ?? {}) as Record<string, unknown>;
+ if (body["confirmed"] !== true) return { status: 200, body: { pending: { kind: "confirm", digest: DIGEST, words: "x", lines: { title: "Accept these findings", lines: ["These findings will no longer block the pull request:", "- The export endpoint returns every customer's orders without checking the caller's company. (reason: Known.)", "Your name and reason are recorded on the task and in the pull request."], button: "Accept and continue", danger: true }, fields: [FINDINGS, TICK] } } };
+ if (values["security_ack"] !== "accept_risk") return { status: 409, body: { error: { code: "NEEDS_INPUT", message: "tick that you have read the security finding and accept the risk" } } };
+ done(body);return { status: 200, body: { done: true } };
+};
 describe("a security finding", () => {
- it("a reason typed for a finding that was set back to Fix is not sent, and a tick does not carry over to a security accept the person set up again", async () => {
+ it("a reason typed for a finding that was set back to Fix is not sent", async () => {
   const { fake } = draw(stopped());
   // f2 gets a reason, then goes back to Fix: its hidden reason must not travel with the press for f1.
   fireEvent.click(choiceOf("f2").getByRole("radio", { name: /^Accept it/u }));
@@ -138,49 +148,56 @@ describe("a security finding", () => {
   fireEvent.click(choiceOf("f2").getByRole("radio", { name: "Fix it" }));
   fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
   fireEvent.change(choiceOf("f1").getByRole("textbox"), { target: { value: "Known." } });
-  fireEvent.click(within(screen.getByTestId("findings-security")).getByRole("checkbox"));
-  // Set the security finding back to Fix and to Accept again: the tick is clear, so the person must read and tick again.
-  fireEvent.click(choiceOf("f1").getByRole("radio", { name: "Fix it" }));
-  fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
-  expect(within(screen.getByTestId("findings-security")).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
-  expect((await screen.findAllByRole("alert")).map(alert => alert.textContent).join(" ")).toContain("Tick the box to accept a security finding.");
-  expect(posts(fake)).toHaveLength(0);
-  fireEvent.click(within(screen.getByTestId("findings-security")).getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
   await waitFor(() => { expect(posts(fake)).toHaveLength(1); });
+  expect(posts(fake)[0]!.body).toMatchObject({ values: { f1: "ACCEPT", "f1#note": "Known.", f2: "FIX" } });
   expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("Hidden reason.");
   expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("f2#note");
  });
- it("adds 'You are accepting a security finding' with a required tick, and the press is not made without the tick", async () => {
-  const { fake } = draw(stopped());
+ it("accepts through Code's door: the card says what is accepted, draws no tick of its own, and Code's tick (asked in its confirm) is required and sent", async () => {
+  const done = vi.fn();
+  const { fake } = draw(stopped(), codeDoor(done));
   expect(screen.queryByTestId("findings-security")).toBeNull();
   fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
-  fireEvent.change(choiceOf("f1").getByRole("textbox"), { target: { value: "Behind the company gate; fixed in the next change." } });
+  fireEvent.change(choiceOf("f1").getByRole("textbox"), { target: { value: "Known." } });
   const block = screen.getByTestId("findings-security");
   expect(within(block).getByText("You are accepting a security finding")).toBeTruthy();
-  expect(block.textContent).toContain("Behind the company gate; fixed in the next change.");
+  expect(block.textContent).toContain("Known.");
   expect(block.textContent).toContain("Your name and reason are recorded on the task and in the pull request.");
-  const tick = within(block).getByRole<HTMLInputElement>("checkbox", { name: /I have read this security finding and I accept the risk for this change/u });
-  expect(block.textContent).toContain("(required)");
+  // The page draws no tick: only Code's, once Code holds the press for it.
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
-  expect((await screen.findAllByRole("alert")).map(alert => alert.textContent).join(" ")).toContain("Tick the box to accept a security finding.");
-  expect(posts(fake)).toHaveLength(0);
-  fireEvent.click(tick);
-  fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
-  await waitFor(() => { expect(posts(fake)).toHaveLength(1); });
-  // The tick is the page's own gate; it is never sent as a value Code did not ask for.
-  expect(posts(fake)[0]!.body).toMatchObject({ values: { f1: "ACCEPT", "f1#note": "Behind the company gate; fixed in the next change.", f2: "FIX" } });
-  expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("tick");
+  const confirm = await screen.findByTestId("task-view-confirm-box");
+  expect(posts(fake)).toHaveLength(1);
+  expect(posts(fake)[0]!.body).toMatchObject({ values: { f1: "ACCEPT", "f1#note": "Known.", f2: "FIX" } });
+  expect(JSON.stringify(posts(fake)[0]!.body)).not.toContain("security_ack");
+  // Code's own form is drawn once: its heading and its tick, no second copy of the findings' choices.
+  const ticks = within(confirm).getAllByRole<HTMLInputElement>("checkbox");
+  expect(ticks).toHaveLength(1);
+  expect(confirm.textContent).toContain("You are accepting a security finding");
+  expect(within(confirm).queryAllByRole("radio")).toHaveLength(0);
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  // Yes without the tick is not sent.
+  fireEvent.click(within(confirm).getByTestId("task-view-confirm"));
+  expect((await screen.findAllByRole("alert")).map(alert => alert.textContent).join(" ")).toMatch(/Answer first/u);
+  expect(done).not.toHaveBeenCalled();
+  fireEvent.click(ticks[0]!);
+  await waitFor(() => { expect(posts(fake).length).toBeGreaterThan(1); });
+  const yes = await screen.findByTestId("task-view-confirm");
+  await waitFor(() => { expect((yes as HTMLButtonElement).disabled).toBe(false); });
+  fireEvent.click(yes);
+  await waitFor(() => { expect(done).toHaveBeenCalledTimes(1); });
+  expect(done.mock.calls[0]![0]).toMatchObject({ confirmed: true, confirmDigest: DIGEST, values: { f1: "ACCEPT", "f1#note": "Known.", f2: "FIX", security_ack: "accept_risk" } });
  });
- it("shows Code's refusal as it sends it when the door says a security finding is accepted on the web page", async () => {
-  const words = "A security finding is accepted on the Rovara web page";
-  draw(stopped(), request => request.method === "POST" ? { status: 409, body: { error: { code: "NEEDS_WEB", message: words } } } : { status: 200, body: {} });
+ it("Code's tick starts unticked in its confirm, and nothing is done until it is ticked", async () => {
+  const done = vi.fn();
+  draw(stopped(), codeDoor(done));
   fireEvent.click(choiceOf("f1").getByRole("radio", { name: /^Accept it/u }));
   fireEvent.change(choiceOf("f1").getByRole("textbox"), { target: { value: "Known." } });
-  fireEvent.click(within(screen.getByTestId("findings-security")).getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Accept and continue" }));
-  expect((await screen.findAllByRole("alert")).map(alert => alert.textContent).join(" ")).toContain(words);
+  const confirm = await screen.findByTestId("task-view-confirm-box");
+  expect(within(confirm).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
+  expect(done).not.toHaveBeenCalled();
  });
  it("uses a tick Code sends with the move instead of drawing its own, and checks it", async () => {
   // Code's input kinds are text, choice, pick-many and per-item: a choice with one option is the tick (form-spec.ts).

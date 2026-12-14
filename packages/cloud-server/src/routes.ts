@@ -10,7 +10,7 @@ import { newSessionId, type WorkSession, type WorkSessionStore, newMessageId } f
 import { renameInSessions } from "./rename.js";
 import { COMMENTS_PER_SESSION_MAX, commentText, commentView, commentsPage, timelineOf, timelinePage, type CodeTaskEvent } from "./conversation.js";
 import { approvalUrl, blockedReview, blockedStepRetry, endedRunBlocked, feedbackChoice, followState, pausedAtLimit, reviewChoices, liveTile, sessionRunning, sessionStatus, sessionView, waitingPlan, type CodeTask, type SessionExtras } from "./session-view.js";
-import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, acceptOnPage, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
+import { CLOSE_PREVIEW_NOT_SERVED, CORE_ACTION_WORDS, actOnCoreSession, codeSessionOf, isCodeRouteMissing, isCoreNotYet, noSession, pendingPlanCards, securityAcceptRefusal, type FindingsAccept } from "./core-task-actions.js";
 import type { PresenceBoard } from "./presence.js";
 import { CodeError, SignInEnded, slackWorkspaceHint } from "./code-client.js";
 import { recordCloudAction, type CloudAuditStore } from "./audit-log.js";
@@ -183,6 +183,7 @@ const TASK_VIEW = { "x-agentx-task-view": "2" };
 /** A feedback answer from Code that does not read as the contract (a different task, a missing field): nothing is assumed from it. */
 const feedbackUnreadable: RouteAnswer = { status: 502, body: { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara answered in an unexpected way. Check this task again." } } };
 const sessionNotFound: RouteAnswer = { status: 404, body: { error: { code: "SESSION_NOT_FOUND", message: "That session doesn't exist, or you can't see it." } } };
+const securityNotHere: RouteAnswer = { status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } };
 const badRequest = (message: string): RouteAnswer => ({ status: 400, body: { error: { code: "CONFIG_INVALID", message } } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
@@ -1096,13 +1097,9 @@ export const ROUTES: Route[] = [
       try {
         ({ task } = await context.client.json<{ task: CodeTask }>(context.session, `/v1/dev/tasks/${encodeURIComponent(found.record.taskId)}/workflow/review-findings`, { method: "POST", headers: TASK_VIEW, body: accept }));
       } catch (error) {
-        // The core takes a security finding's accept only on the web page's own route (Code #1045), which Cloud asks next, with the same body. Said in fixed words,
-        // never Code's bare 403. The owner/co-owner rule above and Code's own check both stay (owner DEC 254zzz73 removed only the step-up).
-        const refused = securityAcceptRefusal(error);
-        if (refused !== "page") throw error;
-        const done = await acceptOnPage(context.client, context.session, found.record.taskId, accept);
-        if ("answer" in done) return done.answer;
-        task = done.task;
+        // A security finding is accepted only through the task page's action door (K1). Code's refusal of one here is answered in fixed words, never in Code's own; nothing is recorded.
+        if (securityAcceptRefusal(error) === "page") return securityNotHere;
+        throw error;
       }
       await recordFindingsAccept(context, found.record, role);
       return ok({ session: await viewOf(context, found.record, task, await peopleOf(context, found.record)) });

@@ -226,22 +226,13 @@ describe("Close on a core task", () => {
 });
 
 describe("Accept findings that include a security finding", () => {
-  it("the core takes it only on the web page's own route: Cloud asks that route next with the same body, with no step-up (owner DEC 254zzz73)", async () => {
+  it("a security finding through this older route says to open the task page, in fixed words, and nothing is accepted: Code's page route is never asked (K1)", async () => {
     const w = setUp({ security: "forbidden", page: "ok" });
     const res = await w.send("POST", ACCEPT, { expectedRevision: 16, candidateDigest: String((FIXTURE.reviewBlockedTask as { workflow: { candidate: { digest: string } } }).workflow.candidate.digest), requestId: REQUEST_ID, reason: "A test token only." }, await w.ada());
-    expect(res.status).toBe(200);
+    expect(res).toMatchObject({ status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } });
+    expect(CORE_ACTION_WORDS.securityNotHere).toBe("Open the task page to accept findings. Nothing was accepted.");
     expect(JSON.stringify(res.body)).not.toContain("Rovara web page");
-    const sent = w.calls.find((call) => call.path.endsWith("/workflow/review-findings"))!.body as { resolutions: unknown[] };
-    expect(sent.resolutions).toHaveLength(2);
-    // The page route got exactly the same accept, as the same person.
-    const page = w.calls.find((call) => call.path === `/v1/app/tasks/${TASK}/review-findings`)!;
-    expect(page.body).toEqual(sent);
-    expect(page.token).toBe(w.calls.find((call) => call.path.endsWith("/workflow/review-findings"))!.token);
-  });
-
-  it("a Code without the page route says it can't be done here, in fixed words, and nothing is accepted", async () => {
-    const w = setUp({ security: "forbidden" });
-    expect(await w.send("POST", ACCEPT, { expectedRevision: 16, candidateDigest: String((FIXTURE.reviewBlockedTask as { workflow: { candidate: { digest: string } } }).workflow.candidate.digest), requestId: REQUEST_ID, reason: "A test token only." }, await w.ada())).toMatchObject({ status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } });
+    expect(w.calls.some((call) => call.path.startsWith("/v1/app/tasks/"))).toBe(false);
   });
 
   it("auth: a member without access and another company are refused before any finding is sent", async () => {

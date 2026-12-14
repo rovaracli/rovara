@@ -1,9 +1,10 @@
 // ONE-PLAN 1213 (TODAY-AND-TASK-UX-1213 section 4.4, C6): the findings card, drawn ONLY while a review's blocking findings wait for a decision (Code's wait `REVIEW_FINDINGS` with its `findings.resolve` move). It is the page's one action box for
 // that moment, in the frame of the merge card: the evidence (each finding once, security first) on the wide left, the decision in the right column. Per finding the person chooses Fix it (the default) or Accept it with a reason; the primary
-// is the safe one, "Send back to fix". There is no "accept all". Accepting a security finding adds a heading and a required tick. The rules are Code's: the form is the per-item form Code sends with `findings.resolve`, the confirm is Code's own,
+// is the safe one, "Send back to fix". There is no "accept all". Accepting a security finding shows what is being accepted; the required tick is Code's alone: Code adds it to the press's form (the confirm it holds the press for), the page draws it
+// there and sends its answer, and never draws or counts a tick of its own. The rules are Code's: the form is the per-item form Code sends with `findings.resolve`, the confirm is Code's own,
 // and only a reader Code offers the move to sees the choices (everyone else is told who decides and shown "See People").
 import { useState } from "react";
-import { Anchor, Box, Checkbox, Radio, Stack, Text, Textarea } from "@mantine/core";
+import { Anchor, Box, Radio, Stack, Text, Textarea } from "@mantine/core";
 import type { OneTaskView, TaskViewAction } from "@agentx/contracts/web";
 import { VisibleText } from "../../design/VisibleText.js";
 import { ActionButton, ActionFor, ActionRow, DecisionCard, Kicker, boxProps, type Presser, type PressForm } from "./parts.js";
@@ -77,13 +78,11 @@ export function FindingsCard({ view, found, presser, onWords, onPeople }: { view
  const findings = field === undefined ? [] : orderedFindings(field.items);
  const accept = field?.noteRequiredFor ?? "ACCEPT", fixValue = field?.choices.find(option => option.value !== accept)?.value ?? "FIX";
  const [answers, setAnswers] = useState<FormAnswers>(() => Object.fromEntries((field?.items ?? []).map(item => [item.id, field?.choices.find(option => option.selected === true && option.value !== accept)?.value ?? fixValue])));
- const [touched, setTouched] = useState<ReadonlySet<string>>(new Set()), [tried, setTried] = useState(false), [ticked, setTicked] = useState(false);
- const choice: Choice = { answers, setAnswer: (id, value) => { setAnswers(previous => ({ ...previous, [id]: value }));
-  // The page's own tick is for the security findings accepted when it was ticked: any change of a Fix or Accept choice clears it, so it is never carried over to a risk the person has not read.
-  if (!id.endsWith("#note")) setTicked(false); }, touched, tried, touch: id => { setTouched(previous => new Set(previous).add(id)); } };
+ const [touched, setTouched] = useState<ReadonlySet<string>>(new Set()), [tried, setTried] = useState(false);
+ const choice: Choice = { answers, setAnswer: (id, value) => { setAnswers(previous => ({ ...previous, [id]: value })); }, touched, tried, touch: id => { setTouched(previous => new Set(previous).add(id)); } };
  const accepted = findings.filter(finding => answers[finding.id] === accept), security = accepted.filter(finding => finding.review === "security");
- // Any other field Code sends with the move (a tick it asks for a security accept) is drawn as it sends it, and checked with it. A tick of Code's own replaces the page's.
- const extra = field === undefined ? [] : formFieldsOf(action).filter(one => one.kind !== "per-item"), codeTick = extra.some(one => one.kind === "tick");
+ // Any other field Code sends with the move is drawn as it sends it, and checked with it. The security tick is not one of these: Code asks for it in the confirm it holds the press for (K5), and the page draws that.
+ const extra = field === undefined ? [] : formFieldsOf(action).filter(one => one.kind !== "per-item");
  const [extras, setExtras] = useState<FormAnswers>({});
  const sendBack: PressForm = () => ({ values: Object.fromEntries(findings.map(finding => [finding.id, fixValue])) });
  const acceptForm: PressForm = () => {
@@ -91,8 +90,6 @@ export function FindingsCard({ view, found, presser, onWords, onPeople }: { view
   // A reason typed for a finding that was then set back to Fix is not sent: only what the person can see goes with the press.
   const shown: FormAnswers = Object.fromEntries(Object.entries({ ...answers, ...extras }).filter(([id]) => !id.endsWith("#note") || answers[id.slice(0, -"#note".length)] === accept));
   const checked = checkForm([field, ...extra], shown);
-  if ("missing" in checked) return checked;
-  if (security.length > 0 && !codeTick && !ticked) return { missing: FINDINGS_WORDS.tickMissing };
   return checked;
  };
  const others = [view.action, view.stop?.action, ...view.secondary].filter((one): one is TaskViewAction => one !== undefined && one.id !== action.id).filter((one, at, all) => all.findIndex(two => two.id === one.id) === at);
@@ -106,7 +103,6 @@ export function FindingsCard({ view, found, presser, onWords, onPeople }: { view
  const securityBlock = security.length > 0 && <Stack gap={8} p={10} bg="color-mix(in srgb, var(--rv-status-needs-you) 8%, var(--rv-bg-raised))" bd="1px solid var(--rv-status-needs-you)" style={{ borderRadius: 6 }} role="group" aria-label={FINDINGS_WORDS.acceptSecurityTitle} data-testid="findings-security">
   <Text size="sm" fw={600} c="var(--rv-status-needs-you)">{FINDINGS_WORDS.acceptSecurityTitle}</Text>
   <Box component="ul" m={0} pl={18} fz="xs">{security.map(finding => <li key={finding.id}><VisibleText text={finding.text} />{typeof answers[`${finding.id}#note`] === "string" && (answers[`${finding.id}#note`] as string).trim() !== "" && <Text span inherit c="dimmed"> (reason: <VisibleText text={(answers[`${finding.id}#note`] as string).trim()} />)</Text>}</li>)}</Box>
-  {!codeTick && <Checkbox checked={ticked} onChange={event => { setTicked(event.currentTarget.checked); }} label={<>{FINDINGS_WORDS.acceptSecurityTick}<Text span inherit c="dimmed">{FINDINGS_WORDS.required}</Text></>} data-testid="findings-security-tick" />}
   <Text size="xs" c="dimmed">{FINDINGS_WORDS.acceptSecurityRecord}</Text>
  </Stack>;
  const buttons = mine && <ActionRow wide>

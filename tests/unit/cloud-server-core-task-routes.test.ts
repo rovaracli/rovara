@@ -151,7 +151,7 @@ describe("1. Retry and Close on a core task go through the session Code's task r
 });
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------- 2. Accepting a security finding
-describe("2. Accepting findings that include a SECURITY finding on a core task: Code's web page route (no step-up)", () => {
+describe("2. Accepting findings on a core task: a security finding is accepted only on the task page (K1); the older route holds the owner and co-owner rule", () => {
   const P = F.page;
   const blocked = { ...P.blockedTask, status: "SUCCEEDED" };
   /** A People view (Code's TaskPeopleView, as cloud-server-people.test.ts reads it) naming Sam as a co-owner or a viewer. */
@@ -159,48 +159,31 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
     { personId: "11111111-1111-4111-8111-111111111111", name: "Ada", role: "owner", you: false, effectiveRole: "owner" },
     { personId: "22222222-2222-4222-8222-222222222222", name: "Sam", role: samRole, you: true, effectiveRole: samRole },
   ] } } });
-  const coreCode = (page: Answer, options: { people?: Answer } = {}) => (call: Call): Answer | undefined => {
+  /** `token`: what the workflow route (the older token route this page's route forwards to) answers. Left out, it is Code's refusal of a security accept there. */
+  const coreCode = (page: Answer, options: { people?: Answer; token?: Answer } = {}) => (call: Call): Answer | undefined => {
     if (call.who === "eve") return missingTask(P.taskId);
     if (call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}`) return { status: 200, body: { task: blocked } };
     if (call.method === "GET" && call.path === `/v1/dev/tasks/${P.taskId}/people`) return options.people ?? F.rules.samPeople;
-    if (call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings`) return P.tokenRoute;
+    if (call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings`) return options.token ?? P.tokenRoute;
     if (call.method === "POST" && call.path === `/v1/app/tasks/${P.taskId}/review-findings`) return page;
     if (call.path === "/v1/app/decisions") return { status: 200, body: { cards: [] } };
     return undefined;
   };
   const ACCEPT = web("/accept-findings");
   const pageCalls = (w: ReturnType<typeof setUp>) => w.asked(/^POST \/v1\/app\/tasks\//u);
+  const tokenCalls = (w: ReturnType<typeof setUp>) => w.asked(/workflow\/review-findings$/u);
+  const TAKEN = { token: P.accepted } as const;
 
-  it("the owner: the workflow route says 'the web page only', so Cloud asks the page route with the same body, built from Code's own task (Code's ids)", async () => {
-    const w = setUp(P.taskId, coreCode(P.accepted));
-    const res = await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Only a test token." }, await w.signIn("ada", 30));
-    expect(res.status).toBe(200);
-    expect((SessionResponseReaderSchema.parse(res.body).session.body as { task: { taskId: string } }).task.taskId).toBe(P.taskId);
-    const [workflow] = w.asked(/workflow\/review-findings$/u), [page] = pageCalls(w);
-    expect(page!.body).toEqual(workflow!.body);
-    // Cloud worked out exactly the revision, candidate and finding id Code's own accept took.
-    expect(page!.body).toEqual({ requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: "Only a test token." }] });
-  });
-
-  it("with no step-up in Cloud's token, an old one or a future one, the owner's accept still reaches the page route (owner DEC 254zzz73)", async () => {
-    for (const age of [undefined, 601, -120]) {
-      const w = setUp(P.taskId, coreCode(P.accepted));
-      expect((await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "ok" }, await w.signIn("ada", age))).status, String(age)).toBe(200);
-      expect(pageCalls(w).map((call) => call.who), String(age)).toEqual(["ada"]);
-    }
-  });
-
-  it("Code's refusals on the page route become fixed words: Cloud not being the web app's client, or a Code without the route, says it can't be done here", async () => {
-    for (const [answer, expected] of [
-      [P.notWebApp, { status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } }],
-      [P.notOnCore, { status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } }],
-      [NOT_SERVED, { status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } }],
-      [P.member, { status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } }],
-    ] as const) {
-      const w = setUp(P.taskId, coreCode(answer));
-      const res = await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "ok" }, await w.signIn("ada", 30));
-      expect(res, JSON.stringify(answer)).toEqual(expected);
-      expect(JSON.stringify(res.body)).not.toContain("Rovara web page");
+  it("a security finding through this older route says to open the task page, in fixed words: Code's refusal is never passed on, nothing is recorded, and the page route is never asked (K1)", async () => {
+    const door: Answer = { status: 409, body: { error: { code: "TASK_ACTION_NEEDS_WEB", message: "A security finding is accepted on the Rovara task page. Open task: https://code.example.test/t/1" } } };
+    for (const refusal of [P.tokenRoute, door]) {
+      const w = setUp(P.taskId, coreCode(P.accepted, { token: refusal }), true);
+      const res = await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Only a test token." }, await w.signIn("ada", 30));
+      expect(res, JSON.stringify(refusal)).toEqual({ status: 409, body: { error: { code: "SECURITY_ACCEPT_NOT_HERE", message: CORE_ACTION_WORDS.securityNotHere } } });
+      expect(CORE_ACTION_WORDS.securityNotHere).toBe("Open the task page to accept findings. Nothing was accepted.");
+      expect(JSON.stringify(res.body)).not.toMatch(/Rovara web page|Open task:|code\.example/u);
+      expect(pageCalls(w)).toEqual([]);
+      expect((await w.audit.read(COMPANY, { max: 5 })).rows).toEqual([]);
     }
   });
 
@@ -211,18 +194,14 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
     expect(pageCalls(w)).toEqual([]);
   });
 
-  it("an answer for another task is refused in fixed words", async () => {
-    const w = setUp(P.taskId, coreCode({ status: 200, body: renamed(P.accepted.body, [[P.taskId, "00000000-0000-4000-8000-000000000001"]]) }));
-    expect(await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "ok" }, await w.signIn("ada", 30))).toEqual({ status: 502, body: { error: { code: "RUNTIME_UNAVAILABLE", message: CORE_ACTION_WORDS.unreadable } } });
-  });
-
-  it("a People co-owner (DEC 254zzz39 (6)) accepts on the page route as themself; the session view tells the page they may", async () => {
-    const w = setUp(P.taskId, coreCode(P.accepted, { people: peopleWith("owner") }));
+  it("a People co-owner (DEC 254zzz39 (6)) accepts a non-security finding as themself; the session view tells the page they may", async () => {
+    const w = setUp(P.taskId, coreCode(P.accepted, { people: peopleWith("owner"), ...TAKEN }));
     const headers = await w.signIn("sam", 30);
     const view = SessionResponseReaderSchema.parse((await w.send("GET", web(""), undefined, headers)).body).session;
     expect(view.you).toMatchObject({ owner: false, coOwner: true });
     expect((await w.send("POST", ACCEPT, { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "ok" }, headers)).status).toBe(200);
-    expect(pageCalls(w).map((call) => call.who)).toEqual(["sam"]);
+    expect(tokenCalls(w).map((call) => call.who)).toEqual(["sam"]);
+    expect(pageCalls(w)).toEqual([]);
   });
 
   it("auth: a member who is not a co-owner is refused before any finding is sent (and Code's own refusal of People reads as no); another company reads no task", async () => {
@@ -263,24 +242,24 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
     };
     const body = { expectedRevision: P.revision, candidateDigest: P.candidateDigest, requestId: REQUEST_ID, reason: "Accepted: the risk is understood." };
 
-    it("the task's owner accepts: Code is asked as them with the same accept body, and the audit names the person and role:owner", async () => {
-      const w = setUp(P.taskId, withAccess(P.accepted), true);
+    it("the task's owner accepts: Code is asked as them with the accept body, and the audit names the person and role:owner", async () => {
+      const w = setUp(P.taskId, withAccess(P.accepted, TAKEN), true);
       expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
-      expect(pageCalls(w).map((call) => [call.who, call.body])).toEqual([["ada", { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
+      expect(tokenCalls(w).map((call) => [call.who, call.body])).toEqual([["ada", { requestId: REQUEST_ID, expectedRevision: P.revision, candidateDigest: P.candidateDigest, resolutions: [{ findingId: P.findingId, action: "ACCEPT", note: body.reason }] }]]);
       expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.subject, row.project, row.detail, row.outcome])).toEqual([["task.findings.accepted", ADA, `task:${P.taskId}`, "payments", "role:owner", "ok"]]);
     });
 
     it("a People co-owner accepts and the audit names them as role:co_owner", async () => {
-      const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner") }), true);
+      const w = setUp(P.taskId, withAccess(P.accepted, { people: peopleWith("owner"), ...TAKEN }), true);
       expect((await w.send("POST", ACCEPT, body, await w.signIn("sam", 30))).status).toBe(200);
       expect((await w.audit.read(COMPANY, { max: 5 })).rows.map((row) => [row.action, row.actor.developerId, row.detail, row.outcome])).toEqual([["task.findings.accepted", SAM, "role:co_owner", "ok"]]);
     });
 
     it("an audit store that fails never fails the accept: Code's accept stands and the answer is 200", async () => {
-      const w = setUp(P.taskId, withAccess(P.accepted), true);
+      const w = setUp(P.taskId, withAccess(P.accepted, TAKEN), true);
       vi.spyOn(w.audit, "append").mockRejectedValue(new Error("audit store down"));
       expect((await w.send("POST", ACCEPT, body, await w.signIn("ada", 30))).status).toBe(200);
-      expect(pageCalls(w)).toHaveLength(1);
+      expect(tokenCalls(w)).toHaveLength(1);
     });
 
     it("an org owner who is not on People gets no Accept offer, is refused, and Code is not asked", async () => {
@@ -314,9 +293,7 @@ describe("2. Accepting findings that include a SECURITY finding on a core task: 
       expect(w.asked(/review-findings$/u)).toEqual([]);
     });
 
-    it("Code's own refusal is never silent: the page route's 'no such task' is fixed words; the token route's stays Code's own (it may follow a commit, so the press is held)", async () => {
-      const page = setUp(P.taskId, withAccess(missingTask(P.taskId)), true);
-      expect(await page.send("POST", ACCEPT, body, await page.signIn("ada", 30))).toEqual({ status: 403, body: { error: { code: "FORBIDDEN", message: CORE_ACTION_WORDS.acceptNotYours } } });
+    it("Code's own refusal on the token route is never silent: it stays Code's own (it may follow a commit, so the press is held)", async () => {
       const token = setUp(P.taskId, (call) => call.method === "POST" && call.path === `/v1/dev/tasks/${P.taskId}/workflow/review-findings` ? missingTask(P.taskId) : withAccess(P.accepted)(call), true);
       const res = await token.send("POST", ACCEPT, body, await token.signIn("ada", 30));
       expect([res.status, res.body.error?.code]).toEqual([404, "TASK_NOT_FOUND"]);
