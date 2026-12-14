@@ -47,6 +47,11 @@ export interface TodayRow {
  headline: string;
  /** The one primary action Code offers this reader, if any. */
  action?: TaskViewAction | undefined;
+ /** A waiting row only: Code's sentence for who it waits on and for what ("Waiting on Dana to approve the plan"), without its stop. */
+ waitingOn?: string | undefined;
+ /** A waiting row only: Code's "Remind the admins" action when this reader is offered it, and when the admins were last reminded. */
+ remind?: TaskViewAction | undefined;
+ remindedAt?: string | undefined;
  /** A question's answer options, when Code sends them (`needs.options`): the row shows them as buttons. Without them the row keeps "Answer the question". */
  answers?: readonly string[] | undefined;
  updatedAt: string;
@@ -55,10 +60,10 @@ export interface TodayRow {
 }
 export interface Today {
  needsYou: TodayRow[];
- /** Queued, Working and Waiting on someone, newest first. */
+ /** Queued and Working, newest first. */
  working: TodayRow[];
- /** How many of `working` wait on someone else. */
- waitingOnSomeone: number;
+ /** "Waiting on others" (Code's `waiting`: a gate only someone else can decide), oldest first so the most stuck is on top. */
+ waiting: TodayRow[];
  /** Finished in the last RECENTLY_DONE_DAYS days, newest first. */
  done: TodayRow[];
 }
@@ -95,6 +100,12 @@ const openPull = (task: Pick<ReadTask, "pullRequests">): { number: number; url: 
  return pull === undefined ? undefined : { number: pull.number!, url: pull.url! };
 };
 
+const REMIND_ADMINS = /^task\.remind-admins$/u;
+/** What a waiting row says of who it waits on (Code's headline, first sentence) and the Remind Code offers, if any: never worked out here. */
+function waitingParts(view: TaskRowView): Pick<TodayRow, "waitingOn" | "remind" | "remindedAt"> {
+ const waitingOn = firstSentence(view.headline), remind = [view.action, ...view.secondary].find(one => one !== undefined && REMIND_ADMINS.test(one.id) && one.allowed), at = view.adminWait?.lastRemindedAt;
+ return { ...(waitingOn === undefined ? {} : { waitingOn }), ...(remind === undefined ? {} : { remind }), ...(at === undefined ? {} : { remindedAt: at }) };
+}
 function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
  const extras = homeExtras(view), starting = (task.status === "STARTING" || extras.starting === true) && !waitsInLine(task) && view.status !== "needs_you" && view.status !== "stopped" && view.status !== "done";
  // The status word is Code's one vocabulary (`statusWordOf`: "Done · Merged", "Needs you", "Queued" ...); the one refinement is a working task whose machine is still starting.
@@ -106,6 +117,7 @@ function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
   id: task.taskId, title: task.title, project: task.project, status: view.status, word, headline: body,
   ...(ask === undefined ? {} : { ask }),
   ...(view.action === undefined ? {} : { action: view.action }),
+  ...(view.status === "waiting" ? waitingParts(view) : {}),
   ...(view.secondary.length === 0 ? {} : { secondary: view.secondary }),
   ...(view.wait?.code === "QUESTION" && extras.needs?.options !== undefined ? { answers: extras.needs.options } : {}),
   ...(extras.reason === undefined ? {} : { reason: extras.reason }),
@@ -122,21 +134,25 @@ function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
  };
 }
 const newestFirst = (a: TodayRow, b: TodayRow) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+const oldestFirst = (a: TodayRow, b: TodayRow) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
+/** The order of "Needs you", so a cap of five always shows the best five: what this reader can decide now first, then merges (the fully proven first), then stops; newest first inside each. */
+const needsRank = (row: TodayRow): number => row.status === "stopped" ? 2 : row.proof === undefined ? 0 : 1;
+const fullyProven = (row: TodayRow): number => row.proof === undefined || (row.proof.notProven === 0 && row.proof.couldNotCheck === 0 && row.proof.failed === 0) ? 0 : 1;
 
 /** The three lists. A task the person cannot act on is never in "Needs you": a stop someone else must fix stays, because its row says who and offers "Ask an admin" (PLAN.md 5.3). A row with no view is left out. */
 export function todayOf(tasks: readonly ReadTask[], now: Date): Today {
- const needsYou: TodayRow[] = [], working: TodayRow[] = [], done: TodayRow[] = [];
+ const needsYou: TodayRow[] = [], working: TodayRow[] = [], waiting: TodayRow[] = [], done: TodayRow[] = [];
  for (const task of tasks) {
   const view = task.view;
   if (view === undefined) continue;
   const row = rowOf(task, view);
   if (view.status === "needs_you" || view.status === "stopped") needsYou.push(row);
   else if (view.status === "done") { if (now.getTime() - Date.parse(task.updatedAt) < RECENTLY_DONE_DAYS * DAY_MS) done.push(row); }
+  else if (view.status === "waiting") waiting.push(row);
   else working.push(row);
  }
- // Needs you: what this reader can act on now first (a gate), then stops; newest first within each.
- needsYou.sort((a, b) => Number(a.status === "stopped") - Number(b.status === "stopped") || newestFirst(a, b));
- return { needsYou, working: working.sort(newestFirst), waitingOnSomeone: working.filter(row => row.status === "waiting").length, done: done.sort(newestFirst) };
+ needsYou.sort((a, b) => needsRank(a) - needsRank(b) || (needsRank(a) === 1 ? fullyProven(a) - fullyProven(b) : 0) || newestFirst(a, b));
+ return { needsYou, working: working.sort(newestFirst), waiting: waiting.sort(oldestFirst), done: done.sort(newestFirst) };
 }
 
 /**

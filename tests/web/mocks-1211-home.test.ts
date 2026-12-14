@@ -86,7 +86,7 @@ it("a reason and who decided are drawn on Home when Code sends them; Home never 
  expect(screen.getByTestId("today-needs-you").textContent).not.toContain("decided by other people");
  expect(screen.queryByTestId("today-deciders")).toBeNull();
  expect(document.body.textContent).not.toContain("Lee Tran");
- fireEvent.click(screen.getByRole("button", { name: "Show" }));
+ fireEvent.click(screen.getByRole("button", { name: "Show Recently done" }));
  expect((await screen.findByTestId("today-approved-by")).textContent).toBe("Plan approved by Sam Okafor. ");
  expect(homeExtras(viewFixture("z")).reason).toBeUndefined();
  expect(homeExtras(viewFixture("z", { deciders: "A, B or a company admin", queue: { place: 2, words: "Starts when a place frees up." }, starting: true }))).toMatchObject({ deciders: "A, B or a company admin", queue: { place: 2 }, starting: true });
@@ -112,12 +112,13 @@ it("a direct press that Code holds for a confirm opens the task at the action in
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/app/sessions/ses_t1aaaaaaaaaaaaaaaaaa?action=plan.approve"));
 });
 
-it("frame 02: on a phone only the first three rows show, then 'N more need you'", async () => {
+it("frame 02: on a phone only the first three rows show, then 'Show N more' (the 12-13 design's wording)", async () => {
  const many = ["t1", "t2", "t3", "t4", "t5"].map((id, index) => rowFixture(id + "aaaaaaaaaaaaaaaaaa", viewFixture(id, { ...PLAN_VIEW, title: "Task " + String(index + 1) } as never)));
  mountToday(many, 390);
  const needs = await screen.findByTestId("today-needs-you");
  expect(within(needs).getAllByTestId("today-row")).toHaveLength(3);
- fireEvent.click(within(needs).getByTestId("today-needs-you-fold"));
+ expect(within(needs).getByTestId("today-needs-you-more").textContent).toBe("Show 2 more");
+ fireEvent.click(within(needs).getByTestId("today-needs-you-more"));
  expect(within(needs).getAllByTestId("today-row")).toHaveLength(5);
  vi.unstubAllGlobals();
 });

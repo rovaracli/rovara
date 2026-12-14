@@ -62,7 +62,7 @@ it("one-plan 7.4: the Today badge counts the tasks whose view says they need the
  const f = shell({ seed: bare, respond: r => r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 200, body: { tasks: todayRows() } } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
  await screen.findByRole("navigation", { name: "Workspace" });
  // Two need the person and one stopped: 3, the same number Today's "Needs you" shows.
- const today = await within(sidebar()).findByRole("link", { name: "Today, 3 need you" });
+ const today = await within(sidebar()).findByRole("link", { name: "Today, 3 things need you" });
  // The badge says what it counts as its own accessible name (no hover, no title): a touch screen reads it the same way.
  expect(today.getAttribute("title")).toBeNull();expect(within(today).getByRole("img", { name: "3 things need you" }).textContent).toBe("3");
  // The count reads neither Home nor the decisions list (the Inbox link keeps its own unread badge while Code serves an inbox).
@@ -76,16 +76,17 @@ it("G1205: shows no Today number, never a made-up 0, until the task list has ans
  await screen.findByRole("navigation", { name: "Workspace" });
  expect(await within(sidebar()).findByTestId("home-count-loading")).toBeTruthy();
  expect(within(sidebar()).getByRole("link", { name: "Today" })).toBeTruthy();
- expect(within(sidebar()).queryByRole("link", { name: /^Today, \d+ needs? you/u })).toBeNull();
+ expect(within(sidebar()).queryByRole("link", { name: /^Today, \d+ things? needs? you/u })).toBeNull();
  release({ status: 200, body: { tasks: todayRows() } });
- expect(await within(sidebar()).findByRole("link", { name: /^Today, [1-9]\d* needs? you$/u })).toBeTruthy();
+ expect(await within(sidebar()).findByRole("link", { name: /^Today, [1-9]\d* things? needs? you$/u })).toBeTruthy();
  expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();f.close();
 });
-it("G1205: a real 0 still shows as 0 (not a skeleton, not a marker) once the reads have answered", async () => {
+it("G1205: a real 0 draws no badge (not a skeleton, not a marker) once the reads have answered, and the link says plain Today", async () => {
  const f = shell({ respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : r.path === "/v1/app/decisions" ? { status: 200, body: decisionsView([]) } : r.path === "/v1/app/lessons/inbox" ? { status: 200, body: { state: "on", batches: [], unavailable: [] } } : { status: 200, body: { tasks: [] } } });
  await screen.findByRole("navigation", { name: "Workspace" });
- expect(await within(sidebar()).findByRole("link", { name: "Today, 0 need you" })).toBeTruthy();
- expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();expect(within(sidebar()).queryByRole("img", { name: "Couldn't check what needs you" })).toBeNull();f.close();
+ await waitFor(() => { expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull(); });
+ expect(within(sidebar()).getByRole("link", { name: "Today" })).toBeTruthy();
+ expect(within(sidebar()).queryByTestId("today-badge")).toBeNull();expect(within(sidebar()).queryByRole("img", { name: "Couldn't check what needs you" })).toBeNull();f.close();
 });
 it("G1205: when the task list read fails, Today shows no number and no skeleton, and the failure is logged", async () => {
  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);

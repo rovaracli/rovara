@@ -90,17 +90,17 @@ function AccountBody() {
     <Rows>
      <Row title={<VisibleText text={me.org.name} />} detail={ROLE[role] ?? role} chip={<Pill tone="info">Current</Pill>} />
     </Rows>
-    <Foot>Each company has its own Inbox, Work, Projects and Company. A person in one company sees no list here.</Foot>
+    <Foot>Each company has its own Today, Tasks, Projects and Company. A person in one company sees no list here.</Foot>
    </Section>
    <Section title="What Rovara tells you, and where">
     <div className="g5-table"><div className="rv-table-wrap rv-table-v2-wrap"><Table className="rv-table rv-table-v2" aria-label="What Rovara tells you, and where">
-     <thead><tr><th scope="col">When</th><th scope="col">Inbox</th></tr></thead>
+     <thead><tr><th scope="col">When</th><th scope="col">Today</th></tr></thead>
      <tbody>{WHEN.map(([title, detail]) => <tr key={title}>
       <td><strong>{title}</strong><span className="g5-sub">{detail}</span></td>
       <td data-muted>Always</td>
      </tr>)}</tbody>
     </Table></div></div>
-    <Foot>Inbox always has everything; only the Slack copy can be turned off. Rovara sends no email.</Foot>
+    <Foot>Today always has everything; only the Slack copy can be turned off. Rovara sends no email.</Foot>
    </Section>
    <Section title="Learning"><Rows>
     <SlackLearningSwitch />

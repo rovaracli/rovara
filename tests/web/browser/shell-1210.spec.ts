@@ -27,7 +27,7 @@ test("Today: Needs you, Working and Recently done from the task view", async ({ 
   await page.goto(ROUTES.home);
   await expect(page.getByTestId("today-needs-you-count")).toHaveText("3");
   await expect(page.getByTestId("today-action").first()).toHaveText("Review plan");
-  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByRole("button", { name: "Show Recently done" }).click();
   await expect(page.getByText("Waiting for a status")).toHaveCount(0);
   await expect(page.getByTestId("home-finish-setup").first()).toBeVisible();
   await sidebarLoaded(page);

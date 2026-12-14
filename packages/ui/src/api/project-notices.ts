@@ -11,8 +11,8 @@ export function createProjectNoticesApi(host: AppHost) {
  return { projectNotices: () => api.get("/v1/app/inbox/project-notices", ProjectNoticesReaderSchema) };
 }
 
-/** Asked only when `enabled` (the reader administers something); read again every 30 seconds while the page is in view. */
-export function useProjectNotices(enabled: boolean) {
+/** Asked only when `enabled` (the reader administers something); `poll` (Today only) reads again every 30 seconds while the page is in view, the sidebar's badge reads once. */
+export function useProjectNotices(enabled: boolean, poll = true) {
  const host = useAppHost(), api = useMemo(() => createProjectNoticesApi(host), [host]);
- return useQuery({ enabled, queryKey: ["inbox", "project-notices"], retry: false, queryFn: () => api.projectNotices(), refetchInterval: INBOX_POLL_MS });
+ return useQuery({ enabled, queryKey: ["inbox", "project-notices"], retry: false, queryFn: () => api.projectNotices(), refetchInterval: poll ? INBOX_POLL_MS : false });
 }

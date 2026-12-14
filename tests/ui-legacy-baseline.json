@@ -432,10 +432,6 @@
       "rvClassNames": 6,
       "cssImports": 1
     },
-    "packages/ui/src/screens/home/FinishSetup.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/home/NeedsYou.tsx": {
       "rvClassNames": 2,
       "cssImports": 0

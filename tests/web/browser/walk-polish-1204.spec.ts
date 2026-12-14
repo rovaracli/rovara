@@ -14,7 +14,7 @@ test("Today and the sidebar badge say one number: the tasks that need the person
   await expect(count).toBeVisible();
   const todayCount = numberIn(await count.textContent());
   const badge = page.getByRole("complementary").getByRole("link", { name: /^Today/u });
-  await expect(badge).toHaveAccessibleName(new RegExp(`^Today, ${String(todayCount)} needs? you$`, "u"));
+  await expect(badge).toHaveAccessibleName(todayCount === 0 ? "Today" : new RegExp(`^Today, ${String(todayCount)} things? needs? you(, \\d+ new)?$`, "u"));
 });
 
 test("Today, Tasks, Setup and Settings, light and dark", async ({ page }) => {
