@@ -81,9 +81,9 @@ export declare const WikiIndexViewResponseSchema: z.ZodObject<{
             architecture: "architecture";
             repo: "repo";
             connections: "connections";
+            topic: "topic";
             overview: "overview";
             module: "module";
-            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -121,8 +121,8 @@ export declare const WikiIndexViewResponseSchema: z.ZodObject<{
             person: "person";
             failed: "failed";
             cap: "cap";
-            repo_unreadable: "repo_unreadable";
             no_ai_key: "no_ai_key";
+            repo_unreadable: "repo_unreadable";
             unpriced_model: "unpriced_model";
         }>>;
     }, z.core.$strict>>;
@@ -214,9 +214,9 @@ export declare const WikiPageViewResponseSchema: z.ZodObject<{
             architecture: "architecture";
             repo: "repo";
             connections: "connections";
+            topic: "topic";
             overview: "overview";
             module: "module";
-            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -361,8 +361,8 @@ export declare const WikiHistoryEntrySchema: z.ZodObject<{
         person: "person";
         failed: "failed";
         cap: "cap";
-        repo_unreadable: "repo_unreadable";
         no_ai_key: "no_ai_key";
+        repo_unreadable: "repo_unreadable";
         unpriced_model: "unpriced_model";
     }>>;
     repos: z.ZodArray<z.ZodObject<{
@@ -402,8 +402,8 @@ export declare const WikiHistoryResponseSchema: z.ZodObject<{
             person: "person";
             failed: "failed";
             cap: "cap";
-            repo_unreadable: "repo_unreadable";
             no_ai_key: "no_ai_key";
+            repo_unreadable: "repo_unreadable";
             unpriced_model: "unpriced_model";
         }>>;
         repos: z.ZodArray<z.ZodObject<{
@@ -482,8 +482,8 @@ export declare const WikiSettingsResponseSchema: z.ZodObject<{
             person: "person";
             failed: "failed";
             cap: "cap";
-            repo_unreadable: "repo_unreadable";
             no_ai_key: "no_ai_key";
+            repo_unreadable: "repo_unreadable";
             unpriced_model: "unpriced_model";
         }>>;
         repos: z.ZodArray<z.ZodObject<{

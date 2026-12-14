@@ -1,5 +1,5 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { PAUSED_AT_LIMIT_STOPS, WORKFLOW_BLOCK_REASONS, findingBlocks, isPausedAtLimit, isRunLimitBlockReason, workflowMergeWaitRetryOffered } from "@agentx/contracts";
+import { PAUSED_AT_LIMIT_STOPS, WORKFLOW_BLOCK_REASONS, findingBlocks, isPausedAtLimit, isRunLimitBlockReason, parseTaskRowView, statusWordOf, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
@@ -283,7 +283,8 @@ export function liveTile(session: WorkSession, task: CodeTask, viewer: { develop
     owner: view.owner,
     where: view.where,
     status: view.status,
-    statusWords: view.status !== "paused" && blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : view.status === "failed" && task.status === "INTERRUPTED" ? INTERRUPTED_WORDS : STATUS_WORDS[view.status],
+    // The tile says Code's one status word (`statusWordOf`: Needs you, Waiting on someone, Working, Queued, Stopped, Done) when Code sent the task's row view; the older words below are only for a Code that sends none.
+    statusWords: ((rowView) => rowView === undefined ? undefined : statusWordOf(rowView))(parseTaskRowView(task["view"])) ?? (view.status !== "paused" && blockedReview(task)?.unfinished === true ? "Review couldn't finish" : limitStopped(task) ? LIMIT_STOPPED_WORDS : view.status === "failed" && task.status === "INTERRUPTED" ? INTERRUPTED_WORDS : STATUS_WORDS[view.status]),
     ...(waitingInQueue(task) && task.queue !== undefined ? { queuePosition: task.queue.position } : {}),
     ...((words) => (words === undefined ? {} : { limitLoweredWords: words }))(loweredCardWords(task)),
     ...(step === undefined ? {} : { step }),

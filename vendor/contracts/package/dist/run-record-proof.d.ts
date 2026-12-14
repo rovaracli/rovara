@@ -1,10 +1,13 @@
 import type { ScenarioProofResult } from "./scenario-proof.js";
 /**
- * The proof rule for a requirement that asks for a PROCESS ("the whole test suite is run and reported", `isProcessRequirement`), read from the task's own RUN RECORD (FALSE PROVEN 1213, trial 4 cell W7). A pure function.
+ * The proof rule for a requirement that asks for a PROCESS ("the whole test suite is run and reported", `isProcessRequirement`), or says only that the tests pass ("All tests pass", `isSuitePassRequirement`, Fable 1213B P0-1), read from the
+ * task's own RUN RECORD (FALSE PROVEN 1213, trial 4 cell W7). ONE rule for "the suite passed / ran" (`isWholeSuiteRequirement`). A pure function.
  *
  * A test of the code never proves such a requirement: it does not run the process the requirement names. The run record can: it says whether the project's test suite was run for this task and what came of it.
- *  R1. The requirement asks for the project's TEST SUITE to be run (`isSuiteRunRequirement`), a run of the project's own whole suite is in the record (its verified check from Get ready, never a check the plan proposed, never a filtered
+ *  R1. The requirement asks for the project's TEST SUITE to be run or to pass (`isWholeSuiteRequirement`), a run of the project's own whole suite is in the record (its verified check from Get ready, never a check the plan proposed, never a filtered
  *      run), every such run PASSED, its per-test report shows tests ran (or, only when there is no such report, the test runner's own summary line the broker read from the run's output: `testsRan`), and the change edits no file that sets up how the suite runs: shown by the run ("Proven: shown by the run").
+ *  R1a. A run passed but the change WEAKENED the suite (Fable 1213B P1-1): it deletes a test file, adds a skip, xfail or only to a test, or the run on the original code shows a test this run no longer has or fewer skips: not proven,
+ *      "the change removed or skipped tests". A suite made green by taking its failing tests out never reads Proven.
  *  R2. A run is in the record and one FAILED: not proven. A run that failed the same way before the change is not proven too, and says so ("ran and failed, as it already did"), never "could not run".
  *  R3. A run is in the record but could not run (a missing secret, a service that did not start, a command that was not found): couldn't check.
  *  R4. A run passed but Rovara cannot confirm it was the whole suite, unchanged: the change edits a file that sets up how the suite runs (package.json, a test config), the change's files are not known, or neither its report nor the runner's summary line shows a test
@@ -13,16 +16,18 @@ import type { ScenarioProofResult } from "./scenario-proof.js";
  *  R6. The requirement is a process the run of the suite does not show ("investigate why the build is slow", "tell me which tests fail", "run the linter and report"): couldn't check, whatever ran.
  * The weakest run wins, like every other kind.
  */
-export declare const RUN_RECORD_REASONS: readonly ["run_passed", "run_failed", "run_failed_before", "run_not_run", "run_setup_changed", "run_setup_unknown", "run_no_tests_shown", "run_not_recorded", "run_not_shown"];
+export declare const RUN_RECORD_REASONS: readonly ["run_passed", "run_failed", "run_failed_before", "run_suite_weakened", "run_not_run", "run_setup_changed", "run_setup_unknown", "run_no_tests_shown", "run_not_recorded", "run_pass_not_recorded", "run_not_shown"];
 export type RunRecordReason = (typeof RUN_RECORD_REASONS)[number];
 /** The fixed sentences. Plain words with no check output, command or requirement text in them. */
 export declare const RUN_RECORD_WORDS: Readonly<Record<RunRecordReason, string>>;
 /** How one run of the project's whole test suite stands in the task's run record. */
-export type RunRecordState = "passed" | "failed" | "failed_before" | "not_run" | "setup_changed" | "setup_unknown" | "no_tests_shown";
+export type RunRecordState = "passed" | "failed" | "failed_before" | "weakened" | "not_run" | "setup_changed" | "setup_unknown" | "no_tests_shown";
 export interface RunRecordClaim {
     claimId: string;
-    /** The requirement asks for the project's test suite to be run (`isSuiteRunRequirement`): only then can the run show it. False: a process the run does not show (R6). */
+    /** The requirement asks for the project's test suite to be run or to pass (`isWholeSuiteRequirement`): only then can the run show it. False: a process the run does not show (R6). */
     suiteRun: boolean;
+    /** The requirement says only that the tests pass (`isSuitePassRequirement`): with no run in the record it says so in its own words. */
+    suitePass?: boolean | undefined;
     /** Every run of the project's whole test suite the record holds for the task, as it stands (empty: none was recorded). */
     runs: readonly RunRecordState[];
 }

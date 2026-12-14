@@ -28,6 +28,13 @@ export type TaskViewAction = {
     fields?: InputField[] | undefined;
     /** The dialog's own title when it is not the label (a question put to the person). */
     title?: string | undefined;
+    /**
+     * How the button is drawn, decided by Code (JOURNEY I-14, merge ask table): `primary` (the blue one) or `secondary`. Absent: the view's own `action` is the primary one and every other action is secondary, as before. A Merge that is not
+     * fully proven sends `secondary`; "Ask Rovara to fix" beside a failed requirement sends `primary`. A surface never works the kind out from the action's id.
+     */
+    kind?: ("primary" | "secondary") | undefined;
+    /** The press writes in the message box (a request to change, a send-back with no form of its own) instead of sending a form: Code says so, a surface keeps no list of such ids. */
+    opensBox?: boolean | undefined;
 };
 export declare const TaskViewActionSchema: z.ZodType<TaskViewAction, unknown>;
 /** A person as a view names them: a stable id and the name to show. */

@@ -54,9 +54,9 @@ export declare const WikiPageKindSchema: z.ZodEnum<{
     architecture: "architecture";
     repo: "repo";
     connections: "connections";
+    topic: "topic";
     overview: "overview";
     module: "module";
-    topic: "topic";
 }>;
 export type WikiPageKind = z.infer<typeof WikiPageKindSchema>;
 /** Which commit of a repository a page was written from. */
@@ -134,9 +134,9 @@ export declare const WikiPageWriteSchema: z.ZodObject<{
         architecture: "architecture";
         repo: "repo";
         connections: "connections";
+        topic: "topic";
         overview: "overview";
         module: "module";
-        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -194,9 +194,9 @@ export declare const WikiIndexEntrySchema: z.ZodObject<{
         architecture: "architecture";
         repo: "repo";
         connections: "connections";
+        topic: "topic";
         overview: "overview";
         module: "module";
-        topic: "topic";
     }>;
     title: z.ZodString;
     summary: z.ZodString;
@@ -378,8 +378,8 @@ export declare const WikiBuildRecordSchema: z.ZodObject<{
         person: "person";
         failed: "failed";
         cap: "cap";
-        repo_unreadable: "repo_unreadable";
         no_ai_key: "no_ai_key";
+        repo_unreadable: "repo_unreadable";
         unpriced_model: "unpriced_model";
     }>>;
 }, z.core.$strict>;
@@ -454,8 +454,8 @@ export declare const WikiLastBuildSchema: z.ZodObject<{
         person: "person";
         failed: "failed";
         cap: "cap";
-        repo_unreadable: "repo_unreadable";
         no_ai_key: "no_ai_key";
+        repo_unreadable: "repo_unreadable";
         unpriced_model: "unpriced_model";
     }>>;
 }, z.core.$strict>;
@@ -472,9 +472,9 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
             architecture: "architecture";
             repo: "repo";
             connections: "connections";
+            topic: "topic";
             overview: "overview";
             module: "module";
-            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;
@@ -512,8 +512,8 @@ export declare const WikiIndexResponseSchema: z.ZodObject<{
             person: "person";
             failed: "failed";
             cap: "cap";
-            repo_unreadable: "repo_unreadable";
             no_ai_key: "no_ai_key";
+            repo_unreadable: "repo_unreadable";
             unpriced_model: "unpriced_model";
         }>>;
     }, z.core.$strict>>;
@@ -574,9 +574,9 @@ export declare const WikiPageResponseSchema: z.ZodObject<{
             architecture: "architecture";
             repo: "repo";
             connections: "connections";
+            topic: "topic";
             overview: "overview";
             module: "module";
-            topic: "topic";
         }>;
         title: z.ZodString;
         summary: z.ZodString;

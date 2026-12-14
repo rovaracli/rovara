@@ -1,0 +1,91 @@
+// MERGE ASK (owner go 2026-12-13, FABLE-REVIEW-1213B-UIUX U2/U5): ONE table that says what a pull request that waits to be merged asks of a person, by how much of it is proven. Today, the task page, the work lists, Slack and Linear all
+// read it from the view (`TaskView.mergeAsk`); none of them words a merge ask of its own. Work that is not fully proven is never called "Ready to merge", its Merge button is not the primary one, and no list, chat or ticket merges it in one
+// press: they open the task, where the proof and the required accept tick are.
+//
+// Pure, browser-safe, fixed words and numbers (never model text). The proof record's own counts are read (`proofShownCounts`, `mergeProofStandingOf`); this file only chooses the words and the button.
+import { z } from "zod";
+import { STATUS_LINES } from "./task-words.js";
+import { checkCounts, mergeProofStandingOf, proofShownCounts } from "./proof-words.js";
+/** How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. */
+export const MERGE_PROOF_STATES = ["proven", "partly", "none", "could_not_check", "failed"];
+/** THE table. One row per proof state; the headline sentence is built from the counts by `mergeHeadlineOf`. */
+export const MERGE_ASK_TABLE = {
+    proven: { ask: "Merge the pull request", primary: true, oneTap: true, mergeLabel: "Merge", openLabel: "Merge" },
+    partly: { ask: "Review before merging", primary: false, oneTap: false, mergeLabel: "Merge", openLabel: "Review and merge" },
+    none: { ask: "Review before merging", primary: false, oneTap: false, mergeLabel: "Merge", openLabel: "Review and merge" },
+    could_not_check: { ask: "Review before merging", primary: false, oneTap: false, mergeLabel: "Merge", openLabel: "Review and merge" },
+    failed: { ask: "A requirement failed", primary: false, oneTap: false, mergeLabel: "Merge anyway", openLabel: "Review" },
+};
+/** The ask of a failed pull request whose requirements did not fail but a check did. */
+export const FAILED_CHECK_ASK = "A check failed";
+const requirements = (count) => `${String(count)} ${count === 1 ? "requirement" : "requirements"}`;
+const READ_THE_PROOF = "Read the proof, then merge, ask for changes, or close.";
+const noun = (count, one, many) => (count === 1 ? one : many);
+/** "1 requirement failed and 2 checks failed", from the counts. */
+function failedWords(counts) {
+    return [counts.failed > 0 ? `${requirements(counts.failed)} failed` : undefined, counts.failedChecks > 0 ? `${String(counts.failedChecks)} ${noun(counts.failedChecks, "check", "checks")} failed` : undefined].filter((part) => part !== undefined).join(" and ");
+}
+/** Some could not be checked, or every requirement is proven but a check gave no result. */
+function couldNotCheckHeadline(counts) {
+    return counts.couldNotCheck > 0
+        ? `Review needed: Rovara couldn't check ${String(counts.couldNotCheck)} of ${requirements(counts.total)}. ${READ_THE_PROOF}`
+        : `Review needed: all ${requirements(counts.total)} proven, but ${String(counts.noResultChecks)} ${noun(counts.noResultChecks, "check", "checks")} gave no result. ${READ_THE_PROOF}`;
+}
+/** The one sentence a pull request that waits to be merged says, by state. Never "Ready to merge" unless every requirement is proven and no check failed. */
+export function mergeHeadlineOf(state, counts) {
+    if (counts === undefined)
+        return "Review needed: Rovara has not finished reading the proof. Open the task to see it.";
+    switch (state) {
+        case "proven": return STATUS_LINES.readyToMerge.next;
+        case "failed": return `Not safe to merge yet: ${failedWords(counts)}. Ask Rovara to fix it, or merge and say why.`;
+        case "could_not_check": return couldNotCheckHeadline(counts);
+        case "none": return counts.total === 0 ? `Review needed: the plan names no requirement, so nothing is proven. ${READ_THE_PROOF}` : `Review needed: 0 of ${requirements(counts.total)} proven. ${READ_THE_PROOF}`;
+        case "partly": return `Review needed: ${String(counts.proven)} of ${requirements(counts.total)} proven. ${READ_THE_PROOF}`;
+    }
+}
+/** The state of a proof record (`undefined`: the record could not be read, which is never "proven"). `noCi`: a repo with no CI, where a check that gave no verdict also keeps the work from fully proven. */
+export function mergeProofStateOf(proof, options = {}) {
+    if (proof === undefined)
+        return { state: "could_not_check", counts: undefined };
+    const shown = proofShownCounts(proof);
+    const standing = mergeProofStandingOf(proof, { noCi: options.noCi });
+    const checks = checkCounts(proof);
+    const noResultChecks = checks.could_not_run + checks.failing_before;
+    const counts = { total: shown.total, proven: shown.proven, couldNotCheck: shown.couldNotCheck, failed: shown.failed, failedChecks: standing.failedChecks ?? 0, noResultChecks: Math.max(noResultChecks, standing.uncheckedChecks?.length ?? 0) };
+    if (standing.failed > 0)
+        return { state: "failed", counts };
+    if (shown.total === 0)
+        return { state: "none", counts };
+    if (shown.proven === shown.total)
+        return { state: counts.noResultChecks > 0 ? "could_not_check" : "proven", counts };
+    if (shown.proven === 0)
+        return { state: shown.couldNotCheck > 0 ? "could_not_check" : "none", counts };
+    return { state: "partly", counts };
+}
+/** What the table says for a proof record: the state, the ask, the headline and the button. */
+export function mergeAskOf(proof, options = {}) {
+    const { state, counts } = mergeProofStateOf(proof, options);
+    const row = MERGE_ASK_TABLE[state];
+    // "A requirement failed" is said only when one did: a pull request whose requirements are fine but whose check failed says so ("A check failed"), never more than the proof shows.
+    const ask = state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : row.ask;
+    return { state, ask, oneTap: row.oneTap, openLabel: row.openLabel, headline: mergeHeadlineOf(state, counts), primary: row.primary, mergeLabel: row.mergeLabel };
+}
+/**
+ * A core that asks for the merge, with the table's words: the headline (only while the reader is the one who decides: someone else reads "in review" as before), the Merge button's kind and label, and `mergeAsk` for every surface that draws
+ * a list or a chat. A core that does not ask for a merge is returned as it is.
+ */
+export function withMergeAsk(core, ask) {
+    if (core.wait?.code !== "READY_TO_MERGE" || core.action?.id !== "task.merge")
+        return core;
+    const { headline, primary, mergeLabel, ...sent } = ask;
+    const action = { ...core.action, label: mergeLabel === "Merge" ? core.action.label : mergeLabel, kind: primary ? "primary" : "secondary" };
+    return { ...core, ...(core.status === "needs_you" ? { headline } : {}), action, mergeAsk: sent };
+}
+export const MergeAskSchema = z.looseObject({
+    // A state a newer Code adds reads as "could not check": never as proven.
+    state: z.enum(MERGE_PROOF_STATES).catch("could_not_check"),
+    ask: z.string().min(1).max(80),
+    oneTap: z.boolean().catch(false),
+    openLabel: z.string().min(1).max(40),
+    // One press only for a pull request this build reads as fully proven: a state it does not know (read as "could not check") never merges from a list, a chat or a ticket, whatever `oneTap` the sender put beside it.
+}).transform((ask) => (ask.state === "proven" || !ask.oneTap ? ask : { ...ask, oneTap: false }));

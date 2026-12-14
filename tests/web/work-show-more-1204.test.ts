@@ -68,7 +68,7 @@ it("never claims a total while there is more: counts read 3 or more and the summ
  try {
   await screen.findByRole("table", { name: "Work tasks" });
   expect(screen.getByRole("button", { name: "All · 3 or more" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Finished · 3 or more" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Done · 3 or more" })).toBeTruthy();
   expect(document.body.textContent).toContain("Showing 3 tasks, more available");
   expect(document.body.textContent).not.toContain("3 tasks shown");
  } finally { f.close(); }

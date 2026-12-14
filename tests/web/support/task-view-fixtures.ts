@@ -84,7 +84,7 @@ export const VIEWS: Record<string, Record<string, unknown>> = {
  },
  "ready-to-merge": {
   ...baseView, stage: "pull_request", status: "needs_you", move: { who: "you" }, wait: { code: "READY_TO_MERGE" }, headline: "Ready to merge. Proven 3 of 3.",
-  action: { id: "task.merge", label: "Merge #8", allowed: true, confirm: "Merging puts the code in main; it does not deploy it." }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }],
+  action: { id: "task.merge", label: "Merge #8", allowed: true, confirm: "Merging puts the code in main; it does not deploy it." }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, opensBox: true }],
   proof: PROVEN, prs: [PR], cost: { spentUsd: 0.62, limitUsd: 5 },
  },
  // 7.12 case 2: never "Ready to merge. Everything required is in" beside "0 of 2 proven".
@@ -199,7 +199,7 @@ const MOCK_CHECKS = ["Unit tests", "Type check", "Lint", "Pictures of /orders"].
 const MOCK_PROOF = { level: "partly_proven", requirements: MOCK_PROOF_REQS, checks: MOCK_CHECKS, pictures: [{ ...PICTURE, page: "/orders" }, { page: "/orders (member)", before: evidenceLink("a"), after: evidenceLink("a"), consoleErrors: { before: 0, after: 0 }, failedRequests: { before: 0, after: 0 } }],
  notChecked: [{ what: "Very large exports", why: "the test data has 3 orders" }, { what: "Opening the file in a spreadsheet app", why: "only the file's text was read" }], candidate: { repos: ["orders-web"], files: 3, plus: 84, minus: 2, setupFilesExcluded: 0 } };
 VIEWS["mock-06-ready-to-merge"] = { ...MOCK_BASE, stage: "pull_request", status: "needs_you", move: { who: "you" }, wait: { code: "READY_TO_MERGE" }, headline: "The Export CSV button is built. 4 of 5 requirements are proven.", updatedAt: "2026-12-11T15:59:00.000Z",
- action: { id: "task.merge", label: "Merge pull request #8", allowed: true, confirm: "Merging puts the code in main. It does not deploy it." }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true }],
+ action: { id: "task.merge", label: "Merge pull request #8", allowed: true, confirm: "Merging puts the code in main. It does not deploy it." }, secondary: [{ id: "plan.request-changes", label: "Request changes", allowed: true, opensBox: true }],
  proof: MOCK_PROOF, prs: [PR], cost: { spentUsd: 0.62, limitUsd: 5, estimate: { lowUsd: 0.4, highUsd: 0.9 } } };
 VIEWS["mock-08-working"] = { ...MOCK_BASE, stage: "build", status: "working", headline: "Writing the export address. Step 3 of 5. Nothing needs you. Rovara will ask when the pull request is ready, in about 10 minutes.", updatedAt: "2026-12-11T16:14:00.000Z", cost: { spentUsd: 0.31, limitUsd: 5 },
  secondary: [{ id: "task.stop", label: "Stop the task", allowed: true, confirm: "Stop this task? The change so far is kept." }] };

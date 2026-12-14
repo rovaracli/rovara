@@ -79,7 +79,7 @@ export const REASON_WORDS = {
  * Why a task stops at a check that failed (beta 2026-12-13, W7: "Some checks failed or couldn't be run" gave no reason, while the one failing test was the known missing-secret test). The rule is exact and fails closed (`failing-before.ts`): a failed
  * check is set aside only when Rovara can show it failed the same way on the code before the change (its own run on the unchanged code, with the failing tests named, all in the stored baseline). Where it cannot, the owner decides, and says so.
  */
-export const checkFailedUnexplainedWords = (name) => `${name === undefined || name === "" ? "A check" : `The check "${name}"`} failed, and Rovara can't show it failed the same way before this change, so it can't set the failure aside.`;
+export const checkFailedUnexplainedWords = (name) => `${name === undefined || name === "" ? "A check" : `The check "${name}"`} failed, and Rovara could not tell whether it was already failing before this change.`;
 /** The reason and next lines of the person-free status (the old K4 sentences, moved here: one place). `nextOthers` is what anyone who is not the one needed reads. */
 export const STATUS_LINES = {
     // A queued task's reason and next step depend on why it waits (`queuedStatusReason`, `queuedNext`); `reason` here is the one line for a queue whose cause is not known.

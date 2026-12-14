@@ -130,6 +130,8 @@ export function checkCounts(checks: readonly ProofCheck[]): string {
 
 /** Who can fix a stop, said for this reader: "you" when the view says the move is this reader's, else the role in plain words. */
 export function fixerWords(fixer: StopFixer, move: OneTaskView["move"]): string {
+ // A fault on Rovara's side is Rovara's to fix whoever holds the Retry button (the reader presses it, but cannot fix it): never "you" (beta 12-13, M5).
+ if (fixer === "rovara") return move.who === "you" ? "Rovara. You can retry; if it stops again, send us the reference" : "Rovara (it retries first)";
  if (move.who === "you") return "you";
  return ({ requester: "the person who asked", admin: "an admin", owner: "the company owner", rovara: "Rovara (it retries first)", outside: "someone outside Rovara, on GitHub" } as const)[fixer];
 }
@@ -167,22 +169,24 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
  const rows = proof.requirements.map((requirement, index) => ({ requirement, number: requirementNumber(requirement, index), state: shownStateOf(requirement) }));
  const proven = rows.filter(row => row.state === "proven");
  if (proven.length > 0) lines.push({ key: "proven", mark: "ok", text: `${proven.length === 1 ? "Requirement" : "Requirements"} ${numberList(proven.map(row => row.number))} ${proven.length === 1 ? "is" : "are"} proven.` });
- const trouble: Array<[ProofShownState, ProofLine["mark"], string]> = [["failed", "bad", "failed"], ["not_proven", "attention", "is not proven"], ["could_not_check", "unknown", "couldn't be checked"]];
- for (const [state, mark, words] of trouble) {
-  const here = rows.filter(row => row.state === state);
+ // What each trouble state says of one requirement, and of several ("7 more requirements are not proven", never "is").
+ const trouble: Array<[ProofShownState, ProofLine["mark"], string, string]> = [["failed", "bad", "failed", "failed"], ["not_proven", "attention", "is not proven", "are not proven"], ["could_not_check", "unknown", "couldn't be checked", "couldn't be checked"]];
+ for (const [state, mark, one, many] of trouble) {
+  const here = rows.filter(row => row.state === state), more = here.length - LINES_PER_STATE;
   for (const row of here.slice(0, LINES_PER_STATE)) {
    const reason = proofReasonOf(row.requirement.reason);
-   lines.push({ key: `${state}-${row.number}`, mark, text: stopped(`Requirement ${row.number} ${words}${reason === undefined ? "" : `: ${reason}`}`) });
+   lines.push({ key: `${state}-${row.number}`, mark, text: stopped(`Requirement ${row.number} ${one}${reason === undefined ? "" : `: ${reason}`}`) });
   }
-  if (here.length > LINES_PER_STATE) lines.push({ key: `${state}-more`, mark, text: `${String(here.length - LINES_PER_STATE)} more ${here.length - LINES_PER_STATE === 1 ? "requirement" : "requirements"} ${words}.` });
+  if (more > 0) lines.push({ key: `${state}-more`, mark, text: `${String(more)} more ${more === 1 ? `requirement ${one}` : `requirements ${many}`}.` });
  }
  if (proof.checks.length > 0) {
   const passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
   const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
-  const base = passed === proof.checks.length ? `All ${String(passed)} ${passed === 1 ? "check" : "checks"} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
-  // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words.
+  // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words, as a sentence of its own.
   const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof));
-  const said = tail === undefined ? `${base}.` : `${base}, but ${tail}.`;
+  const all = passed === proof.checks.length, noun = passed === 1 ? "check" : "checks";
+  const base = all ? `${tail === undefined ? "All " : ""}${String(passed)} ${noun} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
+  const said = tail === undefined ? `${base}.` : `${base}. ${tail}`;
   lines.push({ key: "checks", mark: failed > 0 ? "bad" : passed === proof.checks.length && tail === undefined ? "ok" : "attention", text: clean ? `${said} No new console errors or failed requests.` : said });
  }
  return lines;
@@ -196,7 +200,7 @@ export function changedWords(candidate: ProofSummary["candidate"]): string | und
  * would pass on the code before the change too), and only a run that fails without the change proves a requirement. Undefined when there is nothing to reconcile (no requirements, or every one Proven).
  */
 export const passedNotProof = (counts: ProofCounts): string | undefined =>
- counts.total === 0 || counts.proven === counts.total ? undefined : counts.proven === 0 ? "none of them show the change is needed" : `only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}`;
+ counts.total === 0 || counts.proven === counts.total ? undefined : counts.proven === 0 ? "Passing is not proof: none of them was shown to fail without the change." : `Passing is not proof: only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}.`;
 /** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
 export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
  const counts = proofCounts(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
@@ -204,7 +208,7 @@ export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Arra
  if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: otherCountsLine(counts) === "" ? "nothing left" : otherCountsLine(counts) });
  if (proof.checks.length > 0) {
   const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts);
-  figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed, but ${tail}` });
+  figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed. ${tail}` });
  }
  if (proof.pictures.length > 0) {
   const worse = proof.pictures.some(picture => picture.consoleErrors.after > picture.consoleErrors.before || picture.failedRequests.after > picture.failedRequests.before);

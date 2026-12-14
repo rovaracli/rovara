@@ -11,6 +11,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useDecisions } from "../../api/decisions-read.js";
 import { ApiError, NOT_AVAILABLE_YET } from "../../api/errors.js";
 import { involvedRows, useInvolvedTasks, useOrgSpend, useWorkMoreTasks, useWorkTasks, waitsInLine, workRows, type WorkRow } from "../../api/work-read.js";
+import { STATUS_LABEL } from "@agentx/contracts/web";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { BudgetBanner } from "../../design/BudgetBanner.js";
@@ -29,13 +30,17 @@ import { BackButton, ErrorBlock, readFailureTodo, readFailureWords, QueueEmpty, 
 import "./work.css";
 import "./work-preview.css";
 
-const FILTERS = [["all", "All"], ["running", "Running"], ["waiting", "Waiting to start"], ["needs-someone", "Needs someone"], ["finished", "Finished"]] as const;
+// The filters are Code's six status words (`STATUS_LABEL`, the one vocabulary of every list, tile, Slack and Linear), beside "All". The keys `running`, `waiting` and `finished` are kept for older links; "Queued" is the tasks that wait for a place in line.
+const FILTERS = [["all", "All"], ["running", STATUS_LABEL.working], ["waiting", STATUS_LABEL.queued], ["needs-you", STATUS_LABEL.needs_you], ["waiting-on", STATUS_LABEL.waiting], ["finished", STATUS_LABEL.done], ["stopped", STATUS_LABEL.stopped]] as const;
+/** The status word a row stands under: the task view's own when Code sent one, else the list group's (an older Code). */
+const GROUP_STATUS = { you: "needs_you", run: "working", others: "waiting", stopped: "stopped", done: "done" } as const;
+const statusOf = (row: WorkRow): string | undefined => row.task.view?.status ?? (row.group === "involved" ? undefined : GROUP_STATUS[row.group]);
 // A task whose machine is starting counts under Running, labelled "Starting" (owner decision 2026-12-11, G1203-62): it is never in no tab. One that waits in a line is under "Waiting to start" alone.
 const isStarting = (row: WorkRow) => row.group === "run" && row.task.detailUnread !== true && row.task.status === "STARTING" && !waitsInLine(row.task);
 const isRunning = (row: WorkRow) => isStarting(row) || (row.group === "run" && row.task.detailUnread !== true && row.task.status !== "STARTING" && (row.task.workflow?.state === "RUNNING" || row.task.status === "RUNNING"));
 // "Waiting to start": the tasks Code says wait for a place in line (its queue block), whatever their status; an older Code that sends no block says it through a STARTING task's queue line.
 const isWaiting = (row: WorkRow) => waitsInLine(row.task);
-const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-someone" ? row.group === "you" || row.group === "others" : filter === "finished" ? row.group === "done" : true);
+const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-you" ? statusOf(row) === "needs_you" : filter === "waiting-on" ? statusOf(row) === "waiting" : filter === "stopped" ? statusOf(row) === "stopped" : filter === "finished" ? row.group === "done" : true);
 
 /** A tab's count. While Code has more tasks than are loaded no count is the total: "33 or more" says so in words ("33+" read oddly, and "0+" said nothing), and a tab with none loaded shows no number (G1204-97). */
 export const tabCount = (loaded: number, more: boolean): string | undefined => !more ? String(loaded) : loaded === 0 ? undefined : `${String(loaded)} or more`;
@@ -84,7 +89,7 @@ function WorkPreviewContent() {
  const routeUnavailable = error instanceof ApiError && error.status === 501 && error.code === "NOT_ON_CODE_YET" && error.message === NOT_AVAILABLE_YET;
  // A count is shown only from a current read; a failed or loading list has none.
  const counted = tasksFresh && decisionsFresh && inbox.isSuccess && inbox.failureCount === 0;
- const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? tabCount(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-someone" ? batches.length : 0), hasMore) : undefined }));
+ const tabs = FILTERS.map(([key, label]) => ({ key, label, count: counted ? tabCount(rows.filter(row => inFilter(key, row)).length + (key === "all" || key === "needs-you" ? batches.length : 0), hasMore) : undefined }));
  const updated = tasksFresh && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const shown = visible.length + visibleBatches.length, all = rows.length + batches.length, startingCount = rows.filter(isStarting).length, emptyWaiting = filter === "waiting" && search === "";
  const summary = [counted ? (hasMore ? (shown === all ? `Showing ${String(all)} ${all === 1 ? "task" : "tasks"}, more available` : `${String(shown)} of ${String(all)} loaded tasks shown, more available`) : shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
@@ -92,7 +97,7 @@ function WorkPreviewContent() {
   : error !== undefined && keptTasks.data === undefined ? <ErrorBlock live="alert" testId="load-error" title={error instanceof ApiError && error.status === 501 ? "Work isn't available yet." : "Rovara couldn't load your tasks."} onRetry={() => { void tasks.refetch(); }} refCode="WORK-LIST-UNREAD" todo={readFailureTodo(error)}><VisibleText text={routeUnavailable ? "The Work page is not available on this installation. This does not stop existing tasks. Contact your Rovara administrator." : readFailureWords(error, "The work list could not be refreshed. This read failure does not stop the tasks.")} /></ErrorBlock>
   : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">Start a task from a project and it shows up here.</QueueEmpty>
   : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status" data-testid={emptyWaiting ? "work-empty-tab" : undefined}>{emptyWaiting
-    ? <><h2>Nothing is waiting to start.</h2>{startingCount > 0 && <p>{startingCount === 1 ? "1 task is" : `${String(startingCount)} tasks are`} starting right now. <Anchor component="button" type="button" fz="inherit" onClick={() => { updateFilter("filter", "running"); }}>See {startingCount === 1 ? "it" : "them"} in Running</Anchor></p>}</>
+    ? <><h2>Nothing is queued.</h2>{startingCount > 0 && <p>{startingCount === 1 ? "1 task is" : `${String(startingCount)} tasks are`} starting right now. <Anchor component="button" type="button" fz="inherit" onClick={() => { updateFilter("filter", "running"); }}>See {startingCount === 1 ? "it" : "them"} in {STATUS_LABEL.working}</Anchor></p>}</>
     : <><h2>No tasks match this filter</h2><p>Clear the filter to see every task shown.</p><Button onClick={() => { const next = new URLSearchParams(params);next.delete("filter");next.delete("q");setParams(next, { replace: true }); }}>Clear filters</Button></>}</section>
   : <WorkPreviewList rows={visible} now={now} selectedId={tasksFresh && shownBatch !== undefined ? batchId(shownBatch.project) : selected?.id} onSelect={select} onOpen={id => { const row = rows.find(entry => entry.id === id), page = row === undefined ? undefined : fullPage(row);if (page !== undefined) void navigate(page); }} lessonBatches={visibleBatches} current={tasksFresh} />;
  const peek = keptTasks.data !== undefined && shownBatch !== undefined ? <QueuePeek key={"lessons:" + shownBatch.project} label="Selected lessons" backLabel="Back to Work" onBack={back} project={shownBatch.project} updated="" title="Review lessons" status={null}><fieldset disabled={!inbox.isSuccess || inbox.failureCount > 0} className="rv-qp-action-fields"><LessonBatchCard batch={shownBatch} frozen={!inbox.isSuccess || inbox.failureCount > 0} onDone={() => { back();void query.invalidateQueries({ queryKey: ["learned", "inbox"] }); }} /></fieldset></QueuePeek>

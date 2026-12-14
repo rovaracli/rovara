@@ -5,6 +5,7 @@ import { type InputField } from "./task-actions.js";
 import { type PlanCardApprovalField, type PlanCardView } from "./plan-one-screen.js";
 import { type PersonRef, type TaskViewAction } from "./task-view-action.js";
 import { type TaskWait, type TypedStop } from "./typed-stop.js";
+import { type MergeAsk } from "./merge-ask.js";
 export declare const TASK_VIEW_STAGES: readonly ["plan", "build", "proof", "pull_request", "done"];
 export type TaskViewStage = (typeof TASK_VIEW_STAGES)[number];
 /** The six status words. Stopped is an unplanned failure; a planned gate is Needs you (this reader can act) or Waiting on someone (they cannot). */
@@ -25,7 +26,7 @@ export declare const TASK_MOVE_WHO: readonly ["you", "person", "role", "rovara",
 export type TaskMoveWho = (typeof TASK_MOVE_WHO)[number];
 export declare const TASK_PR_STATES: readonly ["draft", "open", "merged", "closed"];
 export declare const TASK_PR_CHECKS: readonly ["pass", "fail", "pending", "none"];
-export declare const TASK_VIEW_TITLE_MAX = 80;
+export declare const TASK_VIEW_TITLE_MAX = 200;
 export declare const TASK_VIEW_HEADLINE_MAX = 140;
 /** At most this many secondary actions (e.g. Request changes, Design first, Reject, and the Close every open task carries). Four (JOURNEY-CODE), so Close joins a plan card that offers Design first and Reject without taking either's place. */
 export declare const TASK_VIEW_SECONDARY_MAX = 4;
@@ -136,7 +137,7 @@ export type TaskView = {
     };
     /** The request as given, never rewritten. */
     asked: string;
-    /** The short title Rovara wrote, at most 80 characters. */
+    /** The short title Rovara wrote, at most `TASK_VIEW_TITLE_MAX` characters. */
     title: string;
     stage: TaskViewStage;
     status: TaskViewStatus;
@@ -159,6 +160,8 @@ export type TaskView = {
     secondary: TaskViewAction[];
     /** Only when `status` is `stopped`. */
     stop?: TypedStop | undefined;
+    /** Only while a pull request waits to be merged and this reader decides it: what the one merge-ask table (`merge-ask.ts`) says for how much of it is proven. Lists, Slack and Linear read the ask and whether one press may merge from here. */
+    mergeAsk?: MergeAsk | undefined;
     /** A planned gate: only with `needs_you` or `waiting` (and `queued` for capacity). */
     wait?: TaskWait | undefined;
     proof: ProofSummary;
@@ -206,7 +209,8 @@ export type TaskViewMergeUnproven = {
     id: string;
     text: string;
     state: ProofShownState;
-    reason?: string | undefined;
+    reason?: string | undefined; /** The AI reviewer's own words behind a failed test review (one line, redacted): drawn behind a fold, never as the reason. */
+    reviewerWords?: string | undefined;
 };
 /** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
 export declare const MERGE_UNPROVEN_LISTED_MAX = 20;

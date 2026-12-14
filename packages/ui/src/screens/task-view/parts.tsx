@@ -2,7 +2,7 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, planCardCostRow, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, planCardCostRow, proofReasonOf, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
@@ -60,11 +60,10 @@ export interface Presser {
  press(action: TaskViewAction, confirmed?: boolean, extras?: PressExtras): Promise<PressAnswer | undefined>;
 }
 /**
- * An action with no form of its own that writes in the message box: the page's text path for a message to Rovara. Code sends a form (`fields`) with every move that needs typed values (JOURNEY-CODE 1213), and a move WITH a form is always drawn from it, never
- * routed here, so this only names the few moves that are the message box itself.
+ * An action with no form of its own that writes in the message box: the page's text path for a message to Rovara. Code says which moves are the message box itself (`TaskViewAction.opensBox`) and sends a form (`fields`) with every move that needs typed
+ * values (JOURNEY-CODE 1213); a move WITH a form is always drawn from it, never routed here. The page keeps no list of action ids for this.
  */
-const WRITES_IN_THE_BOX = /(?:^|[._-])(?:request-changes|send-back|message)$/u;
-export const needsWords = (action: TaskViewAction): boolean => formFieldsOf(action).length === 0 && WRITES_IN_THE_BOX.test(action.id);
+export const needsWords = (action: TaskViewAction): boolean => formFieldsOf(action).length === 0 && action.opensBox === true;
 
 /** The confirm Code showed, as lines: its title, then each line of it on its own (a "- " line is a reason, a bullet under the risk line above it). */
 function ConfirmList({ lines }: { lines: NonNullable<Extract<PressPending, { kind: "confirm" }>["lines"]> }) {
@@ -99,6 +98,11 @@ function startAnswers(fields: readonly FormField[], link: DeepLink | undefined, 
  }
  return answers;
 }
+
+/** The button's look: the primary one is blue; a button Code marks `secondary` (a Merge that is not fully proven) has its own outline, never the blue; every other quiet one is plain. */
+export const variantOf = (action: Pick<TaskViewAction, "kind">, primary: boolean): "primary" | "secondary" | "quiet" => (primary ? "primary" : action.kind === "secondary" ? "secondary" : "quiet");
+/** Whether the action is drawn as the primary button: Code's `kind` when it says, else where the page put it (the view's one action is the primary one). */
+export const isPrimary = (action: Pick<TaskViewAction, "kind">, slot: boolean): boolean => (action.kind === undefined ? slot : action.kind === "primary");
 
 /** One button of the view. A press that needs a confirm sentence asks once, in place; the press shows at once ("Merging…"); a refusal is said beside the button and the button stays. */
 /** `wide`: the decision column's own buttons, one under the other and the full width. */
@@ -152,7 +156,7 @@ export function ActionButton({ action, presser, primary, onWords, form, wide = f
  }
  const confirmWords = held?.kind === "confirm" ? (held.words ?? action.confirm ?? "Confirm to go ahead.") : action.confirm ?? "";
  const confirmedPress = held?.kind === "confirm";
- const variant = primary ? "primary" : "quiet", full = wide ? { style: { width: "100%" } } : {};
+ const variant = variantOf(action, primary), full = wide ? { style: { width: "100%" } } : {};
  if (presser.refuses?.(action) === true) return <Button variant={variant} lockedReason={LINK_REFUSED} data-testid="task-view-action" {...full}>{action.label}</Button>;
  if (!action.allowed) return <Button variant={variant} lockedReason={action.whyNot ?? "You can't do this here."} data-testid="task-view-action" {...full}>{action.label}</Button>;
  const danger = held?.kind === "confirm" && held.lines?.danger === true, title = held?.kind === "confirm" ? held.title ?? titleOf(action) : titleOf(action);
@@ -204,7 +208,7 @@ export function FormAction({ action, fields, presser, onWords, primary = false, 
  useEffect(() => { if (open && action.allowed) area.current?.querySelector<HTMLElement>("textarea, input, select")?.focus(); }, [open, action.allowed]);
  const full = wide ? { style: { width: "100%" } } : {};
  if (!action.allowed) return <ActionButton action={shown} presser={presser} primary={primary} onWords={onWords} wide={wide} />;
- if (!open) return <Button variant={primary ? "primary" : "quiet"} onClick={() => { setOpen(true); }} aria-expanded={false} data-testid={formIds.open} data-action={action.id} data-primary={primary || undefined} {...full}>{shown.label}</Button>;
+ if (!open) return <Button variant={variantOf(action, primary)} onClick={() => { setOpen(true); }} aria-expanded={false} data-testid={formIds.open} data-action={action.id} data-primary={primary || undefined} {...full}>{shown.label}</Button>;
  return <Stack ref={area} gap={8} data-testid={formIds.form} {...(titleOf(action) === undefined ? {} : { role: "group", "aria-label": titleOf(action) })}>
   {titleOf(action) !== undefined && <Text size="sm" fw={600}><VisibleText text={titleOf(action)!} /></Text>}
   <FormFields fields={fields} answers={answers} onChange={(id, value) => { setAnswers(previous => ({ ...previous, [id]: value })); }} testId={formIds.field} autoFocus compact={wide} />
@@ -311,7 +315,8 @@ function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
 export function kickerOf(view: OneTaskView): string | undefined {
  if (view.status === "stopped") return view.stop?.short === undefined ? "Stopped" : `Stopped: ${view.stop.short}`;
  if (view.starting === true && view.status === "working") return "Starting";
- if (view.wait?.code === "READY_TO_MERGE") return "Ready to merge";
+ // A pull request that waits to be merged says what Code's merge ask table says for how much of it is proven ("Review before merging", "A requirement failed"); "Ready to merge" only when it is fully proven (or an older Code says nothing).
+ if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : view.mergeAsk.ask;
  if (view.status === "working") return STAGE_ACTION_LABEL[view.stage];
  return undefined;
 }
@@ -325,7 +330,6 @@ export function costColumnWords(cost: OneTaskView["cost"]): string | undefined {
  return `${usd(cost.spentUsd)} spent${estimate === undefined ? ` of a ${usd(cost.limitUsd)} limit` : `. The estimate was ${estimate.slice(0, 1).toLowerCase()}${estimate.slice(1)}.`}`;
 }
 
-const MERGE = /(?:^|[._-])merge$/u;
 /** The merge's inputs in the one form dialect: Code's `form` when it sends one, else its older `fields` read as the same dialect. */
 const mergeFieldsOf = (approval: NonNullable<OneTaskView["mergeApproval"]>): FormField[] => { const form = readFields(approval.form); return form.length > 0 ? form : readFields(approval.fields); };
 /**
@@ -368,29 +372,48 @@ export function DecisionCard({ tone, head, body, side, ...props }: { tone: strin
  </Box>;
 }
 
+/** A reason as a sentence of its own: its first letter up, one full stop at the end. */
+const reasonSentence = (words: string): string => stopped(`${words.slice(0, 1).toUpperCase()}${words.slice(1)}`);
+
+/** The reviewer's own words, behind a fold and marked as the AI reviewer's: a model's text is never the reason itself (Code sends it apart, redacted, as `reviewerWords`). */
+export function WhyFold({ words }: { words: string }) {
+ return <Box component="details" data-testid="proof-why"><Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>Why? The AI reviewer's words</Text><Text inherit component="p" c="dimmed" m="4px 0 0" data-testid="proof-why-words"><VisibleText text={words} /></Text></Box>;
+}
+
 /**
- * Beta 1211 (W1211-23): the proof beside "Ready to merge", from the merge move itself (`mergeApproval.summary` and `notProven`): the four counts, what changed, why it is or is not safe, and each requirement that is not proven
- * with its state and reason. A person never merges after reading "Everything required is in" alone. It informs only: the rules below stay the only gate. Nothing when an older Code sends no summary.
+ * The proof of a pull request that waits to be merged, drawn ONCE, in the wide left part of the card (owner 12-13: it was printed four times, beside a button two screens down). Each requirement that is not proven is one row: its number and words, its state
+ * and its reason, and the reviewer's own words behind a fold. The requirements that are proven are one line, and the checks one line. Every count and state is Code's (`mergeApproval.notProven`, the proof record); nothing is counted twice: the headline already says "0 of 10",
+ * so the count is repeated here only when the headline is the routine "Ready to merge".
  */
-export function MergeProof({ approval }: { approval: NonNullable<OneTaskView["mergeApproval"]> }) {
- const summary = approval.summary;
- if (summary === undefined) return null;
- const { counts } = summary, parts = [`${PROOF_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, ...(counts.notProven > 0 ? [`${PROOF_WORDS.not_proven} ${String(counts.notProven)}`] : []), ...(counts.couldNotCheck > 0 ? [`${PROOF_WORDS.could_not_check} ${String(counts.couldNotCheck)}`] : []), ...(counts.failed > 0 ? [`${PROOF_WORDS.failed} ${String(counts.failed)}`] : [])];
- return <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-proof" data-tone={summary.tone}>
-  <Text inherit component="p" fw={600}>{parts.join(" · ")}</Text>
-  {summary.changed !== undefined && <Text inherit component="p" c="dimmed"><VisibleText text={summary.changed} /></Text>}
-  <Text inherit component="p"><VisibleText text={summary.safe} /></Text>
-  {approval.notProven !== undefined && <ul style={{ margin: 0, paddingLeft: 18 }} aria-label="Not proven" data-testid="merge-not-proven">{approval.notProven.map(row => <li key={row.id}><Text span inherit><VisibleText text={stopped(`${row.id} ${row.text}: ${PROOF_WORDS[row.state]}${row.reason === undefined ? "" : `. ${row.reason}`}`)} /></Text></li>)}</ul>}
+export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: () => void }) {
+ const approval = view.mergeApproval, rows = approval?.notProven ?? [], lines = proofLinesOf(view.proof), routine = view.mergeAsk === undefined || view.mergeAsk.oneTap;
+ const proven = lines.find(line => line.key === "proven"), checks = lines.find(line => line.key === "checks"), shown = proofCounts(view.proof), more = Math.max(0, shown.total - shown.proven - rows.length);
+ if (rows.length === 0 && proven === undefined && checks === undefined) return null;
+ return <Stack gap={8} data-testid="merge-proof" data-tone={approval?.summary?.tone}>
+  <Text component="h3" size="sm" fw={600} m={0}>Proof{routine && <Text span inherit fw={400} c="dimmed" style={tabular}> · {proofLine(view.proof)}</Text>}</Text>
+  {rows.length > 0 && <Stack component="ul" gap={10} m={0} p={0} aria-label="Not proven" data-testid="merge-not-proven" style={{ listStyle: "none" }}>
+   {rows.map(row => { const reason = proofReasonOf(row.reason);
+    return <li key={row.id} data-state={row.state}>
+     <Text component="p" size="sm" fw={600} m={0} style={{ overflowWrap: "anywhere" }}>{row.id} <VisibleText text={row.text} /></Text>
+     <Text component="p" size="sm" m="2px 0 0" c={row.state === "failed" ? "var(--rv-status-failed)" : "dimmed"}><Text span inherit fw={600}>{PROOF_WORDS[row.state]}</Text>{reason !== undefined && <>: <VisibleText text={reasonSentence(reason)} /></>}</Text>
+     {row.reviewerWords !== undefined && <WhyFold words={row.reviewerWords} />}
+    </li>; })}
+  </Stack>}
+  {more > 0 && <Text inherit component="p" c="dimmed">{more} more not shown here.</Text>}
+  {proven !== undefined && <Text inherit component="p" m={0}><span aria-hidden="true">{"\u2713"} </span><VisibleText text={proven.text} /></Text>}
+  {checks !== undefined && <Text inherit component="p" m={0} c="dimmed" data-mark={checks.mark}><VisibleText text={checks.text} /></Text>}
+  {usedSandboxAccounts(view.proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
+  <Text inherit component="p" c="dimmed" m={0}><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>Every requirement with its evidence is in Proof, below</Anchor></Text>
  </Stack>;
 }
 
-/** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words and the pictures on the left, the decision column on the right (the proof, the facts, the buttons), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
+/** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words, the proof and the pictures on the left, the decision column on the right (the tick, the buttons, the facts), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
 export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
  const primary = view.stop?.action ?? view.action;
  // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones. Every action the view lists is drawn (Stop and Close included): the page never cuts the list, Code bounds it.
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id);
- // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; an older Code sends none, and the page counts the proof itself.
- const counts = proofCounts(view.proof), merging = primary !== undefined && MERGE.test(primary.id) && view.stop === undefined;
+ // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; it is present only while Merge is the move.
+ const counts = proofCounts(view.proof), merging = (view.mergeApproval !== undefined || view.mergeAsk !== undefined) && view.stop === undefined, atMerge = view.wait?.code === "READY_TO_MERGE" && view.stop === undefined;
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
  const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
@@ -406,9 +429,10 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  };
  const kicker = kickerOf(view), wide = decidesHere(view), proof = showsProof(view) && counts.total > 0;
  const picture = view.proof.pictures[0], pictures = wide && view.wait?.code === "READY_TO_MERGE" && picture !== undefined;
+ const askToFix = view.mergeApproval?.askToFix, fixAction = askToFix === undefined ? undefined : <ActionButton action={askToFix} presser={presser} primary={isPrimary(askToFix, false)} onWords={onWords} wide />;
  const actions = (primary !== undefined || quiet.length > 0) && <ActionRow wide={wide}>
-  {primary !== undefined && <ActionFor action={primary} presser={presser} primary onWords={onWords} form={form} wide={wide} />}
-  {quiet.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={false} onWords={onWords} wide={wide} {...(merging && needsWords(action) && /request-changes$/u.test(action.id) ? { label: CARD_WORDS.askForChanges } : {})} />)}
+  {primary !== undefined && <ActionFor action={primary} presser={presser} primary={isPrimary(primary, true)} onWords={onWords} form={form} wide={wide} />}
+  {quiet.map(action => <ActionFor key={action.id} action={action} presser={presser} primary={isPrimary(action, false)} onWords={onWords} wide={wide} {...(atMerge && needsWords(action) ? { label: CARD_WORDS.askForChanges } : {})} />)}
  </ActionRow>;
  const note = primary?.confirm !== undefined && view.stop === undefined && <Text inherit component="p" c="dimmed"><VisibleText text={primary.confirm} /></Text>;
  const head = <>
@@ -421,9 +445,17 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
   {showsProof(view) && <ProofLine proof={view.proof} onProof={onProof} />}
   {note}{actions}
  </Stack>;
+ // The merge card's decision column holds only what is decided: the tick or the reason, then the buttons, then the facts. The proof is drawn once, on the left.
+ const fixButton = ask.failed > 0 && (fixAction ?? <Button variant="primary" onClick={onWords} data-testid="merge-ask-fix" style={{ width: "100%" }}>Ask Rovara to fix</Button>);
+ const mergeSide = merging && <>
+  {mergeForm && mergeFields.length > 0 && <Stack gap={8} data-testid="merge-form"><FormFields fields={mergeFields} answers={mergeAnswers} onChange={(id, value) => { setMergeAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `merge-field-${id}`} compact />{fixButton}</Stack>}
+  {mergeForm && mergeFields.length === 0 && fixButton}
+  {!mergeForm && <MergeRules counts={ask} checks={checks} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={fixAction} />}
+ </>;
  return <DecisionCard tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column head={head}
   body={<>
    {asked}
+   {merging && <MergeProofList view={view} onProof={onProof} />}
    {pictures && <>
     <PicturePair picture={picture} taskId={view.id} index={0} onOpen={onPicture} compact />
     <Text inherit component="p" c="dimmed"><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>All pictures and each requirement are in Proof, below</Anchor></Text>
@@ -431,12 +463,11 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
    {view.stop !== undefined && proof && <Text inherit component="p" c="dimmed">Each requirement, with its result and reason, is in Proof below.</Text>}
   </>}
   side={<>
-   {proof && <ProofColumn proof={view.proof} />}
+   {mergeSide}
+   {merging && actions}
+   {!merging && proof && <ProofColumn proof={view.proof} />}
    <FactRows rows={[["Changed", changedWords(view.proof.candidate), "changed"], ["Cost", costColumnWords(view.cost), "cost"]]} />
-   {merging && view.mergeApproval !== undefined && <MergeProof approval={view.mergeApproval} />}
-   {merging && mergeForm && mergeFields.length > 0 && <Stack gap={8} pt={8} style={{ borderTop: RULE }} data-testid="merge-form"><FormFields fields={mergeFields} answers={mergeAnswers} onChange={(id, value) => { setMergeAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `merge-field-${id}`} compact />{ask.failed > 0 && (view.mergeApproval?.askToFix === undefined ? <span><Button variant="quiet" onClick={onWords} data-testid="merge-ask-fix">Ask Rovara to fix</Button></span> : <span><ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} /></span>)}</Stack>}
-   {merging && !mergeForm && <MergeRules counts={ask} checks={checks} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={view.mergeApproval?.askToFix === undefined ? undefined : <ActionButton action={view.mergeApproval.askToFix} presser={presser} primary={false} onWords={onWords} />} />}
-   {actions}{note}
+   {!merging && actions}{note}
    {view.deciders !== undefined && <Text component="p" size="xs" data-testid="task-view-deciders">Who can decide: <VisibleText text={view.deciders} /></Text>}
   </>} />;
 }
