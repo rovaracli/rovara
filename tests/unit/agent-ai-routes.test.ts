@@ -20,9 +20,11 @@ describe("AI for your agents", () => {
     expect(one.status).toBe(200);
     expect(one.body).toMatchObject({ source: "rovara", version: 1 });
     expect(await w.companies.agentAi(A)).toMatchObject({ source: "rovara", version: 1, updatedBy: "d".repeat(64) });
-    // The Anthropic key's state is shown beside the choice (connected on the Learning AI key page).
-    await w.call(ada, "PUT", "/org/learning-ai/key", write(0, { provider: "anthropic", key: ["sk", "ant", randomBytes(16).toString("hex")].join("-") }));
-    const two = await w.call(ada, "PUT", PATH, choose(1, "anthropic_key"));
+    // The Anthropic key's state is shown beside the choice (connected on the Learning AI key page). AI-ALLOWANCE 1214: connecting it while the company's choice is Rovara's AI
+    // makes the key "AI for your agents" in the same request (agent-ai-adopt.ts), so Rovara's AI is never the silent payer once the company has a key.
+    const connect = await w.call(ada, "PUT", "/org/learning-ai/key", write(0, { provider: "anthropic", key: ["sk", "ant", randomBytes(16).toString("hex")].join("-") }));
+    expect(connect.body).toMatchObject({ agentAiAdopted: { source: "anthropic_key", words: "Your agents now use Anthropic." } });
+    const two = await w.call(ada, "GET", PATH);
     expect(two.body).toMatchObject({ source: "anthropic_key", version: 2, anthropicKeyConnected: true });
     const records = (await w.audit.read(A, { max: 50 })).rows.filter((r) => r.action === "agent_ai.source.changed").map((r) => r.subject);
     expect(records.sort()).toEqual(["agent_ai:anthropic_key", "agent_ai:rovara"]);

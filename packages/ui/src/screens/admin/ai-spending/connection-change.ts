@@ -40,6 +40,15 @@ export function isConnectionRefusal(error: unknown, path: string): error is ApiE
  return CONNECTION_REFUSALS.some(([status, code]) => error.status === status && error.code === code) || (error.status === 503 && error.code === "RUNTIME_UNAVAILABLE" && typeof error.reason === "string" && KEY_TEST_NOT_DONE.includes(error.reason));
 }
 export type ConnectionHold = { requestId: string; expectedRevision: number; startedAt: number };
+/**
+ * AI-ALLOWANCE 1214: the one-line confirmation a connect's answer carries when the new account became "AI for your agents" (cloud-server agent-ai-adopt.ts): "Your agents now use OpenAI."
+ * Only that fixed sentence is shown, never other text from the answer; anything else is no line.
+ */
+export function adoptedLineOf(body: unknown): string | undefined {
+ const adopted = body !== null && typeof body === "object" ? (body as { agentAiAdopted?: unknown }).agentAiAdopted : undefined;
+ const words = adopted !== null && typeof adopted === "object" ? (adopted as { words?: unknown }).words : undefined;
+ return typeof words === "string" && /^Your agents now use (?:Anthropic|OpenAI|OpenRouter)\.$/u.test(words) ? words : undefined;
+}
 
 // Bedrock and credential forms use the same live company/person/admin check, never a cached identity.
 /** How long a read waits before its one retry after a 429: the throttle in front of Rovara refills within a second or two, so a burst of reads (loading the dialog, pressing save) does not fail the save. */
@@ -103,7 +112,8 @@ export function useConnectionChange<T>({ path, readPath, reader, revision, revis
    if (response.status !== 200) throw apiError(response.status, response.body, host.origin);
    const result = reader.parse(response.body);
    if (revisionOf(result) <= revision) throw new Error(NOT_OBSERVED);
-   host.storage.set(key, ""); setHeld(false); setNotice({ ok: true, text: done }); reload(); return true;
+   const adopted = adoptedLineOf(response.body);
+   host.storage.set(key, ""); setHeld(false); setNotice({ ok: true, text: adopted === undefined ? done : `${done} ${adopted}` }); reload(); return true;
   } catch (error) {
    if (isCsrfFailure(error) || isConnectionRefusal(error, path)) { host.storage.set(key, ""); setHeld(false); }
    // Past the point of sending, a lost or unreadable answer leaves the key's fate unknown: say that, not "try again" (the buttons are paused).
