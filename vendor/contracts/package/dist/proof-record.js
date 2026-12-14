@@ -49,6 +49,7 @@ export const ProofSummarySchema = z.looseObject({
     candidate: maybe(CandidateSchema),
     summary: maybe(SummaryLineSchema),
     aiBehaviour: maybe(z.string().min(1).max(300)),
+    testProof: listOf(shortText(300), 5).transform((lines) => (lines.length === 0 ? undefined : lines)),
     // Kept loose here (the view's own schema reaches the prompt-change detector, which is not browser-safe): a reader parses it with `PromptChecksViewSchema` (prompt-checks-view.ts).
     promptChecks: maybe(z.custom((value) => typeof value === "object" && value !== null && !Array.isArray(value))),
 });

@@ -5103,6 +5103,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -9490,6 +9491,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";

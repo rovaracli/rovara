@@ -152,6 +152,11 @@ export type ProofSummary = {
      */
     aiBehaviour?: string | undefined;
     /**
+     * X11: the test proof's lines, exactly as the pull request says them ("Test proof: 2 checks fail on the original code and pass now", "New tests did not prove the change: ..."), so the task page reads the same fact as the pull request and never
+     * "none was shown to fail" beside a pull request that says two did. Absent: no test proof for this code.
+     */
+    testProof?: string[] | undefined;
+    /**
      * PROMPT-CHECKS (the view contract's `proof.promptChecks`): the "AI behaviour checks" block under the Proof table, WITHOUT answers or inputs (`withAnswers: false`: counts, fixed words, the judge's name), so every reader of the record may see
      * it. Absent: no AI behaviour check ran or was due.
      */

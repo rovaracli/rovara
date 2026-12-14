@@ -183,7 +183,7 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
   const passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
   const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
   // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words, as a sentence of its own.
-  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof));
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof), proof.testProof);
   const all = passed === proof.checks.length, noun = passed === 1 ? "check" : "checks";
   const base = all ? `${tail === undefined ? "All " : ""}${String(passed)} ${noun} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
   const said = tail === undefined ? `${base}.` : `${base}. ${tail}`;
@@ -199,15 +199,20 @@ export function changedWords(candidate: ProofSummary["candidate"]): string | und
  * How checks that all passed stand beside requirements that are not all Proven, in the proof words (beta 2026-12-13: "2 checks passed" next to "Proven 0 of 6" read as a contradiction): a check can pass without showing the change is needed (it
  * would pass on the code before the change too), and only a run that fails without the change proves a requirement. Undefined when there is nothing to reconcile (no requirements, or every one Proven).
  */
-export const passedNotProof = (counts: ProofCounts): string | undefined =>
- counts.total === 0 || counts.proven === counts.total ? undefined : counts.proven === 0 ? "Passing is not proof: none of them was shown to fail without the change." : `Passing is not proof: only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}.`;
+export const passedNotProof = (counts: ProofCounts, testProof?: readonly string[]): string | undefined => {
+ if (counts.total === 0 || counts.proven === counts.total) return undefined;
+ if (counts.proven > 0) return `Passing is not proof: only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}.`;
+ // X11: when Code sent the test proof's lines (the pull request's own words: which tests failed on the original code, which did not prove the change), they are the sentence, so the page never says "none was shown to fail" beside a pull request that says two did.
+ const said = (testProof ?? []).map(line => line.trim()).filter(line => line !== "");
+ return said.length > 0 ? said.join(" ") : "Passing is not proof: none of them was shown to fail without the change.";
+};
 /** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
 export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
  const counts = proofCounts(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
  const figures: Array<{ key: string; big: string; small: string }> = [];
  if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: otherCountsLine(counts) === "" ? "nothing left" : otherCountsLine(counts) });
  if (proof.checks.length > 0) {
-  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts);
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts, proof.testProof);
   figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed. ${tail}` });
  }
  if (proof.pictures.length > 0) {

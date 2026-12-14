@@ -4896,6 +4896,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     aiBehaviour?: string | undefined | undefined;
+                    testProof?: string[] | undefined;
                     promptChecks?: ({
                         readonly [x: string]: unknown;
                         readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -9613,6 +9614,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     aiBehaviour?: string | undefined | undefined;
+                    testProof?: string[] | undefined;
                     promptChecks?: ({
                         readonly [x: string]: unknown;
                         readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -18052,6 +18054,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         aiBehaviour?: string | undefined | undefined;
+                        testProof?: string[] | undefined;
                         promptChecks?: ({
                             readonly [x: string]: unknown;
                             readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -22775,6 +22778,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         aiBehaviour?: string | undefined | undefined;
+                        testProof?: string[] | undefined;
                         promptChecks?: ({
                             readonly [x: string]: unknown;
                             readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -31239,6 +31243,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         aiBehaviour?: string | undefined | undefined;
+                        testProof?: string[] | undefined;
                         promptChecks?: ({
                             readonly [x: string]: unknown;
                             readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -35969,6 +35974,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             [other: string]: unknown;
                         }) | undefined;
                         aiBehaviour?: string | undefined | undefined;
+                        testProof?: string[] | undefined;
                         promptChecks?: ({
                             readonly [x: string]: unknown;
                             readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -43914,6 +43920,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -48298,6 +48305,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 aiBehaviour?: string | undefined | undefined;
+                testProof?: string[] | undefined;
                 promptChecks?: ({
                     readonly [x: string]: unknown;
                     readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -53814,6 +53822,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             aiBehaviour?: string | undefined | undefined;
+            testProof?: string[] | undefined;
             promptChecks?: ({
                 readonly [x: string]: unknown;
                 readonly state: "unknown" | "not_run" | "done" | "unplanned";
@@ -58194,6 +58203,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             aiBehaviour?: string | undefined | undefined;
+            testProof?: string[] | undefined;
             promptChecks?: ({
                 readonly [x: string]: unknown;
                 readonly state: "unknown" | "not_run" | "done" | "unplanned";
