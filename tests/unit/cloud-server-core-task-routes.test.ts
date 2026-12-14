@@ -12,7 +12,7 @@ import { CodeClient, LocalCloudAuditStore, LocalSessionStore, LocalWorkSessionSt
 import { createCloudHandler } from "../support/browser-jar.js";
 import { CORE_ACTION_WORDS } from "../../packages/cloud-server/src/core-task-actions.js";
 import { SessionCloseResponseReaderSchema, SessionResponseReaderSchema } from "../../packages/contracts/src/web.js";
-import { CORE_TASK_ROUTES as F, renamed, type Answer } from "../fixtures/code-core-task-routes.js";
+import { CORE_TASK_ROUTES as F, type Answer } from "../fixtures/code-core-task-routes.js";
 
 type Obj = Record<string, unknown>;
 const CODE = "https://code.example.test";

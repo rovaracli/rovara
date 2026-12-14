@@ -39,8 +39,8 @@ function mount(path = "/app/live", initial: Record<string, ApiResponse> = {}) {
 }
 
 it("Work filters loaded tasks, searches without changing unrelated parameters, and clears no-matches", async () => {
- const f = mount("/app/live?keep=yes");await screen.findByRole("button", { name: /^Running/u });
- fireEvent.click(screen.getByRole("button", { name: /^Running/u }));
+ const f = mount("/app/live?keep=yes");await screen.findByRole("button", { name: /^Working/u });
+ fireEvent.click(screen.getByRole("button", { name: /^Working/u }));
  expect(document.querySelectorAll("button[data-task-id]")).toHaveLength(1);
  expect(document.querySelector("button[data-task-id]")?.textContent).toContain("Speed up");
  fireEvent.change(screen.getByRole("searchbox", { name: "Search work" }), { target: { value: "absent" } });
@@ -48,12 +48,12 @@ it("Work filters loaded tasks, searches without changing unrelated parameters, a
  expect(await screen.findByText("No tasks match this filter")).toBeTruthy();expect(f.where.current).toContain("keep=yes");expect(f.where.current).toContain("q=absent");
  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));expect(document.querySelectorAll("button[data-task-id]").length).toBeGreaterThan(1);f.close();
 });
-it("Work Needs someone includes waiting tasks and Finished includes served completion only", async () => {
- const f = mount();f.close();const w = mount("/app/live");await screen.findByRole("button", { name: /^Needs someone/u });
- fireEvent.click(screen.getByRole("button", { name: /^Needs someone/u }));
+it("Work Waiting on someone includes waiting tasks and Finished includes served completion only (Code's status words)", async () => {
+ const f = mount();f.close();const w = mount("/app/live");await screen.findByRole("button", { name: /^Waiting on someone/u });
+ fireEvent.click(screen.getByRole("button", { name: /^Waiting on someone/u }));
  expect(document.querySelector(`button[data-task-id="${ID.waiting}"]`)).toBeTruthy();
  expect(document.querySelector(`button[data-task-id="${ID.running}"]`)).toBeNull();
- fireEvent.click(screen.getByRole("button", { name: /^Finished/u }));expect(document.querySelectorAll("button[data-task-id]")).toHaveLength(1);w.close();
+ fireEvent.click(screen.getByRole("button", { name: /^Done/u }));expect(document.querySelectorAll("button[data-task-id]")).toHaveLength(1);w.close();
 });
 it("Work unknown selection never substitutes an unrelated task", async () => {
  const f = mount("/app/live?task=missing");expect(await screen.findByTestId("work-selection-unavailable")).toBeTruthy();
@@ -65,7 +65,7 @@ it("Work empty loaded rows never claim that the complete queue is empty", async 
 });
 for (const theme of ["light", "dark"] as const) it("has accessible Work filters in " + theme, async () => {
  const f = mount();document.documentElement.dataset.theme = theme;await screen.findByRole("button", { name: /Add a retry/u });await expectNoAxeViolations(f.container);f.close();
- const w = mount("/app/live");await screen.findByRole("button", { name: /^Running/u });await expectNoAxeViolations(w.container);w.close();
+ const w = mount("/app/live");await screen.findByRole("button", { name: /^Working/u });await expectNoAxeViolations(w.container);w.close();
 });
 
 it("Work Running includes served running work and a starting task (labelled Starting); All keeps unread work distinguishable", async () => {
@@ -104,7 +104,7 @@ it("Work composes a shared selectable table and current status without claiming 
  const f = mount("/app/live?filter=running");
  try {
   const table = await screen.findByRole("table", { name: "Work tasks" });
-  expect(within(screen.getByRole("region", { name: "Work list" })).queryByRole("button", { name: /^(Approve|Request changes|Reject|Choose|Merge|Stop|Send|Keep|Edit|Drop)/u })).toBeNull();
+  expect(within(screen.getByRole("region", { name: "Work list" })).queryByRole("button", { name: /^(Approve|Request changes|Reject|Choose|Merge|Stop(?!ped)|Send|Keep|Edit|Drop)/u })).toBeNull();
   const row = within(table).getByRole("row", { name: /Speed up the search index/u });
   expect(within(row).getByRole("img", { name: "Running" })).toBeTruthy();
   fireEvent.keyDown(row, { key: "Enter" });
@@ -147,13 +147,13 @@ it("Work tabs count only the served rows, and a failed list has no counts", asyn
  try {
   await screen.findByRole("table", { name: "Work tasks" });
   expect(screen.getByRole("button", { name: "All · 7" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Running · 1" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Finished · 1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Working · 1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Done · 1" })).toBeTruthy();
   f.replies["/v1/app/sessions"] = fail();
   await act(async () => { await f.query.invalidateQueries({ queryKey: ["work", "tasks"] }); });
   await screen.findByTestId("load-error");
   await waitFor(() => expect(screen.getByRole("button", { name: "All" })).toBeTruthy());
-  expect(screen.getByRole("button", { name: "Running" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Working" })).toBeTruthy();
  } finally { f.close(); }
 });
 it("Work uses Work wording, with no Inbox sentence under a row", async () => {
