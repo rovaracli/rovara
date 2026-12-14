@@ -71,6 +71,7 @@ import { TASK_LOG_ROUTES } from "./task-log-routes.js";
 import { SESSION_DIFF_ROUTES } from "./session-diff-routes.js";
 import { TASK_VIEW_ROUTES } from "./task-view-routes.js";
 import { SESSION_ACTIVITY_ROUTES } from "./session-activity-routes.js";
+import { SESSION_ASK_ROUTES } from "./session-ask-routes.js";
 import type { CompanyBackend } from "./company-routes.js";
 import { withdrawForMember, type ProductAiBackend } from "./product-ai-routes.js";
 import { NOT_IN_COMPANY, accessOptionsFor, companyCaller, companyNameOf, companyOf, isCompanyAdmin, refused } from "./company-caller.js";
@@ -1385,6 +1386,8 @@ export const ROUTES: Route[] = [
   ...TASK_VIEW_ROUTES,
   // A session's live activity (#379): Code decides who may read; Cloud cuts each event to what the shared formatter reads.
   ...SESSION_ACTIVITY_ROUTES,
+  // Ask about this task (hosted Ask, 12-14): the question and its answer pass to Code's session Ask as the person; Code decides who may ask, how often and what it costs.
+  ...SESSION_ASK_ROUTES,
   // API keys stay out of the product until the full keys lane ships (KEYS-0): script-token-routes.ts is not mounted, so Cloud answers these addresses 404 and never asks Code.
   // The project Wiki tab's reads (lead 4 W5): Code decides who may read; Cloud passes the person's token, rebuilds each answer for that project only, and answers in fixed words.
   ...WIKI_ROUTES,
