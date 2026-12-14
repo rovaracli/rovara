@@ -4896,6 +4896,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                acceptedFindings?: ({
+                    count: number;
+                    security: number;
+                    by: string[];
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -4925,7 +4932,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             overrides?: ({
-                kind: "unknown" | "plan_check" | "login_bypass";
+                kind: "unknown" | "plan_check" | "login_bypass" | "finding_accept" | "security_finding_accept";
                 by: string;
                 at: string;
                 reason: string;
@@ -9260,6 +9267,13 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
+                acceptedFindings?: ({
+                    count: number;
+                    security: number;
+                    by: string[];
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -9289,7 +9303,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             overrides?: ({
-                kind: "unknown" | "plan_check" | "login_bypass";
+                kind: "unknown" | "plan_check" | "login_bypass" | "finding_accept" | "security_finding_accept";
                 by: string;
                 at: string;
                 reason: string;

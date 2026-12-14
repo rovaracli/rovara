@@ -3,8 +3,8 @@ export declare const OVERRIDE_REASON_MIN = 10;
 export declare const OVERRIDE_REASON_MAX = 400;
 /** The longest name the lines print. */
 export declare const OVERRIDE_NAME_MAX = 60;
-/** The two overrides. */
-export declare const OVERRIDE_KINDS: readonly ["plan_check", "login_bypass"];
+/** The overrides: the two checks gone past with a typed reason, and the review findings the owner accepted (K4: a code review's finding, and a security finding, each with the reason it was accepted for). */
+export declare const OVERRIDE_KINDS: readonly ["plan_check", "login_bypass", "finding_accept", "security_finding_accept"];
 export type OverrideKind = (typeof OVERRIDE_KINDS)[number];
 /** A reason as the record keeps it: one line, no control characters, trimmed. Undefined when it is shorter or longer than the limits. */
 export declare function overrideReasonOf(text: string | undefined): string | undefined;
@@ -14,6 +14,21 @@ export declare function overrideNameOf(name: string | undefined): string;
 export declare const approvedAnywayLine: (name: string | undefined, reason: string) => string;
 /** The line on the audit and the pull request when the login-bypass hold was released. */
 export declare const holdReleasedLine: (name: string | undefined, reason: string) => string;
+/** The line on the task page when an owner accepted a review finding (the reason is the one they gave for it). */
+export declare const findingAcceptedLine: (name: string | undefined, reason: string, security: boolean) => string;
+/** Accepting a SECURITY review finding (K1, K5): where it is done, what the form asks, and the words of the refusals. Shared with every surface that says them. */
+export declare const SECURITY_ACCEPT_WORDS: {
+    /** What Slack and Linear say when a security finding is set to Accept there (the design's words; the link to the task follows where the surface can show one). */
+    readonly onlyOnPage: "A security finding is accepted on the Rovara task page.";
+    /** The label before the link to the task, in the same refusal. */
+    readonly openTask: "Open task";
+    readonly tickHeading: "You are accepting a security finding";
+    readonly tickLabel: "I have read this security finding and I accept the risk for this change";
+    /** The value the tick sends. */
+    readonly tickValue: "accept_risk";
+    readonly needsTick: "tick that you have read the security finding and accept the risk";
+    readonly recorded: "Your name and reason are recorded on the task and in the pull request.";
+};
 /** The words a person reads on the form of each override (fixed words; the findings and problems are data, shown after them). */
 export declare const OVERRIDE_WORDS: {
     readonly reasonLabel: `Why go past this? (at least ${string} characters; your name and this reason go on the record)`;

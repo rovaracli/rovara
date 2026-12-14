@@ -93,7 +93,7 @@ export type TaskAdminWait = {
 };
 /** One override on the record, for the task page's line "Approved anyway by <name>: <reason>" / "Hold released by <name>: <reason>": what was gone past, who, when, and the redacted reason (owner decision 2026-12-11). */
 export type TaskViewOverride = {
-    kind: "plan_check" | "login_bypass";
+    kind: "plan_check" | "login_bypass" | "finding_accept" | "security_finding_accept";
     by: string;
     at: string;
     reason: string;
@@ -228,6 +228,13 @@ export type TaskViewMergeApproval = {
     summary?: ProofSummaryLine | undefined;
     /** The requirements that are not proven (Not proven, Couldn't check, Failed), each with the record's reason, at most `MERGE_UNPROVEN_LISTED_MAX`. Absent when every requirement is proven. */
     notProven?: TaskViewMergeUnproven[] | undefined;
+    /** K4: review findings the owner accepted for THIS code, so the person merging sees them even if they did not accept them: how many (and how many of those are security findings) and who accepted them (at most three names). Absent when none. */
+    acceptedFindings?: TaskViewAcceptedFindings | undefined;
+};
+export type TaskViewAcceptedFindings = {
+    count: number;
+    security: number;
+    by: string[];
 };
 export declare const TaskViewNeedsSchema: z.ZodType<TaskViewNeeds, unknown>;
 export declare const TaskViewMergeApprovalSchema: z.ZodType<TaskViewMergeApproval, unknown>;
