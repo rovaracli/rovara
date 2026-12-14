@@ -15,7 +15,7 @@ import { CARD_WORDS } from "./plan-card.js";
 import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type FormAnswers, type FormField, type FormValues } from "./form-spec.js";
 import { FormFields } from "./FormFields.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
-import { PROOF_WORDS, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
+import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -392,7 +392,8 @@ export function WhyFold({ words }: { words: string }) {
 export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: () => void }) {
  const approval = view.mergeApproval, rows = approval?.notProven ?? [], lines = proofLinesOf(view.proof), routine = view.mergeAsk === undefined || view.mergeAsk.oneTap;
  const proven = lines.find(line => line.key === "proven"), checks = lines.find(line => line.key === "checks"), shown = proofCounts(view.proof), more = Math.max(0, shown.total - shown.proven - rows.length);
- if (rows.length === 0 && proven === undefined && checks === undefined) return null;
+ const accepted = approval?.acceptedFindings;
+ if (rows.length === 0 && proven === undefined && checks === undefined && accepted === undefined) return null;
  return <Stack gap={8} data-testid="merge-proof" data-tone={approval?.summary?.tone}>
   <Text component="h3" size="sm" fw={600} m={0}>Proof{routine && <Text span inherit fw={400} c="dimmed" style={tabular}> · {proofLine(view.proof)}</Text>}</Text>
   {rows.length > 0 && <Stack component="ul" gap={10} m={0} p={0} aria-label="Not proven" data-testid="merge-not-proven" style={{ listStyle: "none" }}>
@@ -406,6 +407,7 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
   {more > 0 && <Text inherit component="p" c="dimmed">{more} more not shown here.</Text>}
   {proven !== undefined && <Text inherit component="p" m={0}><span aria-hidden="true">{"\u2713"} </span><VisibleText text={proven.text} /></Text>}
   {checks !== undefined && <Text inherit component="p" m={0} c="dimmed" data-mark={checks.mark}><VisibleText text={checks.text} /></Text>}
+  {accepted !== undefined && <Text inherit component="p" m={0} fw={600} data-testid="merge-accepted-findings"><VisibleText text={acceptedFindingsWords(accepted)} /></Text>}
   {usedSandboxAccounts(view.proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
   <Text inherit component="p" c="dimmed" m={0}><Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>Every requirement with its evidence is in Proof, below</Anchor></Text>
  </Stack>;

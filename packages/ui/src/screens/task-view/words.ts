@@ -241,6 +241,13 @@ export const overrideLine = (record: OverrideRecord): string => {
  }
 };
 
+/** K4: the review findings accepted for this code, on the merge card, so the person merging sees them: "2 findings accepted, 1 security · by Maya Chen" (Code's `mergeApproval.acceptedFindings`: how many, how many of them security, who, at most three names). */
+export type AcceptedFindings = NonNullable<NonNullable<OneTaskView["mergeApproval"]>["acceptedFindings"]>;
+export function acceptedFindingsWords(accepted: AcceptedFindings): string {
+ const names = accepted.by.map(name => name.trim()).filter(name => name !== ""), who = names.length === 0 ? "" : names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]!}`;
+ return `${String(accepted.count)} ${accepted.count === 1 ? "finding" : "findings"} accepted${accepted.security > 0 ? `, ${String(accepted.security)} security` : ""}${who === "" ? "" : ` \u00b7 by ${who}`}`;
+}
+
 /** The caveats beside a requirement's verdict (Code API 1.48 `requirements[].notes`: "the page check couldn't run: the app did not start", a fake that answered, a check that was not clean): one fixed sentence each, drawn as sent. They never change the verdict. Read tolerantly: an older Code sends none. */
 export function requirementNotes(requirement: object): string[] {
  const raw = (requirement as { notes?: unknown }).notes;

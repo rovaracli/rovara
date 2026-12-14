@@ -228,3 +228,24 @@ describe("one status vocabulary", () => {
   expect(labels).toMatchObject({ you: STATUS_LABEL.needs_you, run: STATUS_LABEL.working, others: STATUS_LABEL.waiting, stopped: STATUS_LABEL.stopped, done: `${STATUS_LABEL.done} this week` });
  });
 });
+
+describe("K4: the findings accepted for this code are drawn on the merge card (Code's mergeApproval.acceptedFindings)", () => {
+ const withAccepted = (acceptedFindings: Record<string, unknown>, over: Record<string, unknown> = {}) => { const base = proven(), approval = { ...(base.mergeApproval as object), acceptedFindings };return view("mock-06-ready-to-merge", { ...base, mergeApproval: approval, ...over }); };
+ it("says how many were accepted, how many were security, and who accepted them, in the proof column of the card", () => {
+  draw(withAccepted({ count: 2, security: 1, by: ["Maya Chen"] }));
+  const line = within(screen.getByTestId("merge-proof")).getByTestId("merge-accepted-findings");
+  expect(line.textContent).toBe("2 findings accepted, 1 security · by Maya Chen");
+  expect(within(screen.getByTestId("task-view-decision")).queryByTestId("merge-accepted-findings")).toBeNull();
+ });
+ it("one finding with no security one, and two or three names", () => {
+  draw(withAccepted({ count: 1, security: 0, by: ["Maya Chen", "Sam Lee"] }));
+  expect(screen.getByTestId("merge-accepted-findings").textContent).toBe("1 finding accepted · by Maya Chen and Sam Lee");
+  cleanup();
+  draw(withAccepted({ count: 3, security: 3, by: ["A One", "B Two", "C Three"] }));
+  expect(screen.getByTestId("merge-accepted-findings").textContent).toBe("3 findings accepted, 3 security · by A One, B Two and C Three");
+ });
+ it("draws nothing when Code sends none (older Code, or nothing was accepted)", () => {
+  draw(proven());
+  expect(screen.queryByTestId("merge-accepted-findings")).toBeNull();
+ });
+});
