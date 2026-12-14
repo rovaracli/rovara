@@ -115,3 +115,11 @@ it("cuts a long question short for its tab", () => {
  expect(tabWords("Short one?")).toBe("Short one?");
  expect(tabWords("Which   table holds the refunds for the old system?")).toBe("Which table holds the refun…");
 });
+
+it("RR1214-7 (review): a number key pressed while text is still being composed picks nothing", () => {
+ const p = mount();
+ fireEvent.keyDown(screen.getByRole("tabpanel"), { key: "2", isComposing: true });
+ expect(tab(0).getAttribute("aria-selected")).toBe("true");
+ expect(screen.getByRole("radio", { name: /refunds/u }).getAttribute("aria-checked")).not.toBe("true");
+ p.unmount();
+});

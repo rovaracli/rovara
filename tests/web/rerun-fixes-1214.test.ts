@@ -9,6 +9,7 @@ import { Button } from "../../packages/ui/src/design/Button.js";
 import { isTextEntry, isTypingKey } from "../../packages/ui/src/design/typing.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
+import { expectNoAxeViolations } from "./support/axe.js";
 
 afterEach(cleanup);
 
@@ -24,6 +25,23 @@ describe("RR1214-8a: the address in a locked button's reason is a link", () => {
     const reason = link.closest(".rv-button-locked-reason");
     expect(reason?.textContent).toContain("Locked: GitHub needs an approving review");
     expect(reason?.textContent?.endsWith("/pull/8")).toBe(true);
+  });
+
+  it("review: the locked button with a link in its reason passes axe, and the link is a tab stop of its own outside the button", async () => {
+    const { container } = renderUi(h(MantineDesktopArea, null, h(Button, { lockedReason: LOCK }, "Merge")));
+    await expectNoAxeViolations(container);
+    const link = screen.getByRole("link");
+    expect(link.closest("button")).toBeNull();
+    link.focus();
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("review: a link-shaped address that is not plain https github.com is never a link (http, a look-alike host, a user part)", () => {
+    for (const reason of ["See https://github.com.evil.example/x", "See https://github.com@evil.example/x", "See javascript:alert(1)//https://github.com/x", "See https://gist.github.com/a"]) {
+      renderUi(h(MantineDesktopArea, null, h(Button, { lockedReason: reason }, "Merge")));
+      for (const link of screen.queryAllByRole("link")) expect(new URL(link.getAttribute("href")!).hostname, reason).toBe("github.com");
+      cleanup();
+    }
   });
 
   it("makes no link of a reason with no GitHub address or with another host's", () => {
