@@ -36,7 +36,9 @@ function mount(options: Options = {}) {
   const f = fakeHost(async request => {
     const path = request.path.split("?")[0]!;
     if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-    if (path === `${BASE}/overview`) return { status: 200, body: { ...projectFixture(canEdit ? {} : { you: { role: "contributor", canStartWork: options.canStart ?? true, canEditSettings: false, canViewSpend: false } }), ...(options.latestSetup === undefined ? {} : { latestSetup: options.latestSetup }) } };
+    // U1: the latest task's setup comes with the project's tasks (their own read), no longer with the frame.
+    if (path === `${BASE}/tasks`) return { status: 200, body: { running: [], ...(options.latestSetup === undefined ? {} : { latestSetup: options.latestSetup }) } };
+    if (path.startsWith(`${BASE}/overview`)) return { status: 200, body: { ...projectFixture(canEdit ? {} : { you: { role: "contributor", canStartWork: options.canStart ?? true, canEditSettings: false, canViewSpend: false } }), ...(options.latestSetup === undefined ? {} : { latestSetup: options.latestSetup }) } };
     if (path === "/v1/app/me") return { status: 200, body: meFixture() };
     if (path === `${BASE}/environment` && request.method === "GET") { state.reads += 1; return typeof state.view === "function" ? (state.view as () => ApiResponse)() : { status: 200, body: state.view }; }
     if (path === `${BASE}/environment/scan` && request.method === "GET") { state.scans.push(request.path); return options.scan?.() ?? err(404, "NOT_FOUND", "route not found"); }

@@ -27,7 +27,7 @@ function mount(options: { pending?: boolean; old?: boolean; empty?: boolean; fai
  const f = fakeHost(async request => {
   if (request.path === "/v1/app/me") return ok(who);
   if (request.path === "/v1/app/nav") return ok(nav);
-  if (request.path.endsWith("/overview")) { await overviewGate;if (overviewStatus !== 200) return { status: overviewStatus, body: { error: { code: "FORBIDDEN", message: "Unavailable" } } };return ok(projectFixture({ you: { role: canStart ? "contributor" : "viewer", canStartWork: canStart, canEditSettings: false, canViewSpend: false } })); }
+  if (request.path.includes("/overview")) { await overviewGate;if (overviewStatus !== 200) return { status: overviewStatus, body: { error: { code: "FORBIDDEN", message: "Unavailable" } } };return ok(projectFixture({ you: { role: canStart ? "contributor" : "viewer", canStartWork: canStart, canEditSettings: false, canViewSpend: false } })); }
   if (request.method === "GET" && request.path.includes("/tasks/")) {
    await gate;
    if (options.supersedeHistory) beginSessionRead(f.host, sessionScope({ companyId: who.org.orgId, personId: who.developer.id }, "task-answers:payments:" + taskId));

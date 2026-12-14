@@ -25,7 +25,7 @@ function mount(initial: string) {
     if (path === "/v1/app/me") return json(200, meFixture());
     if (path === "/v1/app/nav") return json(200, nav);
     if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
-    if (path === "/v1/app/projects/payments/overview") return json(200, projectFixture());
+    if (path.startsWith("/v1/app/projects/payments/overview")) return json(200, projectFixture());
     if (path === "/v1/app/projects/payments/environment") return json(200, { repos: [] });
     return json(404, { error: { code: "NOT_FOUND", message: "route not found" } });
   });

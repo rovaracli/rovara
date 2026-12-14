@@ -93,7 +93,11 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   .map(item => ({ value: item.name, label: visibleText(item.name) })) : [];
  const project = fixed ?? (projectOptions.some(item => item.value === selection) ? selection ?? undefined : undefined);
  const overview = useProject(project);
- const projectAllowsStart = overview.isSuccess && overview.data.project.name === project && overview.data.project.status === "active" && overview.data.you.canStartWork;
+ // U1 (the front door): the box is usable the moment the person types. What the sidebar's read already says (the person's role on this project) is enough to draw it; the project's own read, when it arrives, is the
+ // final word and can still take the box away. Code checks the grant again when Start is pressed, so an early box never starts work the person may not start.
+ const navMine = project === undefined ? undefined : nav?.projects.find(item => item.name === project);
+ const navAllowsStart = navMine?.myRole !== undefined && navMine.myRole !== "unknown" && projectAllows(navMine.myRole, "start_tasks");
+ const projectAllowsStart = overview.isSuccess ? overview.data.project.name === project && overview.data.project.status === "active" && overview.data.you.canStartWork : navAllowsStart;
  const roster = useAgents("all", project, projectAllowsStart);
  const workflows = [
   { value: ROVARA_CODE_AGENT_ID, label: "Rovara" },
@@ -265,7 +269,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const repositories = overview.data?.project.repositories ?? [];
 
  const noProject = page && nav !== undefined && projectOptions.length === 0;
- const projectError = project !== undefined && overview.isError;
+ const projectError = project !== undefined && overview.isError && !navAllowsStart;
  const cantStartHere = project !== undefined && overview.isSuccess && !projectAllowsStart;
  const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
  // On a project page the box is for people who can start work there; nobody else is shown it.
@@ -319,7 +323,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    </Stack>
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
-  {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview?.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
+  {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview !== undefined && preview.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
   {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}

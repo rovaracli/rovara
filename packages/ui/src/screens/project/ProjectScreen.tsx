@@ -12,7 +12,7 @@ import { paths } from "../../paths.js";
 import { HOW_WE_WORK_ARRIVAL } from "./use-suggested-rules-link.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AgentIdSchema, AppMeResponseReaderSchema, ProjectOverviewProjectSchema } from "@agentx/contracts/web";
-import { useProject } from "../../api/projects.js";
+import { useProject, useProjectTaskMoney, useProjectTasks, withTaskMoney } from "../../api/projects.js";
 import { useWikiIndex, wikiOffered } from "../../api/wiki.js";
 import { skillsOffered, useSkills } from "../../api/skills.js";
 import { ApiError } from "../../api/errors.js";
@@ -72,6 +72,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
  const host = useAppHost(), { name } = useParams(), [params] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
+ // U1 (the front door): the page and its Give work box draw from the project's frame; the person's tasks are read after, a page at a time.
+ const tasksRead = useProjectTasks(project, ready), priced = useProjectTaskMoney(project, ready && tasksRead.isSuccess);
  // The person's company role, so the header names the highest role that applies ("Company owner"), not only the project role. A read that fails leaves the project role.
  const me = useQuery({ queryKey: ["project-frame", "identity"], queryFn: () => createApiClient(host).get("/v1/app/me", AppMeResponseReaderSchema, undefined, { retry: "never" }), enabled: ready, retry: false, staleTime: 60_000 });
  const [connection, setConnection] = useState("connecting"), [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
@@ -106,8 +108,8 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const invalidator = createNoticeInvalidator(query), realtime = createRealtimeClient(host, { onNotice: notice => {
    invalidator.notice(notice);
-   if (notice.type === "session.updated" && timer === undefined) timer = setTimeout(() => { timer = undefined;void query.invalidateQueries({ queryKey: ["project", project, "overview"] }); }, LIVE_REFETCH_DEBOUNCE_MS);
-  }, onStatus: setConnection, onReset: () => invalidator.reset(), onTick: () => invalidator.tick([{ queryKey: ["project", project, "overview"], exact: true }]) });
+   if (notice.type === "session.updated" && timer === undefined) timer = setTimeout(() => { timer = undefined;void query.invalidateQueries({ queryKey: ["project", project, "overview"] });void query.invalidateQueries({ queryKey: ["project", project, "tasks"] });void query.invalidateQueries({ queryKey: ["project", project, "tasks-money"] }); }, LIVE_REFETCH_DEBOUNCE_MS);
+  }, onStatus: setConnection, onReset: () => invalidator.reset(), onTick: () => invalidator.tick([{ queryKey: ["project", project, "overview"], exact: true }, { queryKey: ["project", project, "tasks"], exact: true }, { queryKey: ["project", project, "tasks-money"], exact: true }]) });
   realtime.start();return () => { clearTimeout(timer);realtime.stop();invalidator.stop(); };
  }, [host, project, query, ready]);
  if (project === undefined || read.error instanceof ApiError && read.error.status === 404) return <NotFound />;
@@ -116,7 +118,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  if (read.isError || read.data === undefined) return <section><h1 tabIndex={-1}>Project unavailable</h1><p role="alert"><VisibleText text={read.error instanceof ApiError ? read.error.message : "Couldn't load this project. Try again."} /></p><Button onClick={() => { if (newAppAvailable) host.navigate(host.currentPath());else void read.refetch(); }}>{newAppAvailable ? "Reload Rovara" : "Try again"}</Button></section>;
  const data = read.data, selected = address.tab, role = me.isPending && ready ? undefined : roleWords(me.data?.developer.orgRole, data.you.role);
  // A task closed from its card leaves the list at once; the project's reads are asked again behind it (the card is not kept until a reload).
- const running = data.running.filter(tile => !closed.has(tile.sessionId));
+ const running = withTaskMoney(tasksRead.data?.pages.flatMap(page => page.running) ?? [], priced.data?.running).filter(tile => !closed.has(tile.sessionId)), latestSetup = tasksRead.data?.pages[0]?.latestSetup, tasksLoading = tasksRead.isPending, tasksFailed = tasksRead.isError && tasksRead.data === undefined;
  const closedHere = (sessionId: string) => { setClosed(old => new Set(old).add(sessionId));void query.invalidateQueries({ queryKey: ["project", project] });void query.invalidateQueries({ queryKey: ["work"] });void query.invalidateQueries({ queryKey: ["nav"] }); };
  // Tasks that wait in the person's line (Code 1.21) are listed apart from the running ones, in the order they will start.
  // "Your" only while every task listed is the viewer's own: a company or project admin who sees someone else's task reads "Tasks".
@@ -160,15 +162,16 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
       <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>{yoursOnly ? "Your tasks" : "Tasks"}</Title>
        {connection === "reconnecting" && <p className="rv-muted" role="status">Reconnecting</p>}
-       {running.length === 0 ? <p className="rv-muted">{yoursOnly ? "None of your tasks in this project are running right now." : "No tasks in this project are running right now."}</p> : <>
+       {tasksLoading ? <Skeleton label="Loading your tasks" /> : tasksFailed ? <div role="alert" data-testid="project-tasks-error"><Text size="sm" mb="xs">Couldn't load the tasks in this project.</Text><Button variant="default" size="xs" onClick={() => { void tasksRead.refetch(); }}>Try again</Button></div> : running.length === 0 ? <p className="rv-muted">{yoursOnly ? "None of your tasks in this project are running right now." : "No tasks in this project are running right now."}</p> : <>
         {going.length > 0 && <section aria-label="Running" data-testid="tasks-running"><Title order={3} size="h5" mt="sm" mb="xs">Running</Title><CollapsibleTiles tiles={going} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
         {needsPerson.length > 0 && <section aria-label="Needs you" data-testid="tasks-needs-person"><Title order={3} size="h5" mt="sm" mb="xs">Needs you</Title><CollapsibleTiles tiles={needsPerson} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
         {waiting.length > 0 && <section aria-label="Waiting to start" data-testid="tasks-waiting"><Title order={3} size="h5" mt="sm" mb="xs">Waiting to start</Title><CollapsibleTiles tiles={waiting} onClosed={closedHere} onChanged={() => query.invalidateQueries({ queryKey: ["project", project, "overview"] })} /></section>}
        </>}
+       {tasksRead.hasNextPage && <Button variant="default" size="xs" mt="sm" loading={tasksRead.isFetchingNextPage} data-testid="project-tasks-more" onClick={() => { void tasksRead.fetchNextPage(); }}>Show more tasks</Button>}
       </Paper>
      </Stack>
      <Stack gap="lg" className="rv-project-overview-column" miw={0} flex={wide ? "2 1 0" : undefined}>
-      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} hasOpenTask={running.length > 0} /></Suspense>
+      <Suspense fallback={null}><ProjectChecklist project={project} canStartWork={data.you.canStartWork} hasOpenTask={running.length > 0 || tasksLoading} /></Suspense>
       {data.agents.length > 0 && <Paper withBorder component="section" p="lg" className="rv-project-panel">
        <Title order={2}>Agents on this project</Title>
        <ul className="rv-project-agents">{data.agents.map((agent, index) => {
@@ -197,7 +200,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    <Tabs.Panel value="setup" pt="md"><Stack gap="xl">
     <Suspense fallback={<Skeleton label="Loading what Rovara can check" />}><Capabilities project={project} canEdit={data.you.canEditSettings} /></Suspense>
     <Suspense fallback={<Skeleton label="Loading the setup" />}>
-     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={data.latestSetup} />
+     <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={latestSetup} />
     </Suspense>
     {wikiTab && <WikiSummaryRow project={project} index={wiki.data} />}
     {sourcesTabOffered && <section aria-labelledby="project-sources" className="rv-project-tab-panel"><Title order={2} id="project-sources" size="h4" mb="sm">Sources</Title><Suspense fallback={<Skeleton label="Loading sources" />}><SourcesTab project={project} /></Suspense></section>}

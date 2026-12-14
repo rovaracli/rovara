@@ -3,7 +3,7 @@ import { Flex, Group, Paper, Skeleton, Stack, Text, VisuallyHidden } from "@mant
 /** How long the project page waits before it says what it is waiting for. */
 export const PROJECT_WAITING_WORDS_MS = 3_000;
 /** What the page is waiting for, said plainly once the wait is noticeable. */
-export const PROJECT_WAITING_WORDS = "Still loading. Rovara is checking your access to this project and reading its repositories and your running tasks.";
+export const PROJECT_WAITING_WORDS = "Still loading. Rovara is checking your access to this project and reading its repositories.";
 
 /** The project page's shape (title, tabs, tasks, setup) drawn empty while the first read is on its way, so the page does not jump when it fills in. */
 export function ProjectLoading({ waitingFor }: { waitingFor: boolean }) {

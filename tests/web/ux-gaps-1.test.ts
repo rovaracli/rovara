@@ -84,7 +84,7 @@ describe("a project page whose first read never comes back", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let overviews = 0;
     const f = fakeHost(async request => request.path === "/v1/app/changes" ? { status: 200, body: { notices: [], next: "settled" } }
-      : request.path.endsWith("/overview") ? (++overviews === 1 ? new Promise<never>(() => undefined) : { status: 200, body: projectFixture() }) : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } });
+      : request.path.includes("/overview") ? (++overviews === 1 ? new Promise<never>(() => undefined) : { status: 200, body: projectFixture() }) : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } });
     const query = createQueryClient();
     renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) })) }) }) }) }));
     await screen.findByText("Loading the project");

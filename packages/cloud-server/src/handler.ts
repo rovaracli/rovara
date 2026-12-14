@@ -132,6 +132,11 @@ const sameText = (a: string, b: string) => a.length === b.length && timingSafeEq
 function json(status: number, body: unknown, headers: Record<string, string> = {}): CloudResponse {
   return { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers }, body: JSON.stringify(body) };
 }
+/** An answer that took this long is logged with its route's shape (`cloud.slow_route`). */
+export const SLOW_ROUTE_MS = 500;
+/** A request path as a route shape: ids and the project's name are left out, so a log line names the route and nothing of the person's. */
+export const routeShape = (apiPath: string): string => apiPath.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9a-z]{20}/giu, ":id").replace(/^\/projects\/[^/]+/u, "/projects/:project").slice(0, 120);
+
 /** How many times a request runs when another server changed what it read meanwhile (StoreConflict, a refresh done elsewhere). */
 const REQUEST_ATTEMPTS = 3;
 
@@ -542,6 +547,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       }
       try {
         let answer: RouteAnswer | undefined;
+        const routeStarted = Date.now();
         // Another server may change a session between a route's read and its write (StoreConflict), or refresh this sign-in's
         // tokens first: Code's refresh tokens work once, so this server's refresh then fails. Either way the request runs
         // again on what the store holds now, a few times at most.
@@ -573,6 +579,9 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
             session = stored;
           }
         }
+        // U1 (the front door): which route is slow was not in any log (a Lambda report names no path). One fixed-shape line per answer that took half a second or more: the route's shape (no ids, no project name), its status and its milliseconds.
+        const tookMs = Date.now() - routeStarted;
+        if (tookMs >= SLOW_ROUTE_MS) log({ event: "cloud.slow_route", method, path: routeShape(apiPath), status: answer.status, ms: tookMs });
         const retried = /^\/sessions\/(ses_[0-9a-z]{20})\/retry$/u.exec(apiPath);
         if (method === "POST" && retried !== null && answer.status === 200) log({ event: "cloud.reviews_retried", sessionId: retried[1] });
         if (session.changed === true) {

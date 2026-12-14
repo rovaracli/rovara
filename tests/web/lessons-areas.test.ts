@@ -242,7 +242,7 @@ function mountWiki(team: (id: string) => ApiResponse | undefined, sent: ApiReque
     if (page !== null) { const one = wikiPage("payments", page[1]!);return one === undefined ? refusal(404, "NOT_FOUND", "That wiki page is not there.") : ok(one); }
     const sources = /^\/v1\/app\/projects\/payments\/wiki\/pages\/([^/]+)\/sources$/u.exec(path);
     if (sources !== null) { const one = wikiSources("payments", sources[1]!);return one === undefined ? refusal(404, "NOT_FOUND", "That wiki page is not there.") : ok(one); }
-    if (path === "/v1/app/projects/payments/overview") return ok(overview);
+    if (path.startsWith("/v1/app/projects/payments/overview")) return ok(overview);
     return refusal(404, "NOT_FOUND", "route not found");
   });
   const query = createQueryClient();

@@ -56,7 +56,7 @@ function mount(options: Options = {}) {
     }
     const sources = /^\/v1\/app\/projects\/payments\/wiki\/pages\/([^/]+)\/sources$/u.exec(path);
     if (sources !== null) { const one = wikiSources("payments", sources[1]!); return one === undefined ? refuse(404, "NOT_FOUND", "x") : json(200, one); }
-    if (path === "/v1/app/projects/payments/overview") return json(200, overview);
+    if (path.startsWith("/v1/app/projects/payments/overview")) return json(200, overview);
     return refuse(404, "NOT_FOUND", "route not found");
   });
   const query = createQueryClient();

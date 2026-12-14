@@ -17,7 +17,7 @@ type Learning = NonNullable<ReturnType<typeof projectFixture>["learning"]>;
 const block = (overrides: Partial<Learning> = {}): Learning => ({ thisMonth: { repeats: 3, corrections: 12, enoughData: true }, repeatsAfterRule: [], ...overrides });
 /** The project page of a maintainer, whose overview carries `learning` (or none). */
 function setup(learning: Learning | undefined, theme: "light" | "dark" = "light") {
- const cell = howWeWorkHost({ handle: request => request.path === "/v1/app/projects/payments/overview" ? { status: 200, body: projectFixture(learning === undefined ? {} : { learning }) } : undefined }), query = createQueryClient();
+ const cell = howWeWorkHost({ handle: request => request.path.startsWith("/v1/app/projects/payments/overview") ? { status: 200, body: projectFixture(learning === undefined ? {} : { learning }) } : undefined }), query = createQueryClient();
  const ui = renderUi(h(AppHostProvider, { host: cell.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }), { theme });
  return { ...cell, ...ui };
 }

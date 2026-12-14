@@ -22,7 +22,7 @@ function project(orgRole: "owner" | "admin" | "member" | undefined, projectRole:
  const f = fakeHost(async request => {
   const path = request.path.split("?")[0];
   if (path === "/v1/app/changes") return ok({ notices: [], next: "settled" });
-  if (path === "/v1/app/projects/payments/overview") return ok(projectFixture({ you: { role: projectRole, canStartWork: true, canEditSettings: projectRole === "maintainer", canViewSpend: false } }));
+  if (path?.startsWith("/v1/app/projects/payments/overview")) return ok(projectFixture({ you: { role: projectRole, canStartWork: true, canEditSettings: projectRole === "maintainer", canViewSpend: false } }));
   if (path === "/v1/app/me") return orgRole === undefined ? { status: 500, body: {} } : ok(AppMeResponseReaderSchema.parse(meFixture({ developer: { ...meFixture().developer, orgRole } })));
   return missing;
  });

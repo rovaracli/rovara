@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
-import { CHECKING_PROJECT_WORDS, PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
 import { pickPath } from "./support/pick.js";
 import { NewSessionScreen } from "../../packages/ui/src/screens/session/NewSessionScreen.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
@@ -353,19 +353,19 @@ it("the page shows Rovara's pick line before a project is chosen, and its switch
  page.close();
 });
 
-// UI gaps 1207 (3): the pick line shows at once while Rovara checks the project, with a line that says what the wait is; Start waits for the check.
-it("page: Rovara's pick line shows while the project is being checked, and Start waits for it", async () => {
+// UI gaps 1207 (3), then U1 (the front door, 12-13): the pick line and the box show at once, and Start is usable the moment there is text: the sidebar's read already says the person may start work here, so the project's own
+// (slow) read is not waited for. When it arrives it is still the final word.
+it("page: the box and Start are usable while the project's own read is still out", async () => {
  let release = () => undefined as void;
  const gate = new Promise<void>(resolve => { release = resolve; });
  const f = mount("page", { gate });
  const start = await screen.findByTestId("start-path");
  expect(screen.getByTestId("start-path-switch")).toBeTruthy();
- expect((await screen.findByTestId("start-path-checking")).textContent).toBe(CHECKING_PROJECT_WORDS);
  fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
- expect(submit().disabled).toBe(true);
- release();
  await waitFor(() => expect(submit().disabled).toBe(false));
  expect(screen.queryByTestId("start-path-checking")).toBeNull();
+ release();
+ await waitFor(() => expect(submit().disabled).toBe(false));
  expect(start.isConnected).toBe(true);
  f.close();
 });

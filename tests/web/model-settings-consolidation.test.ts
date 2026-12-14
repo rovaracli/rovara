@@ -342,12 +342,12 @@ it("shows a real member the How we work page, read-only, with no link to change 
  const { projectFixture } = await import("./support/project-fixture.js");
  const { howWeWorkView } = await import("./support/how-we-work-view.js");
  const f = mount({ role: "member", path: "/app/projects/payments?tab=how-we-work", respond: r => {
-  if (r.path === "/v1/app/projects/payments/overview") return { status: 200, body: projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }) };
+  if (r.path.startsWith("/v1/app/projects/payments/overview")) return { status: 200, body: projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }) };
   if (r.path === "/v1/app/projects/payments/how-we-work") return { status: 200, body: howWeWorkView() };
   return undefined;
  } });
  try {
-  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/projects/payments/overview")).toBe(true), { timeout: 5000 }); await waitFor(() => expect(screen.queryAllByText("How we work").length).toBeGreaterThan(0), { timeout: 5000 });
+  await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path.startsWith("/v1/app/projects/payments/overview"))).toBe(true), { timeout: 5000 }); await waitFor(() => expect(screen.queryAllByText("How we work").length).toBeGreaterThan(0), { timeout: 5000 });
   expect(screen.queryByRole("link", { name: "AI models for each step" })).toBeNull();
   expect(screen.queryByRole("link", { name: /Change in Administration/ })).toBeNull();
   expect(f.request.mock.calls.every(([r]) => r.method === "GET")).toBe(true);

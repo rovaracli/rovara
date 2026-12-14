@@ -40,7 +40,7 @@ export function mount(options: Options = {}) {
     if (path === "/v1/app/me") return json(200, meFixture());
     if (path === "/v1/app/nav") return json(200, nav);
     if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
-    if (path === ROOT + "/overview") return json(200, overview);
+    if (path.startsWith(ROOT + "/overview")) return json(200, overview);
     if (path === ROOT + "/how-we-work") return json(200, howWeWorkView());
     if (path === ROOT + "/wiki") return json(200, wikiIndex("payments", wiki));
     if (path === ROOT + "/wiki/tree") return wiki.legacy === true ? refuse(404, "NOT_FOUND", "route not found") : json(200, wikiTree("payments", wiki));
