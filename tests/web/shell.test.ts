@@ -30,7 +30,7 @@ function shell(path = "/app", theme: "light" | "dark" = "light", value: AppNav =
 }
 it("renders an ordered readable sidebar with waiting counts and status words", async () => {
  const f = shell();await screen.findByRole("heading", { name: "Today", level: 1 });
- expect(await screen.findByRole("link", { name: "Today, 3 need you" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
+ expect(await screen.findByRole("link", { name: "Today, 3 things need you" })).toBeTruthy();expect(screen.getByText("1 running")).toBeTruthy();expect(screen.getByText("1 needs you")).toBeTruthy();
  const links = [...screen.getByRole("navigation", { name: "Workspace" }).querySelectorAll("a")].map(link => link.textContent);
  expect(links.indexOf("Tasks")).toBeGreaterThan(links.findIndex(text => text?.startsWith("Today")));expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();f.close();
 });

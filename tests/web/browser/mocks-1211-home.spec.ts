@@ -39,7 +39,7 @@ test("f01 and f02: Home's Needs you rows with their action and reason, on a comp
   await expect(page.getByTestId("today-needs-you-count")).toHaveText("5");
   await expect(page.getByTestId("today-ask").first()).toHaveText("Approve the plan");
   await expect(page.getByTestId("today-action-direct")).toHaveText("Approve plan");
-  await page.getByRole("button", { name: "Show" }).click();
+  await page.getByRole("button", { name: "Show Recently done" }).click();
   await sidebarLoaded(page);
   await mockShot(page, "f01-home-needs-you");
   await page.setViewportSize({ width: 390, height: 844 });

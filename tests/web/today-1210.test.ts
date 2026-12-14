@@ -19,12 +19,12 @@ import { bannedWordsIn } from "./support/banned-words.js";
 afterEach(() => { cleanup();vi.useRealTimers(); });
 const read = (rows: unknown[]) => rows.flatMap(row => { const task = readTask(row);return task === undefined ? [] : [task]; });
 
-it("groups rows by Code's status word only: needs you and stops first, working with its waiting count, done within a week", () => {
+it("groups rows by Code's status word only: needs you and stops first, working apart from waiting on others, done within a week", () => {
  const today = todayOf(read(todayRows()), new Date(NOW));
  expect(today.needsYou.map(row => row.title)).toEqual(["Add CSV export to orders", "Fix date parsing in reports", "Rate limit on /login"]);
  expect(today.needsYou.map(row => row.word)).toEqual(["Needs you", "Needs you", "Stopped"]);
- expect(today.working.map(row => row.word)).toEqual(["Working", "Waiting on someone"]);
- expect(today.waitingOnSomeone).toBe(1);
+ expect(today.working.map(row => row.word)).toEqual(["Working"]);
+ expect(today.waiting.map(row => row.word)).toEqual(["Waiting on someone"]);
  expect(today.done.map(row => row.word)).toEqual(["Done · Merged", "Done · Answered"]);
  expect(today.done.every(row => NOW - Date.parse(row.updatedAt) < RECENTLY_DONE_DAYS * 864e5)).toBe(true);
 });
@@ -71,16 +71,19 @@ it("draws the three lists from one read of the task list, with each row's own bu
  expect(within(rows[0]!).getByTestId("today-action").textContent).toBe("Review plan");
  expect(within(rows[0]!).getByTestId("today-action").getAttribute("href")).toBe("/app/sessions/ses_t1aaaaaaaaaaaaaaaaaa?action=review_plan");
  expect(rows[2]!.getAttribute("data-status")).toBe("stopped");
- expect(screen.getByTestId("today-working").textContent).toContain("1 waiting on someone");
+ // Waiting on someone has its own section (one line, who and what), Working and Recently done are folded to one line each.
+ expect(within(screen.getByTestId("today-waiting")).getByTestId("waiting-on").textContent).toBe("Waiting on Sam to approve the plan");
+ expect(screen.getByTestId("today-working").textContent).toContain("Working 1");
  expect(screen.queryByText("Add a GET /version endpoint")).toBeNull();
- fireEvent.click(screen.getByRole("button", { name: "Show" }));
+ fireEvent.click(screen.getByRole("button", { name: "Show Recently done" }));
  expect(screen.getByText("Add a GET /version endpoint")).toBeTruthy();
  expect(screen.queryByText("An old finished task")).toBeNull();
  expect(screen.queryByTestId("today-unread")).toBeNull();
- // One read: the task list. No per-row reads, no Home cards, no decisions, no inbox.
+ // One read draws the page: the task list. No per-row reads, no Home cards, no decisions. The inbox pairing (what can be snoozed, what is new) and the hidden list load after it.
  const reads = f.request.mock.calls.map(([request]) => request.path).filter(path => path !== "/v1/app/changes" && path !== "/v1/app/me" && !path.startsWith("/v1/app/setup") && !path.startsWith("/v1/app/integrations"));
  expect(reads.filter(path => path.startsWith("/v1/app/sessions"))).toEqual(["/v1/app/sessions"]);
- expect(reads.some(path => /^\/v1\/app\/(home|decisions|inbox|tasks\/)/u.test(path))).toBe(false);
+ expect(reads.some(path => /^\/v1\/app\/(home|decisions|tasks\/)/u.test(path))).toBe(false);
+ expect(reads.filter(path => path.startsWith("/v1/app/inbox")).sort()).toEqual(["/v1/app/inbox?limit=50", "/v1/app/inbox?view=hidden"]);
  expect(bannedWordsIn(document.body.textContent ?? "")).toEqual([]);
 });
 

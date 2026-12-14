@@ -298,8 +298,9 @@ describe("Home", () => {
   it("shows a Finish setting up card for an unfinished project", async () => {
     const f = mount(h(FinishSetup, {}));
     const card = await screen.findByTestId("home-finish-setup");
-    expect(card.textContent).toContain("Finish setting up web");
-    expect(card.textContent).toContain("33% done. Next: start your first task.");
+    expect(card.textContent).toContain("web");
+    expect(card.textContent).toContain("1 of 3 steps done · Next: start your first task");
+    expect(screen.getByRole("heading", { name: /Finish setting up/u })).toBeTruthy();
     f.close();
   });
 
