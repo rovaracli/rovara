@@ -2,7 +2,7 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, planCardCostRow, proofReasonOf, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, mergeProofStandingOf, planCardCostRow, proofReasonOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
@@ -332,15 +332,18 @@ export function costColumnWords(cost: OneTaskView["cost"]): string | undefined {
 
 /** The merge's inputs in the one form dialect: Code's `form` when it sends one, else its older `fields` read as the same dialect. */
 const mergeFieldsOf = (approval: NonNullable<OneTaskView["mergeApproval"]>): FormField[] => { const form = readFields(approval.form); return form.length > 0 ? form : readFields(approval.fields); };
+/** How many the one tick counts for the gaps (Code's `uncheckedCount`: one for no requirement, one for each check that gave no result). */
+const gapCountOf = (gaps: MergeAcceptGaps): number => (gaps.noRequirements === true ? 1 : 0) + (gaps.noResultChecks ?? 0) + (gaps.noProofRecord === true ? 1 : 0);
+
 /**
  * Merge's two owner rules (2026-12-11), drawn from the proof record: a requirement that could not be checked needs a tick ("I accept that these N couldn't be checked"), and a failed one needs the person's own typed reason, with "Ask Rovara to fix"
  * beside it. The press does not go until each is answered. Code is told nothing of them yet (it names no field for either): recording the tick and the reason with the person's name is Code's, and waits for its field.
  */
-export function MergeRules({ counts, checks = [], ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; /** No-CI repo: one line for each Rovara check that gave no verdict and covers no requirement (Code's tick `lines`), accepted by the same tick. */ checks?: readonly string[]; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
+export function MergeRules({ counts, checks = [], gaps = {}, ticked, onTick, reason, onReason, onFix, fixAction }: { counts: ReturnType<typeof proofCounts>; /** The merge gate (Code, owner 12-13): the cases the same tick also accepts, "no requirements were written for this change" and "a check gave no result" (`mergeProofStandingOf`). */ gaps?: MergeAcceptGaps; /** No-CI repo: one line for each Rovara check that gave no verdict and covers no requirement (Code's tick `lines`), accepted by the same tick. */ checks?: readonly string[]; ticked: boolean; onTick: (value: boolean) => void; reason: string; onReason: (value: string) => void; onFix: () => void; fixAction?: ReactNode }) {
  return <>
-  {counts.could_not_check + checks.length > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked">
+  {counts.could_not_check + checks.length + gapCountOf(gaps) > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-accept-unchecked">
    {checks.length > 0 && <ul style={{ margin: 0, paddingLeft: 18 }} data-testid="merge-unchecked-checks">{checks.map((line, index) => <li key={`${String(index)}:${line}`}><Text span inherit><VisibleText text={line} /></Text></li>)}</ul>}
-   <Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check, checks.length)}<Text span inherit c="dimmed"> (required)</Text></>} />
+   <Checkbox checked={ticked} onChange={event => { onTick(event.currentTarget.checked); }} label={<>{MERGE_PROOF_WORDS.acceptUnchecked(counts.could_not_check, checks.length, 0, gaps)}<Text span inherit c="dimmed"> (required)</Text></>} />
   </Stack>}
   {counts.failed > 0 && <Stack gap={4} pt={8} style={{ borderTop: RULE }} data-testid="merge-failed-reason">
    <Textarea label={<>{MERGE_PROOF_WORDS.failedReason}<Text span inherit c="dimmed"> (required)</Text></>} rows={2} maxLength={500} value={reason} onChange={event => { onReason(event.target.value); }} />
@@ -416,12 +419,18 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  const counts = proofCounts(view.proof), merging = (view.mergeApproval !== undefined || view.mergeAsk !== undefined) && view.stop === undefined, atMerge = view.wait?.code === "READY_TO_MERGE" && view.stop === undefined;
  const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
- const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [], unchecked = ask.could_not_check + checks.length;
+ const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [];
+ // An older Code sends no `mergeApproval`: the page then reads the merge gate's cases from the proof with Code's own function (never its own count), so the tick, its words and the pending refusal match what Code's merge core asks.
+ const standing = view.mergeApproval === undefined ? mergeProofStandingOf(view.proof) : undefined;
+ const gaps: MergeAcceptGaps = standing === undefined ? {} : { noRequirements: standing.noRequirements === true, noResultChecks: standing.noResultChecks ?? 0 };
+ const unchecked = ask.could_not_check + checks.length + gapCountOf(gaps), checking = (standing?.reviewPending ?? 0) > 0 || view.mergeAsk?.state === "checking";
  const [ticked, setTicked] = useState(false), [reason, setReason] = useState(""), [mergeAnswers, setMergeAnswers] = useState<FormAnswers>({});
  // The merge's own inputs are Code's form (`mergeApproval.form`, else the older `fields`: the tick whose label and value Code worded, and the reason a failed requirement needs), drawn by the one generic form. An older Code that sends none keeps the page's own counting above.
  const mergeFields = view.mergeApproval === undefined ? [] : mergeFieldsOf(view.mergeApproval), mergeForm = view.mergeApproval !== undefined && (mergeFields.length > 0 || ask.could_not_check + ask.failed === 0);
  const form: PressForm | undefined = !merging ? undefined : mergeForm ? () => checkForm(mergeFields, mergeAnswers) : () => {
-  if (unchecked > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check, checks.length) };
+  // A test review still being asked: Code refuses the press whatever is ticked, and so does the page.
+  if (checking) return { missing: MERGE_PROOF_WORDS.reviewPending };
+  if (unchecked > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check, checks.length, 0, gaps) };
   const need = view.mergeApproval?.fields.find(field => field.id === "failed_reason")?.min ?? MERGE_FAILED_REASON_MIN;
   if (ask.failed > 0 && Array.from(reason.trim()).length < need) return { missing: need === MERGE_FAILED_REASON_MIN ? MERGE_PROOF_WORDS.needsReason : `Say why it is OK to merge with a failed requirement (at least ${String(need)} characters), or ask Rovara to fix it.` };
   // The values the merge needs of this standing: the count the person saw and their reason, as Code's merge core checks them.
@@ -447,10 +456,11 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked }:
  </Stack>;
  // The merge card's decision column holds only what is decided: the tick or the reason, then the buttons, then the facts. The proof is drawn once, on the left.
  const fixButton = ask.failed > 0 && (fixAction ?? <Button variant="primary" onClick={onWords} data-testid="merge-ask-fix" style={{ width: "100%" }}>Ask Rovara to fix</Button>);
- const mergeSide = merging && <>
+ // While a test review is pending Code offers no Merge (`mergeAsk.state` "checking"): the decision column has no tick or reason to draw either.
+ const mergeSide = merging && view.mergeAsk?.state !== "checking" && <>
   {mergeForm && mergeFields.length > 0 && <Stack gap={8} data-testid="merge-form"><FormFields fields={mergeFields} answers={mergeAnswers} onChange={(id, value) => { setMergeAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `merge-field-${id}`} compact />{fixButton}</Stack>}
   {mergeForm && mergeFields.length === 0 && fixButton}
-  {!mergeForm && <MergeRules counts={ask} checks={checks} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={fixAction} />}
+  {!mergeForm && <MergeRules counts={ask} checks={checks} gaps={gaps} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={fixAction} />}
  </>;
  return <DecisionCard tone={statusTone(view)} aria-labelledby="task-view-headline" data-testid="task-view-box" data-two-column head={head}
   body={<>

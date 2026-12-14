@@ -118,6 +118,10 @@ export declare const ALREADY_FAILING_WORDS = "already failing before this change
 export declare function mergeProofStandingOf(proof: ProofSummary, options?: {
     noCi?: boolean | undefined;
 }): MergeProofStanding;
+/** How many checks gave no result (could not run, or were already failing before the change): the checks the merge ask table counts as "gave no result". */
+export declare function noResultCheckCount(proof: ProofSummary): number;
+/** How many requirements wait on the independent review of Rovara's test ("Rovara's test is being reviewed"): a requirement not proven whose reason is the review's own "being asked" sentence. Fixed words, compared as written by the table. */
+export declare function reviewPendingCount(proof: ProofSummary): number;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */
 export declare function proofChangedSentence(proof: Pick<ProofSummary, "candidate">): string | undefined;
 /**

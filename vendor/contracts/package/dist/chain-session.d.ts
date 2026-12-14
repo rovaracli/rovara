@@ -4802,7 +4802,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             mergeAsk?: ({
-                state: "unknown" | "none" | "failed" | "proven" | "partly" | "could_not_check";
+                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check";
                 ask: string;
                 oneTap: boolean;
                 openLabel: string;
@@ -9168,7 +9168,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             mergeAsk?: ({
-                state: "unknown" | "none" | "failed" | "proven" | "partly" | "could_not_check";
+                state: "unknown" | "none" | "failed" | "proven" | "checking" | "partly" | "could_not_check";
                 ask: string;
                 oneTap: boolean;
                 openLabel: string;
