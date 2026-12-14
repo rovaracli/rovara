@@ -232,7 +232,7 @@ describe("2. Accepting findings on a core task: a security finding is accepted o
   describe("G1206-256: only the people on the task accept its risks; a company owner or project admin who is not on People may not", () => {
     /** Code answers `/v1/dev/access` as the person: the company, the role in it and the project grant they signed in with. Everything else is the owner-flow's pretend Code. */
     const reviewBlock = { reason: "The security review found 1 problem.", actions: ["findings.accept", "task.send_back", "task.close"], acceptBy: "The task owner or a co-owner on its People list, on the task page." };
-    const withAccess = (page: Answer, options: { people?: Answer } = {}) => (call: Call): Answer | undefined => {
+    const withAccess = (page: Answer, options: { people?: Answer; token?: Answer } = {}) => (call: Call): Answer | undefined => {
       if (call.method === "POST" && call.path === "/v1/dev/access") {
         const role = ROLES[call.who as Role];
         return role === undefined ? undefined : { status: 200, body: { developerId: role.id, displayName: call.who, administrator: false, companyId: role.companyId, companyRole: role.companyRole, projects: [{ name: "payments", access: role.project }], notices: [] } };

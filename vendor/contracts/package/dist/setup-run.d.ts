@@ -237,6 +237,13 @@ export declare const ENVIRONMENT_RUN_FEATURE: "task.environmentRun.v1";
  * now). The broker sends a Continue, a start from a saved record or draft, or a run with a note only to such a worker; a plain first run keeps `ENVIRONMENT_RUN_FEATURE` alone.
  */
 export declare const ENVIRONMENT_RUN_V2_FEATURE: "task.environmentRun.v2";
+/**
+ * GET READY LOCAL AWS (12-13): a worker that lists this reads `setupAgent.environmentRun.testServices` (per repository, the pinned test services plan: Rovara local AWS for a repository whose own files show AWS services) and runs
+ * that repository's test check in a sealed round against them. The broker adds the field only for a worker that lists this; any other worker is sent the run without it and runs every check as it always did. Never required.
+ */
+export declare const ENVIRONMENT_RUN_TEST_SERVICES_FEATURE: "task.environmentRun.testServices.v1";
+/** The most dependencies one repository's plan holds (the plan's own bound, `TASK_DEPENDENCY_PLAN_MAX`). */
+export declare const SETUP_TEST_SERVICES_MAX: 16;
 /** The features a worker must list to be sent a Get ready run: version 1 always; version 2 too for a Continue, a note, or a repository that starts from a saved record or an earlier draft. A plain first run from the scan keeps v1, so a worker started before the release still runs it. */
 export declare const environmentRunFeatures: (run: {
     continueOf?: string | undefined;
@@ -388,6 +395,10 @@ export declare const SetupAgentWireSchema: z.ZodObject<{
             text: z.ZodString;
             sender: z.ZodString;
         }, z.core.$strict>>;
+        testServices: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            repo: z.ZodString;
+            dependencies: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type SetupAgentWire = z.infer<typeof SetupAgentWireSchema>;
