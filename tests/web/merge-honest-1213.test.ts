@@ -181,6 +181,14 @@ describe("Today and the lists draw Code's ask and never merge unproven work in o
   expect(row.direct).toBeUndefined();
  });
 
+ it("a press from the row needs the merge ask's one press too: a row Code marks one-press but whose ask is not fully proven opens the task", () => {
+  const needs = { reason: "x", actionId: "task.merge", actionLabel: "Merge" };
+  expect(rowOf(mergeRow({ state: "partly", ask: "Review before merging", oneTap: false, openLabel: "Review and merge" }, { needs })).direct).toBeUndefined();
+  // A state this build does not know is read as couldn't check, so it never merges from the row whatever one-press the sender put beside it.
+  expect(rowOf(mergeRow({ state: "half_proven", ask: "Look", oneTap: true, openLabel: "Look" }, { needs })).direct).toBeUndefined();
+  expect(rowOf(mergeRow({ state: "proven", ask: "Merge the pull request", oneTap: true, openLabel: "Merge" }, { needs, action: { id: "task.merge", label: "Merge", allowed: true, binding: { revision: 3 } } })).direct).toBe(true);
+ });
+
  it("a fully proven merge keeps the routine ask", () => {
   const row = rowOf(mergeRow({ state: "proven", ask: "Merge the pull request", oneTap: true, openLabel: "Merge" }, { headline: "Ready to merge: review the pull request and merge it.", action: { id: "task.merge", label: "Merge", allowed: true, binding: { revision: 3 } } }));
   expect(row.ask).toBe("Merge pull request #41");

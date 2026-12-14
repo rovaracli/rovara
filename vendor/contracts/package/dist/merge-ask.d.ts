@@ -25,6 +25,8 @@ export type MergeAskRow = {
 };
 /** THE table. One row per proof state; the headline sentence is built from the counts by `mergeHeadlineOf`. */
 export declare const MERGE_ASK_TABLE: Readonly<Record<MergeProofState, MergeAskRow>>;
+/** The ask of a failed pull request whose requirements did not fail but a check did. */
+export declare const FAILED_CHECK_ASK = "A check failed";
 /** The numbers a merge headline is made of. `undefined` counts mean the proof could not be read. */
 export type MergeAskCounts = {
     total: number;

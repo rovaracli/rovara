@@ -16,6 +16,8 @@ export const MERGE_ASK_TABLE = {
     could_not_check: { ask: "Review before merging", primary: false, oneTap: false, mergeLabel: "Merge", openLabel: "Review and merge" },
     failed: { ask: "A requirement failed", primary: false, oneTap: false, mergeLabel: "Merge anyway", openLabel: "Review" },
 };
+/** The ask of a failed pull request whose requirements did not fail but a check did. */
+export const FAILED_CHECK_ASK = "A check failed";
 const requirements = (count) => `${String(count)} ${count === 1 ? "requirement" : "requirements"}`;
 const READ_THE_PROOF = "Read the proof, then merge, ask for changes, or close.";
 const noun = (count, one, many) => (count === 1 ? one : many);
@@ -64,7 +66,9 @@ export function mergeProofStateOf(proof, options = {}) {
 export function mergeAskOf(proof, options = {}) {
     const { state, counts } = mergeProofStateOf(proof, options);
     const row = MERGE_ASK_TABLE[state];
-    return { state, ask: row.ask, oneTap: row.oneTap, openLabel: row.openLabel, headline: mergeHeadlineOf(state, counts), primary: row.primary, mergeLabel: row.mergeLabel };
+    // "A requirement failed" is said only when one did: a pull request whose requirements are fine but whose check failed says so ("A check failed"), never more than the proof shows.
+    const ask = state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : row.ask;
+    return { state, ask, oneTap: row.oneTap, openLabel: row.openLabel, headline: mergeHeadlineOf(state, counts), primary: row.primary, mergeLabel: row.mergeLabel };
 }
 /**
  * A core that asks for the merge, with the table's words: the headline (only while the reader is the one who decides: someone else reads "in review" as before), the Merge button's kind and label, and `mergeAsk` for every surface that draws
@@ -83,4 +87,5 @@ export const MergeAskSchema = z.looseObject({
     ask: z.string().min(1).max(80),
     oneTap: z.boolean().catch(false),
     openLabel: z.string().min(1).max(40),
-});
+    // One press only for a pull request this build reads as fully proven: a state it does not know (read as "could not check") never merges from a list, a chat or a ticket, whatever `oneTap` the sender put beside it.
+}).transform((ask) => (ask.state === "proven" || !ask.oneTap ? ask : { ...ask, oneTap: false }));
