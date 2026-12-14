@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { SEEN_AFTER_MS } from "../../packages/ui/src/api/inbox-seen.js";
+import { noteInboxChanged } from "../../packages/ui/src/api/inbox-changed.js";
 import { badgeNumber } from "../../packages/ui/src/api/today-attention.js";
 import { openedSession } from "../../packages/ui/src/shell/TodayAttentionEffects.js";
 import { adminNav, doneRow, fakeTime, mountToday, needsRow, NOTICE, sessionOf, stoppedRow, taskId, update, waitingRow, workingRow } from "./support/today-ux-fixture.js";
@@ -182,5 +183,39 @@ describe("new", () => {
   expect(within(rail).getByTestId("today-rail-dot").getAttribute("data-fresh")).toBe("true");
   await settle(SEEN_AFTER_MS + 500);
   await waitFor(() => { expect(within(rail).getByTestId("today-rail-dot").getAttribute("data-fresh")).toBeNull(); });
+ });
+});
+
+describe("reads", () => {
+ const rows = [needsRow(T(1), "Approve the plan", 4), doneRow(T(2, "d"), "Add a version endpoint")];
+ const inbox = () => [update(T(1), "needs_you", "Approve the plan", 4, { read: true })];
+ const reads = (f: ReturnType<typeof mountToday>, path: string) => f.calls(path).filter(request => request.method === "GET").length;
+
+ it("Today's load asks for the task list, the inbox page and the hidden list once each (the sidebar, the tab title and the page share them), and a minute of polling stays small", async () => {
+  fakeTime();
+  const f = mountToday({ rows, inbox: inbox(), shell: true });
+  await screen.findByTestId("today-needs-you");
+  await settle(1_000);
+  expect([reads(f, "/v1/app/sessions"), reads(f, "/v1/app/inbox?limit=50"), reads(f, "/v1/app/inbox?view=hidden")]).toEqual([1, 1, 1]);
+  // A member never asks for notices.
+  expect(reads(f, "/v1/app/inbox/project-notices")).toBe(0);
+  await settle(60_000);
+  // The task list every 10 s (as before this page); the two added reads every 30 s, never faster.
+  expect(reads(f, "/v1/app/sessions")).toBeLessThanOrEqual(8);
+  expect(reads(f, "/v1/app/inbox?limit=50")).toBeLessThanOrEqual(3);
+  expect(reads(f, "/v1/app/inbox?view=hidden")).toBeLessThanOrEqual(3);
+ });
+
+ it("the badge keeps reading again after an accepted write once Today has been left (the sidebar and the tab title still depend on it)", async () => {
+  fakeTime();
+  const f = mountToday({ rows, inbox: inbox(), shell: true });
+  await screen.findByTestId("today-needs-you");
+  await settle(1_000);
+  await act(async () => { await f.router!.navigate("/app/live");await vi.advanceTimersByTimeAsync(1_000); });
+  await act(async () => { await f.router!.navigate("/app");await vi.advanceTimersByTimeAsync(1_000); });
+  await act(async () => { await f.router!.navigate("/app/live");await vi.advanceTimersByTimeAsync(1_000); });
+  const before = reads(f, "/v1/app/inbox?limit=50");
+  await act(async () => { noteInboxChanged();await vi.advanceTimersByTimeAsync(1_000); });
+  expect(reads(f, "/v1/app/inbox?limit=50")).toBeGreaterThan(before);
  });
 });
