@@ -107,7 +107,8 @@ export function AiSourcesReadScreen() {
   {loaded === undefined || status === undefined ? plain : <PageHeader title="AI and spending" breadcrumbs={crumbs} meta={<span className="g2-inline">{counts === undefined && <><span>Status</span>{status.chip === null ? <Unknown /> : <FactChip icon="tick">{status.chip}</FactChip>}</>}<span>{counts !== undefined ? readAt : `${status.summary}${readAt === '' ? '' : ` · ${readAt}`}`}</span></span>} focusOnMount />}
   <ReadSurface reads={[sources, models]}>
   <div id="ai-connections">
-   <AllowanceLine get={(path, reader) => allowanceApi.get(path, reader)} />
+   {/* AI-ALLOWANCE 1214: the allowance figures are an owner's or admin's (a member gets none from the read), so a member's page never asks for them. */}
+   {role !== 'member' && <AllowanceLine get={(path, reader) => allowanceApi.get(path, reader)} />}
    <SourcesCard snapshot={loaded} actions={<><ConnectAi />{loaded === undefined || sources.isError ? undefined : phone ? <Text size="sm" c="dimmed" role="note" p="sm" style={{ border: "1px dashed var(--rv-border-medium)", borderRadius: "var(--rv-radius-sm)" }} data-testid="needs-larger-sources">Changing the order of AI sources needs a larger screen: you check the new order against the old one side by side.</Text> : <SourceOrderEditor label="Change order" available={!sources.isFetching && loaded.revision !== undefined && loaded.revision < Number.MAX_SAFE_INTEGER && loaded.sources.some(item => item.available)} />}</>}>
     <ReadState read={sources} label="AI sources" scope="section">{data => <>
      <SourcesBody snapshot={data} />

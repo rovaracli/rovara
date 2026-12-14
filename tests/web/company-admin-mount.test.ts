@@ -57,7 +57,8 @@ it("ReadEntry refuses a member even if something mounts it for one (second line 
 it("a member gets 'Administration unavailable' and no admin read", async () => {
  const app = await mount("/app/admin/settings", r => r.path === "/v1/app/me" ? ok({ ...identity, developer: { ...identity.developer, orgRole: "member" } }) : reply(r));
  await screen.findByRole("heading", { name: "Administration unavailable" });
- expect(app.request.mock.calls.map(([r]) => r.path).filter(p => p.startsWith("/v1/app/org") || p.startsWith("/v1/app/company"))).toEqual([]);
+ // The shell's allowance banner (AI-ALLOWANCE 1214) reads for every person (a member gets only whether to warn): not an admin read.
+ expect(app.request.mock.calls.map(([r]) => r.path).filter(p => (p.startsWith("/v1/app/org") || p.startsWith("/v1/app/company")) && p !== "/v1/app/org/ai-allowance")).toEqual([]);
  app.close();
 });
 

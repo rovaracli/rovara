@@ -147,7 +147,8 @@ it("gives a narrow-screen member only the read-only card, even if a stale server
   expect(within(card).queryByRole("combobox")).toBeNull();
   expect(within(card).queryByRole("button")).toBeNull();
   expect(screen.queryByRole("navigation", { name: "Administration" })).toBeNull();
-  expect(f.request.mock.calls.map(([r]) => r.path).filter(path => path.startsWith("/v1/app/org/")).sort()).toEqual(["/v1/app/org/agent-models", "/v1/app/org/engine-model", "/v1/app/org/learning-model"]);
+  // AI-ALLOWANCE 1214: the shell's allowance banner reads whether to warn (a member gets no figures); nothing else of the company's.
+  expect(f.request.mock.calls.map(([r]) => r.path).filter(path => path.startsWith("/v1/app/org/")).sort()).toEqual(["/v1/app/org/agent-models", "/v1/app/org/ai-allowance", "/v1/app/org/engine-model", "/v1/app/org/learning-model"]);
   await expectNoAxeViolations(f.container);
   await act(async () => { await f.router.navigate("/app/admin/people"); });
   await screen.findByRole("heading", { name: "Not found" });
