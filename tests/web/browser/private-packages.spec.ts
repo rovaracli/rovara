@@ -132,7 +132,7 @@ test("the owner picks npmjs.com, reads npm's steps, saves an npm token in a pass
   page.on("request", (request) => { if (request.method() !== "GET" || request.url().includes(NPM_TOKEN)) sent.push(`${request.method()} ${request.url()} ${request.postData() ?? ""}`); });
   const card = new PrivatePackagesCard(page);
   await card.open();
-  await expect(card.registryPicker.locator("option")).toHaveText(["GitHub Packages", "npmjs.com"]);
+  await expect(card.registryPicker.locator("option")).toHaveText(["GitHub Packages", "npmjs.com", "GitHub Packages (Maven)", "Maven repository you run yourself", "Python package index you run yourself"]);
   await card.registryPicker.selectOption(NPMJS);
   await expect(card.npmToken).toHaveAttribute("type", "password");
   await expect(card.token).toHaveCount(0);
@@ -158,14 +158,15 @@ test("the owner picks npmjs.com, reads npm's steps, saves an npm token in a pass
   expect(await violations(page)).toEqual([]);
 });
 
-test("GitHub Packages connected: 'Add another registry' adds npmjs.com; both are listed with their scopes, each with Replace and Remove, and nothing more can be added", async ({ page }) => {
+test("GitHub Packages connected: 'Add another registry' adds npmjs.com; both are listed with their scopes, each with Replace and Remove, and Maven and Python can still be added", async ({ page }) => {
   await setPackageRegistries(page, { row: { state: "set", revision: 2, scopes: ["@example-org"] } });
   const card = new PrivatePackagesCard(page);
   await card.open();
   await expect(card.row(GITHUB_HOST).getByTestId("private-packages-state")).toHaveText("Connected");
   await card.addAnother.click();
-  await expect(card.registryPicker).toHaveCount(0);
-  await expect(card.card).toContainText("Registry: npmjs.com");
+  // The picker offers what is not stored yet, npmjs.com first: GitHub's Maven registry and a Maven or Python registry of the company's own can still be added.
+  await expect(card.registryPicker.locator("option")).toHaveText(["npmjs.com", "GitHub Packages (Maven)", "Maven repository you run yourself", "Python package index you run yourself"]);
+  await expect(card.registryPicker).toHaveValue(NPMJS);
   await card.fill(NPM_TOKEN, "@example-npm", card.npmToken);
   await card.button("Connect").click();
   await expect(card.row(NPMJS).getByTestId("private-packages-state")).toHaveText("Connected");
@@ -175,7 +176,7 @@ test("GitHub Packages connected: 'Add another registry' adds npmjs.com; both are
     await expect(card.row(host).getByRole("button", { name: "Replace", exact: true })).toBeVisible();
     await expect(card.row(host).getByRole("button", { name: "Remove", exact: true })).toBeVisible();
   }
-  await expect(card.addAnother).toHaveCount(0);
+  await expect(card.addAnother).toBeVisible();
   expect(await page.content()).not.toContain(NPM_TOKEN);
   expect(await violations(page)).toEqual([]);
 });

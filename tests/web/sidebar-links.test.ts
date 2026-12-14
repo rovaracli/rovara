@@ -23,7 +23,7 @@ function mount(role: "owner" | "admin" | "member", props: { agentDirectoryOffere
 }
 it("the gate is on: the route is served", () => { expect(AGENT_DIRECTORY_OFFERED).toBe(true); });
 async function openAccountMenu(): Promise<void> {
- const user = userEvent.setup();await user.click(screen.getByRole("button", { name: "Open account menu" }));await screen.findByRole("menuitem", { name: "Settings" });
+ const user = userEvent.setup();await user.click(screen.getByRole("button", { name: /^Open account menu/u }));await screen.findByRole("menuitem", { name: "Settings" });
 }
 for (const role of ["owner", "admin"] as const) it("offers the Agent directory in the account menu to a company " + role, async () => {
  const f = mount(role);await openAccountMenu();

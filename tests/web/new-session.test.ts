@@ -75,9 +75,10 @@ it("requires a nonblank request within the character limit", async () => {
  f.close();
 });
 
-it("waits for a project with permission before offering to start", async () => {
+it("waits for a project with permission before offering to start: a refused project read takes Start away, even when the sidebar still lists a role", async () => {
  const f = renderAgents({ path: route, overview: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Project access ended." } } }) });
- await screen.findByText("Couldn't check whether you can start work on this project.");
+ await screen.findByText("You can't start work on this project. Choose another project.");
+ expect(screen.queryByText("Couldn't check whether you can start work on this project.")).toBeNull();
  expect(enterRequest("Read the project")).toHaveProperty("disabled", true);
  expect(starts(f)).toHaveLength(0);
  f.close();

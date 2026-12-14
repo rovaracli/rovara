@@ -29,7 +29,7 @@ it("keeps the settings blocks, with every 'edited elsewhere' row a link", async 
  expect(within(company).getByText("Acme")).toBeTruthy();
  const elsewhere = screen.getByRole("region", { name: "Edited elsewhere, one home each" });
  const links = within(within(elsewhere).getByRole("list")).getAllByRole("link");
- expect(links.map(link => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([["Spending", "/app/admin/money/budgets"], ["People and access", "/app/admin/people"], ["Connections", "/app/admin/connections"], ["Projects", "/app/admin/projects"], ["How we work", "/app/admin/how-we-work"]]);
+ expect(links.map(link => [link.querySelector(".rv-car-row-label")?.textContent, link.getAttribute("href")])).toEqual([["Spending", "/app/admin/money/budgets"], ["People and access", "/app/admin/people"], ["Connections", "/app/admin/connections"], ["Projects", "/app/admin/projects"], ["How we work", "/app/admin/how-we-work"]]);
  expect(screen.queryByText("A settings change is not confirmed")).toBeNull();
  // G1 SHIP: a change the viewer can approve wears the "Needs you" chip (Waiting for approval stays for a change the viewer proposed, see company-admin-mount.test.ts).
  expect(screen.getByText("Needs you")).toBeTruthy();

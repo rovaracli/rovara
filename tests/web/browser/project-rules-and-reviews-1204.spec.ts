@@ -17,7 +17,7 @@ async function light(page: Page): Promise<void> {
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 /** The project's overview as the pretend Code serves it, with the repositories and the person's right to change settings as the spec says. */
 async function overview(page: Page, over: { repositories?: number; canEditSettings?: boolean }): Promise<void> {
-  await page.route(`**/v1/web/projects/${PROJECT}/overview`, async (route) => {
+  await page.route(`**/v1/web/projects/${PROJECT}/overview*`, async (route) => {
     const response = await route.fetch(), body = await response.json() as { project: { repositories: Array<Record<string, unknown>> }; you: Record<string, unknown> };
     const extra = Math.max(0, (over.repositories ?? 1) - body.project.repositories.length);
     for (let index = 0; index < extra; index++) body.project.repositories.push({ fullName: `example/service-${String(index + 2)}`, defaultBranch: "main" });
