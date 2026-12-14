@@ -40,6 +40,6 @@ function PendingAction({ storageKey, check }: { storageKey: string; check(this: 
  let parts: string[] = [];
  try { parts = JSON.parse(storageKey.slice("rovara:queue-action:".length)) as string[]; } catch { /* An unreadable subject cannot name a task. */ }
  const subject = String(parts[2] ?? ""), task = subject.startsWith("task:") ? subject.slice(5) : undefined;
- const exit = useUnknownActionExit(fenceFor(query, storageKey, "queue"), entry, task === undefined ? "/app/inbox" : "/t/" + encodeURIComponent(task));
+ const exit = useUnknownActionExit(fenceFor(query, storageKey, "queue"), entry, task === undefined ? "/app" : "/t/" + encodeURIComponent(task));
  return <><OutcomeNotConfirmed title="Rovara didn't confirm this yet." happened="An action's answer was not confirmed. Its send lock is kept in this browser." safe="Check the current information without sending the action again." next="Check the current state. An unchanged read cannot confirm what happened to the request." check={{ label: "Check current state", onCheck: () => { void check(); } }} refCode="QUEUE-ACTION-UNCONFIRMED" />{exit !== undefined && <p role="status">{exit.message}. <Link to={exit.href}>Open the task to check</Link></p>}</>;
 }

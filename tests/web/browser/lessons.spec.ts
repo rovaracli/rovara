@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "./fixtures.js";
-import { LessonsPage, PROJECT, SessionPage, setLessons } from "./pages/index.js";
+import { LessonsPage, PROJECT, setLessons } from "./pages/index.js";
 
 // The lessons screens (DEC 231) on the pretend Code, which serves Code's lessons API (#713) for project "web": three proposed lessons (one from Priya's own correction,
 // one that lapses within a day), two approved, one retired, and two lessons given to the pull-request task. Priya decides. Off is the pretend Code's switch.
-const PR_TASK = "44444444-4444-4444-8444-444444444444";
 test.afterEach(async ({ page }) => { await setLessons(page, true); });
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -52,15 +51,6 @@ test("the Lessons page has the learning switch, four steps and the approved less
   await expect(page).toHaveURL(/\/how-we-work\/lessons/u);
 });
 
-test("the task page lists the lessons used, with why, the citation and the marks", async ({ page }) => {
-  const lessons = new LessonsPage(page);
-  await lessons.openTask(PR_TASK);
-  await expect(lessons.used).toContainText("Log request ids with every error");
-  await expect(lessons.used).toContainText("Why: It covers this part of the project");
-  await expect(lessons.used).toContainText("3 helpful · 1 not helpful, across all tasks");
-  await expect(lessons.used).toContainText("A lesson from a source you can't see");
-});
-
 test("every lessons screen is calm when Code says lessons are off", async ({ page }) => {
   await setLessons(page, false);
   const lessons = new LessonsPage(page);
@@ -71,9 +61,6 @@ test("every lessons screen is calm when Code says lessons are off", async ({ pag
   await lessons.openHowWeWork(PROJECT);
   await expect(lessons.learned.getByTestId("lessons-off")).toContainText("Lessons are off.");
   await expect(lessons.learned.getByRole("alert")).toHaveCount(0);
-  await lessons.openTask(PR_TASK);
-  await new SessionPage(page).openSection("About this task"); // the rebuilt page keeps Lessons used inside this disclosure
-  await expect(lessons.used.getByTestId("lessons-off")).toBeVisible();
 });
 
 for (const scheme of ["light", "dark"] as const) {
@@ -90,9 +77,6 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await violations(page)).toEqual([]);
     await lessons.openHowWeWork(PROJECT, "waiting");
     await expect(lessons.learned.getByRole("list", { name: "Lessons waiting for you" })).toBeVisible();
-    expect(await violations(page)).toEqual([]);
-    await lessons.openTask(PR_TASK);
-    await expect(lessons.used).toContainText("Log request ids with every error");
     expect(await violations(page)).toEqual([]);
   });
 }

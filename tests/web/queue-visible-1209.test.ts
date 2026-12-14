@@ -3,21 +3,10 @@
 // "Waiting to start" with its place and reason (not by STARTING or the status line alone), and its page and card show the reason and the tasks that hold the places as links. An older Code that sends no block
 // keeps the old behaviour; both are tested.
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
 import { workTask } from "../../packages/cloud-server/src/work-reads.js";
 import { DeveloperTaskViewReaderSchema, DeveloperTaskViewSchema } from "@agentx/contracts/web";
 import { readTask, waitsInLine, workRow } from "../../packages/ui/src/api/work.js";
 import { readTask as readTaskLite, waitsInLine as waitsInLineLite, workRow as workRowLite } from "../../packages/ui/src/api/work-read.js";
-import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
-import { QuietCard as PeekCard } from "../../packages/ui/src/screens/work/work-read-cards.js";
-import { QueueHolders } from "../../packages/ui/src/screens/session/QueuedTask.js";
-import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
-import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
-import { fakeHost } from "./support/fake-host.js";
-import { renderUi } from "./support/render.js";
-import { h } from "./support/h.js";
 import { task } from "./support/work-fixture.js";
 import { taskFixture } from "./support/session-fixture.js";
 
@@ -33,7 +22,6 @@ const HOLDERS = [
 ];
 const block = (patch: Record<string, unknown> = {}) => ({ position: 2, reason: "all_need_you", words: ALL, holders: HOLDERS, ...patch });
 const row = (patch: Record<string, unknown> = {}) => ({ taskId: ID, title: "Waits", project: "payments", status: "STARTING", ...patch });
-const inPage = (...children: unknown[]) => renderUi(h(AppHostProvider, { host: fakeHost(async () => ({ status: 200, body: {} })).host, children: h(MemoryRouter, { initialEntries: ["/here"] }, h(MantineDesktopArea, null, h(TaskSlotsProvider, null, ...(children as [])))) }));
 
 describe("the server reads the queue block on a list row", () => {
   it("says Code's words as sent, with the reason and the holders", () => {
@@ -161,41 +149,4 @@ describe.each([["work.ts", readTask, waitsInLine, workRow], ["work-read.ts", rea
     expect(waits(bare)).toBe(false);
     expect(rowOf(bare, undefined, now).line).not.toMatch(/in line|Queued/u);
   });
-});
-
-describe("the card and the page", () => {
-  const waiting = () => readTask({ ...task(ID, "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, ...workTask(row({ queue: block() }))! })!;
-
-  it.each([["the task pane", QuietCard], ["the peek", PeekCard]] as const)("the Work card (%s) says the place and reason and links the tasks that wait on the person", (_name, Card) => {
-    const view = inPage(h(Card, { row: workRow(waiting(), undefined, now), decisionsError: undefined }));
-    expect(screen.getByTestId("decision-quiet").textContent).toContain(ALL);
-    const holders = within(screen.getByTestId("queued-holders"));
-    expect(holders.getByText("Fix duplicate refunds")).toBeTruthy();
-    // A task that does not wait on the person is not listed.
-    expect(holders.queryByText("Add a retry")).toBeNull();
-    expect(holders.getByTestId("queued-holder-open").getAttribute("href")).toBe("/app/sessions/" + HOLD_A);
-    view.unmount();
-  });
-
-  it.each([["the task pane", QuietCard, "Nothing needed from you."], ["the peek", PeekCard, "Rovara starts it by itself when one of your tasks finishes."]] as const)("an older Code's row keeps the old card (%s): its own line, no holders", (_name, Card, old) => {
-    const line = "Queued: starts when one of your tasks finishes (2nd in line)";
-    const row = readTask({ ...task(ID, "Waits", {}, "IMPLEMENT", "RUNNING"), status: "STARTING", workflow: undefined, queueLine: line })!;
-    const view = inPage(h(Card, { row: workRow(row, undefined, now), decisionsError: undefined }));
-    expect(screen.getByTestId("decision-quiet").textContent).toContain(old);
-    expect(screen.queryByTestId("queued-holders")).toBeNull();
-    view.unmount();
-  });
-
-  it.each([["the task pane", QuietCard], ["the peek", PeekCard]] as const)("the Work card (%s) never lists holders to someone who is only involved in the task", (_name, Card) => {
-    const row = { ...workRow(waiting(), undefined, now), group: "involved" as const };
-    const view = inPage(h(Card, { row, decisionsError: undefined }));
-    expect(screen.queryByTestId("queued-holders")).toBeNull();
-    view.unmount();
-    const bare = inPage(h(QueueHolders, { holders: HOLDERS, mine: false }));
-    expect(screen.queryByTestId("queued-holders")).toBeNull();
-    bare.unmount();
-  });
-
-
-
 });

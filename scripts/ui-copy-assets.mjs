@@ -1,7 +1,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-latin-600.woff2", "design/fonts/jetbrains-mono-latin-400.woff2", "design/fonts/Inter-OFL.txt", "design/fonts/JetBrainsMono-OFL.txt", "design/design.css", "design/mantine-appearance.css", "shell/shell.css", "screens/home/home.css", "screens/live/live.css", "screens/work/work.css", "screens/project/project.css", "screens/session/session.css", "screens/session/task-capture-view.css", "screens/session/task-page.css", "screens/agents/agents.css", "screens/onboarding/onboarding.css", "screens/admin/admin.css",
- // Rebuilt Work/Inbox styles (WIRING-3: mounted on the real /app/work and /app/inbox routes).
+for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-latin-600.woff2", "design/fonts/jetbrains-mono-latin-400.woff2", "design/fonts/Inter-OFL.txt", "design/fonts/JetBrainsMono-OFL.txt", "design/design.css", "design/mantine-appearance.css", "shell/shell.css", "screens/live/live.css", "screens/work/work.css", "screens/project/project.css", "screens/session/session.css", "screens/session/task-page.css", "screens/agents/agents.css", "screens/onboarding/onboarding.css", "screens/admin/admin.css",
+ // Rebuilt Work/Inbox styles (WIRING-3: mounted on the real /app/work route; the Inbox page is deleted).
  "screens/work/work-preview.css",
  "screens/session/pr-feedback-card.css",
  // Shared part styles of the design components.
@@ -49,7 +49,6 @@ for (const path of ["design/fonts/inter-latin-400.woff2", "design/fonts/inter-la
  // Understand's questions and their answer form: the session page, the Work list and Home.
  "screens/session/answer-form.css",
  // UI-TASK-MERGE: the per-PR merge section and receipt view.
- "screens/session/merge-section.css",
  // Close dialog: the Close preview (what stays, is freed and is discarded).
  "screens/session/close-preview.css",
  // Task Session: the answer-only receipt on the task page.

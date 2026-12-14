@@ -7,8 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import { act, screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { createNoticeInvalidator, TICK_MIN_AGE_MS } from "../../packages/ui/src/realtime/invalidate.js";
 import { readTask, type ReadTask } from "../../packages/ui/src/api/work-read.js";
@@ -17,11 +15,7 @@ import { REALTIME_OFF_JITTER_MS, REALTIME_OFF_REFRESH_MS, appIsStale, createReal
 import { VERSION_CHECK_JITTER_MS, VERSION_CHECK_MS, VersionBanner } from "../../packages/ui/src/shell/VersionBanner.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
-import { SessionStreamScreen } from "../../packages/ui/src/screens/session/stream/SessionStreamScreen.js";
 import { fakeHost } from "./support/fake-host.js";
-import { meFixture } from "./support/fixtures.js";
-import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
 import { renderUi } from "./support/render.js";
 import { h } from "./support/h.js";
 
@@ -129,31 +123,6 @@ describe("(a2) a new waiting decision re-reads the task list once; an unchanged 
   expect(tab.reads.decisions).toBe(4);
   expect(tab.reads.tasks).toBe(1);
   tab.stop();
- });
-});
-
-describe("(b) a session page opens one realtime client", () => {
- function mount(path: string) {
-  const live = workspaceFixture();
-  const f = fakeHost(async r => {
-   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
-   if (r.path.endsWith("/presence")) return { status: 200, body: { viewingNow: [] } };
-   if (r.path.endsWith("/messages")) return { status: 200, body: { messages: [] } };
-   if (r.path.split("?", 1)[0]!.endsWith("/events")) return { status: 200, body: { events: [] } };
-   if (r.path.split("?", 1)[0]!.endsWith("/activity")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "route not found" } } };
-   if (r.path === "/v1/app/decisions") return { status: 404, body: {} };
-   return { status: 200, body: { session: live } };
-  });
-  const query = createQueryClient(), router = createMemoryRouter([{ path: "/s/:id", element: h(SessionStreamScreen, {}) }], { initialEntries: [path] });
-  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-  return { ...f, close() { ui.unmount();router.dispose();query.clear(); } };
- }
- for (const [name, search] of [["the older details page (?view=details&legacy=1, SessionScreen)", "?view=details&legacy=1"]] as const) it(`${name} asks for one live token and opens one socket (the page wakes its client as it starts it: that is no second attempt)`, async () => {
-  const f = mount("/s/" + SESSION_FIXTURE_ID + search);
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
-  expect(f.realtimeToken).toHaveBeenCalledTimes(1);expect(f.sockets).toHaveLength(1);
-  f.close();
-  expect(f.sockets.every(({ socket }) => socket.closed)).toBe(true);
  });
 });
 

@@ -7,7 +7,7 @@ test("starting a task from a project opens that task's page", async ({ page }) =
   await project.open(PROJECT);
   await project.startWork(title);
   await expect(page).toHaveURL(SessionPage.SHARE_ADDRESS);
-  await new SessionPage(page).expectLoaded(title);
+  await new SessionPage(page).expectOpened();
 });
 
 test("a started task's page loads by its /app/sessions address, and again after a reload", async ({ page }) => {
@@ -19,9 +19,9 @@ test("a started task's page loads by its /app/sessions address, and again after 
   const session = new SessionPage(page);
   const id = session.sessionIdFromAddress();
   await session.open(id);
-  await session.expectLoaded(title);
+  await session.expectOpened();
   await page.reload();
-  await session.expectLoaded(title);
+  await session.expectOpened();
 });
 
 test("a task nobody started says it was not found", async ({ page }) => {

@@ -1,67 +1,8 @@
-import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "./fixtures.js";
+
+import { expect, test } from "./fixtures.js";
 import { PROJECT, ProjectPage } from "./pages/index.js";
 
-// Batch 1204U: a task waiting at plan approval. Requirements and design are approved (v1); the plan is v2, not approved yet, and v1 is one press away. Each document has DIFFERENT content, so one panel
-// showing another's text fails the test. The shapes are what Cloud serves at /v1/web/tasks/<id>/documents/<name> (workPlan in packages/cloud-server/src/work-reads.ts).
-const cards = JSON.parse(readFileSync("tests/fixtures/code-decision-cards.json", "utf8")) as { views: Record<string, unknown> };
-const claim = (id: string, then: string) => ({ id, title: then, criteria: [{ id, when: "", then, taskIds: [] }] });
-const base = { taskId: "x", current: true, notChanging: [] as string[], files: [] as string[], risks: [] as string[], cited: [] as string[] };
-const REQUIREMENTS = { ...base, document: "requirements", version: 1, approved: true, summary: { headline: "What you asked for", checks: [] }, requirements: [
-  { id: "1", title: "A charge that times out is tried again", criteria: [{ id: "1.1", when: "a charge times out", then: "it is tried again, up to three times", taskIds: [] }, { id: "1.2", when: "the third try fails", then: "the customer sees the failure", taskIds: [] }] },
-  claim("2", "A payment is never charged twice"),
-] };
-const DESIGN = { ...base, document: "design", version: 1, approved: true, summary: { headline: "Retry with a growing wait", checks: [] }, requirements: [
-  claim("1", "The wait before each retry doubles: one second, two, four"), claim("2", "One idempotency key rides along on every retry"),
-], files: ["src/retry.ts", "src/charge.ts"], notChanging: ["The refund flow stays as it is."], risks: ["A slow gateway could hold a retry open for a long time."] };
-const checkPlan = [
-  { id: "retry-unit", label: "Retry unit tests", does: "runs the retry tests", direction: "should fail now and pass after the change", builtin: false, claims: ["1"] },
-  { id: "key-unit", label: "Idempotency key test", does: "charges twice with one key", direction: "should fail now and pass after the change", builtin: false, claims: ["2"] },
-  { id: "lint", label: "Lint", does: "runs the linter", builtin: true, claims: [] },
-];
-const PLAN_V2 = { ...base, document: "plan", version: 2, versions: [1, 2], approved: false, summary: { headline: "Add bounded retries to charges", checks: ["Retry unit tests", "Idempotency key test", "Lint"] }, checkPlan,
-  requirements: [claim("1", "A charge that times out is tried again, three times at most"), claim("2", "A payment is never charged twice"), claim("3", "Every retry is logged")],
-  steps: [{ title: "Add the retry loop", description: "src/retry.ts" }, { title: "Carry the idempotency key", description: "src/charge.ts" }, { title: "Cover both with tests" }], files: ["src/retry.ts", "src/charge.ts", "tests/retry.test.ts"] };
-const PLAN_V1 = { ...base, document: "plan", version: 1, versions: [1, 2], approved: false, summary: { headline: "Add bounded retries to charges", checks: ["Retry unit tests"] }, checkPlan: checkPlan.slice(0, 1),
-  requirements: [claim("1", "A charge that times out is tried again"), claim("2", "A payment is never charged twice")], steps: [{ title: "Add the retry loop" }], files: ["src/retry.ts"] };
-const artifacts = ["requirements", "design", "plan"].map((type, index) => ({ id: type + "-1", type, version: 1, sha256: String(index).repeat(64), producer: "planner", objectKey: "fixtures/" + type + ".md", createdAt: "2026-12-04T12:00:00.000Z" }));
-
-async function setUp(page: Page): Promise<() => string> {
-  let taskId = "";
-  await page.route(/\/sessions\/ses_[0-9a-z]{20}$/u, async (route) => {
-    if (route.request().method() !== "GET") { await route.continue(); return; }
-    const response = await route.fetch(), body = (await response.json()) as { session: { body: { task: { taskId: string; workflow?: Record<string, unknown> } } } };
-    const task = body.session.body.task;
-    taskId = task.taskId;
-    task.workflow = { ...(task.workflow ?? {}), stage: "PLAN_REVIEW", state: "WAITING", artifacts };
-    await route.fulfill({ response, json: body });
-  });
-  await page.route(/\/v1\/web\/decisions$/u, (route) => { const card: unknown = JSON.parse(JSON.stringify(cards.views["approve_plan"]).replaceAll("11111111-1111-4111-8111-111111111111", taskId === "" ? "11111111-1111-4111-8111-111111111111" : taskId)); return route.fulfill({ json: card }); });
-  await page.route(/\/tasks\/[^/]+\/documents\/requirements(\?.*)?$/u, (route) => route.fulfill({ json: REQUIREMENTS }));
-  await page.route(/\/tasks\/[^/]+\/documents\/design(\?.*)?$/u, (route) => route.fulfill({ json: DESIGN }));
-  await page.route(/\/tasks\/[^/]+\/documents\/plan(\?.*)?$/u, (route) => route.fulfill({ json: new URL(route.request().url()).searchParams.get("version") === "1" ? PLAN_V1 : PLAN_V2 }));
-  return () => taskId;
-}
-
-test("each details section shows its own document", async ({ page }, testInfo) => {
-  test.setTimeout(150_000);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await setUp(page);
-  await new ProjectPage(page).open(PROJECT);
-  await new ProjectPage(page).startWork(`Task views ${String(Date.now())}`);
-  const url = page.url().split("#")[0]!;
-  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(name + ".png") });
-
-  await page.goto(url + "?view=details&legacy=1");
-  for (const [name, text, absent] of [["requirements", "it is tried again, up to three times", "src/retry.ts"], ["design", "The wait before each retry doubles", "it is tried again, up to three times"]] as const) {
-    const section = page.getByTestId("section-" + name);
-    await section.locator("summary").click();
-    await expect(section.getByText(text, { exact: false })).toBeVisible();
-    await expect(section.getByText(absent, { exact: false })).toHaveCount(0);
-    await section.scrollIntoViewIfNeeded();
-    await shot("details-" + name);
-  }
-});
+// Batch 1204U's per-document sections lived on the older details page, which is deleted (owner 12-13); the start box checks below remain.
 
 test("the start box stays where it is while the options and the estimate open (G1204-119)", async ({ page }, testInfo) => {
   test.setTimeout(150_000);

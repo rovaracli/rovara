@@ -9,11 +9,9 @@ import { liveTile, sessionView, type CodeTask } from "../../packages/cloud-serve
 import { readTask, workRow } from "../../packages/ui/src/api/work.js";
 import { endedWords } from "../../packages/ui/src/api/ended-words.js";
 import { endingWord, taskEnding } from "../../packages/ui/src/api/task-ending.js";
-import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { rowDetail } from "../../packages/ui/src/screens/work/WorkPreviewList.js";
 import { WorkRowStatus } from "../../packages/ui/src/screens/work/WorkRowStatus.js";
 import { SessionHeader } from "../../packages/ui/src/screens/session/SessionHeader.js";
-import { TaskEndedNotice } from "../../packages/ui/src/screens/session/TaskEndedNotice.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { TaskSlotsProvider } from "../../packages/ui/src/screens/session/task-slots.js";
 import { SessionTile } from "../../packages/ui/src/screens/live/SessionTile.js";
@@ -44,7 +42,7 @@ const codeTask = (patch: Record<string, unknown>): CodeTask => taskFixture({ tit
 const sessionOf = (task: CodeTask) => SessionViewReaderSchema.parse(sessionView({ sessionId: SESSION_FIXTURE_ID, taskId: task.taskId, project: task.project, owner: sessionPerson, startedBy: sessionPerson, createdAt: task.createdAt, revision: 1 }, task, sessionPerson, "https://cell.example"));
 
 describe("a task's ending has one word on every surface", () => {
- it.each(CASES)("$name reads $word in the rule, the Work list, the page header and the notice", ({ patch, word }) => {
+ it.each(CASES)("$name reads $word in the rule, the Work list and the page header", ({ patch, word }) => {
   const task = codeTask(patch), read = readTask(task)!, row = workRow(read, undefined, now), session = sessionOf(task);
   const seen: Record<string, string> = {};
   // The rule itself, for the task read and for the session's own read (the page).
@@ -54,12 +52,8 @@ describe("a task's ending has one word on every surface", () => {
   seen["row need"] = row.need ?? "";
   { const view = inPage(h(WorkRowStatus, { row })); seen["row chip"] = screen.getByRole("img").getAttribute("aria-label") ?? ""; view.unmount(); }
   seen["row detail"] = rowDetail(row).split(" · ")[0]!;
-  // The card (the quiet step of the peek) starts with the word.
-  { const view = inPage(h(QuietCard, { row, decisionsError: undefined, wide: true })); seen["card"] = (screen.getByTestId("decision-quiet").textContent ?? "").match(/^(Failed|Stopped)/u)?.[1] ?? "(none)"; view.unmount(); }
   // The page header's chip.
   { const view = inPage(h(SessionHeader, { session, onAction: () => undefined })); seen["header chip"] = within(screen.getByTestId("session-status")).getAllByRole("img")[0]!.getAttribute("aria-label") ?? ""; view.unmount(); }
-  // The notice at the top of the page: "This task failed" / "This task stopped".
-  { const ending = taskEnding(session.status, session.body.kind === "task" ? session.body.task : undefined)!; const view = inPage(h(TaskEndedNotice, { ending, hasThread: false, actions: undefined, limit: undefined, mayAnswer: true, onCheck: () => undefined })); seen["notice"] = (screen.getByTestId("task-ended-notice").textContent ?? "").match(/This task (failed|stopped)/u)?.[1]?.replace(/^./u, c => c.toUpperCase()) ?? "(none)"; view.unmount(); }
   expect(seen, JSON.stringify(seen)).toEqual(Object.fromEntries(Object.keys(seen).map(key => [key, word])));
  });
 

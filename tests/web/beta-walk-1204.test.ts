@@ -6,30 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { DecisionCardsViewReaderSchema, SessionViewReaderSchema, type ActivityEvent, type ActivityOperation } from "@agentx/contracts/web";
+import { DecisionCardsViewReaderSchema, type ActivityEvent, type ActivityOperation } from "@agentx/contracts/web";
 import { readFileSync } from "node:fs";
 import { appRoutes } from "../../packages/ui/src/routes.js";
 import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { readDecisions, type ReadDecision } from "../../packages/ui/src/api/decisions.js";
 import { readTask, taskStepRows, failedSections, workRow, GROUPS as WORK_GROUPS } from "../../packages/ui/src/api/work.js";
-import { QuietCard } from "../../packages/ui/src/screens/work/TaskPane.js";
 import { nextWords } from "../../packages/ui/src/text/task-words.js";
 import { stageLineWords, promptWords, routeSwitchWords, routedModelName, plainEventText, plainNote } from "../../packages/ui/src/screens/session/stream/rail-words.js";
 import { costLine, SPEND_UPDATING_WORDS } from "../../packages/ui/src/screens/session/stream/StreamCostLine.js";
-import { activitySummary, taskHistory } from "../../packages/ui/src/screens/session/TaskSideCards.js";
 import { steerLookup, steerLead } from "../../packages/ui/src/screens/session/stream/steer-lines.js";
 import { renderActivity } from "./support/live-activity.js";
-import { PlanDecisionView } from "../../packages/ui/src/screens/session/PlanDecisionView.js";
 import { SessionControls } from "../../packages/ui/src/screens/session/SessionControls.js";
-import { Workspace } from "../../packages/ui/src/screens/session/Workspace.js";
 import { TaskPageBoundary } from "../../packages/ui/src/screens/session/task-page-policy.js";
 import { DecisionCard, type DecisionCardActions } from "../../packages/ui/src/design/DecisionCard.js";
-import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
 import { Announcer } from "../../packages/ui/src/design/Announcer.js";
 import { SESSION_FIXTURE_ID } from "./support/session-fixture.js";
-import { draftWords } from "../../packages/ui/src/screens/session/MergeSection.js";
-import { workspaceFixture } from "./support/workspace-fixture.js";
 import { meFixture } from "./support/fixtures.js";
 import { messageFixture } from "./support/session-fixture.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -171,19 +164,6 @@ describe("G1204-10 the steps of a task that did not finish", () => {
  });
 });
 
-// ---- G1204-10: no "Plan decision" header without a decision ----
-const planOf = () => ({ version: 2, approved: false, headline: "Retry failed payments", checks: [], estimate: undefined, runLimitUsd: undefined, requirements: [], tasks: [], questions: [] });
-describe("G1204-10 the Plan decision header", () => {
- const draw = (state: Parameters<typeof PlanDecisionView>[0]["state"], plan: ReturnType<typeof planOf> | undefined) => renderUi(h(MemoryRouter, null, h(MantineAppearance, null, h(PlanDecisionView, { taskTitle: "Fix refunds", plan, state, decisionSlot: h("p", null, "decide here") }))));
- it("is not drawn while there is no plan to decide on", () => {
-  for (const state of ["not-written", "failed"] as const) { const ui = draw(state, undefined);expect(document.body.textContent).not.toContain("Plan decision");ui.unmount(); }
- });
- it("is drawn when a decision is waiting", () => {
-  draw("ready", planOf());
-  expect(document.body.textContent).toContain("Plan decision");
- });
-});
-
 // ---- G1204-11: no internals in "What the agent is doing" ----
 describe("G1204-11 plain lines for prompts and model routes", () => {
  it("says a prompt in one plain line", () => {
@@ -283,60 +263,6 @@ describe("a person's message to the agent in Activity", () => {
   // Rovara's own prompt is as before: a plain line and a folded technical detail.
   expect(log.querySelector('[data-kind="given"]')!.textContent).toContain("Rovara gave the agent its instructions.");
   expect(log.textContent).not.toContain("Priya told the agent");
- });
-});
-
-// ---- G1204-12: the Activity count ----
-describe("G1204-12 the Activity summary counts what it lists", () => {
- const event = (seq: number, taskItemId?: string) => ({ seq, at: "2026-12-04T10:00:00.000Z", kind: "status", text: "line " + String(seq), taskItemId, attempt: undefined });
- it("counts the history lines (the events that belong to no plan task), and says when it lists the newest few", () => {
-  expect(activitySummary([])).toBe("Milestones appear here");
-  expect(activitySummary([event(1), event(2, "t1"), event(3, "t1")])).toBe("1 milestone");
-  expect(activitySummary([event(1), event(2), event(3, "t1")])).toBe("2 milestones");
-  const many = Array.from({ length: 30 }, (_, index) => event(index));
-  expect(activitySummary(many)).toBe("Latest 8 of 30 milestones");
-  expect(taskHistory(many).shown).toHaveLength(8);
-  // Nothing is claimed for events that are drawn elsewhere.
-  expect(activitySummary([event(1, "t1"), event(2, "t1")])).toBe("Milestones appear here");
- });
-});
-
-// ---- G1204-04: the merge lock for a draft pull request ----
-const HEAD = "a".repeat(40);
-const PR = { repository: "acme/payments", number: 42, url: "https://github.com/acme/payments/pull/42", state: "open" as const };
-const tracked = (patch: Record<string, unknown>) => ({ orgId: "org_aaaaaaaaaaaaaaaaaaaa", taskId: TASK, repositoryId: "acme/payments", number: 42, version: 1, headSha: HEAD, draft: false, state: "open", baseBranch: "main", ci: "passing", ciBasis: "required", checksEverSeen: true, failingChecks: [], review: "approved", branch: "up_to_date", headByRovara: true, nudges: { count: 0 }, syncs: { day: "2026-12-04", count: 0 }, decisionDigest: "b".repeat(64), observedAt: "2026-12-04T10:00:00.000Z", ...patch });
-function mountMerge(task: Record<string, unknown>, readiness: unknown) {
- const session = SessionViewReaderSchema.parse(workspaceFixture({}, task));
- const f = fakeHost(async request => {
-  if (request.path === "/v1/app/me") return { status: 200, body: { developer: { id: "a1".repeat(32), name: "Ana", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "team" }, identities: [] } };
-  if (/\/sessions\/[^/]+$/u.test(request.path) && request.method === "GET") return { status: 200, body: { session } };
-  if (/\/merge$/u.test(request.path) && request.method === "GET") return { status: 200, body: readiness };
-  return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
- }), query = createQueryClient();
- const router = createMemoryRouter([{ path: "*", element: h("main", {}, h("h1", {}, "Fix refunds"), h(TaskPageBoundary, { children: h(Workspace, { session }) })) }], { initialEntries: ["/app/sessions/" + SESSION_FIXTURE_ID] });
- renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(RouterProvider, { router }) }) }));
-}
-describe("G1204-04 the merge lock", () => {
- const heads = [{ repositoryId: "acme/payments", number: 42, headSha: HEAD }];
- const view = { mayMerge: true, ready: false, risk: "low", heads, pullRequests: [{ repositoryId: "acme/payments", number: 42, url: PR.url }] };
- it("says the pull request is still a draft, and never talks of blocked results when nothing is blocked", async () => {
-  mountMerge({ status: "SUCCEEDED", merge: { ready: false }, pullRequests: [PR], mergeTracking: [tracked({ draft: true })] }, view);
-  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("The pull request is still a draft."));
-  const region = screen.getByRole("region", { name: "Merge" });
-  expect(region.textContent).toContain("Rovara marks it ready for review when its checks pass");
-  expect(region.textContent).toContain("Unlocks when the pull request is marked ready for review.");
-  expect(region.textContent).not.toContain("blocked result");
- });
- it("G1204-53 says Rovara takes the pull request out of draft soon once the checks and reviews have passed, and keeps the old words otherwise", () => {
-  expect(draftWords(1, true)).toBe("The pull request is still a draft. Rovara takes it out of draft in a few minutes, once its final checks are recorded.");
-  expect(draftWords(2, true)).toBe("2 pull requests are still drafts. Rovara takes them out of draft in a few minutes, once its final checks are recorded.");
-  expect(draftWords(1)).toContain("Rovara marks it ready for review when its checks pass");
- });
- it("keeps the blocked-results sentence where something above is blocked", async () => {
-  mountMerge({ status: "SUCCEEDED", merge: { ready: false }, pullRequests: [PR], mergeTracking: [tracked({ ci: "failing", failingChecks: ["refund test"] })] }, view);
-  await waitFor(() => expect(screen.getByRole("region", { name: "Merge" }).textContent).toContain("Unlocks when every blocked result above is resolved."));
-  const region = screen.getByRole("region", { name: "Merge" });
-  expect(region.textContent).not.toContain("still a draft");
  });
 });
 
@@ -474,19 +400,6 @@ describe("a failed task says it failed, in the row, the card and the header", ()
   expect(fresh("FAILED")).toMatchObject({ group: "you", need: "Stopped" });
   expect(fresh("INTERRUPTED", "RUNNING")).toMatchObject({ group: "you", need: "Stopped", line: "Open it to continue or close it" });
   expect(fresh("RUNNING")).toMatchObject({ group: "you", need: "Stopped" });
- });
- it("gives a failed card the page notice's next step, with no promise of a continue button", () => {
-  const row = rowFor("FAILED", { stage: "IMPLEMENT", state: "RUNNING" });
-  const text = (withSession: boolean, wide: boolean) => { const view = renderUi(h(QuietCard, { row: { ...row, task: { ...row.task, sessionId: withSession ? "ses_aaaaaaaaaaaaaaaaaaaa" : undefined } }, decisionsError: undefined, wide })); const out = screen.getByTestId("decision-quiet").textContent ?? ""; view.unmount(); return out; };
-  expect(text(false, true)).toContain("Failed 20d ago");
-  expect(text(false, true)).toContain("Rovara could not finish this task. Start a new task if you still need this done.");
-  expect(text(true, true)).toContain("Close it or start a new task, from the actions above.");
-  for (const out of [text(false, true), text(true, true), text(true, false)]) expect(out).not.toMatch(/continue it in your tool|nobody has picked it up/u);
-  // A stopped task without a session offers no button either; with a session it keeps its wording.
-  const stopped = rowFor("RUNNING", { stage: "IMPLEMENT", state: "BLOCKED" });
-  const stoppedText = (sessionId: string | undefined) => { const view = renderUi(h(QuietCard, { row: { ...stopped, task: { ...stopped.task, sessionId } }, decisionsError: undefined, wide: true })); const out = screen.getByTestId("decision-quiet").textContent ?? ""; view.unmount(); return out; };
-  expect(stoppedText(undefined)).toContain("Start a new task if you still need this done.");
-  expect(stoppedText("ses_aaaaaaaaaaaaaaaaaaaa")).toContain("Close it or continue it in your tool, from the actions above.");
  });
 });
 

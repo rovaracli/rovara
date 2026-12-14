@@ -6,12 +6,9 @@ import { screen } from "@testing-library/react";
 import { PLANNING_REST_LINE, isPricedFromPlanText, planEstimateWords, planningEstimateWords, memberPreview, plannedOnly, parsePreviewV2, restrictPreviewV2 } from "@agentx/contracts/web";
 import { PlanChoices } from "../../packages/ui/src/design/PlanChoices.js";
 import { initialPick } from "../../packages/ui/src/api/plan-pick.js";
-import { PlanTab } from "../../packages/ui/src/screens/session/PlanTab.js";
 import { StartEstimateComparison, quoteCostSummary, startRange } from "../../packages/ui/src/screens/project/StartEstimateComparison.js";
 import { MantineAppearance } from "../../packages/ui/src/design/MantineAppearance.js";
-import { AppHostProvider } from "../../packages/ui/src/host.js";
 import { renderUi } from "./support/render.js";
-import { fakeHost } from "./support/fake-host.js";
 import { h } from "./support/h.js";
 import { plannedQuoteFixture, quoteFixture } from "./support/start-preview-fixture.js";
 
@@ -50,37 +47,6 @@ it("the card's choices keep the older now / once you approve line for a whole-ta
  const text = screen.getByTestId("plan-choices").textContent ?? "";
  expect(text).toContain("Task limit: $1.00 now, $3.90 once you approve.");
  expect(text).not.toContain("Limit if you approve");
-});
-
-const taskOf = (cost: string | undefined, runLimitUsd: number, state = "WAITING") => ({
- taskId: "11111111-1111-4111-8111-111111111111",
- runEstimate: { lowUsd: 1.2, highUsd: 2.8, runLimitUsd, stopAtUsd: runLimitUsd, basis: "default", samples: 0 },
- workflow: { state, stage: "PLAN_REVIEW", planContent: "# Plan\n\nDo it.", artifacts: [], path: "FULL" },
- planOneScreen: cost === undefined ? undefined : { kind: "plan", label: "Plan to approve", title: "t", asked: "p", willDo: "a", requirements: [{ id: "1", text: "a", proof: "check", how: "Check: a.", baseExpectation: "none" }], requirementsMore: 0, requirementsTotal: 1, files: [], filesMore: 0, wontTouch: [], risk: { word: "Low", reason: "x" }, rows: { changes: "No file named", risk: "Low: x", cost }, nextStep: "n", characters: 10, fullCharacters: 10, tooBig: false },
-}) as never;
-const session = { you: { owner: false }, approvals: [], sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", anchors: [] } as never;
-function renderPlan(task: never) {
- const f = fakeHost(async () => ({ status: 404, body: {} }));
- return renderUi(h(AppHostProvider, { host: f.host, children: h(PlanTab, { session, task }) }));
-}
-it("the plan panel gives the plan's price and the limit if you approve while the plan waits (priced from the plan)", () => {
- renderPlan(taskOf("This plan: about $1.20 to $2.80, 20 to 45 minutes", 3.9));
- expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.getByTestId("plan-limit").textContent).toBe("Limit if you approve: $3.90.");
- expect(document.body.textContent).not.toContain("Estimated cost");
-});
-it("the plan panel calls it the task limit once the plan is no longer waiting for approval", () => {
- renderPlan(taskOf("This plan: about $1.20 to $2.80, 20 to 45 minutes", 3.9, "RUNNING"));
- expect(screen.getByTestId("plan-cost").textContent).toBe("This plan: about $1.20 to $2.80");
- expect(screen.queryByTestId("plan-limit")).toBeNull();
- expect(document.body.textContent).toContain("Task limit: $3.90");
-});
-it("the plan panel keeps the older words for a whole-task estimate", () => {
- renderPlan(taskOf("updated after planning: about $1.20 to $2.80, 20 to 45 minutes", 5.6));
- expect(document.body.textContent).toContain("Estimated cost: about $1.20 to $2.80");
- expect(document.body.textContent).toContain("Task limit: $5.60");
- expect(screen.queryByTestId("plan-cost")).toBeNull();
- expect(document.body.textContent).not.toContain("Limit if you approve");
 });
 
 it("the Start quote with build, test and review not included reads as planning only, for the owner and for a member's copy (which has no figure)", () => {

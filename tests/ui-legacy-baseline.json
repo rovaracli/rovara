@@ -128,10 +128,6 @@
       "rvClassNames": 4,
       "cssImports": 0
     },
-    "packages/ui/src/design/StepRail.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/design/Switch.tsx": {
       "rvClassNames": 5,
       "cssImports": 0
@@ -360,10 +356,6 @@
       "rvClassNames": 17,
       "cssImports": 2
     },
-    "packages/ui/src/screens/answers/TaskAnswers.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/company-admin-read/CompanyAuditReadScreen.tsx": {
       "rvClassNames": 24,
       "cssImports": 0
@@ -450,14 +442,6 @@
     },
     "packages/ui/src/screens/home/TeammateWelcome.tsx": {
       "rvClassNames": 6,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/inbox/InboxAttention.tsx": {
-      "rvClassNames": 12,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/inbox/InboxPreviewScreen.tsx": {
-      "rvClassNames": 12,
       "cssImports": 1
     },
     "packages/ui/src/screens/live/SessionTile.tsx": {
@@ -656,14 +640,6 @@
       "rvClassNames": 4,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/BuildStep.tsx": {
-      "rvClassNames": 10,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/ChainSections.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/ChangesTab.tsx": {
       "rvClassNames": 2,
       "cssImports": 0
@@ -680,20 +656,8 @@
       "rvClassNames": 15,
       "cssImports": 1
     },
-    "packages/ui/src/screens/session/Composer.tsx": {
-      "rvClassNames": 18,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/Conversation.tsx": {
-      "rvClassNames": 22,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/CriterionRow.tsx": {
       "rvClassNames": 25,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/DecisionsCard.tsx": {
-      "rvClassNames": 6,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/DesignActions.tsx": {
@@ -708,18 +672,6 @@
       "rvClassNames": 2,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/EarlySignal.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/EvidenceTab.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/FixWithAgentPanel.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/LessonsUsedCard.tsx": {
       "rvClassNames": 9,
       "cssImports": 1
@@ -732,30 +684,6 @@
       "rvClassNames": 5,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/MergeSection.tsx": {
-      "rvClassNames": 47,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/ModelFallbackNotes.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/MoneyBanners.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/NoChangeSection.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PeoplePanel.tsx": {
-      "rvClassNames": 17,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PipelineTab.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/PlanChangeFrame.tsx": {
       "rvClassNames": 6,
       "cssImports": 0
@@ -764,49 +692,13 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/PlanDecisionView.tsx": {
-      "rvClassNames": 13,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/session/PlanRevisionView.tsx": {
-      "rvClassNames": 6,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PlanStartReceiptView.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PlanTab.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/PrFeedbackCard.tsx": {
       "rvClassNames": 42,
       "cssImports": 1
     },
-    "packages/ui/src/screens/session/ProofStep.tsx": {
-      "rvClassNames": 13,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PullRequestCard.tsx": {
-      "rvClassNames": 5,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/PullRequestTab.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/QuestionTabs.tsx": {
       "rvClassNames": 33,
       "cssImports": 1
-    },
-    "packages/ui/src/screens/session/RequestStep.tsx": {
-      "rvClassNames": 10,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/ReviewChoices.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
     },
     "packages/ui/src/screens/session/SecondReviewAck.tsx": {
       "rvClassNames": 3,
@@ -820,83 +712,15 @@
       "rvClassNames": 15,
       "cssImports": 3
     },
-    "packages/ui/src/screens/session/SessionScreen.tsx": {
-      "rvClassNames": 38,
-      "cssImports": 2
-    },
-    "packages/ui/src/screens/session/SpecStep.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/SteerBox.tsx": {
-      "rvClassNames": 12,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TalkCommentEditRecoveryView.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TalkCommentProvenanceView.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TalkOutcomeView.tsx": {
-      "rvClassNames": 8,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/TalkParts.tsx": {
       "rvClassNames": 11,
       "cssImports": 1
-    },
-    "packages/ui/src/screens/session/TalkPlanChangeHandoffView.tsx": {
-      "rvClassNames": 14,
-      "cssImports": 0
     },
     "packages/ui/src/screens/session/TalkQuestionRecoveryView.tsx": {
       "rvClassNames": 22,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/TaskActions.tsx": {
-      "rvClassNames": 9,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskBudgetPauseView.tsx": {
-      "rvClassNames": 9,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskCaptureViewer.tsx": {
-      "rvClassNames": 27,
-      "cssImports": 1
-    },
-    "packages/ui/src/screens/session/TaskCheckOutcomeView.tsx": {
-      "rvClassNames": 10,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/TaskCloseProgressStatusView.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskContinuationRefusalView.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskControlsReadRecoveryView.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskDecisionsReadRecoveryView.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskDecisionsUnavailableView.tsx": {
-      "rvClassNames": 1,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskDiagnosisResultStatusView.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskDraftReturnView.tsx": {
       "rvClassNames": 2,
       "cssImports": 0
     },
@@ -904,32 +728,8 @@
       "rvClassNames": 6,
       "cssImports": 2
     },
-    "packages/ui/src/screens/session/TaskEvidenceRequirementGapsView.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskHeldStatesView.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskRunningProgressView.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/session/TaskSessionControlOutcomeView.tsx": {
       "rvClassNames": 2,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskSideCards.tsx": {
-      "rvClassNames": 7,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskSiteNoticeView.tsx": {
-      "rvClassNames": 11,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/session/TaskStartReceiptView.tsx": {
-      "rvClassNames": 10,
       "cssImports": 0
     },
     "packages/ui/src/screens/session/UnderstandQuestions.tsx": {
@@ -940,17 +740,9 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/session/merge-parts.tsx": {
-      "rvClassNames": 4,
-      "cssImports": 1
-    },
     "packages/ui/src/screens/session/stream/SessionStreamScreen.tsx": {
       "rvClassNames": 0,
       "cssImports": 2
-    },
-    "packages/ui/src/screens/session/task-capture-evidence.tsx": {
-      "rvClassNames": 2,
-      "cssImports": 0
     },
     "packages/ui/src/screens/session/task-marks.tsx": {
       "rvClassNames": 2,
@@ -1036,14 +828,6 @@
       "rvClassNames": 1,
       "cssImports": 0
     },
-    "packages/ui/src/screens/work/TaskPane.tsx": {
-      "rvClassNames": 54,
-      "cssImports": 2
-    },
-    "packages/ui/src/screens/work/WorkPeek.tsx": {
-      "rvClassNames": 3,
-      "cssImports": 0
-    },
     "packages/ui/src/screens/work/WorkPreviewList.tsx": {
       "rvClassNames": 8,
       "cssImports": 0
@@ -1054,10 +838,6 @@
     },
     "packages/ui/src/screens/work/queue-preview.tsx": {
       "rvClassNames": 20,
-      "cssImports": 0
-    },
-    "packages/ui/src/screens/work/work-read-cards.tsx": {
-      "rvClassNames": 1,
       "cssImports": 0
     },
     "packages/ui/src/shell/AccountMenu.tsx": {

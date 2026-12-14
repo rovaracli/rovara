@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useId } from "react";
 import { NavLink, useMatch } from "react-router";
 import { ActionIcon, Badge, Box, Group, NavLink as MantineNavLink, ScrollArea, Skeleton, Stack, Text } from "@mantine/core";
-import { FolderGit2, FolderPlus, House, Inbox, ListTodo, Workflow } from "lucide-react";
+import { FolderGit2, FolderPlus, House, ListTodo, Workflow } from "lucide-react";
 import type { ReadAppNav } from "@agentx/contracts/web";
 import { paths } from "../paths.js";
 import { MantineAppearance } from "../design/MantineAppearance.js";
@@ -9,12 +9,10 @@ import { VisibleText, visibleText } from "../design/VisibleText.js";
 import { StatusDot, ToneDot } from "../design/StatusDot.js";
 import { useHome } from "../api/home.js";
 import { useAppHost } from "../host.js";
-import { useInboxBadge } from "../api/inbox.js";
-import { ApiError } from "../api/errors.js";
 import { tasksUnread } from "../api/needs-you.js";
 import { useToday } from "../api/today.js";
 import { useWorkTasks, workRow } from "../api/work-read.js";
-import { homeCountWords, inboxCountShown, inboxCountWords } from "./count-words.js";
+import { homeCountWords } from "./count-words.js";
 import { AGENT_DIRECTORY_OFFERED } from "./agent-directory-gate.js";
 import { AccountMenu } from "./AccountMenu.js";
 import { NewSessionLink } from "./NewSessionLink.js";
@@ -29,7 +27,7 @@ export function Sidebar(props: SidebarProps) {
 }
 
 function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DIRECTORY_OFFERED, collapsed = false, currentProject }: SidebarProps) {
- const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), inbox = useInboxBadge(), host = useAppHost(), web = host.kind === "web";
+ const projectsHeading = useId(), workHeading = useId(), sharedHeading = useId(), host = useAppHost(), web = host.kind === "web";
  // The one "Needs you" number (one-plan 7.4): Today's own list, from the same task-list read, so the badge and the page can never disagree. Another host keeps Code's own total.
  const { count, tasks: needTasks } = useToday(web), home = useHome(!web && nav.homeCount === undefined);
  const unchecked = web && tasksUnread(needTasks);
@@ -43,16 +41,11 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
   const timer = setInterval(() => { retryNeeds(); }, SIDEBAR_RETRY_MS);
   return () => { clearInterval(timer); };
  }, [unchecked]);
- const unread = inbox.data?.unread ?? 0;
- // A refusal (signed out, or access to the inbox ended) is an answer, not a passing failure: it never keeps the link.
- const refusedInbox = inbox.error instanceof ApiError && (inbox.error.status === 401 || inbox.error.status === 403);
  const navigateProps = onNavigate === undefined ? {} : { onClick: onNavigate };
- // One-plan C.3: two daily places, Today and Tasks. The Inbox (unread updates, not decisions) stays while Code serves one, until Today can act on its rows.
+ // One-plan C.3: two daily places, Today and Tasks. The Inbox item and page are deleted (owner 12-13): Today is the one "Needs you" list.
  const primary = [
   { name: "Today", label: !homeKnown ? "Today" : unchecked && shownHome === 0 ? "Today, couldn't check what needs you" : `Today, ${String(shownHome)} need${shownHome === 1 ? "s" : ""} you`, hint: homeKnown ? homeCountWords(shownHome) : undefined, to: paths.home, icon: House, count: shownHome },
   { name: "Tasks", label: "Tasks", hint: undefined, to: paths.live, icon: ListTodo, count: 0 },
-  // The link stays while the badge read is on its way and when it failed for a passing reason: only Code saying it has no inbox, or refusing this person, removes it (G1204-77).
-  ...(inbox.data?.available === true || (inbox.isError && !refusedInbox) || inbox.isLoading ? [{ name: "Inbox", label: inbox.data?.available === true ? `Inbox, ${inboxCountShown(unread)} unread` : "Inbox", hint: inbox.data?.available === true ? inboxCountWords(unread) : undefined, to: paths.inbox, icon: Inbox, count: unread }] : []),
  ];
  if (collapsed) return <Stack component="nav" aria-label="Workspace shortcuts" gap={4}>
   {primary.map(item => <Shortcut key={item.to} to={item.to} label={item.label} icon={item.icon} {...navigateProps} />)}
@@ -64,8 +57,8 @@ function WorkspaceNavigation({ nav, onNavigate, agentDirectoryOffered = AGENT_DI
     <Stack gap={3} className="rv-sidebar-primary">
      {primary.map(item => <MantineNavLink key={item.to} component={NavLink} to={item.to} end={item.to === paths.home}
       aria-label={item.label} label={item.name} leftSection={<item.icon {...iconProps} />} {...navigateProps}
-      rightSection={item.name === "Today" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Today" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 || item.name === "Inbox" ? <Badge variant="light" size="sm" display={item.count === 0 ? "none" : undefined}
-       {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })} {...(item.name === "Inbox" ? { "data-testid": "inbox-badge" } : {})}>{item.name === "Inbox" && item.count > 0 ? inboxCountShown(item.count) : item.count || ""}</Badge> : undefined} />)}
+      rightSection={item.name === "Today" && !homeKnown ? <Skeleton h={18} w={18} circle aria-hidden="true" data-testid="home-count-loading" /> : item.name === "Today" && unchecked && item.count === 0 ? <Badge variant="light" color="gray" size="sm" role="img" aria-label="Couldn't check what needs you" title="Couldn't check what needs you">?</Badge> : item.count > 0 ? <Badge variant="light" size="sm"
+       {...(item.hint === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": item.hint })}>{item.count || ""}</Badge> : undefined} />)}
     </Stack>
     <Stack component="section" aria-labelledby={projectsHeading} gap={4}>
      <Group px="xs" mih={26} justify="space-between" wrap="nowrap">

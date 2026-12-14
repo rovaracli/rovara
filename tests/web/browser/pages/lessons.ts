@@ -9,20 +9,18 @@ export async function setLessons(page: Page, on: boolean): Promise<void> {
   expect(answer.status()).toBe(200);
 }
 
-/** The lessons screens (DEC 231): the Work inbox's batch row and card, the project's Lessons page, and Lessons used on the task page. */
+/** The lessons screens (DEC 231): the Work inbox's batch row and card, the project's Lessons page. */
 export class LessonsPage {
   readonly page: Page;
   readonly batch: Locator;
   readonly results: Locator;
   readonly learned: Locator;
-  readonly used: Locator;
   readonly off: Locator;
   constructor(page: Page) {
     this.page = page;
     this.batch = page.getByTestId("lesson-batch");
     this.results = page.getByTestId("lesson-results");
     this.learned = page.getByTestId("lessons-page");
-    this.used = page.getByTestId("lessons-used");
     this.off = page.getByTestId("lessons-off");
   }
   /** The batch row of a project in Work's table (its status chip says Needs you). */
@@ -51,9 +49,5 @@ export class LessonsPage {
     await this.page.getByRole("tab", { name: /^Noticed/u }).click();
     if (!(await sources.isVisible())) await this.learned.getByText(/^Where Rovara learns from/u).click();
     return sources;
-  }
-  async openTask(taskId: string): Promise<void> {
-    // The older details page, which lists the lessons used; a task's own address now opens the task page (12-12), so this goes by the page's own address.
-    await this.page.goto(ROUTES.session(taskId) + "?view=details&legacy=1");
   }
 }

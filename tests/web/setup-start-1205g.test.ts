@@ -6,7 +6,6 @@ import { installationSettingsUrl } from "../../packages/ui/src/screens/onboardin
 import { wikiOffered } from "../../packages/ui/src/api/wiki.js";
 import { skillsOffered } from "../../packages/ui/src/api/skills.js";
 import { ApiError } from "../../packages/ui/src/api/errors.js";
-import { setupIsLate } from "../../packages/ui/src/screens/session/TaskSetupOverlay.js";
 
 describe("the GitHub App's settings link", () => {
   it("is the person's or the organization's own installation page, and nothing for a bad login", () => {
@@ -23,13 +22,6 @@ describe("the Wiki and Skills tabs on a later failed read", () => {
     expect(skillsOffered(failed(503))).toBe(true);
     expect(wikiOffered(failed(403))).toBe(false);
     expect(skillsOffered(failed(404))).toBe(false);
-  });
-});
-describe("a setup that takes longer than usual", () => {
-  it("is late after 8 minutes, not 3", () => {
-    expect(setupIsLate(4 * 60_000)).toBe(false);
-    expect(setupIsLate(7 * 60_000)).toBe(false);
-    expect(setupIsLate(8 * 60_000 + 1)).toBe(true);
   });
 });
 
