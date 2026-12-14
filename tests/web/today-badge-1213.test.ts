@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The 12-13 Today design, step C3: the one badge on "Today" and "new". The badge counts what waits for this person on Today (Needs you not hidden, plus an admin's projects that need an admin), is solid while something is new and
-// grey once it has all been seen; "new" is Code's own unread mark and clears after 2 s on screen or when the task is opened; the tab title carries the count only while something is new.
+// grey once it has all been seen; "new" is Code's own unread mark and clears after 2 s on screen or when the task is opened; the tab title says how many are new ("(1) Today · Rovara") only while something is new.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
@@ -152,13 +152,22 @@ describe("new", () => {
   expect(f.writes().map(request => request.path)).toEqual(["/v1/app/inbox/hide"]);
  });
 
- it("carries the count in the tab title only while something is new", async () => {
+ // Beta 12-14: the title said the whole total ("(37) Rovara"), the number the badge already carries, and never "Today".
+ it("says in the tab title how many are NEW, as '(1) Today · Rovara', only while something is new (not the total that waits)", async () => {
   fakeTime();
   mountToday({ rows, inbox: unread(), shell: true });
   await screen.findByRole("complementary");
-  await waitFor(() => { expect(document.title).toBe("(2) Rovara"); });
+  await within(sidebar()).findByRole("link", { name: "Today, 2 things need you, 1 new" });
+  await waitFor(() => { expect(document.title).toBe("(1) Today · Rovara"); });
   await settle(SEEN_AFTER_MS + 500);
   await waitFor(() => { expect(document.title).toBe("Rovara"); });
+ });
+ it("a standing pile with nothing new leaves the title alone", async () => {
+  fakeTime();
+  mountToday({ rows, inbox: [update(T(1), "needs_you", "Approve the plan", 4, { read: true }), update(T(2), "needs_you", "Answer a question", 8, { read: true })], shell: true });
+  await screen.findByRole("complementary");
+  await within(sidebar()).findByRole("link", { name: "Today, 2 things need you" });
+  expect(document.title).toBe("Rovara");
  });
 
  it("says '· 2 new' on the folded Recently done line, in plain text, and never in the sidebar", async () => {

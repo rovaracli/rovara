@@ -60,6 +60,8 @@ export interface Options {
  rows?: unknown[];
  /** Code's inbox list (updates). `"off"`: this install has no inbox (404). */
  inbox?: Update[] | "off";
+ /** Code's inbox page size: the list is cut into pages of this many, newest first, each with `nextCursor` (`c<offset>`) while more follow. Absent: one page of everything. */
+ inboxPageSize?: number;
  hidden?: Hidden[];
  /** `"off"`: Code has no hiding (501). */
  hiddenList?: "off";
@@ -90,6 +92,10 @@ export function mountToday(options: Options = {}) {
    if (options.inbox === "off") return ERROR(404, "REQUEST_FAILED", "Not found.");
    // Code's list leaves out what the person hid, except a limit stop (it keeps blocking).
    const shown = updates.filter(item => item.kind === "paused" || !hidden.some(entry => entry.id === item.id && activeAt(entry)));
+   if (options.inboxPageSize !== undefined) {
+    const query = new URLSearchParams(r.path.split("?")[1] ?? ""), cursor = query.get("cursor"), from = cursor === null ? 0 : Number(cursor.slice(1)), to = from + options.inboxPageSize;
+    return { status: 200, body: { items: shown.slice(from, to), ...(to < shown.length ? { nextCursor: "c" + String(to) } : {}), ...(from === 0 ? { unread: shown.filter(item => !item.read).length } : {}) } };
+   }
    return { status: 200, body: { items: shown, unread: shown.filter(item => !item.read).length } };
   }
   const setupMatch = /^\/v1\/app\/projects\/([^/]+)\/setup-status$/u.exec(r.path);

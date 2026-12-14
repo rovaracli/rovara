@@ -3,7 +3,7 @@
 // update Code keeps about its task: what can be hidden and whether it is new), the person's hidden list (what they snoozed or dismissed) and, for a person who administers something, the project notices.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useToday, type TodayRow } from "./today.js";
-import { useInboxList, type InboxRow } from "./inbox-read.js";
+import { useInboxList, useInboxOlder, type InboxRow } from "./inbox-read.js";
 import { activeHidden, hideActionsOf, hideTargetOf, sameTask, useHiddenInbox, type HiddenEntry, type HideRef, type HideTarget } from "./inbox-hide.js";
 import { useProjectNotices } from "./project-notices.js";
 
@@ -81,7 +81,11 @@ export function useTodayAttention(enabled: boolean, poll: boolean, administers: 
  // A snooze that has ended stops hiding its row: the clock is looked at every 30 s (and whenever a list is read again).
  const [clock, setClock] = useState(() => Date.now());
  useEffect(() => { if (!enabled) return undefined;const timer = setInterval(() => { setClock(Date.now()); }, 30_000);return () => { clearInterval(timer); }; }, [enabled]);
- const items = useMemo(() => inbox.data?.items ?? [], [inbox.data]);
+ const listed = useMemo(() => inbox.data?.items ?? [], [inbox.data]);
+ // Today (poll) looks further back for the update of a row the first page did not hold, so a finished row can be dismissed; the badge and the tab title never do.
+ const unpaired = poll && today !== undefined && [...today.needsYou, ...today.done].some(row => inboxOfRow(row, listed) === undefined);
+ const older = useInboxOlder(inbox.data, unpaired);
+ const items = useMemo(() => (older.data === undefined ? listed : [...listed, ...older.data]), [listed, older.data]);
  const live = useMemo(() => activeHidden(hiddenList.query.data?.items ?? [], clock), [hiddenList.query.data, clock]);
  return useMemo<TodayAttention>(() => {
   const hiddenOf = (row: TodayRow) => hiddenOfRow(row, live);

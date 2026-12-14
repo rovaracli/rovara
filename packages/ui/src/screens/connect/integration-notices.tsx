@@ -8,7 +8,7 @@
 // 2026-12-05 (Batch 1205E): ANY connected app missing a permission (Slack, Linear or GitHub) is a line, in Code's plain sentence when it sends one; with several apps the lines are compact; GitHub's button opens the installation settings page.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useNavigate } from "react-router";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQueries, useQuery } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../api/onboarding.js";
 import { useIntegrationsApi } from "../../api/integrations.js";
 import { ApiError } from "../../api/errors.js";
@@ -34,8 +34,12 @@ export interface IntegrationAction { kind: "slack" | "linear" | "github" | "conn
 export interface BrokenIntegration { key: string; app: PermissionApp; words: string; action: IntegrationAction }
 const GITHUB_CONNECT_PATH = "/app/onboard?step=github";
 
-/** How many of the company's projects are asked about their repositories (each asks once, then again when its answer is a minute old and the person comes back to the tab or the page remounts). */
-export const REPO_NOTICE_PROJECTS = 20;
+/**
+ * How many of the company's projects are asked about their repositories (each asks once, then again when its answer is a minute old and the person comes back to the tab or the page remounts).
+ * Beta 2026-12-14: twenty checklist reads (6 to 11 s each on a busy Code) ran next to Today's task list on every page open. Five is what the banner asks; the repository notice of a project past the first five
+ * needs Code to send it as a project notice (see Today's project notices), which is Code's change.
+ */
+export const REPO_NOTICE_PROJECTS = 5;
 /**
  * Beta 2026-12-04: the banner is on every page, and it asked for every project's checklist the moment the page opened (7 reads of 2.5 to 3.7 s together, next to Home's own reads). It needs them only to
  * say a repository moved, which no first paint waits for, so it asks after the page has settled and two projects at a time. A project Home's "Finish setting up" card already read (same query key) is not asked again.
@@ -88,8 +92,10 @@ function useIntegrationAttention(admin: boolean): { broken: BrokenIntegration[];
  useLogFailure("github", github);useLogFailure("slack", slack);useLogFailure("linear", linear);
  const nav = useNav(), checklist = useSetupChecklistApi();
  const projects = admin ? (nav?.projects ?? []).slice(0, REPO_NOTICE_PROJECTS).map(project => project.name) : [];
+ // Nothing is asked while the task list is being read: it is the slowest read of the page, and these reads would take Code's time from it.
+ const listBusy = useIsFetching({ queryKey: ["work", "tasks"] }) > 0;
  const asked = useStagedCount(projects.length, admin);
- const repositories = useQueries({ queries: projects.map((project, index) => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, staleTime: 60_000, enabled: admin && index < asked })) });
+ const repositories = useQueries({ queries: projects.map((project, index) => ({ queryKey: setupChecklistKey(project), queryFn: () => checklist.status(project), ...options, staleTime: 60_000, enabled: admin && !listBusy && index < asked })) });
  if (!admin) return { broken: [], settled: false };
  const broken: BrokenIntegration[] = [];
  for (const item of github.data?.installations ?? []) {

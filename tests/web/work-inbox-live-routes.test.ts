@@ -59,6 +59,16 @@ it("the real Work route mounts the rebuilt page (search box and the one Work tas
   expect(nav.querySelector('a[href="/app/inbox"]')).toBeNull();
  } finally { f.close(); }
 });
+// Beta 12-14: /app/tasks said "Not found" while the Tasks page lives at /app/live (the app's own words say "Tasks").
+it("/app/tasks redirects to the Tasks page at /app/live and keeps its query and fragment", async () => {
+ const suffix = "?filter=needs-someone#top";
+ const f = mount("/app/tasks" + suffix);
+ try {
+  await waitFor(() => expect(f.router.state.location.pathname).toBe("/app/live"));
+  expect(f.router.state.location.search + f.router.state.location.hash).toBe(suffix);
+  await screen.findByRole("searchbox", { name: "Search work" });
+ } finally { f.close(); }
+});
 it("the unlinked /app/previews/work address redirects to /app/live and keeps its query and fragment", async () => {
  const suffix = "?task=lessons%3Aweb&filter=needs-someone#top";
  const f = mount("/app/previews/work" + suffix);
