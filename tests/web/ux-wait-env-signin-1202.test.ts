@@ -17,7 +17,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe("the project page while its first read is on its way", () => {
   it("draws the page's own layout, and after 3 seconds says what it is waiting for", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const f = fakeHost(async request => request.path.endsWith("/overview") ? new Promise<never>(() => undefined) : { status: 200, body: { notices: [], next: "settled" } });
+    const f = fakeHost(async request => request.path.includes("/overview") ? new Promise<never>(() => undefined) : { status: 200, body: { notices: [], next: "settled" } });
     const query = createQueryClient();
     renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) })) }) }) }) }));
     expect(await screen.findByTestId("project-loading")).toBeTruthy();

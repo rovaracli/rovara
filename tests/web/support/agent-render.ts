@@ -26,7 +26,7 @@ export function renderAgents(options: { path?: string; profile?: ReturnType<type
   if (request.path.startsWith("/v1/app/live?")) return options.liveReply ? options.liveReply() : { status: 200, body: { tiles: options.live ?? [] } };
   if (request.path.startsWith("/v1/app/changes")) return { status: 200, body: { notices: [], next: "settled" } };
   if (request.path === "/v1/app/org/members") return { status: 200, body: { members: [{ developerId: agentPerson, name: "Priya", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }, { developerId: "b".repeat(64), name: "Arjun", role: "member", identities: ["cloud"], joinedAt: "2026-10-23T12:00:00.000Z" }] } };
-  const project = /^\/v1\/app\/projects\/([^/]+)\/overview$/u.exec(request.path)?.[1];
+  const project = /^\/v1\/app\/projects\/([^/]+)\/overview(?:\?.*)?$/u.exec(request.path)?.[1];
   if (project !== undefined) return options.overview?.(project) ?? { status: 200, body: projectFixture({ project: { ...projectFixture().project, name: project, ...(options.projectStatus === undefined ? {} : { status: options.projectStatus }) } }) };
   if (request.path === "/v1/app/projects") return { status: 200, body: { projects: ["payments", "checkout"].map(name => ({ name, status: options.projectStatus ?? "active", latestRevision: 1, repositories: [], myRole: options.projectRole ?? "contributor", setup: { status: "ready" } })) } };
   return options.reply?.(request) ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };

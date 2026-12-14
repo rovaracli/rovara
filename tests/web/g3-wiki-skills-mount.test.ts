@@ -61,7 +61,7 @@ function mount(options: Options = {}) {
   if (path === "/v1/app/nav") return json(200, nav);
   if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
   const own = options.wikiRead?.(request.path); if (own !== undefined) return own;
-  if (path === "/v1/app/projects/payments/overview") return json(200, overview);
+  if (path.startsWith("/v1/app/projects/payments/overview")) return json(200, overview);
   if (path === "/v1/app/projects/payments/how-we-work") return json(200, howWeWorkView());
   if (path === "/v1/app/projects/payments/wiki") { await options.indexGate?.(); return json(200, wikiIndex("payments")); }
   if (path === "/v1/app/projects/payments/wiki/search") return json(200, wikiSearch("payments", url.searchParams.get("q") ?? ""));

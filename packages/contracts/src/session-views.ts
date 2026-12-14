@@ -341,6 +341,16 @@ export const ProjectOverviewLearningSchema = z
   .strict();
 export type ProjectOverviewLearning = z.infer<typeof ProjectOverviewLearningSchema>;
 
+/** How the setup ended on the reader's newest task in a project (see `ProjectOverviewSchema.latestSetup`). */
+export const ProjectLatestSetupSchema = z
+  .object({
+    sessionId: SessionIdSchema,
+    title: z.string().min(1).max(300),
+    at: InstantSchema,
+    failure: z.object({ stage: z.enum(["setup", "readiness"]), step: z.number().int().min(1).max(10_001), command: z.string().min(1).max(120).optional() }).strict().optional(),
+  })
+  .strict();
+
 /**
  * `GET /v1/app/projects/{name}/overview`: a project's page. Read now for the reader: a person with no role in the project gets `PROJECT_NOT_FOUND`; `budget` is present only for a reader
  * who may see spend; `agents` are the agents the reader may see; `running` is the Live wall's `team` filter for this project (at most one page of `LiveTile`s the reader can view).
@@ -362,21 +372,27 @@ export const ProjectOverviewSchema = z
      * How the setup ended on the reader's newest task in this project (UX-WAIT-ENV-SIGNIN-1202): the Environment tab says it beside what Get ready proved, so "Ready" and "setup failed" are never two
      * unrelated stories. `failure` is Code's `setupFailure` (the step that stopped it), present only when the setup did not finish. Absent when the reader has no task here or its setup is still going.
      */
-    latestSetup: z
-      .object({
-        sessionId: SessionIdSchema,
-        title: z.string().min(1).max(300),
-        at: InstantSchema,
-        failure: z.object({ stage: z.enum(["setup", "readiness"]), step: z.number().int().min(1).max(10_001), command: z.string().min(1).max(120).optional() }).strict().optional(),
-      })
-      .strict()
-      .optional(),
+    latestSetup: ProjectLatestSetupSchema.optional(),
   })
   .strict();
 
 export type ProjectOverview = z.infer<typeof ProjectOverviewSchema>;
 
 export const ProjectOverviewReaderSchema = forwardReader(ProjectOverviewSchema);
+
+/**
+ * `GET /v1/app/projects/{name}/tasks`: the reader's tasks in a project, a page at a time (U1, the front door: the overview's slow part, read apart so the project page and its Give work box draw first). `running` is the overview's
+ * `running`; `latestSetup` rides the first page; `next` is the cursor of the following page, absent on the last.
+ */
+export const ProjectTasksSchema = z
+  .object({
+    running: z.array(LiveTileSchema).max(LIVE_PAGE_MAX),
+    latestSetup: ProjectLatestSetupSchema.optional(),
+    next: z.string().regex(/^[1-9][0-9]{0,3}$/u).optional(),
+  })
+  .strict();
+export type ProjectTasks = z.infer<typeof ProjectTasksSchema>;
+export const ProjectTasksReaderSchema = forwardReader(ProjectTasksSchema);
 
 // ---- asking for a confirmation
 

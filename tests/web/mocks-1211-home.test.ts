@@ -179,7 +179,7 @@ it("Home's first read says it is slow after a while and offers Try again (lane K
  expect(screen.queryByTestId("today-slow")).toBeNull();
  await act(async () => { await vi.advanceTimersByTimeAsync(OFFER_RETRY_MS + 1_000); });
  const slow = await screen.findByTestId("today-slow");
- expect(slow.textContent).toContain("This is taking longer than usual. Rovara may be updating. Try again in a moment.");
+ expect(slow.textContent).toContain("Still loading. This is slow right now. Try again.");
  expect(within(slow).getByRole("button", { name: "Try again" })).toBeTruthy();
  expect(reads).toBeGreaterThan(0);
 });

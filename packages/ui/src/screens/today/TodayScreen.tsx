@@ -34,7 +34,7 @@ export const TODAY_WORDS = Object.freeze({
  nothing: "Nothing needs you.",
  noTasks: "No tasks yet.",
  stillLoading: "Still loading your tasks.",
- slow: "This is taking longer than usual. Rovara may be updating. Try again in a moment.",
+ slow: "Still loading. This is slow right now. Try again.",
 });
 
 function Notices() { const nav = useNav(), host = useAppHost();return <IntegrationNoticeCards admin={host.kind === "web" && (nav?.me.orgRole === "owner" || nav?.me.orgRole === "admin")} />; }

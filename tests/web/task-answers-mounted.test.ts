@@ -22,7 +22,7 @@ for (const path of ["/app/sessions/" + TASK, "/s/" + SESSION_FIXTURE_ID]) it(`a 
   if (url === "/v1/app/nav") return { status: 200, body: nav };
   if (url === "/v1/app/sessions") return { status: 200, body: { tasks: [taskFixture()] } };
   if (url === "/v1/app/sessions/" + SESSION_FIXTURE_ID) return { status: 200, body: { session } };
-  if (url === "/v1/app/projects/payments/overview") return { status: 200, body: projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }) };
+  if (url.startsWith("/v1/app/projects/payments/overview")) return { status: 200, body: projectFixture({ you: { role: "viewer", canStartWork: false, canEditSettings: false, canViewSpend: false } }) };
   if (request.method === "GET" && url === `/v1/app/projects/payments/tasks/${TASK}/answers`) return { status: 200, body: { entries: [], more: false } };
   if (request.method === "POST" && url === "/v1/app/projects/payments/answers") return { status: 200, body: { answerId: "answer-1", threadId: "thread-1", outcome: "answered", text: "This reader can ask.", sources: [], wikiPages: [], unconfirmed: [] } };
   if (url === "/v1/app/decisions") return { status: 200, body: { tabs: [], cards: [] } };

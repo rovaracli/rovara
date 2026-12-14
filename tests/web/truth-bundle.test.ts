@@ -23,7 +23,8 @@ function project(options: { path?: string; slack?: (request: ApiRequest) => ApiR
  const f = fakeHost(async request => {
   const path = request.path.split("?")[0];
   if (path === "/v1/app/changes") return ok({ notices: [], next: "settled" });
-  if (path === "/v1/app/projects/payments/overview") return ok(options.overview ?? projectFixture());
+  if (path?.startsWith("/v1/app/projects/payments/overview")) return ok(options.overview ?? projectFixture());
+  if (path === "/v1/app/projects/payments/tasks") return ok({ running: ((options.overview ?? projectFixture()) as { running: unknown[] }).running });
   if (path === "/v1/app/projects/payments/slack/channel" || path === "/v1/app/slack/channels") return options.slack?.(request) ?? missing;
   return missing;
  });

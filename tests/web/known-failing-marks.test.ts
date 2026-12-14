@@ -28,7 +28,7 @@ function setup(options: { marks?: Array<ReturnType<typeof mark>>; max?: number; 
  const f = fakeHost(async request => {
   const path = request.path.split("?")[0];
   if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-  if (path === "/v1/app/projects/payments/overview") return { status: 200, body: options.knownFailing === false ? projectFixture() : { ...projectFixture(), knownFailing: { count: state.marks.length } } };
+  if (path?.startsWith("/v1/app/projects/payments/overview")) return { status: 200, body: options.knownFailing === false ? projectFixture() : { ...projectFixture(), knownFailing: { count: state.marks.length } } };
   if (path === PATH && request.method === "GET") return { status: 200, body: state };
   if (path === PATH && request.method === "POST") {
    const custom = await options.post?.(request);

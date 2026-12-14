@@ -309,21 +309,22 @@ describe("Home, Live and the overview read less (d)", () => {
   it("the list and the whole-task reads are kept for a minute for Home and Live, and the Work list still asks again after 12 seconds", async () => {
     const w = setUp(codeOf([row(1), row(2)]), { sessions: 2 });
     const ada = await w.signIn();
+    // U1 (12-13): Home draws no cost, so its list is the cost-free one Today and the Work list read (`money=0`); Live's tiles show cost, so Live's list is its own. Each is kept for the long time to live.
     await w.send("GET", "/v1/web/home", ada);
     await w.send("GET", "/v1/web/live", ada);
-    expect(w.lists()).toBe(1);
+    expect(w.lists()).toBe(2);
     vi.setSystemTime(NOW + TASK_LIST_LONG_TTL_MS - 1);
     await w.send("GET", "/v1/web/home", ada);
     await w.send("GET", "/v1/web/live", ada);
-    expect(w.lists()).toBe(1);
+    expect(w.lists()).toBe(2);
     vi.setSystemTime(NOW + TASK_LIST_LONG_TTL_MS + 1);
     await w.send("GET", "/v1/web/home", ada);
-    expect(w.lists()).toBe(2);
-    // The Work list is watched for a change: it never gets an answer older than its own 12 seconds, whoever stored it.
+    expect(w.lists()).toBe(3);
+    // The Work list is watched for a change: it never gets an answer older than its own 12 seconds, whoever stored it (here Home stored the same cost-free read).
     expect(TASK_LIST_TTL_MS).toBe(12_000);
     vi.setSystemTime(NOW + TASK_LIST_LONG_TTL_MS + 1 + TASK_LIST_TTL_MS + 1);
     await w.send("GET", "/v1/web/sessions", ada);
-    expect(w.lists()).toBe(3);
+    expect(w.lists()).toBe(4);
   });
 
   it("at most WHOLE_TASK_READS_MAX whole-task reads for one Home read, the rest as the list row says them", async () => {

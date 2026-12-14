@@ -244,6 +244,7 @@ const PINNED_FLAG_PATHS: Record<string, string> = {
   "LoadedKnowledgeResponseReaderSchema.stages[].manifest.items[].locked": "strict",
   "LoadedKnowledgeResponseReaderSchema.stages[].manifest.recordTruncated": "strict",
   "ProjectOverviewReaderSchema.running[].lastRunFailed": "warning",
+  "ProjectTasksReaderSchema.running[].lastRunFailed": "warning",
   "SessionCloseResponseReaderSchema.session.body.task.evidence.checks[].tests.names[].unlisted": "warning",
   "SessionCloseResponseReaderSchema.session.body.task.planOneScreen.requirements[].signedIn": "strict",
   "SessionCloseResponseReaderSchema.session.body.task.runEstimateFromPlan": "display",

@@ -6,7 +6,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
-import { CHECKING_PROJECT_WORDS, PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
+import { PICK_CHOSEN_WORDS, PICK_UNSIZED_WORDS, PICK_WORDS } from "../../packages/ui/src/screens/session/StartComposer.js";
 import { pickPath } from "./support/pick.js";
 import { NewSessionScreen } from "../../packages/ui/src/screens/session/NewSessionScreen.js";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
@@ -26,7 +26,7 @@ const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ s
 const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
 const ENTRIES = ["page", "compact"] as const;
 type Entry = (typeof ENTRIES)[number];
-type Options = { gate?: Promise<void>; rosterStatus?: number; initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
+type Options = { gate?: Promise<void>; overviewStatus?: number; rosterStatus?: number; initial?: string; overview?: ReturnType<typeof projectFixture>; roster?: unknown; reply?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; preview?: () => Promise<ApiResponse> };
 
 function mount(entry: Entry, options: Options = {}) {
  const overview = options.overview ?? projectFixture();
@@ -40,6 +40,7 @@ function mount(entry: Entry, options: Options = {}) {
    if (path.endsWith("/machine-size")) return { status: 501, body: { status: "not_set_up", message: "Machine size suggestions are not set up on Rovara Code yet." } };
    if (path.endsWith("/setup-agent/limits")) return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
    await options.gate;
+   if (options.overviewStatus !== undefined && path.includes("/overview")) return { status: options.overviewStatus, body: { error: { code: "PROJECT_NOT_FOUND", message: "Project not found." } } };
    return { status: 200, body: overview };
   }
   if (path.endsWith("/start-preview")) return options.preview?.() ?? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } };
@@ -353,19 +354,30 @@ it("the page shows Rovara's pick line before a project is chosen, and its switch
  page.close();
 });
 
-// UI gaps 1207 (3): the pick line shows at once while Rovara checks the project, with a line that says what the wait is; Start waits for the check.
-it("page: Rovara's pick line shows while the project is being checked, and Start waits for it", async () => {
+// U1 review: the sidebar's role draws the box early, but a project read that refuses (no role here any more) takes it away: Start is never left usable on the older read.
+it("page: a project read that refuses takes Start away even though the sidebar still lists the project", async () => {
+ const f = mount("page", { overviewStatus: 404 });
+ fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
+ expect(await screen.findByText("You can't start work on this project. Choose another project.")).toBeTruthy();
+ expect(submit().disabled).toBe(true);
+ expect(screen.queryByText(/Couldn't check whether you can start work/u)).toBeNull();
+ expect(f.posts()).toHaveLength(0);
+ f.close();
+});
+
+// UI gaps 1207 (3), then U1 (the front door, 12-13): the pick line and the box show at once, and Start is usable the moment there is text: the sidebar's read already says the person may start work here, so the project's own
+// (slow) read is not waited for. When it arrives it is still the final word.
+it("page: the box and Start are usable while the project's own read is still out", async () => {
  let release = () => undefined as void;
  const gate = new Promise<void>(resolve => { release = resolve; });
  const f = mount("page", { gate });
  const start = await screen.findByTestId("start-path");
  expect(screen.getByTestId("start-path-switch")).toBeTruthy();
- expect((await screen.findByTestId("start-path-checking")).textContent).toBe(CHECKING_PROJECT_WORDS);
  fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
- expect(submit().disabled).toBe(true);
- release();
  await waitFor(() => expect(submit().disabled).toBe(false));
  expect(screen.queryByTestId("start-path-checking")).toBeNull();
+ release();
+ await waitFor(() => expect(submit().disabled).toBe(false));
  expect(start.isConnected).toBe(true);
  f.close();
 });

@@ -20,7 +20,7 @@ function setup(question = false, merge = false) {
  const event = SessionEventReaderSchema.parse({ eventId: "evt_aaaaaaaaaaaaaaaaaaaaaaaa", sessionId: SESSION_FIXTURE_ID, type: "comment", source: "slack", at: "2026-10-23T12:00:00.000Z", text: "Comment posted", messageId: messages[0]!.messageId, actor: { kind: "member", ...messages[0]!.author } });
  const f = fakeHost(async (r: ApiRequest) => {
   if (r.path === "/v1/app/decisions") return { status: 200, body: { cards: [], total: 0, digests: {} } };
-  if (r.path.endsWith("/overview")) return { status: 200, body: projectFixture() };
+  if (r.path.includes("/overview")) return { status: 200, body: projectFixture() };
   // DEC 254zzz379: task Ask reads its own served history before sending.
   if (r.method === "GET" && r.path.endsWith("/answers")) return { status: 200, body: { entries: [], more: false } };
   if (r.method === "POST" && r.path.endsWith("/answers")) return { status: answerStatus, body: { error: { code: answerStatus === 403 ? "FORBIDDEN" : "UNAVAILABLE", message: "Cannot confirm" } } };

@@ -1,4 +1,4 @@
-import { LIVE_FILTERS, ProjectOverviewReaderSchema, ProjectProfileSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
+import { LIVE_FILTERS, ProjectOverviewReaderSchema, ProjectTasksReaderSchema, ProjectProfileSchema, TaskCloseActionSchema, TaskClosePreviewResponseSchema, SessionBoundCloseBodySchema } from "@agentx/contracts/web";
 import { WorkflowFeedbackFindingsDecisionRequestSchema, WorkflowFeedbackReviewRetryRequestSchema } from "@agentx/contracts";
 import { parseTaskMoneyV1 } from "./task-money.js";
 // The web app's API routes (/v1/app/*, which the browser calls as /v1/web/*) that Cloud answers from Rovara Code, as
@@ -331,6 +331,8 @@ async function changeComment(context: RouteContext, change: "edit" | "delete"): 
 const FOLLOWERS_MAX = 200;
 /** How many of the person's newest sessions Home reads from Code, and how many cards it answers (HOME_CARDS_MAX). */
 const HOME_SESSIONS_READ = 20;
+/** How many of a person's sessions in one project a page of the project's task list holds (the page that shows more asks for the next, `?cursor=`). */
+export const PROJECT_TASKS_PAGE = 20;
 const HOME_CARDS_MAX = 10;
 const HOME_RANK = { plan: 0, spend_request: 1, failure: 1, pull_request: 2 } as const;
 
@@ -345,21 +347,24 @@ interface HomeCard {
  * person see is left out.
  */
 /**
- * The person's own sessions in `project` (their newest few), each with its task read from Code now. Sessions shared with them are not listed yet: Cloud indexes sessions by who started them.
+ * The person's own sessions in `project` (a page of PROJECT_TASKS_PAGE, newest first, from `offset`), each with its task read from Code now. Sessions shared with them are not listed yet: Cloud indexes sessions by who started them.
+ * `next` is the offset of the following page, when there is one (U1: the page named the newest 20 and nothing past them).
  */
-async function projectTasksOf(context: RouteContext, project: string): Promise<Array<{ record: WorkSession; task: CodeTask }>> {
+async function projectTasksOf(context: RouteContext, project: string, offset = 0, money = true): Promise<{ tasks: Array<{ record: WorkSession; task: CodeTask }>; next?: number }> {
   const me = context.session.access.developerId;
-  const records = (await context.work.startedBy(me)).filter((record) => record.project === project).slice(0, HOME_SESSIONS_READ);
-  // One list read gives the rows (the running tiles are made from them, as Live's are); the list has no `setupFailure`, so the newest finished-starting task, the one the Environment tab's result is about, is read whole (one read, not one per task).
-  const tasks = await sessionTasksOf(context, records, records.length === 0 ? undefined : await listedTasks(context));
+  const all = (await context.work.startedBy(me)).filter((record) => record.project === project);
+  const records = all.slice(offset, offset + PROJECT_TASKS_PAGE), next = offset + PROJECT_TASKS_PAGE < all.length ? offset + PROJECT_TASKS_PAGE : undefined;
+  // One list read gives the rows (the running tiles are made from them, as Live's are), and only this project's: Code reads the detail of the rows the filter keeps, not of the person's 50 newest tasks everywhere. The list has no `setupFailure`, so the newest finished-starting task, the one the Environment tab's result is about, is read whole (one read, not one per task); only the first page asks.
+  const tasks = await sessionTasksOf(context, records, records.length === 0 ? undefined : await listedTasks(context, { project, money }));
+  if (offset > 0) return { tasks, ...(next === undefined ? {} : { next }) };
   const startedAt = (task: CodeTask): string => (typeof task.createdAt === "string" ? task.createdAt : task.updatedAt);
   const newest = [...tasks].filter(({ task }) => task.status !== "STARTING").sort((a, b) => startedAt(b.task).localeCompare(startedAt(a.task)))[0];
-  if (newest === undefined) return tasks;
+  if (newest === undefined) return { tasks, ...(next === undefined ? {} : { next }) };
   try {
     const whole = await readTaskShared(context, newest.record.taskId);
-    return tasks.map((entry) => (entry === newest ? { record: entry.record, task: whole } : entry));
+    return { tasks: tasks.map((entry) => (entry === newest ? { record: entry.record, task: whole } : entry)), ...(next === undefined ? {} : { next }) };
   } catch (error) {
-    if (error instanceof CodeError && [403, 404, 429].includes(error.status)) return tasks;
+    if (error instanceof CodeError && [403, 404, 429].includes(error.status)) return { tasks, ...(next === undefined ? {} : { next }) };
     throw error;
   }
 }
@@ -389,10 +394,10 @@ function latestSetupOf(tasks: ReadonlyArray<{ record: WorkSession; task: CodeTas
  * The person's own tasks from Code's detailed list (one read, Code #1045), by task id, as the task view would say the parts Home reads; undefined when Code refuses the list or
  * does not serve the detail (Home then reads each session's task as before). An ended sign-in is not swallowed.
  */
-async function listedTasks(context: RouteContext): Promise<Map<string, CodeTask> | undefined> {
+async function listedTasks(context: RouteContext, only: { project?: string; money?: boolean } = {}): Promise<Map<string, CodeTask> | undefined> {
   let found: Awaited<ReturnType<typeof detailedTasks>>;
   try {
-    found = await detailedTasks(context.client, context.session, 1, LIST_PAGE, undefined, context.client.screenReadsKeptMs);
+    found = await detailedTasks(context.client, context.session, 1, LIST_PAGE, undefined, context.client.screenReadsKeptMs, only);
   } catch (error) {
     if (error instanceof CodeError) return undefined;
     throw error;
@@ -431,8 +436,9 @@ async function homeCards(context: RouteContext): Promise<{ cards: HomeCard[]; to
   const me = context.session.access.developerId;
   const sessions = (await context.work.startedBy(me)).slice(0, HOME_SESSIONS_READ);
   const origin = context.origin.replace(/\/+$/u, "");
-  // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it.
-  const listed = sessions.length === 0 ? undefined : await listedTasks(context);
+  // One list read for the person's tasks; a task is read on its own only where the card needs its whole view, or where the list did not have it. No card draws a cost, so the list is asked without it (`money=0`, U1): the
+  // same read as Today's and the Work list's, so all three share one call to Code (task-list-cache.ts).
+  const listed = sessions.length === 0 ? undefined : await listedTasks(context, { money: false });
   const read = await sessionTasksOf(context, sessions, listed);
   const cards: HomeCard[] = [];
   for (const { record, task } of read) {
@@ -738,10 +744,13 @@ export const ROUTES: Route[] = [
       const role = roleOf(project.access);
       const membership = companyOf(access);
       const canEditSettings = role === "maintainer" || isCompanyAdmin(membership?.companyRole);
-      // The four reads do not depend on each other: they run together, so the page waits for the slowest, not for the sum.
+      // U1 (the front door): `?tasks=0` is the project's frame (its name, repositories, what the reader may do) without its task list, which is its own read (`/projects/{p}/tasks`): the page and the Give work box draw as soon as the
+      // frame arrives instead of after Code's slow task list. Without it (an older page) the overview carries the tasks as before.
+      const frameOnly = context.query.get("tasks") === "0";
+      // The reads do not depend on each other: they run together, so the page waits for the slowest, not for the sum.
       const [code, setup, knownFailing, { running, latestSetup }] = await Promise.all([codeProject(context, name), projectSetupStatusOf(context, name),
         membership !== undefined && canEditSettings ? knownFailingOverview(context, name) : Promise.resolve(undefined),
-        projectTasksOf(context, name).then(async (tasks) => ({ running: await runningOf(context, tasks), latestSetup: latestSetupOf(tasks) }))]);
+        frameOnly ? Promise.resolve({ running: [] as Awaited<ReturnType<typeof runningOf>>, latestSetup: undefined }) : projectTasksOf(context, name).then(async ({ tasks }) => ({ running: await runningOf(context, tasks), latestSetup: latestSetupOf(tasks) }))]);
       const overview = {
         project: {
           name, status: "active", ...(code === undefined ? {} : { latestRevision: code.latestRevision }),
@@ -760,6 +769,24 @@ export const ROUTES: Route[] = [
         context.log?.({ event: "cloud.response_shape_failure", fields });
       }
       return ok(overview);
+    },
+  },
+  {
+    // GET /v1/app/projects/{p}/tasks (ProjectTasksSchema): the reader's tasks in the project, a page of PROJECT_TASKS_PAGE (`?cursor=` asks for the next), as the overview's `running` tiles. It is the overview's slow part, read apart so the page draws without waiting for it.
+    method: "GET", path: /^\/projects\/([^/]+)\/tasks$/u,
+    answer: async (context) => {
+      const name = context.params[0]!;
+      const cursor = context.query.get("cursor");
+      const offset = cursor === null ? 0 : /^[1-9][0-9]{0,3}$/u.test(cursor) ? Number(cursor) : undefined;
+      if (offset === undefined) return badRequest("cursor: not a cursor this list gave.");
+      const { project } = await accessWithProject(context, name);
+      if (project === undefined) return projectNotFound;
+      // Without `?money=1` the rows come without their cost (the slow part of Code's list, and the part the tiles' cost line can wait for); the page asks again with it once the tiles are drawn.
+      const { tasks, next } = await projectTasksOf(context, name, offset, context.query.get("money") === "1");
+      const body = { running: await runningOf(context, tasks), ...(offset === 0 && latestSetupOf(tasks) !== undefined ? { latestSetup: latestSetupOf(tasks) } : {}), ...(next === undefined ? {} : { next: String(next) }) };
+      const parsed = ProjectTasksReaderSchema.safeParse(body);
+      if (!parsed.success) context.log?.({ event: "cloud.response_shape_failure", fields: ["tasks"] });
+      return ok(body);
     },
   },
   {

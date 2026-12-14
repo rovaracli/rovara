@@ -41,7 +41,7 @@ function mount(options: Options = {}, element: "tab" | "screen" = "tab") {
     if (page !== null) return options.page?.(page[1]!) ?? (() => { const one = wikiPage("payments", page[1]!); return one === undefined ? refusal(404, "NOT_FOUND", WORDS.noPage) : json(200, one); })();
     const sources = /^\/v1\/app\/projects\/payments\/wiki\/pages\/([^/]+)\/sources$/u.exec(path);
     if (sources !== null) return options.sources?.() ?? (() => { const one = wikiSources("payments", sources[1]!); return one === undefined ? refusal(404, "NOT_FOUND", WORDS.noPage) : json(200, one); })();
-    if (path === "/v1/app/projects/payments/overview") return json(200, overview);
+    if (path.startsWith("/v1/app/projects/payments/overview")) return json(200, overview);
     if (path === "/v1/app/me") return json(200, meFixture());
     return refusal(404, "NOT_FOUND", "route not found");
   });

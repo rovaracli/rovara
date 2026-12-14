@@ -30,7 +30,7 @@ function mount(options: { extraMembers?: unknown[]; extraCandidates?: unknown[];
   if (request.path.endsWith("/lifecycle")) return { status: 200, body: { status: "active", actions: [] } };
   if (request.path.startsWith("/v1/app/projects?")) return { status: 200, body: { projects: [project] } };
   if (request.path === "/v1/app/projects/payments") return options.refuseProject ? refuse(404) : { status: 200, body: project };
-  if (request.path === "/v1/app/projects/payments/overview") return options.refuseProject ? refuse(404) : { status: 200, body: { project: { ...project, channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
+  if (request.path.startsWith("/v1/app/projects/payments/overview")) return options.refuseProject ? refuse(404) : { status: 200, body: { project: { ...project, channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
   if (request.path === "/v1/app/org/members") return options.refuseCandidates || role === "member" ? refuse(403) : { status: 200, body: { members: [{ developerId: otherDeveloper, name: "Maya", role: "member", email: "private@example.test" }, ...(options.extraCandidates ?? [])] } };
   if (request.path === "/v1/app/projects/payments/members" && request.method === "GET") return options.membersRead?.() ?? (role === "member" && !options.projectAdmin ? refuse(403) : { status: 200, body: { members } });
   if (request.path.endsWith(`/members/${otherDeveloper}`) && ["PUT", "DELETE"].includes(request.method)) {
@@ -163,7 +163,7 @@ it("does not carry project-admin permission or a person's name into another proj
   await screen.findByRole("button", { name: "Remove access for Maya" });
   const original = f.request.getMockImplementation()!;
   f.request.mockImplementation(async r => {
-   if (r.path === "/v1/app/projects/another/overview") return { status: 200, body: { project: { ...project, name: "another", channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
+   if (r.path.startsWith("/v1/app/projects/another/overview")) return { status: 200, body: { project: { ...project, name: "another", channels: [] }, you: { role: "maintainer", canStartWork: false, canEditSettings: true, canViewSpend: false }, agents: [], running: [] } };
    if (r.path === "/v1/app/projects/another/members") return refuse(403);
    return original(r);
   });

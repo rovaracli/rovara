@@ -51,7 +51,7 @@ function mount(options: Options = {}, element: "wiki" | "project" | "task" = "wi
     if (path === "/v1/app/nav") return json(200, nav);
     if (path === "/v1/app/changes") return json(200, { notices: [], next: "settled" });
     if (path.endsWith("/start-preview")) return json(200, { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" });
-    if (path === "/v1/app/projects/payments/overview") return json(200, overview);
+    if (path.startsWith("/v1/app/projects/payments/overview")) return json(200, overview);
     if (path === "/v1/app/projects/payments/wiki") return json(200, wikiIndex("payments"));
     const page = /^\/v1\/app\/projects\/payments\/wiki\/pages\/([^/]+)$/u.exec(path);
     if (page !== null) { const one = wikiPage("payments", page[1]!); return one === undefined ? refusal(404, "NOT_FOUND", "x") : json(200, one); }
@@ -152,7 +152,7 @@ describe("the Ask box on the wiki tab", () => {
   it("'not found' says so honestly; a person who cannot start work gets no button even when the answer offers one", async () => {
     const f = mount({ canStart: false, ask: () => json(200, { threadId: "t-1234", outcome: "not_found", text: "", unconfirmed: [], sources: [], wikiPages: [], honesty: ANSWER_WORDS.notFound, action: { kind: "quick_task", label: "Start a Quick task", title: "Find out" } }) });
     await screen.findByTestId("wiki-page");
-    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path.endsWith("/overview"))).toBe(true));
+    await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path.includes("/overview"))).toBe(true));
     type("Ask a question", "What about the moon?");
     fireEvent.click(screen.getByTestId("ask-box-submit"));
     const answer = await screen.findByTestId("answer");

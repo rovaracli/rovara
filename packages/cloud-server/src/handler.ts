@@ -132,6 +132,25 @@ const sameText = (a: string, b: string) => a.length === b.length && timingSafeEq
 function json(status: number, body: unknown, headers: Record<string, string> = {}): CloudResponse {
   return { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers }, body: JSON.stringify(body) };
 }
+/** An answer that took this long is logged with its route's shape (`cloud.slow_route`). */
+export const SLOW_ROUTE_MS = 500;
+/** The path segments after which a route takes a name or id (a person, a secret, a connection, a page, an answer, a task), never a fixed word. */
+const NAMED_AFTER = new Set(["members", "secrets", "connections", "pages", "answers", "tasks", "environment"]);
+/** The fixed words a route path is made of (lowercase words and hyphens). Anything else in a path is a name or an id. */
+const ROUTE_WORD = /^[a-z][a-z-]{0,39}$/u;
+const ENVIRONMENT_WORDS = new Set(["scan", "session"]);
+/**
+ * A request path as a route shape: the project's name and every segment that is not one of a route's fixed words (an id, a person, an email, a secret's name) are left out, so a log line names the route and nothing of the person's.
+ * `/org/members/<person>/role` is `/org/members/:id/role`; `/projects/<p>/environment/scan` keeps its word.
+ */
+export const routeShape = (apiPath: string): string => apiPath.replace(/^\/projects\/[^/]+/u, "/projects/:project").split("/")
+  .map((segment, at, all) => {
+    if (at === 0 || segment === ":project") return segment;
+    const after = all[at - 1] ?? "";
+    const named = NAMED_AFTER.has(after) && !(after === "environment" && ENVIRONMENT_WORDS.has(segment));
+    return !named && ROUTE_WORD.test(segment) ? segment : ":id";
+  }).join("/").slice(0, 120);
+
 /** How many times a request runs when another server changed what it read meanwhile (StoreConflict, a refresh done elsewhere). */
 const REQUEST_ATTEMPTS = 3;
 
@@ -542,6 +561,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       }
       try {
         let answer: RouteAnswer | undefined;
+        const routeStarted = Date.now();
         // Another server may change a session between a route's read and its write (StoreConflict), or refresh this sign-in's
         // tokens first: Code's refresh tokens work once, so this server's refresh then fails. Either way the request runs
         // again on what the store holds now, a few times at most.
@@ -573,6 +593,9 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
             session = stored;
           }
         }
+        // U1 (the front door): which route is slow was not in any log (a Lambda report names no path). One fixed-shape line per answer that took half a second or more: the route's shape (no ids, no project name), its status and its milliseconds.
+        const tookMs = Date.now() - routeStarted;
+        if (tookMs >= SLOW_ROUTE_MS) log({ event: "cloud.slow_route", method, path: routeShape(apiPath), status: answer.status, ms: tookMs });
         const retried = /^\/sessions\/(ses_[0-9a-z]{20})\/retry$/u.exec(apiPath);
         if (method === "POST" && retried !== null && answer.status === 200) log({ event: "cloud.reviews_retried", sessionId: retried[1] });
         if (session.changed === true) {

@@ -26,7 +26,7 @@ function setup(delivery?: { state: "delivered" | "not_delivered"; reason?: strin
  const messages = delivery === undefined ? [] : [messageFixture({ kind: "steer", text: "Also allow refunds before they settle.", delivery: { state: delivery.state, at: "2026-10-23T12:00:00.000Z", ...(delivery.reason === undefined ? {} : { reason: delivery.reason }) } })];
  const f = fakeHost(async (r: ApiRequest) => {
   if (r.path === "/v1/app/decisions") return { status: 200, body: decisions };
-  if (r.path.endsWith("/overview")) return { status: 200, body: projectFixture() };
+  if (r.path.includes("/overview")) return { status: 200, body: projectFixture() };
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path.includes("/messages")) return { status: 200, body: { messages } };
   if (r.path.endsWith("/events")) return { status: 200, body: { events: [] } };

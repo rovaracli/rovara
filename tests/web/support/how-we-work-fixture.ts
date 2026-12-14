@@ -15,7 +15,7 @@ export function howWeWorkHost(options: { view?: unknown; canEdit?: boolean; over
   if (custom !== undefined) return custom;
   if (url.pathname === "/v1/app/me") return { status: 200, body: meFixture({ developer: { id: FIXTURE_DEVELOPER, name: "Priya", orgRole: "owner" } }) };
   if (url.pathname === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-  if (url.pathname === "/v1/app/projects/payments/overview") return { status: 200, body: projectFixture({ you: { role: options.canEdit === false ? "viewer" : "maintainer", canStartWork: options.canEdit !== false, canEditSettings: options.canEdit !== false, canViewSpend: false } }) };
+  if (url.pathname.startsWith("/v1/app/projects/payments/overview")) return { status: 200, body: projectFixture({ you: { role: options.canEdit === false ? "viewer" : "maintainer", canStartWork: options.canEdit !== false, canEditSettings: options.canEdit !== false, canViewSpend: false } }) };
   if (url.pathname === "/v1/app/projects/payments/how-we-work") return { status: 200, body: state.view };
   // The rebuilt Rules view (G4) also reads the project's playbook for its Design review row.
   if (url.pathname === "/v1/app/projects/payments/playbook") return { status: 200, body: { playbook: { revision: 1, defaultProcess: { kind: "builtin" } }, designReviewAllowed: false } };

@@ -83,8 +83,11 @@ export const LIST_PAGE = 50;
 const CURSOR_MAX = 2_000;
 /** A closed or cancelled task needs no stage: the list says what it is from its status alone. */
 const NO_DETAIL: ReadonlySet<string> = new Set(["CLOSED", "CANCELLED"]);
-/** The fields `GET /v1/dev/tasks?detail=1` adds to a row (Code #1045, contracts DeveloperTaskListDetailSchema). */
-const DETAIL_FIELDS = ["workflow", "pullRequests", "costUsd", "runLimitUsd", "money"] as const;
+/**
+ * The fields `GET /v1/dev/tasks?detail=1` adds to a row (Code #1045, contracts DeveloperTaskListDetailSchema). `view` and `startedFrom` count too: a list asked for without cost (`money=0`, U1) has no `costUsd` or `runLimitUsd`, and a
+ * page of tasks with no workflow or pull request would otherwise read as a Code that serves no detail (every open row "unread").
+ */
+const DETAIL_FIELDS = ["workflow", "pullRequests", "costUsd", "runLimitUsd", "money", "view", "startedFrom"] as const;
 /** Code's pull request states on a list row (the workflow's own, upper case) in the task view's words (lower case), which the app reads. UNKNOWN says nothing. */
 const PULL_STATE: Readonly<Record<string, string>> = Object.freeze({ OPEN: "open", CLOSED: "closed", MERGED: "merged" });
 
@@ -108,12 +111,14 @@ export function detailedRow(raw: unknown): unknown {
  * so no task is read one by one. Up to `pages` pages of LIST_PAGE (every caller asks for one), starting after `cursor` when it is given; `next` is Code's cursor when it says there are more.
  * `served` is false when no row carries any detail at all (a Code without the detail list answers its plain rows). Each page read is shared per person for a few seconds, or for `ttlMs` when the caller asks for longer (Home, Live and the overview: task-list-cache.ts).
  */
-export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number, from?: string, ttlMs?: number): Promise<{ rows: unknown[]; served: boolean; next?: string }> {
+export async function detailedTasks(client: RouteContext["client"], session: RouteContext["session"], pages: number, max: number, from?: string, ttlMs?: number, only: { project?: string; money?: boolean } = {}): Promise<{ rows: unknown[]; served: boolean; next?: string }> {
   const rows: unknown[] = [];
   let cursor = from;
   let next: string | undefined;
   for (let page = 0; page < pages && rows.length < max; page += 1) {
-    const query = new URLSearchParams({ detail: "1", limit: String(LIST_PAGE), ...(cursor === undefined ? {} : { cursor }) });
+    // U1 (the front door). `project` is Code's own list filter: a project page asks for that project's tasks alone, so Code reads the detail of those rows and no others. `money: false` is Code's `money=0`: the rows come without their
+    // cost and limit, which Code reads from the whole cost ledger for every row (about 3,500 table reads and 16 MB for one page of 50 on beta, 12-13), and which Today and the Work list never draw.
+    const query = new URLSearchParams({ detail: "1", limit: String(LIST_PAGE), ...(only.project === undefined ? {} : { project: only.project }), ...(only.money === false ? { money: "0" } : {}), ...(cursor === undefined ? {} : { cursor }) });
     const path = `/v1/dev/tasks?${query.toString()}`;
     const answer = await cachedTaskList(client, session, path, () => client.json<{ tasks?: unknown[]; nextCursor?: unknown }>(session, path, { headers: TASK_VIEW }), ttlMs);
     rows.push(...list(answer.tasks, max - rows.length));
@@ -445,9 +450,10 @@ const WORK_READS: Route[] = [
       // One page per request (no automatic cursor-following): `?cursor=` asks for the page after `next`, which the app sends for "Show more".
       const from = query.get("cursor") ?? undefined;
       if (from !== undefined && (from === "" || from.length > CURSOR_MAX)) return { status: 400, body: { error: { code: "CONFIG_INVALID", message: "cursor: not a cursor this list gave." } } };
-      const { rows, served, next } = await detailedTasks(client, session, 1, LIST_PAGE, from);
-      // A SUCCEEDED row that carries no detail at all (no workflow, pull request, cost or limit) may be a task between steps whose detail Code could not read: never "Finished".
-      const bare = (view: Record<string, unknown>) => view["status"] === "SUCCEEDED" && ["workflow", "pullRequests", "spent", "runLimit"].every((key) => view[key] === undefined || (Array.isArray(view[key]) && (view[key] as unknown[]).length === 0));
+      const { rows, served, next } = await detailedTasks(client, session, 1, LIST_PAGE, from, undefined, { money: false });
+      // A SUCCEEDED row that carries no detail at all (no workflow, pull request, cost or limit, nor Code's own task view) may be a task between steps whose detail Code could not read: never "Finished".
+      // U1: this list asks for no cost (`money=0`), so Code's view is what tells a read row from a bare one; without it every SUCCEEDED task with no workflow or pull request would read as unread.
+      const bare = (view: Record<string, unknown>) => view["status"] === "SUCCEEDED" && ["workflow", "pullRequests", "spent", "runLimit", "view"].every((key) => view[key] === undefined || (Array.isArray(view[key]) && (view[key] as unknown[]).length === 0));
       const views = rows.flatMap((task) => { const view = workTask(task); return view === undefined ? [] : [NO_DETAIL.has(String(view["status"])) || (served && !bare(view)) ? view : { ...view, detail: "unread" }]; });
       // The detailed list does not promise a run. Reuse Code's existing authenticated task reader for running rows only; it re-checks this same person's access.
       // At most TASK_READ_CONCURRENCY reads are out at once; results keep the list's order.

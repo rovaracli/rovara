@@ -30,7 +30,7 @@ it("shows the actual project, workflows, budget, running work and no visibility 
 it("offers reload through the host when its overview detects a newer app", async () => {
  const f = setup();await screen.findByRole("heading", { name: "payments" });
  const request = f.host.transport.request.bind(f.host.transport), navigate = vi.spyOn(f.host, "navigate");
- f.host.transport.request = async input => { if (input.path.endsWith("/overview")) throw new (await import("../../packages/ui/src/api/errors.js")).ApiError(502, "INVALID_RESPONSE", "Rovara Cloud was updated. Reload this page to continue.");return request(input); };
+ f.host.transport.request = async input => { if (input.path.includes("/overview")) throw new (await import("../../packages/ui/src/api/errors.js")).ApiError(502, "INVALID_RESPONSE", "Rovara Cloud was updated. Reload this page to continue.");return request(input); };
  await f.query.invalidateQueries({ queryKey: ["project", "payments", "overview"] });
  expect(await screen.findByText("Rovara Cloud was updated. Reload this page to continue.")).toBeTruthy();
  fireEvent.click(screen.getByRole("button", { name: "Reload Rovara" }));expect(navigate).toHaveBeenCalledWith(f.host.currentPath());f.close();
@@ -96,4 +96,34 @@ it("the running list says Tasks, not Your tasks, when it shows someone else's ta
  const none = setup(projectFixture({ running: [] }));
  expect(await screen.findByText("None of your tasks in this project are running right now.")).toBeTruthy();
  none.close();
+});
+
+// U1, the front door (12-13): the page and its Give work box draw from the project's frame; the person's tasks come after, a page at a time, and their cost comes in behind the tiles.
+it("draws the project and a usable Give work box while the tasks are still being read, then the tasks, then their cost", async () => {
+ const { liveFixture } = await import("./support/live-fixture.js");
+ let release = () => undefined as void;
+ const gate = new Promise<void>(resolve => { release = resolve; });
+ const tile = liveFixture(), priced = { ...tile, costUsd: 2.5 };
+ const frame = projectFixture({ running: [] });
+ const f = fakeHost(async request => {
+  if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
+  if (request.path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
+  if (request.path.endsWith("/start-preview")) return { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } };
+  if (request.path.startsWith("/v1/app/projects/payments/overview")) return { status: 200, body: frame };
+  if (request.path === "/v1/app/projects/payments/tasks") { await gate; return { status: 200, body: { running: [tile] } }; }
+  if (request.path === "/v1/app/projects/payments/tasks?money=1") return { status: 200, body: { running: [priced] } };
+  return { status: 200, body: { notices: [] } };
+ });
+ const query = createQueryClient(), ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/projects/payments"], children: h(Announcer, { children: h(Routes, { children: h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }) }) }) }) }) }));
+ await screen.findByRole("heading", { name: "payments" });
+ const box = await screen.findByRole("textbox", { name: /^What should .* do\?$/u });
+ expect(await screen.findByLabelText("Loading your tasks")).toBeTruthy();
+ fireEvent.change(box, { target: { value: "Fix the refund bug" } });
+ await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("start-work-submit").disabled).toBe(false));
+ release();
+ await screen.findByText(tile.title);
+ expect(screen.queryByLabelText("Loading your tasks")).toBeNull();
+ await waitFor(() => expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/projects/payments/tasks?money=1")).toBe(true));
+ expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/projects/payments/overview?tasks=0")).toBe(true);
+ ui.unmount();query.clear();
 });
