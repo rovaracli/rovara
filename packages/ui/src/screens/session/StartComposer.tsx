@@ -271,6 +271,14 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const repositories = overview.data?.project.repositories ?? [];
 
  const noProject = page && nav !== undefined && projectOptions.length === 0;
+ // RR1214-7: the page's box takes the keys the moment it is on the screen. The shell focuses it on arrival only when it is already there; this page loads in pieces (the shell's focus has gone to the title or nowhere by then), and keys typed
+ // before the box had focus went to the page, as shortcuts. Only a focus that is on nothing (the page, or its own title) is taken: a person who has moved to the project picker is never pulled back.
+ const promptBox = useRef<HTMLTextAreaElement>(null), boxOnPage = page && !noProject;
+ useEffect(() => {
+  if (!boxOnPage) return;
+  const active = document.activeElement;
+  if (active === null || active === document.body || active.tagName === "H1") promptBox.current?.focus();
+ }, [boxOnPage]);
  const projectError = project !== undefined && overview.isError && !projectRefused && !navAllowsStart;
  const cantStartHere = project !== undefined && (overview.isSuccess && !projectAllowsStart || projectRefused);
  const workflowUnavailable = projectAllowsStart && roster.isSuccess && workflow === undefined;
@@ -297,7 +305,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {!noProject && <Paper ref={promptRef} component="div" withBorder={!page} p={page ? "sm" : "md"} radius="lg" bg="var(--rv-bg-raised)"
    {...(page ? { bd: promptFocused ? "1px solid var(--rv-border-strong)" : "1px solid var(--rv-border)" } : {})}>
    <Stack gap="xs">
-    <Textarea id={field} data-testid="start-work-text" {...(page ? { "data-page-focus": "", maxLength: CODE_TEXT_MAX } : {})} variant={page ? "unstyled" : "default"}
+    <Textarea ref={promptBox} id={field} data-testid="start-work-text" {...(page ? { "data-page-focus": "", maxLength: CODE_TEXT_MAX } : {})} variant={page ? "unstyled" : "default"}
      {...(page ? { "aria-label": label } : { label })}
      placeholder={page ? "Describe what you want to build, investigate, or fix" : "Describe a change or ask about this project"} rows={3} resize={page ? "none" : "vertical"}
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}

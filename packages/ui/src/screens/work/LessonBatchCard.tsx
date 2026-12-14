@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { isTypingKey } from "../../design/typing.js";
 import { useQueryClient } from "@tanstack/react-query";
 import type { LessonDecisionResult, LessonInboxBatch } from "@agentx/contracts/code-contract-v0";
 import { ApiError } from "../../api/errors.js";
@@ -33,10 +34,8 @@ function LessonDecisionRow({ lesson, index, total, choice, onChoose, now, failed
  const expiry = expiryWords(lesson.expiresAt, now), from = fromWords(lesson), name = "lesson-" + lesson.id;
  const keep = () => onChoose({ kind: "keep" }), edit = () => onChoose({ kind: "edit", title: lesson.title, description: lesson.description, body: lesson.body }), drop = () => onChoose({ kind: "drop", reason: "" });
  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-  const target = event.target as HTMLElement;
   // A key typed in a text field or a list is text, never a decision.
-  const typing = target.closest("textarea, select") !== null || (target instanceof HTMLInputElement && target.type !== "radio" && target.type !== "checkbox");
-  if (disabled || event.metaKey || event.ctrlKey || event.altKey || typing) return;
+  if (disabled || isTypingKey(event)) return;
   const key = event.key.toLowerCase();
   if (key === "k" && lesson.canApprove) { event.preventDefault();keep(); }
   // E again while editing keeps the text typed so far.
