@@ -218,8 +218,12 @@ export const passedNotProof = (counts: ProofCounts, testProof?: readonly string[
  if (counts.total === 0 || counts.proven === counts.total) return undefined;
  if (counts.proven > 0) return `Passing is not proof: only ${String(counts.proven)} of ${String(counts.total)} requirements are ${PROOF_SHOWN_WORDS.proven.toLowerCase()}.`;
  // X11: when Code sent the test proof's lines (the pull request's own words: which tests failed on the original code, which did not prove the change), they are the sentence, so the page never says "none was shown to fail" beside a pull request that says two did.
+ return testProofWords(testProof) ?? "Passing is not proof: none of them was shown to fail without the change.";
+};
+/** The test proof lines Code sent (the pull request's own words, including a "No clean re-run: ..." note), trimmed and joined; undefined when it sent none. */
+export const testProofWords = (testProof?: readonly string[]): string | undefined => {
  const said = (testProof ?? []).map(line => line.trim()).filter(line => line !== "");
- return said.length > 0 ? said.join(" ") : "Passing is not proof: none of them was shown to fail without the change.";
+ return said.length > 0 ? said.join(" ") : undefined;
 };
 /** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
 export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
@@ -228,7 +232,10 @@ export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Arra
  if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: [otherCountsLine(counts), detailsNotProvenWords(details)].filter(part => part !== "").join(" · ") || "nothing left" });
  if (proof.checks.length > 0) {
   const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts, proof.testProof);
-  figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed. ${tail}` });
+  // The test proof lines are shown in every case (fully proven, partly proven, nothing proven): a "No clean re-run" note must not vanish because every requirement is Proven. When passedNotProof already used them, they are not said twice.
+  const note = tail === undefined ? testProofWords(proof.testProof) : undefined;
+  const base = failed > 0 ? `${String(failed)} failed` : "0 failed";
+  figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: tail !== undefined ? `${base}. ${tail}` : note === undefined ? base : `${base}. ${note}` });
  }
  if (proof.pictures.length > 0) {
   const worse = proof.pictures.some(picture => picture.consoleErrors.after > picture.consoleErrors.before || picture.failedRequests.after > picture.failedRequests.before);
