@@ -74,9 +74,12 @@ export function useSessionActivity(id: string, visible: boolean, live = false) {
  const [state, setState] = useState<State>({ operations: [], events: [], active: true, load: "loading", trouble: "none" });
  const cursor = useRef<string | undefined>(undefined), shown = useRef(false), [retry, setRetry] = useState(0), liveNow = useRef(live);
  useEffect(() => { liveNow.current = live; }, [live]);
+ // A tab opened in the background (a link opened in a new tab, a browser driven from another window) still reads the first page, so the panel never sits on "Loading the activity…"; only the polling after it waits for the tab to come back.
+ const seenNow = useRef(visible);
+ useEffect(() => { seenNow.current = visible; }, [visible]);
  const ended = !state.active, stopped = state.load === "unavailable" || state.load === "hidden" || state.trouble === "stopped";
  useEffect(() => {
-  if (!visible || ended || stopped) return;
+  if ((!visible && shown.current) || ended || stopped) return;
   let gone = false, timer: ReturnType<typeof setTimeout> | undefined, wait = SESSION_ACTIVITY_POLL_MIN_MS, reads: FirstAnswer<ActivityPage> | undefined;
   const tick = async (): Promise<void> => {
    try {
@@ -100,6 +103,7 @@ export function useSessionActivity(id: string, visible: boolean, live = false) {
     setState(old => ({ ...old, trouble: "retrying" }));
     wait = SESSION_ACTIVITY_POLL_MAX_MS;
    }
+   if (!seenNow.current) return;
    timer = setTimeout(() => { void tick(); }, wait);
   };
   void tick();
