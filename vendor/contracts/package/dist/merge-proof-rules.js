@@ -4,6 +4,14 @@ export const MERGE_PROOF_ACCEPTED_AUDIT = "task.merge_proof_accepted";
 export const MERGE_FAILED_REASON_MIN = 10;
 /** The most characters of that reason the audit keeps. */
 export const MERGE_FAILED_REASON_MAX = 500;
+/** How many implementation-detail ids the standing (and so the merge audit) names. */
+export const MERGE_DETAIL_IDS_MAX = 20;
+/** "merged with 2 implementation details not proven: 1.3, 2.1" (owner 2026-12-14): the merge audit's fixed words for a merge whose only unproven rows were implementation details. Ids are the plan's own, cut to 64 characters each. */
+export function mergedWithDetailsWords(count, ids) {
+    const named = ids.map((id) => id.slice(0, 64)).join(", ");
+    const more = count > ids.length ? ` and ${String(count - ids.length)} more` : "";
+    return `merged with ${String(count)} implementation ${count === 1 ? "detail" : "details"} not proven${named === "" ? "" : `: ${named}${more}`}`;
+}
 /** The standing of a task that has no proof record: nothing to count, and the merge asks the person's tick for that. */
 export const NO_PROOF_RECORD_STANDING = Object.freeze({ couldNotCheck: 0, failed: 0, noProofRecord: true });
 /** What the one tick accepts: the requirements that couldn't be checked, the requirements that are not proven, and the checks that gave no verdict. The tick's value is this number. */

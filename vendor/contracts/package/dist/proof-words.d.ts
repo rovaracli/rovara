@@ -1,5 +1,5 @@
 import type { RequirementEvidenceKind } from "./requirement-proof-rule.js";
-import type { MergeProofStanding } from "./merge-proof-rules.js";
+import { type MergeProofStanding } from "./merge-proof-rules.js";
 import { type CheckResult, type ProofLevel, type ProofRequirement, type ProofShownCounts, type ProofShownState, type ProofSummary, type ProofSummaryLine, type ProvenBy } from "./proof-record.js";
 /**
  * The four words a person meets on EVERY surface (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): Proven (how), Not proven (why), Couldn't check (why), Failed. One spelling: "Couldn't check", never "Could not check". Every internal
@@ -108,6 +108,19 @@ export declare const requirementShownState: (requirement: Pick<ProofRequirement,
  * as Not proven. The four always add up to `total`.
  */
 export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
+/**
+ * Whether a requirement row does not decide the merge (owner 2026-12-14): an implementation detail its parent's decision left out (the record's structural `implementationDetail`, never the note's words), that reads Not proven or
+ * Couldn't check. A row that failed, is proven, or waits on a test review (its own refusal) always decides; so does any row without the flag.
+ */
+export declare const detailNotDeciding: (requirement: Pick<ProofRequirement, "status" | "state" | "implementationDetail" | "reviewPending">) => boolean;
+/**
+ * The counts that decide the merge: `proofShownCounts` without the implementation-detail rows that do not decide it (`detailNotDeciding`), and how many those are (`detailsNotProven`). The ONE reading both the merge ask (the card) and
+ * the merge standing (the door, the tick, the merge core) take, so they cannot disagree. Every row still reads its own state on the page; only what Merge asks changes.
+ */
+export declare function mergeDecidingCounts(proof: ProofSummary): ProofShownCounts & {
+    detailsNotProven: number;
+    detailIds: string[];
+};
 /** The words that say why a check gave no verdict on the change because it failed the same way before it. */
 export declare const ALREADY_FAILING_WORDS = "already failing before this change";
 /**

@@ -1,7 +1,7 @@
-export declare const PROOF_NOTE_KINDS: readonly ["could_not_run", "matched_by_reviewer", "fake", "service_not_started", "not_clean", "prompt_check", "stand_in_sign_in", "process_not_by_test", "suite_pass_not_by_check"];
+export declare const PROOF_NOTE_KINDS: readonly ["could_not_run", "matched_by_reviewer", "fake", "service_not_started", "not_clean", "prompt_check", "stand_in_sign_in", "process_not_by_test", "suite_pass_not_by_check", "implementation_detail"];
 export type ProofNoteKind = (typeof PROOF_NOTE_KINDS)[number];
-/** The kinds a CHECK can carry as a caveat (`matched_by_reviewer` belongs to the requirement's test match, not to a check). */
-export type CaveatKind = Exclude<ProofNoteKind, "matched_by_reviewer">;
+/** The kinds a CHECK can carry as a caveat (`matched_by_reviewer` belongs to the requirement's test match and `implementation_detail` to the requirement's place under its parent, not to a check). */
+export type CaveatKind = Exclude<ProofNoteKind, "matched_by_reviewer" | "implementation_detail">;
 /** What a check carries that a person should know when it is evidence of a requirement. `failed`: a fake- or AI-answered check failed (it never counts against a requirement another test proved). */
 export interface CheckCaveat {
     kind: CaveatKind;

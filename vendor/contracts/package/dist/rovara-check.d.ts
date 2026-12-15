@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ProofSummary } from "./proof-record.js";
 import type { ChangeRequestStatus } from "./plugins/code-host.js";
 /** The Check's name on the code host. One Check of this name per head, from Rovara's own App. */
 export declare const ROVARA_CHECK_NAME = "Rovara";
@@ -14,8 +15,27 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
     proof: z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"not_judged">;
     }, z.core.$strict>, z.ZodObject<{
-        kind: z.ZodLiteral<"proceed">;
-        provenCount: z.ZodNumber;
+        kind: z.ZodLiteral<"standing">;
+        state: z.ZodEnum<{
+            none: "none";
+            failed: "failed";
+            proven: "proven";
+            checking: "checking";
+            partly: "partly";
+            could_not_check: "could_not_check";
+            host_blocked: "host_blocked";
+        }>;
+        counts: z.ZodOptional<z.ZodObject<{
+            total: z.ZodNumber;
+            proven: z.ZodNumber;
+            couldNotCheck: z.ZodNumber;
+            failed: z.ZodNumber;
+            failedChecks: z.ZodNumber;
+            noResultChecks: z.ZodNumber;
+            detailsNotProven: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strict>>;
+        noRecord: z.ZodOptional<z.ZodLiteral<true>>;
+        notReady: z.ZodOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>], "kind">;
     problem: z.ZodOptional<z.ZodEnum<{
         not_run: "not_run";
@@ -74,6 +94,23 @@ export interface RovaraCheckPayload {
 }
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
 export declare const CHECK_STILL_RUNNING_WORDS = "Still running: this is what Rovara's own checks showed so far. The result is not final.";
+/** The merge standing of a head's proof as the Check takes it (`rovaraProofOf`). */
+export type RovaraCheckProofStanding = Extract<RovaraCheckInput["proof"], {
+    kind: "standing";
+}>;
+type Standing = RovaraCheckProofStanding;
+/**
+ * The proof input the Check takes, from the proof record read the way the merge card and the door read it (`mergeProofStateOf`: the same standing, so GitHub, the card and the door never disagree). `undefined` proof: it could not be read
+ * (`noRecord`: the task has none). `noCi`: the repository has no CI (`mergeNoCiOf`). `hostHold`: the code host's own rules hold the pull request (`mergeHostHoldOf`). `notReady`: the pull request is not ready to merge as the card reads it now (`pullRequestReadyOf`, the live reading, never the "was once marked ready" stamp).
+ */
+export declare function rovaraProofOf(proof: ProofSummary | undefined, options?: {
+    noCi?: boolean | undefined;
+    noRecord?: boolean | undefined;
+    hostHold?: boolean | undefined;
+    notReady?: boolean | undefined;
+}): Standing;
+/** The proof input of a head whose proof could not be read at all (no source, or a read that failed): never green. */
+export declare const ROVARA_PROOF_UNREAD: Standing;
 /** The Check for one head. Never throws: input that does not fit is a fixed neutral refusal. */
 export declare function rovaraCheckOf(raw: RovaraCheckInput): RovaraCheckPayload;
 /**

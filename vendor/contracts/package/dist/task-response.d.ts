@@ -4157,6 +4157,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
+                    implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -4696,6 +4697,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;
@@ -8543,6 +8545,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
+                    implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -9082,6 +9085,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;

@@ -24,7 +24,18 @@ export type MergeProofStanding = {
     noResultChecks?: number | undefined;
     /** The task has no proof record (not a 1.1.0 task, or no candidate yet). The same tick accepts it: nothing is known of the change's proof. */
     noProofRecord?: true | undefined;
+    /**
+     * Implementation-detail requirements that are not proven and that do not decide the merge (owner 2026-12-14, `mergeDecidingCounts`): said beside "Ready to merge", never ticked. NOT part of `uncheckedCount`: the tick neither asks for
+     * them nor counts them. Absent: none.
+     */
+    detailsNotProven?: number | undefined;
+    /** The requirement ids of those details, in the record's order (at most `MERGE_DETAIL_IDS_MAX`): the merge audit names them. Present only beside `detailsNotProven`. */
+    detailIds?: string[] | undefined;
 };
+/** How many implementation-detail ids the standing (and so the merge audit) names. */
+export declare const MERGE_DETAIL_IDS_MAX = 20;
+/** "merged with 2 implementation details not proven: 1.3, 2.1" (owner 2026-12-14): the merge audit's fixed words for a merge whose only unproven rows were implementation details. Ids are the plan's own, cut to 64 characters each. */
+export declare function mergedWithDetailsWords(count: number, ids: readonly string[]): string;
 /** The standing of a task that has no proof record: nothing to count, and the merge asks the person's tick for that. */
 export declare const NO_PROOF_RECORD_STANDING: MergeProofStanding;
 /** What the one tick accepts: the requirements that couldn't be checked, the requirements that are not proven, and the checks that gave no verdict. The tick's value is this number. */

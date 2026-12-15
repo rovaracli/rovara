@@ -14,7 +14,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  *      so only the change's non-test files make it load; a changed build file was ruled out by a run with the change's build files) are `proves_change` too, and still need the review (T6). `old_code_does_not_build` (the original
  *      code's own tests do not build or pass here, so its failure says nothing about the change) is "could not check".
  *      A test that passed on the original code too proves nothing ("it passes without the change"), except for a requirement the plan marks to KEEP (`keepsBehaviour`, the plan's "Passes today, must keep passing"): there a test
- *      that passes before and after IS the proof that behaviour is unchanged (`test_unchanged_passes_both`). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
+ *      that passes before and after IS the proof that behaviour is unchanged (`test_unchanged_passes_both`), and (N4, 12-14) the ONLY one: a test that failed or could not load on the original code never shows it (`test_keep_not_shown`, `keepReading`). BINDING: this is the one reading of TESTPROOF for a requirement a Rovara-written test carries; the table's older
  *      "the suite passed and the tests could not load there" reading no longer proves it. ONE WEAK LINK BLOCKS: the checks linked to a claim are read one by one and the claim is as proven as its weakest
  *      (a test that also passes without the change makes the claim "checked, not proven" even when another linked check does fail on the original code).
  *  T3. Weakening blocks: a skip that rose among the tests the change did not touch, or a test that ran on the original code and is gone from the new run (TestProofWeakening), is "checked, not
@@ -36,7 +36,7 @@ import { type TestReviewOutcome } from "./test-review-verdict.js";
  * Reading the test source is best effort and fails safe: whatever it cannot tell, it does not count as naming or as a positive expectation, so the claim reads "checked, not proven" and
  * never over-proves. A requirement about access (a handler refuses a member) is not visual: it needs T1 to T3 only, since "refused" is itself an assertion that fails on the original code.
  */
-export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_old_run_unclear", "test_old_code_does_not_build", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "no_pictures_to_judge", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
+export declare const TEST_REQUIREMENT_REASONS: readonly ["test_failed_before_passes_now", "test_unchanged_passes_both", "test_unchanged_prediction_wrong", "test_failed_now", "test_not_run", "test_passes_without_change", "test_needed_new_code", "test_keep_not_shown", "test_old_run_unclear", "test_old_code_does_not_build", "test_weakened_existing", "test_does_not_name_requirement", "test_not_about_the_change", "test_negative_only", "test_not_a_refusal", "test_not_among_new", "no_pictures_to_judge", "review_not_asked", "review_not_checked", "review_not_set_up", "review_failed"];
 export type TestRequirementReason = (typeof TEST_REQUIREMENT_REASONS)[number];
 /** The fixed sentences. Each is plain words with no test, claim or file text in it. */
 export declare const TEST_REQUIREMENT_WORDS: Readonly<Record<TestRequirementReason, string>>;
@@ -56,6 +56,12 @@ export interface TestRequirementClaim {
     predictionWrong?: boolean | undefined;
     /** The plan says no check can prove the requirement and a person judges it from before and after pictures (`noCheck` kind `appearance`), or only a page check of its own can prove it, and no check or test of the plan names it directly (`judgedOnlyFromPictures`, proof-table.ts). With no pictures, a visual test that does not name it reads "couldn't check: no pictures", not a fault of the test. */
     judgedFromPictures?: boolean | undefined;
+    /**
+     * Issue 8a (12-14): a page check the plan links to THIS requirement (its own `proves`, never a parent's or a child's) read Proven on Rovara's own run: a positive assertion that names the requirement failed on the unchanged code and
+     * passes now (`pageCheckProofOf` verdict `proven` / `failed_before_passes_now`). The page check looked at the screen for it, so the visual naming rule (T4, T5: "the test does not name it / is not about the change / only says what is
+     * absent") gives way for this requirement only. Nothing else does: the linked test must still fail before and pass now (T1 to T3), show no weakening, and pass its own review (T6).
+     */
+    pageProven?: boolean | undefined;
 }
 export declare const asksForNewBehaviour: (text: string) => boolean;
 export declare const isKeepBehaviourRequirement: (text: string) => boolean;

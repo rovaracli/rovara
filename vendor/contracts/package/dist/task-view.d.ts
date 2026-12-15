@@ -25,6 +25,7 @@ export interface TaskSourceRef {
 export declare const TASK_MOVE_WHO: readonly ["you", "person", "role", "rovara", "nobody"];
 export type TaskMoveWho = (typeof TASK_MOVE_WHO)[number];
 export declare const TASK_PR_STATES: readonly ["draft", "open", "merged", "closed"];
+export declare const PULL_REQUEST_OPEN_KINDS: readonly ["draft", "open"];
 export declare const TASK_PR_CHECKS: readonly ["pass", "fail", "pending", "none"];
 export declare const TASK_VIEW_TITLE_MAX = 200;
 export declare const TASK_VIEW_HEADLINE_MAX = 140;
@@ -192,6 +193,11 @@ export type TaskView = {
     queue?: TaskViewQueue | undefined;
     /** True while the task is Working but no step has started yet ("Starting"): it counts under Running, and the page says it is starting. Absent: not starting, or this Code does not say. */
     starting?: boolean | undefined;
+    /**
+     * While the task is Working at its pull request step and the pull request already exists: `draft` during the first minutes after the push, while Rovara looks for CI that has not reported (Rovara opens it as a draft), `open` after. Every surface reads
+     * it through `statusWordOf` ("Checking") and `stageActionOf` ("Draft pull request open"), so the words are one table. Absent: no pull request yet, another status, or this Code does not say.
+     */
+    pullRequestOpen?: (typeof PULL_REQUEST_OPEN_KINDS)[number] | undefined;
     /** What the merge asks of this reader before it goes: the inputs (a tick for requirements that couldn't be checked, a reason for a failed one) and the counts they answer. Present only while Merge is the move. */
     mergeApproval?: TaskViewMergeApproval | undefined;
     /** Why this task needs this reader and the main move, for Home's "needs you" list. Present only on the full view, only while the status is Needs you. */

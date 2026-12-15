@@ -1,7 +1,7 @@
 // The ONE caveat model (PROOF-NOTES-CONTRACT-1213, owner of the model: lane PROOF-RULES). A note is one fixed sentence shown beside a verdict. A note NEVER changes a verdict: the verdict says what is proven, a note says what a person
 // should know beside it. Every lane that has a caveat (a fake answered, a service could not start, the clean proof run was not used, a prompt check could not run, a page check could not run) adds a KIND and its words HERE and
 // calls `proofNote` or `caveatNotes`; it never adds a mark, a field or a sentence of its own. Words are plain, one sentence, no trailing full stop, never check output or file text: `detail` is a short phrase from a closed set.
-export const PROOF_NOTE_KINDS = ["could_not_run", "matched_by_reviewer", "fake", "service_not_started", "not_clean", "prompt_check", "stand_in_sign_in", "process_not_by_test", "suite_pass_not_by_check"];
+export const PROOF_NOTE_KINDS = ["could_not_run", "matched_by_reviewer", "fake", "service_not_started", "not_clean", "prompt_check", "stand_in_sign_in", "process_not_by_test", "suite_pass_not_by_check", "implementation_detail"];
 /** The most notes a requirement or a check carries on the record. */
 export const PROOF_NOTES_MAX = 5;
 const CHECK_WORDS = { page: "the page check", signed_in: "the signed-in check" };
@@ -25,6 +25,7 @@ export function proofNote(kind, detail, options = {}) {
             return `${CHECK_WORDS[which ?? ""] ?? "a check"} couldn't run: ${oneLine(rest.join(": ").replace(/^(?:Couldn't check|Browser check)\s*[:-]\s*/iu, ""), "no reason was recorded")}`;
         }
         case "matched_by_reviewer": return "matched by the reviewer, not by test name";
+        case "implementation_detail": return "implementation detail: does not decide the parent";
         case "fake": return options.failed === true
             ? `a check against a Rovara-made fake of ${oneLine(detail, "a service")} failed; that does not count against this requirement`
             : `checked against a Rovara-made fake of ${oneLine(detail, "a service")}`;

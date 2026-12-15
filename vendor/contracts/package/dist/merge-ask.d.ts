@@ -57,7 +57,13 @@ export type MergeAskCounts = {
     failedChecks: number;
     noResultChecks: number; /** Requirements whose test review is still being asked (absent: none). */
     reviewPending?: number | undefined;
+    /** Implementation-detail requirements not proven that do not decide the merge (owner 2026-12-14; absent: none). `total` and `proven` leave them out. */ detailsNotProven?: number | undefined;
 };
+/**
+ * "Ready to merge · 5 of 5 behaviours proven (1 implementation detail not proven)" (owner 2026-12-14): the ready headline of a pull request whose only unproven rows are implementation details. Fixed words and numbers; the rows themselves
+ * still say "Not proven" with the note.
+ */
+export declare function readyWithDetailsHeadline(proven: number, total: number, details: number): string;
 /** The one sentence a pull request that waits to be merged says, by state. Never "Ready to merge" unless every requirement is proven and no check failed. */
 export declare function mergeHeadlineOf(state: MergeProofState, counts: MergeAskCounts | undefined, options?: {
     noRecord?: boolean | undefined;
