@@ -159,8 +159,14 @@ describe("words that read badly are fixed", () => {
   expect(fixerWords("rovara", { who: "rovara" })).toBe("Rovara (it retries first)");
   expect(fixerWords("requester", { who: "you" })).toBe("you");
   expect(fixerWords("admin", { who: "person", person: { id: "p", name: "Dana" } })).toBe("an admin");
-  draw(view("stopped-model", { move: { who: "you" } }));
+  // With a reference to send (a Rovara fault) the retry and reference words stay; with none (1215c) it says just Rovara.
+  draw(view("stopped-platform", { move: { who: "you" } }));
   expect(screen.getByTestId("task-view-stop").textContent).toContain("Who can fix it: Rovara. You can retry; if it stops again, send us the reference.");
+  expect(screen.getByTestId("task-view-stop").textContent).not.toContain("Who can fix it: you");
+  cleanup();
+  draw(view("stopped-model", { move: { who: "you" } }));
+  expect(screen.getByTestId("task-view-stop").textContent).toContain("Who can fix it: Rovara.");
+  expect(screen.getByTestId("task-view-stop").textContent).not.toMatch(/send us the reference|retries first/u);
   expect(screen.getByTestId("task-view-stop").textContent).not.toContain("Who can fix it: you");
  });
 });

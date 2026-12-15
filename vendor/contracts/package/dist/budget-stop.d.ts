@@ -1,5 +1,5 @@
 import { z } from "zod";
-export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going", "rovara_allowance", "other"];
+export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going", "rovara_allowance", "customer_source", "customer_source_held", "other"];
 export type StopLimit = (typeof STOP_LIMITS)[number];
 export declare const StopLimitSchema: z.ZodEnum<{
     other: "other";
@@ -11,8 +11,10 @@ export declare const StopLimitSchema: z.ZodEnum<{
     task: "task";
     company_day: "company_day";
     project_task: "project_task";
-    keep_going: "keep_going";
+    customer_source: "customer_source";
+    customer_source_held: "customer_source_held";
     rovara_allowance: "rovara_allowance";
+    keep_going: "keep_going";
 }>;
 /**
  * `overMicros`: a call on the customer's OWN key is checked after it runs (OPENROUTER-LIVE), so a limit can be passed by what that call really cost; the gateway says by how much (`error.overMicros`, spent minus the limit) and

@@ -33,6 +33,34 @@ export declare const STOP_ASK_WORDS: Readonly<Record<StopFixer, string>>;
 export declare const STOP_SHORT_WORDS: Readonly<Record<StopCode, string>>;
 /** What Rovara tried, as lines, from the attempts the record holds (none when it holds none). */
 export declare const stopTriedLines: (attempts: number | undefined) => string[] | undefined;
+/**
+ * The spending limits a run is stopped at that the company's people can read about (the `state` of a COMPANY_LIMIT_REACHED stop): the company's month, the project's, a person's, the install's day and nightly upkeep. Their sentences are the
+ * limits' own words (`BUDGET_LIMIT_WORDS`, without the leading "Stopped:"); a test keeps the two tables equal.
+ */
+export declare const SPEND_LIMIT_STATES: readonly ["org", "project", "member", "company_day", "upkeep"];
+export type SpendLimitState = (typeof SPEND_LIMIT_STATES)[number];
+export declare const SPEND_LIMIT_CAUSE: Readonly<Record<SpendLimitState, string>>;
+/** The stop in a few words for each of those limits (the kicker, the Today row): which limit, never "the company limit" for a project's, a person's, the day's or upkeep's. */
+export declare const SPEND_LIMIT_SHORT: Readonly<Record<SpendLimitState, string>>;
+/**
+ * GATEWAY-LIMIT-1215: the `state` of the COMPANY_LIMIT_REACHED stop a run carries when the model gateway paused the project's use of the company's OWN AI account (stop limit `customer_source`). It is in the limit family (it stops the run
+ * the same way, and Continue resumes it) but it is NOT a spending limit: not in SPEND_LIMIT_STATES, so it never links to Spending limits and never names an admin to raise anything.
+ */
+export declare const CUSTOMER_SOURCE_STATE = "customer_source";
+/** The same stop when it does not end by itself (OpenRouter, an unexpected write): only Rovara's team clears it, so its words promise no time. */
+export declare const CUSTOMER_SOURCE_HELD_STATE = "customer_source_held";
+/** Its few words (the kicker, the Today row): never "the company limit". */
+export declare const CUSTOMER_SOURCE_SHORT = "your own AI account is paused";
+/** The label of the link to where a spending limit is raised. */
+export declare const OPEN_SPENDING_LIMITS_LABEL = "Open spending limits";
+/**
+ * The typed stop a spending-limit stop stands for (`workflow.stop`, read by `workflowStopOf`): the company's month, the project's, a person's, the install's day or upkeep's limit is COMPANY_LIMIT_REACHED (which limit, how it is raised, the
+ * link to Spending limits), and the used-up one-time Rovara AI allowance is AI_NOT_SET_UP (connect your own AI key). Neither is a Rovara fault, so neither carries an incident reference. Undefined for any other stop: the task's own limit is
+ * the "Keep going?" question, and a limit no customer sets is the generic words.
+ */
+export declare function limitStopOf(stop: {
+    limit: string;
+} | undefined): TypedStop | undefined;
 /** The words table: one row per code (Appendix A.2). */
 export declare const STOP_TABLE: Record<StopCode, Row>;
 /** What a reader needs to be given a link to the page that fixes a stop: the task's project (the addresses are the web app's own paths). */
