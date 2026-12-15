@@ -100,6 +100,8 @@ export declare const PROOF_RULES_VERSION = 3;
  * all) keeps the older reading. Never compare a stamp with `PROOF_RULES_VERSION` for this: a bump of the rules must never turn the review off for proofs written under an earlier version of them.
  */
 export declare const REVIEW_RULES_SINCE = 2;
+/** The most a test proof keeps of why its comparison was not made on a clean copy of the code (`cleanRerunNote`). */
+export declare const TEST_PROOF_CLEAN_NOTE_MAX = 600;
 /** What the WORKER writes (strict). */
 export declare const TestProofWriteSchema: z.ZodObject<{
     scriptedReplies: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodArray<z.ZodObject<{
@@ -127,6 +129,7 @@ export declare const TestProofWriteSchema: z.ZodObject<{
             original_run_truncated: "original_run_truncated";
         }>;
     }, z.core.$strict>>>;
+    cleanRerunNote: z.ZodOptional<z.ZodString>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
@@ -213,6 +216,7 @@ export declare const TestProofSchema: z.ZodObject<{
             original_run_truncated: "original_run_truncated";
         }>;
     }, z.core.$strip>>>>;
+    cleanRerunNote: z.ZodCatch<z.ZodOptional<z.ZodString>>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
