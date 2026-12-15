@@ -28,7 +28,7 @@ const Where = () => { const at = useLocation();return h("p", { "data-testid": "w
 function mount(options: { nav?: ReturnType<typeof navFixture>; notices?: (request: ApiRequest) => ApiResponse } = {}) {
  const f = fakeHost(async request => {
   if (request.path === NOTICES_PATH) return (options.notices ?? (() => ({ status: 200, body: { items: [] } })))(request);
-  if (request.path === "/v1/app/sessions") return { status: 200, body: { tasks: [] } };
+  if (request.path.split("?")[0] === "/v1/app/sessions") return { status: 200, body: { tasks: [] } };
   if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (request.path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };

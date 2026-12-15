@@ -2,8 +2,11 @@
 // are Code's, never worked out here. It is built from ONE read, the person's task list (`/v1/app/sessions`, whose rows carry the row view): no per-row reads and no second count, so the page draws at once
 // and the sidebar's number is this list's (W1211-01/02/09: the old count's extra reads made the page wait about 12 s and let the badge say 15 while the page said 0). A row with no view is not listed.
 import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { statusWordOf, type TaskRowProof, type TaskRowView, type TaskViewAction, type TaskViewStatus } from "@agentx/contracts/web";
-import { useWorkTasks, waitsInLine, type ReadTask } from "./work-read.js";
+import { acceptWorkTasks, readTaskPage, waitsInLine, type ReadTask } from "./work-read.js";
+import { createReadClient } from "./read-client.js";
+import { useAppHost } from "../host.js";
 import { homeExtras, type ApprovedBy } from "./home-extras.js";
 import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
 import { MACHINE_START_WORDS } from "../text/machine-start.js";
@@ -156,11 +159,29 @@ export function todayOf(tasks: readonly ReadTask[], now: Date): Today {
 }
 
 /**
+ * How many rows Today asks Code for. Today draws at most MOST_ROWS (20) of a list and Code spends about 150 ms a row on the list's row views, so the page of 50 took 7 to 8 s on beta (12-14); 20 rows come back in about 3 s.
+ * Sent as `?limit=` on the task list (Cloud caps it at 50). The Tasks page and the other readers of the list keep the page of 50.
+ */
+export const TODAY_LIST_ROWS = 20;
+/**
+ * Today's own read of the list, under its own key: the Tasks page and the sidebar's active list read the page of 50 under ["work", "tasks"], and a shorter page must never replace theirs (or theirs Today's).
+ * The key still starts with ["work", "tasks"], so a decision settled in place, "any work read is stale" and "the list is being read" reach it as they did.
+ */
+export const TODAY_TASKS_KEY = ["work", "tasks", "today"] as const;
+export function useTodayTasks(enabled = true, /** Today's page reads the list again on this interval while visible (react-query does not read a hidden tab). */ refetchInterval?: number) {
+ const host = useAppHost(), api = useMemo(() => createReadClient(host), [host]), query = useQueryClient();
+ return useQuery({
+  queryKey: TODAY_TASKS_KEY, retry: false, enabled, ...(refetchInterval === undefined ? {} : { refetchInterval }),
+  queryFn: async () => acceptWorkTasks(query.getQueryData<ReadTask[]>(TODAY_TASKS_KEY), (await api.get("/v1/app/sessions?limit=" + String(TODAY_LIST_ROWS), { parse: readTaskPage })).tasks),
+ });
+}
+
+/**
  * Today's lists from the one task-list read. `poll` (the Today page only) reads it again every TODAY_REFRESH_MS while visible; the sidebar reads it once and shares the result.
  * `count` is the one "Needs you" number the sidebar says too: the length of this list, so the two can never differ.
  */
 export function useToday(enabled = true, poll = false) {
- const tasks = useWorkTasks(enabled, poll ? TODAY_REFRESH_MS : undefined);
+ const tasks = useTodayTasks(enabled, poll ? TODAY_REFRESH_MS : undefined);
  const today = useMemo(() => tasks.data === undefined ? undefined : todayOf(tasks.data, new Date()), [tasks.data]);
  return { today, count: today?.needsYou.length, tasks };
 }

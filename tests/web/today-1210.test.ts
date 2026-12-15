@@ -51,7 +51,7 @@ function mount(rows: unknown[] = todayRows(), extra: (path: string) => { status:
  const f = fakeHost(async request => {
   const more = extra(request.path);
   if (more !== undefined) return more;
-  if (request.path === "/v1/app/sessions") return { status: 200, body: { tasks: rows } };
+  if (request.path.split("?")[0] === "/v1/app/sessions") return { status: 200, body: { tasks: rows } };
   if (request.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (request.path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
   return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
@@ -81,7 +81,7 @@ it("draws the three lists from one read of the task list, with each row's own bu
  expect(screen.queryByTestId("today-unread")).toBeNull();
  // One read draws the page: the task list. No per-row reads, no Home cards, no decisions. The inbox pairing (what can be snoozed, what is new) and the hidden list load after it.
  const reads = f.request.mock.calls.map(([request]) => request.path).filter(path => path !== "/v1/app/changes" && path !== "/v1/app/me" && !path.startsWith("/v1/app/setup") && !path.startsWith("/v1/app/integrations"));
- expect(reads.filter(path => path.startsWith("/v1/app/sessions"))).toEqual(["/v1/app/sessions"]);
+ expect(reads.filter(path => path.startsWith("/v1/app/sessions"))).toEqual(["/v1/app/sessions?limit=20"]);
  expect(reads.some(path => /^\/v1\/app\/(home|decisions|tasks\/)/u.test(path))).toBe(false);
  expect(reads.filter(path => path.startsWith("/v1/app/inbox")).sort()).toEqual(["/v1/app/inbox?limit=50", "/v1/app/inbox?view=hidden"]);
  expect(bannedWordsIn(document.body.textContent ?? "")).toEqual([]);
@@ -111,7 +111,7 @@ it("the Today page reads the list again every 10 s", async () => {
  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
  const f = mount();
  await screen.findByTestId("today-needs-you");
- const lists = () => f.request.mock.calls.filter(([request]) => request.path === "/v1/app/sessions").length;
+ const lists = () => f.request.mock.calls.filter(([request]) => request.path === "/v1/app/sessions?limit=20").length;
  expect(lists()).toBe(1);
  await vi.advanceTimersByTimeAsync(TODAY_REFRESH_MS + 50);
  expect(lists()).toBe(2);
