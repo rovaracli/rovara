@@ -4157,6 +4157,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
+                    implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];
@@ -8544,6 +8545,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
+                    implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[];

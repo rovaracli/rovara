@@ -56,6 +56,11 @@ export type ProofRequirement = {
      * (`reviewPendingCount`): the structural signal, so no rewording of the sentence can switch the refusal off. Absent: not waiting.
      */
     reviewPending?: true | undefined;
+    /**
+     * The requirement is an implementation detail its parent's decision left out (owner 2026-12-14; the table's `ProofRow.implementationDetail`, set only beside the note "implementation detail: does not decide the parent"). Set only on a
+     * requirement that is not proven and did not fail. The merge gate reads this flag, never the note (`mergeDecidingCounts`): such a row does not keep the pull request from "Ready to merge". Absent: it decides as any other.
+     */
+    implementationDetail?: true | undefined;
 };
 /** `coversNoRequirement`: a check that gave no verdict (it couldn't run, or was already failing) and that no requirement lists as evidence: in a repo with no CI Merge asks the person's tick for it (`mergeProofStandingOf`). Set only for those two results. */
 export type ProofCheck = {

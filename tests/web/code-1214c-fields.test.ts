@@ -10,7 +10,7 @@ import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopA
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
 import { MergeProofList } from "../../packages/ui/src/screens/task-view/parts.js";
-import { isImplementationDetail, requirementNotes } from "../../packages/ui/src/screens/task-view/words.js";
+import { isImplementationDetail, proofFigures, proofLine, proofSummaryWords, proofTone, requirementNotes } from "../../packages/ui/src/screens/task-view/words.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
 import { renderUi } from "./support/render.js";
@@ -56,5 +56,21 @@ describe("Code's implementation-detail words reach the page", () => {
   const plain = view({ ...withDetail(), proof: { level: "partly", requirements: [proven("1"), { ...detail, implementationDetail: undefined, notes: [] }], checks: [], pictures: [], notChecked: [] } });
   renderUi(h(MantineDesktopArea, { children: h(MergeProofList, { view: plain, onProof: () => undefined }) }));
   expect(screen.queryByTestId("merge-detail-note")).toBeNull();
+ });
+ it("the Proof line agrees with the merge card's headline: the implementation detail is said apart, not counted as not proven", () => {
+  const shown = withDetail();
+  expect(proofLine(shown.proof)).toBe("Proven 5 of 5 · 1 implementation detail not proven");
+  expect(proofTone(shown.proof)).toBe("ok");
+  expect(proofSummaryWords(shown.proof)).toBe("5 of 5 requirements are proven. 1 implementation detail not proven.");
+  expect(proofFigures(shown.proof, []).find(figure => figure.key === "proven")).toMatchObject({ big: "5 of 5 proven", small: "1 implementation detail not proven" });
+  draw(shown);
+  expect(screen.getByTestId("merge-proof").textContent).toContain("Proof · Proven 5 of 5 · 1 implementation detail not proven");
+ });
+
+ it("a detail beside a requirement that is really not proven keeps every row counted, as Code's merge standing does", () => {
+  const mixed = withDetail().proof, other = { ...proven("4"), status: "not_proven", state: "not_proven", evidence: [] };
+  const shown = view({ proof: { ...mixed, requirements: [...mixed.requirements.filter(requirement => requirement.id !== "3"), other] } });
+  expect(proofLine(shown.proof)).toBe("Proven 4 of 6 · 2 not proven");
+  expect(proofLine(view({ proof: { level: "proven", requirements: [proven("1"), proven("2")], checks: [], pictures: [], notChecked: [] } }).proof)).toBe("Proven 2 of 2");
  });
 });

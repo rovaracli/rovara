@@ -1,6 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.2, Appendix C.1 and C.2): how the task page SAYS what Code's task view already decided. Nothing here chooses a status, an action or who must move (P1): each
 // function turns one field of the view into words, and the six status words are the only status words the page uses. Pure, so the list, the page and the tests share one table.
-import { PROOF_SHOWN_WORDS, STAGE_LABEL, STAGE_ORDER, statusWordOf, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage } from "@agentx/contracts/web";
+import { PROOF_SHOWN_WORDS, mergeDecidingCounts, mergeProofStandingOf, STAGE_LABEL, STAGE_ORDER, statusWordOf, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage } from "@agentx/contracts/web";
 
 /** The hue a status is drawn in. Status colour only for status; red only for a stop THIS reader can fix (7.11); a person-closed task is neutral. */
 export type StatusTone = "neutral" | "attention" | "ok" | "bad";
@@ -84,19 +84,30 @@ export function proofCounts(proof: Pick<ProofSummary, "requirements">): ProofCou
  for (const requirement of proof.requirements) counts[shownStateOf(requirement)] += 1;
  return { ...counts, total: proof.requirements.length };
 }
+/**
+ * The counts the page's proof lines read (owner 2026-12-14): where the implementation details are ALL that is not proven, Code's merge standing leaves them out of the count (`mergeDecidingCounts`, the one reading the merge card's "Ready to merge · 5 of 5 behaviours proven (1 implementation detail not proven)" and the merge door take), and says how many they are,
+ * so the page's line agrees with the card. Every row still reads its own state in the list. Anywhere else the count is every row, as before.
+ */
+export function decidingCountsOf(proof: ProofSummary): { counts: ProofCounts; details: number } {
+ if ((mergeProofStandingOf(proof).detailsNotProven ?? 0) === 0) return { counts: proofCounts(proof), details: 0 };
+ const deciding = mergeDecidingCounts(proof);
+ return { counts: { proven: deciding.proven, not_proven: deciding.notProven, could_not_check: deciding.couldNotCheck, failed: deciding.failed, total: deciding.total }, details: deciding.detailsNotProven };
+}
+/** "1 implementation detail not proven", said beside the count that leaves it out; empty when there are none. */
+export const detailsNotProvenWords = (details: number): string => (details === 0 ? "" : `${String(details)} implementation ${details === 1 ? "detail" : "details"} not proven`);
 /** "1 failed · 1 not proven · 1 couldn't check", the states that are not Proven, those with a count, in the order a reader looks for trouble first; empty when every requirement is proven. */
 export function otherCountsLine(counts: ProofCounts, joiner = " · "): string {
  return [counts.failed > 0 ? `${String(counts.failed)} failed` : undefined, counts.not_proven > 0 ? `${String(counts.not_proven)} not proven` : undefined, counts.could_not_check > 0 ? `${String(counts.could_not_check)} couldn't check` : undefined].filter((part): part is string => part !== undefined).join(joiner);
 }
 /** The proof in one line: "Proven 4 of 5 · 1 couldn't check", "Proven 2 of 5 · 1 failed · 1 not proven · 1 couldn't check". With no requirements, the level's word. */
 export function proofLine(proof: ProofSummary): string {
- const counts = proofCounts(proof);
+ const { counts, details } = decidingCountsOf(proof);
  if (counts.total === 0) return levelWord(proof.level);
- return [`${PROOF_SHOWN_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, otherCountsLine(counts)].filter(part => part !== "").join(" · ");
+ return [`${PROOF_SHOWN_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, otherCountsLine(counts), detailsNotProvenWords(details)].filter(part => part !== "").join(" · ");
 }
 /** The tone of the proof banner: red when any requirement failed, green when all are proven, amber otherwise. */
-export const proofTone = (proof: Pick<ProofSummary, "requirements" | "level">): "ok" | "bad" | "attention" | "neutral" => {
- const counts = proofCounts(proof);
+export const proofTone = (proof: ProofSummary): "ok" | "bad" | "attention" | "neutral" => {
+ const { counts } = decidingCountsOf(proof);
  if (counts.total === 0) return "neutral";
  return counts.failed > 0 ? "bad" : counts.proven === counts.total ? "ok" : "attention";
 };
@@ -183,7 +194,7 @@ export function proofLinesOf(proof: ProofSummary): ProofLine[] {
   const passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
   const clean = proof.pictures.length > 0 && proof.pictures.every(picture => picture.consoleErrors.after <= picture.consoleErrors.before && picture.failedRequests.after <= picture.failedRequests.before);
   // A pass is not proof (beta 2026-12-13: "2 checks passed" beside "Proven 0 of 6"): say how the two relate, in the proof words, as a sentence of its own.
-  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(proofCounts(proof), proof.testProof);
+  const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(decidingCountsOf(proof).counts, proof.testProof);
   const all = passed === proof.checks.length, noun = passed === 1 ? "check" : "checks";
   const base = all ? `${tail === undefined ? "All " : ""}${String(passed)} ${noun} passed` : `${String(passed)} of ${String(proof.checks.length)} checks passed${failed > 0 ? `, ${String(failed)} failed` : ""}`;
   const said = tail === undefined ? `${base}.` : `${base}. ${tail}`;
@@ -208,9 +219,9 @@ export const passedNotProof = (counts: ProofCounts, testProof?: readonly string[
 };
 /** The four figures that open the Proof tab: what is proven, the checks, the pages pictured, the change. Each is a figure and its small line. */
 export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Array<{ key: string; big: string; small: string }> {
- const counts = proofCounts(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
+ const { counts, details } = decidingCountsOf(proof), passed = proof.checks.filter(check => check.result === "pass").length, failed = proof.checks.filter(check => check.result === "fail").length;
  const figures: Array<{ key: string; big: string; small: string }> = [];
- if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: otherCountsLine(counts) === "" ? "nothing left" : otherCountsLine(counts) });
+ if (counts.total > 0) figures.push({ key: "proven", big: `${String(counts.proven)} of ${String(counts.total)} proven`, small: [otherCountsLine(counts), detailsNotProvenWords(details)].filter(part => part !== "").join(" · ") || "nothing left" });
  if (proof.checks.length > 0) {
   const tail = failed > 0 || passed === 0 ? undefined : passedNotProof(counts, proof.testProof);
   figures.push({ key: "checks", big: `${String(passed)} ${passed === 1 ? "check" : "checks"} passed`, small: failed > 0 ? `${String(failed)} failed` : tail === undefined ? "0 failed" : `0 failed. ${tail}` });
@@ -225,10 +236,10 @@ export function proofFigures(proof: ProofSummary, prs: OneTaskView["prs"]): Arra
 }
 /** The one sentence above the figures: "4 of 5 requirements are proven. 1 couldn't be checked." Counts only; the sentence on why it is or is not safe is Code's and drawn beside it when sent. */
 export function proofSummaryWords(proof: ProofSummary): string | undefined {
- const counts = proofCounts(proof);
+ const { counts, details } = decidingCountsOf(proof);
  if (counts.total === 0) return undefined;
  const rest = [counts.failed > 0 ? `${String(counts.failed)} failed` : undefined, counts.not_proven > 0 ? `${String(counts.not_proven)} ${counts.not_proven === 1 ? "is" : "are"} not proven` : undefined, counts.could_not_check > 0 ? `${String(counts.could_not_check)} couldn't be checked` : undefined].filter((part): part is string => part !== undefined);
- return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}`;
+ return `${String(counts.proven)} of ${String(counts.total)} ${counts.total === 1 ? "requirement is" : "requirements are"} proven.${rest.length === 0 ? "" : ` ${rest.join(", ")}.`}${details === 0 ? "" : ` ${detailsNotProvenWords(details)}.`}`;
 }
 
 /** One override Code recorded on the task (`view.overrides`, oldest first, at most 20): a plan approved past its blocking problems (`plan_check`), a login-bypass hold released (`login_bypass`), or a review finding accepted (`finding_accept`, `security_finding_accept`). */

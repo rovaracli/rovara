@@ -2,6 +2,8 @@ import { z } from "zod";
 import { E2EApplicationEvidenceRefSchema } from "./e2e-application-execution.js";
 import type { E2EAppArtifactRef } from "./e2e-application.js";
 import type { E2ECollection, E2ERunBinding } from "./e2e-node.js";
+/** Whether a repository may name this environment variable in its service contract (the port variable, an origin variable): upper-case, and neither reserved nor secret-shaped. Shared by the contract and by Get ready's app start. */
+export declare const isE2EServiceEnvName: (value: unknown) => value is string;
 export declare const E2EApplicationExternalConnectionRefSchema: z.ZodObject<{
     connectionId: z.ZodString;
     revision: z.ZodNumber;
