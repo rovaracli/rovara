@@ -139,10 +139,14 @@ export function checkCounts(checks: readonly ProofCheck[]): string {
  return parts.join(" · ");
 }
 
-/** Who can fix a stop, said for this reader: "you" when the view says the move is this reader's, else the role in plain words. */
-export function fixerWords(fixer: StopFixer, move: OneTaskView["move"]): string {
+/**
+ * Who can fix a stop, said for this reader: "you" when the view says the move is this reader's, else the role in plain words. Given the stop, a Rovara fault that carries no reference to send (`incidentRef` absent), and a spending-limit stop
+ * (COMPANY_LIMIT_REACHED, which no retry can pass and which is never a Rovara fault), say just "Rovara": nothing retries first and there is no reference to send. Without the stop the words are the older ones.
+ */
+export function fixerWords(fixer: StopFixer, move: OneTaskView["move"], stop?: { code?: string | undefined; incidentRef?: string | undefined }): string {
+ const plainRovara = stop !== undefined && (stop.incidentRef === undefined || stop.code === "COMPANY_LIMIT_REACHED");
  // A fault on Rovara's side is Rovara's to fix whoever holds the Retry button (the reader presses it, but cannot fix it): never "you" (beta 12-13, M5).
- if (fixer === "rovara") return move.who === "you" ? "Rovara. You can retry; if it stops again, send us the reference" : "Rovara (it retries first)";
+ if (fixer === "rovara") return plainRovara ? "Rovara" : move.who === "you" ? "Rovara. You can retry; if it stops again, send us the reference" : "Rovara (it retries first)";
  if (move.who === "you") return "you";
  return ({ requester: "the person who asked", admin: "an admin", owner: "the company owner", rovara: "Rovara (it retries first)", outside: "someone outside Rovara, on GitHub" } as const)[fixer];
 }

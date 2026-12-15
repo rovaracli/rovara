@@ -308,7 +308,7 @@ function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
  return <div data-testid="task-view-stop" data-code={stop.code}>
   <Text component="p" size="sm"><VisibleText text={stop.cause} /></Text>
   {tried.length > 0 && <div data-testid="task-view-tried"><Text component="h3" size="xs" fw={600} mb={4}>What Rovara tried</Text><Gaps lines={tried.map(line => <VisibleText text={line} />)} /></div>}
-  <Text inherit component="p" c="dimmed">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move)}.{stop.incidentRef !== undefined && <> Reference <Text span inherit ff="monospace" style={{ fontSize: "0.92em" }}><VisibleText text={stop.incidentRef} /></Text>.</>}
+  <Text inherit component="p" c="dimmed">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move, stop)}.{stop.incidentRef !== undefined && <> Reference <Text span inherit ff="monospace" style={{ fontSize: "0.92em" }}><VisibleText text={stop.incidentRef} /></Text>.</>}
    {evidence !== undefined && <> <Anchor href={evidence} target="_blank" rel="noopener noreferrer" {...linkProps}>What happened ↗</Anchor></>}</Text>
  </div>;
 }
