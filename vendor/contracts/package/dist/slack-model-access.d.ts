@@ -6,7 +6,7 @@ export declare const GATEWAY_PAUSE_HEADER = "x-rovara-answers-pause";
 /** The reasons the gateway gives for pausing a company's calls. Anything else reads as `paused`. */
 export declare const GATEWAY_PAUSE_REASONS: readonly ["no_provider", "monthly_limit", "no_budget", "cost_too_high"];
 /** The reasons the gateway gives when the company's AI source cannot serve answers and an admin has something to fix (each has its own words below). Not a limit: never read as `paused`. */
-export declare const GATEWAY_SOURCE_PAUSE_REASONS: readonly ["source_unsupported", "byo_model", "byo_refused", "allowance_used"];
+export declare const GATEWAY_SOURCE_PAUSE_REASONS: readonly ["source_unsupported", "byo_model", "byo_refused", "allowance_used", "source_stopped", "source_held"];
 export declare const SlackModelAccessResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     status: z.ZodLiteral<"install">;
 }, z.core.$strict>, z.ZodObject<{
@@ -33,6 +33,10 @@ export declare const SLACK_MODEL_WORDS: {
     readonly byoRefused: "AWS refused Rovara's use of your company's Bedrock role. A company admin can test the Bedrock connection again in Rovara settings.";
     /** AI-ALLOWANCE 1214: the company's one-time Rovara AI allowance is used up: not a monthly limit. */
     readonly allowanceUsed: "Your company has used its Rovara AI allowance. A company admin can connect your own AI key in Rovara, Admin, Models and spending.";
+    /** GATEWAY-LIMIT-1215: the gateway paused the project's use of the company's own AI account (a call billed more than Rovara reserved for it). Not a limit: nothing to raise, it ends by itself. */
+    readonly sourceStopped: "Your company's own AI account billed more than Rovara reserved for a call, so Rovara paused this project's use of it for up to 24 hours. No spending limit was reached; I can answer again after that.";
+    /** The same pause when only Rovara's team can end it (the company's OpenRouter account, or an unexpected write): no time is promised. */
+    readonly sourceHeld: "A call on your company's own AI account was billed in a way Rovara did not reserve for, so Rovara paused this project's use of it until Rovara's team clears it. No spending limit was reached.";
     /** The company's monthly room for this is used up. */
     readonly paused: "Your company's AI limit for this month is used up, so I can't answer here until it is raised or next month starts.";
     /** Anything else (a gateway fault, a timeout). */

@@ -2,7 +2,8 @@
 // Batch 1215c: a spending-limit stop on the task page. (1) "Who can fix it" never says "(it retries first)" or "send us the reference" where nothing retries and there is no reference (a limit stop, or any stop with no incidentRef).
 // (2) The page draws the stop exactly as Code's view sends it for each COMPANY_LIMIT_REACHED state (org, project, member, company_day, upkeep): the kicker and pill carry the short, the box carries the cause, the link to
 // /app/admin/ai-spending and Continue. The fixtures are the views Code's task view builds for each state (Code PR 2217, typed-stop-words.ts: SPEND_LIMIT_CAUSE, SPEND_LIMIT_SHORT, stopFixLinkOf, `retryBeside`); the page reads the view alone, so
-// nothing from the vendored contracts is needed here.
+// nothing from the vendored contracts is needed here. Code PR 2219 adds two more states of the same stop, `customer_source` and `customer_source_held` (the gateway paused the project's use of the company's OWN AI account): no spending limit, so no
+// link to Spending limits; the fixer is the requester, the action is Continue, and nothing retries or carries a reference.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -127,5 +128,57 @@ describe("the install's day limit: nobody here can raise it", () => {
   draw(parseTaskView({ ...limitView("company_day", "admin"), move: { who: "you" } })!);
   expect(text(screen.getByTestId("task-view-stop"))).toMatch("Who can fix it: Rovara.");
   expect(text(screen.getByTestId("task-view-stop"))).not.toMatch(/You can retry|reference/u);
+ });
+});
+
+type SourceState = "customer_source" | "customer_source_held";
+/** Code's words for the two stops of the company's own AI account (customer-source-stop.ts at Code PR 2219: CUSTOMER_SOURCE_STOP_CAUSE, CUSTOMER_SOURCE_HELD_CAUSE; typed-stop-words.ts: CUSTOMER_SOURCE_SHORT). */
+const SOURCE: Record<SourceState, { cause: string; short: string }> = {
+ customer_source: { cause: "Your company's own AI account billed more than Rovara reserved for a call, so Rovara paused this project's use of that account for up to 24 hours. No spending limit was reached. Choose Continue to resume once the pause ends.", short: "your own AI account is paused" },
+ customer_source_held: { cause: "A call on your company's own AI account was billed in a way Rovara did not reserve for, so Rovara paused this project's use of that account until Rovara's team clears it. No spending limit was reached. Choose Continue to resume once it is cleared.", short: "your own AI account is paused" },
+};
+
+/** The view Code sends for these stops: fixer `requester`, the action is Continue (`step.retry`), no link and no incidentRef. */
+function sourceView(state: SourceState, who: "you" | "role"): OneTaskView {
+ const { cause, short } = SOURCE[state];
+ const stop = { code: "COMPANY_LIMIT_REACHED", params: { state }, cause, short, fixer: "requester", action: CONTINUE };
+ const read = parseTaskView({ ...VIEWS["stopped-admin"], stage: "build", status: "stopped", move: who === "you" ? { who: "you" } : { who: "role", role: "the person who asked" }, headline: `Stopped: ${short}.`, stop, secondary: [CLOSE] });
+ if (read === undefined) throw new Error(`${state} does not read`);
+ return read;
+}
+
+describe.each(Object.keys(SOURCE) as SourceState[])("a stop on the company's own AI account: %s", state => {
+ const { cause, short } = SOURCE[state];
+ it("says the cause and the short, with no spending limit named and no retry or reference words", () => {
+  draw(sourceView(state, "you"));
+  expect(text(screen.getByTestId("task-view-status"))).toMatch(`Stopped · ${short}`);
+  expect(text(box())).toMatch(`Stopped: ${short}`);
+  const stop = screen.getByTestId("task-view-stop");
+  expect(stop.dataset["code"]).toBe("COMPANY_LIMIT_REACHED");
+  expect(text(stop)).toMatch(cause);
+  expect(text(stop)).toMatch("No spending limit was reached.");
+  expect(text(stop)).toMatch("Who can fix it: you.");
+  expect(text(stop)).not.toMatch(/retries first|send us the reference|Reference|company limit|monthly/u);
+ });
+ it("has no link to Spending limits, whoever reads it", () => {
+  draw(sourceView(state, "you"));
+  expect(within(box()).queryByRole("button", { name: "Open spending limits" })).toBeNull();
+  expect(text(box())).not.toMatch(/Open spending limits|Spending limits/u);
+  cleanup();
+  draw(sourceView(state, "role"));
+  expect(text(screen.getByTestId("task-view-stop"))).toMatch("Who can fix it: the person who asked.");
+  expect(within(box()).queryByRole("button", { name: "Open spending limits" })).toBeNull();
+ });
+ it("offers Continue, and pressing it posts the step's retry", async () => {
+  const fake = draw(sourceView(state, "you"));
+  fireEvent.click(within(box()).getByRole("button", { name: "Continue" }));
+  await waitFor(() => { expect(pressed(fake).map(request => request.path)).toEqual([`/v1/app/sessions/${SESSION}/actions/step.retry`]); });
+ });
+});
+
+describe("fixerWords: the company's own AI account stops", () => {
+ it("never promises a retry or a reference", () => {
+  expect(fixerWords("requester", { who: "you" }, { code: "COMPANY_LIMIT_REACHED" })).toBe("you");
+  expect(fixerWords("requester", { who: "role", role: "the person who asked" }, { code: "COMPANY_LIMIT_REACHED" })).toBe("the person who asked");
  });
 });
