@@ -205,12 +205,14 @@ describe("reads", () => {
   const f = mountToday({ rows, inbox: inbox(), shell: true });
   await screen.findByTestId("today-needs-you");
   await settle(1_000);
-  expect([reads(f, "/v1/app/sessions"), reads(f, "/v1/app/inbox?limit=50"), reads(f, "/v1/app/inbox?view=hidden")]).toEqual([1, 1, 1]);
+  // Today's own list is the page of 20 (12-14: Code's list cost grows with the rows); the sidebar's active list is the page of 50, read once and not polled.
+  expect([reads(f, "/v1/app/sessions?limit=20"), reads(f, "/v1/app/sessions") - reads(f, "/v1/app/sessions?limit=20"), reads(f, "/v1/app/inbox?limit=50"), reads(f, "/v1/app/inbox?view=hidden")]).toEqual([1, 1, 1, 1]);
   // A member never asks for notices.
   expect(reads(f, "/v1/app/inbox/project-notices")).toBe(0);
   await settle(60_000);
   // The task list every 10 s (as before this page); the two added reads every 30 s, never faster.
-  expect(reads(f, "/v1/app/sessions")).toBeLessThanOrEqual(8);
+  expect(reads(f, "/v1/app/sessions?limit=20")).toBeLessThanOrEqual(8);
+  expect(reads(f, "/v1/app/sessions") - reads(f, "/v1/app/sessions?limit=20")).toBe(1);
   expect(reads(f, "/v1/app/inbox?limit=50")).toBeLessThanOrEqual(3);
   expect(reads(f, "/v1/app/inbox?view=hidden")).toBeLessThanOrEqual(3);
  });

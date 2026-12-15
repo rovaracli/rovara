@@ -23,7 +23,7 @@ const features = { localAgents: true, usage: true, admin: true, chains: false, n
 const projects = ["web", "api", "billing", "search", "mobile", "docs", "infra"].map(name => ({ name, agents: [] }));
 const nav: AppNav = AppNavSchema.parse({ me: { developerId: "a".repeat(64), name: "Priya Raman", orgRole: "owner" }, org: { name: "Acme" }, homeCount: 0, projects, shared: { agents: [], sessions: [] }, features });
 function shell(options: { storage?: Record<string, string>; respond?: (r: ApiRequest) => ApiResponse; seed?: AppNav } = {}) {
- const f = fakeHost(async r => options.respond?.(r) ?? (r.path === "/v1/app/sessions" ? { status: 200, body: { tasks: TASKS } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } }));
+ const f = fakeHost(async r => options.respond?.(r) ?? (r.path.split("?")[0] === "/v1/app/sessions" ? { status: 200, body: { tasks: TASKS } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } }));
  for (const [key, value] of Object.entries(options.storage ?? {})) f.host.storage.set(key, value);
  const query = createQueryClient();query.setQueryData(["nav"], options.seed ?? nav);
  const router = createMemoryRouter(appRoutes(nav.features), { initialEntries: ["/app/account"] });
@@ -59,7 +59,7 @@ it("lists the person's active work under Workspace, newest first, and leaves fin
 });
 it("one-plan 7.4: the Today badge counts the tasks whose view says they need the person (a stop included), from the task list alone", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;
- const f = shell({ seed: bare, respond: r => r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 200, body: { tasks: todayRows() } } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path.split("?")[0] === "/v1/app/sessions" ? { status: 200, body: { tasks: todayRows() } } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
  await screen.findByRole("navigation", { name: "Workspace" });
  // Two need the person and one stopped: 3, the same number Today's "Needs you" shows.
  const today = await within(sidebar()).findByRole("link", { name: "Today, 3 things need you" });
@@ -72,7 +72,7 @@ it("G1205: shows no Today number, never a made-up 0, until the task list has ans
  // The nav says 0 (a stale or unfilled count) and the task list is still on its way.
  let release!: (answer: ApiResponse) => void;
  const pending = new Promise<ApiResponse>(resolve => { release = resolve; });
- const f = shell({ respond: r => r.path === "/v1/app/sessions" ? pending as unknown as ApiResponse : r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
+ const f = shell({ respond: r => r.path.split("?")[0] === "/v1/app/sessions" ? pending as unknown as ApiResponse : r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: nav } : { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } } });
  await screen.findByRole("navigation", { name: "Workspace" });
  expect(await within(sidebar()).findByTestId("home-count-loading")).toBeTruthy();
  expect(within(sidebar()).getByRole("link", { name: "Today" })).toBeTruthy();
@@ -91,7 +91,7 @@ it("G1205: a real 0 draws no badge (not a skeleton, not a marker) once the reads
 it("G1205: when the task list read fails, Today shows no number and no skeleton, and the failure is logged", async () => {
  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
  const bare: AppNav = { ...nav };delete bare.homeCount;
- const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : r.path === "/v1/app/decisions" ? { status: 200, body: decisionsView([]) } : r.path === "/v1/app/lessons/inbox" ? { status: 200, body: { state: "on", batches: [], unavailable: [] } } : { status: 200, body: { tasks: [] } } });
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path.split("?")[0] === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : r.path === "/v1/app/decisions" ? { status: 200, body: decisionsView([]) } : r.path === "/v1/app/lessons/inbox" ? { status: 200, body: { state: "on", batches: [], unavailable: [] } } : { status: 200, body: { tasks: [] } } });
  await screen.findByRole("navigation", { name: "Workspace" });
  expect(await within(sidebar()).findByRole("link", { name: "Today, couldn't check what needs you" })).toBeTruthy();
  expect(within(sidebar()).queryByTestId("home-count-loading")).toBeNull();expect(within(sidebar()).getByRole("link", { name: /^Today, couldn't/u }).textContent).not.toMatch(/\d/u);
@@ -100,14 +100,14 @@ it("G1205: when the task list read fails, Today shows no number and no skeleton,
 });
 it("shows a neutral marker, not a blank, when the read behind the Today badge fails", async () => {
  const bare: AppNav = { ...nav };delete bare.homeCount;
- const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : { status: 200, body: { tasks: [] } } });
+ const f = shell({ seed: bare, respond: r => r.path === "/v1/app/home" ? { status: 200, body: { cards: [], total: 0 } } : r.path === "/v1/app/nav" ? { status: 200, body: bare } : r.path.split("?")[0] === "/v1/app/sessions" ? { status: 403, body: { error: { code: "FORBIDDEN", message: "Read refused." } } } : { status: 200, body: { tasks: [] } } });
  await screen.findByRole("navigation", { name: "Workspace" });
  expect(await within(sidebar()).findByRole("link", { name: "Today, couldn't check what needs you" })).toBeTruthy();
  expect(within(sidebar()).getByRole("img", { name: "Couldn't check what needs you" })).toBeTruthy();f.close();
 });
 it("keeps Workspace quiet when Code does not serve the task list", async () => {
- const f = shell({ respond: r => r.path === "/v1/app/sessions" ? { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "Not available yet." } } } : { status: 200, body: nav } });
- await screen.findByRole("navigation", { name: "Workspace" });await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path === "/v1/app/sessions")).toBe(true));
+ const f = shell({ respond: r => r.path.split("?")[0] === "/v1/app/sessions" ? { status: 501, body: { error: { code: "NOT_IMPLEMENTED", message: "Not available yet." } } } : { status: 200, body: nav } });
+ await screen.findByRole("navigation", { name: "Workspace" });await waitFor(() => expect(f.request.mock.calls.some(([r]) => r.path.split("?")[0] === "/v1/app/sessions")).toBe(true));
  expect(runningSessions()).toHaveLength(0);expect(within(section("Workspace")).queryByRole("alert")).toBeNull();f.close();
 });
 it("opens a menu of Settings, the company pages and Sign out from the account at the foot", async () => {

@@ -82,7 +82,7 @@ export function mountToday(options: Options = {}) {
   if (r.path === "/v1/app/me") return { status: 200, body: meFixture() };
   if (r.path === "/v1/app/nav") return { status: 200, body: nav };
   if (r.path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
-  if (r.path === "/v1/app/sessions") return { status: 200, body: { tasks: rows } };
+  if (r.path.split("?")[0] === "/v1/app/sessions") return { status: 200, body: { tasks: rows } };
   if (r.path === "/v1/app/inbox/project-notices") return { status: 200, body: { items: options.notices ?? [] } };
   if (r.path === "/v1/app/inbox/read") { const ids = (r.body as { ids: string[] }).ids;for (const item of updates) if (ids.includes(item.id)) item.read = true;return { status: 200, body: { marked: ids.length } }; }
   if (r.path === "/v1/app/inbox/hide") return (options.hide ?? ((request, list) => { const body = request.body as { ids: string[]; mode: "dismiss" | "snooze"; until?: string };list.push({ id: body.ids[0]!, mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) });return { status: 200, body: { hidden: [{ id: body.ids[0], mode: body.mode, ...(body.until === undefined ? {} : { until: body.until }) }] } }; }))(r, hidden);

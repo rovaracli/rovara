@@ -9,7 +9,7 @@ const sidebarNeedsYouReads = new Set(["/v1/app/decisions", "/v1/app/home", "/v1/
 // 1205: the shell's "connections need your action" banner (also inside the admin area) reads the three connection statuses for the nav's owner or admin; they are the shell's reads, not the page's (the server keeps the one new flag to owner and admin).
 // The shell's banners read for every person, not the admin area: connections, and (AI-ALLOWANCE 1214) the company's Rovara AI allowance (a member gets only whether to warn, no figures).
 const bannerReads = new Set(["/v1/app/github/connections", "/v1/app/slack", "/v1/app/linear", "/v1/app/org/ai-allowance"]);
-const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && path !== "/v1/app/sessions" && !sidebarNeedsYouReads.has(path) && !bannerReads.has(path) && !path.startsWith("/v1/app/inbox"));
+const notNav = (app: { request: { mock: { calls: readonly (readonly [{ path: string }])[] } } }) => app.request.mock.calls.map(([r]) => r.path).filter(path => path !== "/v1/app/nav" && path.split("?")[0] !== "/v1/app/sessions" && !sidebarNeedsYouReads.has(path) && !bannerReads.has(path) && !path.startsWith("/v1/app/inbox"));
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 const heldStates = z.array(z.object({ id: z.string(), section: z.number(), classification: z.string(), fallback: z.string() })).parse(JSON.parse(readFileSync("tests/web/read-only/company-admin-read/held-states.json", "utf8")));
