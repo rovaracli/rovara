@@ -221,7 +221,7 @@ export { type BrowserTrace, type BrowserTraceConsole, type BrowserTraceRequest }
 export { TEST_REQUIREMENT_WORDS } from "./test-requirement-proof.js";
 export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence, mergeProofStandingOf } from "./proof-words.js";
 // JOURNEY-CLOUD 1213 (J14): the ONE status vocabulary and the ONE step-name set, Code's (`task-words.ts`): every surface that says where a task is reads these.
-export { OUTCOME_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL, STAGE_ORDER, STATUS_LABEL, stageOfWorkflowStage, statusWordOf } from "./task-words.js";
+export { OUTCOME_LABEL, PULL_REQUEST_OPEN_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL, STAGE_ORDER, STATUS_LABEL, stageActionOf, stageOfWorkflowStage, statusWordOf } from "./task-words.js";
 // MERGE-HONEST 1213: the ONE merge ask table (Code `merge-ask.ts`): what a pull request that waits to be merged asks, by how much of it is proven. A list, a row and the task page draw `mergeAsk`; none words a merge ask of its own.
 export { MERGE_ASK_TABLE, MERGE_PROOF_STATES, MergeAskSchema, type MergeAsk, type MergeProofState } from "./merge-ask.js";
 // MERGE GATE 1213 (Code): the same tick also accepts "no requirements were written", "a check gave no result" and "no proof record"; a pending test review refuses Merge. The page reads them from Code's own standing, never its own count.

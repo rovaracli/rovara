@@ -128,6 +128,7 @@ export declare const ProofPackV3Schema: z.ZodObject<{
             not_reported: "not_reported";
             worker_no_ledger: "worker_no_ledger";
         }>>;
+        cleanRerunNote: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>;
     ledger: z.ZodArray<z.ZodObject<{
         checkId: z.ZodString;

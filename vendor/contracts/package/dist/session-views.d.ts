@@ -5226,6 +5226,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 starting?: boolean | undefined | undefined;
+                pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                 mergeApproval?: ({
                     couldNotCheck: number;
                     notProvenCount?: number | undefined | undefined;
@@ -9945,6 +9946,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     [other: string]: unknown;
                 }) | undefined;
                 starting?: boolean | undefined | undefined;
+                pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                 mergeApproval?: ({
                     couldNotCheck: number;
                     notProvenCount?: number | undefined | undefined;
@@ -18387,6 +18389,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     starting?: boolean | undefined | undefined;
+                    pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                     mergeApproval?: ({
                         couldNotCheck: number;
                         notProvenCount?: number | undefined | undefined;
@@ -23112,6 +23115,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     starting?: boolean | undefined | undefined;
+                    pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                     mergeApproval?: ({
                         couldNotCheck: number;
                         notProvenCount?: number | undefined | undefined;
@@ -31579,6 +31583,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     starting?: boolean | undefined | undefined;
+                    pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                     mergeApproval?: ({
                         couldNotCheck: number;
                         notProvenCount?: number | undefined | undefined;
@@ -36311,6 +36316,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         [other: string]: unknown;
                     }) | undefined;
                     starting?: boolean | undefined | undefined;
+                    pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
                     mergeApproval?: ({
                         couldNotCheck: number;
                         notProvenCount?: number | undefined | undefined;
@@ -44259,6 +44265,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;
@@ -48645,6 +48652,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;
@@ -54163,6 +54171,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         starting?: boolean | undefined | undefined;
+        pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
         mergeApproval?: ({
             couldNotCheck: number;
             notProvenCount?: number | undefined | undefined;
@@ -58545,6 +58554,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             [other: string]: unknown;
         }) | undefined;
         starting?: boolean | undefined | undefined;
+        pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
         mergeApproval?: ({
             couldNotCheck: number;
             notProvenCount?: number | undefined | undefined;

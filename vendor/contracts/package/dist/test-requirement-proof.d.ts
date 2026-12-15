@@ -56,6 +56,12 @@ export interface TestRequirementClaim {
     predictionWrong?: boolean | undefined;
     /** The plan says no check can prove the requirement and a person judges it from before and after pictures (`noCheck` kind `appearance`), or only a page check of its own can prove it, and no check or test of the plan names it directly (`judgedOnlyFromPictures`, proof-table.ts). With no pictures, a visual test that does not name it reads "couldn't check: no pictures", not a fault of the test. */
     judgedFromPictures?: boolean | undefined;
+    /**
+     * Issue 8a (12-14): a page check the plan links to THIS requirement (its own `proves`, never a parent's or a child's) read Proven on Rovara's own run: a positive assertion that names the requirement failed on the unchanged code and
+     * passes now (`pageCheckProofOf` verdict `proven` / `failed_before_passes_now`). The page check looked at the screen for it, so the visual naming rule (T4, T5: "the test does not name it / is not about the change / only says what is
+     * absent") gives way for this requirement only. Nothing else does: the linked test must still fail before and pass now (T1 to T3), show no weakening, and pass its own review (T6).
+     */
+    pageProven?: boolean | undefined;
 }
 export declare const asksForNewBehaviour: (text: string) => boolean;
 export declare const isKeepBehaviourRequirement: (text: string) => boolean;

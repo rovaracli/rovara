@@ -400,7 +400,17 @@ export declare const QUICK_SIZE_WORDS: Readonly<Record<string, string>>;
 export declare const STATUS_LABEL: Readonly<Record<TaskViewStatus, string>>;
 export declare const OUTCOME_LABEL: Readonly<Record<TaskViewOutcome, string>>;
 /** The status word a reader sees: "Done · Merged" for a task that ended, else the plain word. The same on every surface. */
-export declare function statusWordOf(view: Pick<TaskView, "status" | "outcome">): string;
+export declare function statusWordOf(view: Pick<TaskView, "status" | "outcome"> & Partial<Pick<TaskView, "pullRequestOpen">>): string;
+/** Owner decision (2026-12-14, issue 9): while a task works with its pull request open (the wait that settles whether this repository has CI, and the checks after it), the status word is "Checking", not "Working". */
+export declare const CHECKING_WORD = "Checking";
+/** The step's words once the pull request exists: "Opening a pull request" is only true before it does. A draft is what Rovara opens first. */
+export declare const PULL_REQUEST_OPEN_LABEL: Readonly<Record<NonNullable<TaskView["pullRequestOpen"]>, string>>;
+/** What the first minutes after the push are for, after the step's words and a middle dot: "Draft pull request open · checking whether this repository has CI to wait for". */
+export declare const CI_SETTLING_WORDS = "checking whether this repository has CI to wait for";
+/** The same, once the first minutes are over and the pull request still waits for its checks or review. */
+export declare const PULL_REQUEST_CHECKING_WORDS = "checking whether it is ready to merge";
+/** The present-tense name of the step a task is at, for the view as given: the stage's own word (`STAGE_ACTION_LABEL`), except at the pull request step once the pull request exists. */
+export declare function stageActionOf(view: Pick<TaskView, "stage"> & Partial<Pick<TaskView, "pullRequestOpen">>): string;
 /** The four steps a task moves through before it is done, in order, and the one name of each. */
 export declare const STAGE_ORDER: readonly ["plan", "build", "proof", "pull_request"];
 export declare const STAGE_LABEL: Readonly<Record<TaskViewStage, string>>;

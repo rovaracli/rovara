@@ -253,6 +253,9 @@ export function acceptedFindingsWords(accepted: AcceptedFindings): string {
  return `${String(accepted.count)} ${accepted.count === 1 ? "finding" : "findings"} accepted${accepted.security > 0 ? `, ${String(accepted.security)} security` : ""}${who === "" ? "" : ` \u00b7 by ${who}`}`;
 }
 
+/** An implementation detail its parent's decision left out (Code, owner 2026-12-14: the record's structural `implementationDetail`, never the note's words): it still reads its own state, but does not decide the merge. Read tolerantly: an older Code sends none. */
+export const isImplementationDetail = (requirement: object): boolean => (requirement as { implementationDetail?: unknown }).implementationDetail === true;
+
 /** The caveats beside a requirement's verdict (Code API 1.48 `requirements[].notes`: "the page check couldn't run: the app did not start", a fake that answered, a check that was not clean): one fixed sentence each, drawn as sent. They never change the verdict. Read tolerantly: an older Code sends none. */
 export function requirementNotes(requirement: object): string[] {
  const raw = (requirement as { notes?: unknown }).notes;

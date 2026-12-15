@@ -2,7 +2,7 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, STAGE_ACTION_LABEL, mergeProofStandingOf, planCardCostRow, proofReasonOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
@@ -16,7 +16,7 @@ import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type Form
 import { FormFields } from "./FormFields.js";
 import { GrowthFindings, growthFindingsOf } from "./GrowthFindings.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
-import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
+import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, isImplementationDetail, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, requirementNotes, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -319,7 +319,8 @@ export function kickerOf(view: OneTaskView): string | undefined {
  if (view.starting === true && view.status === "working") return "Starting";
  // A pull request that waits to be merged says what Code's merge ask table says for how much of it is proven ("Review before merging", "A requirement failed"); "Ready to merge" only when it is fully proven (or an older Code says nothing).
  if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : view.mergeAsk.ask;
- if (view.status === "working") return STAGE_ACTION_LABEL[view.stage];
+ // Code's ONE stage-action table, through `stageActionOf`: it says "Draft pull request open" / "Pull request open" while a pull request waits with no CI, and the stage's own word otherwise.
+ if (view.status === "working") return stageActionOf(view);
  return undefined;
 }
 /** A box with something to decide (needs you, stopped, ready to merge) is the two-column card; a box with nothing to decide is two lines and leaves the page to the activity. */
@@ -394,6 +395,8 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
  const approval = view.mergeApproval, rows = approval?.notProven ?? [], lines = proofLinesOf(view.proof), routine = view.mergeAsk === undefined || view.mergeAsk.oneTap;
  const proven = lines.find(line => line.key === "proven"), checks = lines.find(line => line.key === "checks"), shown = proofCounts(view.proof), more = Math.max(0, shown.total - shown.proven - rows.length);
  const accepted = approval?.acceptedFindings;
+ // A not-proven row that Code marks an implementation detail says Code's own note beside it ("implementation detail: does not decide the parent"), so a "Not proven" row under "Ready to merge · 5 of 5 behaviours proven (1 implementation detail not proven)" is explained where it is read.
+ const detailNotes = new Map(view.proof.requirements.filter(isImplementationDetail).map(requirement => [requirement.id, requirementNotes(requirement)] as const));
  if (rows.length === 0 && proven === undefined && checks === undefined && accepted === undefined) return null;
  return <Stack gap={8} data-testid="merge-proof" data-tone={approval?.summary?.tone}>
   <Text component="h3" size="sm" fw={600} m={0}>Proof{routine && <Text span inherit fw={400} c="dimmed" style={tabular}> · {proofLine(view.proof)}</Text>}</Text>
@@ -402,6 +405,7 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
     return <li key={row.id} data-state={row.state}>
      <Text component="p" size="sm" fw={600} m={0} style={{ overflowWrap: "anywhere" }}>{row.id} <VisibleText text={row.text} /></Text>
      <Text component="p" size="sm" m="2px 0 0" c={row.state === "failed" ? "var(--rv-status-failed)" : "dimmed"}><Text span inherit fw={600}>{PROOF_WORDS[row.state]}</Text>{reason !== undefined && <>: <VisibleText text={reasonSentence(reason)} /></>}</Text>
+     {(detailNotes.get(row.id) ?? []).map((note, at) => <Text key={at} size="xs" c="dimmed" m="2px 0 0" data-testid="merge-detail-note"><VisibleText text={note} /></Text>)}
      {row.reviewerWords !== undefined && <WhyFold words={row.reviewerWords} />}
     </li>; })}
   </Stack>}

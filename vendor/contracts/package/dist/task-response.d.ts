@@ -4696,6 +4696,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;
@@ -9082,6 +9083,7 @@ export declare const TaskResponseReaderSchema: z.ZodType<{
                 [other: string]: unknown;
             }) | undefined;
             starting?: boolean | undefined | undefined;
+            pullRequestOpen?: "unknown" | "draft" | "open" | undefined;
             mergeApproval?: ({
                 couldNotCheck: number;
                 notProvenCount?: number | undefined | undefined;

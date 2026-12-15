@@ -2,7 +2,7 @@
 // the status word, the headline, whose move it is, the ONE action, and the stop or the wait. The full `TaskView` is this plus what the task record holds (the request, the pull requests, the proof, the cost). A work-list row carries
 // `TaskRowView` (this plus the id and version), so a list row and the task page read the SAME status and headline, and can never disagree. Display contract, read TOLERANTLY (P4). Pure zod, browser-safe.
 import { z } from "zod";
-import { TaskAdminWaitSchema, TASK_MOVE_WHO, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_OUTCOMES, TASK_VIEW_SECONDARY_MAX, TASK_VIEW_STAGES, TASK_VIEW_STATUSES } from "./task-view.js";
+import { PULL_REQUEST_OPEN_KINDS, TaskAdminWaitSchema, TASK_MOVE_WHO, TASK_VIEW_HEADLINE_MAX, TASK_VIEW_OUTCOMES, TASK_VIEW_SECONDARY_MAX, TASK_VIEW_STAGES, TASK_VIEW_STATUSES } from "./task-view.js";
 import { MergeAskSchema } from "./merge-ask.js";
 import { PersonRefSchema, TaskViewActionSchema } from "./task-view-action.js";
 import { listOf, maybe, shortText } from "./tolerant-read.js";
@@ -24,6 +24,7 @@ export const TaskRowViewSchema = z.looseObject({
     wait: maybe(TaskWaitSchema),
     firstStepStarted: maybe(z.boolean()),
     starting: maybe(z.boolean()),
+    pullRequestOpen: maybe(z.enum(PULL_REQUEST_OPEN_KINDS)),
     queue: maybe(z.looseObject({ place: z.number().int().positive(), words: maybe(shortText(300)) })),
     adminWait: maybe(TaskAdminWaitSchema),
     rowProof: maybe(z.looseObject({ level: z.enum(PROOF_LEVELS), counts: z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count }) })),

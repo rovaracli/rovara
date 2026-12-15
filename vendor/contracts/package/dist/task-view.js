@@ -20,6 +20,7 @@ export const TASK_VIEW_OUTCOMES = ["merged", "answered", "closed"];
 export const TASK_SOURCE_KINDS = ["web", "slack", "linear", "jira", "github", "api"];
 export const TASK_MOVE_WHO = ["you", "person", "role", "rovara", "nobody"];
 export const TASK_PR_STATES = ["draft", "open", "merged", "closed"];
+export const PULL_REQUEST_OPEN_KINDS = ["draft", "open"];
 export const TASK_PR_CHECKS = ["pass", "fail", "pending", "none"];
 // 200 (12-13 beta: the task page's own title was cut with "…" at 80 while the page is wide enough to show the whole line; a surface that needs fewer characters cuts for itself).
 export const TASK_VIEW_TITLE_MAX = 200;
@@ -104,6 +105,7 @@ export const TaskViewSchema = z.looseObject({
     deciders: maybe(shortText(300)),
     queue: maybe(QueueSchema),
     starting: maybe(z.boolean()),
+    pullRequestOpen: maybe(z.enum(PULL_REQUEST_OPEN_KINDS)),
     mergeApproval: maybe(TaskViewMergeApprovalSchema),
     needs: maybe(TaskViewNeedsSchema),
     adminWait: maybe(TaskAdminWaitSchema),
