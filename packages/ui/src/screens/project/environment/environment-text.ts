@@ -1,5 +1,5 @@
 // The words the Environment tab says itself. Everything about a repository that Code says (its `words`) is shown as Code wrote it; these are only the labels, the headline and the buttons.
-import { spentWords, type EnvironmentState, type GetReadyPending, type RunView } from "@agentx/contracts/web";
+import { spentWords, type EnvironmentState, type GetReadyPending, type NOT_STARTED_REASONS, type RunView } from "@agentx/contracts/web";
 import { viewerTime } from "../../../design/viewer-time.js";
 
 export type Tone = "good" | "neutral" | "warn" | "bad";
@@ -200,13 +200,26 @@ export const HOST_ASK = {
 } as const;
 
 /**
- * Batch C, C5: a project whose Get ready start is pending (Code's `getReady` on the environment read). "Waiting" is a start still to be made (a create queued it); "not started" is one that was dropped, with Code's reason as sent.
- * The action either way is the Get ready button the tab already has (its own words, drawn beside the line). A reason is Code's own words (never worded here): shown after a colon when there is one.
+ * Batch C, C5: a project whose Get ready start is pending (Code's `getReady` on the run read of a project with no run). "Waiting" is a start still to be made (a create queued it); "not started" is one that was dropped.
+ * For a dropped one Code's own sentence (`words`) is shown as sent; without it the line says it in the page's own words for Code's typed `reason`, and a reason this build does not know gets the general line.
+ * The action either way is the Get ready button the tab already has (its own words, drawn beside the line).
  */
 export const GET_READY_PENDING_WORDS = { waiting: "Get ready waiting\u2026", notStarted: "Get ready didn't start" } as const;
-export function getReadyPendingLine(pending: Pick<GetReadyPending, "state" | "reason"> | undefined): string | undefined {
+export const NOT_STARTED_REASON_WORDS: Readonly<Record<(typeof NOT_STARTED_REASONS)[number], string>> = {
+ no_access: "the person who connected the project no longer manages it",
+ project_gone: "the project is archived or no longer there",
+ not_a_member: "the person who connected the project is no longer in the company",
+ revoked: "the sign-in of the person who connected the project was revoked",
+ refused: "Rovara could not start it",
+ gave_up: "Rovara tried several times and could not start it",
+ expired: "it waited a day for a free place",
+ not_recorded: "Rovara could not record that the project needs it",
+};
+export function getReadyPendingLine(pending: Pick<GetReadyPending, "state" | "reason" | "words"> | undefined): string | undefined {
  if (pending === undefined || (pending.state !== "waiting" && pending.state !== "not_started")) return undefined;
  if (pending.state === "waiting") return GET_READY_PENDING_WORDS.waiting;
- const reason = pending.reason?.trim();
- return reason === undefined || reason === "" ? GET_READY_PENDING_WORDS.notStarted + "." : `${GET_READY_PENDING_WORDS.notStarted}: ${reason.replace(/[.\s]+$/u, "")}.`;
+ const words = pending.words?.trim();
+ if (words !== undefined && words !== "") return words;
+ const reason = pending.reason !== undefined && Object.hasOwn(NOT_STARTED_REASON_WORDS, pending.reason) ? NOT_STARTED_REASON_WORDS[pending.reason as keyof typeof NOT_STARTED_REASON_WORDS] : undefined;
+ return reason === undefined ? GET_READY_PENDING_WORDS.notStarted + "." : `${GET_READY_PENDING_WORDS.notStarted}: ${reason}.`;
 }

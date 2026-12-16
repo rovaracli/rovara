@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Batch C, lane W1 (Code C5): the admin project page says when the project's Get ready start is waiting or was dropped (Code's `getReady` on the project's environment read), with a link to the Get ready action on the project's own page.
-// A project with none, an environment read that fails (an older Code), or an archived project says nothing of it.
+// Batch C, lane W1 (Code C5): the admin project page says when the project's Get ready start is waiting or was dropped (Code's `getReady` on the project's run read), with a link to the Get ready action on the project's own page.
+// A project with none, a run read that fails (an older Code), or an archived project says nothing of it.
 import { afterEach, expect, it } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -16,7 +16,8 @@ import { navFixture, meFixture } from "./support/fixtures.js";
 
 afterEach(cleanup);
 const project = { name: "payments", description: "Payment service", status: "active", latestRevision: 3, repositories: [{ fullName: "Acme/payments", defaultBranch: "main" }], myRole: "contributor", setup: { status: "ready" }, settings: { setupCommands: [], testCommands: [], devcontainer: null, allowedDomains: [] }, createdAt: "2026-10-01T00:00:00Z", createdBy: { developerId: "a".repeat(64), name: "Priya" } };
-const repos = [{ repo: "payments", state: "not_set_up" }];
+const NONE = { status: "none", repos: [] };
+const WORDS = "Rovara did not get this project ready: the sign-in of the person who connected it was revoked. An owner or admin can press Get ready.";
 
 function mount(environment: () => ApiResponse, over: Record<string, unknown> = {}) {
   const me = meFixture(); me.developer.orgRole = "admin";
@@ -24,7 +25,7 @@ function mount(environment: () => ApiResponse, over: Record<string, unknown> = {
   const f = fakeHost(async (r) => {
     if (r.path.endsWith("/me")) return { status: 200, body: structuredClone(me) };
     if (r.path.endsWith("/nav")) return { status: 200, body: nav };
-    if (r.path.endsWith("/environment")) return environment();
+    if (r.path.endsWith("/environment/session")) return environment();
     if (r.path.endsWith("/lifecycle")) return { status: 200, body: { status: over["status"] ?? "active", actions: [] } };
     return { status: 200, body: r.path.endsWith("/members") ? { members: [] } : { ...project, ...over } };
   });
@@ -36,7 +37,7 @@ function mount(environment: () => ApiResponse, over: Record<string, unknown> = {
 const body = (value: unknown): ApiResponse => ({ status: 200, body: value });
 
 it("says Get ready is waiting, and links to the Get ready page", async () => {
-  const f = mount(() => body({ repos, getReady: { state: "waiting", since: "2026-12-16T15:00:00.000Z" } }));
+  const f = mount(() => body({ ...NONE, getReady: { state: "waiting", since: "2026-12-16T15:00:00.000Z" } }));
   try {
     const line = await screen.findByTestId("admin-project-get-ready");
     expect(line.textContent).toContain("Get ready waiting…");
@@ -44,19 +45,19 @@ it("says Get ready is waiting, and links to the Get ready page", async () => {
   } finally { f.close(); }
 });
 
-it("says Get ready didn't start, with Code's reason", async () => {
-  const f = mount(() => body({ repos, getReady: { state: "not_started", reason: "The repository could not be read.", since: "2026-12-16T15:00:00.000Z" } }));
+it("says Get ready didn't start in Code's own sentence", async () => {
+  const f = mount(() => body({ ...NONE, getReady: { state: "not_started", reason: "revoked", words: WORDS, since: "2026-12-16T15:00:00.000Z" } }));
   try {
-    expect((await screen.findByTestId("admin-project-get-ready")).textContent).toContain("Get ready didn't start: The repository could not be read.");
+    expect((await screen.findByTestId("admin-project-get-ready")).textContent).toContain(WORDS);
   } finally { f.close(); }
 });
 
 it("says nothing without getReady, on an unknown state, when the read fails, or for an archived project", async () => {
   const cases: Array<[() => ApiResponse, Record<string, unknown>?]> = [
-    [() => body({ repos })],
-    [() => body({ repos, getReady: { state: "paused" } })],
+    [() => body(NONE)],
+    [() => body({ ...NONE, getReady: { state: "paused" } })],
     [() => ({ status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } })],
-    [() => body({ repos, getReady: { state: "waiting" } }), { status: "archived" }],
+    [() => body({ ...NONE, getReady: { state: "waiting" } }), { status: "archived" }],
   ];
   for (const [environment, over] of cases) {
     const f = mount(environment, over);

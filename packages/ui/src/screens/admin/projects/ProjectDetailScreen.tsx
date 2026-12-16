@@ -6,15 +6,15 @@ import { ArchiveProject } from "./ArchiveProject.js";
 import { useAdminContext } from "../AdminLayout.js";
 import { ALLOWED_LIST_NAME } from "./allowed-list-name.js";
 import { Link, useParams, useSearchParams } from "react-router";
-import { AppProjectDetailSchema, AppProjectLifecycleSchema, EnvironmentViewReaderSchema, PROJECT_LIFECYCLE_WORDS } from "@agentx/contracts/web";
+import { AppProjectDetailSchema, AppProjectLifecycleSchema, RunViewReaderSchema, PROJECT_LIFECYCLE_WORDS } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
 import { PageHeader } from "../../../design/PageHeader.js";
 import { VisibleText } from "../../../design/VisibleText.js";
 import { ReadState, useAdminRead } from "./read.js";
 import { getReadyPendingLine } from "../../project/environment/environment-text.js";
 const detailReader = { parse(value: unknown) { const p = AppProjectDetailSchema.parse(value);return { name: p.name, description: p.description, status: p.status, latestRevision: p.latestRevision, repositories: p.repositories, savedWorkingBranches:p.savedWorkingBranches, myRole: p.myRole, setup: { status: p.setup.status, checkedRevision: p.setup.checkedRevision, checkedAt: p.setup.checkedAt }, settings: { setupCommandCount: p.settings.setupCommands.length, testCommandCount: p.settings.testCommands.length, devcontainer: p.settings.devcontainer, allowedDomains: p.settings.allowedDomains.map(d => ({ domain: d.domain, status: d.status })) } }; } };
-// Batch C, C5: Get ready's pending start (Code's `getReady` on the project's environment read). Only that line is kept; a read that fails (an older Code answers 404 or 501) says nothing here.
-const getReadyReader = { parse(value: unknown) { return { getReady: EnvironmentViewReaderSchema.parse(value).getReady }; } };
+// Batch C, C5: Get ready's pending start (Code's `getReady` on the project's run read). Only that line is kept; a read that fails (an older Code answers 404 or 501) says nothing here.
+const getReadyReader = { parse(value: unknown) { return { getReady: RunViewReaderSchema.parse(value).getReady }; } };
 const lifecycleReader = { parse(value: unknown) { return AppProjectLifecycleSchema.parse(value); } };
 export function ProjectDetailScreen() {
  const context = useAdminContext();
@@ -22,7 +22,7 @@ export function ProjectDetailScreen() {
  const read = useAdminRead("project-detail", name, `/v1/app/projects/${encodeURIComponent(name)}`, detailReader);
  // Guided onboarding PR 17: the archive state and the one action Code offers this person (none for a person who only uses the project).
  const lifecycle = useAdminRead("project-lifecycle", name, `/v1/app/projects/${encodeURIComponent(name)}/lifecycle`, lifecycleReader);
- const environment = useAdminRead("project-get-ready", name, `/v1/app/projects/${encodeURIComponent(name)}/environment`, getReadyReader), pendingLine = environment.isError ? undefined : getReadyPendingLine(environment.data?.getReady);
+ const environment = useAdminRead("project-get-ready", name, `/v1/app/projects/${encodeURIComponent(name)}/environment/session`, getReadyReader), pendingLine = environment.isError ? undefined : getReadyPendingLine(environment.data?.getReady);
  const settled = !read.isFetching && !read.isError && !lifecycle.isFetching && !lifecycle.isError && !context.checking;
  const notYet = lifecycle.error instanceof ApiError && lifecycle.error.code === "NOT_ON_CODE_YET";
  return <section><Link className="rv-admin-b1-link" to={`/app/admin/projects${params.size ? "?" + params.toString() : ""}`}>Back to projects</Link><PageHeader focusOnMount title={name} /><ReadState read={read} label="project details">{p => <>

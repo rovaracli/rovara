@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { setupChecklistKey, useSetupChecklistApi } from "../../../api/setup-checklist.js";
-import { environmentKey, GET_READY_WAITING_REFRESH_MS, useEnvironmentApi } from "../../../api/environment.js";
+import { GET_READY_WAITING_REFRESH_MS, runKey, useEnvironmentApi } from "../../../api/environment.js";
 import { getReadyPendingLine } from "../../project/environment/environment-text.js";
 import { Button } from "../../../design/Button.js";
 import { DataTable, type Column } from "../../../design/DataTable.js";
@@ -11,8 +11,8 @@ export type BulkRow = { repository: string; outcome: string; project?: string; r
 /** The Setup cell of a created project: the run's real state in plain words. Until the read answers, and when it cannot be read, the cell says so and never claims the project waits on a person. */
 export function SetupCell({ project }: { project: string }) {
  const api = useSetupChecklistApi(), environmentApi = useEnvironmentApi();
- // Batch C, C5: a bulk create leaves each project's Get ready to the one-minute start pass. Code says so on the project's environment read (`getReady`), and this cell says it too instead of "No setup needed yet". A failed read says nothing of it.
- const environment = useQuery({ queryKey: environmentKey(project), queryFn: () => environmentApi.read(project), retry: false, staleTime: 15_000, refetchInterval: query => query.state.data?.getReady?.state === "waiting" ? GET_READY_WAITING_REFRESH_MS : false });
+ // Batch C, C5: a bulk create leaves each project's Get ready to the one-minute start pass. Code says so on the project's run read (`getReady`), and this cell says it too instead of "No setup needed yet". A failed read says nothing of it.
+ const environment = useQuery({ queryKey: runKey(project), queryFn: () => environmentApi.run(project), retry: false, staleTime: 15_000, refetchInterval: query => query.state.data?.getReady?.state === "waiting" ? GET_READY_WAITING_REFRESH_MS : false });
  const waiting = environment.data?.getReady?.state === "waiting";
  const status = useQuery({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false, staleTime: 15_000, refetchInterval: waiting ? GET_READY_WAITING_REFRESH_MS : false });
  const run = status.data?.setupRun.status, pending = run === "running" || run === "ready" || run === "failed" ? undefined : getReadyPendingLine(environment.data?.getReady);
