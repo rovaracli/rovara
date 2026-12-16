@@ -163,9 +163,11 @@ export const MERGE_PROVEN_NOT_READY_HEADLINE = "Review needed: the requirements 
 export function withMergeAsk(core, ask) {
     if (core.wait?.code !== "READY_TO_MERGE" || core.action?.id !== "task.merge")
         return core;
-    const { headline, primary, mergeLabel, whyNot, ...sent } = ask;
+    const { headline, primary, mergeLabel, whyNot, keepMerge, ...sent } = ask;
     // While a test review is pending there is no Merge at all (the table says "checking"): the card carries the headline and the other moves; the merge core refuses a press that comes by any other route.
-    if (ask.state === "checking") {
+    // `keepMerge` (owner, Batch C): the card that says Rovara is still checking the pull request (it has not judged the head yet, or no standing is stored) keeps its Merge as a quiet button, never the one-press Ready merge:
+    // a person who merges on purpose, knowing Rovara is still checking, may.
+    if (ask.state === "checking" && keepMerge !== true) {
         const checking = { ...core };
         delete checking.action;
         return { ...checking, ...(core.status === "needs_you" ? { headline } : {}), mergeAsk: sent };

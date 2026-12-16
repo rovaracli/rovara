@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type ModelRefusal } from "./slack-model-access.js";
 import type { SlackThread } from "./slack.js";
 /** The Quick or Full question's buttons, and (Task 21) the button that sends the request to the chat agent instead. */
 export declare const WORKFLOW_PATH_QUICK_ACTION = "agentx_workflow_path_quick";
@@ -10,9 +11,21 @@ export type RequestRouteKind = (typeof REQUEST_ROUTE_KINDS)[number];
  * What a routed request's card suggests: a path, or none. `unclear`: the classifier read the request and could not tell what it needs (Just answer is suggested, as its words say). `unchecked`: the classifier
  * could not run (INTAKE-WORDING-1207), so the card says so and suggests nothing. Saved with the waiting choice, so the card reads the same when it is rebuilt.
  */
-export declare const REQUEST_SUGGESTIONS: readonly ["small_change", "large_change", "unclear", "unchecked", "unchecked_source", "unchecked_model", "unchecked_role", "unchecked_refused", "unchecked_busy"];
+export declare const REQUEST_SUGGESTIONS: readonly ["small_change", "large_change", "unclear", "unchecked", "unchecked_source", "unchecked_model", "unchecked_role", "unchecked_refused", "unchecked_busy", "unchecked_no_provider", "unchecked_allowance", "unchecked_source_stopped", "unchecked_source_held", "unchecked_paused", "unchecked_not_set_up", "unchecked_install_paused"];
 export type RequestSuggestion = (typeof REQUEST_SUGGESTIONS)[number];
+/**
+ * The classifier could not run: plain `unchecked` (a fault or a timeout), or because the company's gateway REFUSED the call with a typed reason (`ModelRefusal`, the same reasons the chat itself says): its first "Use AI from" source cannot
+ * answer, its own Bedrock lacks the model or AWS refused its role (each with the admin's fix), its AI allowance or month is used up, no AI is connected, or the project's use of its own AI account is paused (a company owner or admin
+ * chooses Continue). SLACK-UX-1208: or because the AI provider itself answered: `unchecked_refused` (it refused the request) or `unchecked_busy` (it stayed busy through every retry). The card says which, in fixed words (never the
+ * provider's own text or the gateway's); none of these suggests a path.
+ */
+type UncheckedSuggestion = "unchecked" | "unchecked_source" | "unchecked_model" | "unchecked_role" | "unchecked_refused" | "unchecked_busy" | "unchecked_no_provider" | "unchecked_allowance" | "unchecked_source_stopped" | "unchecked_source_held" | "unchecked_paused" | "unchecked_not_set_up" | "unchecked_install_paused";
 export declare const isUncheckedSuggestion: (suggestion: RequestSuggestion | undefined) => boolean;
+/**
+ * ONE table from the gateway's typed refusal to what the card suggests: a row for every refusal kind, so a new kind is a compile error here until the card has words for it. A plain fault ("unavailable") is the plain `unchecked`; the
+ * provider's own answers (`unchecked_refused`, `unchecked_busy`) come from the model runtime, not from a refusal.
+ */
+export declare const UNCHECKED_OF_REFUSAL: Readonly<Record<ModelRefusal, UncheckedSuggestion>>;
 /**
  * SLACK-UX-1208: said in the thread the moment a plain request is read, while the check runs; the same message is then edited in place (chat.update) into the card, the answer or the started notice, so the
  * thread never waits in silence and never holds a second message for one request.
@@ -272,3 +285,4 @@ export declare function threadContinuationOf(read: (key: {
 }) => Promise<Record<string, unknown> | undefined>, thread: ContinuationThread, userId: string, nowSeconds: number): Promise<{
     assistant: boolean;
 } | undefined>;
+export {};

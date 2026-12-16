@@ -34,7 +34,9 @@ export function createEnvironmentApi(host: AppHost) {
 }
 export function useEnvironmentApi() { const host = useAppHost();return useMemo(() => createEnvironmentApi(host), [host]); }
 export const environmentKey = (project: string) => ["environment", project] as const;
-export function useEnvironment(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: environmentKey(project), queryFn: () => api.read(project), refetchOnWindowFocus: true }); }
+/** How often the read is asked again while Code says the project's Get ready start is still to be made (a create left it for the one-minute pass), so the line says "waiting" only while it is true. */
+export const GET_READY_WAITING_REFRESH_MS = 15_000;
+export function useEnvironment(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: environmentKey(project), queryFn: () => api.read(project), refetchOnWindowFocus: true, refetchInterval: query => query.state.data?.getReady?.state === "waiting" ? GET_READY_WAITING_REFRESH_MS : false }); }
 
 /** Rovara local AWS for the project (Code's `localAws`), read once per visit; never retried (a Code without it answers 404 or 501), and its absence is not an error the page shows. */
 export function useLocalAws(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: [...environmentKey(project), "local-aws"], queryFn: () => api.localAws(project), retry: false, refetchOnWindowFocus: false }); }

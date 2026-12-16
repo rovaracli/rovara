@@ -123,7 +123,9 @@ type MergeAskCore = {
  * A core that asks for the merge, with the table's words: the headline (only while the reader is the one who decides: someone else reads "in review" as before), the Merge button's kind and label, and `mergeAsk` for every surface that draws
  * a list or a chat. A core that does not ask for a merge is returned as it is.
  */
-export declare function withMergeAsk<T extends MergeAskCore>(core: T, ask: ReturnType<typeof mergeAskOf>): T & {
+export declare function withMergeAsk<T extends MergeAskCore>(core: T, ask: ReturnType<typeof mergeAskOf> & {
+    keepMerge?: true | undefined;
+}): T & {
     mergeAsk?: MergeAsk;
 };
 export declare const MergeAskSchema: z.ZodType<MergeAsk, unknown>;

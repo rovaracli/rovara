@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { setupChecklistKey, useSetupChecklistApi } from "../../../api/setup-checklist.js";
+import { environmentKey, GET_READY_WAITING_REFRESH_MS, useEnvironmentApi } from "../../../api/environment.js";
+import { getReadyPendingLine } from "../../project/environment/environment-text.js";
 import { Button } from "../../../design/Button.js";
 import { DataTable, type Column } from "../../../design/DataTable.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -8,10 +10,14 @@ import { checklistHref, refusalWords, retryable } from "./repo-choice.js";
 export type BulkRow = { repository: string; outcome: string; project?: string; reason?: string; [other: string]: unknown };
 /** The Setup cell of a created project: the run's real state in plain words. Until the read answers, and when it cannot be read, the cell says so and never claims the project waits on a person. */
 export function SetupCell({ project }: { project: string }) {
- const api = useSetupChecklistApi(), status = useQuery({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false, staleTime: 15_000 });
- const run = status.data?.setupRun.status;
- const words = status.isPending ? "Checking setup" : run === "running" ? "Getting ready now" : run === "ready" ? "Ready" : run === "failed" ? "Setup needs a look" : status.isError ? "Rovara sets this project up by itself" : "No setup needed yet";
- return <span data-testid="bulk-setup-state" data-run={run}>{words}</span>;
+ const api = useSetupChecklistApi(), environmentApi = useEnvironmentApi();
+ // Batch C, C5: a bulk create leaves each project's Get ready to the one-minute start pass. Code says so on the project's environment read (`getReady`), and this cell says it too instead of "No setup needed yet". A failed read says nothing of it.
+ const environment = useQuery({ queryKey: environmentKey(project), queryFn: () => environmentApi.read(project), retry: false, staleTime: 15_000, refetchInterval: query => query.state.data?.getReady?.state === "waiting" ? GET_READY_WAITING_REFRESH_MS : false });
+ const waiting = environment.data?.getReady?.state === "waiting";
+ const status = useQuery({ queryKey: setupChecklistKey(project), queryFn: () => api.status(project), retry: false, staleTime: 15_000, refetchInterval: waiting ? GET_READY_WAITING_REFRESH_MS : false });
+ const run = status.data?.setupRun.status, pending = run === "running" || run === "ready" || run === "failed" ? undefined : getReadyPendingLine(environment.data?.getReady);
+ const words = pending ?? (status.isPending ? "Checking setup" : run === "running" ? "Getting ready now" : run === "ready" ? "Ready" : run === "failed" ? "Setup needs a look" : status.isError ? "Rovara sets this project up by itself" : "No setup needed yet");
+ return <span data-testid="bulk-setup-state" data-run={run} {...(pending === undefined ? {} : { "data-get-ready": environment.data?.getReady?.state })}>{pending === undefined ? words : <VisibleText text={words} />}</span>;
 }
 /**
  * The bulk progress table (guided onboarding PR 10): one row per repository, the project it made (or why it made none), its setup state and the next step.

@@ -41,7 +41,20 @@ export const EnvironmentRepoReaderSchema = z.object({
   current: EnvironmentRevisionReaderSchema.optional().catch(undefined),
   pending: z.array(PendingReaderSchema).optional().catch(undefined),
 }).passthrough();
-export const EnvironmentViewReaderSchema = z.object({ repos: z.array(EnvironmentRepoReaderSchema) }).passthrough();
+/**
+ * Batch C, C5: a project whose Get ready start is still to be made (`waiting`: a create left it for the one-minute pass) or was dropped (`not_started`: the start could not be made and is not tried again; `reason` says why, in Code's words).
+ * Optional on the read and never trusted: a Code without it sends nothing, and a state this build does not know (a newer Code's) reads as "unknown" and says no line at all, never a guess. `since` is the time Code first knew it (an ISO time or milliseconds).
+ */
+export const GET_READY_PENDING_STATES = ["waiting", "not_started"] as const;
+export type GetReadyPendingState = (typeof GET_READY_PENDING_STATES)[number] | "unknown";
+export const GetReadyPendingReaderSchema = z.object({
+  // A state a newer Code adds reads as "unknown" (a reader of this field says nothing for it), never a failed read.
+  state: z.string().transform((word): GetReadyPendingState => (GET_READY_PENDING_STATES as readonly string[]).includes(word) ? word as GetReadyPendingState : "unknown"),
+  reason: z.string().max(500).optional().catch(undefined),
+  since: z.union([z.string().max(64), z.number().finite()]).optional().catch(undefined),
+}).passthrough();
+export type GetReadyPending = z.infer<typeof GetReadyPendingReaderSchema>;
+export const EnvironmentViewReaderSchema = z.object({ repos: z.array(EnvironmentRepoReaderSchema), getReady: GetReadyPendingReaderSchema.optional().catch(undefined) }).passthrough();
 export type EnvironmentView = z.infer<typeof EnvironmentViewReaderSchema>;
 export type EnvironmentRepoView = EnvironmentView["repos"][number];
 export type EnvironmentRevisionView = z.infer<typeof EnvironmentRevisionReaderSchema>;
