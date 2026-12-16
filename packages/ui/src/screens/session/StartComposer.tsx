@@ -28,6 +28,18 @@ import { LimitBelowEstimateNotice, START_ANYWAY_WORDS, StartEstimateComparison, 
 import { SessionOptionMenu } from "./SessionOptionMenu.js";
 import { OPENING_TASK, openStartedSession } from "./stream/open-session.js";
 import { ChangeModelLink, MODEL_NOT_ALLOWED } from "../admin/models/ChangeModelLink.js";
+import { ESTIMATE_CHANGED_PROMPT, PLAN_FIRST_PROMPT, noStartWords, startBlock } from "./start-blocked.js";
+
+/** The words for one path's cost in a quote ("about $1.00 to $3.00"), or the whole summary when the path has no figure of its own. */
+function pathCostWords(quote: PreviewV2, path: Path): string | undefined {
+ const range = startRange(quote, path), planning = startPlanningUpTo(quote, path);
+ return range ?? (planning === undefined ? undefined : "planning up to " + planning);
+}
+/** "The estimate changed from X to Y" for the path being started: its own figures when they differ, else the whole summaries (the other path's figure moved). */
+function estimateChangeWords(before: PreviewV2, after: PreviewV2, path: Path): string {
+ const was = pathCostWords(before, path), now = pathCostWords(after, path);
+ return was !== undefined && now !== undefined && was !== now ? ESTIMATE_CHANGED_PROMPT(was, now) : ESTIMATE_CHANGED_PROMPT(quoteCostSummary(before), quoteCostSummary(after));
+}
 
 /** The start was refused because the person already has the most tasks that can wait in line (Code 1.21; before that, too many open tasks). Their tasks follow, each with Cancel (waiting) or Close. */
 export const TOO_MANY_WORDS = "You already have the most tasks that can wait to start. Cancel one of these or close a finished one, then start again.";
@@ -122,6 +134,11 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const [offer, setOffer] = useState<{ text: string; pick: StartSuggestPick | undefined; why: "large" | "failed" }>(), [said, setSaid] = useState<string>(), [answer, setAnswer] = useState<{ question: string; value: AnswerResponse }>();
  const [recheck, setRecheck] = useState(0), [preview, setPreview] = useState<{ project: string; inputText: string; stop?: number; quote?: PreviewV2 }>();
  const [costChange, setCostChange] = useState<string>(), [reviewPath, setReviewPath] = useState<Path>();
+ // A press that stopped before sending anything says why (never a silent return), and a press that found the estimate moved asks: start anyway, or review it.
+ const [notStarted, setNotStarted] = useState<string>(), [prompt, setPrompt] = useState<{ words: string; path: Path; changed: boolean }>();
+ const askBox = useRef<HTMLDivElement>(null), estimateBox = useRef<HTMLDivElement>(null);
+ // The prompt takes focus when it appears, so a keyboard or screen-reader user lands on the question rather than on a button that did nothing.
+ useEffect(() => { if (prompt !== undefined) askBox.current?.focus(); }, [prompt]);
  // What the box is doing for the person while Start waits (the button shows only a spinner), and the text whose cost estimate is still being worked out.
  const [working, setWorking] = useState<string>(), [estimatingFor, setEstimatingFor] = useState<string>();
  // Quick or Full, chosen next to Start. Untouched, the classifier decides (its pick is then shown here as the default); once the person picks one, Start sends exactly that.
@@ -181,20 +198,21 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
 
  /** What the last project or workflow left on screen belongs to it alone. */
  function forget() {
-  setError(undefined);setFull(undefined);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined;
+  setError(undefined);setFull(undefined);setOffer(undefined);setSaid(undefined);setAnswer(undefined);setCostChange(undefined);setNotStarted(undefined);setPrompt(undefined);setReviewPath(undefined);setChosen(undefined);setSuggested(undefined);setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined;
  }
  const changeProject = (value: string | null) => { setSelection(value);setAgent(initialAgent);forget(); };
  const changeAgent = (value: string) => { setAgent(value);forget(); };
 
- async function start(path?: Path) {
+ async function start(path?: Path, anyway = false) {
   if (sending.current || blocked || project === undefined) return;
-  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(undefined);setOpening(false);
+  sending.current = true;setBusy(true);setWorking(A.STARTING_TASK);setError(undefined);setModelRefused(false);setFull(undefined);setOpening(false);setNotStarted(undefined);setPrompt(undefined);
   // A retry of the same text reuses its request id, so a lost answer never starts the work twice.
   if (intent.current?.project !== project || intent.current.agent !== agent || intent.current.text !== text) intent.current = { project, agent, text, requestId: crypto.randomUUID() };
   try {
    if (isCode) {
     const before = preview?.project === project ? preview.quote : undefined;
-    if (before !== undefined) {
+    // "Start anyway" on the estimate prompt is the person's answer to the change: it goes on without a second comparison.
+    if (before !== undefined && !anyway) {
      const refreshed = await code.previewStart(project, undefined, { quoteVersion: 2, inputText: text });
      // The comparison is optional (spending is checked again when work starts): one that cannot be read now never asks for a second press. Start goes on without it.
      if (refreshed?.kind !== "comparison") { setPreview(undefined);lastQuote.current = undefined;lastQuoteText.current = undefined; }
@@ -205,7 +223,8 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      // The estimate for this text was already on screen beside the Start button (which names the most it should cost), so a pick of Full starts at once; only a changed estimate asks for another look.
      const shown = preview?.inputText === text;
      if (changed || (selected === "full" && reviewPath !== "full" && !shown)) {
-      setCostChange(changed ? "Cost estimate changed. " + quoteCostSummary(before) + " → " + quoteCostSummary(refreshed) + ". Review before starting." : "Plan first selected. Review before starting.");setReviewPath(selected);return;
+      // Never a quiet return: the press ends in a prompt that takes focus, with the one choice the person has (start anyway, or review the new estimate).
+      setCostChange(undefined);setPrompt({ words: changed ? estimateChangeWords(before, refreshed, selected) : PLAN_FIRST_PROMPT, path: selected, changed });setReviewPath(selected);return;
      }
      }
     }
@@ -234,7 +253,11 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }
  /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
-  if (blocked || sending.current || project === undefined) return;
+  // A press that cannot start says why, in words beside the box, and keeps the text. One that is already working or already started has its own line on screen.
+  const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectAllowsStart, projectRefused, projectError, workflowFound: workflow !== undefined, heldBack: heldBack !== undefined });
+  if (block !== undefined) { const words = noStartWords(block);if (words !== undefined) setNotStarted(words);return; }
+  if (project === undefined) return;
+  setNotStarted(undefined);
   // Another workflow's runs have no Quick/Full and no classifier: the press starts them.
   if (!isCode) { void start();return; }
   if (reviewPath !== undefined) { void start(reviewPath);return; }
@@ -294,7 +317,10 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // A Full quote prices only planning, so its button says that ("Start, planning up to $0.60"): both paths name a cost (G1204-83).
  const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
  const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + (startRangeIsTypical(shownQuote!, reviewPath ?? shownPath) ? "typically " : "") + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
- const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant}
+ // What the last press ended in, read from what is on screen (never set on its own, so it cannot disagree with it): the beta harness counts presses against these.
+ const outcome = queued !== undefined ? "queued" : opening || (accepted && queued === undefined) ? "task" : busy ? "working" : pending !== undefined ? "waiting_for_confirmation"
+  : prompt !== undefined ? "prompt" : error !== undefined || notStarted !== undefined || said !== undefined || costChange !== undefined || cantStartHere || projectError || workflowUnavailable || heldBack !== undefined ? "message" : "idle";
+ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant} data-start-outcome={outcome}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
   {page && <Flex gap={4} wrap="wrap" align="center">
@@ -309,12 +335,12 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
      {...(page ? { "aria-label": label } : { label })}
      placeholder={page ? "Describe what you want to build, investigate, or fix" : "Describe a change or ask about this project"} rows={3} resize={page ? "none" : "vertical"}
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
-     onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);if (project !== undefined) setAskedFor(project); }}
+     onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);setNotStarted(undefined);setPrompt(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
     {/* One-plan D5: Rovara's pick and why, in one line, with one switch. It replaces the Quick and Full choice. Not shown for a project the person cannot start work on. */}
     {isCode && !noProject && !cantStartHere && !projectError && <Group gap="xs" wrap="wrap" data-testid="start-path" role="group" aria-label="How Rovara will start">
      <Text size="sm" role="status" data-testid="start-path-line">{chosen === undefined && suggested === undefined ? PICK_UNSIZED_WORDS : PICK_WORDS[shownPath].line + " " + (chosen !== undefined ? PICK_CHOSEN_WORDS : PICK_WORDS[shownPath].why)}</Text>
-     <Button variant="subtle" size="compact-sm" disabled={locked || project === undefined} data-testid="start-path-switch" onClick={() => { setChosen(shownPath === "full" ? "quick" : "full");setOffer(undefined);setReviewPath(undefined); }}>{PICK_WORDS[shownPath].switchTo}</Button>
+     <Button variant="subtle" size="compact-sm" disabled={locked || project === undefined} data-testid="start-path-switch" onClick={() => { setChosen(shownPath === "full" ? "quick" : "full");setOffer(undefined);setReviewPath(undefined);setPrompt(undefined);setNotStarted(undefined); }}>{PICK_WORDS[shownPath].switchTo}</Button>
      {!projectAllowsStart && project !== undefined && overview.isPending && <Text size="sm" c="dimmed" role="status" w="100%" data-testid="start-path-checking">{CHECKING_PROJECT_WORDS}</Text>}
     </Group>}
     {limitBelow !== undefined && project !== undefined && <LimitBelowEstimateNotice below={limitBelow} project={project} canEdit={overview.data?.you.canEditSettings === true} />}
@@ -334,11 +360,21 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   </Paper>}
   {!noProject && isCode && projectAllowsStart && runsLine !== undefined && <Text id={field + "-runs"} size="sm" c="dimmed"><VisibleText text={runsLine} /></Text>}
   {isCode && projectAllowsStart && estimatingFor === project + "\u0000" + text && !(preview !== undefined && preview.project === project && preview.inputText === text) && <Text size="sm" c="dimmed" role="status" data-testid="start-estimating">{A.ESTIMATING}</Text>}
-  {isCode && preview !== undefined && preview.project === project && preview.inputText === text && (preview.quote !== undefined
+  {isCode && preview !== undefined && preview.project === project && preview.inputText === text && <div ref={estimateBox} tabIndex={-1} style={{ outline: "none" }}>{preview.quote !== undefined
    ? <StartEstimateComparison quote={preview.quote} />
-   : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>)}
+   : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>}</div>}
   {heldBack !== undefined && <Group gap="xs" data-testid="start-held-back"><Text size="sm" role="status">{heldBack + ". Start waits until this clears."}</Text><Button variant="subtle" size="compact-sm" onClick={() => { setRecheck(count => count + 1); }}>Check again</Button></Group>}
   {costChange !== undefined && <Text size="sm" role="status">{costChange}</Text>}
+  {prompt !== undefined && <Paper ref={askBox} withBorder p="sm" radius="md" role="alert" tabIndex={-1} data-testid="start-estimate-prompt" data-reason={prompt.changed ? "estimate_changed" : "plan_first"}>
+   <Stack gap="xs">
+    <Text size="sm">{prompt.words}</Text>
+    <Group gap="xs">
+     {heldBack === undefined && <Button size="compact-sm" disabled={blocked} data-testid="start-anyway" onClick={() => { void start(prompt.path, true); }}>{START_ANYWAY_WORDS}</Button>}
+     <Button size="compact-sm" variant="default" data-testid="start-review" onClick={() => { setCostChange(prompt.words + " Review before starting.");setPrompt(undefined);estimateBox.current?.focus(); }}>Review</Button>
+    </Group>
+   </Stack>
+  </Paper>}
+  {notStarted !== undefined && <Text size="sm" role="alert" data-testid="start-not-started">{notStarted}</Text>}
   {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
   {projectError && <Text size="sm" role="alert">Couldn't check whether you can start work on this project. <Button variant="subtle" size="compact-sm" onClick={() => { void overview.refetch(); }}>Retry</Button></Text>}
   {cantStartHere && <Text size="sm" role="alert">You can't start work on this project. Choose another project.</Text>}

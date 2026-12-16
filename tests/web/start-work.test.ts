@@ -315,7 +315,8 @@ it("refreshes changed quotes and discloses the cost change before starting", asy
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   await screen.findByRole("region", { name: "Cost estimates" });
   refreshed = true;fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
-  expect(await screen.findByText(/Cost estimate changed/)).toBeTruthy();
+  expect(await screen.findByText(/The estimate changed from .* to .*\./)).toBeTruthy();
+  expect(screen.getByTestId("start-estimate-prompt")).toBeTruthy();
   expect(posts(f)).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   await waitFor(() => expect(posts(f)).toHaveLength(1));
