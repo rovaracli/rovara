@@ -1,5 +1,5 @@
 import { parsePreviewV2, type PreviewRequestV2 } from "@agentx/contracts/web";
-import { INSTALL_PAUSED_WORDS, TaskStopStartPreviewSchema, PROCESS_START_REFUSED_MESSAGE, ProjectOverviewProjectSchema, SessionIdSchema, TaskResponseReaderSchema } from "@agentx/contracts/web";
+import { TaskStopStartPreviewSchema, PROCESS_START_REFUSED_MESSAGE, ProjectOverviewProjectSchema, SessionIdSchema, TaskResponseReaderSchema } from "@agentx/contracts/web";
 import type { AppHost } from "../host.js";
 import { createApiClient, type Reader, type SendResult } from "./client.js";
 import { withoutRequestId } from "./without-request-id.js";
@@ -72,9 +72,9 @@ export function createCodeApi(host: AppHost) {
    if (!text.trim() || text.length > CODE_TEXT_MAX) throw new ApiError(400, "INVALID_INPUT", "Describe the work in 4000 characters or fewer.");
    try { return await api.send("POST", "/v1/app/projects/" + encodeURIComponent(name) + "/code", { requestId, input: { text }, ...(path === undefined ? {} : { path }) }, StartedCodeReader, { retry: "never" }); }
    catch (failure) {
-    // B3 (Code #2231): the staff emergency stop is 503 RUNTIME_UNAVAILABLE with the typed stop `install_paused` (no longer 402 ORG_BUDGET_EXCEEDED). It is said in its own words, never as a spending limit and never as the
-    // generic "can't start right now".
-    if (failure instanceof ApiError && isInstallPaused(failure)) throw new ApiError(failure.status, failure.code, INSTALL_PAUSED_WORDS, undefined, undefined, undefined, undefined, failure.stop);
+    // B3 (Code #2231): the staff emergency stop is 503 RUNTIME_UNAVAILABLE with the typed stop `install_paused` (no longer 402 ORG_BUDGET_EXCEEDED). Code's own sentence for it is shown as sent (it says new AI work is
+    // paused for maintenance), never replaced by the generic "can't start right now" and never worded as a spending limit.
+    if (failure instanceof ApiError && isInstallPaused(failure)) throw failure;
     const message = failure instanceof ApiError ? MESSAGES[failure.code] : undefined;
     throw failure instanceof ApiError && message !== undefined ? new ApiError(failure.status, failure.code, message) : failure;
    }

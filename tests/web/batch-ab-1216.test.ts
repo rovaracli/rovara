@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { INSTALL_PAUSED_WORDS, parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { INSTALL_PAUSED_WORDS } from "@preplabsai/rovara-contracts/stop-reason";
 import { AppHostProvider, type ApiRequest, type ApiResponse } from "../../packages/ui/src/host.js";
 import { MantineDesktopArea } from "../../packages/ui/src/design/MantineDesktopArea.js";
 import { createQueryClient } from "../../packages/ui/src/api/query.js";
@@ -96,7 +97,7 @@ describe("B3: the staff emergency stop on Start is its own words, never a spendi
   expect(apiError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "m", stop: "install_paused" } }, "https://cell.example").stop).toBeUndefined();
   expect(apiError(503, { error: { code: "RUNTIME_UNAVAILABLE", message: "m" } }, "https://cell.example").stop).toBeUndefined();
  });
- it("a 503 with stop install_paused says Code's maintenance words, with no limit or spending in them", async () => {
+ it("a 503 with stop install_paused keeps Code's maintenance words as sent, with no limit or spending in them", async () => {
   const fake = refusal(503, { error: { code: "RUNTIME_UNAVAILABLE", message: INSTALL_PAUSED_WORDS, stop: { limit: "install_paused" } } });
   const failure = await createCodeApi(fake.host).startCode("payments", "Fix the CSV export", crypto.randomUUID()).catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(ApiError);
