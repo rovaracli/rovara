@@ -201,10 +201,18 @@ export type ErrorReason = TaskActionRefusalReason | GeneralErrorReason;
 export declare function isTaskActionRefusalReason(reason: string | undefined): reason is TaskActionRefusalReason;
 export declare function isKnownReason(reason: string): reason is ErrorReason;
 /** `said`: words for the person that say more than the reason's fixed line (a refused reminder says when the next is allowed); in-process only (never put on the wire by `errorShapeOf`): a surface that draws a refusal shows them instead of the reason's line, and the door sends them as the sentence. */
+/**
+ * B3 (one typed stop reason): the kind of stop a refusal is (`limit`: `company_day`, `install_paused`, `org`, ... the closed list in contracts stop-reason.ts), as data beside the code, so a reader (the worker's key mint, the broker's
+ * dispatch, Cloud's Start) never tells two causes of one code apart by the sentence. A plain string on read: a kind a newer Code adds still reads.
+ */
+export interface RefusalStop {
+    limit: string;
+}
 export interface AgentXErrorDetail {
     reason?: ErrorReason;
     writes?: TaskActionWrites;
     said?: string;
+    stop?: RefusalStop;
 }
 export declare class AgentXError extends Error {
     readonly code: AgentXErrorCode;
@@ -270,6 +278,9 @@ export declare const ErrorEnvelopeSchema: z.ZodObject<{
             done: "done";
             maybe: "maybe";
         }>>;
+        stop: z.ZodOptional<z.ZodObject<{
+            limit: z.ZodString;
+        }, z.core.$strip>>;
     }, z.core.$strip>;
 }, z.core.$strip>;
 export type ErrorEnvelope = z.infer<typeof ErrorEnvelopeSchema>;
@@ -285,6 +296,7 @@ export interface PlainRefusal {
     message: string;
     reason?: ErrorReason;
     writes?: ErrorWrites;
+    stop?: RefusalStop;
 }
 /** What errorBody reads of an AgentXError (or anything shaped like one). */
 export interface AgentXErrorShape {

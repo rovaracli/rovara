@@ -627,8 +627,8 @@ export declare const WorkflowFeedbackReviewMetadataSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
+        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -677,8 +677,8 @@ export declare const WorkflowFeedbackReviewRefSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
+        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -847,8 +847,8 @@ export declare const ReviewedWorkflowFeedbackSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -1030,8 +1030,8 @@ export declare const WorkflowFeedbackReviewSchema: z.ZodUnion<readonly [z.ZodObj
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -2303,8 +2303,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
+                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -2386,8 +2386,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;
@@ -4122,8 +4122,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
+                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -4205,8 +4205,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;

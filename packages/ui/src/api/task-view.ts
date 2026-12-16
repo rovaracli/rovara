@@ -141,3 +141,23 @@ export function useActionDoor(sessionId: string) {
   };
  }, [host, client, sessionId]);
 }
+
+/** L2 (Code #2232): the words of a pending estimate, always on their own line and never added to "Spent". */
+export const estimatePendingWords = (usd: number): string => `Estimate pending: $${usd.toFixed(2)} (not counted as spent)`;
+/** The task's pending broker estimate in dollars (`GET /v1/app/sessions/{id}/estimate-pending`), or undefined when there is none or it does not read. Never thrown: a missing line is never an error on the page. */
+export async function readEstimatePending(host: AppHost, sessionId: string): Promise<number | undefined> {
+ try {
+  const response = await host.transport.request({ method: "GET", path: "/v1/app/sessions/" + encodeURIComponent(sessionId) + "/estimate-pending", retry: "never" });
+  const usd = response.status === 200 && typeof response.body === "object" && response.body !== null && "estimatePendingUsd" in response.body ? response.body.estimatePendingUsd : undefined;
+  return typeof usd === "number" && Number.isFinite(usd) && usd > 0 ? usd : undefined;
+ } catch { return undefined; }
+}
+/**
+ * The pending estimate for the view on screen: asked once per view version (an estimate is booked or taken out when a run settles, which moves the version), and only when the view shows money (`cost`) at all, so a reader who
+ * may not see money never asks. Never on the 3-second view poll.
+ */
+export function useEstimatePending(sessionId: string, view: Pick<OneTaskView, "version" | "cost">): number | undefined {
+ const host = useAppHost();
+ const read = useQuery({ queryKey: ["task-estimate-pending", sessionId, view.version], queryFn: async () => (await readEstimatePending(host, sessionId)) ?? null, enabled: view.cost !== undefined, staleTime: Infinity, retry: false });
+ return view.cost === undefined ? undefined : read.data ?? undefined;
+}

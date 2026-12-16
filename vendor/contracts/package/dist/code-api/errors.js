@@ -311,6 +311,8 @@ export const ErrorEnvelopeSchema = z.object({
         message: z.string(),
         reason: z.string().optional(),
         writes: ErrorWritesSchema.optional(),
+        /** B3: the typed stop reason of a refusal that stops work (`AgentXErrorDetail.stop`). Optional and additive. */
+        stop: z.object({ limit: z.string().min(1).max(40) }).optional(),
     }),
 });
 /**
@@ -321,9 +323,9 @@ export const ErrorEnvelopeSchema = z.object({
 export function errorBody(error) {
     // Duck-typed, not `instanceof`: an AgentXError built by another copy of this module (or any object shaped like one: a string `code` and `message`, a numeric `statusCode`, an optional `detail`) is read the same way.
     const parts = isAgentXErrorShape(error)
-        ? { code: error.code, message: errorMessageOf(error), ...(error.detail?.reason === undefined ? {} : { reason: error.detail.reason }), ...(error.detail?.writes === undefined ? {} : { writes: error.detail.writes }) }
+        ? { code: error.code, message: errorMessageOf(error), ...(error.detail?.reason === undefined ? {} : { reason: error.detail.reason }), ...(error.detail?.writes === undefined ? {} : { writes: error.detail.writes }), ...(error.detail?.stop === undefined ? {} : { stop: { limit: error.detail.stop.limit } }) }
         : error;
-    return { error: { code: parts.code, message: parts.message, ...(parts.reason === undefined ? {} : { reason: parts.reason }), ...(parts.writes === undefined ? {} : { writes: parts.writes }) } };
+    return { error: { code: parts.code, message: parts.message, ...(parts.reason === undefined ? {} : { reason: parts.reason }), ...(parts.writes === undefined ? {} : { writes: parts.writes }), ...(parts.stop === undefined ? {} : { stop: parts.stop }) } };
 }
 function isAgentXErrorShape(error) {
     return typeof error.statusCode === "number";

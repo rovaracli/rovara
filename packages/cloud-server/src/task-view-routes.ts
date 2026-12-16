@@ -70,7 +70,30 @@ export function viewOf(raw: unknown, taskId: string): Obj | undefined {
   return withReadChecks(view);
 }
 
+/**
+ * L2 (Code #2232, owner decision 4): what is pending as a broker estimate for the task, in dollars, from Code's task read (`estimatePending: { usd }`). It is NEVER part of what was spent: the page's "Spent" stays the view's
+ * `cost.spentUsd` (Code's `money.spentMicros`), and this figure is drawn on its own line, never added to it. Code sends it only to a reader who may see the task's money, and only when there is one; anything else is none.
+ */
+export function estimatePendingOf(raw: unknown, taskId: string): number | undefined {
+  const task = isObj(raw) && isObj(raw["task"]) ? raw["task"] : raw;
+  if (!isObj(task) || task["taskId"] !== taskId) return undefined;
+  const pending = task["estimatePending"], usd = isObj(pending) ? pending["usd"] : undefined;
+  return typeof usd === "number" && Number.isFinite(usd) && usd > 0 && usd <= 1_000_000 ? usd : undefined;
+}
+const TASK_READ = { "x-agentx-task-view": "2" };
+
 export const TASK_VIEW_ROUTES: Route[] = [
+  {
+    // GET /v1/app/sessions/{id}/estimate-pending: the task's pending estimate (L2), from Code's task read as this person. `{}` when there is none or Code does not send it (an older Code, a reader who may not see money).
+    // The page asks once per view version (an estimate is booked or taken out when a run settles, which moves the version), never on the 3-second view poll.
+    method: "GET", path: new RegExp(`^/sessions/${SESSION}/estimate-pending$`, "u"),
+    answer: async (context) => {
+      const record = await context.work.get(context.params[0]!);
+      if (record === undefined) return sessionNotFound;
+      const usd = estimatePendingOf(await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}`, { headers: TASK_READ }), record.taskId);
+      return { status: 200, body: usd === undefined ? {} : { estimatePendingUsd: usd } };
+    },
+  },
   {
     // GET /v1/app/sessions/{id}/view[?since=<etag>]: the task view of the session's task, for this person, with Code's etag; 304 when Code says the page's tag is still current.
     method: "GET", path: new RegExp(`^/sessions/${SESSION}/view$`, "u"),

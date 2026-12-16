@@ -2,8 +2,8 @@
 // give, the commands it ran (read only) and the Save bar. Nothing here is saved until a person who may save presses Save: one PUT per repository over the revision they have now. The one-press bar never saves over a setup
 // the person has not seen (one saved after the run began, one just reviewed or saved here, one a refusal said is newer): those are offered through Review only. Mantine only.
 import { useState } from "react";
-import { Alert, Button, Group, List, Paper, Stack, Text, Title } from "@mantine/core";
-import { environmentSaveFromDraft, serves2, type EnvironmentRepoView, type EnvironmentView, type RunRepoView, type RunView } from "@agentx/contracts/web";
+import { Alert, Anchor, Button, Group, List, Paper, Stack, Text, Title } from "@mantine/core";
+import { environmentSaveFromDraft, serves2, type EnvironmentRepoView, type EnvironmentView, type RunQueued, type RunRepoView, type RunView } from "@agentx/contracts/web";
 import { ApiError } from "../../../api/errors.js";
 import { saveOutcomeUnknown, useRunControls, useSaveEnvironment, type StartMore, type useRunJournal } from "../../../api/environment.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -53,6 +53,17 @@ export function proposalOf(repo: RunRepoView): Proposal | undefined {
  const draft = repo.draft;
  return draft === undefined ? undefined : { repo: repo.repo, state: "read", install: draft.install, checks: draft.checks, notes: repo.notes, ...(draft.noAutomatedTests === undefined ? {} : { noAutomatedTests: draft.noAutomatedTests }) };
 }
+/** The task page of a task that holds one of the person's places: the task's own address `/t/<taskId>` (the same link the project checklist uses), which finds the task. */
+export function holderHref(holder: RunQueued["holders"][number]): string {
+ return `/t/${encodeURIComponent(holder.taskId)}`;
+}
+/** L3 (Code #2233): a run waiting in line says where it stands in Code's words, and which tasks hold the person's places (open one to finish or close it). */
+function QueuedLine({ queued }: { queued: RunQueued }) {
+ return <Stack gap={4} data-testid="run-queued">
+  <Text size="sm" role="status"><VisibleText text={queued.words} /></Text>
+  {queued.holders.length > 0 && <List size="sm" spacing={2} data-testid="run-queued-holders">{queued.holders.map(holder => <List.Item key={holder.taskId}><Anchor href={holderHref(holder)}><VisibleText text={holder.title} /></Anchor>{holder.needsPerson && <Text span c="dimmed" size="xs"> {RUN.holderNeedsYou}</Text>}</List.Item>)}</List>}
+ </Stack>;
+}
 const WRAP = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 // eslint-disable-next-line no-control-regex -- stripping terminal escape sequences from the commands' output
 const ESCAPES = /\u001b\[[0-9;?]*[ -/]*[@-~]|[\u0000-\u0008\u000b-\u001f\u007f]/gu;
@@ -74,10 +85,10 @@ type Result = { kind: "saved" } | { kind: "error"; message: string } | { kind: "
 export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOpen, needs, askedHosts, view, env, disabled, reviewed, reconnectingAt, continuing, continuingRepo, continueError, tryAgainError, onContinue, onReview, onChanged }: { project: string; canEdit: boolean; /** The run's commands and what they printed (read once here, so the setup banner and the terminal share one read). */ journal: ReturnType<typeof useRunJournal>; terminalOpen: boolean; onTerminalOpen: (open: boolean) => void; /** What the setup output says is needed (a secret that is not set, a service). */ needs: SetupNeedsRead; /** Addresses the journal shows as asks (drawn above with Allow / Don't allow): the repository rows do not repeat them. */ askedHosts?: ReadonlySet<string> | undefined; view: RunView; env: EnvironmentView; disabled: boolean; /** The repositories saved from the review drawer, with the revision the save made. */ reviewed: ReadonlyMap<string, number>; reconnectingAt?: string | undefined; continuing: boolean; /** The one repository a press in flight (or the last press) was for (Try again), if any. */ continuingRepo?: string | undefined; continueError?: string | undefined; /** The refusal of the last Try again (for continuingRepo). */ tryAgainError?: string | undefined; onContinue: (more: StartMore) => void; onReview: (repo: string, proposal: Proposal) => void; onChanged: () => void }) {
  const controls = useRunControls(project), save = useSaveEnvironment(project);
  const [results, setResults] = useState<Readonly<Record<string, Result>>>({}), [saving, setSaving] = useState(false);
- const running = view.status === "running", quiet = !running && needsAttention(needs), envOf = (name: string) => env.repos.find(one => one.repo === name);
+ const running = view.status === "running", queued = running ? view.queued : undefined, quiet = !running && needsAttention(needs), envOf = (name: string) => env.repos.find(one => one.repo === name);
  const handled = (name: string) => reviewed.has(name) || results[name] !== undefined;
  const todoStates = view.todos.map(todo => todoState(todo, view)), todosDone = todoStates.filter(state => state === "done").length, todosSkipped = todoStates.filter(state => state === "skipped").length, toSave = view.repos.filter(repo => savable(repo, envOf(repo.repo), view.startedAt, handled(repo.repo), baseOf(view, repo)));
- const booting = running && view.report === undefined && todoStates.every(state => state !== "doing" && state !== "done" && state !== "skipped") && view.repos.every(repo => repo.pending.length === 0);
+ const booting = running && queued === undefined && view.report === undefined && todoStates.every(state => state !== "doing" && state !== "done" && state !== "skipped") && view.repos.every(repo => repo.pending.length === 0);
  async function saveAll() {
   setSaving(true);
   const next: Record<string, Result> = { ...results };
@@ -104,9 +115,9 @@ export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOp
    <Group justify="space-between" align="flex-start" wrap="wrap">
     <Stack gap={2}>
      <Title order={3}>{RUN.title}</Title>
-     {view.status !== "done" && !quiet && <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>}
+     {view.status !== "done" && !quiet && queued === undefined && <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>}
      {(view.stop ?? view.failure) !== undefined && !quiet && (view.status === "stopped" || view.status === "failed") && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
-     {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
+     {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || (running && queued === undefined)) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
      {reconnectingAt !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="run-reconnecting">{WORDS.reconnecting(reconnectingAt)}</Text>}
     </Stack>
     {running && canEdit && <Button variant="default" size="xs" loading={controls.stop.isPending} onClick={() => { controls.stop.mutate(); }} data-testid="run-stop">{controls.stop.isPending ? RUN.stopping : RUN.stop}</Button>}
@@ -114,11 +125,13 @@ export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOp
    {controls.stop.isError && <Alert color="red" role="alert"><VisibleText text={controls.stop.error instanceof ApiError ? controls.stop.error.message : RUN.stopFailed} /></Alert>}
    {/* Beta 1210: a run whose machine is still starting (no step begun) says so in one calm line instead of "0 of 4 steps done" over nothing; the Stop above stays (text/machine-start.ts). */}
    {booting && <MachineStartNote startedAt={view.startedAt} />}
-   {view.todos.length > 0 && !booting && <Stack gap="xs">
+   {/* L3: while the run waits in line, Code's words take the place of its progress, to-dos and repositories; Stop still takes it out of the line. */}
+   {queued !== undefined && <QueuedLine queued={queued} />}
+   {view.todos.length > 0 && !booting && queued === undefined && <Stack gap="xs">
     <Text size={quiet ? "xs" : "sm"} {...(quiet ? { c: "dimmed" } : { fw: 600 })} data-testid="run-todo-count">{RUN.todos(todosDone, view.todos.length, todosSkipped)}</Text>
     <List size="sm" spacing={2} data-testid="run-todos">{view.todos.map((todo, index) => <List.Item key={todo.id} data-state={todoStates[index]}><VisibleText text={todo.label} /> <Text span c="dimmed" size="xs">{todoStates[index] === "doing" ? "now" : todoStates[index] === "done" ? "done" : todoStates[index] === "skipped" ? "skipped" : ""}</Text></List.Item>)}</List>
    </Stack>}
-   <Stack gap="sm">{view.repos.map(repo => {
+   <Stack gap="sm">{(queued === undefined ? view.repos : []).map(repo => {
     const mine = envOf(repo.repo), result = results[repo.repo], proposal = proposalOf(repo), done = alreadySaved(repo, mine) || result?.kind === "saved";
     const since = !done && savedSinceRun(mine, view.startedAt, baseOf(view, repo)), reviewedHere = reviewed.has(repo.repo) && !done, reviewedRevision = reviewed.get(repo.repo);
     const stillWorks = repo.change === "same_as_saved" && OK_KEYS.includes(repo.readiness.key);

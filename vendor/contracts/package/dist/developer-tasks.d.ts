@@ -217,6 +217,9 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
     }, z.core.$strict>>>;
     taskId: z.ZodString;
     money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+    estimatePending: z.ZodOptional<z.ZodObject<{
+        usd: z.ZodNumber;
+    }, z.core.$strict>>;
     feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         id: z.ZodString;
         name: z.ZodString;
@@ -1045,8 +1048,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
+                    INTERRUPTED: "INTERRUPTED";
                     COMPLETE: "COMPLETE";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -1128,8 +1131,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
+                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;

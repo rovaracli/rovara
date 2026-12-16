@@ -9,7 +9,7 @@ import { DECISION_LABELS, type OneTaskView, type TaskViewAction } from "@agentx/
 import { Tabs } from "../../design/Tabs.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
 import { useAppHost } from "../../host.js";
-import { useActionDoor, useTaskView } from "../../api/task-view.js";
+import { estimatePendingWords, useActionDoor, useEstimatePending, useTaskView } from "../../api/task-view.js";
 import { ApiError } from "../../api/errors.js";
 import { usePageVisible } from "../session/presence.js";
 import { safeExternalUrl } from "../../text/links.js";
@@ -95,7 +95,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
  // A task whose machine is still starting opens on what was asked: no plan of its own has been made yet, so the line is never shown beside an earlier plan.
  const [tab, setTab] = useState<Tab>(() => firstTab(view)), [picture, setPicture] = useState<number>();
  // The side panel (People, Ask): which tab is open, and this visit's questions (kept here so closing the panel does not lose an answer). The header's circles come from the People read, a moment after first paint and only while the page is visible.
- const [panel, setPanel] = useState<PanelTab>(), [askThread, setAskThread] = useState<AskEntry[]>([]), people = usePeopleRead(sessionId, visible);
+ const [panel, setPanel] = useState<PanelTab>(), [askThread, setAskThread] = useState<AskEntry[]>([]), people = usePeopleRead(sessionId, visible), estimatePending = useEstimatePending(sessionId, view);
  const summary = people.data === undefined ? undefined : { names: people.data.people.people.filter(person => person.role !== "denied").map(person => person.name) };
  const openPanel = useCallback((next: PanelTab) => { setPanel(next); }, []), toPeople = useCallback(() => { setPanel("people"); }, []);
  const box = useRef<HTMLDivElement>(null), tabsRef = useRef<HTMLDivElement>(null);
@@ -118,7 +118,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
  const toProof = useCallback(() => { setTab("proof");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const toPlan = useCallback(() => { setTab("plan");tabsRef.current?.scrollIntoView({ block: "start" }); }, []);
  const card = planCardOf(view), unavailable = cardUnavailableOf(view), findings = findingsOf(view);
- const money = moneyLine(view.cost), from = sourceWords(view.source), sourceLink = link(sourceLinkOf(view.source));
+ const money = moneyLine(view.cost), pending = estimatePending, from = sourceWords(view.source), sourceLink = link(sourceLinkOf(view.source));
  // Only a press that goes to the message box counts here: "Ask for changes" on a plan and Reject are decided by the action itself, with the typed reason in a form of their own (parts.tsx `typedFieldsOf`), so no box opens for them.
  const merging = view.wait?.code === "READY_TO_MERGE";
  const asks = [view.action, ...view.secondary].some(action => action !== undefined && opensBox(action));
@@ -156,6 +156,8 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
   </Text>
   <HeaderTools summary={summary} phone={phone} ask={offersAsk(view)} onOpen={openPanel} />
   </Flex>
+  {/* L2 (Code #2232): a pending estimate, on its own line beside what was spent, never added to it. */}
+  {money !== undefined && pending !== undefined && <Text component="p" size="xs" c="dimmed" style={tabular} data-testid="task-view-estimate-pending">{estimatePendingWords(pending)}</Text>}
   {view.asked.trim() !== view.title.trim() && <AskedBlock text={view.asked} />}
   {overridesOf(view).map((record, index) => <Text inherit key={index} component="p" c="dimmed" data-testid="task-view-override-line" data-kind={record.kind}><VisibleText text={overrideLine(record)} /></Text>)}
   {behind && <Text inherit component="p" c="dimmed" role="status" data-testid="task-view-behind">Showing the last update. <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onRefresh}>Check again</Anchor></Text>}

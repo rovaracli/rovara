@@ -231,3 +231,4 @@ export { statusWordOf } from "./task-words.js";
 export * from "./project-profile.js";
 export * from "./model-register.js";
 export * from "./app-connections.js";
+export * from "./spending-limit-stop.js";

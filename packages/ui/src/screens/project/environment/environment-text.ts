@@ -140,7 +140,7 @@ export const RUN_TONE: Readonly<Record<string, Tone>> = { ready: "good", works_w
 export const RUN = {
  addPackageToken: "Add a package token", addOrReplaceToken: "Add or replace the package token", addToken: "Add the package token", tokenCardTitle: "Private packages", hideTokenCard: "Hide the token form", askAdminForToken: "Ask a company admin to add a package token (Admin, Connections, Private packages).", skipToken: "Skip for now", tryAgain: "Try again", tryingAgain: "Trying again", skipFailed: "Rovara could not keep that choice. Try again.", tokenSavedTryAgain: "Token saved.", otherRegistryToken: "Rovara can't store tokens for this registry yet. Skip it for now: tasks still read and edit this repository.",
  skippedToken: "Not tested (no package token). Setup is finished for the rest, and tasks can start: they read and edit this repository but never test it.",
- start: "Get ready", starting: "Starting", stop: "Stop", stopping: "Stopping",
+ start: "Get ready", starting: "Starting", stop: "Stop", stopping: "Stopping", holderNeedsYou: "(needs you)",
  serviceNeeded: "This project needs a database service. Rovara can't start services yet.",
  serviceDetail: "Checks that need it can't run. You can still start a task: it reads and edits this repository, but runs no checks against the database.",
  title: "Getting ready",

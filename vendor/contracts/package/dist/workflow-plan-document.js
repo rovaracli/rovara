@@ -20,6 +20,7 @@ import { PromptChecksSchema, PromptRunnerSchema } from "./prompt-checks.js";
 import { SignedInChecksSchema } from "./signed-in-plan.js";
 import { SIGN_UP_SETUP_AGENT_WORDS, SIGN_UP_SETUP_CARD_WORDS, SIGN_UP_SETUP_TITLE, SignUpSetupSchema, signUpSetupLines } from "./signed-in-sign-up-setup.js";
 import { PlanDesignSchema, designIssues, planDesignLines } from "./plan-design.js";
+import { REQUIREMENT_KINDS, REQUIREMENT_KIND_REASON_MAX_CHARS } from "./requirement-kind.js";
 /** The info string of the fenced block that holds a plan document. */
 export const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export const PLAN_CLAIMS_MAX = 50;
@@ -139,6 +140,8 @@ function claimSchema(children) {
     return z.object({
         id: ClaimIdSchema,
         text: text(300),
+        kind: z.enum(REQUIREMENT_KINDS).optional(),
+        kindReason: text(REQUIREMENT_KIND_REASON_MAX_CHARS).optional(),
         evidence: z.array(EvidenceSchema).max(3).optional(),
         ...(children === undefined ? {} : { children: z.array(children).optional() }),
     }).strict();

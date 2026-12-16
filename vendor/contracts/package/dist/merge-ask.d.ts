@@ -90,6 +90,26 @@ export declare function mergeAskOf(proof: ProofSummary | undefined, options?: {
     mergeLabel: string; /** Set while the host holds it: why Merge is not offered (the reason without the address). */
     whyNot?: string;
 };
+/**
+ * Batch A L1: the same answer as `mergeAskOf`, READ from a stored merge standing (the one the sweep computed and the "Rovara" Check shows) instead of worked out from a proof record. `ready` is the standing's own: a proven
+ * standing that is not ready (a failed rerun of Rovara's own tests, a full suite not run, CI not readable) keeps its words but never offers the one-press Merge nor the primary look, so the card is Ready exactly where the Check is green.
+ */
+export declare function mergeAskOfStanding(standing: {
+    state: MergeProofState;
+    counts?: Omit<MergeAskCounts, "reviewPending"> | undefined;
+    noRecord?: true | undefined;
+}, options: {
+    ready: boolean;
+    hostHold?: MergeHostHold | undefined;
+    pullRequestUrl?: string | undefined;
+}): MergeAsk & {
+    headline: string;
+    primary: boolean;
+    mergeLabel: string;
+    whyNot?: string;
+};
+/** The card's words for a proven head the standing does not call ready (what holds it is on GitHub's "Rovara" Check and on the task page). */
+export declare const MERGE_PROVEN_NOT_READY_HEADLINE = "Review needed: the requirements are proven, but something else holds this pull request. Open the task to see it.";
 /** What a core carries that the table changes. */
 type MergeAskCore = {
     status: string;

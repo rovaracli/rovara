@@ -411,7 +411,23 @@ export declare const SessionTodoSchema: z.ZodObject<{
     }>>;
 }, z.core.$loose>;
 export type SessionTodo = z.infer<typeof SessionTodoSchema>;
-/** The ONE read of a run (`GET .../environment/session`). `status: "none"` when the project has never had one. */
+/**
+ * A Get ready run that waits in line for an open-workspace place (owner decision 8, 2026-12-15): the same line and words as a queued task ("Queued (2nd in line). ..."). `position` 1 is next. `reason` says why it waits (`waiting`, `all_need_you`,
+ * `some_running`, `company_full`); `holders` are the tasks that hold the person's places now (so a page can offer to open or close one). Absent on a run that is not waiting.
+ */
+export declare const SessionQueuedSchema: z.ZodObject<{
+    position: z.ZodNumber;
+    words: z.ZodString;
+    reason: z.ZodOptional<z.ZodString>;
+    holders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        taskId: z.ZodString;
+        sessionId: z.ZodOptional<z.ZodString>;
+        title: z.ZodString;
+        needsPerson: z.ZodBoolean;
+    }, z.core.$loose>>>;
+}, z.core.$loose>;
+export type SessionQueued = z.infer<typeof SessionQueuedSchema>;
+/** The ONE read of a run (`GET .../environment/session`). `status: "none"` when the project has never had one. A run that waits in line reads `running` with `queued` set: the page says where it stands instead of its progress. */
 export declare const EnvironmentRunViewSchema: z.ZodObject<{
     status: z.ZodCatch<z.ZodEnum<{
         none: "none";
@@ -423,6 +439,17 @@ export declare const EnvironmentRunViewSchema: z.ZodObject<{
     sessionId: z.ZodOptional<z.ZodString>;
     taskId: z.ZodOptional<z.ZodString>;
     startedAt: z.ZodOptional<z.ZodString>;
+    queued: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        position: z.ZodNumber;
+        words: z.ZodString;
+        reason: z.ZodOptional<z.ZodString>;
+        holders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            sessionId: z.ZodOptional<z.ZodString>;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$loose>>>;
+    }, z.core.$loose>>>;
     reason: z.ZodCatch<z.ZodOptional<z.ZodEnum<{
         first: "first";
         again: "again";
@@ -725,6 +752,17 @@ export declare const EnvironmentSessionStartedSchema: z.ZodObject<{
     }, z.core.$loose>>;
     carried: z.ZodOptional<z.ZodArray<z.ZodObject<{
         repo: z.ZodString;
+    }, z.core.$loose>>>;
+    queued: z.ZodCatch<z.ZodOptional<z.ZodObject<{
+        position: z.ZodNumber;
+        words: z.ZodString;
+        reason: z.ZodOptional<z.ZodString>;
+        holders: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            taskId: z.ZodString;
+            sessionId: z.ZodOptional<z.ZodString>;
+            title: z.ZodString;
+            needsPerson: z.ZodBoolean;
+        }, z.core.$loose>>>;
     }, z.core.$loose>>>;
 }, z.core.$loose>;
 export type EnvironmentSessionStarted = z.infer<typeof EnvironmentSessionStartedSchema>;

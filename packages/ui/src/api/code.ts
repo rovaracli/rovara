@@ -40,6 +40,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
  RUNTIME_UNAVAILABLE: "Rovara can't start work right now. Try again shortly.",
 };
 
+/** Whether a refusal is the staff emergency stop (Code #2231): its typed stop names `install_paused`, whatever the status. */
+export const isInstallPaused = (failure: ApiError): boolean => failure.stop?.limit === "install_paused";
+
 /** `POST /v1/app/projects/{project}/code`: describe the work and the project's own process runs it. */
 export function createCodeApi(host: AppHost) {
  const api = createApiClient(host);
@@ -69,6 +72,9 @@ export function createCodeApi(host: AppHost) {
    if (!text.trim() || text.length > CODE_TEXT_MAX) throw new ApiError(400, "INVALID_INPUT", "Describe the work in 4000 characters or fewer.");
    try { return await api.send("POST", "/v1/app/projects/" + encodeURIComponent(name) + "/code", { requestId, input: { text }, ...(path === undefined ? {} : { path }) }, StartedCodeReader, { retry: "never" }); }
    catch (failure) {
+    // B3 (Code #2231): the staff emergency stop is 503 RUNTIME_UNAVAILABLE with the typed stop `install_paused` (no longer 402 ORG_BUDGET_EXCEEDED). Code's own sentence for it is shown as sent (it says new AI work is
+    // paused for maintenance), never replaced by the generic "can't start right now" and never worded as a spending limit.
+    if (failure instanceof ApiError && isInstallPaused(failure)) throw failure;
     const message = failure instanceof ApiError ? MESSAGES[failure.code] : undefined;
     throw failure instanceof ApiError && message !== undefined ? new ApiError(failure.status, failure.code, message) : failure;
    }

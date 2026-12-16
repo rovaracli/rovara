@@ -151,6 +151,27 @@ export function fixerWords(fixer: StopFixer, move: OneTaskView["move"], stop?: {
  return ({ requester: "the person who asked", admin: "an admin", owner: "the company owner", rovara: "Rovara (it retries first)", outside: "someone outside Rovara, on GitHub" } as const)[fixer];
 }
 
+/** The words for the stops of the company's own AI account (B5, Code #2230): not shown for any other stop. */
+export const OWN_ACCOUNT_STOP_WORDS = Object.freeze({
+ /** The held pause (an OpenRouter or unexpected-write stop, or an old company-wide row): only Rovara's team clears it, so no Continue clears it from here. */
+ held: "Rovara's team will clear this.",
+ /** The project's pause, read by someone Code does not let clear it (a member): no call is made from here. */
+ askAdmin: "Ask a company owner or admin to choose Continue.",
+ /** The project's pause, read by a company owner or admin: their Continue clears it (through Rovara, audited) and resumes the step. */
+ adminContinues: "Your Continue clears this pause for the whole project, then resumes this step.",
+});
+/**
+ * The line a stop of the company's own AI account adds under its cause (B5): the held pause is Rovara's team's to clear; the project's pause is cleared by a company owner's or admin's Continue, which goes through Rovara
+ * (Code's action door, `step.retry`). Whether this reader may clear it is Code's to say (the Continue it sends is allowed or not): a reader it locks is told whom to ask. Undefined for every other stop.
+ */
+export function ownAccountStopLine(stop: { code?: string | undefined; params?: Readonly<Record<string, unknown>> | undefined; action?: { id?: string; allowed?: boolean } | undefined } | undefined): string | undefined {
+ if (stop?.code !== "COMPANY_LIMIT_REACHED") return undefined;
+ const state = stop.params?.["state"];
+ if (state === "customer_source_held") return OWN_ACCOUNT_STOP_WORDS.held;
+ if (state !== "customer_source") return undefined;
+ return stop.action?.id === "step.retry" && stop.action.allowed === true ? OWN_ACCOUNT_STOP_WORDS.adminContinues : OWN_ACCOUNT_STOP_WORDS.askAdmin;
+}
+
 /** "Rovara tried twice." for a stop that carries its attempts; nothing for one or none. */
 export function attemptsLine(attempts: number | undefined): string | undefined {
  if (attempts === undefined || attempts < 2) return undefined;

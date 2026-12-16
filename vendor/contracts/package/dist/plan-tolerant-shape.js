@@ -3,12 +3,15 @@
 // nothing else: the strict schemas (and the allow and deny rules for a check's command) read the rewritten document exactly as they read any other, so a rewrite can never make a plan or a command acceptable that
 // the rules would refuse. A value whose meaning is not clear (an `args` written as one string, an unknown field, a check with no label, a number like 1.1 that could be the id "1.1" or "1.10") is left as written and
 // the reader names it. No I/O, and the input is never changed.
+import { REQUIREMENT_KIND_REASON_MAX_CHARS, requirementKindOf } from "./requirement-kind.js";
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const CHECK_KEYS = ["label", "cwd", "executable", "args", "timeoutSeconds", "proves", "expectOnBase", "kind", "path", "text"];
 const CHECKS_BOX_KEYS = ["checks", "none_reason"];
 const E2E_KEYS = ["schemaVersion", "requestedTargetIds", "portableOperationRefs", "mockFixtureRefs", "accountContextRefs", "scenarios", "semanticExportDeltas"];
 const SCENARIO_KEYS = ["scenarioId", "requirementId", "requestedTargetIds", "required", "accountProfileId", "minimumEvidence", "requiredRealComponentIds", "steps", "assertions", "sessionPath", "role"];
 const FILE_CHECK_KINDS = ["file-contains", "file-not-contains", "file-ends-with"];
+/** The kind members of a claim, as other spellings (`kind_reason`) are put right to. */
+const CLAIM_KIND_KEYS = ["kind", "kindReason"];
 /** For each list read by `parsePlanJson`, the places that hold a whole number whose JSON text is exactly that number's own text (`3`, never `3.0`, `3e0` or `-0`). */
 const WHOLE_NUMBERS_AS_WRITTEN = new WeakMap();
 const writtenAsWholeNumber = (list, index) => WHOLE_NUMBERS_AS_WRITTEN.get(list)?.has(String(index)) === true;
@@ -183,11 +186,33 @@ function normalizeDecision(raw) {
         decision["recommended"] = byLabel[0]["id"];
     return decision;
 }
-/** A claim's ID written as a whole number is that ID; the same down the tree. (A number with a fraction could be two IDs, so it stays.) */
+/**
+ * A claim's kind tag (Batch B2) read tolerantly: a spelling of one of the four kinds is that kind (`behavior`, `File_Text`); any other value is no tag (the proof table then reads the row's words, the reading every plan had before the tag),
+ * never a refused plan: the tag only picks which proof rule applies and never lowers one, so an untagged row is always safe. A reason that is not text is dropped; one longer than a line is cut (it is shown, never read by a rule).
+ */
+function kindMembersOf(claim) {
+    const out = { ...claim };
+    if ("kind" in out) {
+        const kind = requirementKindOf(out["kind"]);
+        if (kind === undefined)
+            delete out["kind"];
+        else
+            out["kind"] = kind;
+    }
+    if ("kindReason" in out) {
+        const reason = typeof out["kindReason"] === "string" ? out["kindReason"].trim() : "";
+        if (reason === "")
+            delete out["kindReason"];
+        else
+            out["kindReason"] = reason.slice(0, REQUIREMENT_KIND_REASON_MAX_CHARS);
+    }
+    return out;
+}
+/** A claim's ID written as a whole number is that ID; the same down the tree. (A number with a fraction could be two IDs, so it stays.) Its kind tag is read by `kindMembersOf`. */
 function normalizeClaims(raw) {
     if (!Array.isArray(raw))
         return raw;
-    return raw.map((claim) => (isObject(claim) ? { ...claim, ...("id" in claim ? { id: idOf(claim["id"]) } : {}), ...("children" in claim ? { children: normalizeClaims(claim["children"]) } : {}) } : claim));
+    return raw.map((claim) => (isObject(claim) ? kindMembersOf({ ...withKeysNamed(claim, CLAIM_KIND_KEYS), ...("id" in claim ? { id: idOf(claim["id"]) } : {}), ...("children" in claim ? { children: normalizeClaims(claim["children"]) } : {}) }) : claim));
 }
 /**
  * The plan object the strict reader should read: the planner's object with the harmless shapes above put right. A member that is empty (null, `{}`, `[]`) in `e2e`, `checks`, `scenarioProves` or `workBreakdown` is a member
