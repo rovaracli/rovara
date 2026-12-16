@@ -16,7 +16,7 @@ import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type Form
 import { FormFields } from "./FormFields.js";
 import { GrowthFindings, growthFindingsOf } from "./GrowthFindings.js";
 import { TaskStatusWord } from "./TaskStatusWord.js";
-import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, fixerWords, isImplementationDetail, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, requirementNotes, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
+import { PROOF_WORDS, acceptedFindingsWords, STAGES, STAGE_MARK_WORDS, TONE_COLOR, attemptsLine, changedWords, ownAccountStopLine, fixerWords, isImplementationDetail, notCheckedLine, proofCounts, proofLine, proofLinesOf, proofTone, requirementNotes, showsProof, stageMarks, statusLine, statusTone, stopped, usd } from "./words.js";
 
 /** Said above a new confirm when Code answered that the one the person said yes to is no longer the one it shows (Code's own words for it). */
 const CONFIRM_CHANGED_WORDS = "What you were asked to confirm has changed. Read it again.";
@@ -304,9 +304,10 @@ export function ProofColumn({ proof }: { proof: ProofSummary }) {
 
 /** The stop's own lines: the cause, how many tries, who can fix it, and the evidence. */
 function StopLines({ stop, view }: { stop: TypedStop; view: OneTaskView }) {
- const link = useSafeLink(view.id), evidence = link(stop.evidence), tried = stop.tried ?? [], tries = tried.length > 0 ? undefined : attemptsLine(stop.attempts);
+ const link = useSafeLink(view.id), evidence = link(stop.evidence), tried = stop.tried ?? [], tries = tried.length > 0 ? undefined : attemptsLine(stop.attempts), ownAccount = ownAccountStopLine(stop);
  return <div data-testid="task-view-stop" data-code={stop.code}>
   <Text component="p" size="sm"><VisibleText text={stop.cause} /></Text>
+  {ownAccount !== undefined && <Text component="p" size="sm" data-testid="task-view-own-account-stop">{ownAccount}</Text>}
   {tried.length > 0 && <div data-testid="task-view-tried"><Text component="h3" size="xs" fw={600} mb={4}>What Rovara tried</Text><Gaps lines={tried.map(line => <VisibleText text={line} />)} /></div>}
   <Text inherit component="p" c="dimmed">{tries !== undefined && <>{tries} </>}Who can fix it: {fixerWords(stop.fixer, view.move, stop)}.{stop.incidentRef !== undefined && <> Reference <Text span inherit ff="monospace" style={{ fontSize: "0.92em" }}><VisibleText text={stop.incidentRef} /></Text>.</>}
    {evidence !== undefined && <> <Anchor href={evidence} target="_blank" rel="noopener noreferrer" {...linkProps}>What happened ↗</Anchor></>}</Text>

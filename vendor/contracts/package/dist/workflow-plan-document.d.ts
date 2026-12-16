@@ -13,6 +13,7 @@ import { type PromptCheck, type PromptRunner } from "./prompt-checks.js";
 import { type SignedInCheck } from "./signed-in-plan.js";
 import { type SignUpSetup } from "./signed-in-sign-up-setup.js";
 import { type PlanDesign } from "./plan-design.js";
+import { type RequirementKind } from "./requirement-kind.js";
 /** The info string of the fenced block that holds a plan document. */
 export declare const PLAN_DOCUMENT_INFO_STRING = "agentx-plan";
 export declare const PLAN_CLAIMS_MAX = 50;
@@ -70,9 +71,15 @@ export type PlanEvidenceInput = {
     text: string;
     author: string;
 };
+/**
+ * One requirement. `kind` and `kindReason` (coding plans, Batch B2): the planner's tag of what kind of requirement it is (`requirement-kind.ts`) and why, in one short line. The proof table reads the tag to pick the row's rule (it never lowers a
+ * rule's bar); the plan check validates it against the requirement's linked checks. Absent: a plan written before this member, or one that did not tag the row; the proof table reads the row's words as before.
+ */
 export interface PlanClaim {
     id: string;
     text: string;
+    kind?: RequirementKind | undefined;
+    kindReason?: string | undefined;
     evidence?: PlanEvidenceInput[];
     children?: PlanClaim[];
 }

@@ -288,6 +288,9 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         taskId: z.ZodString;
         money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+        estimatePending: z.ZodOptional<z.ZodObject<{
+            usd: z.ZodNumber;
+        }, z.core.$strict>>;
         feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             id: z.ZodString;
             name: z.ZodString;
@@ -1116,8 +1119,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
+                        INTERRUPTED: "INTERRUPTED";
                         COMPLETE: "COMPLETE";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -1199,8 +1202,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
+                    INTERRUPTED: "INTERRUPTED";
                     COMPLETE: "COMPLETE";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -4386,6 +4389,11 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        estimatePending?: ({
+            usd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         feature?: ({
             id: string;
             name: string;
@@ -6467,7 +6475,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -6543,7 +6551,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -8777,6 +8785,11 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        estimatePending?: ({
+            usd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         feature?: ({
             id: string;
             name: string;
@@ -10858,7 +10871,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -10934,7 +10947,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;

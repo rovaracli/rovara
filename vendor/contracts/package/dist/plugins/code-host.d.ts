@@ -785,9 +785,9 @@ export declare const MergeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     outcome: z.ZodLiteral<"refused">;
     reason: z.ZodEnum<{
         closed: "closed";
+        forbidden: "forbidden";
         head_changed: "head_changed";
         not_mergeable: "not_mergeable";
-        forbidden: "forbidden";
     }>;
     hostMessage: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>], "outcome">;

@@ -99,6 +99,7 @@ export declare const AuditEventV2Schema: z.ZodObject<{
         "company.signin_unlinked": "company.signin_unlinked";
         "company.slack_linked": "company.slack_linked";
         "company.slack_unlinked": "company.slack_unlinked";
+        "company.source_stop_continued": "company.source_stop_continued";
         "company.wiki_auto_default_set": "company.wiki_auto_default_set";
         "connection.removed": "connection.removed";
         "connection.saved": "connection.saved";

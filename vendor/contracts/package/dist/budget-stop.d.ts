@@ -1,5 +1,6 @@
 import { z } from "zod";
-export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going", "rovara_allowance", "customer_source", "customer_source_held", "other"];
+/** B3: every kind a stop reason names (stop-reason.ts): the spending limits, the pauses that are no limit, and `other`. The field keeps its W-STOP name `limit`, so every reader and record of it stays valid. */
+export declare const STOP_LIMITS: readonly ["task", "project", "org", "member", "company_day", "upkeep", "project_task", "planning", "keep_going", "rovara_allowance", "customer_source", "customer_source_held", "ai_paused", "install_paused", "limit_not_set", "ai_not_confirmed", "price_rose", "price_changed", "spend_unknown", "spend_read_failed", "other"];
 export type StopLimit = (typeof STOP_LIMITS)[number];
 export declare const StopLimitSchema: z.ZodEnum<{
     other: "other";
@@ -11,10 +12,18 @@ export declare const StopLimitSchema: z.ZodEnum<{
     task: "task";
     company_day: "company_day";
     project_task: "project_task";
+    price_rose: "price_rose";
+    keep_going: "keep_going";
+    rovara_allowance: "rovara_allowance";
     customer_source: "customer_source";
     customer_source_held: "customer_source_held";
-    rovara_allowance: "rovara_allowance";
-    keep_going: "keep_going";
+    ai_paused: "ai_paused";
+    install_paused: "install_paused";
+    limit_not_set: "limit_not_set";
+    ai_not_confirmed: "ai_not_confirmed";
+    price_changed: "price_changed";
+    spend_unknown: "spend_unknown";
+    spend_read_failed: "spend_read_failed";
 }>;
 /**
  * `overMicros`: a call on the customer's OWN key is checked after it runs (OPENROUTER-LIVE), so a limit can be passed by what that call really cost; the gateway says by how much (`error.overMicros`, spent minus the limit) and

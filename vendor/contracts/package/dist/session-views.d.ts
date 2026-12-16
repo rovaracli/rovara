@@ -281,6 +281,9 @@ export declare const SessionViewSchema: z.ZodObject<{
             }, z.core.$strict>>>;
             taskId: z.ZodString;
             money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+            estimatePending: z.ZodOptional<z.ZodObject<{
+                usd: z.ZodNumber;
+            }, z.core.$strict>>;
             feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
                 id: z.ZodString;
                 name: z.ZodString;
@@ -1109,8 +1112,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -1192,8 +1195,8 @@ export declare const SessionViewSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
+                        INTERRUPTED: "INTERRUPTED";
                         COMPLETE: "COMPLETE";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -4179,6 +4182,11 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            estimatePending?: ({
+                usd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             feature?: ({
                 id: string;
                 name: string;
@@ -6260,7 +6268,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -6336,7 +6344,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -8900,6 +8908,11 @@ export declare const SessionViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
+            estimatePending?: ({
+                usd: number;
+            } & {
+                [other: string]: unknown;
+            }) | undefined;
             feature?: ({
                 id: string;
                 name: string;
@@ -10981,7 +10994,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -11057,7 +11070,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -13443,6 +13456,9 @@ export declare const SessionResponseSchema: z.ZodObject<{
                 }, z.core.$strict>>>;
                 taskId: z.ZodString;
                 money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+                estimatePending: z.ZodOptional<z.ZodObject<{
+                    usd: z.ZodNumber;
+                }, z.core.$strict>>;
                 feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
                     id: z.ZodString;
                     name: z.ZodString;
@@ -14271,8 +14287,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
+                                INTERRUPTED: "INTERRUPTED";
                                 COMPLETE: "COMPLETE";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
@@ -14354,8 +14370,8 @@ export declare const SessionResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -17344,6 +17360,11 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                estimatePending?: ({
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 feature?: ({
                     id: string;
                     name: string;
@@ -19425,7 +19446,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -19501,7 +19522,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -22071,6 +22092,11 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                estimatePending?: ({
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 feature?: ({
                     id: string;
                     name: string;
@@ -24152,7 +24178,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -24228,7 +24254,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -26634,6 +26660,9 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                 }, z.core.$strict>>>;
                 taskId: z.ZodString;
                 money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+                estimatePending: z.ZodOptional<z.ZodObject<{
+                    usd: z.ZodNumber;
+                }, z.core.$strict>>;
                 feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
                     id: z.ZodString;
                     name: z.ZodString;
@@ -27462,8 +27491,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                             status: z.ZodEnum<{
                                 FAILED: "FAILED";
                                 UNKNOWN: "UNKNOWN";
-                                INTERRUPTED: "INTERRUPTED";
                                 BLOCKED: "BLOCKED";
+                                INTERRUPTED: "INTERRUPTED";
                                 COMPLETE: "COMPLETE";
                             }>;
                             blockReason: z.ZodOptional<z.ZodString>;
@@ -27545,8 +27574,8 @@ export declare const SessionCloseResponseSchema: z.ZodObject<{
                         status: z.ZodEnum<{
                             FAILED: "FAILED";
                             UNKNOWN: "UNKNOWN";
-                            INTERRUPTED: "INTERRUPTED";
                             BLOCKED: "BLOCKED";
+                            INTERRUPTED: "INTERRUPTED";
                             COMPLETE: "COMPLETE";
                         }>;
                         blockReason: z.ZodOptional<z.ZodString>;
@@ -30540,6 +30569,11 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                estimatePending?: ({
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 feature?: ({
                     id: string;
                     name: string;
@@ -32621,7 +32655,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -32697,7 +32731,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -35274,6 +35308,11 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                estimatePending?: ({
+                    usd: number;
+                } & {
+                    [other: string]: unknown;
+                }) | undefined;
                 feature?: ({
                     id: string;
                     name: string;
@@ -37355,7 +37394,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             operationId: string;
                             provider: string;
                             version: string;
-                            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                             bundleDigests: string[];
                             findingRefs: ({
                                 id: string;
@@ -37431,7 +37470,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         operationId: string;
                         provider: string;
                         version: string;
-                        status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                        status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                         bundleDigests: string[];
                         findingRefs: ({
                             id: string;
@@ -39609,6 +39648,9 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         taskId: z.ZodString;
         money: z.ZodOptional<z.ZodCustom<import("./task-money.js").TaskMoneyV1, import("./task-money.js").TaskMoneyV1>>;
+        estimatePending: z.ZodOptional<z.ZodObject<{
+            usd: z.ZodNumber;
+        }, z.core.$strict>>;
         feature: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             id: z.ZodString;
             name: z.ZodString;
@@ -40437,8 +40479,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                     status: z.ZodEnum<{
                         FAILED: "FAILED";
                         UNKNOWN: "UNKNOWN";
-                        INTERRUPTED: "INTERRUPTED";
                         BLOCKED: "BLOCKED";
+                        INTERRUPTED: "INTERRUPTED";
                         COMPLETE: "COMPLETE";
                     }>;
                     blockReason: z.ZodOptional<z.ZodString>;
@@ -40520,8 +40562,8 @@ export declare const SessionStepTaskResponseSchema: z.ZodObject<{
                 status: z.ZodEnum<{
                     FAILED: "FAILED";
                     UNKNOWN: "UNKNOWN";
-                    INTERRUPTED: "INTERRUPTED";
                     BLOCKED: "BLOCKED";
+                    INTERRUPTED: "INTERRUPTED";
                     COMPLETE: "COMPLETE";
                 }>;
                 blockReason: z.ZodOptional<z.ZodString>;
@@ -43224,6 +43266,11 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        estimatePending?: ({
+            usd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         feature?: ({
             id: string;
             name: string;
@@ -45305,7 +45352,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -45381,7 +45428,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -47612,6 +47659,11 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
         } & {
             [other: string]: unknown;
         }) | undefined;
+        estimatePending?: ({
+            usd: number;
+        } & {
+            [other: string]: unknown;
+        }) | undefined;
         feature?: ({
             id: string;
             name: string;
@@ -49693,7 +49745,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     operationId: string;
                     provider: string;
                     version: string;
-                    status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                    status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                     bundleDigests: string[];
                     findingRefs: ({
                         id: string;
@@ -49769,7 +49821,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -53132,6 +53184,11 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    estimatePending?: ({
+        usd: number;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     feature?: ({
         id: string;
         name: string;
@@ -55213,7 +55270,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -55289,7 +55346,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;
@@ -57516,6 +57573,11 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
     } & {
         [other: string]: unknown;
     }) | undefined;
+    estimatePending?: ({
+        usd: number;
+    } & {
+        [other: string]: unknown;
+    }) | undefined;
     feature?: ({
         id: string;
         name: string;
@@ -59597,7 +59659,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 operationId: string;
                 provider: string;
                 version: string;
-                status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+                status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
                 bundleDigests: string[];
                 findingRefs: ({
                     id: string;
@@ -59673,7 +59735,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             operationId: string;
             provider: string;
             version: string;
-            status: "unknown" | "FAILED" | "UNKNOWN" | "INTERRUPTED" | "BLOCKED" | "COMPLETE";
+            status: "unknown" | "FAILED" | "UNKNOWN" | "BLOCKED" | "INTERRUPTED" | "COMPLETE";
             bundleDigests: string[];
             findingRefs: ({
                 id: string;

@@ -1268,3 +1268,37 @@ describe("Environment tab: the review drawer after a run (ux-small-1203)", () =>
     f.close();
   });
 });
+
+// ---- L3 (Code #2233, Code API 1.49): a Get ready press at the open-workspace limit waits in line. The run reads `running` with `queued` set: the panel shows Code's words in place of the progress, to-dos and repositories,
+// lists the tasks that hold the person's places (each a link to its task page), and Stop still takes it out of the line.
+describe("Environment tab: a Get ready run waiting in line", () => {
+  const QUEUED_WORDS = "Queued (1st in line). It starts when one of your tasks finishes.";
+  const queuedRun = (holders: unknown[] = []) => runView("running", [runRepo("api", "getting_ready", { draft: undefined })], { queued: { position: 1, words: QUEUED_WORDS, reason: "waiting", holders } });
+  it("shows Code's queued words instead of the progress and the to-dos, and keeps Stop", async () => {
+    const f = mount({ run: queuedRun() });
+    expect((await screen.findByTestId("run-queued")).textContent).toContain(QUEUED_WORDS);
+    for (const id of ["run-status", "run-todo-count", "run-todos", "run-repo-api"]) expect(screen.queryByTestId(id), id).toBeNull();
+    fireEvent.click(screen.getByTestId("run-stop"));
+    await waitFor(() => expect(f.state.stops).toHaveLength(1));
+    f.close();
+  });
+  it("lists the tasks holding the person's places, each linked to its task page (Code's session id, else the task's own address)", async () => {
+    const f = mount({ run: queuedRun([
+      { taskId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", title: "Fix the CSV export", needsPerson: true },
+      { taskId: "7a9d0c1e-2b3a-4c5d-8e7f-001122334466", title: "Add a retry", needsPerson: false },
+      { taskId: "not-a-task-id", title: "Odd one", needsPerson: false },
+    ]) });
+    const holders = await screen.findByTestId("run-queued-holders");
+    const links = within(holders).getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Fix the CSV export", "/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa"], ["Add a retry", "/app/sessions/7a9d0c1e-2b3a-4c5d-8e7f-001122334466"]]);
+    expect(holders.textContent).toContain("Odd one");
+    expect(holders.textContent).toContain("(needs you)");
+    f.close();
+  });
+  it("a run that is not waiting, or a queued member that does not read, shows its progress as before", async () => {
+    const f = mount({ run: runView("running", [runRepo("api", "ready"), runRepo("web", "getting_ready", { draft: undefined })], { queued: { position: "first", words: 3 } }) });
+    expect((await screen.findByTestId("run-status")).textContent).toBe("Rovara is getting this project ready.");
+    expect(screen.queryByTestId("run-queued")).toBeNull();
+    f.close();
+  });
+});

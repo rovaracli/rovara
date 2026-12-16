@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type StopCode, type StopFixer, type StopParams, type TypedStop } from "./typed-stop.js";
+import { workflowStopOf, type StopLimit } from "./budget-stop.js";
 /** AI-ALLOWANCE 1214: the `reason` of the AI_NOT_SET_UP stop a task paused at the company's used-up one-time Rovara AI allowance carries (the stop limit `rovara_allowance`). */
 export declare const ROVARA_ALLOWANCE_REASON = "allowance_used";
 /** Its cause: the work is kept, and the company's own AI key continues it. */
@@ -39,6 +40,7 @@ export declare const stopTriedLines: (attempts: number | undefined) => string[] 
  */
 export declare const SPEND_LIMIT_STATES: readonly ["org", "project", "member", "company_day", "upkeep"];
 export type SpendLimitState = (typeof SPEND_LIMIT_STATES)[number];
+/** B3: rendered from the limits' own words (one table, `BUDGET_LIMIT_WORDS`), so the task page, Slack and Linear can never say two different sentences for one limit. */
 export declare const SPEND_LIMIT_CAUSE: Readonly<Record<SpendLimitState, string>>;
 /** The stop in a few words for each of those limits (the kicker, the Today row): which limit, never "the company limit" for a project's, a person's, the day's or upkeep's. */
 export declare const SPEND_LIMIT_SHORT: Readonly<Record<SpendLimitState, string>>;
@@ -49,18 +51,63 @@ export declare const SPEND_LIMIT_SHORT: Readonly<Record<SpendLimitState, string>
 export declare const CUSTOMER_SOURCE_STATE = "customer_source";
 /** The same stop when it does not end by itself (OpenRouter, an unexpected write): only Rovara's team clears it, so its words promise no time. */
 export declare const CUSTOMER_SOURCE_HELD_STATE = "customer_source_held";
+/** B3 + B5-HOLDS: what a reader who is not a company owner or admin is told at a project's paused own AI account: only an owner or admin may choose Continue (it clears the pause, audited). */
+export declare const SOURCE_STOP_ASK_ADMIN = "Ask a company owner or admin to choose Continue.";
+/** Whether a typed stop is a project's paused own AI account, which an owner's or admin's Continue clears (never the held one, which only Rovara's team clears). */
+export declare const isProjectSourceStop: (stop: Pick<TypedStop, "code" | "params"> | undefined) => boolean;
 /** Its few words (the kicker, the Today row): never "the company limit". */
 export declare const CUSTOMER_SOURCE_SHORT = "your own AI account is paused";
 /** The label of the link to where a spending limit is raised. */
 export declare const OPEN_SPENDING_LIMITS_LABEL = "Open spending limits";
+/** B3: the `reason` of the AI_NOT_SET_UP stop the staff emergency stop is (stop kind `install_paused`): new AI work is paused on the install. Not a limit: no admin raises anything, the person tries again later. */
+export declare const MAINTENANCE_REASON = "maintenance";
+/** B3: the `state` of the COMPANY_LIMIT_REACHED stop a budget no customer sets is (stop kind `other`: an agent's, a chain's, a reviewer's ceiling, an eval stage's own budget, or a limit this release does not know). */
+export declare const BUDGET_STATE = "budget";
+/** B3: the `reason` of the PLATFORM_ERROR stops of the two money reads that fail closed (Rovara's side, with an incident ref): the pricing service did not answer, or the spend read is not usable. */
+export declare const PRICING_UNREACHABLE_REASON = "pricing_unreachable";
+export declare const SPEND_UNKNOWN_REASON = "spend_unknown";
+/** What a stop reason is about (B3: code + scope + params): the task's own limit, its project's, the company's, a person's, the install's, the company's own AI account, or the one run. */
+export declare const STOP_SCOPES: readonly ["task", "project", "company", "member", "install", "source", "run"];
+export type StopScope = (typeof STOP_SCOPES)[number];
+/** One row of the reason table: its scope, and either the planned gate it is (`wait`: the task's own limit is the "Keep going?" decision, never a stop) or the typed stop it renders as. */
+type ReasonRow = {
+    scope: StopScope;
+    wait: "TASK_LIMIT_REACHED";
+    stop?: undefined;
+} | {
+    scope: StopScope;
+    wait?: undefined;
+    stop: {
+        code: StopCode;
+        params: StopParams;
+    };
+};
 /**
- * The typed stop a spending-limit stop stands for (`workflow.stop`, read by `workflowStopOf`): the company's month, the project's, a person's, the install's day or upkeep's limit is COMPANY_LIMIT_REACHED (which limit, how it is raised, the
- * link to Spending limits), and the used-up one-time Rovara AI allowance is AI_NOT_SET_UP (connect your own AI key). Neither is a Rovara fault, so neither carries an incident reference. Undefined for any other stop: the task's own limit is
- * the "Keep going?" question, and a limit no customer sets is the generic words.
+ * B3: the ONE table from a stop reason's kind (`Stop.limit`, the closed list in stop-reason.ts) to what it is: its scope and the typed stop every surface renders (or the planned gate). A `Record` over every kind, so a kind
+ * added without its row (an L2 money state) fails the build. Whatever the source (the worker's terminal stop, the gateway's refusal, the admission's refusal, the broker's own run stop), the kind decides the stop here and nowhere else.
  */
-export declare function limitStopOf(stop: {
+export declare const STOP_REASON_ROWS: Readonly<Record<StopLimit, ReasonRow>>;
+/** The scope of a stop reason's kind. */
+export declare const stopReasonScopeOf: (kind: string) => StopScope;
+/** Whether a stop reason is the task's own limit (the "Keep going?" decision, a planned gate): it renders as no stop. */
+export declare const isWaitReason: (stop: {
     limit: string;
-} | undefined): TypedStop | undefined;
+}) => boolean;
+/**
+ * B3: the typed stop a stop reason renders as, the ONE renderer every surface uses (the task page, Slack, Linear, the web notice, the ticket): the code and params from the reason table, the cause and the action from the words
+ * table. Undefined for the task's own limit (a planned gate) and for no reason. `incidentRef`: the ref support looks up, for the reasons that are Rovara's side (PLATFORM_ERROR).
+ */
+export declare function typedStopOfReason(stop: {
+    limit: string;
+} | undefined, extras?: {
+    incidentRef?: string | undefined;
+}): TypedStop | undefined;
+/**
+ * The typed stop a stopped step's reason stands for (`workflow.stop`, read by `workflowStopOf`): every kind but the task's own limit (the "Keep going?" question). Kept under its old name for its callers; it is `typedStopOfReason`.
+ */
+export declare const limitStopOf: (stop: {
+    limit: string;
+} | undefined) => TypedStop | undefined;
 /** The words table: one row per code (Appendix A.2). */
 export declare const STOP_TABLE: Record<StopCode, Row>;
 /** What a reader needs to be given a link to the page that fixes a stop: the task's project (the addresses are the web app's own paths). */
@@ -96,6 +143,13 @@ export type BlockStop = z.infer<typeof BlockStopSchema>;
 export declare function typedStopOf(workflow: {
     state: string;
     blockReason?: string | undefined;
+    blockStop?: BlockStop | undefined;
+}): TypedStop | undefined;
+/**
+ * B3: the ONE stop of a blocked workflow every surface reads: the typed stop written where the block happened, else the typed stop its stop reason renders as (`workflow.stop`, only while blocked with that reason's own words; a task
+ * blocked before the one ceiling by the older words is read by them, `legacyWorkflowStopOf`). Undefined for no stop, and for the task's own limit (the "Keep going?" decision is a planned gate).
+ */
+export declare function stopOfWorkflow(workflow: Parameters<typeof workflowStopOf>[0] & {
     blockStop?: BlockStop | undefined;
 }): TypedStop | undefined;
 /**

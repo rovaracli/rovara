@@ -378,8 +378,8 @@ export declare const WorkflowFeedbackReviewReportSchema: z.ZodObject<{
     status: z.ZodEnum<{
         FAILED: "FAILED";
         UNKNOWN: "UNKNOWN";
-        INTERRUPTED: "INTERRUPTED";
         BLOCKED: "BLOCKED";
+        INTERRUPTED: "INTERRUPTED";
         COMPLETE: "COMPLETE";
     }>;
     blockReason: z.ZodOptional<z.ZodString>;
@@ -1448,8 +1448,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             status: z.ZodEnum<{
                 FAILED: "FAILED";
                 UNKNOWN: "UNKNOWN";
-                INTERRUPTED: "INTERRUPTED";
                 BLOCKED: "BLOCKED";
+                INTERRUPTED: "INTERRUPTED";
                 COMPLETE: "COMPLETE";
             }>;
             blockReason: z.ZodOptional<z.ZodString>;
@@ -1531,8 +1531,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         status: z.ZodEnum<{
             FAILED: "FAILED";
             UNKNOWN: "UNKNOWN";
-            INTERRUPTED: "INTERRUPTED";
             BLOCKED: "BLOCKED";
+            INTERRUPTED: "INTERRUPTED";
             COMPLETE: "COMPLETE";
         }>;
         blockReason: z.ZodOptional<z.ZodString>;

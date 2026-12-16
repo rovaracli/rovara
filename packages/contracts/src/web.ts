@@ -231,3 +231,6 @@ export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSu
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";
 // CONNECTIONS-CLOUD: the generic Connections cards (Jira first) and the connect form's body.
 export { CONNECTIONS_PATH, connectionPath, CONNECTION_STATES, CONNECTION_FIELDS_MAX, CONNECTION_VALUE_MAX, CONNECTION_WORDS, CONNECTION_CODE_KEYS, HAND_BUILT_CONNECTORS, LINKED_CONNECTORS, connectionLinkPath, connectionLinkConfirmPath, ConnectionLinkReaderSchema, ConfirmLinkResultReaderSchema, ConnectBodySchema, ConnectionsViewReaderSchema, ConnectResultReaderSchema, DisconnectResultReaderSchema, type ConnectionCard, type ConnectionField, type ConnectionState, type ConnectBody, type ConnectResult, type DisconnectResult, type ConnectionLink, type ConfirmLinkResult } from "./app-connections.js";
+// Batch B3 (Code #2231): which typed stop kinds are a spending limit (never a pause, an own-AI-account stop or an unknown kind), and the emergency stop's own words (Code's `install_paused`, never a limit).
+export { OWN_AI_ACCOUNT_STOP_KINDS, SPENDING_LIMIT_KINDS, isSpendingLimitKind } from "./spending-limit-stop.js";
+export { INSTALL_PAUSED_WORDS } from "./stop-reason.js";

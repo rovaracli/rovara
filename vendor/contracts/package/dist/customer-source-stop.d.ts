@@ -1,5 +1,5 @@
 /** The cause a person reads (the typed stop, the task page). */
-export declare const CUSTOMER_SOURCE_STOP_CAUSE = "Your company's own AI account billed more than Rovara reserved for a call, so Rovara paused this project's use of that account for up to 24 hours. No spending limit was reached. Choose Continue to resume once the pause ends.";
+export declare const CUSTOMER_SOURCE_STOP_CAUSE = "A call on your company's own AI account cost more than the most Rovara reserved for it, so Rovara paused this project's use of that account until a company owner or admin chooses Continue. No spending limit was reached. An owner or admin can choose Continue to resume.";
 /** The words a run ends with (`budgetExhaustedWords("customer_source")`). */
 export declare const CUSTOMER_SOURCE_STOP_WORDS: string;
 /**

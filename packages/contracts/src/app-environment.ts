@@ -160,9 +160,20 @@ export const RunReportReaderSchema = z.object({
   actionRequired: z.array(z.object({ repo: z.string(), fix: z.enum(RUN_FIX_KINDS).catch("continue"), words: z.string().catch("") }).passthrough()).catch([]),
 }).passthrough();
 export type RunReport = z.infer<typeof RunReportReaderSchema>;
+/**
+ * L3 (Code #2233, Code API 1.49, owner decision 8): a Get ready run that waits in the person's line for an open-workspace place, as a queued task does. The run reads `running` with this set; the page then shows Code's `words`
+ * ("Queued (1st in line). ...") in place of its progress and to-dos, and may list the tasks that hold the person's places. Read tolerantly: a member that does not read is absent (the run then shows as running).
+ */
+export const RunQueuedReaderSchema = z.object({
+  position: z.number().int().min(1), words: z.string().min(1).max(600), reason: z.string().max(40).optional().catch(undefined),
+  holders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().max(100).optional().catch(undefined), title: z.string().max(300), needsPerson: z.boolean().catch(false) }).passthrough()).max(50).catch([]),
+}).passthrough();
+export type RunQueued = z.infer<typeof RunQueuedReaderSchema>;
 export const RunViewReaderSchema = z.object({
   status: z.enum(RUN_STATUSES).catch("failed"),
   sessionId: z.string().optional().catch(undefined),
+  /** L3: set while the run waits in line (see RunQueuedReaderSchema). */
+  queued: RunQueuedReaderSchema.optional().catch(undefined),
   taskId: z.string().optional().catch(undefined),
   startedAt: z.string().optional().catch(undefined),
   stop: z.string().optional().catch(undefined),
@@ -192,6 +203,8 @@ export const RunStartedReaderSchema = z.object({
   repos: z.array(z.object({ repo: z.string() }).passthrough()).optional().catch(undefined),
   /** The repositories kept from the earlier run (a Continue): they are not run again. */
   carried: z.array(z.object({ repo: z.string() }).passthrough()).optional().catch(undefined),
+  /** L3: set when the press queued the run instead of starting it (a press at the open-workspace limit waits in line; it is no longer refused). */
+  queued: RunQueuedReaderSchema.optional().catch(undefined),
 }).passthrough();
 /** `continueOf`: the project's last run, which this press continues; `note`: what the person typed with the press (1 to 500 characters, never text a program made). An older Code refuses both. */
 export const RUN_NOTE_MAX = 500;

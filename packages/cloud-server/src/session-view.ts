@@ -1,5 +1,5 @@
 import { parseTaskMoneyV1 } from "./task-money.js";
-import { PAUSED_AT_LIMIT_STOPS, WORKFLOW_BLOCK_REASONS, findingBlocks, isPausedAtLimit, isRunLimitBlockReason, parseTaskRowView, statusWordOf, workflowMergeWaitRetryOffered } from "@agentx/contracts";
+import { PAUSED_AT_LIMIT_STOPS, WORKFLOW_BLOCK_REASONS, isSpendingLimitKind, findingBlocks, isPausedAtLimit, isRunLimitBlockReason, parseTaskRowView, statusWordOf, workflowMergeWaitRetryOffered } from "@agentx/contracts";
 // A Cloud session as the app reads it (SessionViewSchema, `GET /v1/app/sessions/{id}`), built from Cloud's own session
 // record and the Rovara Code task it points at. The task goes in as Code answered it: Cloud's task view is a subset of
 // Code's, and the app reads it tolerantly. A plan waiting for the owner's review is the owner's approval. Someone the
@@ -77,11 +77,13 @@ function advisoryFailureOnly(task: CodeTask): boolean {
 const waitingInQueue = (task: CodeTask): boolean => task.queue !== undefined && task.status !== "CLOSED" && task.status !== "CANCELLED";
 
 /**
- * Whether a spending limit stopped this task for good: Code cancelled it (`CANCELLED`) and its workflow's typed stop names a limit (not `other`, a stop no customer-set limit explains). The word is read from the
- * typed stop, never from the stop's sentence. A task a limit paused for a person's decision (an open workflow) is not stopped: it waits for them.
+ * Whether a spending limit stopped this task for good: Code cancelled it (`CANCELLED`) and its workflow's typed stop names a spending limit a customer sets. The word is read from the typed stop, never from the stop's
+ * sentence. B3 (Code #2231): the stop's `limit` is the stop reason's KIND, so it may name a pause that is no limit (`install_paused`, `spend_unknown`, `spend_read_failed`, ...), a stop of the company's own AI account
+ * (no limit was reached), `other`, or a kind this build does not know: none of those is ever "Stopped: spending limit" (`isSpendingLimitKind`). A task a limit paused for a person's decision (an open workflow) is not
+ * stopped: it waits for them.
  */
 export const limitStopped = (task: CodeTask): boolean =>
-  task.status === "CANCELLED" && !workflowOpen(task) && typeof task.workflow?.stop?.limit === "string" && task.workflow.stop.limit !== "other";
+  task.status === "CANCELLED" && !workflowOpen(task) && isSpendingLimitKind(task.workflow?.stop?.limit);
 
 /**
  * Whether a task is paused at its own limit: the ONE answer every surface reads (the status, the Live tile, Retry, the retry route, Home, and the task page). It is Code's `pausedAtLimit`, kept in the shared contracts
@@ -198,7 +200,7 @@ export function sessionView(session: WorkSession, task: CodeTask, viewer: { deve
       : value !== null && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => !/Usd(?:PerTask)?$/u.test(key)).map(([key, field]) => [key, strip(field)])) : value;
     safeTask.workflow = { ...safeTask.workflow, ...(safeTask.workflow["designReview"] === undefined ? {} : { designReview: strip(safeTask.workflow["designReview"]) }) };
   }
-  if (!maySeeMoney) for (const field of ["spent", "runLimit", "runEstimate", "costUsd", "runLimitUsd", "stopAtUsd"]) delete safeTask[field];
+  if (!maySeeMoney) for (const field of ["spent", "runLimit", "runEstimate", "costUsd", "runLimitUsd", "stopAtUsd", "estimatePending"]) delete safeTask[field];
   const spent = spentUsd(safeTask), limit = runLimitUsd(safeTask);
   if (money !== undefined) safeTask["money"] = money;
   // A person who may not see money reads no dollar figure in Code's stop words either (the paused-at-limit sentence says what was spent).
