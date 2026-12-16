@@ -47,4 +47,30 @@ describe("X11: the task page says what the pull request says about the new tests
     expect(passedNotProof(proofCounts(all), all.testProof)).toBeUndefined();
     expect(proofLinesOf(proofOf(["not_proven"], { testProof: [PR_LINE], checks: ["pass", "fail"] })).find(entry => entry.key === "checks")?.text).toBe("1 of 2 checks passed, 1 failed.");
   });
+  // 1215d: the Proof tab shows the test proof lines in every case, so "No clean re-run: ..." is not hidden when every requirement is Proven.
+  const NOTE = "No clean re-run: the original code could not be run, so the new tests were not shown to fail on it.";
+  const checksFigure = (proof: Proof) => proofFigures(proof, []).find(figure => figure.key === "checks")?.small;
+
+  it("1215d: a fully proven task shows its test proof note on the Proof tab", () => {
+    const proof = proofOf(["proven", "proven"], { testProof: [PR_LINE, NOTE] });
+    expect(checksFigure(proof)).toBe(`0 failed. ${PR_LINE} ${NOTE}`);
+    // The decision column's own line keeps its wording (All N checks passed) for a fully proven task.
+    expect(proofLinesOf(proof).find(entry => entry.key === "checks")?.text).toBe("All 2 checks passed.");
+  });
+
+  it("1215d: a partly proven task shows its own count sentence once, and a note it sent is not lost", () => {
+    const proof = proofOf(["proven", "not_proven"], { testProof: [NOTE] });
+    expect(checksFigure(proof)).toBe("0 failed. Passing is not proof: only 1 of 2 requirements are proven.");
+    expect(proofLinesOf(proof).find(entry => entry.key === "checks")?.text).toBe("2 checks passed. Passing is not proof: only 1 of 2 requirements are proven.");
+  });
+
+  it("1215d: a task with nothing proven shows the lines once; with no note a fully proven task shows nothing extra", () => {
+    expect(checksFigure(proofOf(["not_proven"], { testProof: [NOTE] }))).toBe(`0 failed. ${NOTE}`);
+    expect(checksFigure(proofOf(["proven"]))).toBe("0 failed");
+    expect(checksFigure(proofOf(["proven"], { testProof: ["  "] }))).toBe("0 failed");
+  });
+
+  it("1215d: a failed check keeps its count and still carries the note", () => {
+    expect(checksFigure(proofOf(["proven"], { testProof: [NOTE], checks: ["pass", "fail"] }))).toBe(`1 failed. ${NOTE}`);
+  });
 });
