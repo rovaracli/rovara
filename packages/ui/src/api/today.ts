@@ -8,6 +8,7 @@ import { acceptWorkTasks, readTaskPage, waitsInLine, type ReadTask } from "./wor
 import { createReadClient } from "./read-client.js";
 import { useAppHost } from "../host.js";
 import { homeExtras, type ApprovedBy } from "./home-extras.js";
+import { quietMergeOf } from "./merge-quiet.js";
 import { queueNoteLine, queueRowLine, type QueueRowLine } from "../text/queue-line.js";
 import { MACHINE_START_WORDS } from "../text/machine-start.js";
 
@@ -119,7 +120,7 @@ function rowOf(task: ReadTask, view: TaskRowView): TodayRow {
  return {
   id: task.taskId, title: task.title, project: task.project, status: view.status, word, headline: body,
   ...(ask === undefined ? {} : { ask }),
-  ...(view.action === undefined ? {} : { action: view.action }),
+  ...(view.action === undefined ? {} : { action: quietMergeOf(view.action, view.mergeAsk) }),
   ...(view.status === "waiting" ? waitingParts(view) : {}),
   ...(view.secondary.length === 0 ? {} : { secondary: view.secondary }),
   ...(view.wait?.code === "QUESTION" && extras.needs?.options !== undefined ? { answers: extras.needs.options } : {}),

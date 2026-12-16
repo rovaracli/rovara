@@ -4,6 +4,7 @@ import { Children, createContext, useContext, useEffect, useId, useRef, useState
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
 import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
+import { quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
 import { ApiError } from "../../api/errors.js";
@@ -421,7 +422,7 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
 
 /** The action box: first on the page (7.6). A box with something to decide is the two-column card of the mocks: the words, the proof and the pictures on the left, the decision column on the right (the tick, the buttons, the facts), so the buttons are on the first screen however long the left grows. A box with nothing to decide is two lines. */
 export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, onPeople }: { view: OneTaskView; presser: Presser; onProof: () => void; onWords: () => void; onPicture: (index: number) => void; /** Opens the side panel's People tab: a decision that waits on its owner ends with "See People" (who can let this through?). */ onPeople?: (() => void) | undefined; /** What the decision is about, drawn in the card's body (the comments of a pull request feedback choice). */ asked?: ReactNode }) {
- const primary = view.stop?.action ?? view.action;
+ const primary = view.stop === undefined && view.action !== undefined ? quietMergeOf(view.action, view.mergeAsk) : view.stop?.action ?? view.action;
  // A stop's own action is the primary one; the view's action, when it differs, joins the quiet ones. Every action the view lists is drawn (Stop and Close included): the page never cuts the list, Code bounds it.
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id);
  // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; it is present only while Merge is the move.
@@ -432,7 +433,10 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  // An older Code sends no `mergeApproval`: the page then reads the merge gate's cases from the proof with Code's own function (never its own count), so the tick, its words and the pending refusal match what Code's merge core asks.
  const standing = view.mergeApproval === undefined ? mergeProofStandingOf(view.proof) : undefined;
  const gaps: MergeAcceptGaps = standing === undefined ? {} : { noRequirements: standing.noRequirements === true, noResultChecks: standing.noResultChecks ?? 0 };
- const unchecked = ask.could_not_check + checks.length + gapCountOf(gaps), checking = (standing?.reviewPending ?? 0) > 0 || view.mergeAsk?.state === "checking";
+ const unchecked = ask.could_not_check + checks.length + gapCountOf(gaps);
+ // "Checking" with a Merge that Code still offers (Batch C, C1 `keepMerge`): Rovara has not judged the head yet, so the card says it is checking and keeps a QUIET Merge (secondary, never the one press) for a person who merges on purpose.
+ // Code decides; the page neither adds a block nor makes it louder. Code offers no Merge at all while a test review is pending (the action is absent), and an older Code never sends this pair.
+ const quietMerge = quietMergeWhileChecking(view), checking = !quietMerge && ((standing?.reviewPending ?? 0) > 0 || view.mergeAsk?.state === "checking");
  const [ticked, setTicked] = useState(false), [reason, setReason] = useState(""), [mergeAnswers, setMergeAnswers] = useState<FormAnswers>({});
  // The merge's own inputs are Code's form (`mergeApproval.form`, else the older `fields`: the tick whose label and value Code worded, and the reason a failed requirement needs), drawn by the one generic form. An older Code that sends none keeps the page's own counting above.
  const mergeFields = view.mergeApproval === undefined ? [] : mergeFieldsOf(view.mergeApproval), mergeForm = view.mergeApproval !== undefined && (mergeFields.length > 0 || ask.could_not_check + ask.failed === 0);
@@ -467,7 +471,7 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  // The merge card's decision column holds only what is decided: the tick or the reason, then the buttons, then the facts. The proof is drawn once, on the left.
  const fixButton = ask.failed > 0 && (fixAction ?? <Button variant="primary" onClick={onWords} data-testid="merge-ask-fix" style={{ width: "100%" }}>Ask Rovara to fix</Button>);
  // While a test review is pending Code offers no Merge (`mergeAsk.state` "checking"): the decision column has no tick or reason to draw either.
- const mergeSide = merging && view.mergeAsk?.state !== "checking" && <>
+ const mergeSide = merging && (view.mergeAsk?.state !== "checking" || quietMerge) && <>
   {mergeForm && mergeFields.length > 0 && <Stack gap={8} data-testid="merge-form"><FormFields fields={mergeFields} answers={mergeAnswers} onChange={(id, value) => { setMergeAnswers(previous => ({ ...previous, [id]: value })); }} testId={id => `merge-field-${id}`} compact />{fixButton}</Stack>}
   {mergeForm && mergeFields.length === 0 && fixButton}
   {!mergeForm && <MergeRules counts={ask} checks={checks} gaps={gaps} ticked={ticked} onTick={setTicked} reason={reason} onReason={setReason} onFix={onWords} fixAction={fixAction} />}

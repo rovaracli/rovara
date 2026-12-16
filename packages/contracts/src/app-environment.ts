@@ -169,6 +169,22 @@ export const RunQueuedReaderSchema = z.object({
   holders: z.array(z.object({ taskId: z.string().min(1).max(100), sessionId: z.string().max(100).optional().catch(undefined), title: z.string().max(300), needsPerson: z.boolean().catch(false) }).passthrough()).max(50).catch([]),
 }).passthrough();
 export type RunQueued = z.infer<typeof RunQueuedReaderSchema>;
+/**
+ * Batch C, C5: a project whose Get ready start is still to be made (`waiting`: a create left it for the one-minute pass) or was dropped (`not_started`). Code puts it on the run read (`GET .../environment/session`) of a project that
+ * has NO run, never beside one. `reason` is Code's typed word for why a start was dropped (`NOT_STARTED_REASONS` is the list this build knows; a newer Code's other word is kept as sent and worded generally), `words` is Code's fixed
+ * person-facing sentence for it, and `since` the time Code first knew (an ISO time). Optional and never trusted: a Code without it sends nothing, and a state this build does not know reads as "unknown" and says no line at all.
+ */
+export const GET_READY_PENDING_STATES = ["waiting", "not_started"] as const;
+export type GetReadyPendingState = (typeof GET_READY_PENDING_STATES)[number] | "unknown";
+export const NOT_STARTED_REASONS = ["no_access", "project_gone", "not_a_member", "revoked", "refused", "gave_up", "expired", "not_recorded"] as const;
+export const GetReadyPendingReaderSchema = z.object({
+  // A state a newer Code adds reads as "unknown" (a reader of this field says nothing for it), never a failed read.
+  state: z.string().transform((word): GetReadyPendingState => (GET_READY_PENDING_STATES as readonly string[]).includes(word) ? word as GetReadyPendingState : "unknown"),
+  reason: z.string().max(64).optional().catch(undefined),
+  words: z.string().max(500).optional().catch(undefined),
+  since: z.union([z.string().max(64), z.number().finite()]).optional().catch(undefined),
+}).passthrough();
+export type GetReadyPending = z.infer<typeof GetReadyPendingReaderSchema>;
 export const RunViewReaderSchema = z.object({
   status: z.enum(RUN_STATUSES).catch("failed"),
   sessionId: z.string().optional().catch(undefined),
@@ -190,6 +206,8 @@ export const RunViewReaderSchema = z.object({
    * ABSENT from a Code that does not serve Continue: that absence, not a version number, is what hides the new controls. A member that does not read counts as absent. */
   continue: z.object({ available: z.boolean().catch(false), repos: z.array(z.string()).catch([]) }).passthrough().optional().catch(undefined),
   cost: z.object({ aiCents: z.number().catch(0), earlierAiCents: z.number().optional().catch(undefined) }).passthrough().catch({ aiCents: 0 }),
+  /** Batch C, C5: the project has no run and its Get ready start is waiting or was dropped (see GetReadyPendingReaderSchema). Never present beside a run. */
+  getReady: GetReadyPendingReaderSchema.optional().catch(undefined),
 }).passthrough();
 export type RunView = z.infer<typeof RunViewReaderSchema>;
 /** Whether this Code serves the SESSION-2 run (Continue, the report, messages): its read carries the `continue` member. Never a version number. */

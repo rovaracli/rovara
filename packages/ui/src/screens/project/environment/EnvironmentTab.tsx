@@ -23,7 +23,7 @@ import { setupNeeds } from "./setup-output.js";
 import { SetupNeeds, needsAttention } from "./SetupNeeds.js";
 import { PROJECT_SECRET_NAME, serves2, type ProjectOverviewReaderSchema } from "@agentx/contracts/web";
 import type { z } from "zod";
-import { LATEST_SETUP, RUN, WORDS, getReadyClearsLatestSetup, headline, resultHeadline } from "./environment-text.js";
+import { LATEST_SETUP, RUN, WORDS, getReadyClearsLatestSetup, getReadyPendingLine, headline, resultHeadline } from "./environment-text.js";
 
 const clock = (at: number) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: { project: string; canEdit: boolean; canStartWork: boolean; /** How the setup ended on the person's newest task here (the project overview's `latestSetup`). */ latestSetup?: z.infer<typeof ProjectOverviewReaderSchema>["latestSetup"] }) {
@@ -68,6 +68,8 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
   const row = runView?.repos.find(one => one.repo === name);
   return row === undefined || !(reviewable(row, data.repos.find(one => one.repo === name)) || row.readiness.key === "needs_you");
  };
+ // Batch C, C5: Code says this project's Get ready was left to start by itself ("waiting") or could not be started ("not_started"); the Get ready button below is the action. Not said while a run goes or a press is being sent.
+ const pendingLine = running || controls.start.isPending ? undefined : getReadyPendingLine(runView?.getReady);
  const continued = controls.start.variables?.continueOf !== undefined, tryingRepo = controls.start.variables?.repos?.[0];
  // One headline from the run's result; Code's own sentence (what the counts mean for tasks) sits under it once. One main button: Get ready only while no run has been read; after a run the Continue, Try again, Save or token button leads.
  const leadsHere = runView === undefined || runView.status === "none";
@@ -83,6 +85,7 @@ export function EnvironmentTab({ project, canEdit, canStartWork, latestSetup }: 
       <Title order={2}>{WORDS.title}</Title>
       <Text data-testid="environment-headline">{runView === undefined || !runServed ? headline(saves, data.repos.length) : resultHeadline(runView, saves, data.repos.length, needs, canEdit) ?? headline(saves, data.repos.length)}</Text>
       {needsFirst && <SetupNeeds needs={needs} canEdit={canEdit} onAddSecret={askFor} />}
+      {pendingLine !== undefined && <Text size="sm" role="status" data-testid="environment-get-ready-pending" data-state={runView?.getReady?.state}><VisibleText text={pendingLine} /></Text>}
       <Text size="sm" c="dimmed">{WORDS.sub}</Text>
       {unsaved.length > 0 && <Group gap="sm" data-testid="environment-latest-setup-draft">
        <Text size="sm" role="status">{canEdit ? LATEST_SETUP.draftPassed : LATEST_SETUP.draftPassedMember}</Text>

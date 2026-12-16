@@ -34,6 +34,8 @@ export function createEnvironmentApi(host: AppHost) {
 }
 export function useEnvironmentApi() { const host = useAppHost();return useMemo(() => createEnvironmentApi(host), [host]); }
 export const environmentKey = (project: string) => ["environment", project] as const;
+/** How often the run read is asked again while Code says the project's Get ready start is still to be made (a create left it for the one-minute pass), so the line says "waiting" only while it is true. */
+export const GET_READY_WAITING_REFRESH_MS = 15_000;
 export function useEnvironment(project: string) { const api = useEnvironmentApi();return useQuery({ queryKey: environmentKey(project), queryFn: () => api.read(project), refetchOnWindowFocus: true }); }
 
 /** Rovara local AWS for the project (Code's `localAws`), read once per visit; never retried (a Code without it answers 404 or 501), and its absence is not an error the page shows. */
@@ -57,7 +59,7 @@ export function useEnvironmentRun(project: string) {
  const api = useEnvironmentApi();
  // While a run goes: every 3 s, and after a failed read slower and slower (up to 30 s), so a broken connection is not hammered.
  // `staleTime: 0` and the background poll: a run seen from another window, or from a tab that was behind another one, is read again at once on return and keeps being read while it goes.
- return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), staleTime: 0, refetchIntervalInBackground: true, refetchInterval: query => query.state.data?.status !== "running" ? false : query.state.status === "error" ? Math.min(30_000, 3000 * 2 ** query.state.fetchFailureCount) : 3000 });
+ return useQuery({ queryKey: runKey(project), queryFn: () => api.run(project), staleTime: 0, refetchIntervalInBackground: true, refetchInterval: query => query.state.data?.getReady?.state === "waiting" ? GET_READY_WAITING_REFRESH_MS : query.state.data?.status !== "running" ? false : query.state.status === "error" ? Math.min(30_000, 3000 * 2 ** query.state.fetchFailureCount) : 3000 });
 }
 /** The commands the run ran. Each read asks only for what came after the last one it has (`after=<n>`), and one more read is made when the run ends so its last commands appear. */
 export function useRunJournal(project: string, enabled: boolean, running: boolean) {
