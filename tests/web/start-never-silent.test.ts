@@ -22,7 +22,7 @@ import { taskFixture } from "./support/session-fixture.js";
 import { quoteFixture } from "./support/start-preview-fixture.js";
 
 // ---- Part 1: every reason a press can stop before it sends anything, in the order the box checks them ----
-const READY = { inFlight: false, alreadyStarted: false, text: "Fix it", tooLong: false, hasProject: true, projectAllowsStart: true, projectRefused: false, projectError: false, workflowFound: true, heldBack: false };
+const READY = { inFlight: false, alreadyStarted: false, text: "Fix it", tooLong: false, hasProject: true, projectAllowsStart: true, projectRefused: false, projectError: false, workflowFound: true, workflowGone: false, heldBack: false };
 const BLOCKS: ReadonlyArray<[string, Partial<typeof READY>, StartBlock | undefined, boolean]> = [
  // [name, change to a ready press, the reason, whether a press adds its own words (false: the box already shows the reason)]
  ["ready", {}, undefined, false],
@@ -36,6 +36,7 @@ const BLOCKS: ReadonlyArray<[string, Partial<typeof READY>, StartBlock | undefin
  ["project refused", { projectAllowsStart: false, projectRefused: true }, "project_unavailable", false],
  ["project check failed", { projectAllowsStart: false, projectError: true }, "project_check_failed", false],
  ["workflow not found", { workflowFound: false }, "no_workflow", true],
+ ["workflow gone or its list failed", { workflowFound: false, workflowGone: true }, "workflow_unavailable", false],
  ["a limit holds Start back", { heldBack: true }, "held_back", false],
 ];
 it.each(BLOCKS)("startBlock: %s", (_name, change, block, adds) => {
@@ -51,12 +52,12 @@ const SESSION = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/co
 const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
 const queuedReply = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), queued: true, position: 2, aheadOf: ["Fix the login"], sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
 const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
-type Options = { initial?: string; overviewStatus?: number; preview?: () => Promise<ApiResponse> | ApiResponse; suggest?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; send?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse };
+type Options = { initial?: string; canStartWork?: boolean; overviewStatus?: number; preview?: () => Promise<ApiResponse> | ApiResponse; suggest?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; send?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse };
 const entries = ["page", "compact"] as const;
 type Entry = (typeof entries)[number];
 
 function mount(entry: Entry, options: Options = {}) {
- const overview = projectFixture();
+ const overview = options.canStartWork === false ? projectFixture({ you: { ...projectFixture().you, canStartWork: false } }) : projectFixture();
  const f = fakeHost(async request => {
   const path = request.path;
   if (request.method === "GET") {
@@ -310,5 +311,33 @@ it("page: a project the person may not start work on keeps its refusal on screen
  pressKey(field);
  expectOneEnding(f, "message", "Fix it");
  expect(f.sent()).toHaveLength(0);
+ f.close();
+});
+
+it("page: a project that loaded but may not be started on: the keyboard press adds no 'still checking' words beside the refusal", async () => {
+ const f = mount("page", { canStartWork: false });
+ const field = await box();
+ fireEvent.change(field, { target: { value: "Fix it" } });
+ await screen.findByText("You can't start work on this project. Choose another project.");
+ pressKey(field);
+ await new Promise(resolve => setTimeout(resolve, 30));
+ expect(screen.queryByTestId("start-not-started")).toBeNull();
+ expectOneEnding(f, "message", "Fix it");
+ expect(f.sent()).toHaveLength(0);
+ f.close();
+});
+
+it("the outcome follows the latest press: a task waiting in line from before does not hide a later error", async () => {
+ let attempt = 0;
+ const f = mount("page", { send: () => ++attempt === 1 ? queuedReply() : { status: 500, body: { error: { code: "INTERNAL", message: "The server could not start this." } } } });
+ await typeReady("Fix it");
+ press();
+ expect(await screen.findByTestId("start-queued")).toBeTruthy();
+ expect(outcome()).toBe("queued");
+ await typeReady("Fix that too");
+ press();
+ await screen.findByTestId("start-work-error");
+ await settled();
+ expect(outcome()).toBe("message");
  f.close();
 });

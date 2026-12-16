@@ -254,7 +254,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
   // A press that cannot start says why, in words beside the box, and keeps the text. One that is already working or already started has its own line on screen.
-  const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectAllowsStart, projectRefused, projectError, workflowFound: workflow !== undefined, heldBack: heldBack !== undefined });
+  const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectAllowsStart, projectRefused: projectRefused || cantStartHere, projectError, workflowFound: workflow !== undefined, workflowGone: workflowUnavailable || (projectAllowsStart && !isCode && roster.isError), heldBack: heldBack !== undefined });
   if (block !== undefined) { const words = noStartWords(block);if (words !== undefined) setNotStarted(words);return; }
   if (project === undefined) return;
   setNotStarted(undefined);
@@ -318,9 +318,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const planningUpTo = shownQuote === undefined || upTo !== undefined ? undefined : startPlanningUpTo(shownQuote, reviewPath ?? shownPath);
  const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + (startRangeIsTypical(shownQuote!, reviewPath ?? shownPath) ? "typically " : "") + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
  // What the last press ended in, read from what is on screen (never set on its own, so it cannot disagree with it): the beta harness counts presses against these.
- const outcome = queued !== undefined ? "queued" : opening || (accepted && queued === undefined) ? "task" : busy ? "working" : pending !== undefined ? "waiting_for_confirmation"
-  : prompt !== undefined ? "prompt" : error !== undefined || notStarted !== undefined || said !== undefined || costChange !== undefined || cantStartHere || projectError || workflowUnavailable || heldBack !== undefined ? "message" : "idle";
- const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant} data-start-outcome={outcome}
+ const outcome = busy ? "working" : prompt !== undefined ? "prompt" : pending !== undefined ? "waiting_for_confirmation" : opening || accepted ? "task"
+  : error !== undefined || notStarted !== undefined || said !== undefined || costChange !== undefined || cantStartHere || projectError || workflowUnavailable || heldBack !== undefined || noProject ? "message" : queued !== undefined ? "queued" : "idle";
+const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant} data-start-outcome={outcome}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
   {page && <Flex gap={4} wrap="wrap" align="center">
@@ -365,9 +365,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
    : <Text size="sm" c="dimmed">{preview.stop === undefined ? "Spending stop: not shown yet. It is checked when work starts." : "Effective spending stop: " + limitWords(preview.stop) + ". Checked again when work starts."}</Text>}</div>}
   {heldBack !== undefined && <Group gap="xs" data-testid="start-held-back"><Text size="sm" role="status">{heldBack + ". Start waits until this clears."}</Text><Button variant="subtle" size="compact-sm" onClick={() => { setRecheck(count => count + 1); }}>Check again</Button></Group>}
   {costChange !== undefined && <Text size="sm" role="status">{costChange}</Text>}
-  {prompt !== undefined && <Paper ref={askBox} withBorder p="sm" radius="md" role="alert" tabIndex={-1} data-testid="start-estimate-prompt" data-reason={prompt.changed ? "estimate_changed" : "plan_first"}>
+  {prompt !== undefined && <Paper ref={askBox} withBorder p="sm" radius="md" role="alert" tabIndex={-1} aria-labelledby={field + "-ask"} data-testid="start-estimate-prompt" data-reason={prompt.changed ? "estimate_changed" : "plan_first"}>
    <Stack gap="xs">
-    <Text size="sm">{prompt.words}</Text>
+    <Text id={field + "-ask"} size="sm">{prompt.words}</Text>
     <Group gap="xs">
      {heldBack === undefined && <Button size="compact-sm" disabled={blocked} data-testid="start-anyway" onClick={() => { void start(prompt.path, true); }}>{START_ANYWAY_WORDS}</Button>}
      <Button size="compact-sm" variant="default" data-testid="start-review" onClick={() => { setCostChange(prompt.words + " Review before starting.");setPrompt(undefined);estimateBox.current?.focus(); }}>Review</Button>
@@ -388,7 +388,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
   {said !== undefined && <Text size="sm" role="status" data-testid="start-small-talk"><VisibleText text={said} /></Text>}
   {project !== undefined && <AnswerPanel project={project} answer={answer} repositories={repositories} />}
   {opening && !busy && <Text size="sm" role="status" data-testid="session-opening">{OPENING_TASK}</Text>}
-  {accepted && !opening && queued === undefined && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Tasks</Link> to find it.</Text>}
+  {accepted && !opening && <Text size="sm" role="status">Work was accepted. <Link to={paths.live}>Open Tasks</Link> to find it.</Text>}
   {pending !== undefined && <ConfirmInBrowser result={pending.result} subjectKey={["project", pending.project, "overview"]} isApplied={() => false} />}
  </Stack>;
  return page
