@@ -1282,7 +1282,7 @@ describe("Environment tab: a Get ready run waiting in line", () => {
     await waitFor(() => expect(f.state.stops).toHaveLength(1));
     f.close();
   });
-  it("lists the tasks holding the person's places, each linked to its task page (Code's session id, else the task's own address)", async () => {
+  it("lists the tasks holding the person's places, each linked to /t/<taskId>", async () => {
     const f = mount({ run: queuedRun([
       { taskId: "6f9d0c1e-2b3a-4c5d-8e7f-001122334455", sessionId: "ses_aaaaaaaaaaaaaaaaaaaa", title: "Fix the CSV export", needsPerson: true },
       { taskId: "7a9d0c1e-2b3a-4c5d-8e7f-001122334466", title: "Add a retry", needsPerson: false },
@@ -1290,9 +1290,16 @@ describe("Environment tab: a Get ready run waiting in line", () => {
     ]) });
     const holders = await screen.findByTestId("run-queued-holders");
     const links = within(holders).getAllByRole("link");
-    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Fix the CSV export", "/app/sessions/ses_aaaaaaaaaaaaaaaaaaaa"], ["Add a retry", "/app/sessions/7a9d0c1e-2b3a-4c5d-8e7f-001122334466"]]);
+    expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([["Fix the CSV export", "/t/6f9d0c1e-2b3a-4c5d-8e7f-001122334455"], ["Add a retry", "/t/7a9d0c1e-2b3a-4c5d-8e7f-001122334466"], ["Odd one", "/t/not-a-task-id"]]);
     expect(holders.textContent).toContain("Odd one");
     expect(holders.textContent).toContain("(needs you)");
+    f.close();
+  });
+  it("a queued run from a member who is not the starter has neutral words and no holders: no holders list, no $0.00 AI line", async () => {
+    const f = mount({ run: runView("running", [runRepo("api", "getting_ready", { draft: undefined })], { queued: { position: 2, words: "Queued. It starts soon." } }) });
+    expect((await screen.findByTestId("run-queued")).textContent).toContain("Queued. It starts soon.");
+    expect(screen.queryByTestId("run-queued-holders")).toBeNull();
+    expect(screen.queryByTestId("run-cost")).toBeNull();
     f.close();
   });
   it("a run that is not waiting, or a queued member that does not read, shows its progress as before", async () => {

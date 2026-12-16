@@ -53,16 +53,15 @@ export function proposalOf(repo: RunRepoView): Proposal | undefined {
  const draft = repo.draft;
  return draft === undefined ? undefined : { repo: repo.repo, state: "read", install: draft.install, checks: draft.checks, notes: repo.notes, ...(draft.noAutomatedTests === undefined ? {} : { noAutomatedTests: draft.noAutomatedTests }) };
 }
-/** The task page of a task that holds one of the person's places: Code's session id, or else the task's own address (both open the task). Undefined when neither is one. */
-export function holderHref(holder: RunQueued["holders"][number]): string | undefined {
- if (holder.sessionId !== undefined && /^ses_[0-9a-z]{20}$/u.test(holder.sessionId)) return "/app/sessions/" + holder.sessionId;
- return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(holder.taskId) ? "/app/sessions/" + holder.taskId.toLowerCase() : undefined;
+/** The task page of a task that holds one of the person's places: the task's own address `/t/<taskId>` (the same link the project checklist uses), which finds the task. */
+export function holderHref(holder: RunQueued["holders"][number]): string {
+ return `/t/${encodeURIComponent(holder.taskId)}`;
 }
 /** L3 (Code #2233): a run waiting in line says where it stands in Code's words, and which tasks hold the person's places (open one to finish or close it). */
 function QueuedLine({ queued }: { queued: RunQueued }) {
  return <Stack gap={4} data-testid="run-queued">
   <Text size="sm" role="status"><VisibleText text={queued.words} /></Text>
-  {queued.holders.length > 0 && <List size="sm" spacing={2} data-testid="run-queued-holders">{queued.holders.map(holder => { const href = holderHref(holder);return <List.Item key={holder.taskId}>{href === undefined ? <VisibleText text={holder.title} /> : <Anchor href={href}><VisibleText text={holder.title} /></Anchor>}{holder.needsPerson && <Text span c="dimmed" size="xs"> {RUN.holderNeedsYou}</Text>}</List.Item>; })}</List>}
+  {queued.holders.length > 0 && <List size="sm" spacing={2} data-testid="run-queued-holders">{queued.holders.map(holder => <List.Item key={holder.taskId}><Anchor href={holderHref(holder)}><VisibleText text={holder.title} /></Anchor>{holder.needsPerson && <Text span c="dimmed" size="xs"> {RUN.holderNeedsYou}</Text>}</List.Item>)}</List>}
  </Stack>;
 }
 const WRAP = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
@@ -118,7 +117,7 @@ export function GetReady({ project, canEdit, journal, terminalOpen, onTerminalOp
      <Title order={3}>{RUN.title}</Title>
      {view.status !== "done" && !quiet && queued === undefined && <Text size="sm" data-testid="run-status">{RUN.status[view.status] ?? RUN.status["failed"]}</Text>}
      {(view.stop ?? view.failure) !== undefined && !quiet && (view.status === "stopped" || view.status === "failed") && <Text size="sm" c="dimmed" data-testid="run-stop-words"><VisibleText text={(view.stop ?? view.failure)!} /></Text>}
-     {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || running) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
+     {(view.cost.earlierAiCents ?? 0) > 0 ? <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.aiBoth(view.cost.aiCents, view.cost.earlierAiCents!)}</Text> : (view.cost.aiCents > 0 || (running && queued === undefined)) && <Text size="sm" c="dimmed" data-testid="run-cost">{RUN.ai(view.cost.aiCents)}</Text>}
      {reconnectingAt !== undefined && <Text size="sm" c="dimmed" role="status" data-testid="run-reconnecting">{WORDS.reconnecting(reconnectingAt)}</Text>}
     </Stack>
     {running && canEdit && <Button variant="default" size="xs" loading={controls.stop.isPending} onClick={() => { controls.stop.mutate(); }} data-testid="run-stop">{controls.stop.isPending ? RUN.stopping : RUN.stop}</Button>}

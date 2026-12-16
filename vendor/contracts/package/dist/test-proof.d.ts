@@ -102,6 +102,53 @@ export declare const PROOF_RULES_VERSION = 3;
 export declare const REVIEW_RULES_SINCE = 2;
 /** The most a test proof keeps of why its comparison was not made on a clean copy of the code (`cleanRerunNote`). */
 export declare const TEST_PROOF_CLEAN_NOTE_MAX = 600;
+/**
+ * Review of #2236 (corpus): the raw runs on the ORIGINAL code (B: with the change's tests, C: the control, BH: with the change's build files), so a beta run gives a real replay case. Kept only in the clean round's proof (trusted:
+ * Rovara's own runs, never the coding run's sandbox), each output redacted and cut to the same tail the checks section keeps (`checkOutputTail`, 4 000 characters), the command redacted, at most `TEST_PROOF_RAW_RUNS_MAX` runs and
+ * `TEST_PROOF_RAW_TESTS_MAX` of a report's tests (failures first). Read by people and corpus tools only, never by a verdict; the first part dropped when the proof is too large.
+ */
+export declare const TEST_PROOF_RAW_RUNS_MAX = 12;
+export declare const TEST_PROOF_RAW_OUTPUT_MAX = 4000;
+export declare const TEST_PROOF_RAW_TESTS_MAX = 20;
+export declare const TEST_PROOF_RAW_COMMAND_MAX = 500;
+export declare const TestProofOriginalRunSchema: z.ZodObject<{
+    checkId: z.ZodString;
+    side: z.ZodEnum<{
+        base_with_new_tests: "base_with_new_tests";
+        base_control: "base_control";
+        base_with_head_build: "base_with_head_build";
+    }>;
+    command: z.ZodString;
+    cwd: z.ZodString;
+    after: z.ZodEnum<{
+        unknown: "unknown";
+        failed: "failed";
+        passed: "passed";
+        not_run: "not_run";
+        timed_out: "timed_out";
+    }>;
+    exitCode: z.ZodNullable<z.ZodNumber>;
+    output: z.ZodString;
+    report: z.ZodOptional<z.ZodObject<{
+        totals: z.ZodObject<{
+            passed: z.ZodNumber;
+            failed: z.ZodNumber;
+            skipped: z.ZodNumber;
+            error: z.ZodNumber;
+        }, z.core.$strict>;
+        truncated: z.ZodBoolean;
+        tests: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            status: z.ZodEnum<{
+                error: "error";
+                skipped: "skipped";
+                failed: "failed";
+                passed: "passed";
+            }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type TestProofOriginalRun = z.infer<typeof TestProofOriginalRunSchema>;
 /** What the WORKER writes (strict). */
 export declare const TestProofWriteSchema: z.ZodObject<{
     scriptedReplies: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodArray<z.ZodObject<{
@@ -130,6 +177,43 @@ export declare const TestProofWriteSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>>>;
     cleanRerunNote: z.ZodOptional<z.ZodString>;
+    originalRuns: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        side: z.ZodEnum<{
+            base_with_new_tests: "base_with_new_tests";
+            base_control: "base_control";
+            base_with_head_build: "base_with_head_build";
+        }>;
+        command: z.ZodString;
+        cwd: z.ZodString;
+        after: z.ZodEnum<{
+            unknown: "unknown";
+            failed: "failed";
+            passed: "passed";
+            not_run: "not_run";
+            timed_out: "timed_out";
+        }>;
+        exitCode: z.ZodNullable<z.ZodNumber>;
+        output: z.ZodString;
+        report: z.ZodOptional<z.ZodObject<{
+            totals: z.ZodObject<{
+                passed: z.ZodNumber;
+                failed: z.ZodNumber;
+                skipped: z.ZodNumber;
+                error: z.ZodNumber;
+            }, z.core.$strict>;
+            truncated: z.ZodBoolean;
+            tests: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                status: z.ZodEnum<{
+                    error: "error";
+                    skipped: "skipped";
+                    failed: "failed";
+                    passed: "passed";
+                }>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
@@ -217,6 +301,43 @@ export declare const TestProofSchema: z.ZodObject<{
         }>;
     }, z.core.$strip>>>>;
     cleanRerunNote: z.ZodCatch<z.ZodOptional<z.ZodString>>;
+    originalRuns: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        side: z.ZodEnum<{
+            base_with_new_tests: "base_with_new_tests";
+            base_control: "base_control";
+            base_with_head_build: "base_with_head_build";
+        }>;
+        command: z.ZodString;
+        cwd: z.ZodString;
+        after: z.ZodEnum<{
+            unknown: "unknown";
+            failed: "failed";
+            passed: "passed";
+            not_run: "not_run";
+            timed_out: "timed_out";
+        }>;
+        exitCode: z.ZodNullable<z.ZodNumber>;
+        output: z.ZodString;
+        report: z.ZodOptional<z.ZodObject<{
+            totals: z.ZodObject<{
+                passed: z.ZodNumber;
+                failed: z.ZodNumber;
+                skipped: z.ZodNumber;
+                error: z.ZodNumber;
+            }, z.core.$strict>;
+            truncated: z.ZodBoolean;
+            tests: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                status: z.ZodEnum<{
+                    error: "error";
+                    skipped: "skipped";
+                    failed: "failed";
+                    passed: "passed";
+                }>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>;
+    }, z.core.$strip>>>>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;

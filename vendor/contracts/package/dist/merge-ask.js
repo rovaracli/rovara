@@ -137,6 +137,26 @@ export function mergeAskOf(proof, options = {}) {
     return { state, ask, oneTap: row.oneTap, openLabel: row.openLabel, headline: mergeHeadlineOf(state, counts, { noRecord: options.noRecord }), primary: row.primary, mergeLabel: row.mergeLabel };
 }
 /**
+ * Batch A L1: the same answer as `mergeAskOf`, READ from a stored merge standing (the one the sweep computed and the "Rovara" Check shows) instead of worked out from a proof record. `ready` is the standing's own: a proven
+ * standing that is not ready (a failed rerun of Rovara's own tests, a full suite not run, CI not readable) keeps its words but never offers the one-press Merge nor the primary look, so the card is Ready exactly where the Check is green.
+ */
+export function mergeAskOfStanding(standing, options) {
+    if (standing.state === "host_blocked" && options.hostHold !== undefined) {
+        const row = MERGE_ASK_TABLE.host_blocked;
+        const said = mergeHostWordsOf(options.hostHold, options.pullRequestUrl);
+        return { state: "host_blocked", ask: MERGE_HOST_ASKS[options.hostHold], oneTap: false, openLabel: row.openLabel, headline: said.headline, primary: false, mergeLabel: row.mergeLabel, whyNot: said.whyNot };
+    }
+    const row = MERGE_ASK_TABLE[standing.state];
+    const counts = standing.counts;
+    const ask = standing.state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : row.ask;
+    const headline = mergeHeadlineOf(standing.state, counts, { noRecord: standing.noRecord });
+    // Ready is the standing's alone: a proven state that is not ready is never one press and never primary.
+    const ready = standing.state === "proven" && options.ready;
+    return { state: standing.state, ask, oneTap: row.oneTap && ready, openLabel: row.openLabel, headline: standing.state === "proven" && !ready ? MERGE_PROVEN_NOT_READY_HEADLINE : headline, primary: row.primary && ready, mergeLabel: row.mergeLabel };
+}
+/** The card's words for a proven head the standing does not call ready (what holds it is on GitHub's "Rovara" Check and on the task page). */
+export const MERGE_PROVEN_NOT_READY_HEADLINE = "Review needed: the requirements are proven, but something else holds this pull request. Open the task to see it.";
+/**
  * A core that asks for the merge, with the table's words: the headline (only while the reader is the one who decides: someone else reads "in review" as before), the Merge button's kind and label, and `mergeAsk` for every surface that draws
  * a list or a chat. A core that does not ask for a merge is returned as it is.
  */
