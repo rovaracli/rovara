@@ -6,6 +6,7 @@ import { APP_ROUTES } from "../../packages/contracts/src/code-contract-v0.js";
 import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type CodeSession } from "../../packages/cloud-server/src/index.js";
 import { createCloudHandler } from "../support/browser-jar.js";
 import { ACTION_WORDS } from "../../packages/cloud-server/src/report-action-routes.js";
+import { ACCESS_CHECK_UNAVAILABLE_WORDS } from "../../packages/cloud-server/src/code-client.js";
 import { CODE_REPORT_FEATURES_PATH, CODE_REPORT_TASKS_PATH, REPORT_WORDS } from "../../packages/cloud-server/src/report-routes.js";
 
 const CODE = "https://code.example.test";
@@ -331,7 +332,9 @@ describe("when Code's own access check fails", () => {
   const routes: Array<[string, unknown]> = [[NEW, { name: "Mine" }], [ACTION(F1, "rename"), { name: "x" }], [ACTION(F1, "merge"), { into: F2 }], [ACTION(F1, "state"), { state: "done" }], [MOVE(uuidOf(3)), { feature: F1 }]];
   const leaky = "leaky access detail about org_globex at /srv/code.js";
   it("shows a 403/503 sentence as Code sent it, words a 404 and a 5xx in fixed sentences (never what Code said there), and changes nothing", async () => {
-    for (const [status, words] of [[500, ACTION_WORDS.unavailable], [404, ACTION_WORDS.notConnected]] as const) {
+    // E2E-C alarm 1: a 5xx of the access check itself is Cloud's one plain, retryable access-check answer (code-client.ts AccessCheckUnavailable), never what Code said.
+    const accessUnavailable = { status: 503, body: { error: { code: "RUNTIME_UNAVAILABLE", message: ACCESS_CHECK_UNAVAILABLE_WORDS } } };
+    for (const [status, words] of [[500, accessUnavailable], [404, ACTION_WORDS.notConnected]] as const) {
       const w = world({ access: () => json(status, { error: { code: "X", message: leaky } }) });
       for (const [path, body] of routes) {
         const answer = await w.post(path, "ada-token", body);
