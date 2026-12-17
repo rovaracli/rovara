@@ -12,7 +12,7 @@ import { CODE_TEXT_MAX, createCodeApi } from "../../api/code.js";
 import { ApiError } from "../../api/errors.js";
 import { useHasNoRunnableChecks, useHowWeWork } from "../../api/how-we-work.js";
 import { useProject } from "../../api/projects.js";
-import { useNav } from "../account/use-nav.js";
+import { useNavRead } from "../account/use-nav.js";
 import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
 import { AmberNotice } from "../../design/AmberNotice.js";
@@ -97,7 +97,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), page = variant === "page";
  // The projects come from the read the sidebar already made (W1211-03: the projects list reads each project's setup from Code, about 10 s, only to list names here).
- const nav = useNav();
+ const navRead = useNavRead(), nav = navRead.data, projectsFailed = nav === undefined && navRead.isError;
  const [selection, setSelection] = useState(fixed ?? initialProject);
  const [agent, setAgent] = useState(initialAgent);
  const projectOptions = page && nav !== undefined ? nav.projects
@@ -151,6 +151,11 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  // A quote that says a limit blocks the path that would run holds Start back, with the reason; "Check again" asks for a fresh quote.
  const heldBack = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? startHeldBack(preview.quote, reviewPath ?? chosen) : undefined;
  const blocked = locked || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong || heldBack !== undefined;
+ // Start is natively disabled only while a request is really in flight (`locked`). Any other reason it cannot start greys it the same way but leaves the click live, so the press runs and says why (`startBlock`).
+ const blockedMarks = blocked ? { "data-disabled": true, "aria-disabled": true } as const : {};
+ // A press that was told "not yet" (projects or checks still loading) must not leave that line up once the thing it waited for has arrived.
+ const waitingOn = (nav === undefined ? projectsFailed ? "f" : "p" : "") + (projectAllowsStart ? "" : "c") + (workflow === undefined ? "w" : ""), [seenWaiting, setSeenWaiting] = useState(waitingOn);
+ if (seenWaiting !== waitingOn) { setSeenWaiting(waitingOn);setNotStarted(undefined); }
 
  useEffect(() => {
   if (!asked || project === undefined || !projectAllowsStart || !isCode || !text.trim() || tooLong) return;
@@ -254,7 +259,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
   // A press that cannot start says why, in words beside the box, and keeps the text. One that is already working or already started has its own line on screen.
-  const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectAllowsStart, projectRefused: projectRefused || cantStartHere, projectError, workflowFound: workflow !== undefined, workflowGone: workflowUnavailable || (projectAllowsStart && !isCode && roster.isError), heldBack: heldBack !== undefined });
+  const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectsLoading: page && nav === undefined && !projectsFailed, projectsFailed: page && projectsFailed, projectAllowsStart, projectRefused: projectRefused || cantStartHere, projectError, workflowFound: workflow !== undefined, workflowGone: workflowUnavailable || (projectAllowsStart && !isCode && roster.isError), heldBack: heldBack !== undefined });
   if (block !== undefined) { const words = noStartWords(block);if (words !== undefined) setNotStarted(words);return; }
   if (project === undefined) return;
   setNotStarted(undefined);
@@ -319,12 +324,12 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const startLabel = limitBelow !== undefined ? START_ANYWAY_WORDS : upTo !== undefined ? "Start, " + (startRangeIsTypical(shownQuote!, reviewPath ?? shownPath) ? "typically " : "") + upTo : planningUpTo !== undefined ? "Start, planning up to " + planningUpTo : "Start";
  // What the last press ended in, read from what is on screen (never set on its own, so it cannot disagree with it): the beta harness counts presses against these.
  const outcome = busy ? "working" : prompt !== undefined ? "prompt" : pending !== undefined ? "waiting_for_confirmation" : opening || accepted ? "task"
-  : error !== undefined || notStarted !== undefined || said !== undefined || costChange !== undefined || cantStartHere || projectError || workflowUnavailable || heldBack !== undefined || noProject ? "message" : queued !== undefined ? "queued" : "idle";
+  : error !== undefined || notStarted !== undefined || said !== undefined || costChange !== undefined || cantStartHere || projectError || workflowUnavailable || (page && projectsFailed) || heldBack !== undefined || noProject || (page && projectsFailed) ? "message" : queued !== undefined ? "queued" : "idle";
 const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give work" : "Start work"} data-testid="start-composer" data-variant={variant} data-start-outcome={outcome}
   onSubmit={event => { event.preventDefault();void press(); }}>
   {page && <Text component="h1" tabIndex={-1} fz="lg" fw={600} data-testid="give-work-title">Give work</Text>}
   {page && <Flex gap={4} wrap="wrap" align="center">
-   <SessionOptionMenu label="Project" emptyLabel={nav === undefined ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
+   <SessionOptionMenu label="Project" emptyLabel={projectsFailed ? "Projects unavailable" : nav === undefined ? "Loading projects" : "Choose project"} icon={<FolderGit2 {...icon} />}
     options={projectOptions} value={project ?? null} onChange={changeProject} searchable
     disabled={locked || nav === undefined || projectOptions.length === 0} />
   </Flex>}
@@ -351,10 +356,10 @@ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give 
       <SessionOptionMenu label="Workflow" emptyLabel="Choose workflow" icon={<Workflow {...icon} />} options={workflows} value={workflow?.value ?? null} disabled={locked} onChange={changeAgent} />}
      <Text id={field + "-count"} size="xs" c={tooLong ? "var(--rv-danger)" : "var(--rv-text-muted)"} display={text.length >= CODE_TEXT_MAX * 0.9 ? undefined : "none"}>{text.length} / {CODE_TEXT_MAX}</Text>
      {page && upTo === undefined && planningUpTo === undefined && limitBelow === undefined
-      ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}
+      ? <ActionIcon type="submit" variant="filled" size={32} radius="xl" loading={busy} disabled={locked} {...blockedMarks} data-testid="start-work-submit" aria-busy={busy || undefined}
        aria-label="Start" title="Start"><ArrowUp size={17} aria-hidden="true" /></ActionIcon>
       // While it waits the button says what it is doing, in words: a spinner alone told nothing for the ten seconds a start can take.
-      : <Button type="submit" {...(limitBelow === undefined ? {} : { variant: "default" })} {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={blocked} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : startLabel}</Button>}
+      : <Button type="submit" {...(limitBelow === undefined ? {} : { variant: "default" })} {...(busy ? { leftSection: <Loader size={14} color="currentColor" /> } : { rightSection: <ArrowUp size={16} aria-hidden="true" /> })} disabled={locked} {...blockedMarks} data-testid="start-work-submit" aria-busy={busy || undefined}>{busy ? suggesting ? A.BUTTON_CHECKING : working === A.ANSWERING ? A.BUTTON_ANSWERING : A.BUTTON_STARTING : startLabel}</Button>}
     </Flex>
    </Stack>
   </Paper>}
@@ -376,6 +381,7 @@ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give 
   </Paper>}
   {notStarted !== undefined && <Text size="sm" role="alert" data-testid="start-not-started">{notStarted}</Text>}
   {noProject && <Text size="sm">No projects where you can start work are available.</Text>}
+  {page && projectsFailed && <Text size="sm" role="alert" data-testid="start-projects-failed">Couldn't load your projects. <Button variant="subtle" size="compact-sm" onClick={() => { void navRead.refetch(); }}>Retry</Button></Text>}
   {projectError && <Text size="sm" role="alert">Couldn't check whether you can start work on this project. <Button variant="subtle" size="compact-sm" onClick={() => { void overview.refetch(); }}>Retry</Button></Text>}
   {cantStartHere && <Text size="sm" role="alert">You can't start work on this project. Choose another project.</Text>}
   {projectAllowsStart && !isCode && roster.isError && <Text size="sm" role="alert">Couldn't check workflow availability. <Button variant="subtle" size="compact-sm" onClick={() => { void roster.refetch(); }}>Retry</Button></Text>}

@@ -119,7 +119,7 @@ it("draws the project and a usable Give work box while the tasks are still being
  const box = await screen.findByRole("textbox", { name: /^What should .* do\?$/u });
  expect(await screen.findByLabelText("Loading your tasks")).toBeTruthy();
  fireEvent.change(box, { target: { value: "Fix the refund bug" } });
- await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>("start-work-submit").disabled).toBe(false));
+ await waitFor(() => expect(screen.getByTestId("start-work-submit").getAttribute("data-disabled")).toBeNull());
  release();
  await screen.findByText(tile.title);
  expect(screen.queryByLabelText("Loading your tasks")).toBeNull();

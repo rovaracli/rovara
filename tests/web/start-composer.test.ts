@@ -60,7 +60,7 @@ function mount(entry: Entry, options: Options = {}) {
 const box = () => screen.findByRole("textbox", { name: /^What should .* do\?$/u });
 const submit = () => screen.getByTestId<HTMLButtonElement>("start-work-submit");
 // The page variant shows its box at once and starts only after the project's overview says the person may: wait for that.
-const type = async (value: string) => { fireEvent.change(await box(), { target: { value } }); await waitFor(() => expect(submit().disabled).toBe(false)); await screen.findByTestId("start-path"); };
+const type = async (value: string) => { fireEvent.change(await box(), { target: { value } }); await waitFor(() => expect(submit().getAttribute("data-disabled")).toBeNull()); await screen.findByTestId("start-path"); };
 const line = () => screen.getByTestId("start-path-line").textContent ?? "";
 
 for (const entry of ENTRIES) {
@@ -247,7 +247,7 @@ it("starting with another agent sends the run to that agent, without Quick/Full 
  const f = mount("page", { initial: "/app/sessions/new?project=payments&agent=" + AGENT_FIXTURE_ID, reply: request => request.path === "/v1/app/agents/" + AGENT_FIXTURE_ID + "/runs" ? { status: 202, body: { task: taskFixture({ sessionId: SESSION }) } } : started() }), navigate = vi.spyOn(f.host, "navigate");
  fireEvent.change(await screen.findByRole("textbox", { name: "What should Payments Expert do?" }), { target: { value: "Investigate refunds" } });
  expect(screen.queryByTestId("start-path")).toBeNull();
- await waitFor(() => expect(submit().disabled).toBe(false));
+ await waitFor(() => expect(submit().getAttribute("data-disabled")).toBeNull());
  fireEvent.click(submit());
  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + SESSION));
  expect(f.posts().map(request => request.path)).toEqual(["/v1/app/agents/" + AGENT_FIXTURE_ID + "/runs"]);
@@ -354,7 +354,7 @@ it("compact: a Cloud with no project workflow list (501) is asked once per page 
  await type("Fix the typo");
  await waitFor(() => expect(f.request.mock.calls.filter(([request]) => request.path.startsWith("/v1/app/agents?")).length).toBe(1));
  expect(screen.queryByRole("combobox", { name: /^Workflow/u })).toBeNull();
- expect(submit().disabled).toBe(false);
+ expect(submit().getAttribute("data-disabled")).toBeNull();
  f.close();});
 
 it("the page's Start says the most it should cost, like the project's Start box", async () => {
@@ -384,7 +384,7 @@ it("page: a project read that refuses takes Start away even though the sidebar s
  const f = mount("page", { overviewStatus: 404 });
  fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
  expect(await screen.findByText("You can't start work on this project. Choose another project.")).toBeTruthy();
- expect(submit().disabled).toBe(true);
+ expect(submit().getAttribute("data-disabled")).toBe("true");
  expect(screen.queryByText(/Couldn't check whether you can start work/u)).toBeNull();
  expect(f.posts()).toHaveLength(0);
  f.close();
@@ -399,10 +399,10 @@ it("page: the box and Start are usable while the project's own read is still out
  const start = await screen.findByTestId("start-path");
  expect(screen.getByTestId("start-path-switch")).toBeTruthy();
  fireEvent.change(await box(), { target: { value: "Fix the refund bug" } });
- await waitFor(() => expect(submit().disabled).toBe(false));
+ await waitFor(() => expect(submit().getAttribute("data-disabled")).toBeNull());
  expect(screen.queryByTestId("start-path-checking")).toBeNull();
  release();
- await waitFor(() => expect(submit().disabled).toBe(false));
+ await waitFor(() => expect(submit().getAttribute("data-disabled")).toBeNull());
  expect(start.isConnected).toBe(true);
  f.close();
 });

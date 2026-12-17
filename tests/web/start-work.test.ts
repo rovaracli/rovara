@@ -76,10 +76,10 @@ it("sends once while a start is in flight and disables the box", async () => {
 });
 it("counts characters and cannot submit text over 4,000 characters or blank text", async () => {
  const f = setup(), input = await box(), start = screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ });
- expect(start.disabled).toBe(true);expect(screen.getByText("0 / 4000")).toBeTruthy();
- fireEvent.change(input, { target: { value: "   " } });expect(start.disabled).toBe(true);
- fireEvent.change(input, { target: { value: "x".repeat(4000) } });expect(screen.getByText("4000 / 4000")).toBeTruthy();expect(start.disabled).toBe(false);
- fireEvent.change(input, { target: { value: "x".repeat(4001) } });expect(screen.getByText("4001 / 4000")).toBeTruthy();expect(start.disabled).toBe(true);
+ expect(start.getAttribute("data-disabled")).toBe("true");expect(screen.getByText("0 / 4000")).toBeTruthy();
+ fireEvent.change(input, { target: { value: "   " } });expect(start.getAttribute("data-disabled")).toBe("true");
+ fireEvent.change(input, { target: { value: "x".repeat(4000) } });expect(screen.getByText("4000 / 4000")).toBeTruthy();expect(start.getAttribute("data-disabled")).toBeNull();
+ fireEvent.change(input, { target: { value: "x".repeat(4001) } });expect(screen.getByText("4001 / 4000")).toBeTruthy();expect(start.getAttribute("data-disabled")).toBe("true");
  fireEvent.click(start);fireEvent.keyDown(input, { key: "Enter", metaKey: true });expect(posts(f)).toHaveLength(0);f.close();
 });
 it("shows no box to a viewer", async () => {
@@ -183,7 +183,7 @@ it("Code 1.21: a start that waits in line says Queued with its place and Cancel,
  expect(send.mock.calls.some(([request]) => request.path.endsWith("/stop"))).toBe(false);
  // The box is empty and ready for the next task while this one waits.
  expect((await box() as HTMLTextAreaElement).value).toBe("");
- expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(true);
+ expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).getAttribute("data-disabled")).toBe("true");
  waiting = false;
  fireEvent.click(within(screen.getByTestId("start-queued")).getByRole("button", { name: "Cancel" }));
  await waitFor(() => expect(screen.queryByTestId("start-queued")).toBeNull());
@@ -191,7 +191,7 @@ it("Code 1.21: a start that waits in line says Queued with its place and Cancel,
  expect(send.mock.calls.find(([request]) => request.path.endsWith("/stop"))![0]).toMatchObject({ method: "POST", body: { requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) as unknown } });
  // Starting another task opens it.
  fireEvent.change(await box(), { target: { value: "Fix the duplicate refunds" } });
- await waitFor(() => expect((screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ })).disabled).toBe(false));
+ await waitFor(() => expect((screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ })).getAttribute("data-disabled")).toBeNull());
  fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(navigate).toHaveBeenCalledWith("/s/" + id));f.close();
 });
 it("Code 1.21: a start refused because the waiting line is full says so as a notice with the real number and lists only the waiting tasks, in order, each with Cancel", async () => {
@@ -290,7 +290,7 @@ for (const result of [{ status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", 
 });
 it("a pending preview never disables Start", async () => {
  const f = setup(undefined, { preview: async () => new Promise<ApiResponse>(() => undefined) });
- try { fireEvent.change(await box(), { target: { value: "Fix it" } });expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(posts(f)).toHaveLength(1)); } finally { f.close(); }
+ try { fireEvent.change(await box(), { target: { value: "Fix it" } });expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).getAttribute("data-disabled")).toBeNull();fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));await waitFor(() => expect(posts(f)).toHaveLength(1)); } finally { f.close(); }
 });
 
 it("opts in after typing and shows Quick/Full estimates with planning exposure and partial limits", async () => {
@@ -427,12 +427,12 @@ it("disables Start and says why when the quote says both paths are blocked, and 
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   const note = await screen.findByTestId("start-held-back");
   expect(note.textContent).toContain("Blocked by company monthly limit. Start waits until this clears.");
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).getAttribute("data-disabled")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: /^Start(,|$)/ }));
   expect(posts(f)).toHaveLength(0);
   blocked = false;
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).getAttribute("data-disabled")).toBeNull());
   expect(screen.queryByTestId("start-held-back")).toBeNull();
  } finally { f.close(); }
 });
@@ -442,7 +442,7 @@ it("keeps Start open when only the path that is not chosen yet is blocked", asyn
   fireEvent.change(await box(), { target: { value: "Fix it" } });
   await screen.findByRole("region", { name: "Cost estimates" });
   expect(screen.queryByTestId("start-held-back")).toBeNull();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).disabled).toBe(false);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Start(,|$)/ }).getAttribute("data-disabled")).toBeNull();
  } finally { f.close(); }
 });
 
