@@ -5,7 +5,7 @@
 
 /** What stands between a press and a start, in the order the box checks it. */
 export type StartBlock =
- | "no_text" | "too_long" | "loading_projects" | "no_project" | "checking_project" | "project_unavailable" | "project_check_failed" | "no_workflow" | "workflow_unavailable" | "held_back" | "in_flight" | "already_started";
+ | "no_text" | "too_long" | "loading_projects" | "projects_failed" | "no_project" | "checking_project" | "project_unavailable" | "project_check_failed" | "no_workflow" | "workflow_unavailable" | "held_back" | "in_flight" | "already_started";
 
 export const NO_START_WORDS: Readonly<Record<"no_text" | "too_long" | "loading_projects" | "no_project" | "checking_project" | "no_workflow", string>> = Object.freeze({
  no_text: "Describe the work first, then press Start.",
@@ -18,14 +18,15 @@ export const NO_START_WORDS: Readonly<Record<"no_text" | "too_long" | "loading_p
 
 /**
  * The reason a press cannot start yet, or undefined when it can. The first six carry words of their own (`NO_START_WORDS`). The rest already have a visible message beside the
- * box (a held-back line, the project alerts, the starting or accepted line), so a press on them adds none.
+ * box (a held-back line, the project alerts, the failed project list line, the starting or accepted line), so a press on them adds none.
  */
-export function startBlock(input: { inFlight: boolean; alreadyStarted: boolean; text: string; tooLong: boolean; hasProject: boolean; projectsLoading?: boolean; projectAllowsStart: boolean; projectRefused: boolean; projectError: boolean; workflowFound: boolean; workflowGone?: boolean; heldBack: boolean }): StartBlock | undefined {
+export function startBlock(input: { inFlight: boolean; alreadyStarted: boolean; text: string; tooLong: boolean; hasProject: boolean; projectsLoading?: boolean; projectsFailed?: boolean; projectAllowsStart: boolean; projectRefused: boolean; projectError: boolean; workflowFound: boolean; workflowGone?: boolean; heldBack: boolean }): StartBlock | undefined {
  if (input.inFlight) return "in_flight";
  if (input.alreadyStarted) return "already_started";
  if (!input.text.trim()) return "no_text";
  if (input.tooLong) return "too_long";
  // The page variant has no project until the sidebar's project list arrives: that moment gets its own words, never "Choose a project first".
+ if (!input.hasProject && input.projectsFailed === true) return "projects_failed";
  if (!input.hasProject && input.projectsLoading === true) return "loading_projects";
  if (!input.hasProject) return "no_project";
  if (!input.projectAllowsStart) return input.projectRefused ? "project_unavailable" : input.projectError ? "project_check_failed" : "checking_project";

@@ -33,6 +33,8 @@ const BLOCKS: ReadonlyArray<[string, Partial<Parameters<typeof startBlock>[0]>, 
  ["text too long", { tooLong: true }, "too_long", true],
  ["no project chosen", { hasProject: false }, "no_project", true],
  ["the project list is still loading", { hasProject: false, projectsLoading: true }, "loading_projects", true],
+ ["the project list could not be read", { hasProject: false, projectsLoading: false, projectsFailed: true }, "projects_failed", false],
+ ["no text while the project list could not be read", { hasProject: false, projectsFailed: true, text: "" }, "no_text", true],
  ["no text while the project list is loading", { hasProject: false, projectsLoading: true, text: "" }, "no_text", true],
  ["project still being checked", { projectAllowsStart: false }, "checking_project", true],
  ["project refused", { projectAllowsStart: false, projectRefused: true }, "project_unavailable", false],
@@ -54,16 +56,19 @@ const SESSION = "ses_bbbbbbbbbbbbbbbbbbbb", CODE = "/v1/app/projects/payments/co
 const started = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
 const queuedReply = (): ApiResponse => ({ status: 202, body: { task: taskFixture({ sessionId: SESSION }), queued: true, position: 2, aheadOf: ["Fix the login"], sessionId: SESSION, sessionUrl: "https://cell.example/s/" + SESSION } });
 const NOT_SET_UP: ApiResponse = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
-type Options = { navLoading?: boolean; initial?: string; canStartWork?: boolean; overviewStatus?: number; preview?: () => Promise<ApiResponse> | ApiResponse; suggest?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; send?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse };
+type Options = { navLoading?: boolean; navFails?: boolean; initial?: string; canStartWork?: boolean; overviewStatus?: number; preview?: () => Promise<ApiResponse> | ApiResponse; suggest?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse; send?: (request: ApiRequest) => Promise<ApiResponse> | ApiResponse };
 const entries = ["page", "compact"] as const;
 type Entry = (typeof entries)[number];
 
+const NAV_DOWN: ApiResponse = { status: 500, body: { error: { code: "INTERNAL", message: "The project list is down." } } };
 function mount(entry: Entry, options: Options = {}) {
+ const failNavReads: Array<() => void> = [];let navDown = false;
  const overview = options.canStartWork === false ? projectFixture({ you: { ...projectFixture().you, canStartWork: false } }) : projectFixture();
  const f = fakeHost(async request => {
   const path = request.path;
   if (request.method === "GET") {
-   if (path === "/v1/app/nav" && options.navLoading === true) return new Promise<ApiResponse>(() => undefined);
+   if (path === "/v1/app/nav" && options.navFails === true) return NAV_DOWN;
+   if (path === "/v1/app/nav" && options.navLoading === true) return navDown ? NAV_DOWN : new Promise<ApiResponse>(resolve => { failNavReads.push(() => { resolve(NAV_DOWN); }); });
    if (path === "/v1/app/me") return { status: 200, body: meFixture() };
    if (path === "/v1/app/changes") return { status: 200, body: { notices: [], next: "settled" } };
    if (path.startsWith("/v1/app/agents?")) return { status: 200, body: agentDirectory() };
@@ -77,13 +82,13 @@ function mount(entry: Entry, options: Options = {}) {
   return (await options.send?.(request)) ?? started();
  });
  const query = createQueryClient();
- if (options.navLoading !== true) query.setQueryData(["nav"], navFixture({ projects: ["payments", "checkout"].map(name => ({ name, agents: [], myRole: "contributor" as const })) }));
+ if (options.navLoading !== true && options.navFails !== true) query.setQueryData(["nav"], navFixture({ projects: ["payments", "checkout"].map(name => ({ name, agents: [], myRole: "contributor" as const })) }));
  const initial = options.initial ?? (entry === "page" ? "/app/sessions/new?project=payments" : "/app/projects/payments");
  const routes = h(Routes, {}, h(Route, { path: "/app/sessions/new", element: h(NewSessionScreen, {}) }), h(Route, { path: "/app/projects/:name", element: h(ProjectScreen, {}) }));
  const ui = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: [initial], children: h(Announcer, { children: routes }) }) }) }));
  const navigate = vi.spyOn(f.host, "navigate");
  const sent = () => f.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && request.path === CODE);
- return { ...f, ...ui, query, navigate, sent, close() { ui.unmount(); query.clear(); } };
+ return { ...f, ...ui, query, navigate, sent, failNav: () => { navDown = true;failNavReads.forEach(fail => { fail(); }); }, close() { ui.unmount(); query.clear(); } };
 }
 const box = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: /^What should .* do\?$/u });
 const submit = () => screen.getByTestId<HTMLButtonElement>("start-work-submit");
@@ -421,5 +426,33 @@ it("page: the 'still loading' words go away once the project list has arrived", 
  await screen.findByTestId("start-not-started");
  f.query.setQueryData(["nav"], navFixture({ projects: ["payments", "checkout"].map(name => ({ name, agents: [], myRole: "contributor" as const })) }));
  await waitFor(() => expect(screen.queryByTestId("start-not-started")).toBeNull());
+ f.close();
+});
+
+it("page: when the project list cannot be read, Start shows that (never 'still loading' for ever), keeps the text and sends nothing", async () => {
+ const f = mount("page", { navFails: true });
+ const field = await type("Fix it");
+ const alert = await screen.findByTestId("start-projects-failed", {}, { timeout: 4000 });
+ expect(alert.textContent).toContain("Couldn't load your projects.");
+ expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+ blockedByAttribute();
+ press();
+ await new Promise(resolve => setTimeout(resolve, 30));
+ expect(screen.queryByTestId("start-not-started")).toBeNull();
+ expect(screen.queryByText(NO_START_WORDS.loading_projects)).toBeNull();
+ expect(outcome()).toBe("message");
+ expect(field.value).toBe("Fix it");
+ expect(f.sent()).toHaveLength(0);
+ f.close();
+});
+
+it("page: a 'still loading' line left by an earlier press goes away when the project list read then fails", async () => {
+ const f = mount("page", { navLoading: true });
+ await type("Fix it");
+ press();
+ await screen.findByTestId("start-not-started");
+ f.failNav();
+ await waitFor(() => expect(screen.queryByTestId("start-not-started")).toBeNull(), { timeout: 4000 });
+ expect(await screen.findByTestId("start-projects-failed", {}, { timeout: 4000 })).toBeTruthy();
  f.close();
 });
