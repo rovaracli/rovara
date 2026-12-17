@@ -66,7 +66,12 @@ it("disables Start when the selected project does not offer the workflow", async
  const f = renderAgents({ path: startPath, agentOnProject: false });
  await screen.findByText("This workflow isn't available on this project. Choose a different project or workflow.");
  fireEvent.change(screen.getByRole("textbox", { name: "What should Rovara do?" }), { target: { value: "Review this order" } });
- expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", true);
+ const start = screen.getByRole("button", { name: "Start" });
+ // Greyed, not natively disabled: a click is not silent (the workflow alert above stays as the reason) and sends nothing.
+ expect(start).toHaveProperty("disabled", false);expect(start.getAttribute("data-disabled")).toBe("true");expect(start.getAttribute("aria-disabled")).toBe("true");
+ fireEvent.click(start);
+ expect(screen.getByText("This workflow isn't available on this project. Choose a different project or workflow.")).toBeTruthy();
+ expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);
  f.close();
 });
 it("keeps a pending update with its workflow when another cached profile opens", async () => {
@@ -119,4 +124,4 @@ it("a plain member who manages the agent opens Change owner without an alert and
  expect(f.request.mock.calls.some(([request]) => request.path === "/v1/app/org/members")).toBe(false);f.close();
 });
 // Give work lists the projects from the nav read, which does not carry a project's status: an archived project is listed, and choosing it says plainly that work cannot start there.
-it("says work cannot start on an archived project", async () => { const f = renderAgents({ path: "/app/sessions/new?project=payments", projectStatus: "archived" });await screen.findByText("You can't start work on this project. Choose another project.");expect(screen.getByRole("button", { name: "Start" })).toHaveProperty("disabled", true);f.close(); });
+it("says work cannot start on an archived project", async () => { const f = renderAgents({ path: "/app/sessions/new?project=payments", projectStatus: "archived" });await screen.findByText("You can't start work on this project. Choose another project.");const start = screen.getByRole("button", { name: "Start" });expect(start).toHaveProperty("disabled", false);expect(start.getAttribute("data-disabled")).toBe("true");expect(start.getAttribute("aria-disabled")).toBe("true");fireEvent.click(start);expect(screen.getByText("You can't start work on this project. Choose another project.")).toBeTruthy();expect(f.request.mock.calls.some(([request]) => request.method === "POST")).toBe(false);f.close(); });

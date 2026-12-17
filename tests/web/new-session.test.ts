@@ -5,6 +5,7 @@ import type { ApiRequest, ApiResponse } from "../../packages/ui/src/host.js";
 import { AGENT_FIXTURE_ID } from "./support/agent-fixture.js";
 import { renderAgents } from "./support/agent-render.js";
 import { taskFixture } from "./support/session-fixture.js";
+import { NO_START_WORDS } from "../../packages/ui/src/screens/session/start-blocked.js";
 
 const sessionId = "ses_bbbbbbbbbbbbbbbbbbbb";
 const route = "/app/sessions/new?project=payments";
@@ -12,6 +13,8 @@ const customWorkflowRoute = route + "&agent=" + AGENT_FIXTURE_ID;
 const starts = (view: ReturnType<typeof renderAgents>) => view.request.mock.calls.map(([request]) => request).filter(request => request.method === "POST" && !request.path.endsWith("/code/suggest") && !request.path.endsWith("/start-preview"));
 // A Rovara with no classifier set up: the first press of a Rovara Code start asks, hears "unavailable", and starts as it always did.
 const NO_CLASSIFIER = { status: 200, body: { kind: "unknown", classifier: "unavailable", pick: "answer" } };
+// A Start that cannot start yet is greyed with data-disabled / aria-disabled but is not natively disabled, so a click runs and says why; only a start in flight is natively disabled.
+const blocked = (start: HTMLElement) => { expect(start).toHaveProperty("disabled", false); expect(start.getAttribute("data-disabled")).toBe("true"); expect(start.getAttribute("aria-disabled")).toBe("true"); };
 const asking = (reply: (request: ApiRequest) => Promise<ApiResponse>) => async (request: ApiRequest): Promise<ApiResponse> => request.path.endsWith("/code/suggest") ? NO_CLASSIFIER : request.path.endsWith("/start-preview") ? { status: 200, body: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", project: "payments", kind: "disabled" } } : reply(request);
 
 function enterRequest(text: string) {
@@ -66,10 +69,11 @@ it("keeps the draft and request identity when a start is refused and retried", a
 it("requires a nonblank request within the character limit", async () => {
  const f = renderAgents({ path: customWorkflowRoute });
  await screen.findByRole("textbox", { name: "What should Payments Expert do?" });
- for (const text of ["", "    ", "x".repeat(4001)]) {
+ for (const [text, words] of [["", NO_START_WORDS.no_text], ["    ", NO_START_WORDS.no_text], ["x".repeat(4001), NO_START_WORDS.too_long]] as const) {
   const start = enterRequest(text);
-  expect(start).toHaveProperty("disabled", true);
+  blocked(start);
   fireEvent.click(start);
+  await waitFor(() => expect(screen.getByTestId("start-not-started").textContent).toBe(words));
  }
  expect(starts(f)).toHaveLength(0);
  f.close();
@@ -79,7 +83,12 @@ it("waits for a project with permission before offering to start: a refused proj
  const f = renderAgents({ path: route, overview: () => ({ status: 403, body: { error: { code: "FORBIDDEN", message: "Project access ended." } } }) });
  await screen.findByText("You can't start work on this project. Choose another project.");
  expect(screen.queryByText("Couldn't check whether you can start work on this project.")).toBeNull();
- expect(enterRequest("Read the project")).toHaveProperty("disabled", true);
+ const start = enterRequest("Read the project");
+ blocked(start);
+ // Taken away means greyed, not silent: a click sends nothing and the refusal stays on screen as the reason.
+ fireEvent.click(start);
+ expect(screen.getByText("You can't start work on this project. Choose another project.")).toBeTruthy();
+ expect(screen.queryByTestId("start-not-started")).toBeNull();
  expect(starts(f)).toHaveLength(0);
  f.close();
 });
