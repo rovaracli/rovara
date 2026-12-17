@@ -33,9 +33,9 @@ export declare const LiveSteerPayloadSchema: z.ZodObject<{
     messageId: z.ZodString;
     step: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
-        SETUP: "SETUP";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
+        SETUP: "SETUP";
     }>;
     authority: z.ZodEnum<{
         owner_instruction: "owner_instruction";

@@ -3,10 +3,10 @@ import type { WorkflowReviewFinding } from "./task-workflow.js";
 /** The stages that may consult a source. Build (IMPLEMENT) is deliberately absent. */
 export declare const CONTEXT_SOURCE_STAGES: readonly ["UNDERSTAND", "PLAN", "PLAN_CRITIQUE", "REVIEW"];
 export declare const ContextSourceStageSchema: z.ZodEnum<{
-    REVIEW: "REVIEW";
     UNDERSTAND: "UNDERSTAND";
     PLAN: "PLAN";
     PLAN_CRITIQUE: "PLAN_CRITIQUE";
+    REVIEW: "REVIEW";
 }>;
 export type ContextSourceStage = z.infer<typeof ContextSourceStageSchema>;
 /** Whether a worker mode (or workflow mode) may use context sources. Anything else, IMPLEMENT included, may not. */
@@ -88,10 +88,10 @@ export declare const ContextSourceSchema: z.ZodObject<{
         attestedReadOnly: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>>;
     stages: z.ZodArray<z.ZodEnum<{
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
     }>>;
     quotes: z.ZodEnum<{
         source_acl: "source_acl";
@@ -136,10 +136,10 @@ export declare const ContextSourcesDocumentSchema: z.ZodObject<{
             attestedReadOnly: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>>;
         stages: z.ZodArray<z.ZodEnum<{
-            REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
         }>>;
         quotes: z.ZodEnum<{
             source_acl: "source_acl";

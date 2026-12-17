@@ -373,11 +373,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
-            REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
+            CLOSED: "CLOSED";
             PLAN_REVIEW: "PLAN_REVIEW";
             VERIFY: "VERIFY";
             PULL_REQUEST: "PULL_REQUEST";
@@ -572,8 +572,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             auto: z.ZodOptional<z.ZodObject<{
                 stage: z.ZodEnum<{
                     IMPLEMENT: "IMPLEMENT";
-                    REVIEW: "REVIEW";
                     PLAN: "PLAN";
+                    REVIEW: "REVIEW";
                     VERIFY: "VERIFY";
                 }>;
                 candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1276,11 +1276,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
                 MERGED: "MERGED";
-                CLOSED: "CLOSED";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
+                CLOSED: "CLOSED";
                 PLAN_REVIEW: "PLAN_REVIEW";
                 VERIFY: "VERIFY";
                 PULL_REQUEST: "PULL_REQUEST";
@@ -3358,8 +3358,8 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         reason: z.ZodEnum<{
             timed_out: "timed_out";
             exited: "exited";
-            could_not_run: "could_not_run";
             killed: "killed";
+            could_not_run: "could_not_run";
         }>;
         exitCode: z.ZodOptional<z.ZodNumber>;
         command: z.ZodOptional<z.ZodString>;
