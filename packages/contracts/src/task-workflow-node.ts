@@ -1,7 +1,7 @@
 import { SECOND_REVIEW_BLOCK_REASON } from "./second-review.js";
 import { DigestSchema } from "./workflow-dependencies.js";
 import {
-  ANSWER_EVERY_QUESTION_MESSAGE, INTENT_ANSWER_MAX_CHARS, INTENT_ANSWER_SOURCES, INTENT_QUESTIONS_MAX, INTENT_RESTATEMENT_MAX, IntentAnswerSchema, IntentAssessmentSchema, UNDERSTAND_ROUNDS_MAX, UNDERSTAND_TIMED_OUT_MESSAGE, CI_FIX_PROBLEMS_MAX, CI_FIX_ROUNDS_MAX, CONFLICT_ROUNDS_MAX, FEEDBACK_AUTO_ROUNDS_MAX, ciFixUnrelatedMessage, isCiFixBlockReason, isBranchSyncBlockReason, isBranchConflictAskReason, CONFLICT_PATHS_MAX, SYNC_FAILURES_MAX, SYNC_BACKOFF_MINUTES, isBranchSyncGiveUpReason, type BranchSyncReason, type WorkflowBranchSync, intentAssessmentDuplicateIds, intentAssumptionLine, plainAnswerText, PLAN_CRITIC_REVISIONS_MAX, PlanCritiqueSchema, type PlanCritique, type WorkflowCritique, type IntentAnswer, type IntentAssessment, type NoChangeNeeded, type WorkflowIntent, type FixSource, type WorkflowFixRounds, FEEDBACK_AUTONOMY_ACTOR_ID, FEEDBACK_CI_CHECKS_MAX, WorkflowFeedbackAutonomySchema, type FeedbackCiFailures, type WorkflowFeedbackAutonomy,
+  ANSWER_EVERY_QUESTION_MESSAGE, INTENT_ANSWER_MAX_CHARS, INTENT_ANSWER_SOURCES, INTENT_QUESTIONS_MAX, INTENT_RESTATEMENT_MAX, IntentAnswerSchema, IntentAssessmentSchema, UNDERSTAND_ROUNDS_MAX, UNDERSTAND_TIMED_OUT_MESSAGE, CI_FIX_PROBLEMS_MAX, CI_FIX_ROUNDS_MAX, TEST_STRENGTHEN_ROUNDS_MAX, CONFLICT_ROUNDS_MAX, FEEDBACK_AUTO_ROUNDS_MAX, ciFixUnrelatedMessage, isCiFixBlockReason, isBranchSyncBlockReason, isBranchConflictAskReason, CONFLICT_PATHS_MAX, SYNC_FAILURES_MAX, SYNC_BACKOFF_MINUTES, isBranchSyncGiveUpReason, type BranchSyncReason, type WorkflowBranchSync, intentAssessmentDuplicateIds, intentAssumptionLine, plainAnswerText, PLAN_CRITIC_REVISIONS_MAX, PlanCritiqueSchema, type PlanCritique, type WorkflowCritique, type IntentAnswer, type IntentAssessment, type NoChangeNeeded, type WorkflowIntent, type FixSource, type WorkflowFixRounds, FEEDBACK_AUTONOMY_ACTOR_ID, FEEDBACK_CI_CHECKS_MAX, WorkflowFeedbackAutonomySchema, type FeedbackCiFailures, type WorkflowFeedbackAutonomy,
 } from "./rovara-code.js";
 import { INTENT_NOT_WAITING_MESSAGE } from "./errors.js";
 import { designReviewActive, designReviewAwaitsDesign, rearmedDesignReview, workflowIsDesignReviewing } from "./design-review-state.js";
@@ -1177,8 +1177,8 @@ function withoutFix(workflow: WorkflowSnapshot): WorkflowSnapshot {
   return rest;
 }
 
-const FIX_ROUND_KEYS = { ci: "ci", conflict: "conflict", feedback: "feedbackAuto" } as const satisfies Record<FixSource, keyof WorkflowFixRounds>;
-const FIX_ROUNDS_MAX = { ci: CI_FIX_ROUNDS_MAX, conflict: CONFLICT_ROUNDS_MAX, feedbackAuto: FEEDBACK_AUTO_ROUNDS_MAX } as const satisfies Record<keyof WorkflowFixRounds, number>;
+const FIX_ROUND_KEYS = { ci: "ci", conflict: "conflict", feedback: "feedbackAuto", tests: "tests" } as const satisfies Record<FixSource, keyof WorkflowFixRounds>;
+const FIX_ROUNDS_MAX = { ci: CI_FIX_ROUNDS_MAX, conflict: CONFLICT_ROUNDS_MAX, feedbackAuto: FEEDBACK_AUTO_ROUNDS_MAX, tests: TEST_STRENGTHEN_ROUNDS_MAX } as const satisfies Record<keyof WorkflowFixRounds, number>;
 
 /** How many fix rounds of each kind have run (none when the workflow has never fixed anything). */
 export function workflowFixRounds(workflow: Pick<WorkflowSnapshot, "fixRounds">): WorkflowFixRounds {
@@ -1188,7 +1188,7 @@ export function workflowFixRounds(workflow: Pick<WorkflowSnapshot, "fixRounds">)
 /** How many rounds of this kind are left before the cap. */
 export function workflowFixRoundsLeft(workflow: Pick<WorkflowSnapshot, "fixRounds">, source: FixSource): number {
   const key = FIX_ROUND_KEYS[source];
-  return Math.max(0, FIX_ROUNDS_MAX[key] - workflowFixRounds(workflow)[key]);
+  return Math.max(0, FIX_ROUNDS_MAX[key] - (workflowFixRounds(workflow)[key] ?? 0));
 }
 
 /** Whether the owner's feedback card is being prepared or waits for them (it blocks every automatic action). */
@@ -1214,7 +1214,7 @@ export function startWorkflowFix(currentInput: unknown, input: { source: FixSour
   const key = FIX_ROUND_KEYS[input.source];
   const rounds = workflowFixRounds(current);
   const counted = input.count !== false;
-  if (counted && rounds[key] >= FIX_ROUNDS_MAX[key]) throw new WorkflowTransitionError("the rounds of this kind of fix are used up");
+  if (counted && (rounds[key] ?? 0) >= FIX_ROUNDS_MAX[key]) throw new WorkflowTransitionError("the rounds of this kind of fix are used up");
   const problems = z.array(z.string().trim().min(1).max(200)).max(CI_FIX_PROBLEMS_MAX).safeParse(input.problems);
   if (!problems.success) throw new WorkflowTransitionError("the problems a fix is for are invalid");
   const candidate = current.candidate;
@@ -1230,14 +1230,14 @@ export function startWorkflowFix(currentInput: unknown, input: { source: FixSour
     ...(pullRequests === undefined ? {} : { pullRequests }),
     ...(current.program === undefined ? {} : { programStepId: programBuildAtOrBefore(current.program, current.program.steps.length - 1).id }),
     fixSource: input.source, ...(problems.data.length === 0 ? {} : { fixProblems: problems.data }),
-    fixRounds: counted ? { ...rounds, [key]: rounds[key] + 1 } : rounds, updatedAt: input.now,
+    fixRounds: counted ? { ...rounds, [key]: Math.min(FIX_ROUNDS_MAX[key], (rounds[key] ?? 0) + 1) } : rounds, updatedAt: input.now,
   });
 }
 
 /** How many fix rounds of every kind have begun: the number a milestone about a round is filed under. */
 export function workflowFixRoundsBegun(workflow: Pick<WorkflowSnapshot, "fixRounds">): number {
   const rounds = workflowFixRounds(workflow);
-  return rounds.ci + rounds.conflict + rounds.feedbackAuto;
+  return rounds.ci + rounds.conflict + rounds.feedbackAuto + (rounds.tests ?? 0);
 }
 
 /**

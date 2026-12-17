@@ -37,6 +37,8 @@ export const DURATION_MIN_SAMPLES = 5;
 export const PARALLEL_PARTS_MAX = 3;
 
 export const CI_FIX_ROUNDS_MAX = 3;
+/** P6 (C9): the builder gets ONE round per task to strengthen a test the independent review said does not check its requirement. Never more: a test that still fails review stays not proven. */
+export const TEST_STRENGTHEN_ROUNDS_MAX = 1;
 export const CONFLICT_ROUNDS_MAX = 2;
 export const FEEDBACK_AUTO_ROUNDS_MAX = 3;
 export const BRANCH_SYNCS_PER_DAY_MAX = 4;
@@ -251,7 +253,11 @@ export const PlanCritiqueSchema = z
     points: z
       .array(z.object({ id: z.string().min(1).max(32), severity: z.enum(["blocking", "note"]), text: z.string().min(1).max(500), claimId: z.string().min(1).max(64).optional(),
         /** Code #1939: the proposed check the point is about (its id in the plan, such as `proposed-2`). Shape only: Cloud reads which checks the plan check doubted from `checkPolicy.doubted`, never from this. Absent on an older Code. */
-        checkId: z.string().min(1).max(64).optional() }).strict())
+        checkId: z.string().min(1).max(64).optional(),
+        /** Code's finding scale for the point. Shape only here (the web never reads it); without it a stored critique with `scale` failed the strict parse. */
+        scale: z.string().min(1).max(32).optional(),
+        /** P3 (owner D1): what a point about a check doubts: it cannot show some claims (`cannot_prove`, with `claimIds`), a placement or style point (`convention`, a note that never touches proof), or it will not run (`broken`). Shape only here. Absent on an older Code. */
+        doubt: z.enum(["cannot_prove", "convention", "broken"]).optional(), claimIds: z.array(z.string().min(1).max(64)).max(32).optional() }).strict())
       .max(PLAN_CRITIC_POINTS_MAX),
     // A stored critique is read leniently: a company name this build does not know reads as "other" rather than failing the whole workflow snapshot (a rollback must never strand a task).
     model: ModelIdentifierSchema.extend({ company: z.preprocess((value) => (typeof value === "string" && !(MODEL_COMPANIES as readonly string[]).includes(value) ? "other" : value), ModelCompanySchema) }).strict(),
@@ -285,11 +291,15 @@ export const RiskAssessmentSchema = z
   .strict();
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 
-export const FixSourceSchema = z.enum(["feedback", "ci", "conflict"]);
+export const FixSourceSchema = z.enum(["feedback", "ci", "conflict", "tests"]);
 export type FixSource = z.infer<typeof FixSourceSchema>;
 
 export const WorkflowFixRoundsSchema = z
-  .object({ ci: CountSchema.max(CI_FIX_ROUNDS_MAX), conflict: CountSchema.max(CONFLICT_ROUNDS_MAX), feedbackAuto: CountSchema.max(FEEDBACK_AUTO_ROUNDS_MAX) })
+  .object({
+    ci: CountSchema.max(CI_FIX_ROUNDS_MAX), conflict: CountSchema.max(CONFLICT_ROUNDS_MAX), feedbackAuto: CountSchema.max(FEEDBACK_AUTO_ROUNDS_MAX),
+    /** P6 (C9): the builder's strengthening round after the independent test review said a test does not check its requirement. Written only once a round has started: a workflow that never had one keeps exactly the shape it always had, and reads as 0. */
+    tests: CountSchema.max(TEST_STRENGTHEN_ROUNDS_MAX).optional(),
+  })
   .strict();
 export type WorkflowFixRounds = z.infer<typeof WorkflowFixRoundsSchema>;
 

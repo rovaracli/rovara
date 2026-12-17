@@ -1,4 +1,4 @@
-import type { TestProofItem } from "./test-proof.js";
+import type { TestProofControlRun, TestProofItem } from "./test-proof.js";
 import { type TestReviewOutcome } from "./test-review-verdict.js";
 /**
  * The proof rule for a requirement carried by a test in the task's own change ("Rung 1" of the zero-setup design). A pure function: it reads no file, no store and no clock.
@@ -54,6 +54,11 @@ export interface TestRequirementClaim {
     keepsBehaviour?: boolean | undefined;
     /** `keepsBehaviour` holds although the plan predicted a linked check would FAIL on the unchanged code: the requirement says behaviour stays the same, and that check was measured passing there (the plan's prediction was wrong, not the test). Said on the verdict. */
     predictionWrong?: boolean | undefined;
+    /**
+     * Batch P (P3, owner D3, C3d): the keep reading came from the planner's `keep` tag, not the words. The words' veto (`asksForNewBehaviour`: "as they do NOW") is then not applied here: the proof table reads a tagged plan twice and keeps
+     * this reading's Proven only where the independent reviewer read the requirement as `keep` too (`proof-table.ts` `ruleVerdictsOf`), else the words' strict reading stands.
+     */
+    keepTagged?: true | undefined;
     /** The plan says no check can prove the requirement and a person judges it from before and after pictures (`noCheck` kind `appearance`), or only a page check of its own can prove it, and no check or test of the plan names it directly (`judgedOnlyFromPictures`, proof-table.ts). With no pictures, a visual test that does not name it reads "couldn't check: no pictures", not a fault of the test. */
     judgedFromPictures?: boolean | undefined;
     /**
@@ -141,7 +146,41 @@ export interface TestRequirementInput {
     reviewPending?: boolean | undefined;
     /** The browser run took no picture for this code (its pack says why). Only changes how a requirement that is judged from pictures reads (`judgedFromPictures`). */
     noPictures?: boolean | undefined;
+    /**
+     * Batch P (P2, DEEP-DIVE-PROVEN-RATE C3b/C3c): TESTPROOF's control runs (C: the ORIGINAL code with its OWN tests, read per test beside head's own report H), under the plan's check ids (`testRequirementControlRunsOf`). Read only for a
+     * requirement to keep (`keepShownByControl`); never for any other requirement, and never as a proof without the review.
+     */
+    controlRuns?: readonly TestRequirementControlRun[] | undefined;
 }
+/** One control run under the plan's check id: the parts of `TestProofControlRun` the keep reading uses. */
+export type TestRequirementControlRun = Pick<TestProofControlRun, "after" | "tests" | "keptPassed" | "controlFailedCount" | "unrelatedFailuresSameOnHead" | "regressedCount"> & {
+    checkId: string;
+};
+/** The proof's control runs under the plan's check ids (`planCheckIdOf` maps `readiness:<n>`); a run whose check id does not map is left out (it speaks for no check of the plan). */
+export declare function testRequirementControlRunsOf(runs: ReadonlyArray<Omit<TestRequirementControlRun, "checkId"> & {
+    checkId: string;
+}> | undefined, planCheckIdOf: (checkId: string) => string | undefined): TestRequirementControlRun[];
+/**
+ * C3b: what ONE control run says of a requirement to keep. `shown`: the run's reports were both read and trusted (`tests` "read"), C PASSED as a whole, and at least one test id passed in C AND in H, in no test file the change touched
+ * (`keptPassed`, P1), and, for a requirement with plan links to its own tests, one the links name. That is "the old code with its own tests passed these tests, and head passes the very same tests": the behaviour is shown unchanged (still
+ * behind the review). `not_shown`: the trusted reports show some of the ORIGINAL code's own tests of this check failing there (and not the same failures on head, D5), or a test that passed there failing on head (`regressedCount`): the
+ * behaviour was not passing today, or head changed it, so it is never
+ * shown unchanged. Undefined: the run says nothing (no trusted per-test report, a timeout, an unknown end, no shared passing test, failures that are the same on head): the check is read from TESTPROOF's items as before.
+ */
+export type ControlKeepReading = {
+    shown: true;
+    tests: string[];
+} | {
+    shown: false;
+};
+export declare function controlKeepReadingOf(run: TestRequirementControlRun, links: readonly string[] | undefined): ControlKeepReading | undefined;
+/**
+ * The control reading of one plan check for one requirement to keep, over every control run mapped to it: `not_shown` if any run shows it so, `shown` only when every run that says anything shows it (with the tests of all of them),
+ * else undefined. The one function the rule (`measuredVerdict`), the proof table and the review's inputs (`test-review-run.ts`) read, so they never disagree on which checks a keep requirement is shown by.
+ */
+export declare function keepShownByControl(controlRuns: readonly TestRequirementControlRun[] | undefined, checkId: string, links: readonly string[] | undefined): ControlKeepReading | undefined;
+/** The plan checks some trusted control run shows a requirement to keep by (`keepShownByControl` with no link): what the proof table adds to "passed on the unchanged code" for a requirement the rule has PROVEN to keep (after the review). */
+export declare const controlKeptChecksOf: (controlRuns: readonly TestRequirementControlRun[] | undefined) => Set<string>;
 export interface TestRequirementVerdict {
     claimId: string;
     result: TestRequirementResult;
@@ -154,6 +193,8 @@ export interface TestRequirementVerdict {
 }
 /** The sentence of a verdict: the fixed one, and for a review that failed, the reviewer's own one line. */
 export declare function testRequirementSentence(verdict: Pick<TestRequirementVerdict, "reason" | "review">): string;
+/** `keepsOf`, for the review's inputs (`test-review-run.ts`): kept tests are sent only for a requirement the rule itself reads as one to keep, so the review never judges tests the rule does not read the row from. */
+export declare const ruleReadsAsKeep: (claim: Pick<TestRequirementClaim, "keepsBehaviour" | "text" | "keepTagged">) => boolean;
 /** Whether a test id (`file::name`) is one a plan link names: the same id, a test file, or a test name (a file link may be a path suffix). */
 export declare function testMatchesLink(testId: string, link: string): boolean;
 /**

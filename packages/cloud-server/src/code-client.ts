@@ -119,6 +119,30 @@ export const codeWritesSent = (session: CodeSession): number => writesSent.get(s
  */
 const writesAnswered = new WeakMap<CodeSession, number>();
 export const codeWritesAnswered = (session: CodeSession): number => writesAnswered.get(session) ?? 0;
+/**
+ * E2E-C alarm 1 (beta 2026-12-16): Code's access check (asked before every page) failed with its own internal words ("company read limit exceeded", a 400) and every page showed them as a
+ * crash. A failure of the access check that is not a refusal of the person (401, 403) and not the busy answer (429) is Cloud's own retryable 503 in plain words, with the existing public
+ * code (no new code or field); Code's status and error code go to the log, never to the page. Still a CodeError, so every route that already handles Code's failures keeps doing so.
+ */
+export const ACCESS_CHECK_UNAVAILABLE_WORDS = "Rovara couldn't check your access just now. Try again in a moment.";
+export class AccessCheckUnavailable extends CodeError {
+  constructor() { super(503, { error: { code: "RUNTIME_UNAVAILABLE", message: ACCESS_CHECK_UNAVAILABLE_WORDS } }); }
+}
+export const isAccessCheckUnavailable = (error: unknown): error is AccessCheckUnavailable => error instanceof AccessCheckUnavailable;
+const errorCodeOf = (body: unknown): unknown => body !== null && typeof body === "object" ? (body as { error?: { code?: unknown } }).error?.code : undefined;
+/**
+ * Whether a failed access check is shown as Cloud's own retryable answer: anything but a refusal of the person (401, 403), Code not serving the route (404, 501: routes word that
+ * "not connected"), the busy answer (429), or a 503 RUNTIME_UNAVAILABLE, which is already retryable and plain (Code's "could not reach AWS", Cloud's own "your sign-in is being
+ * renewed") and keeps its words.
+ */
+const KEPT_ACCESS_CHECK_STATUSES: ReadonlySet<number> = new Set([401, 403, 404, 429, 501]);
+const accessCheckFailureIsUnavailable = (error: CodeError): boolean =>
+  error.status >= 400 && !KEPT_ACCESS_CHECK_STATUSES.has(error.status) && !(error.status === 503 && errorCodeOf(error.body) === "RUNTIME_UNAVAILABLE");
+const accessCheckUnavailable = (error: CodeError): AccessCheckUnavailable => {
+  const code = errorCodeOf(error.body);
+  console.log(JSON.stringify({ event: "cloud.access_check_unavailable", status: error.status, code: typeof code === "string" && /^[A-Z_]{1,64}$/u.test(code) ? code : undefined }));
+  return new AccessCheckUnavailable();
+};
 /** Internal classification: adapters must not turn this locally generated result into a Code refusal. */
 class CodeOutcomeUnknown extends CodeError { readonly outcomeUnknown = true; }
 /** A write Code accepted (a 2xx) without a body: the outcome is still "unknown" to a route that needs Code's answer, but a route whose next read shows the result (the task view's action door) may say "done" and read again. */
@@ -419,7 +443,10 @@ export class CodeClient {
    */
   async access(session: CodeSession, options: { cache?: boolean } = {}): Promise<CodeAccess> {
     const key = taskListKey(session, "/v1/dev/access");
-    const read = () => this.json<CodeAccess>(session, "/v1/dev/access", { method: "POST", body: {} });
+    const read = async () => {
+      try { return await this.json<CodeAccess>(session, "/v1/dev/access", { method: "POST", body: {} }); }
+      catch (error) { throw error instanceof CodeError && !isCodeOutcomeUnknown(error) && !isAccessCheckUnavailable(error) && accessCheckFailureIsUnavailable(error) ? accessCheckUnavailable(error) : error; }
+    };
     let access: CodeAccess;
     if (key === undefined) access = await read();
     else if (options.cache === true) {

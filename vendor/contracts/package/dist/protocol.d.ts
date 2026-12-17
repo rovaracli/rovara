@@ -4576,6 +4576,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         workflowFix: z.ZodOptional<z.ZodObject<{
             source: z.ZodEnum<{
                 conflict: "conflict";
+                tests: "tests";
                 ci: "ci";
                 feedback: "feedback";
             }>;
@@ -4750,8 +4751,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                 id: z.ZodString;
                 version: z.ZodNumber;
                 type: z.ZodEnum<{
-                    fact: "fact";
                     convention: "convention";
+                    fact: "fact";
                     pitfall: "pitfall";
                     procedure: "procedure";
                     preference: "preference";
@@ -4774,8 +4775,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             priorLoaded: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 type: z.ZodEnum<{
-                    fact: "fact";
                     convention: "convention";
+                    fact: "fact";
                     pitfall: "pitfall";
                     procedure: "procedure";
                     preference: "preference";
@@ -4921,8 +4922,8 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
                     id: z.ZodString;
                     version: z.ZodOptional<z.ZodNumber>;
                     subtype: z.ZodOptional<z.ZodEnum<{
-                        fact: "fact";
                         convention: "convention";
+                        fact: "fact";
                         pitfall: "pitfall";
                         procedure: "procedure";
                         preference: "preference";
@@ -7099,6 +7100,7 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         workflowFix: z.ZodOptional<z.ZodObject<{
             source: z.ZodEnum<{
                 conflict: "conflict";
+                tests: "tests";
                 ci: "ci";
                 feedback: "feedback";
             }>;

@@ -51,6 +51,7 @@ export declare const REASON_WORDS: {
     readonly fixConflict: "Rovara is resolving a conflict with the base branch";
     readonly fixFeedback: "Rovara is fixing the review comments";
     readonly fixReview: "Rovara is fixing what the review found";
+    readonly fixTests: "Rovara is strengthening a test the review said does not check its requirement";
     readonly waitMachine: "No machine is free; Rovara will try again";
     readonly waitRateLimit: "The AI provider is limiting requests; Rovara will try again";
     readonly waitAllowance: "The daily allowance is used up; the work goes on when it resets";

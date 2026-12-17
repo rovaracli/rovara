@@ -92,6 +92,8 @@ export interface RovaraCheckPayload {
     summary: string;
     text: string;
 }
+/** The Check's title while a test review of the head's proof is still pending (in progress, never a result). */
+export declare const CHECKING_TESTS_TITLE = "Rovara is still checking the tests";
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
 export declare const CHECK_STILL_RUNNING_WORDS = "Still running: this is what Rovara's own checks showed so far. The result is not final.";
 /** The merge standing of a head's proof as the Check takes it (`rovaraProofOf`). */

@@ -21,7 +21,7 @@
 //     serves a route, its fixed unknown-route 404 reads "isn't available on this Rovara yet" (501 NOT_ON_CODE_YET).
 // cloud-server takes no package dependency, so the shapes are checked here by hand against Code's contract (project-setup-status.ts on #841, setup-run-routes.ts on #844).
 import { EnvironmentViewReaderSchema } from "@agentx/contracts";
-import { isCodeOutcomeUnknown, CodeError, SignInEnded } from "./code-client.js";
+import { isAccessCheckUnavailable, isCodeOutcomeUnknown, CodeError, SignInEnded } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
 import { agentAiConnected } from "./agent-ai-presence.js";
 import { companyCaller, refused } from "./company-caller.js";
@@ -251,7 +251,8 @@ async function scope(context: RouteContext): Promise<{ project: string; companyI
   try {
     who = await companyCaller(context);
   } catch (error) {
-    if (isCodeOutcomeUnknown(error)) return { refusal: { status: error.status, body: error.body } };
+    // E2E-C alarm 1: the access check itself failed: its own plain, retryable answer, never "setup couldn't be read".
+    if (isCodeOutcomeUnknown(error) || isAccessCheckUnavailable(error)) return { refusal: { status: error.status, body: error.body } };
     if (error instanceof CodeError) return { refusal: A.unavailable };
     throw error;
   }

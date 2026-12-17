@@ -49,8 +49,8 @@ export declare const LessonAreasAnswerSchema: z.ZodObject<{
             id: z.ZodString;
             version: z.ZodNumber;
             type: z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";
@@ -184,8 +184,8 @@ export declare const TeamLessonRowSchema: z.ZodObject<{
     lessonId: z.ZodString;
     version: z.ZodNumber;
     type: z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -211,8 +211,8 @@ export declare const TeamLessonsAnswerSchema: z.ZodObject<{
         lessonId: z.ZodString;
         version: z.ZodNumber;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";

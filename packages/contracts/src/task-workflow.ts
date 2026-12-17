@@ -727,6 +727,13 @@ export const WorkflowDoubtedCheckSchema = z.object({
   label: z.string().min(1).max(80),
   text: z.string().min(1).max(500),
   claimId: z.string().min(1).max(64).optional(),
+  /**
+   * Batch P (P3, owner D1): what the doubt is about, as the plan check typed it. `cannot_prove`: the check cannot show the claims in `claimIds`; `broken`: it will not run. A `convention` point is never stored here (it stays a plan note).
+   * Absent (an older row, or a point the plan check did not type): read as `cannot_prove` for every claim of the check. Shape only here.
+   */
+  type: z.enum(["cannot_prove", "broken"]).optional(),
+  /** With `cannot_prove`: the only claims the doubt is about. Absent or empty: every claim the check carries. */
+  claimIds: z.array(z.string().min(1).max(64)).max(32).optional(),
 }).strict();
 export type WorkflowDoubtedCheck = z.infer<typeof WorkflowDoubtedCheckSchema>;
 

@@ -1356,8 +1356,22 @@ export declare const WorkflowDoubtedCheckSchema: z.ZodObject<{
     label: z.ZodString;
     text: z.ZodString;
     claimId: z.ZodOptional<z.ZodString>;
+    type: z.ZodOptional<z.ZodEnum<{
+        cannot_prove: "cannot_prove";
+        broken: "broken";
+    }>>;
+    claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
 export type WorkflowDoubtedCheck = z.infer<typeof WorkflowDoubtedCheckSchema>;
+/** The plan-check doubt types a point may carry (P3, owner D1). `convention` is a note only; the other two are stored doubts (`WorkflowDoubtedCheck.type`). */
+export declare const PLAN_CHECK_DOUBT_TYPES: readonly ["cannot_prove", "convention", "broken"];
+export type PlanCheckDoubtType = (typeof PLAN_CHECK_DOUBT_TYPES)[number];
+/** One untrusted doubt as the proof reads it: the check, and the claims it is about (undefined: every claim the check carries). */
+export interface UntrustedDoubt {
+    checkId: string;
+    claimIds?: readonly string[] | undefined;
+    text: string;
+}
 export declare const WorkflowCheckPolicySchema: z.ZodObject<{
     required: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -1434,6 +1448,11 @@ export declare const WorkflowCheckPolicySchema: z.ZodObject<{
         label: z.ZodString;
         text: z.ZodString;
         claimId: z.ZodOptional<z.ZodString>;
+        type: z.ZodOptional<z.ZodEnum<{
+            cannot_prove: "cannot_prove";
+            broken: "broken";
+        }>>;
+        claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>>;
     disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
         checkId: z.ZodString;
@@ -1454,6 +1473,11 @@ export declare function workflowSelectedChecks(policy: WorkflowCheckPolicy | und
  */
 export declare function withoutCheckMarks<T extends Pick<WorkflowCheckPolicy, "doubted" | "disputed" | "trustedDoubtedIds">>(policy: T, removed: ReadonlySet<string>): T;
 /** The ids of the doubted checks no person trusted: these run and are shown with the doubt, but are not counted as proof. */
+/**
+ * The doubts no person trusted, each with its scope (P3, owner D1): a typed `cannot_prove` doubt that names claims applies to those claims only; any other doubt (untyped, `broken`, or naming no claim) applies to every claim the
+ * check carries. The trust tick still lifts a doubt whole.
+ */
+export declare function untrustedDoubtsOf(policy: Pick<WorkflowCheckPolicy, "doubted" | "trustedDoubtedIds"> | undefined): UntrustedDoubt[];
 export declare function untrustedDoubtedCheckIds(policy: Pick<WorkflowCheckPolicy, "doubted" | "trustedDoubtedIds"> | undefined): string[];
 /**
  * The words every surface says of a doubted check (web, Slack, Linear read this one sentence). Fixed frame; the check's label and the plan check's point are cut and on one line.
@@ -1919,6 +1943,11 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
             label: z.ZodString;
             text: z.ZodString;
             claimId: z.ZodOptional<z.ZodString>;
+            type: z.ZodOptional<z.ZodEnum<{
+                cannot_prove: "cannot_prove";
+                broken: "broken";
+            }>>;
+            claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>>;
         disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
             checkId: z.ZodString;
@@ -2783,6 +2812,12 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
                     should_fix: "should_fix";
                     note: "note";
                 }>>;
+                doubt: z.ZodOptional<z.ZodEnum<{
+                    cannot_prove: "cannot_prove";
+                    convention: "convention";
+                    broken: "broken";
+                }>>;
+                claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
             model: z.ZodObject<{
                 provider: z.ZodString;
@@ -3377,6 +3412,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         ci: z.ZodNumber;
         conflict: z.ZodNumber;
         feedbackAuto: z.ZodNumber;
+        tests: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>;
     secondReviewBlock: z.ZodOptional<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -3393,6 +3429,7 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
     }, z.core.$strict>>;
     fixSource: z.ZodOptional<z.ZodEnum<{
         conflict: "conflict";
+        tests: "tests";
         ci: "ci";
         feedback: "feedback";
     }>>;
@@ -3738,6 +3775,11 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
             label: z.ZodString;
             text: z.ZodString;
             claimId: z.ZodOptional<z.ZodString>;
+            type: z.ZodOptional<z.ZodEnum<{
+                cannot_prove: "cannot_prove";
+                broken: "broken";
+            }>>;
+            claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>>;
         disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
             checkId: z.ZodString;
@@ -4602,6 +4644,12 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
                     should_fix: "should_fix";
                     note: "note";
                 }>>;
+                doubt: z.ZodOptional<z.ZodEnum<{
+                    cannot_prove: "cannot_prove";
+                    convention: "convention";
+                    broken: "broken";
+                }>>;
+                claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
             model: z.ZodObject<{
                 provider: z.ZodString;
@@ -5196,6 +5244,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         ci: z.ZodNumber;
         conflict: z.ZodNumber;
         feedbackAuto: z.ZodNumber;
+        tests: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>;
     secondReviewBlock: z.ZodOptional<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -5212,6 +5261,7 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
     }, z.core.$strict>>;
     fixSource: z.ZodOptional<z.ZodEnum<{
         conflict: "conflict";
+        tests: "tests";
         ci: "ci";
         feedback: "feedback";
     }>>;

@@ -43,8 +43,8 @@ export declare const KnowledgeUnitSchema: z.ZodObject<{
     id: z.ZodString;
     version: z.ZodOptional<z.ZodNumber>;
     subtype: z.ZodOptional<z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -134,8 +134,8 @@ export declare const KnowledgeContextSchema: z.ZodObject<{
             id: z.ZodString;
             version: z.ZodOptional<z.ZodNumber>;
             subtype: z.ZodOptional<z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";

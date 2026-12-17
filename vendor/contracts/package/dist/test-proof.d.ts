@@ -93,8 +93,10 @@ export type TestProofWeakening = z.infer<typeof TestProofWeakeningSchema>;
  * a requirement such a test carries reads "not checked, review pending", never Proven. A proof with no stamp is from before the rules (a task verified earlier) and keeps the reading it always had.
  * 3 (ONE-PROOF-PATH P3): "fails without the change" is read from the runner's own report and a control run of the original code, not from output text (`failed_on_old`, `needs_change_to_load`, `old_code_does_not_build`). A review kept under an
  * older version for a proof of a newer one was asked about a different measurement: it is not read, and is asked again (`test-review-run.ts`).
+ * 4 (Batch P): a requirement to keep is read from the control run C beside head per test (`controlRuns`, P1/P2, with `regressedCount`), BH reads in B's place when only the build differs (P1, C5), a new test's assertion beside unrelated
+ * old-suite failures counts (D5), the planner's keep tag and the reviewer's own kind are read (P3), and a new test's snapshot is laid over B. Reviews kept under 3 were asked about other readings: they are asked again.
  */
-export declare const PROOF_RULES_VERSION = 3;
+export declare const PROOF_RULES_VERSION = 4;
 /**
  * The first rules version under which a requirement a Rovara-written test carries needs the independent review (Rung 1). A proof stamped with THIS or any later version is read with the rules live; only a proof stamped below it (or not at
  * all) keeps the older reading. Never compare a stamp with `PROOF_RULES_VERSION` for this: a bump of the rules must never turn the review off for proofs written under an earlier version of them.
@@ -149,6 +151,44 @@ export declare const TestProofOriginalRunSchema: z.ZodObject<{
     }, z.core.$strict>>;
 }, z.core.$strict>;
 export type TestProofOriginalRun = z.infer<typeof TestProofOriginalRunSchema>;
+/**
+ * Batch P, P1 (DEEP-DIVE-PROVEN-RATE C3b, C5, D5): per compared check, the control run C (the original code with its OWN tests) read per test beside head's own report H. Facts only: the broker's keep reading picks the checks a keep
+ * requirement links to. The lists are filled only when `tests` is "read" (both reports trusted and complete for the statuses listed). `keptPassed`: tests that passed in C and in H and are in no test file the change touched.
+ * `controlFailed`: C's own failing tests (the per-test C report). `regressedCount`: tests that passed in C and failed in H. `unrelatedFailuresSameOnHead` (D5): C's command run on head failed on exactly the same tests with the same statuses. See one-plan-1210/BATCH-P-FIELDS.md.
+ */
+export declare const TEST_PROOF_CONTROL_RUNS_MAX = 64;
+export declare const TEST_PROOF_CONTROL_IDS_MAX = 100;
+export declare const TestProofControlRunSchema: z.ZodObject<{
+    checkId: z.ZodString;
+    command: z.ZodEnum<{
+        check: "check";
+        planned: "planned";
+    }>;
+    after: z.ZodEnum<{
+        unknown: "unknown";
+        failed: "failed";
+        passed: "passed";
+        not_run: "not_run";
+        timed_out: "timed_out";
+    }>;
+    exitCode: z.ZodNullable<z.ZodNumber>;
+    tests: z.ZodEnum<{
+        read: "read";
+        no_control_report: "no_control_report";
+        no_head_report: "no_head_report";
+        report_cut: "report_cut";
+        not_trusted: "not_trusted";
+    }>;
+    keptPassed: z.ZodArray<z.ZodString>;
+    keptPassedCount: z.ZodNumber;
+    controlPassedCount: z.ZodNumber;
+    headPassedCount: z.ZodNumber;
+    controlFailed: z.ZodArray<z.ZodString>;
+    controlFailedCount: z.ZodNumber;
+    unrelatedFailuresSameOnHead: z.ZodOptional<z.ZodLiteral<true>>;
+    regressedCount: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>;
+export type TestProofControlRun = z.infer<typeof TestProofControlRunSchema>;
 /** What the WORKER writes (strict). */
 export declare const TestProofWriteSchema: z.ZodObject<{
     scriptedReplies: z.ZodOptional<z.ZodPipe<z.ZodUnknown, z.ZodArray<z.ZodObject<{
@@ -214,6 +254,37 @@ export declare const TestProofWriteSchema: z.ZodObject<{
             }, z.core.$strict>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>>;
+    controlRuns: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        command: z.ZodEnum<{
+            check: "check";
+            planned: "planned";
+        }>;
+        after: z.ZodEnum<{
+            unknown: "unknown";
+            failed: "failed";
+            passed: "passed";
+            not_run: "not_run";
+            timed_out: "timed_out";
+        }>;
+        exitCode: z.ZodNullable<z.ZodNumber>;
+        tests: z.ZodEnum<{
+            read: "read";
+            no_control_report: "no_control_report";
+            no_head_report: "no_head_report";
+            report_cut: "report_cut";
+            not_trusted: "not_trusted";
+        }>;
+        keptPassed: z.ZodArray<z.ZodString>;
+        keptPassedCount: z.ZodNumber;
+        controlPassedCount: z.ZodNumber;
+        headPassedCount: z.ZodNumber;
+        controlFailed: z.ZodArray<z.ZodString>;
+        controlFailedCount: z.ZodNumber;
+        unrelatedFailuresSameOnHead: z.ZodOptional<z.ZodLiteral<true>>;
+        regressedCount: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>>>;
+    readOnHeadBuild: z.ZodOptional<z.ZodArray<z.ZodString>>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;
@@ -338,6 +409,37 @@ export declare const TestProofSchema: z.ZodObject<{
             }, z.core.$strict>>;
         }, z.core.$strict>>;
     }, z.core.$strip>>>>;
+    controlRuns: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodObject<{
+        checkId: z.ZodString;
+        command: z.ZodEnum<{
+            check: "check";
+            planned: "planned";
+        }>;
+        after: z.ZodEnum<{
+            unknown: "unknown";
+            failed: "failed";
+            passed: "passed";
+            not_run: "not_run";
+            timed_out: "timed_out";
+        }>;
+        exitCode: z.ZodNullable<z.ZodNumber>;
+        tests: z.ZodEnum<{
+            read: "read";
+            no_control_report: "no_control_report";
+            no_head_report: "no_head_report";
+            report_cut: "report_cut";
+            not_trusted: "not_trusted";
+        }>;
+        keptPassed: z.ZodArray<z.ZodString>;
+        keptPassedCount: z.ZodNumber;
+        controlPassedCount: z.ZodNumber;
+        headPassedCount: z.ZodNumber;
+        controlFailed: z.ZodArray<z.ZodString>;
+        controlFailedCount: z.ZodNumber;
+        unrelatedFailuresSameOnHead: z.ZodOptional<z.ZodLiteral<true>>;
+        regressedCount: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>>>>;
+    readOnHeadBuild: z.ZodCatch<z.ZodOptional<z.ZodArray<z.ZodString>>>;
     schemaVersion: z.ZodLiteral<1>;
     proofRules: z.ZodOptional<z.ZodNumber>;
     candidateDigest: z.ZodString;

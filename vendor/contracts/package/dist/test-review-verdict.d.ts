@@ -47,6 +47,16 @@ export declare const TestReviewVerdictSchema: z.ZodObject<{
         pass: z.ZodBoolean;
         reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
     }, z.core.$strict>;
+    kind: z.ZodOptional<z.ZodEnum<{
+        detail: "detail";
+        behaviour: "behaviour";
+        keep: "keep";
+        "file-text": "file-text";
+    }>>;
+    doubt: z.ZodOptional<z.ZodObject<{
+        pass: z.ZodBoolean;
+        reason: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export type TestReviewVerdict = z.infer<typeof TestReviewVerdictSchema>;
 /**

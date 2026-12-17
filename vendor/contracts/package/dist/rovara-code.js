@@ -38,6 +38,8 @@ export const DURATION_HISTORY_SIZE = 20;
 export const DURATION_MIN_SAMPLES = 5;
 export const PARALLEL_PARTS_MAX = 3;
 export const CI_FIX_ROUNDS_MAX = 3;
+/** P6 (C9): the builder gets ONE round per task to strengthen a test the independent review said does not check its requirement. Never more: a test that still fails review stays not proven. */
+export const TEST_STRENGTHEN_ROUNDS_MAX = 1;
 /**
  * The range of the STORED count of conflict fix rounds (`fixRounds.conflict`): unchanged since before PR-SYNC-3, so an older release reads every workflow a newer one stores. The count saturates here; it is no longer a limit
  * (conflict fixes stop on no progress, core/branch-sync/conflict-progress.ts). The hidden backstop is `CONFLICT_ROUNDS_BACKSTOP`, counted from the tracking row's conflict history.
@@ -240,7 +242,9 @@ export const PlanCritiqueSchema = z
     points: z
         .array(z.object({ id: z.string().min(1).max(32), severity: z.enum(["blocking", "note"]), text: z.string().min(1).max(500), claimId: z.string().min(1).max(64).optional(),
         /** The proposed check the point is about (its id in the plan, such as `proposed-2`); a blocking point that names one flags that check (D3), whatever the model's rating. */
-        checkId: z.string().min(1).max(64).optional(), scale: FindingScaleSchema.optional() }).strict())
+        checkId: z.string().min(1).max(64).optional(), scale: FindingScaleSchema.optional(),
+        /** P3 (owner D1): what a point about a check doubts: it cannot show some claims (`cannot_prove`, with `claimIds`), a placement or style point (`convention`, a note that never touches proof), or it will not run (`broken`). */
+        doubt: z.enum(["cannot_prove", "convention", "broken"]).optional(), claimIds: z.array(z.string().min(1).max(64)).max(32).optional() }).strict())
         .max(PLAN_CRITIC_POINTS_MAX),
     // A stored critique is read leniently: a company name this build does not know reads as "other" rather than failing the whole workflow snapshot (a rollback must never strand a task).
     model: ModelIdentifierSchema.extend({ company: z.preprocess((value) => (typeof value === "string" && !MODEL_COMPANIES.includes(value) ? "other" : value), ModelCompanySchema) }).strict(),
@@ -266,9 +270,13 @@ export const CRITIC_NOT_CHECKED_LINE = "Plan check unavailable: this plan was no
 export const RiskAssessmentSchema = z
     .object({ level: z.enum(["low", "medium", "high"]), reasons: z.array(z.string().min(1).max(200)).max(8), candidateDigest: Sha256Schema })
     .strict();
-export const FixSourceSchema = z.enum(["feedback", "ci", "conflict"]);
+export const FixSourceSchema = z.enum(["feedback", "ci", "conflict", "tests"]);
 export const WorkflowFixRoundsSchema = z
-    .object({ ci: CountSchema.max(CI_FIX_ROUNDS_MAX), conflict: CountSchema.max(CONFLICT_ROUNDS_MAX), feedbackAuto: CountSchema.max(FEEDBACK_AUTO_ROUNDS_MAX) })
+    .object({
+    ci: CountSchema.max(CI_FIX_ROUNDS_MAX), conflict: CountSchema.max(CONFLICT_ROUNDS_MAX), feedbackAuto: CountSchema.max(FEEDBACK_AUTO_ROUNDS_MAX),
+    /** P6 (C9): the builder's strengthening round after the independent test review said a test does not check its requirement. Written only once a round has started: a workflow that never had one keeps exactly the shape it always had, and reads as 0. */
+    tests: CountSchema.max(TEST_STRENGTHEN_ROUNDS_MAX).optional(),
+})
     .strict();
 /** Which fix a coding run is, sent with an IMPLEMENT run (worker feature "task.workflowFix"): the run changes a pull request that is already open. */
 export const WorkflowFixPayloadSchema = z.object({

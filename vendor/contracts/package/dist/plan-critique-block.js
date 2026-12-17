@@ -3,6 +3,7 @@
 // point is redacted, put on one line and cut, the points are counted, and the result can only be advice. It has no way to say "approve".
 import { PLAN_CRITIC_POINTS_MAX } from "./rovara-code.js";
 import { redactText } from "./redaction.js";
+import { PLAN_CHECK_DOUBT_TYPES } from "./task-workflow.js";
 import { lastFencedBlock } from "./workflow-proposed-checks.js";
 export const PLAN_CRITIQUE_INFO_STRING = "rovara-plan-critique";
 /** The most characters of one point. */
@@ -18,6 +19,13 @@ const PLAIN_CLAIM_ID = /^[1-9][0-9]{0,2}(\.[1-9][0-9]{0,2}){0,2}$/u;
 export const PLAIN_CHECK_ID = /^[a-z][a-z0-9_-]{0,63}$/u;
 /** A point's reference to a claim or a check, kept only when it is written the plain way. */
 const plainRef = (key, value, plain) => (typeof value === "string" && plain.test(value) ? { [key]: value } : {});
+/** A point's doubt type, kept only when it is one of the three, with its plain claim ids (unique, at most 32); an unknown type is left out (the point reads untyped: the safe default). */
+function doubtOf(doubt, claimIds) {
+    if (typeof doubt !== "string" || !PLAN_CHECK_DOUBT_TYPES.includes(doubt))
+        return {};
+    const ids = Array.isArray(claimIds) ? [...new Set(claimIds.filter((value) => typeof value === "string" && PLAIN_CLAIM_ID.test(value)))].slice(0, 32) : [];
+    return { doubt: doubt, ...(ids.length === 0 ? {} : { claimIds: ids }) };
+}
 function oneLine(value) {
     const flat = redactText(value).replace(BIDI_CONTROLS, "").replace(CONTROL_CHARACTERS, " ").replace(/\s+/gu, " ").trim();
     const characters = Array.from(flat);
@@ -50,7 +58,7 @@ export function readPlanCritique(answer) {
     for (const [index, entry] of (Array.isArray(points) ? points : []).entries()) {
         if (typeof entry !== "object" || entry === null || Array.isArray(entry))
             continue;
-        const { id, severity, text, claimId, checkId } = entry;
+        const { id, severity, text, claimId, checkId, doubt, claimIds } = entry;
         if ((severity !== "blocking" && severity !== "note") || typeof text !== "string")
             continue;
         const clean = oneLine(text);
@@ -58,7 +66,7 @@ export function readPlanCritique(answer) {
             continue;
         kept.push({
             id: typeof id === "string" && PLAIN_ID.test(id) ? id : `p${index + 1}`, severity, text: clean,
-            ...plainRef("claimId", claimId, PLAIN_CLAIM_ID), ...plainRef("checkId", checkId, PLAIN_CHECK_ID),
+            ...plainRef("claimId", claimId, PLAIN_CLAIM_ID), ...plainRef("checkId", checkId, PLAIN_CHECK_ID), ...doubtOf(doubt, claimIds),
         });
     }
     const ordered = [...kept.filter((entry) => entry.severity === "blocking"), ...kept.filter((entry) => entry.severity === "note")];

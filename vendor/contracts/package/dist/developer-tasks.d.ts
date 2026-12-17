@@ -664,6 +664,11 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                 label: z.ZodString;
                 text: z.ZodString;
                 claimId: z.ZodOptional<z.ZodString>;
+                type: z.ZodOptional<z.ZodEnum<{
+                    cannot_prove: "cannot_prove";
+                    broken: "broken";
+                }>>;
+                claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>>;
             disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 checkId: z.ZodString;
@@ -1528,6 +1533,12 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
                         should_fix: "should_fix";
                         note: "note";
                     }>>;
+                    doubt: z.ZodOptional<z.ZodEnum<{
+                        cannot_prove: "cannot_prove";
+                        convention: "convention";
+                        broken: "broken";
+                    }>>;
+                    claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>>;
                 model: z.ZodObject<{
                     provider: z.ZodString;
@@ -2122,6 +2133,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
             ci: z.ZodNumber;
             conflict: z.ZodNumber;
             feedbackAuto: z.ZodNumber;
+            tests: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>;
         secondReviewBlock: z.ZodOptional<z.ZodObject<{
             candidateDigest: z.ZodString;
@@ -2138,6 +2150,7 @@ export declare const DeveloperTaskViewSchema: z.ZodObject<{
         }, z.core.$strict>>;
         fixSource: z.ZodOptional<z.ZodEnum<{
             conflict: "conflict";
+            tests: "tests";
             ci: "ci";
             feedback: "feedback";
         }>>;
