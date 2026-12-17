@@ -31,6 +31,8 @@ export declare const DURATION_HISTORY_SIZE = 20;
 export declare const DURATION_MIN_SAMPLES = 5;
 export declare const PARALLEL_PARTS_MAX = 3;
 export declare const CI_FIX_ROUNDS_MAX = 3;
+/** P6 (C9): the builder gets ONE round per task to strengthen a test the independent review said does not check its requirement. Never more: a test that still fails review stays not proven. */
+export declare const TEST_STRENGTHEN_ROUNDS_MAX = 1;
 /**
  * The range of the STORED count of conflict fix rounds (`fixRounds.conflict`): unchanged since before PR-SYNC-3, so an older release reads every workflow a newer one stores. The count saturates here; it is no longer a limit
  * (conflict fixes stop on no progress, core/branch-sync/conflict-progress.ts). The hidden backstop is `CONFLICT_ROUNDS_BACKSTOP`, counted from the tracking row's conflict history.
@@ -302,6 +304,12 @@ export declare const PlanCritiqueSchema: z.ZodObject<{
             should_fix: "should_fix";
             note: "note";
         }>>;
+        doubt: z.ZodOptional<z.ZodEnum<{
+            cannot_prove: "cannot_prove";
+            convention: "convention";
+            broken: "broken";
+        }>>;
+        claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>>;
     model: z.ZodObject<{
         provider: z.ZodString;
@@ -351,6 +359,12 @@ export declare const WorkflowCritiqueSchema: z.ZodObject<{
                 should_fix: "should_fix";
                 note: "note";
             }>>;
+            doubt: z.ZodOptional<z.ZodEnum<{
+                cannot_prove: "cannot_prove";
+                convention: "convention";
+                broken: "broken";
+            }>>;
+            claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>;
         model: z.ZodObject<{
             provider: z.ZodString;
@@ -388,6 +402,7 @@ export declare const RiskAssessmentSchema: z.ZodObject<{
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 export declare const FixSourceSchema: z.ZodEnum<{
     conflict: "conflict";
+    tests: "tests";
     ci: "ci";
     feedback: "feedback";
 }>;
@@ -396,12 +411,14 @@ export declare const WorkflowFixRoundsSchema: z.ZodObject<{
     ci: z.ZodNumber;
     conflict: z.ZodNumber;
     feedbackAuto: z.ZodNumber;
+    tests: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strict>;
 export type WorkflowFixRounds = z.infer<typeof WorkflowFixRoundsSchema>;
 /** Which fix a coding run is, sent with an IMPLEMENT run (worker feature "task.workflowFix"): the run changes a pull request that is already open. */
 export declare const WorkflowFixPayloadSchema: z.ZodObject<{
     source: z.ZodEnum<{
         conflict: "conflict";
+        tests: "tests";
         ci: "ci";
         feedback: "feedback";
     }>;

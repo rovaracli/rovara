@@ -1,3 +1,4 @@
+import { type PlanCheckDoubtType } from "./task-workflow.js";
 export declare const PLAN_CRITIQUE_INFO_STRING = "rovara-plan-critique";
 /** The most characters of one point. */
 export declare const PLAN_CRITIQUE_POINT_MAX_CHARS = 500;
@@ -10,6 +11,10 @@ export interface ReadPlanCritiquePoint {
     claimId?: string;
     /** The proposed check the point is about, by its id in the plan. */
     checkId?: string;
+    /** P3 (owner D1): what a point about a check doubts (`cannot_prove`, `convention`, `broken`). Absent: untyped, read as `cannot_prove` for every claim of the check. */
+    doubt?: PlanCheckDoubtType;
+    /** With `doubt: "cannot_prove"`: the claims the check cannot show (plain claim ids only; others are left out). */
+    claimIds?: string[];
 }
 export type ReadPlanCritique = {
     ok: true;

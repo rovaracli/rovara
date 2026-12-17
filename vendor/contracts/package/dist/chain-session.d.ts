@@ -735,6 +735,11 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                     label: z.ZodString;
                     text: z.ZodString;
                     claimId: z.ZodOptional<z.ZodString>;
+                    type: z.ZodOptional<z.ZodEnum<{
+                        cannot_prove: "cannot_prove";
+                        broken: "broken";
+                    }>>;
+                    claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>>>;
                 disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     checkId: z.ZodString;
@@ -1599,6 +1604,12 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                             should_fix: "should_fix";
                             note: "note";
                         }>>;
+                        doubt: z.ZodOptional<z.ZodEnum<{
+                            cannot_prove: "cannot_prove";
+                            convention: "convention";
+                            broken: "broken";
+                        }>>;
+                        claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
                     }, z.core.$strict>>;
                     model: z.ZodObject<{
                         provider: z.ZodString;
@@ -2193,6 +2204,7 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 ci: z.ZodNumber;
                 conflict: z.ZodNumber;
                 feedbackAuto: z.ZodNumber;
+                tests: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>;
             secondReviewBlock: z.ZodOptional<z.ZodObject<{
                 candidateDigest: z.ZodString;
@@ -2209,6 +2221,7 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             }, z.core.$strict>>;
             fixSource: z.ZodOptional<z.ZodEnum<{
                 conflict: "conflict";
+                tests: "tests";
                 ci: "ci";
                 feedback: "feedback";
             }>>;
@@ -4886,6 +4899,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                            doubt?: ({
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -6096,6 +6116,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     label: string;
                     text: string;
                     claimId?: string | undefined;
+                    type?: "unknown" | "cannot_prove" | "broken" | undefined;
+                    claimIds?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -6890,6 +6912,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         claimId?: string | undefined;
                         checkId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                        doubt?: "unknown" | "cannot_prove" | "convention" | "broken" | undefined;
+                        claimIds?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -7313,6 +7337,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 ci: number;
                 conflict: number;
                 feedbackAuto: number;
+                tests?: number | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -7329,7 +7354,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            fixSource?: "unknown" | "conflict" | "ci" | "feedback" | undefined;
+            fixSource?: "unknown" | "conflict" | "tests" | "ci" | "feedback" | undefined;
             fixProblems?: string[] | undefined;
             ciFixApproved?: string[] | undefined;
             branchSync?: ({
@@ -9282,6 +9307,13 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
+                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                            doubt?: ({
+                                pass: boolean;
+                                reason: string;
+                            } & {
+                                [other: string]: unknown;
+                            }) | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -10492,6 +10524,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     label: string;
                     text: string;
                     claimId?: string | undefined;
+                    type?: "unknown" | "cannot_prove" | "broken" | undefined;
+                    claimIds?: string[] | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -11286,6 +11320,8 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                         claimId?: string | undefined;
                         checkId?: string | undefined;
                         scale?: "unknown" | "must_fix" | "should_fix" | "note" | undefined;
+                        doubt?: "unknown" | "cannot_prove" | "convention" | "broken" | undefined;
+                        claimIds?: string[] | undefined;
                     } & {
                         [other: string]: unknown;
                     })[];
@@ -11709,6 +11745,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 ci: number;
                 conflict: number;
                 feedbackAuto: number;
+                tests?: number | undefined;
             } & {
                 [other: string]: unknown;
             }) | undefined;
@@ -11725,7 +11762,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             } & {
                 [other: string]: unknown;
             }) | undefined;
-            fixSource?: "unknown" | "conflict" | "ci" | "feedback" | undefined;
+            fixSource?: "unknown" | "conflict" | "tests" | "ci" | "feedback" | undefined;
             fixProblems?: string[] | undefined;
             ciFixApproved?: string[] | undefined;
             branchSync?: ({

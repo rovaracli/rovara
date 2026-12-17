@@ -83,6 +83,8 @@ const shortOf = (code, params) => {
         return PAUSED_SHORT;
     if (code === "COMPANY_LIMIT_REACHED" && param(params, "state") === BUDGET_STATE)
         return BUDGET_SHORT;
+    if (code === "INSTALL_FAILED" && param(params, "registry") !== undefined)
+        return "a package registry can't be reached";
     const limit = code === "COMPANY_LIMIT_REACHED" ? spendLimitOf(params) : undefined;
     return limit === undefined ? STOP_SHORT_WORDS[code] : SPEND_LIMIT_SHORT[limit];
 };
@@ -156,7 +158,18 @@ export const STOP_TABLE = {
             return `${who} needs the secret${plural ? "s" : ""} ${names}, and ${plural ? "they aren't" : "it isn't"} set. An admin can add ${plural ? "them" : "it"} in project settings.`;
         },
     },
-    INSTALL_FAILED: { fixer: "requester", action: { whose: "requester" }, cause: () => "Installing the project's dependencies failed, so nothing could be built. Fix the project's setup, then start the step again." },
+    INSTALL_FAILED: {
+        fixer: "requester", action: { whose: "requester" },
+        cause: (p) => {
+            // HO-03: a restore that could not reach its package registry says which registry, and that it is the machines' network that stopped it, never the project's code (`setupNetworkBlockOf`).
+            const registry = param(p, "registry");
+            if (registry !== undefined)
+                return `Rovara could not reach the ${registry} package registry${param(p, "host") === undefined ? "" : ` (${param(p, "host")})`}, so setup could not install the project's dependencies and nothing was built. An admin can allow it in the project's allowed domains, then start the step again.`;
+            return "Installing the project's dependencies failed, so nothing could be built. Fix the project's setup, then start the step again.";
+        },
+        // An admin allows the host; anyone may start the step again once that is done.
+        shape: (p) => (param(p, "registry") === undefined ? undefined : { fixer: "admin", action: button("step.retry", "Try again") }),
+    },
     COMPANY_LIMIT_REACHED: {
         fixer: "owner", action: { whose: "owner" },
         cause: (p) => {

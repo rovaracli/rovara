@@ -13,8 +13,8 @@ export declare const LessonStageSchema: z.ZodEnum<{
 export type LessonStage = z.infer<typeof LessonStageSchema>;
 export declare const LESSON_TYPES: readonly ["fact", "convention", "pitfall", "procedure", "preference", "review_check"];
 export declare const LessonTypeSchema: z.ZodEnum<{
-    fact: "fact";
     convention: "convention";
+    fact: "fact";
     pitfall: "pitfall";
     procedure: "procedure";
     preference: "preference";
@@ -35,8 +35,8 @@ export declare const LearnedLessonSchema: z.ZodObject<{
     id: z.ZodString;
     version: z.ZodNumber;
     type: z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -71,8 +71,8 @@ export declare const LearnedContextSchema: z.ZodObject<{
         id: z.ZodString;
         version: z.ZodNumber;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -95,8 +95,8 @@ export declare const LearnedContextSchema: z.ZodObject<{
     priorLoaded: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";

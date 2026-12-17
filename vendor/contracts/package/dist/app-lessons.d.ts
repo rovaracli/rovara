@@ -106,8 +106,8 @@ export declare const LessonViewSchema: z.ZodObject<{
     id: z.ZodString;
     version: z.ZodNumber;
     type: z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -296,8 +296,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
         id: z.ZodString;
         version: z.ZodNumber;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -425,8 +425,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
         id: z.ZodString;
         version: z.ZodNumber;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -554,8 +554,8 @@ export declare const LessonsViewSchema: z.ZodObject<{
         id: z.ZodString;
         version: z.ZodNumber;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -736,7 +736,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     waiting: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -848,7 +848,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     active: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -960,7 +960,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     removed: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -1126,7 +1126,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     waiting: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -1238,7 +1238,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     active: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -1350,7 +1350,7 @@ export declare const LessonsViewReaderSchema: z.ZodType<{
     removed: ({
         id: string;
         version: number;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         stages: ("unknown" | "IMPLEMENT" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE")[];
         title: string;
         description: string;
@@ -1564,8 +1564,8 @@ export declare const WeeklyRowSchema: z.ZodObject<{
     id: z.ZodString;
     title: z.ZodString;
     type: z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -1600,8 +1600,8 @@ export declare const LessonWeeklySchema: z.ZodObject<{
             id: z.ZodString;
             title: z.ZodString;
             type: z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";
@@ -1632,8 +1632,8 @@ export declare const LessonWeeklySchema: z.ZodObject<{
             id: z.ZodString;
             title: z.ZodString;
             type: z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";
@@ -1669,8 +1669,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1683,8 +1683,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1697,8 +1697,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1711,8 +1711,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1725,8 +1725,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1739,8 +1739,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
         id: z.ZodString;
         title: z.ZodString;
         type: z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -1758,8 +1758,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
             id: z.ZodString;
             title: z.ZodString;
             type: z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";
@@ -1790,8 +1790,8 @@ export declare const LessonsDigestSchema: z.ZodObject<{
             id: z.ZodString;
             title: z.ZodString;
             type: z.ZodEnum<{
-                fact: "fact";
                 convention: "convention";
+                fact: "fact";
                 pitfall: "pitfall";
                 procedure: "procedure";
                 preference: "preference";
@@ -1825,7 +1825,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     top: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1834,7 +1834,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     needsReview: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1843,7 +1843,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     autoApplied: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1852,7 +1852,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     waiting: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1861,7 +1861,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     retired: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1870,7 +1870,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     staleOrRetireProposed: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1884,7 +1884,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
         needLook: ({
             id: string;
             title: string;
-            type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+            type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
             area: string;
             reason: string;
             band?: "unknown" | "measured" | "direct_correction" | "weak_twice" | undefined;
@@ -1901,7 +1901,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
         picks: ({
             id: string;
             title: string;
-            type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+            type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
             area: string;
             reason: string;
             band?: "unknown" | "measured" | "direct_correction" | "weak_twice" | undefined;
@@ -1925,7 +1925,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     top: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1934,7 +1934,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     needsReview: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1943,7 +1943,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     autoApplied: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1952,7 +1952,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     waiting: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1961,7 +1961,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     retired: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1970,7 +1970,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
     staleOrRetireProposed: ({
         id: string;
         title: string;
-        type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+        type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
         tier: 0 | 1 | 2;
         links: string[];
     } & {
@@ -1984,7 +1984,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
         needLook: ({
             id: string;
             title: string;
-            type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+            type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
             area: string;
             reason: string;
             band?: "unknown" | "measured" | "direct_correction" | "weak_twice" | undefined;
@@ -2001,7 +2001,7 @@ export declare const LessonsDigestReaderSchema: z.ZodType<{
         picks: ({
             id: string;
             title: string;
-            type: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check";
+            type: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check";
             area: string;
             reason: string;
             band?: "unknown" | "measured" | "direct_correction" | "weak_twice" | undefined;
@@ -2120,8 +2120,8 @@ export declare const LoadedLessonRowSchema: z.ZodObject<{
     visible: z.ZodBoolean;
     title: z.ZodOptional<z.ZodString>;
     type: z.ZodOptional<z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -2162,8 +2162,8 @@ export declare const LoadedLessonsSchema: z.ZodObject<{
         visible: z.ZodBoolean;
         title: z.ZodOptional<z.ZodString>;
         type: z.ZodOptional<z.ZodEnum<{
-            fact: "fact";
             convention: "convention";
+            fact: "fact";
             pitfall: "pitfall";
             procedure: "procedure";
             preference: "preference";
@@ -2194,7 +2194,7 @@ export declare const LoadedLessonsReaderSchema: z.ZodType<{
         visible: boolean;
         canMark: boolean;
         title?: string | undefined;
-        type?: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check" | undefined;
+        type?: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check" | undefined;
         helpful?: number | undefined;
         harmful?: number | undefined;
         trial?: "unknown" | "trial" | "stable" | undefined;
@@ -2221,7 +2221,7 @@ export declare const LoadedLessonsReaderSchema: z.ZodType<{
         visible: boolean;
         canMark: boolean;
         title?: string | undefined;
-        type?: "unknown" | "fact" | "convention" | "pitfall" | "procedure" | "preference" | "review_check" | undefined;
+        type?: "unknown" | "convention" | "fact" | "pitfall" | "procedure" | "preference" | "review_check" | undefined;
         helpful?: number | undefined;
         harmful?: number | undefined;
         trial?: "unknown" | "trial" | "stable" | undefined;

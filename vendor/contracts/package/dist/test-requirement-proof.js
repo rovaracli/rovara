@@ -211,6 +211,44 @@ export function isVisualRequirement(text, proofSentence) {
  * plan's permission split (`permissionKindOf`: the claim is a permission requirement, a not-visible or refused half) before it says so.
  */
 export const simulatesSignIn = (claimText) => ROLE_TEXT.test(claimText);
+/** The proof's control runs under the plan's check ids (`planCheckIdOf` maps `readiness:<n>`); a run whose check id does not map is left out (it speaks for no check of the plan). */
+export function testRequirementControlRunsOf(runs, planCheckIdOf) {
+    return (runs ?? []).flatMap((run) => {
+        const checkId = planCheckIdOf(run.checkId);
+        return checkId === undefined ? [] : [{ checkId, after: run.after, tests: run.tests, keptPassed: [...run.keptPassed], controlFailedCount: run.controlFailedCount, ...(run.unrelatedFailuresSameOnHead === true ? { unrelatedFailuresSameOnHead: true } : {}), ...(run.regressedCount === undefined ? {} : { regressedCount: run.regressedCount }) }];
+    });
+}
+export function controlKeepReadingOf(run, links) {
+    if (run.tests !== "read")
+        return undefined;
+    if (run.after === "failed")
+        return run.controlFailedCount > 0 && run.unrelatedFailuresSameOnHead !== true ? { shown: false } : undefined;
+    if (run.after !== "passed")
+        return undefined;
+    // Combine review (P1 `regressedCount`): a test that passed on the old code and fails on head is behaviour head did not keep (or a runner that exits 0 with failing tests): never shown unchanged. A run that does not say (an older
+    // writer) shows nothing kept, so the check is read from TESTPROOF's items as before.
+    if (run.regressedCount === undefined)
+        return undefined;
+    if (run.regressedCount > 0)
+        return { shown: false };
+    const linked = links === undefined || links.length === 0 ? run.keptPassed : run.keptPassed.filter((test) => links.some((link) => testMatchesLink(test, link)));
+    const tests = [...new Set(linked.filter((test) => test.trim() !== ""))];
+    return tests.length > 0 ? { shown: true, tests } : undefined;
+}
+/**
+ * The control reading of one plan check for one requirement to keep, over every control run mapped to it: `not_shown` if any run shows it so, `shown` only when every run that says anything shows it (with the tests of all of them),
+ * else undefined. The one function the rule (`measuredVerdict`), the proof table and the review's inputs (`test-review-run.ts`) read, so they never disagree on which checks a keep requirement is shown by.
+ */
+export function keepShownByControl(controlRuns, checkId, links) {
+    const readings = (controlRuns ?? []).filter((run) => run.checkId === checkId).flatMap((run) => controlKeepReadingOf(run, links) ?? []);
+    if (readings.length === 0)
+        return undefined;
+    if (readings.some((reading) => !reading.shown))
+        return { shown: false };
+    return { shown: true, tests: [...new Set(readings.flatMap((reading) => (reading.shown ? reading.tests : [])))] };
+}
+/** The plan checks some trusted control run shows a requirement to keep by (`keepShownByControl` with no link): what the proof table adds to "passed on the unchanged code" for a requirement the rule has PROVEN to keep (after the review). */
+export const controlKeptChecksOf = (controlRuns) => new Set((controlRuns ?? []).map((run) => run.checkId).filter((checkId) => keepShownByControl(controlRuns, checkId, undefined)?.shown === true));
 /** The sentence of a verdict: the fixed one, and for a review that failed, the reviewer's own one line. */
 export function testRequirementSentence(verdict) {
     if (verdict.reason === "review_failed" && verdict.review?.ran === true && !testReviewPasses(verdict.review.verdict))
@@ -303,11 +341,21 @@ const verdictOf = (result, reason) => ({ result, reason });
  * FAIL CLOSED (Fable 1213 A1): the worker's measurement is what puts a check under the rule, NOT the broker's own list of changed test files. When the code host's list is empty or misses the test (an `e2e/` file, a colocated
  * `*_test.rb`, a list that came back empty), the claim is still judged here, and with no test to read it needs the independent review (T6) and never reads Proven without it.
  */
-function backedChecksOf(claimId, input) {
+function backedChecksOf(claim, input) {
+    const keeps = keepsOf(claim);
     return Object.entries(input.checkProves)
-        .filter(([checkId, claimIds]) => claimIds.includes(claimId) && input.proofItems.some((item) => item.checkId === checkId && item.verdict !== "not_applicable"))
+        .filter(([checkId, claimIds]) => claimIds.includes(claim.claimId) && (input.proofItems.some((item) => item.checkId === checkId && item.verdict !== "not_applicable") || (keeps && keepShownByControl(input.controlRuns, checkId, input.testLinks?.[claim.claimId]) !== undefined)))
         .map(([checkId]) => checkId);
 }
+/**
+ * Whether the rule reads a requirement as one to keep. The same guard as the plan reading, kept here so no caller can lift it: a requirement that asks for something new is never one to keep, whatever the prediction.
+ * C3c (W6): a requirement to keep is also judged here by a check with no item of its own (a run of the project's suite with no new test in it) when a trusted control run shows it (`keepShownByControl`, in `backedChecksOf`):
+ * passed in C and in H by test id, then the review. Without one, such a check is none of this rule's business, as before.
+ */
+/** The plan's keep reading as the rule takes it: the words' veto (`asksForNewBehaviour`) applies unless the reading is the planner's keep tag (P3: the table then needs the reviewer's own `keep` for a Proven). */
+const keepsOf = (claim) => claim.keepsBehaviour === true && (claim.keepTagged === true || !asksForNewBehaviour(claim.text));
+/** `keepsOf`, for the review's inputs (`test-review-run.ts`): kept tests are sent only for a requirement the rule itself reads as one to keep, so the review never judges tests the rule does not read the row from. */
+export const ruleReadsAsKeep = keepsOf;
 /** How one TESTPROOF item reads, weakest last (a measurement against the claim is weaker than no answer): the one reading of what the test did on the original code (T2). */
 const ITEM_ORDER = ["strong", "unclear", "old_code_does_not_build", "needed_new_code", "keep_needed_new_code", "keep_not_shown", "passes_without_change"];
 function itemReading(item) {
@@ -339,15 +387,22 @@ function measuredVerdict(claimId, checkIds, input, keeps) {
         return verdictOf("failed", "test_failed_now");
     if (checkIds.some((checkId) => status(checkId) !== "PASS"))
         return verdictOf("could_not_check", "test_not_run");
-    const { items: claimItems, scopedChecks } = itemsOfClaim(claimId, checkIds, input);
+    // C3b: for a requirement to keep, a check a trusted control run SHOWS it by (passed in C and in H, same test ids, none the change touched) is read from that run, not from TESTPROOF's items: those hold the change's new tests run on the
+    // original code (B), which say nothing of the behaviour to keep (L1: a Go package whose new test file does not compile there). One whose control run shows the original code's own tests failing reads "not shown unchanged", whatever B says.
+    const control = keeps ? controlReadingsOf(claimId, checkIds, input) : new Map();
+    const itemChecks = checkIds.filter((checkId) => control.get(checkId)?.shown !== true);
+    // Review P2 1216: the requirement's OWN linked tests in a check its control run shows still speak when one failed on the original code by an assertion (B, per test): the behaviour that test names was different there, so the check
+    // is never shown unchanged by the requirement's other, kept tests. A linked test that only needed the new code to build or load (L1) says nothing here, as with no link.
+    const linkedFailedOnOld = [...control].some(([checkId, reading]) => reading.shown && (linkedTestItemsOf(input.testLinks?.[claimId], input.proofItems, checkId) ?? []).some((item) => keepReading(item) === "keep_not_shown"));
+    const { items: claimItems, scopedChecks } = itemsOfClaim(claimId, itemChecks, input);
     const items = keeps ? keepItemsOf(claimItems, scopedChecks) : claimItems;
     // The requirement's linked tests are none of the new ones in every check read per test: its own test did not change, so it was never shown failing before. A check read as a whole beside it never stands in for the missing
-    // test (review 12-13: otherwise the whole check's measurement proved a requirement whose named test never changed).
+    // test (review 12-13: otherwise the whole check's measurement proved a requirement whose named test never changed). A check shown by its control run is not read per test here (it is shown by its own tests).
     if (scopedChecks.length > 0 && !items.some((item) => scopedChecks.includes(item.checkId)))
         return verdictOf("checked_not_proven", "test_not_among_new");
-    // A linked check with no item says nothing about the original code: that is no measurement, never a proof (a check read per test has its own items above).
-    const unmeasured = checkIds.filter((checkId) => !scopedChecks.includes(checkId) && !items.some((item) => item.checkId === checkId));
-    const readings = items.map((item) => (keeps ? keepReading(item) : itemReading(item)));
+    // A linked check with no item says nothing about the original code: that is no measurement, never a proof (a check read per test has its own items above; a check its control run reads has that reading).
+    const unmeasured = itemChecks.filter((checkId) => !scopedChecks.includes(checkId) && !items.some((item) => item.checkId === checkId) && control.get(checkId) === undefined);
+    const readings = [...items.map((item) => (keeps ? keepReading(item) : itemReading(item))), ...[...control.values()].map((reading) => (reading.shown ? "strong" : "keep_not_shown")), ...(linkedFailedOnOld ? ["keep_not_shown"] : [])];
     const weakest = ITEM_ORDER.slice().reverse().find((reading) => readings.includes(reading));
     if (unmeasured.length > 0 && (weakest === undefined || weakest === "strong"))
         return ITEM_VERDICT.unclear;
@@ -373,6 +428,13 @@ function keepReading(item) {
         return "keep_needed_new_code";
     const reading = item.verdict === "proves_change" ? "keep_not_shown" : itemReading(item);
     return reading === "needed_new_code" ? "keep_needed_new_code" : reading;
+}
+/** C3b: the control reading of each linked check of a requirement to keep that has one (`keepShownByControl`, with the requirement's own test links). */
+function controlReadingsOf(claimId, checkIds, input) {
+    return new Map(checkIds.flatMap((checkId) => {
+        const reading = keepShownByControl(input.controlRuns, checkId, input.testLinks?.[claimId]);
+        return reading === undefined ? [] : [[checkId, reading]];
+    }));
 }
 /**
  * N4: the items a requirement to keep is read from. A check read per test that is NOT linked to the requirement's own tests holds the change's new tests too (W10: `go test ./...` with the new out-of-range test beside the existing
@@ -558,15 +620,14 @@ export function testRequirementProofOf(input) {
         // A requirement that asks for a process is none of this rule's business: a test of the code does not run it (the run record shows it, or nothing does).
         if (claim.process === true)
             continue;
-        const checkIds = backedChecksOf(claim.claimId, input);
+        const checkIds = backedChecksOf(claim, input);
         if (checkIds.length === 0)
             continue;
-        // The same guard as the plan reading, kept here so no caller can lift it: a requirement that asks for something new is never one to keep, whatever the prediction.
-        const keeps = claim.keepsBehaviour === true && !asksForNewBehaviour(claim.text);
+        const keeps = keepsOf(claim);
         const early = measuredVerdict(claim.claimId, checkIds, input, keeps) ?? kindVerdict(claim, input);
         const { items, scopedChecks } = itemsOfClaim(claim.claimId, checkIds, input);
         // A requirement to keep reads "behaviour unchanged" when a linked test passed on the original code; one a linked test failed on there reads as any other.
-        const unchanged = keeps && items.some((item) => item.verdict === "does_not_prove");
+        const unchanged = keeps && (items.some((item) => item.verdict === "does_not_prove") || checkIds.some((checkId) => keepShownByControl(input.controlRuns, checkId, input.testLinks?.[claim.claimId])?.shown === true));
         const decided = early === undefined ? reviewVerdict(claim.claimId, checkIds, input, provenReasonOf(claim, unchanged)) : { verdict: early };
         // Read from the whole check (no link, or no per-test report) rather than from the requirement's own tests: the review matched the requirement to the test, and it says so.
         const byReviewer = decided.verdict.result === "proven" && checkIds.some((checkId) => !scopedChecks.includes(checkId));

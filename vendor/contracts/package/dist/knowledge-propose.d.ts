@@ -31,8 +31,8 @@ export declare const KnowledgeProposalSchema: z.ZodObject<{
     why: z.ZodOptional<z.ZodString>;
     when: z.ZodOptional<z.ZodString>;
     type: z.ZodOptional<z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -46,8 +46,8 @@ export declare const KnowledgeProposeBodySchema: z.ZodObject<{
     why: z.ZodOptional<z.ZodString>;
     when: z.ZodOptional<z.ZodString>;
     type: z.ZodOptional<z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";
@@ -101,8 +101,8 @@ export declare const KnowledgeProposalsReportSchema: z.ZodArray<z.ZodObject<{
     why: z.ZodOptional<z.ZodString>;
     when: z.ZodOptional<z.ZodString>;
     type: z.ZodOptional<z.ZodEnum<{
-        fact: "fact";
         convention: "convention";
+        fact: "fact";
         pitfall: "pitfall";
         procedure: "procedure";
         preference: "preference";

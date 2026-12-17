@@ -251,6 +251,7 @@ export declare const NOT_PROVEN_WHY_WORDS: {
     readonly runs_code_text: "this check runs code, so it can't show the text is there";
     readonly other_file: "this check doesn't read the changed file";
     readonly no_failing_run: "it passed, but nothing shows it would fail without the change";
+    readonly text_not_confirmed: "an independent read of the added text has not confirmed it says this";
 };
 export type NotProvenWhy = keyof typeof NOT_PROVEN_WHY_WORDS;
 /** The order a row with several unproven checks names one reason in: the first that applies to any of them. */

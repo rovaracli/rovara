@@ -1064,6 +1064,11 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
             label: z.ZodString;
             text: z.ZodString;
             claimId: z.ZodOptional<z.ZodString>;
+            type: z.ZodOptional<z.ZodEnum<{
+                cannot_prove: "cannot_prove";
+                broken: "broken";
+            }>>;
+            claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>>;
         disputed: z.ZodOptional<z.ZodArray<z.ZodObject<{
             checkId: z.ZodString;
@@ -1928,6 +1933,12 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
                     should_fix: "should_fix";
                     note: "note";
                 }>>;
+                doubt: z.ZodOptional<z.ZodEnum<{
+                    cannot_prove: "cannot_prove";
+                    convention: "convention";
+                    broken: "broken";
+                }>>;
+                claimIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
             model: z.ZodObject<{
                 provider: z.ZodString;
@@ -2522,6 +2533,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         ci: z.ZodNumber;
         conflict: z.ZodNumber;
         feedbackAuto: z.ZodNumber;
+        tests: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>;
     secondReviewBlock: z.ZodOptional<z.ZodObject<{
         candidateDigest: z.ZodString;
@@ -2538,6 +2550,7 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     }, z.core.$strict>>;
     fixSource: z.ZodOptional<z.ZodEnum<{
         conflict: "conflict";
+        tests: "tests";
         ci: "ci";
         feedback: "feedback";
     }>>;
@@ -2747,6 +2760,21 @@ export declare function blockWorkflowCiFix(currentInput: unknown, input: {
 }): WorkflowSnapshot;
 /** A CI fix round that changed nothing: the failure is not this change's, so a person is asked to look (and the round stays counted). */
 export declare function endWorkflowCiFixUnrelated(currentInput: unknown, now: string): WorkflowSnapshot;
+/**
+ * P6 (C9): a strengthening round (`fixSource: "tests"`) ends where it began, with no one asked. The round is an extra, never a gate: the pull request still holds the code it was opened with, and a round whose
+ * checks or reviews did not pass, or that changed nothing, must not leave the task blocked on it. `before` is the workflow as it stood when the round started (WAIT_FOR_MERGE, waiting, nothing being fixed): the
+ * result is that snapshot again, on the pull requests as they are now, with the round still counted (`fixRounds.tests`), so a second round is refused. Refused unless a strengthening round is at IMPLEMENT, VERIFY or REVIEW and
+ * every open pull request still holds the code `before` held (a push, or a pull request that moved on, is never rewound over).
+ */
+export declare function endWorkflowTestsRound(currentInput: unknown, input: {
+    before: unknown;
+    now: string;
+}): WorkflowSnapshot;
+/**
+ * The parts of a workflow a strengthening round changes, from its start (`startWorkflowFix`) through its coding run, checks and reviews: what `endWorkflowTestsRound` puts back from the state before the round. Any part not listed
+ * here is never the round's and keeps its current value.
+ */
+export declare const TESTS_ROUND_KEYS: readonly ["stage", "state", "blockReason", "stop", "blockStop", "reviewStarts", "regressedChecks", "testChanges", "loginBypass", "flakyOnChange", "testStrength", "noChangeFindings", "outcome", "artifacts", "e2e", "verificationRetries", "candidate", "reviewBase", "verification", "reviews", "acceptedFindings", "programStepId", "programRounds", "earlierReview", "risk", "flow", "secondReviewBlock", "fixSource", "fixProblems", "ciFixApproved", "accessCheckWaitSince", "conflictBase"];
 /**
  * The owner's Retry of a CI fix that waited for a person (Rovara was told to suggest, the three rounds are used up, or a round changed nothing): WAIT_FOR_MERGE/BLOCKED becomes WAITING with
  * the go-ahead recorded for the heads the open pull requests hold now, so the next CI fix round, for a failure on one of them, starts whatever the autonomy. The rounds already used stay counted:
@@ -3340,4 +3368,4 @@ export declare function decideWorkflow(currentInput: unknown, requestInput: unkn
     };
 }): WorkflowSnapshot;
 export { workflowCheckCommandText } from "./workflow-check-input.js";
-export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_NOT_PASSED_PRIOR_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, WORKFLOW_CHECK_OUTPUT_TAIL_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, reviewFindingBlocks, reviewNoteFindings, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, ungatedBlockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, WorkflowDoubtedCheckSchema, type WorkflowDoubtedCheck, untrustedDoubtedCheckIds, doubtedCheckSentence, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome, type AgentRerunVerification, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
+export { rovaraWords, BASE_MERGED_RETRIES_PER_DAY, BASE_MERGED_RETRY_REASON, BASE_MERGED_RECHECKING_MILESTONE, BASE_MERGED_NEEDS_YOU_MILESTONE, WORKFLOW_NOT_RUN_PREFIX, isStepNotRunReason, openSecondReviewFindings, secondReviewBlockFinding, WORKFLOW_SECOND_REVIEW_LINE_MAX, WorkflowSecondReviewBlockSchema, type WorkflowSecondReviewBlock, ActorIdSchema, WORKFLOW_PLAN_MAX_BYTES, WORKFLOW_AUTO_PUBLISH_FAILED_MESSAGE, WORKFLOW_AUTO_PUBLISH_FAILED_WORDS, isAutoPublishFailedReason, WORKFLOW_BLOCK_REASONS, CHECKS_NOT_PASSED_REASON, CHECKS_NOT_PASSED_LEGACY_REASON, CHECKS_NOT_PASSED_PRIOR_REASON, CHECKS_BROKEN_LEGACY_REASON, blockReasonSentence, isPlanUnreadableBlockReason, WORKFLOW_REGRESSED_CHECKS_MAX, WORKFLOW_REGRESSED_CHECK_MAX, WORKFLOW_CHECK_OUTPUT_TAIL_MAX, CandidateRepositorySchema, CandidateManifestSchema, candidateRepositoryChanged, repositoriesNeedingPullRequest, VerificationResultsSchema, workflowCheckResultCleared, WorkflowVerificationRetrySchema, WorkflowReviewFindingSchema, type WorkflowReviewFinding, WORKFLOW_REVIEW_FAILURE_REASONS, WORKFLOW_REVIEW_MODEL_FAILURE_PATTERN, WorkflowReviewReportSchema, type WorkflowReviewReport, findingBlocks, reviewFindingBlocks, reviewNoteFindings, workflowFindingFingerprint, WorkflowAcceptedFindingSchema, WORKFLOW_ACCEPTED_FINDINGS_MAX, type AcceptedFindingRef, findingAccepted, blockingFindings, ungatedBlockingFindings, reviewCleared, WorkflowPullRequestSchema, FeedbackIdSchema, FeedbackObjectKeySchema, FeedbackCommentRefSchema, WorkflowFeedbackBundleMetadataSchema, WorkflowFeedbackBundleRefSchema, WorkflowFeedbackPrioritySchema, WorkflowFeedbackAssessmentSchema, WorkflowFeedbackFindingRefSchema, WorkflowFeedbackCandidateBindingSchema, WorkflowFeedbackReviewMetadataSchema, WorkflowFeedbackReviewRefSchema, WorkflowFeedbackNoteSchema, WorkflowFeedbackDecisionSchema, WorkflowFeedbackApprovalBindingSchema, ReviewedWorkflowFeedbackSchema, WorkflowFeedbackThreadObservationSchema, FeedbackThreadObservationsSchema, WorkflowFeedbackReviewSchema, WorkflowFeedbackShownSchema, FEEDBACK_SHOWN_MAX_ROUNDS, FEEDBACK_SHOWN_MAX_IDS, WorkflowStageSchema, WorkflowStateSchema, WorkflowProgramStepSchema, WorkflowProgramSchema, WorkflowObjectKeySchema, WorkflowArtifactSchema, WORKFLOW_DECISION_ANSWERS_MAX, WORKFLOW_DECISION_COMMENTS_MAX, PlanDecisionIdSchema, PlanOptionIdSchema, WorkflowAnswerSchema, WorkflowDecisionSchema, WorkflowDecisionRecordSchema, WORKFLOW_AGENTX_ACTOR_ID, WORKFLOW_AUTO_STAGES, WORKFLOW_AUTO_SEND_BACK_LIMIT, WORKFLOW_AUTO_RETRY_LIMIT, WORKFLOW_AUTO_ACTION_LIMIT, WorkflowAutoActionSchema, WorkflowCheckSchema, type WorkflowCheck, WORKFLOW_PROPOSED_CHECKS_MAX, WorkflowCheckProposalSchema, WorkflowCheckPolicySchema, type WorkflowCheckPolicy, WorkflowDoubtedCheckSchema, type WorkflowDoubtedCheck, untrustedDoubtedCheckIds, untrustedDoubtsOf, type UntrustedDoubt, PLAN_CHECK_DOUBT_TYPES, type PlanCheckDoubtType, doubtedCheckSentence, workflowSelectedChecks, workflowIsReviewOnly, AGENT_RERUN_MAX, AGENT_RERUN_COMMAND_MAX, agentRerunOutcome, agentRerunSentence, type AgentRerunOutcome, type AgentRerunVerification, WorkflowPathSchema, WorkflowReviewPhaseSchema, WorkflowCanvasLineageSchema, WorkflowCanvasCloseoutSchema, WorkflowCanvasCloseoutAttemptSchema, WorkflowReviewBaseSchema, PROGRAM_ROUNDS_MAX, WORKFLOW_PULL_REQUEST_UPDATE_CAUSES, WORKFLOW_FIX_DROPS_BASE_CHANGES, WorkflowPullRequestUpdateFailureSchema, WorkflowSnapshotShapeSchema, WorkflowSnapshotViewSchema } from "./task-workflow.js";
