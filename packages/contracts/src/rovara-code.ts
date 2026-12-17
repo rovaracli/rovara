@@ -254,6 +254,8 @@ export const PlanCritiqueSchema = z
       .array(z.object({ id: z.string().min(1).max(32), severity: z.enum(["blocking", "note"]), text: z.string().min(1).max(500), claimId: z.string().min(1).max(64).optional(),
         /** Code #1939: the proposed check the point is about (its id in the plan, such as `proposed-2`). Shape only: Cloud reads which checks the plan check doubted from `checkPolicy.doubted`, never from this. Absent on an older Code. */
         checkId: z.string().min(1).max(64).optional(),
+        /** Code's finding scale for the point. Shape only here (the web never reads it); without it a stored critique with `scale` failed the strict parse. */
+        scale: z.string().min(1).max(32).optional(),
         /** P3 (owner D1): what a point about a check doubts: it cannot show some claims (`cannot_prove`, with `claimIds`), a placement or style point (`convention`, a note that never touches proof), or it will not run (`broken`). Shape only here. Absent on an older Code. */
         doubt: z.enum(["cannot_prove", "convention", "broken"]).optional(), claimIds: z.array(z.string().min(1).max(64)).max(32).optional() }).strict())
       .max(PLAN_CRITIC_POINTS_MAX),
