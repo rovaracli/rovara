@@ -10,7 +10,6 @@
     "why": "Class (C) by the drift triage (briefs/codex/contract-drift-triage/DONE.md), Code 4ff67252e and 0.5.48 alike: no Code path writes `scale` (contracts/src/design-review.ts:209 says \"Nothing writes it yet\"; no `scale` writer in broker/worker). Left accepted: the check still fails on any NEW drift.",
     "keys": [
       "design-review.ts#WorkflowDesignReviewSchema rounds[].findings[].scale unknown-field: Code sends \"scale\"; Cloud's object is strict and does not list it",
-      "developer-tasks.ts#DeveloperTaskViewSchema workflow.critique.critiques[].points[].scale unknown-field: Code sends \"scale\"; Cloud's object is strict and does not list it",
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.designReview.rounds[].findings[].scale unknown-field: Code sends \"scale\"; Cloud's object is strict and does not list it",
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.reviews[].findings[].scale unknown-field: Code sends \"scale\"; Cloud's object is strict and does not list it",
       "developer-tasks.ts#DeveloperTaskViewSchema workflow.secondReviewBlock.findings[].scale unknown-field: Code sends \"scale\"; Cloud's object is strict and does not list it"
