@@ -31,8 +31,8 @@ export declare const SetupOutcomeFailureSchema: z.ZodObject<{
     reason: z.ZodCatch<z.ZodEnum<{
         timed_out: "timed_out";
         exited: "exited";
-        could_not_run: "could_not_run";
         killed: "killed";
+        could_not_run: "could_not_run";
     }>>;
     exitCode: z.ZodOptional<z.ZodNumber>;
     summary: z.ZodOptional<z.ZodString>;
@@ -135,8 +135,8 @@ export declare const SetupOutcomeSchema: z.ZodObject<{
         reason: z.ZodCatch<z.ZodEnum<{
             timed_out: "timed_out";
             exited: "exited";
-            could_not_run: "could_not_run";
             killed: "killed";
+            could_not_run: "could_not_run";
         }>>;
         exitCode: z.ZodOptional<z.ZodNumber>;
         summary: z.ZodOptional<z.ZodString>;

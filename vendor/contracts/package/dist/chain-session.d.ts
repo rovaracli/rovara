@@ -444,11 +444,11 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
                 MERGED: "MERGED";
-                CLOSED: "CLOSED";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
+                CLOSED: "CLOSED";
                 PLAN_REVIEW: "PLAN_REVIEW";
                 VERIFY: "VERIFY";
                 PULL_REQUEST: "PULL_REQUEST";
@@ -643,8 +643,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 auto: z.ZodOptional<z.ZodObject<{
                     stage: z.ZodEnum<{
                         IMPLEMENT: "IMPLEMENT";
-                        REVIEW: "REVIEW";
                         PLAN: "PLAN";
+                        REVIEW: "REVIEW";
                         VERIFY: "VERIFY";
                     }>;
                     candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1347,11 +1347,11 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
                 stage: z.ZodEnum<{
                     IMPLEMENT: "IMPLEMENT";
                     MERGED: "MERGED";
-                    CLOSED: "CLOSED";
-                    REVIEW: "REVIEW";
                     UNDERSTAND: "UNDERSTAND";
                     PLAN: "PLAN";
                     PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                    REVIEW: "REVIEW";
+                    CLOSED: "CLOSED";
                     PLAN_REVIEW: "PLAN_REVIEW";
                     VERIFY: "VERIFY";
                     PULL_REQUEST: "PULL_REQUEST";
@@ -3429,8 +3429,8 @@ export declare const ChainStepTaskViewSchema: z.ZodObject<{
             reason: z.ZodEnum<{
                 timed_out: "timed_out";
                 exited: "exited";
-                could_not_run: "could_not_run";
                 killed: "killed";
+                could_not_run: "could_not_run";
             }>;
             exitCode: z.ZodOptional<z.ZodNumber>;
             command: z.ZodOptional<z.ZodString>;
@@ -5775,7 +5775,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             ownerId: string;
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
-            stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
+            stage: "unknown" | "IMPLEMENT" | "MERGED" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "REVIEW" | "CLOSED" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
             state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
@@ -5810,7 +5810,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 selectedOptionalCheckIds?: string[] | undefined;
                 source?: "unknown" | "FINDINGS" | "GATE" | "SEND_BACK" | "AUTO_FIX" | "AUTO_RETRY" | undefined;
                 auto?: ({
-                    stage: "unknown" | "IMPLEMENT" | "REVIEW" | "PLAN" | "VERIFY";
+                    stage: "unknown" | "IMPLEMENT" | "PLAN" | "REVIEW" | "VERIFY";
                     candidateDigest?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -6708,7 +6708,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             }) | undefined;
             canvasLineage?: ({
                 key: string;
-                stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
+                stage: "unknown" | "IMPLEMENT" | "MERGED" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "REVIEW" | "CLOSED" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
                 workflowRevision: number;
                 artifactId: string;
                 artifactRef: string;
@@ -8337,7 +8337,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "timed_out" | "exited" | "could_not_run" | "killed";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;
@@ -10183,7 +10183,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             ownerId: string;
             path: "unknown" | "QUICK" | "FULL";
             revision: number;
-            stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
+            stage: "unknown" | "IMPLEMENT" | "MERGED" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "REVIEW" | "CLOSED" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
             state: "unknown" | "BLOCKED" | "RUNNING" | "COMPLETE" | "READY" | "WAITING";
             createdAt: string;
             updatedAt: string;
@@ -10218,7 +10218,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 selectedOptionalCheckIds?: string[] | undefined;
                 source?: "unknown" | "FINDINGS" | "GATE" | "SEND_BACK" | "AUTO_FIX" | "AUTO_RETRY" | undefined;
                 auto?: ({
-                    stage: "unknown" | "IMPLEMENT" | "REVIEW" | "PLAN" | "VERIFY";
+                    stage: "unknown" | "IMPLEMENT" | "PLAN" | "REVIEW" | "VERIFY";
                     candidateDigest?: string | undefined;
                 } & {
                     [other: string]: unknown;
@@ -11116,7 +11116,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
             }) | undefined;
             canvasLineage?: ({
                 key: string;
-                stage: "unknown" | "IMPLEMENT" | "MERGED" | "CLOSED" | "REVIEW" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
+                stage: "unknown" | "IMPLEMENT" | "MERGED" | "UNDERSTAND" | "PLAN" | "PLAN_CRITIQUE" | "REVIEW" | "CLOSED" | "PLAN_REVIEW" | "VERIFY" | "PULL_REQUEST" | "WAIT_FOR_MERGE";
                 workflowRevision: number;
                 artifactId: string;
                 artifactRef: string;
@@ -12745,7 +12745,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
         setupFailure?: ({
             stage: "unknown" | "setup" | "readiness";
             step: number;
-            reason: "unknown" | "timed_out" | "exited" | "could_not_run" | "killed";
+            reason: "unknown" | "timed_out" | "exited" | "killed" | "could_not_run";
             exitCode?: number | undefined;
             command?: string | undefined;
             outputTail?: string | undefined;

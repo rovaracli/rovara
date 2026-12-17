@@ -35,6 +35,7 @@ export declare const TestProofReasonSchema: z.ZodEnum<{
     failed_on_old: "failed_on_old";
     needs_change_to_load: "needs_change_to_load";
     old_code_does_not_build: "old_code_does_not_build";
+    hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
 }>;
 export type TestProofReason = z.infer<typeof TestProofReasonSchema>;
 export declare const TestProofItemSchema: z.ZodObject<{
@@ -68,6 +69,7 @@ export declare const TestProofItemSchema: z.ZodObject<{
         failed_on_old: "failed_on_old";
         needs_change_to_load: "needs_change_to_load";
         old_code_does_not_build: "old_code_does_not_build";
+        hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
     }>;
 }, z.core.$strict>;
 export type TestProofItem = z.infer<typeof TestProofItemSchema>;
@@ -298,6 +300,7 @@ export declare const TestProofWriteSchema: z.ZodObject<{
         timed_out: "timed_out";
         completed: "completed";
         stopped: "stopped";
+        hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
@@ -340,6 +343,7 @@ export declare const TestProofWriteSchema: z.ZodObject<{
             failed_on_old: "failed_on_old";
             needs_change_to_load: "needs_change_to_load";
             old_code_does_not_build: "old_code_does_not_build";
+            hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
         }>;
     }, z.core.$strict>>;
     durationMs: z.ZodNumber;
@@ -453,6 +457,7 @@ export declare const TestProofSchema: z.ZodObject<{
         timed_out: "timed_out";
         completed: "completed";
         stopped: "stopped";
+        hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
         no_changed_tests: "no_changed_tests";
         no_project_checks: "no_project_checks";
         no_passing_checks: "no_passing_checks";
@@ -495,6 +500,7 @@ export declare const TestProofSchema: z.ZodObject<{
             failed_on_old: "failed_on_old";
             needs_change_to_load: "needs_change_to_load";
             old_code_does_not_build: "old_code_does_not_build";
+            hidden_environment_in_work_tree: "hidden_environment_in_work_tree";
         }>;
     }, z.core.$strict>>;
     durationMs: z.ZodNumber;

@@ -1,3 +1,10 @@
+/**
+ * E2E-C r2 alarm 3 (HO-01): hosts a restore may try that Rovara keeps closed ON PURPOSE (`default-allow-domains.ts`: GitHub's API and upload hosts are an exit for an injected agent). Composer's `dist` downloads are api.github.com
+ * zipballs; Rovara's Composer line installs from source (`--prefer-source`) instead. A stop that names one of these never tells an admin to allow it, and never calls it the package registry.
+ */
+export const KEPT_CLOSED_HOSTS = ["api.github.com"];
+/** Whether a host a restore tried is one Rovara keeps closed on purpose (`KEPT_CLOSED_HOSTS`). */
+export const isKeptClosedHost = (host) => host !== undefined && KEPT_CLOSED_HOSTS.includes(host.toLowerCase());
 /** What a package manager prints when it could not resolve a name or open a connection, in the words of each ecosystem's tools. Never matches an HTTP status. */
 const UNREACHABLE = new RegExp([
     "Name or service not known", "Temporary failure in name resolution", "nodename nor servname provided", "No such host is known", "no such host", "Could not resolve host", "Could not resolve hostname",

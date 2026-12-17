@@ -1082,11 +1082,11 @@ export declare const WorkflowFeedbackReviewSchema: z.ZodUnion<readonly [z.ZodObj
 export declare const WorkflowStageSchema: z.ZodEnum<{
     IMPLEMENT: "IMPLEMENT";
     MERGED: "MERGED";
-    CLOSED: "CLOSED";
-    REVIEW: "REVIEW";
     UNDERSTAND: "UNDERSTAND";
     PLAN: "PLAN";
     PLAN_CRITIQUE: "PLAN_CRITIQUE";
+    REVIEW: "REVIEW";
+    CLOSED: "CLOSED";
     PLAN_REVIEW: "PLAN_REVIEW";
     VERIFY: "VERIFY";
     PULL_REQUEST: "PULL_REQUEST";
@@ -1196,8 +1196,8 @@ export declare const WORKFLOW_AUTO_ACTION_LIMIT = 6;
 export declare const WorkflowAutoActionSchema: z.ZodObject<{
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
-        REVIEW: "REVIEW";
         PLAN: "PLAN";
+        REVIEW: "REVIEW";
         VERIFY: "VERIFY";
     }>;
     candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1231,8 +1231,8 @@ export declare const WorkflowDecisionSchema: z.ZodObject<{
     auto: z.ZodOptional<z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
-            REVIEW: "REVIEW";
             PLAN: "PLAN";
+            REVIEW: "REVIEW";
             VERIFY: "VERIFY";
         }>;
         candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1280,8 +1280,8 @@ export declare const WorkflowDecisionRecordSchema: z.ZodObject<{
     auto: z.ZodOptional<z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
-            REVIEW: "REVIEW";
             PLAN: "PLAN";
+            REVIEW: "REVIEW";
             VERIFY: "VERIFY";
         }>;
         candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1524,11 +1524,11 @@ export declare const WorkflowCanvasLineageSchema: z.ZodObject<{
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
+        CLOSED: "CLOSED";
         PLAN_REVIEW: "PLAN_REVIEW";
         VERIFY: "VERIFY";
         PULL_REQUEST: "PULL_REQUEST";
@@ -1652,11 +1652,11 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
+        CLOSED: "CLOSED";
         PLAN_REVIEW: "PLAN_REVIEW";
         VERIFY: "VERIFY";
         PULL_REQUEST: "PULL_REQUEST";
@@ -1851,8 +1851,8 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         auto: z.ZodOptional<z.ZodObject<{
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 PLAN: "PLAN";
+                REVIEW: "REVIEW";
                 VERIFY: "VERIFY";
             }>;
             candidateDigest: z.ZodOptional<z.ZodString>;
@@ -2555,11 +2555,11 @@ export declare const WorkflowSnapshotShapeSchema: z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
-            REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
+            CLOSED: "CLOSED";
             PLAN_REVIEW: "PLAN_REVIEW";
             VERIFY: "VERIFY";
             PULL_REQUEST: "PULL_REQUEST";
@@ -3484,11 +3484,11 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
+        CLOSED: "CLOSED";
         PLAN_REVIEW: "PLAN_REVIEW";
         VERIFY: "VERIFY";
         PULL_REQUEST: "PULL_REQUEST";
@@ -3683,8 +3683,8 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         auto: z.ZodOptional<z.ZodObject<{
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 PLAN: "PLAN";
+                REVIEW: "REVIEW";
                 VERIFY: "VERIFY";
             }>;
             candidateDigest: z.ZodOptional<z.ZodString>;
@@ -4387,11 +4387,11 @@ export declare const WorkflowSnapshotViewSchema: z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
-            REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
+            CLOSED: "CLOSED";
             PLAN_REVIEW: "PLAN_REVIEW";
             VERIFY: "VERIFY";
             PULL_REQUEST: "PULL_REQUEST";

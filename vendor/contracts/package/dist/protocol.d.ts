@@ -3132,11 +3132,11 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         conversationStarted: z.ZodOptional<z.ZodBoolean>;
         workflowMode: z.ZodOptional<z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
-            REVIEW: "REVIEW";
-            FEEDBACK_REVIEW: "FEEDBACK_REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
+            FEEDBACK_REVIEW: "FEEDBACK_REVIEW";
             CHECKS: "CHECKS";
             SETUP_DRAFT: "SETUP_DRAFT";
             SETUP_AGENT: "SETUP_AGENT";
@@ -4742,10 +4742,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             setVersion: z.ZodNumber;
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
             }>;
             lessons: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -4792,10 +4792,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             setVersion: z.ZodNumber;
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
             }>;
             audience: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 kind: z.ZodLiteral<"shared">;
@@ -4880,10 +4880,10 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
             v: z.ZodLiteral<1>;
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
             }>;
             facts: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
@@ -7141,9 +7141,9 @@ export declare const WorkerInvocationSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
         messageId: z.ZodString;
         step: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
-            SETUP: "SETUP";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
+            SETUP: "SETUP";
         }>;
         authority: z.ZodEnum<{
             owner_instruction: "owner_instruction";

@@ -123,6 +123,12 @@ export type PlanQualityFindingInput = {
         expected?: string;
     }>;
 };
+/**
+ * HO-08 (owner rule, both sides): when the request names the test file the tests go in, the proof is that file's OWN run failing on the base code, never a file check on a code or test file. The plan check (rovara-code/critic.ts) asks
+ * for exactly this and the plan self-check (`reads-code-text`, `claim-static-only` below) tells the planner the same, so "Ask for changes" can satisfy both: before, the plan check asked for "the file tests/run.sh contains ..." and the
+ * self-check sent that very check back as a code-text read, three times over.
+ */
+export declare const REQUESTED_TEST_FILE_RULE = "When the request names the test file for the tests, put the new cases in that file and prove the new behaviour with a check that runs that file by its path, expectOnBase \"fail\"; never a file check on a code or test file, nor a requirement that names the file.";
 /** The reason string the planning context gives, as one this module has a sentence for. */
 export declare function planQualityTargetReason(reason: string | undefined): PlanQualityTargetReason;
 /** A finding for the given code and IDs, with its two sentences. */

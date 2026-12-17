@@ -92,10 +92,10 @@ export declare const KnowledgeContextSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
     }>;
     facts: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -170,10 +170,10 @@ export declare const KnowledgeDeliveryRecordSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
     }>;
     taskId: z.ZodString;
     project: z.ZodString;
@@ -187,10 +187,10 @@ export declare const KnowledgeUseReportSchema: z.ZodObject<{
     v: z.ZodLiteral<1>;
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
     }>;
     units: z.ZodArray<z.ZodObject<{
         id: z.ZodString;

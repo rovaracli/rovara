@@ -773,11 +773,11 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
     stage: z.ZodEnum<{
         IMPLEMENT: "IMPLEMENT";
         MERGED: "MERGED";
-        CLOSED: "CLOSED";
-        REVIEW: "REVIEW";
         UNDERSTAND: "UNDERSTAND";
         PLAN: "PLAN";
         PLAN_CRITIQUE: "PLAN_CRITIQUE";
+        REVIEW: "REVIEW";
+        CLOSED: "CLOSED";
         PLAN_REVIEW: "PLAN_REVIEW";
         VERIFY: "VERIFY";
         PULL_REQUEST: "PULL_REQUEST";
@@ -972,8 +972,8 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         auto: z.ZodOptional<z.ZodObject<{
             stage: z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 PLAN: "PLAN";
+                REVIEW: "REVIEW";
                 VERIFY: "VERIFY";
             }>;
             candidateDigest: z.ZodOptional<z.ZodString>;
@@ -1676,11 +1676,11 @@ export declare const WorkflowSnapshotSchema: z.ZodObject<{
         stage: z.ZodEnum<{
             IMPLEMENT: "IMPLEMENT";
             MERGED: "MERGED";
-            CLOSED: "CLOSED";
-            REVIEW: "REVIEW";
             UNDERSTAND: "UNDERSTAND";
             PLAN: "PLAN";
             PLAN_CRITIQUE: "PLAN_CRITIQUE";
+            REVIEW: "REVIEW";
+            CLOSED: "CLOSED";
             PLAN_REVIEW: "PLAN_REVIEW";
             VERIFY: "VERIFY";
             PULL_REQUEST: "PULL_REQUEST";

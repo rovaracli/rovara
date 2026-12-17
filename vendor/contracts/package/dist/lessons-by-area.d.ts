@@ -58,10 +58,10 @@ export declare const LessonAreasAnswerSchema: z.ZodObject<{
             }>;
             stages: z.ZodArray<z.ZodEnum<{
                 IMPLEMENT: "IMPLEMENT";
-                REVIEW: "REVIEW";
                 UNDERSTAND: "UNDERSTAND";
                 PLAN: "PLAN";
                 PLAN_CRITIQUE: "PLAN_CRITIQUE";
+                REVIEW: "REVIEW";
             }>>;
             title: z.ZodString;
             description: z.ZodString;
