@@ -149,5 +149,20 @@ export declare function proofSafeSentence(proof: ProofSummary): {
     tone: ProofSummaryLine["tone"];
     sentence: string;
 };
+/** "1 of 1 behaviour proven (1 implementation detail not proven)": the count the merge card's headline, the pull request description's Proven line and its heading say for `onlyDetailsUnproven`. */
+export declare const behavioursProvenWords: (only: {
+    proven: number;
+    total: number;
+    details: number;
+}) => string;
+/**
+ * Whether the only requirements not proven are implementation details that do not decide the merge, and nothing else keeps the pull request from "Ready to merge" (owner 2026-12-14): every other requirement proven, no check failed
+ * or gave no result, no test review pending. The ONE test every wording surface takes (the card headline, the summary box, the Check title, `proofRequirementsSentence`, `mergeBoxProofWords`), the same ready reading as `mergeProofStandingOf`. Undefined otherwise.
+ */
+export declare function onlyDetailsUnproven(proof: ProofSummary): {
+    proven: number;
+    total: number;
+    details: number;
+} | undefined;
 /** The summary box of a record: counts, what changed (when the record knows) and why it is or is not safe. Pure; the same record always gives the same box. */
 export declare function proofSummaryLineOf(proof: ProofSummary): ProofSummaryLine;

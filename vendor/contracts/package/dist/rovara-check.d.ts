@@ -65,6 +65,7 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
     firstSeenAtMs: z.ZodNumber;
     nowMs: z.ZodNumber;
     stopped: z.ZodOptional<z.ZodBoolean>;
+    superseded: z.ZodOptional<z.ZodBoolean>;
     agentRerun: z.ZodOptional<z.ZodEnum<{
         failed: "failed";
         partly: "partly";
@@ -94,6 +95,8 @@ export interface RovaraCheckPayload {
 }
 /** The Check's title while a test review of the head's proof is still pending (in progress, never a result). */
 export declare const CHECKING_TESTS_TITLE = "Rovara is still checking the tests";
+/** The title of a head's run that a newer commit replaced (finished neutral once, never a merge decision). */
+export declare const SUPERSEDED_CHECK_TITLE = "A newer commit replaced this one";
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
 export declare const CHECK_STILL_RUNNING_WORDS = "Still running: this is what Rovara's own checks showed so far. The result is not final.";
 /** The merge standing of a head's proof as the Check takes it (`rovaraProofOf`). */
