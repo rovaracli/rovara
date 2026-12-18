@@ -19,6 +19,13 @@ export declare const WORKFLOW_RULE_FILES_UNVERIFIED_MESSAGE = "couldn't verify t
  * earlier work left running. The step reads nothing over live programs; the reason carries no detail from the failure.
  */
 export declare const WORKFLOW_LEFTOVER_PROCESSES_MESSAGE = "couldn't stop the programs left running from earlier work";
+/**
+ * The worker's one fixed error message when a coding run changed no file and every edit or write it tried failed while Rovara's sandbox could not start (a typed fact of the sandbox,
+ * `TaskSandbox.startFailedSinceLastSuccess`, never read from a tool's words). The worker throws it as RUNTIME_UNAVAILABLE and nothing else: no path, no count, no tool text.
+ */
+export declare const WORKFLOW_CODING_SANDBOX_NOT_STARTED_MESSAGE = "no file changed: Rovara's sandbox could not start, so the agent's file changes did not run";
+/** The whole error a run ends with for it (`<code>: <message>`, as every worker error reads). The broker matches it exactly, never by a part of the text: a file name or a tool's output cannot make it. */
+export declare const WORKFLOW_CODING_SANDBOX_NOT_STARTED_ERROR = "RUNTIME_UNAVAILABLE: no file changed: Rovara's sandbox could not start, so the agent's file changes did not run";
 /** The worker's one fixed reason when the checks' fresh dev container ran its setup and that changed the project's files: the checks are not run on code nobody wrote or reviewed. */
 export declare const WORKFLOW_SETUP_CHANGED_FILES_MESSAGE = "the dev container's setup changed the project's files";
 /**
@@ -50,6 +57,12 @@ export declare const candidateCaptureBlockReason: (phrase: string) => string;
 export declare function isCandidateCaptureBlockReason(reason: string | undefined): boolean;
 /** The block reason for a worker error text that carries one of the phrases; nothing when it carries none. */
 export declare function candidateCaptureBlockReasonIn(text: string | undefined): string | undefined;
+/** Whether a workflow is blocked at coding because Rovara's sandbox could not start for the agent's edits (`WORKFLOW_BLOCK_REASONS.codingSandboxNotStarted`, the exact stored sentence): retried once by Rovara itself. */
+export declare function isCodingSandboxBlock(workflow: {
+    stage: string;
+    state: string;
+    blockReason?: string | undefined;
+}): boolean;
 /** Shown to the owner when the code no longer descends from the commit the task started from. */
 export declare const WORKFLOW_HISTORY_REWRITTEN_MESSAGE = "The change history was rewritten past where this task started, so Rovara can't compare it. Ask for the change again in a new task.";
 /** Shown to the owner when AgentX gave up starting the reviews on its own; Retry reviews starts them. */

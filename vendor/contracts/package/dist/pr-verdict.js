@@ -24,7 +24,7 @@ import { NOT_VERIFIED_WORDS, TEST_RESULT_WORDS, skippedResultOf } from "./check-
 import { inertEvidenceText } from "./evidence-inert.js";
 import { EVIDENCE_FALLBACK_REASON_WORDS, EVIDENCE_TIERS } from "./evidence.js";
 import { AWS_EMULATOR_ENGINE_VERSION } from "./generated/aws-emulator-services.js";
-import { ALREADY_FAILING_WORDS, proofChecksSentence, provenByWordsOf } from "./proof-words.js";
+import { ALREADY_FAILING_WORDS, behavioursProvenWords, onlyDetailsUnproven, proofChecksSentence, provenByWordsOf } from "./proof-words.js";
 import { TESTING_REASON_CLASS, TESTING_REASON_TEXT, TESTING_RESULT_LABELS } from "./verification-result.js";
 // ---- inputs
 /** A passed row a Rovara-made fake answered that is NOT an approved docs fake: the one case still an item to check. */
@@ -126,10 +126,11 @@ function requirementHeadlineWords(input, kind) {
     const requirements = input.requirements;
     if (requirements === undefined || requirements.length === 0)
         return undefined;
+    const only = onlyDetailsOf(input);
     if (kind === "checks_passed")
-        return provenHeadlineWords(requirements, ranCode(input), input.checks);
+        return provenHeadlineWords(requirements, ranCode(input), input.checks, only);
     const counts = provenRequirementCount(requirements);
-    return kind === "checks_failed" && !ranCode(input) && counts.proven < counts.total && requirements.every((requirement) => requirement.readOnly === true) ? readOnlyChecksProofWords(counts, input.checks) : undefined;
+    return kind === "checks_failed" && !ranCode(input) && counts.proven < counts.total && requirements.every((requirement) => requirement.readOnly === true) ? readOnlyChecksProofWords(counts, input.checks, only) : undefined;
 }
 /** The "Tested against" words for checks that used no outside service (a recorded empty list, or checks that all passed with nothing recorded): a clean run, not a missing record. */
 export const NO_SERVICES_WORDS = "No outside services needed.";
@@ -203,8 +204,11 @@ const couldNotCheckWords = (counts) => {
 /** One phrase per reason the proof record gives: "2 couldn't check (the run on the unchanged code gave no clear answer)." */
 const reasonWords = (lead, reasons) => [...reasons].map(([why, count]) => `${count} ${lead} (${why}).`);
 /** The Proven line's words about the requirement table, then (when a check covers one) about the plan's "Not changing" items. */
-function requirementWords(counts, kept) {
-    const parts = [counts.total === 0 ? "No requirements." : `${counts.proven} of ${counts.total} requirements proven.`];
+function requirementWords(counts, kept, only) {
+    const parts = [counts.total === 0 ? "No requirements." : only === undefined ? `${counts.proven} of ${counts.total} requirements proven.` : `${behavioursProvenWords(only)}.`];
+    // Only implementation details are not proven (the merge card says "Ready to merge"): the count says so, and the reasons below belong to those rows (the table lists each).
+    if (only !== undefined)
+        return [...parts, ...keptWords(kept)];
     if (counts.failed > 0)
         parts.push(`${counts.failed} failed.`);
     if (counts.partly > 0)
@@ -220,10 +224,14 @@ function requirementWords(counts, kept) {
     // A requirement whose checks passed but that is not proven (a kind of check that cannot prove it, no test shown failing on the original code, a Rovara-made mock behind it) is "checked, not proven": the table row says the same words,
     // so "0 of 1 proven" never reads as "no check passed" and a row never says "passed" for a requirement this line does not count as proven.
     parts.push(...reasonWords("couldn't check", counts.couldNotWhy), ...reasonWords("not proven", counts.checkedWhy));
-    if (kept !== undefined && kept.total > 0 && kept.checked + kept.failed > 0)
-        parts.push(`${whole(kept.checked)} of ${whole(kept.total)} "Not changing" ${kept.total === 1 ? "item" : "items"} checked.${kept.failed > 0 ? ` ${whole(kept.failed)} failed.` : ""}`);
+    parts.push(...keptWords(kept));
     return parts;
 }
+/** The plan's "Not changing" items that a check covers, as the Proven line says them (none when no check covers one). */
+const keptWords = (kept) => (kept !== undefined && kept.total > 0 && kept.checked + kept.failed > 0
+    ? [`${whole(kept.checked)} of ${whole(kept.total)} "Not changing" ${kept.total === 1 ? "item" : "items"} checked.${kept.failed > 0 ? ` ${whole(kept.failed)} failed.` : ""}`] : []);
+/** The proof record's reading, when the verdict has both it and the requirement table (and no table row failed): the same test the merge card, the merge box and the channel lines use, so every surface counts the details the same way. */
+const onlyDetailsOf = (input) => input.proof === undefined || input.requirements === undefined || input.requirements.length === 0 || input.requirements.some((requirement) => requirement.result === "failed") ? undefined : onlyDetailsUnproven(input.proof);
 /** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
 export const CHECKED_NOT_PROVEN_WORDS = "Not proven";
 export const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
@@ -251,36 +259,36 @@ export const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not every r
  * G1204-173: the heading's words when the checks passed but not every requirement is proven. The proof is in the headline, with the same count the "Proven" line gives (`provenRequirementCount`), so a reader never sees
  * "checks passed" above "Proven 0 of 14" with nothing to tell the two apart: "Rovara's checks passed · 0 of 2 requirements proven".
  */
-export function checksPassedProofWords(counts) {
+export function checksPassedProofWords(counts, only) {
     // ONE-PLAN 1210: "passed" never stands beside "0 proven": when no requirement is proven the heading says "Not proven" (the kind stays `checks_passed`, so the Check still switches on it).
     if (counts.proven === 0)
         return `Not proven · ${whole(counts.proven)} of ${whole(counts.total)} requirements proven`;
-    return `${VERDICT_RESULT_WORDS.checks_passed} · ${whole(counts.proven)} of ${whole(counts.total)} requirements proven`;
+    return `${VERDICT_RESULT_WORDS.checks_passed} · ${only === undefined ? `${whole(counts.proven)} of ${whole(counts.total)} requirements proven` : behavioursProvenWords(only)}`;
 }
 /** Whether a check ran the project's code (a test run, a call): said by the caller, or shown by a check that counted passing tests. */
 const ranCode = (input) => input.checksRanCode === true || input.checks.some((check) => (check.passedTests ?? 0) > 0);
 /** The headline words for checks that passed beside requirements that may not be proven; none when every requirement is proven by a run (the plain "checks passed" stands). */
-function provenHeadlineWords(requirements, ranCode, checks) {
+function provenHeadlineWords(requirements, ranCode, checks, only) {
     const counts = provenRequirementCount(requirements);
     // 2.9: when every check only read files, nothing ran: the headline says so, and a document proven by reading says that, instead of "checks passed" beside "0 of 2 proven". Never when a check ran the project's code.
     if (!ranCode && requirements.every((requirement) => requirement.readOnly === true))
-        return counts.proven < counts.total ? readOnlyChecksProofWords(counts, checks) : [`${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`, ...provenByWordsOf(requirements.map(provenByOf))].join(" ");
-    return counts.proven < counts.total ? checksPassedProofWords(counts) : undefined;
+        return counts.proven < counts.total ? readOnlyChecksProofWords(counts, checks, only) : [`${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`, ...provenByWordsOf(requirements.map(provenByOf))].join(" ");
+    return counts.proven < counts.total ? checksPassedProofWords(counts, only) : undefined;
 }
 /** 2.9: the headline when no check ran at all and not every requirement is proven. "No tests ran" is said only then. */
-export function noTestsRanProofWords(counts) {
-    return `No tests ran. ${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`;
+export function noTestsRanProofWords(counts, only) {
+    return `No tests ran. ${only === undefined ? `${whole(counts.proven)} of ${whole(counts.total)} requirements proven` : behavioursProvenWords(only)}.`;
 }
 /**
  * 2.9 (owner 2026-12-08): the headline when every check that ran only read files (no code ran) and not every requirement is proven. It says what happened, with the real counts: "Checks ran: 2 of 2 passed (they read files). 0 of 1 requirements proven."
  * "No tests ran" is kept for the case that no check ran at all (a check that was not run, or could not run, is not one that ran).
  */
-export function readOnlyChecksProofWords(counts, checks) {
+export function readOnlyChecksProofWords(counts, checks, only) {
     const ran = checks.filter((check) => check.status === "passed" || check.status === "failed" || check.status === "known_failing").length;
     if (ran === 0)
-        return noTestsRanProofWords(counts);
+        return noTestsRanProofWords(counts, only);
     const passed = checks.filter((check) => check.status === "passed").length;
-    return `Checks ran: ${whole(passed)} of ${whole(ran)} passed (they read files). ${whole(counts.proven)} of ${whole(counts.total)} requirements proven.`;
+    return `Checks ran: ${whole(passed)} of ${whole(ran)} passed (they read files). ${only === undefined ? `${whole(counts.proven)} of ${whole(counts.total)} requirements proven` : behavioursProvenWords(only)}.`;
 }
 const NOT_PROVEN_WORDS = {
     doubted_by_plan_check: "the plan check doubted the check that passed",
@@ -527,7 +535,7 @@ export function prVerdictOf(rawInput) {
             parts.push(noRequirementsWords(input));
         else {
             // The count, then HOW the proven ones were proven (owner 2026-12-10), then what else the requirements say.
-            const [count, ...others] = requirementWords(counts, input.notChanging);
+            const [count, ...others] = requirementWords(counts, input.notChanging, onlyDetailsOf(input));
             // Never "Proven: <how>" beside a failed check (owner 2026-12-10): the record's failed checks leave the methods out.
             const checkFailed = input.proof?.checks.some((check) => check.result === "fail") === true || input.checks.some((check) => check.status === "failed");
             parts.push(count ?? "", ...(checkFailed ? [] : provenByWordsOf(requirements.filter((requirement) => provenRequirementCount([requirement]).proven === 1).map(provenByOf))), ...others);

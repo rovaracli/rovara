@@ -5,7 +5,7 @@
 // Pure, browser-safe, fixed words and numbers (never model text). The proof record's own counts are read (`proofShownCounts`, `mergeProofStandingOf`); this file only chooses the words and the button.
 import { z } from "zod";
 import { STATUS_LINES } from "./task-words.js";
-import { checkCounts, mergeDecidingCounts, mergeProofStandingOf, proofShownCounts } from "./proof-words.js";
+import { behavioursProvenWords, checkCounts, mergeDecidingCounts, mergeProofStandingOf, proofShownCounts } from "./proof-words.js";
 import { MERGE_PROOF_WORDS } from "./merge-proof-rules.js";
 import { MERGE_NOT_READY_MESSAGES } from "./merge-messages.js";
 /**
@@ -66,7 +66,7 @@ const requirements = (count) => `${String(count)} ${count === 1 ? "requirement" 
  * still say "Not proven" with the note.
  */
 export function readyWithDetailsHeadline(proven, total, details) {
-    return `Ready to merge · ${String(proven)} of ${String(total)} ${total === 1 ? "behaviour" : "behaviours"} proven (${String(details)} implementation ${details === 1 ? "detail" : "details"} not proven)`;
+    return `Ready to merge · ${behavioursProvenWords({ proven, total, details })}`;
 }
 const READ_THE_PROOF = "Read the proof, then merge, ask for changes, or close.";
 const noun = (count, one, many) => (count === 1 ? one : many);

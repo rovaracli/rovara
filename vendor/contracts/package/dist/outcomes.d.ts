@@ -25,6 +25,7 @@ export declare const OutcomeReasonSchema: z.ZodEnum<{
     task_closed: "task_closed";
     closed_unmerged: "closed_unmerged";
     plan_rejected: "plan_rejected";
+    superseded: "superseded";
     ci_none: "ci_none";
     plan_skipped: "plan_skipped";
     plan_changes_requested: "plan_changes_requested";
@@ -36,7 +37,6 @@ export declare const OutcomeReasonSchema: z.ZodEnum<{
     ci_failing: "ci_failing";
     ci_pending: "ci_pending";
     proof_unavailable: "proof_unavailable";
-    superseded: "superseded";
     code_host_unavailable: "code_host_unavailable";
     github_unavailable: "github_unavailable";
 }>;
@@ -106,6 +106,7 @@ export declare const OutcomeSampleSchema: z.ZodObject<{
         task_closed: "task_closed";
         closed_unmerged: "closed_unmerged";
         plan_rejected: "plan_rejected";
+        superseded: "superseded";
         ci_none: "ci_none";
         plan_skipped: "plan_skipped";
         plan_changes_requested: "plan_changes_requested";
@@ -117,7 +118,6 @@ export declare const OutcomeSampleSchema: z.ZodObject<{
         ci_failing: "ci_failing";
         ci_pending: "ci_pending";
         proof_unavailable: "proof_unavailable";
-        superseded: "superseded";
         code_host_unavailable: "code_host_unavailable";
         github_unavailable: "github_unavailable";
     }>>;
@@ -151,6 +151,7 @@ export declare const OutcomeScoreSchema: z.ZodObject<{
         task_closed: "task_closed";
         closed_unmerged: "closed_unmerged";
         plan_rejected: "plan_rejected";
+        superseded: "superseded";
         ci_none: "ci_none";
         plan_skipped: "plan_skipped";
         plan_changes_requested: "plan_changes_requested";
@@ -162,7 +163,6 @@ export declare const OutcomeScoreSchema: z.ZodObject<{
         ci_failing: "ci_failing";
         ci_pending: "ci_pending";
         proof_unavailable: "proof_unavailable";
-        superseded: "superseded";
         code_host_unavailable: "code_host_unavailable";
         github_unavailable: "github_unavailable";
     }>;

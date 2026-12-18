@@ -84,6 +84,7 @@ export declare const LatestChecksSchema: z.ZodUnion<readonly [z.ZodObject<{
             reason: z.ZodString;
         }, z.core.$strict>>;
         toolchainRefused: z.ZodOptional<z.ZodString>;
+        runtimeUnavailable: z.ZodOptional<z.ZodLiteral<true>>;
         docsFake: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
     extraTry: z.ZodEnum<{

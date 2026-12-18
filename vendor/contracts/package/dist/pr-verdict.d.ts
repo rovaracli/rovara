@@ -1,6 +1,7 @@
 import type { EvidenceDependency } from "./evidence.js";
 import { EVIDENCE_TIERS } from "./evidence.js";
 import type { ProofSummary, ProvenBy } from "./proof-record.js";
+import { onlyDetailsUnproven } from "./proof-words.js";
 import { type TestingReason, type TestingResult, type TestingRowStatus } from "./verification-result.js";
 export interface VerdictCheckRow {
     /** Raw text: made inert here. */
@@ -238,6 +239,8 @@ export declare function provenRequirementCount(requirements: readonly Pick<Verdi
     total: number;
     proven: number;
 };
+/** What `onlyDetailsUnproven` says of the proof record: every behaviour proven, and only implementation details (which do not decide the merge) are not. */
+type OnlyDetails = NonNullable<ReturnType<typeof onlyDetailsUnproven>>;
 /** The table row of a requirement that is counted as not proven (the words of the task page): the reason is the mock or scripted reply behind the pass, or, when none, that this kind of check cannot prove it. */
 export declare const CHECKED_NOT_PROVEN_WORDS = "Not proven";
 export declare const CHECK_CANNOT_PROVE_WORDS = "this kind of check can't prove it";
@@ -266,12 +269,12 @@ export declare const CHECKS_RAN_NOT_PROVEN_WORDS = "Rovara's checks ran, but not
 export declare function checksPassedProofWords(counts: {
     proven: number;
     total: number;
-}): string;
+}, only?: OnlyDetails): string;
 /** 2.9: the headline when no check ran at all and not every requirement is proven. "No tests ran" is said only then. */
 export declare function noTestsRanProofWords(counts: {
     proven: number;
     total: number;
-}): string;
+}, only?: OnlyDetails): string;
 /**
  * 2.9 (owner 2026-12-08): the headline when every check that ran only read files (no code ran) and not every requirement is proven. It says what happened, with the real counts: "Checks ran: 2 of 2 passed (they read files). 0 of 1 requirements proven."
  * "No tests ran" is kept for the case that no check ran at all (a check that was not run, or could not run, is not one that ran).
@@ -279,7 +282,7 @@ export declare function noTestsRanProofWords(counts: {
 export declare function readOnlyChecksProofWords(counts: {
     proven: number;
     total: number;
-}, checks: readonly Pick<VerdictCheckRow, "status">[]): string;
+}, checks: readonly Pick<VerdictCheckRow, "status">[], only?: OnlyDetails): string;
 declare const NOT_PROVEN_WORDS: {
     readonly doubted_by_plan_check: "the plan check doubted the check that passed";
     readonly made_by_rovara: "it was tested only against a Rovara-made mock";
