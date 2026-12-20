@@ -255,6 +255,8 @@ export declare const NOT_PROVEN_WHY_WORDS: {
     readonly other_file: "this check doesn't read the changed file";
     readonly no_failing_run: "it passed, but nothing shows it would fail without the change";
     readonly text_not_confirmed: "an independent read of the added text has not confirmed it says this";
+    /** BV9: a row the measurements proved that the picture check says looks wrong (`visionLoweredResult`). Never set from a check; only the picture check lowers a row to it. */
+    readonly picture_check_disagrees: "the picture check disagrees";
 };
 export type NotProvenWhy = keyof typeof NOT_PROVEN_WHY_WORDS;
 /** The order a row with several unproven checks names one reason in: the first that applies to any of them. */

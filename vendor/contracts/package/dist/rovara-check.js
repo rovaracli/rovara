@@ -22,6 +22,7 @@
 // neutral refusal that echoes nothing, never a throw and never a guess.
 import { z } from "zod";
 import { MERGE_PROOF_STATES, mergeProofStateOf } from "./merge-ask.js";
+import { pendingOnlyPictures } from "./merge-proof-rules.js";
 /** The Check's name on the code host. One Check of this name per head, from Rovara's own App. */
 export const ROVARA_CHECK_NAME = "Rovara";
 /** GitHub's limit for a Check's summary and for its text. */
@@ -39,6 +40,8 @@ const COUNT = z.number().int().min(0).max(1_000_000);
 const ProofCountsSchema = z.object({
     total: COUNT, proven: COUNT, couldNotCheck: COUNT, failed: COUNT, failedChecks: COUNT, noResultChecks: COUNT,
     detailsNotProven: COUNT.optional(),
+    /** BV9P: the standing is "checking" only because the picture check is still owed (the words say screenshots, not tests). Absent: tests, or not checking. */
+    picturePendingOnly: z.literal(true).optional(),
 }).strict();
 const CLOCK = z.number().int().min(0).max(8_640_000_000_000_000);
 const RovaraCheckInputSchema = z.object({
@@ -72,6 +75,10 @@ const VerdictSchema = z.object({
 const COULD_NOT_FINISH = "Rovara could not finish";
 /** The Check's title while a test review of the head's proof is still pending (in progress, never a result). */
 export const CHECKING_TESTS_TITLE = "Rovara is still checking the tests";
+/** BV9P: the Check's title while only the picture check of the head's proof is still owed (in progress, never a result). */
+export const CHECKING_SCREENSHOTS_TITLE = "Rovara is still checking the screenshots";
+/** The in-progress title for these counts: the screenshots' when every pending requirement waits only on the picture check, else the tests'. */
+const checkingTitleOf = (counts) => (counts !== undefined && pendingOnlyPictures(counts) ? CHECKING_SCREENSHOTS_TITLE : CHECKING_TESTS_TITLE);
 /** The title of a head's run that a newer commit replaced (finished neutral once, never a merge decision). */
 export const SUPERSEDED_CHECK_TITLE = "A newer commit replaced this one";
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
@@ -112,7 +119,7 @@ function standingWords(proof) {
             const details = counts.detailsNotProven ?? 0;
             return `Proven ${String(counts.proven)} of ${String(counts.total)} by Rovara's checks${details > 0 ? `; ${String(details)} implementation ${plural(details, "detail", "details")} not proven (does not decide the merge)` : ""}`;
         }
-        case "checking": return "Review needed: Rovara is still checking the tests";
+        case "checking": return `Review needed: ${checkingTitleOf(counts)}`;
         case "failed": return counts.failed > 0 ? `Review needed: ${String(counts.failed)} of ${String(counts.total)} ${plural(counts.total, "requirement", "requirements")} failed` : `Review needed: ${String(counts.failedChecks)} ${plural(counts.failedChecks, "check", "checks")} failed`;
         case "could_not_check":
             return counts.couldNotCheck > 0 ? `Review needed: Rovara couldn't check ${String(counts.couldNotCheck)} of ${String(counts.total)}` : `Review needed: all ${String(counts.total)} proven, but ${String(counts.noResultChecks)} ${plural(counts.noResultChecks, "check", "checks")} gave no result`;
@@ -149,7 +156,7 @@ function standingResult(proof, input) {
 }
 /**
  * The proof input the Check takes, from the proof record read the way the merge card and the door read it (`mergeProofStateOf`: the same standing, so GitHub, the card and the door never disagree). `undefined` proof: it could not be read
- * (`noRecord`: the task has none). `noCi`: the repository has no CI (`mergeNoCiOf`). `hostHold`: the code host's own rules hold the pull request (`mergeHostHoldOf`). `notReady`: the pull request is not ready to merge as the card reads it now (`pullRequestReadyOf`, the live reading, never the "was once marked ready" stamp).
+ * (`noRecord`: the task has none). `noCi`: the repository has no CI (`mergeNoCiOf`). `hostHold`: the code host's own rules hold the pull request (`mergeHostHoldOf`). `notReady`: the pull request is not ready to merge as the card reads it now (`pullRequestMergeableOf`, the live reading, never the "was once marked ready" stamp).
  */
 export function rovaraProofOf(proof, options = {}) {
     const read = mergeProofStateOf(proof, { noCi: options.noCi });
@@ -159,7 +166,7 @@ export function rovaraProofOf(proof, options = {}) {
     const notReady = options.notReady === true ? { notReady: true } : {};
     if (counts === undefined)
         return { kind: "standing", state, ...(options.noRecord === true ? { noRecord: true } : {}), ...notReady };
-    return { kind: "standing", state, ...notReady, counts: { total: counts.total, proven: counts.proven, couldNotCheck: counts.couldNotCheck, failed: counts.failed, failedChecks: counts.failedChecks, noResultChecks: counts.noResultChecks, ...((counts.detailsNotProven ?? 0) > 0 ? { detailsNotProven: counts.detailsNotProven } : {}) } };
+    return { kind: "standing", state, ...notReady, counts: { total: counts.total, proven: counts.proven, couldNotCheck: counts.couldNotCheck, failed: counts.failed, failedChecks: counts.failedChecks, noResultChecks: counts.noResultChecks, ...((counts.detailsNotProven ?? 0) > 0 ? { detailsNotProven: counts.detailsNotProven } : {}), ...(read.state === "checking" && pendingOnlyPictures(counts) ? { picturePendingOnly: true } : {}) } };
 }
 /** The proof input of a head whose proof could not be read at all (no source, or a read that failed): never green. */
 export const ROVARA_PROOF_UNREAD = Object.freeze({ kind: "standing", state: "could_not_check" });
@@ -222,7 +229,7 @@ export function rovaraCheckOf(raw) {
         // W9: a test review still pending is not a result: the Check is in progress exactly while the card says "Checking" (card final <=> Check completed). It ends like every in-progress Check: past `ROVARA_CHECK_STALE_MS`
         // it is neutral "could not finish in time", and the card then says "couldn't finish" (`personMergeView`).
         if (input.proof.state === "checking")
-            return running(CHECKING_TESTS_TITLE);
+            return running(checkingTitleOf(input.proof.counts));
         const result = standingResult(input.proof, { ci: input.ci, ciMode: input.ciMode, rerun: input.agentRerun });
         return done(result.conclusion, result.title);
     }

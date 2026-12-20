@@ -249,6 +249,7 @@ export { calculateTaskStop, TaskStopAdmissionInputSchema, type TaskStopAdmission
 export { formatUsdMicrodollars } from "./money-format.js";
 export * from "./test-proof.js";
 export * from "./test-review-verdict.js";
+export * from "./vision-review.js";
 export * from "./test-requirement-proof.js";
 export * from "./scenario-proof.js";
 export * from "./proof-notes.js";

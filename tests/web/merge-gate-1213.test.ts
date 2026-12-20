@@ -106,6 +106,31 @@ describe("a pending test review: no Merge from Code, and the older-Code mirror r
   expect(actionPosts(fake)).toHaveLength(0);
  });
 
+ // BV9P (Code #2295): a row held only on the picture check carries `picturePending` beside `reviewPending`; Code's `mergePendingWordsOf` words it, and the page says the same as Code's refusal.
+ const PICTURE_WORDS = "Rovara is still checking the screenshots; try again in a few minutes.";
+ const PICTURE_ROW = { ...PENDING, reason: "Not proven yet: the picture check hasn't finished", reviewPending: true, picturePending: true };
+ it("a row held only on the picture check: the mirror refuses with the screenshots' words and nothing is sent", async () => {
+  const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, PICTURE_ROW]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(PICTURE_WORDS);
+  expect(actionPosts(fake)).toHaveLength(0);
+ });
+
+ // Kills: the picture words winning whenever any row is picture-held. A test review still pending beside it keeps the tests' words.
+ it("a test review pending beside a picture-held row keeps the tests' words", async () => {
+  const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...PENDING, reviewPending: true }, PICTURE_ROW]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+  expect(actionPosts(fake)).toHaveLength(0);
+ });
+
+ // An older Code never sends `picturePending`: the row reads as a test review, and the tests' words stay.
+ it("a held row without the picture mark (an older Code) keeps the tests' words", async () => {
+  draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...PICTURE_ROW, picturePending: undefined }]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+ });
+
  it("the state reads, and is never a one-press merge", () => {
   expect(MERGE_PROOF_STATES).toContain("checking");
   expect(MergeAskSchema.parse({ state: "checking", ask: "Checking the tests…", oneTap: true, openLabel: "Open the task" })).toMatchObject({ state: "checking", oneTap: false });
