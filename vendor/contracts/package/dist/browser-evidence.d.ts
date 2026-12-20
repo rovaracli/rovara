@@ -270,6 +270,10 @@ type RunResult<Shot, Video = Shot> = {
     signedIn?: BrowserEvidenceSignedInRow[];
     /** Rung 3: the digest of the signed-in checks these rows answer (set by the broker from the dispatch it recorded, never by the worker). */
     signedInFor?: string;
+    /** BVW2: one row per signed-in MEASURE unit, as the worker's runner kept it (`SignedInMeasureUnitRow`: typed sides per role, never page text). Read back only through that schema, and only for the digest in `signedInMeasuresFor`. */
+    signedInMeasures?: BrowserEvidenceSignedInRow[];
+    /** BVW2: the digest of the signed-in measure checks these rows answer (set by the broker from the dispatch it recorded, never by the worker). */
+    signedInMeasuresFor?: string;
     /** BV5: the plan's measure checks, read on both sides of this run (BV1's `PageMeasureRun`: typed sides only). The wire holds a bounded value; it is read strictly by `readPageMeasureRun` (page-measure-facts.ts). */
     measureRun?: BrowserEvidenceMeasureRunWire;
     /** BV5: the digest of the measure checks this run answers (set by the broker from the dispatch it recorded, never by the worker). */
@@ -288,6 +292,8 @@ export type BrowserEvidenceSignedInRow = {
     [member: string]: unknown;
 };
 export declare const BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX = 6;
+/** BVW2: the wire's bound on one signed-in measure row (typed sides of up to four roles on both sides). */
+export declare const BROWSER_EVIDENCE_SIGNED_IN_MEASURE_ROW_MAX_CHARS = 12000;
 export declare const BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS = 6000;
 export type BrowserEvidenceCaptured = RunResult<BrowserEvidenceShot>;
 /** What the pack and the pull request are written from: the screenshots (and videos) as stored refs. */

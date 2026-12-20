@@ -6,6 +6,8 @@ import { type CheckResult, type ProofLevel, type ProofRequirement, type ProofSho
  * state maps to one of them (`SHOWN_PROOF_STATE_OF`) and carries its reason as a sentence; the internal codes themselves never change.
  */
 export declare const PROOF_SHOWN_WORDS: Readonly<Record<ProofShownState, string>>;
+/** DEEP-CHECK 1220 Issue 3: the reason a requirement reads Checking while the check results of its code are not in yet (never "couldn't check": nothing has failed to run). */
+export declare const CHECKS_STILL_RUNNING_WORDS = "its checks are still running";
 /**
  * The one table from every internal proof state a surface used to say to the four it says now. The keys are the internal codes of the requirement status (`proven`, `not_proven`, `not_checked`), the proof level (`partly_proven`,
  * `could_not_run`), the proof table's result (`passed` = checked, not proven; `partly_tested`; `not_tested`; `failed`), the one rule's result (`checked_not_proven`, `could_not_check`) and a check's result (`fail`, `failing_before`).
@@ -25,7 +27,7 @@ export declare const PROOF_LEVEL_WORDS: Readonly<Record<ProofLevel, string>>;
 /** HOW a requirement was proven, in the owner's exact words (2026-12-10). Every surface says one of these beside every "Proven". */
 export declare const PROVEN_BY_WORDS: Readonly<Record<ProvenBy, string>>;
 /** How one method reads for these requirements: a stand-in sign-in names the service when the requirements agree on one (read from the record's `signIn`), else says "the sign-in service". */
-export declare function provenByWordFor(method: ProvenBy, requirements?: readonly Pick<ProofRequirement, "signIn">[]): string;
+export declare function provenByWordFor(method: ProvenBy, requirements?: readonly (Pick<ProofRequirement, "signIn"> & Partial<Pick<ProofRequirement, "placedPaths" | "placedEdited">>)[]): string;
 /**
  * THE one mapping from the kinds of evidence the one rule says proved a requirement (`RequirementProofVerdict.provenBy`) to how it was proven. Every surface that says "Proven: <how>" reads this: the proof table, the proof record, the
  * pull request verdict line, the task page, Slack, Linear and the GitHub check. A test is "test" (or "test, sign-in simulated" when the requirement is about a role); a signed-out page check is "browser check (signed out)"; a browser scenario is
@@ -68,6 +70,12 @@ export declare function checkCounts(proof: ProofSummary): Record<CheckResult, nu
  */
 export declare function proofRequirementsSentence(proof: ProofSummary): string;
 /**
+ * "Still checking: results for 6 of 8 requirements; 4 proven." (`stillCheckingWords`, the one form every surface builds) while any requirement's result is not in yet (`proofShownCounts().checking`); undefined when every result is in. Fixed words and numbers.
+ */
+export declare function checkingSentence(proof: ProofSummary): string | undefined;
+/** The one form of "results are still coming in" (owner wording 12-20): "Still checking: results for 6 of 8 requirements". The sentence, the count line and the safe sentence all build it here. */
+export declare const stillCheckingWords: (arrived: number, total: number) => string;
+/**
  * The notes beside verdicts that did not change them ("the page check couldn't run: the app did not start"), as one sentence for a one-line surface (Slack, Linear, the GitHub check, the merge box): the distinct notes, the first three, then a count of the rest.
  * Undefined when no requirement carries one. A note never turns a verdict: the requirements sentence beside it still says what is proven.
  */
@@ -101,6 +109,13 @@ export declare function mergeBoxProofWords(proof: ProofSummary): {
     sentence: string;
     canAskForChecks: boolean;
 };
+/** HOW a requirement was proven, short, for after "by" in a count line ("Proven 6 of 8 by test"). The full words stay `PROVEN_BY_WORDS`. */
+export declare const PROVEN_BY_SHORT_WORDS: Readonly<Record<ProvenBy, string>>;
+/**
+ * DEEP-CHECK 1220 Issue 3 (for the compact line): the counts in one line with HOW folded into the proven count, so no bare "Proven: test." stands beside it. "Proven 6 of 8 by test · 2 not proven"; while results are still coming in,
+ * "Still checking: results for 6 of 8 requirements · 4 proven by test · 2 not proven". No method is named beside a failed check (nothing is "proven by" anything then). Fixed words and numbers.
+ */
+export declare function proofCountLine(proof: ProofSummary): string;
 /** The state a requirement row shows: its own `state` when it carries one, else what its status maps to. A requirement made not proven by `consistentProof` reads Not proven, never Proven. */
 export declare const requirementShownState: (requirement: Pick<ProofRequirement, "status" | "state">) => ProofShownState;
 /**
@@ -108,6 +123,11 @@ export declare const requirementShownState: (requirement: Pick<ProofRequirement,
  * as Not proven. The four always add up to `total`.
  */
 export declare function proofShownCounts(proof: ProofSummary): ProofShownCounts;
+/**
+ * The counts Merge reads (DEEP-CHECK 1220 Issue 3): `proofShownCounts` with the requirements still being checked counted as Couldn't check, exactly as they were counted before Checking existed. A result that is not in yet can never
+ * make the merge ask less: it asks the same tick (and a pending review refuses Merge on its own flag), so the merge gate does not move.
+ */
+export declare function proofMergeCounts(proof: ProofSummary): ProofShownCounts;
 /**
  * Whether a requirement row does not decide the merge (owner 2026-12-14): an implementation detail its parent's decision left out (the record's structural `implementationDetail`, never the note's words), that reads Not proven or
  * Couldn't check. A row that failed, is proven, or waits on a test review (its own refusal) always decides; so does any row without the flag.

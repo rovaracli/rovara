@@ -424,8 +424,11 @@ const AssertionRowSchema = z.object({ id: z.string().regex(/^pc[1-9][0-9]?\.[1-9
 export const BROWSER_EVIDENCE_MEASURE_RUN_MAX_CHARS = 40_000;
 const MeasureRunWireSchema = z.looseObject({ schemaVersion: z.literal("page-measure-run/v1") }).refine((run) => JSON.stringify(run).length <= BROWSER_EVIDENCE_MEASURE_RUN_MAX_CHARS, "a measure run is typed sides only");
 export const BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX = 6;
+/** BVW2: the wire's bound on one signed-in measure row (typed sides of up to four roles on both sides). */
+export const BROWSER_EVIDENCE_SIGNED_IN_MEASURE_ROW_MAX_CHARS = 12_000;
 export const BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS = 6_000;
 const SignedInRowWireSchema = z.looseObject({ claimId: z.string().min(1).max(60), status: z.enum(["ran", "not_run"]) }).refine((row) => JSON.stringify(row).length <= BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS, "a signed-in row is verdicts only");
+const SignedInMeasureRowWireSchema = z.looseObject({ claimId: z.string().min(1).max(60), status: z.enum(["ran", "not_run"]) }).refine((row) => JSON.stringify(row).length <= BROWSER_EVIDENCE_SIGNED_IN_MEASURE_ROW_MAX_CHARS, "a signed-in measure row is typed sides only");
 const CountSchema = z.number().int().min(0).max(1_000_000);
 const JpegRefSchema = ArtifactRefSchema.refine((ref) => ref.kind === "jpeg", "a screenshot is a JPEG");
 const WebmRefSchema = ArtifactRefSchema.refine((ref) => ref.kind === "webm" && ref.bytes > 0 && ref.bytes <= BROWSER_EVIDENCE_VIDEO_MAX_BYTES, "a video is a WebM within the video cap");
@@ -444,6 +447,8 @@ const OutcomeBaseSchema = z.object({
     assertionsFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     signedIn: z.array(SignedInRowWireSchema).max(BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX).optional(),
     signedInFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+    signedInMeasures: z.array(SignedInMeasureRowWireSchema).max(BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX).optional(),
+    signedInMeasuresFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     measureRun: MeasureRunWireSchema.optional(),
     measureRunFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 }).strict();
@@ -465,6 +470,8 @@ const OutcomeSchema = OutcomeBaseSchema.superRefine((outcome, context) => {
 const measureRunCheckField = (outcome) => outcome.measureRun === undefined ? {} : { measureRun: { ...outcome.measureRun }, ...(outcome.measureRunFor === undefined ? {} : { measureRunFor: outcome.measureRunFor }) };
 /** The check's members for the signed-in rows (a copy), or nothing when the run kept none or none are tied to checks. */
 const signedInRowsField = (outcome) => outcome.signedIn === undefined || outcome.signedInFor === undefined ? {} : { signedIn: outcome.signedIn.map((row) => ({ ...row })), signedInFor: outcome.signedInFor };
+/** BVW2: the check's members for the signed-in measure rows (a copy), or nothing when the run kept none or none are tied to checks. */
+const signedInMeasureRowsField = (outcome) => outcome.signedInMeasures === undefined || outcome.signedInMeasuresFor === undefined ? {} : { signedInMeasures: outcome.signedInMeasures.map((row) => ({ ...row })), signedInMeasuresFor: outcome.signedInMeasuresFor };
 const INVALID = "browser evidence outcome is not valid";
 const ShotSchema = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/u), bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES) }).strict();
 const VideoShotSchema = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/u), bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= BROWSER_EVIDENCE_VIDEO_MAX_BYTES && isWebm(bytes)) }).strict();
@@ -526,6 +533,8 @@ export function browserEvidenceCheck(outcome) {
         ...(checked.assertions === undefined || checked.assertionsFor === undefined ? {} : { assertionsFor: checked.assertionsFor }),
         // Rung 3: the signed-in units' rows (verdicts only) and the digest of the checks they answer, beside the page assertions. The check's class stays neutral.
         ...signedInRowsField(checked),
+        // BVW2: the signed-in measure units' rows (typed sides only) and the digest of the checks they answer. Absent when none was sent (the pack is then as it was, byte for byte).
+        ...signedInMeasureRowsField(checked),
         // BV5: the measure checks' run (typed sides only) and the digest of the checks it answers. Absent when no measure check was sent (the pack is then as it was, byte for byte). The check's class stays neutral.
         ...measureRunCheckField(checked),
         // M10: the console and network trace of each page's two visits, and the failed request counts beside the console error counts (so a review and a page read them the same way).

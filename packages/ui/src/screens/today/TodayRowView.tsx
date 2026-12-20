@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Anchor, Box, Button as MButton, Group, Text } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { TaskViewAction } from "@agentx/contracts/web";
+import { PROOF_SHOWN_WORDS, type TaskViewAction } from "@agentx/contracts/web";
 import { ApiError } from "../../api/errors.js";
 import { useActionDoor } from "../../api/task-view.js";
 import { FormAction, type Presser } from "../task-view/parts.js";
@@ -21,14 +21,15 @@ import { useAppHost } from "../../host.js";
 
 /** Status by word and dot together, never colour alone. */
 const DOT: Readonly<Record<string, string>> = { needs_you: "var(--rv-status-needs-you)", stopped: "var(--rv-status-stopped, var(--rv-status-failed))", done: "var(--rv-status-done)", working: "var(--rv-status-running)" };
-const CHIP: Readonly<Record<string, readonly [string, string]>> = { ok: ["var(--rv-status-done-bg)", "var(--rv-status-done)"], warn: ["var(--rv-status-needs-you-bg)", "var(--rv-status-needs-you)"], bad: ["var(--rv-status-failed-bg)", "var(--rv-status-failed)"], none: ["var(--rv-bg-sunken, #eef0f4)", "var(--rv-text)"] };
-const COUNTS: ReadonlyArray<readonly [keyof NonNullable<TodayRow["proof"]>, string, string]> = [["proven", "Proven", "ok"], ["notProven", "Not proven", "none"], ["couldNotCheck", "Couldn't check", "warn"], ["failed", "Failed", "bad"]];
+const CHIP: Readonly<Record<string, readonly [string, string]>> = { ok: ["var(--rv-status-done-bg)", "var(--rv-status-done)"], warn: ["var(--rv-status-needs-you-bg)", "var(--rv-status-needs-you)"], bad: ["var(--rv-status-failed-bg)", "var(--rv-status-failed)"], none: ["var(--rv-bg-sunken, #eef0f4)", "var(--rv-text)"], checking: ["var(--rv-bg-sunken, #eef0f4)", "var(--rv-text-muted)"] };
+// The words are Code's (`PROOF_SHOWN_WORDS`); Checking is a result not in yet, drawn only while there is one, in a neutral chip (never the warning one Couldn't check has).
+const COUNTS: ReadonlyArray<readonly [keyof NonNullable<TodayRow["proof"]>, string, string]> = [["proven", PROOF_SHOWN_WORDS.proven, "ok"], ["notProven", PROOF_SHOWN_WORDS.not_proven, "none"], ["checking", PROOF_SHOWN_WORDS.checking, "checking"], ["couldNotCheck", PROOF_SHOWN_WORDS.could_not_check, "warn"], ["failed", PROOF_SHOWN_WORDS.failed, "bad"]];
 const LINE: CSSProperties = { margin: "2px 0 0", maxWidth: "64ch", overflowWrap: "anywhere" };
 const dot = (background: string, hollow = false): CSSProperties => ({ display: "inline-block", width: 8, height: 8, borderRadius: "50%", flexShrink: 0, boxSizing: "border-box", background: hollow ? "transparent" : background, border: hollow ? "2px solid var(--rv-status-running)" : undefined });
 
-/** A merge row's proof, as Code counts it (mocks 12-11 frame 01): Proven, Not proven, Couldn't check, Failed. */
+/** A merge row's proof, as Code counts it (mocks 12-11 frame 01): Proven, Not proven, Couldn't check, Failed, and Checking while results are still coming in. */
 function ProofChips({ counts }: { counts: NonNullable<TodayRow["proof"]> }) {
- return <Group component="ul" gap={8} m={0} mt={8} p={0} aria-label="Proof" data-testid="today-proof-counts" style={{ listStyle: "none" }}>{COUNTS.map(([key, label, tone]) => { const [background, color] = CHIP[counts[key] === 0 ? "none" : tone]!;return <li key={key} style={{ padding: "2px 12px", borderRadius: 999, fontSize: "var(--rv-font-sm)", background, color, fontVariantNumeric: "tabular-nums" }}>{label} {counts[key]}</li>; })}</Group>;
+ return <Group component="ul" gap={8} m={0} mt={8} p={0} aria-label="Proof" data-testid="today-proof-counts" style={{ listStyle: "none" }}>{COUNTS.filter(([key]) => key !== "checking" || (counts.checking ?? 0) > 0).map(([key, label, tone]) => { const [background, color] = CHIP[counts[key] === 0 ? "none" : tone]!;return <li key={key} data-state={key} style={{ padding: "2px 12px", borderRadius: 999, fontSize: "var(--rv-font-sm)", background, color, fontVariantNumeric: "tabular-nums" }}>{label} {counts[key] ?? 0}</li>; })}</Group>;
 }
 
 /** The main action pressed on the row: low risk only. A press that asks to be confirmed, or any failure, opens the task at the action instead of deciding blind. */

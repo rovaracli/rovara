@@ -52,6 +52,8 @@ export declare const TestReviewVerdictSchema: z.ZodObject<{
         behaviour: "behaviour";
         keep: "keep";
         "file-text": "file-text";
+        "run-inclusion": "run-inclusion";
+        placement: "placement";
     }>>;
     doubt: z.ZodOptional<z.ZodObject<{
         pass: z.ZodBoolean;

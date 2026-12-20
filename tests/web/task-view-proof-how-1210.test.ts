@@ -28,7 +28,7 @@ const resultCells = (proof: HTMLElement) => within(within(proof).getByRole("tabl
 
 describe("the words of how a requirement was proven", () => {
  it("are exactly the owner's words, strongest first, file contents read the weakest (Code #2062 43a7d1d48)", () => {
-  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way]).filter(words => !words.includes("sign-in service"))).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test", "Proven: old and new prompt run on the same inputs; old failed, new passed", "Proven: shown by the run", "Proven: file contents read"]);
+  expect(PROVEN_BY.map(way => PROVEN_BY_WORDS[way]).filter(words => !words.includes("sign-in service"))).toEqual(["Proven: signed-in browser check", "Proven: browser check (signed out)", "Proven: test (sign-in simulated)", "Proven: test", "Proven: old and new prompt run on the same inputs; old failed, new passed", "Proven: shown by the run", "Proven: the change adds the file it names", "Proven: file contents read"]);
   expect(SANDBOX_NOTE).toBe("Signed in with accounts Rovara made in its own sandbox. Not your live site.");
   expect(PICTURE_ONLY_WORDS).toBe("No check asserts this. Picture attached.");
  });

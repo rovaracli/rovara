@@ -14,9 +14,14 @@ import type { ScenarioProofResult } from "./scenario-proof.js";
  *      ran (a script that only exits 0): couldn't check.
  *  R5. No run of the suite is in the record: couldn't check. Nothing shows the process happened.
  *  R6. The requirement is a process the run of the suite does not show ("investigate why the build is slow", "tell me which tests fail", "run the linter and report"): couldn't check, whatever ran.
+ *  R7. (DEEP-CHECK-1220 Issue 2, owner 12-20.) The requirement says the change's new tests are part of the project's own test run (`isRunInclusionRequirement`). It is shown by the run ("Proven: shown by the run") only when every run of the
+ *      project's whole suite in the record reads `passed` as in R1 (so the command is the project's own verified one and unchanged: a change to how the suite runs is R4, a weakened suite R1a, a failure R2), the change ADDED a test file
+ *      (so the run on the unchanged code could hold none of its tests), and a run's per-test report names that file for tests that PASSED. When a trusted control run of the same check on the unchanged code says how many tests passed
+ *      there, the change's run passed more. A report that names no test's file (node:test's JUnit names none) is Couldn't check, never Proven; a report that names files and none of the new file's is Not proven.
+ *      When the change adds several test files and the requirement names none, only a file the plan ties to it counts (its linked checks' files, its parts' paths); with none tied it is Couldn't check (review TP-2309 follow-up 2).
  * The weakest run wins, like every other kind.
  */
-export declare const RUN_RECORD_REASONS: readonly ["run_passed", "run_failed", "run_failed_before", "run_suite_weakened", "run_not_run", "run_setup_changed", "run_setup_unknown", "run_no_tests_shown", "run_not_recorded", "run_pass_not_recorded", "run_not_shown"];
+export declare const RUN_RECORD_REASONS: readonly ["run_passed", "run_failed", "run_failed_before", "run_suite_weakened", "run_not_run", "run_setup_changed", "run_setup_unknown", "run_no_tests_shown", "run_not_recorded", "run_pass_not_recorded", "run_not_shown", "run_includes_new_tests", "run_inclusion_no_new_file", "run_inclusion_no_file_names", "run_inclusion_not_in_run", "run_inclusion_not_more", "run_inclusion_not_recorded", "run_inclusion_not_tied"];
 export type RunRecordReason = (typeof RUN_RECORD_REASONS)[number];
 /** The fixed sentences. Plain words with no check output, command or requirement text in them. */
 export declare const RUN_RECORD_WORDS: Readonly<Record<RunRecordReason, string>>;
@@ -30,6 +35,25 @@ export interface RunRecordClaim {
     suitePass?: boolean | undefined;
     /** Every run of the project's whole test suite the record holds for the task, as it stands (empty: none was recorded). */
     runs: readonly RunRecordState[];
+    /** R7: the requirement says the change's new tests are part of the project's own run (`isRunInclusionRequirement`): what each run's report shows of them, in the order of `runs`. Present only for such a requirement. */
+    inclusion?: RunInclusionFacts | undefined;
+}
+/** What one whole-suite run's per-test report shows of the tests in the test files the change ADDED (R7). */
+export interface RunInclusionRun {
+    /** `no_report`: the run kept no per-test report; `no_file_names`: its report names no test's file, so no test can be tied to a file; `read`: its report names test files. */
+    report: "no_report" | "no_file_names" | "read";
+    /** Tests from an added test file the report lists as PASSED (0 unless `report` is `read`). */
+    newFilePassed: number;
+    /** A trusted control run of the same check on the unchanged code says how many tests passed there and here: true when here is more, false when it is not, undefined when there is no such run (the added file alone then shows the base had none). */
+    moreThanBefore?: boolean | undefined;
+}
+export interface RunInclusionFacts {
+    /** How many test files the change ADDED (that the requirement names, when it names one). 0: no test file is new, so the run cannot tell its new tests from old ones. */
+    addedTestFiles: number;
+    /** The change adds several test files, the requirement names none, and the plan ties none of them to it: nothing says which file it is about, so no run can show it (`run_inclusion_not_tied`). */
+    untied?: boolean | undefined;
+    /** One per run in `runs`, same order. */
+    runs: readonly RunInclusionRun[];
 }
 export interface RunRecordVerdict {
     claimId: string;

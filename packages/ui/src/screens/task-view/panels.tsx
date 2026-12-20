@@ -72,8 +72,8 @@ function CheckRow({ check, taskId }: { check: ProofCheck; taskId: string }) {
  </Flex>;
 }
 
-const STATE_MARK = { proven: "\u2713", not_proven: "\u2212", could_not_check: "?", failed: "\u2715" } as const;
-const STATE_COLOR = { proven: "var(--rv-status-done)", not_proven: "var(--rv-status-needs-you)", could_not_check: "var(--rv-text-muted)", failed: "var(--rv-status-failed)" } as const;
+const STATE_MARK = { proven: "\u2713", not_proven: "\u2212", could_not_check: "?", failed: "\u2715", checking: "\u2026" } as const;
+const STATE_COLOR = { proven: "var(--rv-status-done)", not_proven: "var(--rv-status-needs-you)", could_not_check: "var(--rv-text-muted)", failed: "var(--rv-status-failed)", checking: "var(--rv-text-muted)" } as const;
 /** The result cell: the state's mark and word (how it was proven, for a proven requirement) and, after it, the one sentence that is its reason: Code's own, or for a requirement with a picture and no check the sentence that says so. */
 function RequirementResult({ requirement }: { requirement: ProofSummary["requirements"][number] }) {
  const result = requirementResult(requirement);

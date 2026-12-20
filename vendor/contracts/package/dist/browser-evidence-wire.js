@@ -10,6 +10,7 @@ import { z } from "zod";
 import { BrowserEvidenceSignInValuesSchema, BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_NOT_PROOF_WORDS, BROWSER_EVIDENCE_VIDEO_CHECK_ID, BROWSER_EVIDENCE_VIDEO_MAX_BYTES, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_WORDS, BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES, isBrowserEvidenceNotRunLine, browserEvidenceNotRunLine, browserEvidenceNotRunReasonOfLine, BROWSER_EVIDENCE_NOT_SHOWN_REASONS, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, BROWSER_EVIDENCE_RUN_BY_WORDS, BROWSER_EVIDENCE_ASSERTION_RESULTS, BROWSER_EVIDENCE_TOTAL_MAX_BYTES, BrowserEvidenceRecipeSchema, checkedBrowserEvidenceCaptured, isBrowserEvidenceRoute, } from "./browser-evidence.js";
 import { PAGE_ASSERTION_ID, PAGE_ASSERTIONS_MAX, PageAssertionSchema, PageChecksSchema } from "./page-checks.js";
 import { SignedInDispatchSchema, SignedInUnitRowSchema } from "./signed-in-plan.js";
+import { SignedInMeasureUnitRowSchema } from "./signed-in-measure.js";
 import { PageViewportSizeSchema } from "./page-measure-policy.js";
 import { readPageMeasureRun } from "./page-measure-facts.js";
 import { PAGE_MEASURE_ASSERTION_ID, PAGE_MEASURE_ASSERTIONS_MAX, PAGE_MEASURE_CANARY_RESULTS, PAGE_MEASURE_STEPS_MAX, PageMeasureChecksSchema, PageMeasureExpectationSchema, PageMeasureSideSchema, PageMeasureStepSchema, PageMeasuredValueSchema, PageViewportRefSchema } from "./page-measures.js";
@@ -233,6 +234,28 @@ export function signedInRowsOfPack(pack, candidateDigest, signedInChecksDigest) 
     const rows = [];
     for (const raw of held.signedIn) {
         const parsed = SignedInUnitRowSchema.safeParse(raw);
+        if (!parsed.success || rows.some((row) => row.claimId === parsed.data.claimId))
+            return undefined;
+        rows.push(parsed.data);
+    }
+    return rows;
+}
+/**
+ * BVW2: the signed-in MEASURE units' rows a v2 pack holds for exactly this code, from the browser-evidence check Rovara ran, and only for the signed-in measure checks with this digest (`signedInMeasuresFor`). Every row is read
+ * through `SignedInMeasureUnitRowSchema` (typed sides and fixed reasons, nothing else): a row that does not read, or a claim twice, makes the whole answer undefined (never a guess).
+ */
+export function signedInMeasureRowsOfPack(pack, candidateDigest, measuresDigest) {
+    if (pack === undefined || candidateDigest === undefined || pack.candidate?.digest !== candidateDigest)
+        return undefined;
+    const check = browserEvidenceCheckOf(pack);
+    const held = check;
+    if (check === undefined || held?.runBy !== "rovara" || !Array.isArray(held.signedInMeasures))
+        return undefined;
+    if (measuresDigest === undefined || held.signedInMeasuresFor !== measuresDigest)
+        return undefined;
+    const rows = [];
+    for (const raw of held.signedInMeasures) {
+        const parsed = SignedInMeasureUnitRowSchema.safeParse(raw);
         if (!parsed.success || rows.some((row) => row.claimId === parsed.data.claimId))
             return undefined;
         rows.push(parsed.data);

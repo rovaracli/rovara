@@ -4663,7 +4663,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                        placedPaths?: string[] | undefined;
+                        placedEdited?: true | undefined | undefined;
                         signIn?: ({
                             by: "unknown" | "app" | "standin";
                             provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -4692,7 +4694,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 };
-                                kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                 doubt?: ({
                                     pass: boolean;
                                     reason: string;
@@ -4710,7 +4712,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                         notes?: string[] | undefined;
@@ -4918,6 +4920,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -5442,6 +5445,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -5454,7 +5458,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     notProven?: ({
                         id: string;
                         text: string;
-                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                     } & {
@@ -9403,7 +9407,9 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         })[];
-                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                        provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                        placedPaths?: string[] | undefined;
+                        placedEdited?: true | undefined | undefined;
                         signIn?: ({
                             by: "unknown" | "app" | "standin";
                             provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -9432,7 +9438,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                                 } & {
                                     [other: string]: unknown;
                                 };
-                                kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                 doubt?: ({
                                     pass: boolean;
                                     reason: string;
@@ -9450,7 +9456,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                         notes?: string[] | undefined;
@@ -9658,6 +9664,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -10182,6 +10189,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -10194,7 +10202,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     notProven?: ({
                         id: string;
                         text: string;
-                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                     } & {
@@ -17882,7 +17890,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
-                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                            placedPaths?: string[] | undefined;
+                            placedEdited?: true | undefined | undefined;
                             signIn?: ({
                                 by: "unknown" | "app" | "standin";
                                 provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -17911,7 +17921,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     } & {
                                         [other: string]: unknown;
                                     };
-                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                     doubt?: ({
                                         pass: boolean;
                                         reason: string;
@@ -17929,7 +17939,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -18137,6 +18147,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -18661,6 +18672,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -18673,7 +18685,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -22628,7 +22640,9 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
-                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                            placedPaths?: string[] | undefined;
+                            placedEdited?: true | undefined | undefined;
                             signIn?: ({
                                 by: "unknown" | "app" | "standin";
                                 provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -22657,7 +22671,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                     } & {
                                         [other: string]: unknown;
                                     };
-                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                     doubt?: ({
                                         pass: boolean;
                                         reason: string;
@@ -22675,7 +22689,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -22883,6 +22897,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -23407,6 +23422,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -23419,7 +23435,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -31132,7 +31148,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
-                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                            placedPaths?: string[] | undefined;
+                            placedEdited?: true | undefined | undefined;
                             signIn?: ({
                                 by: "unknown" | "app" | "standin";
                                 provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -31161,7 +31179,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     } & {
                                         [other: string]: unknown;
                                     };
-                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                     doubt?: ({
                                         pass: boolean;
                                         reason: string;
@@ -31179,7 +31197,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -31387,6 +31405,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -31911,6 +31930,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -31923,7 +31943,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -35885,7 +35905,9 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             })[];
-                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                            provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                            placedPaths?: string[] | undefined;
+                            placedEdited?: true | undefined | undefined;
                             signIn?: ({
                                 by: "unknown" | "app" | "standin";
                                 provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -35914,7 +35936,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                     } & {
                                         [other: string]: unknown;
                                     };
-                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                                    kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                                     doubt?: ({
                                         pass: boolean;
                                         reason: string;
@@ -35932,7 +35954,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -36140,6 +36162,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -36664,6 +36687,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -36676,7 +36700,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -43870,7 +43894,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                    placedPaths?: string[] | undefined;
+                    placedEdited?: true | undefined | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -43899,7 +43925,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
-                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                             doubt?: ({
                                 pass: boolean;
                                 reason: string;
@@ -43917,7 +43943,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
@@ -44125,6 +44151,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -44649,6 +44676,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -44661,7 +44689,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 notProven?: ({
                     id: string;
                     text: string;
-                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                 } & {
@@ -48277,7 +48305,9 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     })[];
-                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                    provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                    placedPaths?: string[] | undefined;
+                    placedEdited?: true | undefined | undefined;
                     signIn?: ({
                         by: "unknown" | "app" | "standin";
                         provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -48306,7 +48336,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             };
-                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                            kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                             doubt?: ({
                                 pass: boolean;
                                 reason: string;
@@ -48324,7 +48354,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
@@ -48532,6 +48562,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -49056,6 +49087,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -49068,7 +49100,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 notProven?: ({
                     id: string;
                     text: string;
-                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                 } & {
@@ -53816,7 +53848,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
-                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                placedPaths?: string[] | undefined;
+                placedEdited?: true | undefined | undefined;
                 signIn?: ({
                     by: "unknown" | "app" | "standin";
                     provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -53845,7 +53879,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         };
-                        kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                        kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                         doubt?: ({
                             pass: boolean;
                             reason: string;
@@ -53863,7 +53897,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
                 notes?: string[] | undefined;
@@ -54071,6 +54105,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -54595,6 +54630,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -54607,7 +54643,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             notProven?: ({
                 id: string;
                 text: string;
-                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
             } & {
@@ -58219,7 +58255,9 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 })[];
-                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "file-read" | undefined;
+                provenBy?: "unknown" | "test" | "browser-signed-in" | "browser-signed-in-standin" | "browser-signed-out" | "test-simulated-sign-in" | "prompt-check" | "run-record" | "change-files" | "file-read" | undefined;
+                placedPaths?: string[] | undefined;
+                placedEdited?: true | undefined | undefined;
                 signIn?: ({
                     by: "unknown" | "app" | "standin";
                     provider?: "unknown" | "supabase" | "firebase" | "auth0" | "clerk" | undefined;
@@ -58248,7 +58286,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         };
-                        kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | undefined;
+                        kind?: "unknown" | "detail" | "behaviour" | "keep" | "file-text" | "run-inclusion" | "placement" | undefined;
                         doubt?: ({
                             pass: boolean;
                             reason: string;
@@ -58266,7 +58304,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
                 notes?: string[] | undefined;
@@ -58474,6 +58512,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -58998,6 +59037,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -59010,7 +59050,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             notProven?: ({
                 id: string;
                 text: string;
-                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
             } & {

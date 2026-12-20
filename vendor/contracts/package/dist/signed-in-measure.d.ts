@@ -2,7 +2,10 @@ import { z } from "zod";
 import { type PageMeasurePolicy } from "./page-measure-policy.js";
 import { type PageMeasureReviewInput, type PageMeasureReviewVerdict } from "./page-measure-proof.js";
 import { PageMeasureStepSchema, PageViewportRefSchema, type PageMeasureExpectation, type PageMeasureLocator } from "./page-measures.js";
-import type { SignedInMeasureCheck } from "./signed-in-plan.js";
+import { type SignedInMeasureCheck, type SignedInRowNotRunReason, type SignedInUnit } from "./signed-in-plan.js";
+import { type SignInMark } from "./sign-in-mark.js";
+import type { ScenarioProofResult } from "./scenario-proof.js";
+import type { LedgerVerdictReason } from "./proof-ledger.js";
 /** The worker feature that says its signed-in step program reads measure checks after the sign-in. The planner is asked for signed-in measure checks only for a worker that lists it (an older step refuses the plan's field). */
 export declare const SIGNED_IN_MEASURES_FEATURE: "task.signedInMeasures.v1";
 /** The id of one assertion of a signed-in measure check: `sm1.1`, `sm2.3`. */
@@ -2815,7 +2818,7 @@ export declare function signedInMeasureUnitsOf(checks: readonly SignedInMeasureC
 }>): SignedInMeasureUnitEntry[];
 /** The element an expectation is about, when it has one (a `fits` check and `urlIs` are about the page; `axeRulePasses` about a region at most). */
 export declare function measureSubjectOf(expectation: PageMeasureExpectation): PageMeasureLocator | undefined;
-export declare const SIGNED_IN_MEASURE_REASONS: readonly ["proven", "check_shape", "app_did_not_start", "egress_attempted", "sign_in_failed", "policy_mismatch", "unknown_policy_term", "assertion_not_run", "candidate_fails", "passes_without_the_change", "canary_not_caught", "canary_not_run", "no_role_contrast", "review_disagrees", "review_not_asked", "review_not_set_up", "review_gave_up"];
+export declare const SIGNED_IN_MEASURE_REASONS: readonly ["proven", "check_shape", "app_did_not_start", "egress_attempted", "sign_in_failed", "policy_mismatch", "unknown_policy_term", "needs_sign_in", "assertion_not_run", "candidate_fails", "passes_without_the_change", "canary_not_caught", "canary_not_run", "no_role_contrast", "review_disagrees", "review_not_asked", "review_not_set_up", "review_gave_up"];
 export type SignedInMeasureReason = (typeof SIGNED_IN_MEASURE_REASONS)[number];
 export type SignedInMeasureStatus = "proven" | "not_proven" | "couldnt_check";
 /** The fixed sentences: rung 3's where the reason is rung 3's, BV1's where it is a measure rule's. No page text, account or value of the run is in one. */
@@ -2848,3 +2851,556 @@ export declare function signedInMeasureReviewInputOf(input: {
     candidate: SignedInMeasureSide;
     policy: PageMeasurePolicy;
 }): PageMeasureReviewInput;
+/**
+ * One row per signed-in measure unit, as the worker's runner kept it: both sides (numbers, booleans and enums per role; never page text), or the fixed reason the unit could not run. Read back only through this schema, and only for
+ * the measure checks the broker sent (`signedInMeasuresFor`). `signIn` is REQUIRED on a "ran" row, as on a page unit's row: a stand-in run never reads as the app's own sign-in.
+ */
+export declare const SignedInMeasureUnitRowSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    claimId: z.ZodString;
+    status: z.ZodLiteral<"ran">;
+    sessionPath: z.ZodEnum<{
+        a: "a";
+        b: "b";
+        c: "c";
+    }>;
+    signIn: z.ZodObject<{
+        by: z.ZodEnum<{
+            app: "app";
+            standin: "standin";
+        }>;
+        provider: z.ZodOptional<z.ZodEnum<{
+            supabase: "supabase";
+            firebase: "firebase";
+            auth0: "auth0";
+            clerk: "clerk";
+        }>>;
+    }, z.core.$strict>;
+    sides: z.ZodObject<{
+        base: z.ZodObject<{
+            app: z.ZodEnum<{
+                ready: "ready";
+                app_did_not_start: "app_did_not_start";
+                time_limit: "time_limit";
+            }>;
+            policyId: z.ZodOptional<z.ZodString>;
+            roles: z.ZodRecord<z.ZodString, z.ZodObject<{
+                signIn: z.ZodEnum<{
+                    ok: "ok";
+                    failed: "failed";
+                }>;
+                measures: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    viewport: z.ZodObject<{
+                        width: z.ZodNumber;
+                        height: z.ZodNumber;
+                    }, z.core.$strict>;
+                    side: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                        result: z.ZodLiteral<"pass">;
+                        reads: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                            type: z.ZodLiteral<"absent">;
+                            what: z.ZodEnum<{
+                                element: "element";
+                                page: "page";
+                                step_target: "step_target";
+                            }>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"flag">;
+                            value: z.ZodBoolean;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colour">;
+                            colour: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colourPair">;
+                            subject: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"contrast">;
+                            foreground: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            background: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"number">;
+                            value: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"keyword">;
+                            value: z.ZodString;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"boxes">;
+                            subject: z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodOptional<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>;
+                            viewport: z.ZodObject<{
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"overflow">;
+                            scrollWidth: z.ZodNumber;
+                            clientWidth: z.ZodNumber;
+                            inside: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"axe">;
+                            violations: z.ZodNumber;
+                            incomplete: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"focusTrap">;
+                            stayedInside: z.ZodBoolean;
+                            wrapped: z.ZodBoolean;
+                            escapeClosed: z.ZodBoolean;
+                            focusReturned: z.ZodBoolean;
+                        }, z.core.$strict>], "type">>;
+                    }, z.core.$strict>, z.ZodObject<{
+                        result: z.ZodLiteral<"fail">;
+                        reads: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                            type: z.ZodLiteral<"absent">;
+                            what: z.ZodEnum<{
+                                element: "element";
+                                page: "page";
+                                step_target: "step_target";
+                            }>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"flag">;
+                            value: z.ZodBoolean;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colour">;
+                            colour: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colourPair">;
+                            subject: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"contrast">;
+                            foreground: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            background: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"number">;
+                            value: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"keyword">;
+                            value: z.ZodString;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"boxes">;
+                            subject: z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodOptional<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>;
+                            viewport: z.ZodObject<{
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"overflow">;
+                            scrollWidth: z.ZodNumber;
+                            clientWidth: z.ZodNumber;
+                            inside: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"axe">;
+                            violations: z.ZodNumber;
+                            incomplete: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"focusTrap">;
+                            stayedInside: z.ZodBoolean;
+                            wrapped: z.ZodBoolean;
+                            escapeClosed: z.ZodBoolean;
+                            focusReturned: z.ZodBoolean;
+                        }, z.core.$strict>], "type">>;
+                    }, z.core.$strict>, z.ZodObject<{
+                        result: z.ZodLiteral<"could_not_check">;
+                        reason: z.ZodEnum<{
+                            not_run: "not_run";
+                            needs_sign_in: "needs_sign_in";
+                            app_not_started: "app_not_started";
+                            page_not_painted: "page_not_painted";
+                            unstable_read: "unstable_read";
+                            animation_running: "animation_running";
+                            fonts_not_loaded: "fonts_not_loaded";
+                            matches_differ: "matches_differ";
+                            no_single_colour: "no_single_colour";
+                            not_opaque: "not_opaque";
+                            step_not_actionable: "step_not_actionable";
+                            out_of_time: "out_of_time";
+                            unparsed_value: "unparsed_value";
+                            canvas_content: "canvas_content";
+                        }>;
+                    }, z.core.$strict>], "result">;
+                    canary: z.ZodOptional<z.ZodEnum<{
+                        not_run: "not_run";
+                        caught: "caught";
+                        not_caught: "not_caught";
+                    }>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            egressAttempts: z.ZodNumber;
+        }, z.core.$strict>;
+        candidate: z.ZodObject<{
+            app: z.ZodEnum<{
+                ready: "ready";
+                app_did_not_start: "app_did_not_start";
+                time_limit: "time_limit";
+            }>;
+            policyId: z.ZodOptional<z.ZodString>;
+            roles: z.ZodRecord<z.ZodString, z.ZodObject<{
+                signIn: z.ZodEnum<{
+                    ok: "ok";
+                    failed: "failed";
+                }>;
+                measures: z.ZodRecord<z.ZodString, z.ZodObject<{
+                    viewport: z.ZodObject<{
+                        width: z.ZodNumber;
+                        height: z.ZodNumber;
+                    }, z.core.$strict>;
+                    side: z.ZodDiscriminatedUnion<[z.ZodObject<{
+                        result: z.ZodLiteral<"pass">;
+                        reads: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                            type: z.ZodLiteral<"absent">;
+                            what: z.ZodEnum<{
+                                element: "element";
+                                page: "page";
+                                step_target: "step_target";
+                            }>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"flag">;
+                            value: z.ZodBoolean;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colour">;
+                            colour: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colourPair">;
+                            subject: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"contrast">;
+                            foreground: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            background: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"number">;
+                            value: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"keyword">;
+                            value: z.ZodString;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"boxes">;
+                            subject: z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodOptional<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>;
+                            viewport: z.ZodObject<{
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"overflow">;
+                            scrollWidth: z.ZodNumber;
+                            clientWidth: z.ZodNumber;
+                            inside: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"axe">;
+                            violations: z.ZodNumber;
+                            incomplete: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"focusTrap">;
+                            stayedInside: z.ZodBoolean;
+                            wrapped: z.ZodBoolean;
+                            escapeClosed: z.ZodBoolean;
+                            focusReturned: z.ZodBoolean;
+                        }, z.core.$strict>], "type">>;
+                    }, z.core.$strict>, z.ZodObject<{
+                        result: z.ZodLiteral<"fail">;
+                        reads: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                            type: z.ZodLiteral<"absent">;
+                            what: z.ZodEnum<{
+                                element: "element";
+                                page: "page";
+                                step_target: "step_target";
+                            }>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"flag">;
+                            value: z.ZodBoolean;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colour">;
+                            colour: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"colourPair">;
+                            subject: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"contrast">;
+                            foreground: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                            background: z.ZodObject<{
+                                r: z.ZodNumber;
+                                g: z.ZodNumber;
+                                b: z.ZodNumber;
+                                alpha: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"number">;
+                            value: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"keyword">;
+                            value: z.ZodString;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"boxes">;
+                            subject: z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                            other: z.ZodOptional<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>;
+                            viewport: z.ZodObject<{
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"overflow">;
+                            scrollWidth: z.ZodNumber;
+                            clientWidth: z.ZodNumber;
+                            inside: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                                x: z.ZodNumber;
+                                y: z.ZodNumber;
+                                width: z.ZodNumber;
+                                height: z.ZodNumber;
+                            }, z.core.$strict>>>;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"axe">;
+                            violations: z.ZodNumber;
+                            incomplete: z.ZodNumber;
+                        }, z.core.$strict>, z.ZodObject<{
+                            type: z.ZodLiteral<"focusTrap">;
+                            stayedInside: z.ZodBoolean;
+                            wrapped: z.ZodBoolean;
+                            escapeClosed: z.ZodBoolean;
+                            focusReturned: z.ZodBoolean;
+                        }, z.core.$strict>], "type">>;
+                    }, z.core.$strict>, z.ZodObject<{
+                        result: z.ZodLiteral<"could_not_check">;
+                        reason: z.ZodEnum<{
+                            not_run: "not_run";
+                            needs_sign_in: "needs_sign_in";
+                            app_not_started: "app_not_started";
+                            page_not_painted: "page_not_painted";
+                            unstable_read: "unstable_read";
+                            animation_running: "animation_running";
+                            fonts_not_loaded: "fonts_not_loaded";
+                            matches_differ: "matches_differ";
+                            no_single_colour: "no_single_colour";
+                            not_opaque: "not_opaque";
+                            step_not_actionable: "step_not_actionable";
+                            out_of_time: "out_of_time";
+                            unparsed_value: "unparsed_value";
+                            canvas_content: "canvas_content";
+                        }>;
+                    }, z.core.$strict>], "result">;
+                    canary: z.ZodOptional<z.ZodEnum<{
+                        not_run: "not_run";
+                        caught: "caught";
+                        not_caught: "not_caught";
+                    }>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>;
+            egressAttempts: z.ZodNumber;
+        }, z.core.$strict>;
+    }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
+    claimId: z.ZodString;
+    status: z.ZodLiteral<"not_run">;
+    reason: z.ZodEnum<{
+        app_did_not_start: "app_did_not_start";
+        sign_in_failed: "sign_in_failed";
+        worker_cannot_run: "worker_cannot_run";
+        session_path_not_available: "session_path_not_available";
+        assertion_not_run: "assertion_not_run";
+        egress_attempted: "egress_attempted";
+        output_leak: "output_leak";
+        recipe_refused: "recipe_refused";
+        stand_in_unavailable: "stand_in_unavailable";
+        stand_in_failed: "stand_in_failed";
+        sandbox_services_missing: "sandbox_services_missing";
+        no_session_path: "no_session_path";
+        host_failed: "host_failed";
+        check_shape: "check_shape";
+        too_many_checks: "too_many_checks";
+    }>;
+}, z.core.$strict>], "status">;
+export type SignedInMeasureUnitRow = z.infer<typeof SignedInMeasureUnitRowSchema>;
+/**
+ * The index a signed-in measure unit is counted at against `SIGNED_IN_UNITS_MAX`: AFTER the page units (each unit starts the app on both sides, and one task runs at most that many, page and measure units together). The worker and
+ * the proof count the same way, so a unit the worker did not run for the cap reads `too_many_checks` on both.
+ */
+export declare const signedInMeasureUnitIndexOf: (pageUnits: number, index: number) => number;
+/** Why a requirement's signed-in measure verdict reads as it does: the rule's own reason, a row's not-run reason, or this wiring's. Two of the rule's reasons share a name with rung 3's and not its words, so they are renamed here. */
+export type SignedInMeasureRequirementReason = Exclude<SignedInMeasureReason, "check_shape" | "assertion_not_run"> | "measure_check_shape" | "measure_not_run" | "measure_too_many" | "measure_no_verdict" | `measure_row_${SignedInRowNotRunReason}`;
+/** `reason` may also be the ledger's (P1: a unit no run took says why), whose words are rung 3's (`signedInProofWords`). */
+export interface SignedInMeasureRequirementVerdict {
+    claimId: string;
+    result: ScenarioProofResult;
+    reason: SignedInMeasureRequirementReason | LedgerVerdictReason; /** The checks of the witnesses, for a proven verdict. */
+    checkIds?: string[];
+    signIn?: SignInMark;
+}
+/** Whether a reason is one of a signed-in measure verdict's ONLY (the rule's measure reasons, and this wiring's); a reason rung 3 has too (`sign_in_failed`, `candidate_fails`) is rung 3's, with the same words. */
+export declare const isSignedInMeasureRequirementReason: (reason: string) => reason is SignedInMeasureRequirementReason;
+/** The fixed sentence of a signed-in measure verdict. No page text, account or value of the run is in one. */
+export declare function signedInMeasureProofWords(reason: SignedInMeasureRequirementReason): string;
+export interface SignedInMeasureRequirementInput {
+    /** The approved plan's signed-in measure checks (frozen with its digest). */
+    checks: readonly SignedInMeasureCheck[] | undefined;
+    claims: ReadonlyArray<{
+        claimId: string;
+        text: string;
+    }>;
+    /** How many page units (rung 3's `signedInUnitsOf`) the plan has: they are run first, and count against the same cap. */
+    pageUnits: number;
+    /** The worker's rows, already read for exactly this code and exactly these checks; undefined: none were kept (every unit reads "Couldn't check"). */
+    rows: readonly SignedInMeasureUnitRow[] | undefined;
+    reviews: readonly PageMeasureReviewVerdict[] | undefined;
+    notReviewers: readonly string[];
+    policy: PageMeasurePolicy;
+}
+/** BVW2: a measure unit as the signed-in runner takes it (a `SignedInUnit` with no page assertions or role checks, and the unit's measure assertions): one run of the runner per unit, every role signed in on both sides. */
+export declare function signedInMeasureRunUnitOf(unit: SignedInMeasureUnit): SignedInUnit;
+/**
+ * One verdict per requirement a signed-in measure check is linked to, in the order of `claims`. A unit of the wrong shape, past the cap (counted after the page units), with no row, or with a row that did not run reads "Couldn't
+ * check" with its reason; Proven only through `signedInMeasureProofOf` (both sides measured, the role contrast on the same route after the same steps, every canary caught, an agreeing independent review). Pure.
+ */
+export declare function signedInMeasureRequirementProofOf(input: SignedInMeasureRequirementInput): SignedInMeasureRequirementVerdict[];
+/** The review input of every requirement whose verdict waits on the review alone (the rule reads it `review_not_asked` with no review), in the order of `claims`. Pure. */
+export declare function signedInMeasureReviewInputsOf(input: Omit<SignedInMeasureRequirementInput, "reviews" | "notReviewers">): PageMeasureReviewInput[];
