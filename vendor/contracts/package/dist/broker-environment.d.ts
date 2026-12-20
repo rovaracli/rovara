@@ -84,6 +84,12 @@ export declare const BROKER_NAMES: {
         readonly variable: "ARTIFACT_BUCKET_NAME";
         readonly kind: "name";
     };
+    /** PC2: the shared package cache bucket (infra/lib/package-cache.ts); absent on an install without it (the `package-cache` callback then answers "not available"). */
+    readonly packageCacheBucket: {
+        readonly code: "pc";
+        readonly variable: "PACKAGE_CACHE_BUCKET_NAME";
+        readonly kind: "name";
+    };
     readonly signInTable: {
         readonly code: "st";
         readonly variable: "DEVELOPER_SIGNIN_TABLE_NAME";

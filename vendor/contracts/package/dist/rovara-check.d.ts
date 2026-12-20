@@ -33,6 +33,11 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
             failedChecks: z.ZodNumber;
             noResultChecks: z.ZodNumber;
             detailsNotProven: z.ZodOptional<z.ZodNumber>;
+            pendingKinds: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                tests: "tests";
+                screenshots: "screenshots";
+                "browser checks": "browser checks";
+            }>>>;
         }, z.core.$strict>>;
         noRecord: z.ZodOptional<z.ZodLiteral<true>>;
         notReady: z.ZodOptional<z.ZodLiteral<true>>;
@@ -95,6 +100,8 @@ export interface RovaraCheckPayload {
 }
 /** The Check's title while a test review of the head's proof is still pending (in progress, never a result). */
 export declare const CHECKING_TESTS_TITLE = "Rovara is still checking the tests";
+/** BV9P: the Check's title while only the picture check of the head's proof is still owed (in progress, never a result). */
+export declare const CHECKING_SCREENSHOTS_TITLE = "Rovara is still checking the screenshots";
 /** The title of a head's run that a newer commit replaced (finished neutral once, never a merge decision). */
 export declare const SUPERSEDED_CHECK_TITLE = "A newer commit replaced this one";
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
@@ -106,7 +113,7 @@ export type RovaraCheckProofStanding = Extract<RovaraCheckInput["proof"], {
 type Standing = RovaraCheckProofStanding;
 /**
  * The proof input the Check takes, from the proof record read the way the merge card and the door read it (`mergeProofStateOf`: the same standing, so GitHub, the card and the door never disagree). `undefined` proof: it could not be read
- * (`noRecord`: the task has none). `noCi`: the repository has no CI (`mergeNoCiOf`). `hostHold`: the code host's own rules hold the pull request (`mergeHostHoldOf`). `notReady`: the pull request is not ready to merge as the card reads it now (`pullRequestReadyOf`, the live reading, never the "was once marked ready" stamp).
+ * (`noRecord`: the task has none). `noCi`: the repository has no CI (`mergeNoCiOf`). `hostHold`: the code host's own rules hold the pull request (`mergeHostHoldOf`). `notReady`: the pull request is not ready to merge as the card reads it now (`pullRequestMergeableOf`, the live reading, never the "was once marked ready" stamp).
  */
 export declare function rovaraProofOf(proof: ProofSummary | undefined, options?: {
     noCi?: boolean | undefined;

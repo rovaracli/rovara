@@ -5,7 +5,7 @@ import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
  * A finding is fixed codes and IDs only; both of its sentences are built here from fixed text and those IDs, so model
  * text (a label, a command, an expected value) can never reach Slack or the next planner prompt through a finding.
  */
-export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "process-claim-test-linked", "plan-too-big", "proves-tests-missing", "implementation-claim-test-linked", "structure-claim-test-linked", "requirement-kind-mismatch"];
+export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "page-measure-invalid", "role-contrast-mismatch", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "process-claim-test-linked", "plan-too-big", "proves-tests-missing", "implementation-claim-test-linked", "structure-claim-test-linked", "requirement-kind-mismatch"];
 export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
 /** The forms of command `check-command-lint` knows. */
 export declare const PLAN_QUALITY_LINTS: readonly ["reads-code-text", "text-by-script", "grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "base-sha-literal", "script-escaped-quote", "script-split-argument", "exit-ignores-match", "quoted-literal", "unverified-runner"];
@@ -32,6 +32,8 @@ export declare const PlanQualityFindingSchema: z.ZodObject<{
         "permission-server-claim-missing": "permission-server-claim-missing";
         "page-check-missing": "page-check-missing";
         "page-check-not-naming": "page-check-not-naming";
+        "page-measure-invalid": "page-measure-invalid";
+        "role-contrast-mismatch": "role-contrast-mismatch";
         "prompt-check-missing": "prompt-check-missing";
         "test-needs-new-files": "test-needs-new-files";
         "sign-up-setup-missing": "sign-up-setup-missing";
@@ -116,6 +118,8 @@ export type PlanQualityFindingInput = {
     observed?: Readonly<Record<string, "passed" | "failed">>;
     /** `page-check-missing` only, and only in the planner's line (never stored as a member): the app's pages, when the requirements name none. */
     pages?: readonly string[];
+    /** `page-check-missing` only, and only in the planner's line: the planner was asked for measure checks too, so a requirement about how a page looks is a measure check, not `noCheck` "appearance". */
+    measures?: boolean;
     steps?: ReadonlyArray<{
         scenarioId: string;
         assertionKind: (typeof E2E_DISPLAY_ASSERTION_KINDS)[number];
@@ -131,6 +135,8 @@ export type PlanQualityFindingInput = {
 export declare const REQUESTED_TEST_FILE_RULE = "When the request names the test file for the tests, put the new cases in that file and prove the new behaviour with a check that runs that file by its path, expectOnBase \"fail\"; never a file check on a code or test file, nor a requirement that names the file.";
 /** The reason string the planning context gives, as one this module has a sentence for. */
 export declare function planQualityTargetReason(reason: string | undefined): PlanQualityTargetReason;
+/** The fixed problem codes of `page-measure-invalid` (its `kinds`), and the planner's words for each. */
+export declare const PAGE_MEASURE_PLAN_PROBLEMS: readonly ["unknown-term", "width-not-named", "width-not-checked"];
 /** A finding for the given code and IDs, with its two sentences. */
 export declare function planQualityFinding(input: PlanQualityFindingInput): PlanQualityFinding;
 /** The findings the planner can fix by writing the plan again. */

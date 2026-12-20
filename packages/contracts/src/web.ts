@@ -225,7 +225,7 @@ export { OUTCOME_LABEL, PULL_REQUEST_OPEN_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL
 // MERGE-HONEST 1213: the ONE merge ask table (Code `merge-ask.ts`): what a pull request that waits to be merged asks, by how much of it is proven. A list, a row and the task page draw `mergeAsk`; none words a merge ask of its own.
 export { MERGE_ASK_TABLE, MERGE_PROOF_STATES, MergeAskSchema, type MergeAsk, type MergeProofState } from "./merge-ask.js";
 // MERGE GATE 1213 (Code): the same tick also accepts "no requirements were written", "a check gave no result" and "no proof record"; a pending test review refuses Merge. The page reads them from Code's own standing, never its own count.
-export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_GAP_WORDS, MERGE_PROOF_WORDS, mergeProofInputsOf, type MergeAcceptGaps, type MergeProofStanding } from "./merge-proof-rules.js";
+export { MERGE_FAILED_REASON_MAX, MERGE_FAILED_REASON_MIN, MERGE_GAP_WORDS, MERGE_PENDING_KINDS, MERGE_PROOF_WORDS, mergePendingTitleOf, mergePendingWordsOf, mergeProofInputsOf, pendingKindsOf, type MergeAcceptGaps, type MergePendingKind, type MergePendingKindName, type MergeProofStanding } from "./merge-proof-rules.js";
 export { PROOF_LEVELS, CHECK_RESULTS, REQUIREMENT_STATUSES, EMPTY_PROOF, ProofSummarySchema, type ProofSummary, type ProofLevel, type ProofCheck, type ProofRequirement, type ProofPicture, type NotCheckedItem, type EvidenceRef, type CheckResult } from "./proof-record.js";
 // One-plan shell: the project profile (the Setup tab's capabilities).
 export { ProjectProfileSchema, CAPABILITY_NAMES, type ProjectProfile, type UnitProfile, type CapabilityName, type CapabilityState } from "./project-profile.js";

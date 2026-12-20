@@ -2,9 +2,9 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergePendingWordsOf, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
-import { quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
+import { mergeAskWordsOf, quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
 import { ApiError } from "../../api/errors.js";
@@ -320,7 +320,7 @@ export function kickerOf(view: OneTaskView): string | undefined {
  if (view.status === "stopped") return view.stop?.short === undefined ? "Stopped" : `Stopped: ${view.stop.short}`;
  if (view.starting === true && view.status === "working") return "Starting";
  // A pull request that waits to be merged says what Code's merge ask table says for how much of it is proven ("Review before merging", "A requirement failed"); "Ready to merge" only when it is fully proven (or an older Code says nothing).
- if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : view.mergeAsk.ask;
+ if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : mergeAskWordsOf(view);
  // Code's ONE stage-action table, through `stageActionOf`: it says "Draft pull request open" / "Pull request open" while a pull request waits with no CI, and the stage's own word otherwise.
  if (view.status === "working") return stageActionOf(view);
  return undefined;
@@ -441,8 +441,8 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  // The merge's own inputs are Code's form (`mergeApproval.form`, else the older `fields`: the tick whose label and value Code worded, and the reason a failed requirement needs), drawn by the one generic form. An older Code that sends none keeps the page's own counting above.
  const mergeFields = view.mergeApproval === undefined ? [] : mergeFieldsOf(view.mergeApproval), mergeForm = view.mergeApproval !== undefined && (mergeFields.length > 0 || ask.could_not_check + ask.failed === 0);
  const form: PressForm | undefined = !merging ? undefined : mergeForm ? () => checkForm(mergeFields, mergeAnswers) : () => {
-  // A test review still being asked: Code refuses the press whatever is ticked, and so does the page.
-  if (checking) return { missing: MERGE_PROOF_WORDS.reviewPending };
+  // A test review still being asked: Code refuses the press whatever is ticked, and so does the page. Code's own words say what it waits on (BV9P): the screenshots when every pending row waits only on the picture check, else the tests.
+  if (checking) return { missing: mergePendingWordsOf(standing ?? {}) };
   if (unchecked > 0 && !ticked) return { missing: MERGE_PROOF_WORDS.needsAccept(ask.could_not_check, checks.length, 0, gaps) };
   const need = view.mergeApproval?.fields.find(field => field.id === "failed_reason")?.min ?? MERGE_FAILED_REASON_MIN;
   if (ask.failed > 0 && Array.from(reason.trim()).length < need) return { missing: need === MERGE_FAILED_REASON_MIN ? MERGE_PROOF_WORDS.needsReason : `Say why it is OK to merge with a failed requirement (at least ${String(need)} characters), or ask Rovara to fix it.` };

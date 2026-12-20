@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { STATUS_LINES } from "./task-words.js";
 import { behavioursProvenWords, checkCounts, mergeDecidingCounts, mergeProofStandingOf, proofShownCounts } from "./proof-words.js";
-import { MERGE_PROOF_WORDS } from "./merge-proof-rules.js";
+import { mergePendingWordsOf } from "./merge-proof-rules.js";
 import { MERGE_NOT_READY_MESSAGES } from "./merge-messages.js";
 /**
  * How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13).
@@ -85,7 +85,7 @@ export function mergeHeadlineOf(state, counts, options = {}) {
     if (counts === undefined)
         return options.noRecord === true ? `Review needed: ${MERGE_NO_RECORD_WORDS}. Open the task to see it.` : "Review needed: Rovara has not finished reading the proof. Open the task to see it.";
     switch (state) {
-        case "checking": return `Checking: ${MERGE_PROOF_WORDS.reviewPending}`;
+        case "checking": return `Checking: ${mergePendingWordsOf(counts)}`;
         case "proven": return (counts.detailsNotProven ?? 0) > 0 ? readyWithDetailsHeadline(counts.proven, counts.total, counts.detailsNotProven) : STATUS_LINES.readyToMerge.next;
         case "failed": return `Not safe to merge yet: ${failedWords(counts)}. Ask Rovara to fix it, or merge and say why.`;
         case "could_not_check": return couldNotCheckHeadline(counts);
@@ -99,6 +99,11 @@ export function mergeHeadlineOf(state, counts, options = {}) {
  * counts and says "Ready to merge" exactly where Merge asks no tick.
  */
 const mergeCountsOf = (proof, standing) => ((standing.detailsNotProven ?? 0) > 0 ? mergeDecidingCounts(proof) : proofShownCounts(proof));
+/** The pending reviews a standing carries into the counts (BV9P: and how many of them wait only on the picture check). */
+const pendingCountsOf = (standing) => ({
+    ...(standing.reviewPending === undefined ? {} : { reviewPending: standing.reviewPending }), ...(standing.picturePending === undefined ? {} : { picturePending: standing.picturePending }),
+    ...(standing.measurePending === undefined ? {} : { measurePending: standing.measurePending }),
+});
 /** The state of a proof record (`undefined`: the record could not be read, which is never "proven"). `noCi`: a repo with no CI, where a check that gave no verdict also keeps the work from fully proven. */
 export function mergeProofStateOf(proof, options = {}) {
     if (proof === undefined)
@@ -107,7 +112,7 @@ export function mergeProofStateOf(proof, options = {}) {
     const shown = mergeCountsOf(proof, standing);
     const checks = checkCounts(proof);
     const noResultChecks = checks.could_not_run + checks.failing_before;
-    const counts = { total: shown.total, proven: shown.proven, couldNotCheck: shown.couldNotCheck, failed: shown.failed, failedChecks: standing.failedChecks ?? 0, noResultChecks: Math.max(noResultChecks, standing.uncheckedChecks?.length ?? 0), ...(standing.reviewPending === undefined ? {} : { reviewPending: standing.reviewPending }), ...(standing.detailsNotProven === undefined ? {} : { detailsNotProven: standing.detailsNotProven }) };
+    const counts = { total: shown.total, proven: shown.proven, couldNotCheck: shown.couldNotCheck, failed: shown.failed, failedChecks: standing.failedChecks ?? 0, noResultChecks: Math.max(noResultChecks, standing.uncheckedChecks?.length ?? 0), ...pendingCountsOf(standing), ...(standing.detailsNotProven === undefined ? {} : { detailsNotProven: standing.detailsNotProven }) };
     // A test review still being asked comes first: the proof is not final (the merge core refuses the press for the same reason).
     if ((standing.reviewPending ?? 0) > 0)
         return { state: "checking", counts };

@@ -270,7 +270,17 @@ type RunResult<Shot, Video = Shot> = {
     signedIn?: BrowserEvidenceSignedInRow[];
     /** Rung 3: the digest of the signed-in checks these rows answer (set by the broker from the dispatch it recorded, never by the worker). */
     signedInFor?: string;
+    /** BV5: the plan's measure checks, read on both sides of this run (BV1's `PageMeasureRun`: typed sides only). The wire holds a bounded value; it is read strictly by `readPageMeasureRun` (page-measure-facts.ts). */
+    measureRun?: BrowserEvidenceMeasureRunWire;
+    /** BV5: the digest of the measure checks this run answers (set by the broker from the dispatch it recorded, never by the worker). */
+    measureRunFor?: string;
 };
+/** The wire's own bound on a measure run: its version and a size. The strict reading is BV1's schema (`readPageMeasureRun`), applied before anything reads it. */
+export type BrowserEvidenceMeasureRunWire = {
+    schemaVersion: "page-measure-run/v1";
+    [member: string]: unknown;
+};
+export declare const BROWSER_EVIDENCE_MEASURE_RUN_MAX_CHARS = 40000;
 /** The wire's own bound on a signed-in row: a shape (`claimId`, `status`) and a size; the strict reading is `SignedInUnitRowSchema`, applied by the broker before a row is kept and again before it is believed. */
 export type BrowserEvidenceSignedInRow = {
     claimId: string;

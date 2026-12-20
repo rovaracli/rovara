@@ -57,6 +57,13 @@ export type ProofRequirement = {
      */
     reviewPending?: true | undefined;
     /**
+     * BV9P: the requirement is held because its picture check has not finished (the rule's reason `picture_check_pending`). Always set WITH `reviewPending` (Merge is refused the same way); it only changes the words that say
+     * what Rovara waits on (`mergePendingWordsOf`). Absent: not waiting on a picture check.
+     */
+    picturePending?: true | undefined;
+    /** BV9W: the requirement is held because the independent review of its browser (measure) checks is still owed. Always set WITH `reviewPending`; only changes the words (`mergePendingWordsOf`). Absent: not waiting on it. */
+    measurePending?: true | undefined;
+    /**
      * The requirement is an implementation detail its parent's decision left out (owner 2026-12-14; the table's `ProofRow.implementationDetail`, set only beside the note "implementation detail: does not decide the parent"). Set only on a
      * requirement that is not proven and did not fail. The merge gate reads this flag, never the note (`mergeDecidingCounts`): such a row does not keep the pull request from "Ready to merge". Absent: it decides as any other.
      */

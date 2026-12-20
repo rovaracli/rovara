@@ -5,6 +5,8 @@ import { proofNote } from "./proof-notes.js";
 import { signedInProofWords } from "./signed-in-plan.js";
 import { PAGE_CHECK_PROOF_WORDS } from "./page-checks.js";
 import { PROMPT_PROOF_WORDS } from "./prompt-checks.js";
+import { PAGE_MEASURE_PROOF_WORDS } from "./page-measure-proof.js";
+import { VISION_HELD_REASON, VISION_HELD_WORDS } from "./vision-review.js";
 /** The fixed note for a check that could not run (the one label function, `proofNote`): its own sentence without the leading "Couldn't check:". */
 export const couldNotRunNoteOf = (kind, words) => kind === "page" || kind === "signed_in" ? proofNote("could_not_run", `${kind}: ${words}`)
     : kind === "prompt" ? `the AI behaviour check couldn't run: ${words.replace(/^(?:Couldn't check|Browser check|AI behaviour check)\s*[:-]\s*/iu, "").replace(/\.$/u, "")}`
@@ -13,14 +15,17 @@ export const couldNotRunNoteOf = (kind, words) => kind === "page" || kind === "s
 const WEAKNESS = { failed: 3, checked_not_proven: 2, could_not_check: 1, proven: 0 };
 /** The fixed sentence of a verdict. */
 export function requirementProofWords(verdict) {
+    if (verdict.reason === VISION_HELD_REASON)
+        return VISION_HELD_WORDS;
     if (verdict.kind === "signed_in")
         return signedInProofWords(verdict.reason);
     if (verdict.kind === "run")
         return RUN_RECORD_WORDS[verdict.reason];
     if (verdict.kind === "prompt")
         return PROMPT_PROOF_WORDS[verdict.reason];
+    // A reason rung 2 and the measure checks share has the same words in both (`PAGE_MEASURE_PROOF_WORDS`); the measure checks' own reasons (the canary, the review) have only theirs.
     if (verdict.kind === "page")
-        return PAGE_CHECK_PROOF_WORDS[verdict.reason];
+        return PAGE_CHECK_PROOF_WORDS[verdict.reason] ?? PAGE_MEASURE_PROOF_WORDS[verdict.reason];
     return verdict.kind === "test" ? testRequirementSentence({ reason: verdict.reason, review: verdict.review }) : SCENARIO_PROOF_WORDS[verdict.reason];
 }
 /** The verdicts of every kind, per claim, in the order the claims first appear (tests first, then scenarios, then page checks, then signed-in checks, then AI behaviour checks). */

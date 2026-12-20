@@ -45,6 +45,16 @@ export declare const RuntimeInstallProbeIdSchema: z.ZodEnum<{
     "process-response-positive/v1": "process-response-positive/v1";
     "process-response-negative/v1": "process-response-negative/v1";
 }>;
+/**
+ * What bounds the installed-runtime manifest. The manifest is one part of the qualification proposal, and the whole proposal (probe evidence included) may not exceed
+ * WEB_API_PROBE_PROPOSAL_MAX_BYTES (5 MiB; the registrar retains the exact bytes). So the bound that matters is a byte budget, not a file count: the entries may take at most
+ * 2 MiB of canonical JSON, which is 40% of the proposal and leaves 3 MiB for the probes (their evidence is a few KiB each in practice). An entry averages about 134 bytes
+ * (the whole installed tree of about 4,600 files is about 0.6 MiB), so the budget holds roughly 15,000 files: three times today's tree, so ordinary growth of the packaged
+ * code does not break qualification, while a tree that would crowd the probe evidence out of the proposal is still refused. The entry count is only a cheap guard on the
+ * walk itself, before any hashing: the power of two just above what the byte budget holds at that average.
+ */
+export declare const RUNTIME_INSTALL_MANIFEST_MAX_BYTES: number;
+export declare const RUNTIME_INSTALL_MANIFEST_MAX_ENTRIES = 16384;
 export declare const RuntimeInstallManifestSchema: z.ZodObject<{
     schemaVersion: z.ZodLiteral<"installed-runtime-manifest/v1">;
     entries: z.ZodArray<z.ZodObject<{

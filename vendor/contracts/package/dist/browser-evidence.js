@@ -421,6 +421,8 @@ export { BROWSER_EVIDENCE_ASSERTION_RESULTS };
 /** The most assertion rows a run holds (`PAGE_ASSERTIONS_MAX`, page-checks.ts). */
 export const BROWSER_EVIDENCE_ASSERTIONS_MAX = 20;
 const AssertionRowSchema = z.object({ id: z.string().regex(/^pc[1-9][0-9]?\.[1-9]$/u), before: z.enum(BROWSER_EVIDENCE_ASSERTION_RESULTS), after: z.enum(BROWSER_EVIDENCE_ASSERTION_RESULTS) }).strict();
+export const BROWSER_EVIDENCE_MEASURE_RUN_MAX_CHARS = 40_000;
+const MeasureRunWireSchema = z.looseObject({ schemaVersion: z.literal("page-measure-run/v1") }).refine((run) => JSON.stringify(run).length <= BROWSER_EVIDENCE_MEASURE_RUN_MAX_CHARS, "a measure run is typed sides only");
 export const BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX = 6;
 export const BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS = 6_000;
 const SignedInRowWireSchema = z.looseObject({ claimId: z.string().min(1).max(60), status: z.enum(["ran", "not_run"]) }).refine((row) => JSON.stringify(row).length <= BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS, "a signed-in row is verdicts only");
@@ -442,6 +444,8 @@ const OutcomeBaseSchema = z.object({
     assertionsFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     signedIn: z.array(SignedInRowWireSchema).max(BROWSER_EVIDENCE_SIGNED_IN_ROWS_MAX).optional(),
     signedInFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+    measureRun: MeasureRunWireSchema.optional(),
+    measureRunFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 }).strict();
 const OutcomeSchema = OutcomeBaseSchema.superRefine((outcome, context) => {
     if (new Set(outcome.routes.map((row) => row.route)).size !== outcome.routes.length)
@@ -457,6 +461,8 @@ const OutcomeSchema = OutcomeBaseSchema.superRefine((outcome, context) => {
     if (outcome.routes.reduce((sum, row) => sum + (row.video?.bytes ?? 0), 0) > BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES)
         context.addIssue({ code: "custom", message: "a run keeps at most the run's video byte budget" });
 });
+/** BV5: the check's members for the measure run (a copy) and its digest, or nothing when the run was sent no measure checks. */
+const measureRunCheckField = (outcome) => outcome.measureRun === undefined ? {} : { measureRun: { ...outcome.measureRun }, ...(outcome.measureRunFor === undefined ? {} : { measureRunFor: outcome.measureRunFor }) };
 /** The check's members for the signed-in rows (a copy), or nothing when the run kept none or none are tied to checks. */
 const signedInRowsField = (outcome) => outcome.signedIn === undefined || outcome.signedInFor === undefined ? {} : { signedIn: outcome.signedIn.map((row) => ({ ...row })), signedInFor: outcome.signedInFor };
 const INVALID = "browser evidence outcome is not valid";
@@ -520,6 +526,8 @@ export function browserEvidenceCheck(outcome) {
         ...(checked.assertions === undefined || checked.assertionsFor === undefined ? {} : { assertionsFor: checked.assertionsFor }),
         // Rung 3: the signed-in units' rows (verdicts only) and the digest of the checks they answer, beside the page assertions. The check's class stays neutral.
         ...signedInRowsField(checked),
+        // BV5: the measure checks' run (typed sides only) and the digest of the checks it answers. Absent when no measure check was sent (the pack is then as it was, byte for byte). The check's class stays neutral.
+        ...measureRunCheckField(checked),
         // M10: the console and network trace of each page's two visits, and the failed request counts beside the console error counts (so a review and a page read them the same way).
         ...(traced.length === 0 ? {} : { traces: traced.map((row) => ({ id: row.route, before: row.trace.before, after: row.trace.after })) }),
         // Stage 3: the console errors each page printed before and after (name: the page; base: before, head: after), so a review can be told them. A count is a fact about the page, not a result: the check's class stays neutral.
@@ -583,5 +591,18 @@ export function browserEvidenceLines(outcome, options) {
             : `- \`${row.route}\`: ${browserEvidenceNotRunLine(row.reason)}${video(row)}`)),
         ...checked.notShown.map((row) => `- \`${row.route}\`: Not shown: ${BROWSER_EVIDENCE_NOT_SHOWN_WORDS[row.reason]}`),
         ...(checked.moreNotShown > 0 ? [`- ${String(checked.moreNotShown)} more changed pages not shown: ${BROWSER_EVIDENCE_NOT_SHOWN_WORDS.over_route_cap}`] : []),
+        ...measuredLine(checked, where),
     ];
+}
+/**
+ * BV5: the measure checks in one line of counts: how many were read on both sides and at which screen widths, and where the measured facts are. Never a locator, a value or anything of the page: those are on the task page, behind
+ * sign-in (a public pull request carries no text an app printed). No line for a run with no measure checks.
+ */
+function measuredLine(checked, where) {
+    const outcomes = checked.measureRun?.["outcomes"];
+    if (checked.measureRun === undefined || checked.measureRunFor === undefined || !Array.isArray(outcomes) || outcomes.length === 0)
+        return [];
+    const widths = [...new Set(outcomes.map((outcome) => outcome.viewport?.width).filter((width) => typeof width === "number" && Number.isInteger(width)))].sort((a, b) => a - b);
+    const sizes = widths.length === 0 ? "" : ` at ${widths.map((width) => `${String(width)} px`).join(", ")}`;
+    return [`- Measured browser checks: ${String(outcomes.length)} read on the code before and after the change${sizes}; the measured facts and outlined pictures are on the task page${where}`];
 }

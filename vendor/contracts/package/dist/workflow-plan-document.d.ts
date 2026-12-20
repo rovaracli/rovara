@@ -9,6 +9,7 @@ import { type NoChangeNeeded } from "./rovara-code.js";
 import { type PlanSetupChanges } from "./plan-setup-changes.js";
 import { type ExpectedTestChange } from "./test-changes.js";
 import { type PageCheck } from "./page-checks.js";
+import { type PageMeasureCheck } from "./page-measures.js";
 import { type PromptCheck, type PromptRunner } from "./prompt-checks.js";
 import { type SignedInCheck } from "./signed-in-plan.js";
 import { type SignUpSetup } from "./signed-in-sign-up-setup.js";
@@ -152,6 +153,11 @@ export interface PlanDocument {
      * `visible`, `hidden`, `text`. Approved with the plan and frozen with its digest, so the coder cannot edit one; the executor evaluates them on the base code and on the change (page-checks.ts). Absent: the plan asks for no page check.
      */
     pageChecks?: PageCheck[] | undefined;
+    /**
+     * Coding plans only (BV3, typed browser assertions: `page-measures.ts`). Checks that MEASURE a page of the running app that needs no sign-in: a resolved style, where an element sits, whether the page fits a screen size, a state, what the
+     * accessibility tree says; at a named screen size, with typed steps before the reads. Data, never code. Approved with the plan and frozen with its digest. Asked only of a planner whose install runs them; absent: none.
+     */
+    pageMeasures?: PageMeasureCheck[] | undefined;
     /** Rung 3: signed-in page checks, each as a role (see `signed-in-plan.ts`); run on the base code and on the change as that role, and proven only by the signed-in rule. */
     signedInChecks?: SignedInCheck[] | undefined;
     /** Path b (SIGNEDIN-SIGNUP): how each test account of the signed-in checks is made, for an app whose sign-in is its own sign-up form (see `signed-in-sign-up-setup.ts`). Approved with the plan and frozen with its digest. Absent: the plan has none. */
@@ -420,6 +426,8 @@ export declare function planDocumentMarkdown(plan: PlanDocument, input: {
 export declare const expectedTestChangeLines: (plan: PlanDocument) => string[];
 /** The plan's "Browser checks" section (rung 2): each page, what it must show and the requirements it proves, or nothing when the plan has none. The coder reads it; it cannot change it (it is frozen with the plan's digest). */
 export declare const pageCheckLines: (plan: PlanDocument) => string[];
+/** The plan's "Browser measurements" section (BV3): each measure check's page, screen size, steps and what it measures, in fixed words. The coder reads it; it cannot change it (frozen with the plan's digest). Nothing when the plan has none. */
+export declare const pageMeasureLines: (plan: PlanDocument) => string[];
 /** The plan's "Signed-in browser checks" section (rung 3): each page as the role that opens it, what it must show and the requirements it proves, or nothing. Frozen with the plan's digest like the page checks. */
 export declare const signedInCheckLines: (plan: PlanDocument) => string[];
 /** The plan's "Sign-up setup" section (path b): how each test account is made, in the setup's own fixed words, then what approving it does. Frozen with the plan's digest. Nothing when the plan has none. */

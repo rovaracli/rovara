@@ -7,6 +7,8 @@ import type { TestReviewOutcome } from "./test-review-verdict.js";
 import { type SignedInProofReason } from "./signed-in-plan.js";
 import { type PageCheckProofReason, type PageCheckProofResult } from "./page-checks.js";
 import { type PromptProofReason, type PromptProofResult } from "./prompt-checks.js";
+import { type PageMeasureProofReason } from "./page-measure-proof.js";
+import { type VisionHeldReason } from "./vision-review.js";
 /**
  * One rule for what proves a requirement, over the kinds of evidence that can carry it: a test in the task's own change (`test-requirement-proof.ts`), a browser or API scenario
  * (`scenario-proof.ts`) a signed-out page check (`page-checks.ts`, rung 2), a signed-in page check (`signed-in-plan.ts`, rung 3) and an AI behaviour check (`prompt-checks.ts`). A pure function. The kinds are judged by their own rules; this only puts their verdicts together, per claim:
@@ -22,7 +24,8 @@ import { type PromptProofReason, type PromptProofResult } from "./prompt-checks.
  * Words are the fixed sentences of the kind that decided the claim. A claim no evidence is linked to has no verdict here.
  */
 export type RequirementEvidenceKind = "test" | "scenario" | "page" | "signed_in" | "prompt" | "run";
-export type RequirementProofReason = TestRequirementReason | ScenarioProofReason | PageCheckProofReason | SignedInProofReason | PromptProofReason | RunRecordReason;
+/** BV9P: `VisionHeldReason` is never a verdict of a kind; only the picture check's hold (`vision-lower.ts`) sets it on a proven row while its read is owed. */
+export type RequirementProofReason = TestRequirementReason | ScenarioProofReason | PageCheckProofReason | PageMeasureProofReason | SignedInProofReason | PromptProofReason | RunRecordReason | VisionHeldReason;
 export interface RequirementProofVerdict {
     claimId: string;
     result: ScenarioProofResult;
@@ -50,11 +53,14 @@ export declare const couldNotRunNoteOf: (kind: CouldNotRunNote["kind"], words: s
 export interface RequirementProofInput {
     tests?: TestRequirementInput | undefined;
     scenarios?: ScenarioProofInput | undefined;
-    /** Rung 2: the verdicts of the plan's signed-out page checks (`pageCheckProofOf`), one per claim a check is linked to. They use the same four results, so they are ranked by the same weakest-wins rule. */
+    /**
+     * Rung 2: the verdicts of the plan's signed-out page checks (`pageCheckProofOf`), one per claim a check is linked to. They use the same four results, so they are ranked by the same weakest-wins rule. BV4: the verdicts of its measure
+     * checks (`pageMeasureProofOf`) are signed-out browser checks too and come here with their own reasons (`PageMeasureProofReason`).
+     */
     pages?: readonly {
         claimId: string;
         result: PageCheckProofResult;
-        reason: PageCheckProofReason;
+        reason: PageCheckProofReason | PageMeasureProofReason;
     }[] | undefined;
     /** Rung 3: the verdicts of the plan's signed-in page checks (`signedInRequirementProofOf`), ranked by the same weakest-wins rule. A requirement that needed one and has none is "could not check" there, never missing. */
     signedIn?: readonly {

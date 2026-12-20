@@ -232,7 +232,7 @@ export function tolerantPlanObject(document) {
         plan["decisions"] = plan["decisions"].map(normalizeDecision);
     if ("claims" in plan)
         plan["claims"] = normalizeClaims(plan["claims"]);
-    for (const member of ["scenarioProves", "workBreakdown", "proofInWords", "provesTests", "noCheck", "pageChecks", "signedInChecks", "signUpSetup", "promptChecks", "promptRunner"])
+    for (const member of ["scenarioProves", "workBreakdown", "proofInWords", "provesTests", "noCheck", "pageChecks", "pageMeasures", "signedInChecks", "signUpSetup", "promptChecks", "promptRunner"])
         if (member in plan && isEmptyValue(plan[member]))
             delete plan[member];
     putRight(plan, "e2e", normalizeE2e);

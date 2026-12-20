@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type MergePendingKindName } from "./merge-proof-rules.js";
 import type { ProofSummary } from "./proof-record.js";
 import type { TaskViewAction } from "./task-view-action.js";
 /**
@@ -56,7 +57,10 @@ export type MergeAskCounts = {
     failed: number; /** Checks that failed or gave no result, beside the requirements. */
     failedChecks: number;
     noResultChecks: number; /** Requirements whose test review is still being asked (absent: none). */
-    reviewPending?: number | undefined;
+    reviewPending?: number | undefined; /** BV9P: how many of them wait only on the picture check (absent: none). */
+    picturePending?: number | undefined; /** BV9W: how many wait only on the review of their browser checks (absent: none). */
+    measurePending?: number | undefined; /** BV9W: the stored standing's mark of what a pending review waits on, when it is not the tests alone (`rovaraProofOf`). */
+    pendingKinds?: readonly MergePendingKindName[] | undefined;
     /** Implementation-detail requirements not proven that do not decide the merge (owner 2026-12-14; absent: none). `total` and `proven` leave them out. */ detailsNotProven?: number | undefined;
 };
 /**
