@@ -1,6 +1,6 @@
 // ONE-PLAN 1210 (PLAN.md 5.3, 7.2, Appendix C.1 and C.2): how the task page SAYS what Code's task view already decided. Nothing here chooses a status, an action or who must move (P1): each
 // function turns one field of the view into words, and the six status words are the only status words the page uses. Pure, so the list, the page and the tests share one table.
-import { PROOF_SHOWN_WORDS, mergeDecidingCounts, proofCountLine, mergeProofStandingOf, STAGE_LABEL, STAGE_ORDER, statusWordOf, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage } from "@agentx/contracts/web";
+import { PROOF_SHOWN_WORDS, earlierVersionWords, mergeDecidingCounts, proofCountLine, mergeProofStandingOf, STAGE_LABEL, STAGE_ORDER, statusWordOf, proofReasonOf, shownProofStateOf, type NotCheckedItem, type OneTaskView, type ProofCheck, type ProofLevel, type ProofRequirement, type ProofShownState, type ProofSummary, type StopFixer, type TaskSourceKind, type TaskViewStage } from "@agentx/contracts/web";
 
 /** The hue a status is drawn in. Status colour only for status; red only for a stop THIS reader can fix (7.11); a person-closed task is neutral. */
 export type StatusTone = "neutral" | "attention" | "ok" | "bad";
@@ -107,7 +107,9 @@ export function proofLine(proof: ProofSummary): string {
  const { counts, details } = decidingCountsOf(proof);
  if (counts.total === 0) return levelWord(proof.level);
  if (counts.checking > 0) return proofCountLine(proof);
- return [`${PROOF_SHOWN_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, otherCountsLine(counts), detailsNotProvenWords(details)].filter(part => part !== "").join(" · ");
+ const line = [`${PROOF_SHOWN_WORDS.proven} ${String(counts.proven)} of ${String(counts.total)}`, otherCountsLine(counts), detailsNotProvenWords(details)].filter(part => part !== "").join(" · ");
+ // CW-C 1220: while a fix round builds, Code marks the record as the last version's; the counts are said as that, never as where the task stands.
+ return proof.earlierVersion === true ? earlierVersionWords(line) : line;
 }
 /** The tone of the proof banner: red when any requirement failed, neutral while results are still coming in (nothing is wrong yet), green when all are proven, amber otherwise. */
 export const proofTone = (proof: ProofSummary): "ok" | "bad" | "attention" | "neutral" => {

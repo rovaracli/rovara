@@ -231,7 +231,8 @@ export type TaskViewMergeUnproven = {
     text: string;
     state: ProofShownState;
     reason?: string | undefined; /** The AI reviewer's own words behind a failed test review (one line, redacted): drawn behind a fold, never as the reason. */
-    reviewerWords?: string | undefined;
+    reviewerWords?: string | undefined; /** CW 1220: `true` when the row is still being checked (its state stays `could_not_check` for a reader that knows four states, and Merge counts it so). A reader that knows the flag draws "Checking", never "Couldn't check". Absent: the row is final. */
+    checking?: true | undefined;
 };
 /** The most not-proven requirements the merge move carries; the rest are counted in the summary's counts. */
 export declare const MERGE_UNPROVEN_LISTED_MAX = 20;

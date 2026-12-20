@@ -116,6 +116,11 @@ export declare const PROVEN_BY_SHORT_WORDS: Readonly<Record<ProvenBy, string>>;
  * "Still checking: results for 6 of 8 requirements · 4 proven by test · 2 not proven". No method is named beside a failed check (nothing is "proven by" anything then). Fixed words and numbers.
  */
 export declare function proofCountLine(proof: ProofSummary): string;
+/**
+ * CW 1220: the counts of a record that belongs to the version a fix round is replacing, said as the earlier version's and not as the task's standing: "Last version: Proven 2 of 6 · 4 couldn't check · building a fix". Fixed words around the
+ * counts; the counts themselves are unchanged.
+ */
+export declare const earlierVersionWords: (line: string) => string;
 /** The state a requirement row shows: its own `state` when it carries one, else what its status maps to. A requirement made not proven by `consistentProof` reads Not proven, never Proven. */
 export declare const requirementShownState: (requirement: Pick<ProofRequirement, "status" | "state">) => ProofShownState;
 /**

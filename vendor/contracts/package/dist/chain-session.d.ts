@@ -5146,6 +5146,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                earlierVersion?: true | undefined | undefined;
             } & {
                 [other: string]: unknown;
             };
@@ -5668,6 +5669,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
+                    checking?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
@@ -9560,6 +9562,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
+                earlierVersion?: true | undefined | undefined;
             } & {
                 [other: string]: unknown;
             };
@@ -10082,6 +10085,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
+                    checking?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 })[] | undefined;
