@@ -22,7 +22,7 @@
 // neutral refusal that echoes nothing, never a throw and never a guess.
 import { z } from "zod";
 import { MERGE_PROOF_STATES, mergeProofStateOf } from "./merge-ask.js";
-import { pendingOnlyPictures } from "./merge-proof-rules.js";
+import { MERGE_PENDING_KINDS, mergePendingTitleOf, pendingKindsOf } from "./merge-proof-rules.js";
 /** The Check's name on the code host. One Check of this name per head, from Rovara's own App. */
 export const ROVARA_CHECK_NAME = "Rovara";
 /** GitHub's limit for a Check's summary and for its text. */
@@ -40,8 +40,8 @@ const COUNT = z.number().int().min(0).max(1_000_000);
 const ProofCountsSchema = z.object({
     total: COUNT, proven: COUNT, couldNotCheck: COUNT, failed: COUNT, failedChecks: COUNT, noResultChecks: COUNT,
     detailsNotProven: COUNT.optional(),
-    /** BV9P: the standing is "checking" only because the picture check is still owed (the words say screenshots, not tests). Absent: tests, or not checking. */
-    picturePendingOnly: z.literal(true).optional(),
+    /** BV9W: what a "checking" standing waits on, when it is not the tests alone (the screenshots, the browser checks, or several): the title names it. Absent: the tests alone, or not checking. */
+    pendingKinds: z.array(z.enum(MERGE_PENDING_KINDS)).min(1).max(MERGE_PENDING_KINDS.length).optional(),
 }).strict();
 const CLOCK = z.number().int().min(0).max(8_640_000_000_000_000);
 const RovaraCheckInputSchema = z.object({
@@ -78,7 +78,12 @@ export const CHECKING_TESTS_TITLE = "Rovara is still checking the tests";
 /** BV9P: the Check's title while only the picture check of the head's proof is still owed (in progress, never a result). */
 export const CHECKING_SCREENSHOTS_TITLE = "Rovara is still checking the screenshots";
 /** The in-progress title for these counts: the screenshots' when every pending requirement waits only on the picture check, else the tests'. */
-const checkingTitleOf = (counts) => (counts !== undefined && pendingOnlyPictures(counts) ? CHECKING_SCREENSHOTS_TITLE : CHECKING_TESTS_TITLE);
+const checkingTitleOf = (counts) => (counts === undefined ? CHECKING_TESTS_TITLE : mergePendingTitleOf(counts));
+/** The stored mark of what a checking standing waits on: only when it is not the tests alone (a stored test-review hold reads exactly as before). */
+const pendingMarkOf = (counts) => {
+    const kinds = pendingKindsOf(counts);
+    return kinds.length === 1 && kinds[0] === "tests" ? {} : { pendingKinds: kinds };
+};
 /** The title of a head's run that a newer commit replaced (finished neutral once, never a merge decision). */
 export const SUPERSEDED_CHECK_TITLE = "A newer commit replaced this one";
 /** G1204-100: said above the verdict while the Check is in progress, so a verdict heading such as "Rovara's checks passed" is never read as the gate's final result. */
@@ -166,7 +171,7 @@ export function rovaraProofOf(proof, options = {}) {
     const notReady = options.notReady === true ? { notReady: true } : {};
     if (counts === undefined)
         return { kind: "standing", state, ...(options.noRecord === true ? { noRecord: true } : {}), ...notReady };
-    return { kind: "standing", state, ...notReady, counts: { total: counts.total, proven: counts.proven, couldNotCheck: counts.couldNotCheck, failed: counts.failed, failedChecks: counts.failedChecks, noResultChecks: counts.noResultChecks, ...((counts.detailsNotProven ?? 0) > 0 ? { detailsNotProven: counts.detailsNotProven } : {}), ...(read.state === "checking" && pendingOnlyPictures(counts) ? { picturePendingOnly: true } : {}) } };
+    return { kind: "standing", state, ...notReady, counts: { total: counts.total, proven: counts.proven, couldNotCheck: counts.couldNotCheck, failed: counts.failed, failedChecks: counts.failedChecks, noResultChecks: counts.noResultChecks, ...((counts.detailsNotProven ?? 0) > 0 ? { detailsNotProven: counts.detailsNotProven } : {}), ...(read.state === "checking" ? pendingMarkOf(counts) : {}) } };
 }
 /** The proof input of a head whose proof could not be read at all (no source, or a read that failed): never green. */
 export const ROVARA_PROOF_UNREAD = Object.freeze({ kind: "standing", state: "could_not_check" });

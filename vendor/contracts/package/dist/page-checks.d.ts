@@ -10,8 +10,11 @@ export declare const PAGE_TEXT_MAX = 120;
 /** The roles `getByRole` takes. A fixed list, so a role is never a string the executor passes on unchecked. */
 export declare const PAGE_CHECK_ROLES: readonly ["alert", "alertdialog", "application", "article", "banner", "blockquote", "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox", "complementary", "contentinfo", "definition", "deletion", "dialog", "directory", "document", "emphasis", "feed", "figure", "form", "generic", "grid", "gridcell", "group", "heading", "img", "insertion", "link", "list", "listbox", "listitem", "log", "main", "marquee", "math", "meter", "menu", "menubar", "menuitem", "menuitemcheckbox", "menuitemradio", "navigation", "none", "note", "option", "paragraph", "presentation", "progressbar", "radio", "radiogroup", "region", "row", "rowgroup", "rowheader", "scrollbar", "search", "searchbox", "separator", "slider", "spinbutton", "status", "strong", "subscript", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar", "tooltip", "tree", "treegrid", "treeitem"];
 export type PageCheckRole = (typeof PAGE_CHECK_ROLES)[number];
-/** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`). Both match as Playwright does by default: a part of the text, any case. */
+export declare const PagePlainTextSchema: z.ZodString;
+/** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`), with the letter-case rule above. */
 export declare const PageLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{
+    caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+    exact: z.ZodOptional<z.ZodLiteral<true>>;
     role: z.ZodEnum<{
         code: "code";
         region: "region";
@@ -98,6 +101,8 @@ export declare const PageLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{
     }>;
     name: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
+    caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+    exact: z.ZodOptional<z.ZodLiteral<true>>;
     text: z.ZodString;
 }, z.core.$strict>]>;
 export type PageLocator = z.infer<typeof PageLocatorSchema>;
@@ -111,6 +116,8 @@ export declare const PageExpectationSchema: z.ZodObject<{
         hidden: "hidden";
     }>;
     by: z.ZodUnion<readonly [z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         role: z.ZodEnum<{
             code: "code";
             region: "region";
@@ -197,6 +204,8 @@ export declare const PageExpectationSchema: z.ZodObject<{
         }>;
         name: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         text: z.ZodString;
     }, z.core.$strict>]>;
     equals: z.ZodOptional<z.ZodString>;
@@ -217,6 +226,8 @@ export declare const PageCheckSchema: z.ZodObject<{
             hidden: "hidden";
         }>;
         by: z.ZodUnion<readonly [z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             role: z.ZodEnum<{
                 code: "code";
                 region: "region";
@@ -303,6 +314,8 @@ export declare const PageCheckSchema: z.ZodObject<{
             }>;
             name: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             text: z.ZodString;
         }, z.core.$strict>]>;
         equals: z.ZodOptional<z.ZodString>;
@@ -321,6 +334,8 @@ export declare const PageChecksSchema: z.ZodArray<z.ZodObject<{
             hidden: "hidden";
         }>;
         by: z.ZodUnion<readonly [z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             role: z.ZodEnum<{
                 code: "code";
                 region: "region";
@@ -407,6 +422,8 @@ export declare const PageChecksSchema: z.ZodArray<z.ZodObject<{
             }>;
             name: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             text: z.ZodString;
         }, z.core.$strict>]>;
         equals: z.ZodOptional<z.ZodString>;
@@ -422,6 +439,8 @@ export declare const PageAssertionSchema: z.ZodObject<{
         hidden: "hidden";
     }>;
     by: z.ZodUnion<readonly [z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         role: z.ZodEnum<{
             code: "code";
             region: "region";
@@ -508,6 +527,8 @@ export declare const PageAssertionSchema: z.ZodObject<{
         }>;
         name: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         text: z.ZodString;
     }, z.core.$strict>]>;
     equals: z.ZodOptional<z.ZodString>;

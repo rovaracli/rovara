@@ -138,6 +138,8 @@ export declare function noResultCheckCount(proof: ProofSummary): number;
  * displayed sentence never switches the merge refusal off. A record an older Code wrote has no flag: there the review's own "being asked" sentence, as that Code wrote it, still counts. The fallback can only add a refusal, never remove one.
  */
 export declare function reviewPendingCount(proof: ProofSummary): number;
+/** BV9W: how many requirements wait only on the review of their browser (measure) checks (`ProofRequirement.measurePending`, never without `reviewPending`): a subset of `reviewPendingCount`, read only for the words. */
+export declare function measurePendingCount(proof: ProofSummary): number;
 /** BV9P: how many requirements wait only on the picture check (`ProofRequirement.picturePending`, never without `reviewPending`): a subset of `reviewPendingCount`, read only for the words. */
 export declare function picturePendingCount(proof: ProofSummary): number;
 /** "5 files changed in 2 repositories (+40, -12)", or nothing when the record has no candidate. Fixed words and numbers. */

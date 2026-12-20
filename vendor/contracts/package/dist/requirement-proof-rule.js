@@ -5,6 +5,7 @@ import { proofNote } from "./proof-notes.js";
 import { signedInProofWords } from "./signed-in-plan.js";
 import { PAGE_CHECK_PROOF_WORDS } from "./page-checks.js";
 import { PROMPT_PROOF_WORDS } from "./prompt-checks.js";
+import { PAGE_MEASURE_PROOF_WORDS } from "./page-measure-proof.js";
 import { VISION_HELD_REASON, VISION_HELD_WORDS } from "./vision-review.js";
 /** The fixed note for a check that could not run (the one label function, `proofNote`): its own sentence without the leading "Couldn't check:". */
 export const couldNotRunNoteOf = (kind, words) => kind === "page" || kind === "signed_in" ? proofNote("could_not_run", `${kind}: ${words}`)
@@ -22,8 +23,9 @@ export function requirementProofWords(verdict) {
         return RUN_RECORD_WORDS[verdict.reason];
     if (verdict.kind === "prompt")
         return PROMPT_PROOF_WORDS[verdict.reason];
+    // A reason rung 2 and the measure checks share has the same words in both (`PAGE_MEASURE_PROOF_WORDS`); the measure checks' own reasons (the canary, the review) have only theirs.
     if (verdict.kind === "page")
-        return PAGE_CHECK_PROOF_WORDS[verdict.reason];
+        return PAGE_CHECK_PROOF_WORDS[verdict.reason] ?? PAGE_MEASURE_PROOF_WORDS[verdict.reason];
     return verdict.kind === "test" ? testRequirementSentence({ reason: verdict.reason, review: verdict.review }) : SCENARIO_PROOF_WORDS[verdict.reason];
 }
 /** The verdicts of every kind, per claim, in the order the claims first appear (tests first, then scenarios, then page checks, then signed-in checks, then AI behaviour checks). */

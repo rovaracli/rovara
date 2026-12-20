@@ -4716,6 +4716,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         notes?: string[] | undefined;
                         reviewPending?: true | undefined | undefined;
                         picturePending?: true | undefined | undefined;
+                        measurePending?: true | undefined | undefined;
                         implementationDetail?: true | undefined | undefined;
                     } & {
                         [other: string]: unknown;
@@ -9455,6 +9456,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         notes?: string[] | undefined;
                         reviewPending?: true | undefined | undefined;
                         picturePending?: true | undefined | undefined;
+                        measurePending?: true | undefined | undefined;
                         implementationDetail?: true | undefined | undefined;
                     } & {
                         [other: string]: unknown;
@@ -17933,6 +17935,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             notes?: string[] | undefined;
                             reviewPending?: true | undefined | undefined;
                             picturePending?: true | undefined | undefined;
+                            measurePending?: true | undefined | undefined;
                             implementationDetail?: true | undefined | undefined;
                         } & {
                             [other: string]: unknown;
@@ -22678,6 +22681,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             notes?: string[] | undefined;
                             reviewPending?: true | undefined | undefined;
                             picturePending?: true | undefined | undefined;
+                            measurePending?: true | undefined | undefined;
                             implementationDetail?: true | undefined | undefined;
                         } & {
                             [other: string]: unknown;
@@ -31181,6 +31185,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             notes?: string[] | undefined;
                             reviewPending?: true | undefined | undefined;
                             picturePending?: true | undefined | undefined;
+                            measurePending?: true | undefined | undefined;
                             implementationDetail?: true | undefined | undefined;
                         } & {
                             [other: string]: unknown;
@@ -35933,6 +35938,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             notes?: string[] | undefined;
                             reviewPending?: true | undefined | undefined;
                             picturePending?: true | undefined | undefined;
+                            measurePending?: true | undefined | undefined;
                             implementationDetail?: true | undefined | undefined;
                         } & {
                             [other: string]: unknown;
@@ -43917,6 +43923,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
                     picturePending?: true | undefined | undefined;
+                    measurePending?: true | undefined | undefined;
                     implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
@@ -48323,6 +48330,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
                     picturePending?: true | undefined | undefined;
+                    measurePending?: true | undefined | undefined;
                     implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
@@ -53861,6 +53869,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 notes?: string[] | undefined;
                 reviewPending?: true | undefined | undefined;
                 picturePending?: true | undefined | undefined;
+                measurePending?: true | undefined | undefined;
                 implementationDetail?: true | undefined | undefined;
             } & {
                 [other: string]: unknown;
@@ -58263,6 +58272,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 notes?: string[] | undefined;
                 reviewPending?: true | undefined | undefined;
                 picturePending?: true | undefined | undefined;
+                measurePending?: true | undefined | undefined;
                 implementationDetail?: true | undefined | undefined;
             } & {
                 [other: string]: unknown;

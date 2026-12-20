@@ -116,11 +116,11 @@ describe("a pending test review: no Merge from Code, and the older-Code mirror r
   expect(actionPosts(fake)).toHaveLength(0);
  });
 
- // Kills: the picture words winning whenever any row is picture-held. A test review still pending beside it keeps the tests' words.
- it("a test review pending beside a picture-held row keeps the tests' words", async () => {
+ // Kills: the picture words winning whenever any row is picture-held. A test review still pending beside it is named too (BV9W: each kind a standing waits on), never dropped.
+ it("a test review pending beside a picture-held row names the tests and the screenshots", async () => {
   const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...PENDING, reviewPending: true }, PICTURE_ROW]), mergeApproval: undefined }));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
-  expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+  expect((await screen.findByRole("alert")).textContent).toBe("Rovara is still checking the tests and screenshots; try again in a few minutes.");
   expect(actionPosts(fake)).toHaveLength(0);
  });
 
@@ -129,6 +129,57 @@ describe("a pending test review: no Merge from Code, and the older-Code mirror r
   draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...PICTURE_ROW, picturePending: undefined }]), mergeApproval: undefined }));
   fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
   expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+ });
+
+ // BV9W (Code #2303): a row held only on the independent review of its browser checks carries `measurePending` beside `reviewPending`; `mergePendingWordsOf` words it.
+ const MEASURE_WORDS = "Rovara is still checking the browser checks; try again in a few minutes.";
+ const MEASURE_ROW = { ...PENDING, reason: "Not proven yet: the browser check's review hasn't finished", reviewPending: true, measurePending: true };
+ it("a row held only on the review of its browser checks: the mirror refuses with the browser checks' words and nothing is sent", async () => {
+  const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, MEASURE_ROW]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(MEASURE_WORDS);
+  expect(actionPosts(fake)).toHaveLength(0);
+ });
+
+ // Screenshots and browser checks pending together name both, in Code's order; neither kind's words win alone.
+ it("screenshots and browser checks held together: the mirror names both", async () => {
+  const fake = draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, PICTURE_ROW, { ...MEASURE_ROW, id: "3" }]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Rovara is still checking the screenshots and browser checks; try again in a few minutes.");
+  expect(actionPosts(fake)).toHaveLength(0);
+ });
+
+ // An older Code sends neither `measurePending` nor `pendingKinds`: the held row reads as a test review and the tests' words stay.
+ it("a held row with no kind marks at all (an older Code) falls back to the tests' words", async () => {
+  draw(view({ action: MERGE, mergeAsk: ASK, proof: proofOf([PROVEN, { ...MEASURE_ROW, measurePending: undefined, picturePending: undefined }]), mergeApproval: undefined }));
+  fireEvent.click(screen.getByRole("button", { name: /^Merge/u }));
+  expect((await screen.findByRole("alert")).textContent).toBe(WORDS);
+ });
+
+ // The new-Code path: `mergeApproval` is present, so the mirror above is not drawn and Code's headline and refusal carry the words. Code's table ask stays "Checking the tests…" whatever is pending; the card's kicker names what the proof says is pending.
+ describe("the new-Code card (mergeApproval present) names what it waits on in the kicker", () => {
+  const checking = { state: "checking", ask: "Checking the tests…", oneTap: false, openLabel: "Open the task" };
+  const tick = { id: "accept_unchecked", kind: "tick", label: "I accept that a check gave no result", required: true, value: "1" };
+  const drawChecking = (rows: unknown[], words: string) => draw(view({ action: undefined, headline: `Checking: ${words}`, mergeAsk: checking, proof: proofOf(rows), mergeApproval: { couldNotCheck: 0, failed: 0, fields: [tick], form: [tick] } }));
+  const cases = [
+   { name: "browser checks", rows: [PROVEN, MEASURE_ROW], kicker: "Checking the browser checks…", words: MEASURE_WORDS },
+   { name: "screenshots", rows: [PROVEN, PICTURE_ROW], kicker: "Checking the screenshots…", words: PICTURE_WORDS },
+   { name: "screenshots and browser checks", rows: [PROVEN, PICTURE_ROW, { ...MEASURE_ROW, id: "3" }], kicker: "Checking the screenshots and browser checks…", words: "Rovara is still checking the screenshots and browser checks; try again in a few minutes." },
+   { name: "tests beside browser checks", rows: [PROVEN, { ...PENDING, reviewPending: true }, { ...MEASURE_ROW, id: "3" }], kicker: "Checking the tests and browser checks…", words: "Rovara is still checking the tests and browser checks; try again in a few minutes." },
+  ] as const;
+  for (const entry of cases) it(`${entry.name}: the kicker and Code's headline say the same, with no Merge and no tick`, () => {
+   drawChecking([...entry.rows], entry.words);
+   expect(screen.getByTestId("task-view-kicker").textContent).toBe(entry.kicker);
+   expect(screen.getByText(`Checking: ${entry.words}`)).toBeTruthy();
+   expect(screen.queryByRole("button", { name: /^Merge/u })).toBeNull();
+   expect(screen.queryByTestId("merge-field-accept_unchecked")).toBeNull();
+  });
+
+  // Kills: the kicker naming a kind the proof does not mark. No marks (an older Code's proof) keeps Code's ask exactly.
+  it("a proof with no kind marks keeps Code's own ask", () => {
+   drawChecking([PROVEN, { ...PENDING, reviewPending: true }], "Rovara is still checking the tests; try again in a minute.");
+   expect(screen.getByTestId("task-view-kicker").textContent).toBe("Checking the tests…");
+  });
  });
 
  it("the state reads, and is never a one-press merge", () => {

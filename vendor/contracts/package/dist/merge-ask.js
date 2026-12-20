@@ -102,6 +102,7 @@ const mergeCountsOf = (proof, standing) => ((standing.detailsNotProven ?? 0) > 0
 /** The pending reviews a standing carries into the counts (BV9P: and how many of them wait only on the picture check). */
 const pendingCountsOf = (standing) => ({
     ...(standing.reviewPending === undefined ? {} : { reviewPending: standing.reviewPending }), ...(standing.picturePending === undefined ? {} : { picturePending: standing.picturePending }),
+    ...(standing.measurePending === undefined ? {} : { measurePending: standing.measurePending }),
 });
 /** The state of a proof record (`undefined`: the record could not be read, which is never "proven"). `noCi`: a repo with no CI, where a check that gave no verdict also keeps the work from fully proven. */
 export function mergeProofStateOf(proof, options = {}) {

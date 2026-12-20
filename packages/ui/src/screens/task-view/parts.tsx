@@ -4,7 +4,7 @@ import { Children, createContext, useContext, useEffect, useId, useRef, useState
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
 import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergePendingWordsOf, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
-import { quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
+import { mergeAskWordsOf, quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { LinkedText } from "./LinkedText.js";
 import { ApiError } from "../../api/errors.js";
@@ -320,7 +320,7 @@ export function kickerOf(view: OneTaskView): string | undefined {
  if (view.status === "stopped") return view.stop?.short === undefined ? "Stopped" : `Stopped: ${view.stop.short}`;
  if (view.starting === true && view.status === "working") return "Starting";
  // A pull request that waits to be merged says what Code's merge ask table says for how much of it is proven ("Review before merging", "A requirement failed"); "Ready to merge" only when it is fully proven (or an older Code says nothing).
- if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : view.mergeAsk.ask;
+ if (view.wait?.code === "READY_TO_MERGE") return view.mergeAsk === undefined || view.mergeAsk.oneTap ? "Ready to merge" : mergeAskWordsOf(view);
  // Code's ONE stage-action table, through `stageActionOf`: it says "Draft pull request open" / "Pull request open" while a pull request waits with no CI, and the stage's own word otherwise.
  if (view.status === "working") return stageActionOf(view);
  return undefined;

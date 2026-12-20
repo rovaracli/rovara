@@ -4437,6 +4437,10 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             }>;
         }, z.core.$loose>>>;
         signedInFor: z.ZodOptional<z.ZodString>;
+        measureRun: z.ZodOptional<z.ZodObject<{
+            schemaVersion: z.ZodLiteral<"page-measure-run/v1">;
+        }, z.core.$loose>>;
+        measureRunFor: z.ZodOptional<z.ZodString>;
         attribution: z.ZodOptional<z.ZodEnum<{
             none: "none";
             per_test: "per_test";

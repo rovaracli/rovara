@@ -34,6 +34,8 @@ export type SignedInForm = z.infer<typeof SignedInFormSchema>;
 export declare const SignedInMarkerSchema: z.ZodObject<{
     path: z.ZodOptional<z.ZodString>;
     by: z.ZodUnion<readonly [z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         role: z.ZodEnum<{
             code: "code";
             region: "region";
@@ -120,6 +122,8 @@ export declare const SignedInMarkerSchema: z.ZodObject<{
         }>;
         name: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         text: z.ZodString;
     }, z.core.$strict>]>;
 }, z.core.$strict>;
@@ -148,6 +152,8 @@ export declare const SignedInRecipeSchema: z.ZodObject<{
     signedInMarker: z.ZodOptional<z.ZodObject<{
         path: z.ZodOptional<z.ZodString>;
         by: z.ZodUnion<readonly [z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             role: z.ZodEnum<{
                 code: "code";
                 region: "region";
@@ -234,6 +240,8 @@ export declare const SignedInRecipeSchema: z.ZodObject<{
             }>;
             name: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             text: z.ZodString;
         }, z.core.$strict>]>;
     }, z.core.$strict>>;
@@ -247,14 +255,24 @@ export declare const SignedInRecipeSchema: z.ZodObject<{
     egress: z.ZodLiteral<"none">;
 }, z.core.$strict>;
 export type SignedInRecipe = z.infer<typeof SignedInRecipeSchema>;
-/** One role's two assertions, by the ids of the plan's page assertions. */
+/** The most positive assertions one role has (BV6: "more than one positive per role"). */
+export declare const SIGNED_IN_ROLE_POSITIVES_MAX = 4;
+/**
+ * One role's assertions, by the ids of the plan's page assertions: `positive` (the first), `morePositives` (BV6: the rest, absent when there is one) and the one `negative`. An executor or worker built before BV6 refuses
+ * `morePositives` (the schema is strict), which reads as "couldn't check", never as a pass.
+ */
 export declare const SignedInRoleCheckSchema: z.ZodObject<{
     profileId: z.ZodString;
     positive: z.ZodString;
+    morePositives: z.ZodOptional<z.ZodArray<z.ZodString>>;
     negative: z.ZodString;
 }, z.core.$strict>;
 export type SignedInRoleCheck = z.infer<typeof SignedInRoleCheckSchema>;
-/** Plain-English problems in a run's roles, role checks and assertions: one positive and one negative per role, on a page each, and no assertion that is not a role's. */
+/** Every positive assertion id of one role, the first one first. */
+export declare const signedInRolePositivesOf: (check: Pick<SignedInRoleCheck, "positive" | "morePositives">) => string[];
+/** Every assertion id of one role: its positives, then its negative (the order a role's page is read in: a "hidden" is read after the positives of its page had their time). */
+export declare const signedInRoleAssertionIdsOf: (check: Pick<SignedInRoleCheck, "positive" | "morePositives" | "negative">) => string[];
+/** Plain-English problems in a run's roles, role checks and assertions: one or more positives and one negative per role, on a page each, and no assertion that is not a role's. */
 export declare function signedInRoleCheckIssues(recipe: Pick<SignedInRecipe, "roles">, roleChecks: readonly SignedInRoleCheck[], assertions: readonly SignedInPageAssertion[]): string[];
 /** What one role's session did on one side: the sign-in, and one verdict per assertion of that role. */
 export type SignedInRoleSide = Readonly<{
@@ -491,6 +509,8 @@ export declare const SignedInPageAssertionSchema: z.ZodObject<{
         hidden: "hidden";
     }>;
     by: z.ZodUnion<readonly [z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         role: z.ZodEnum<{
             code: "code";
             region: "region";
@@ -577,6 +597,8 @@ export declare const SignedInPageAssertionSchema: z.ZodObject<{
         }>;
         name: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
+        caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+        exact: z.ZodOptional<z.ZodLiteral<true>>;
         text: z.ZodString;
     }, z.core.$strict>]>;
     equals: z.ZodOptional<z.ZodString>;
@@ -608,6 +630,8 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
         signedInMarker: z.ZodOptional<z.ZodObject<{
             path: z.ZodOptional<z.ZodString>;
             by: z.ZodUnion<readonly [z.ZodObject<{
+                caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+                exact: z.ZodOptional<z.ZodLiteral<true>>;
                 role: z.ZodEnum<{
                     code: "code";
                     region: "region";
@@ -694,6 +718,8 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
                 }>;
                 name: z.ZodString;
             }, z.core.$strict>, z.ZodObject<{
+                caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+                exact: z.ZodOptional<z.ZodLiteral<true>>;
                 text: z.ZodString;
             }, z.core.$strict>]>;
         }, z.core.$strict>>;
@@ -715,6 +741,8 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
             hidden: "hidden";
         }>;
         by: z.ZodUnion<readonly [z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             role: z.ZodEnum<{
                 code: "code";
                 region: "region";
@@ -801,6 +829,8 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
             }>;
             name: z.ZodString;
         }, z.core.$strict>, z.ZodObject<{
+            caseSensitive: z.ZodOptional<z.ZodLiteral<true>>;
+            exact: z.ZodOptional<z.ZodLiteral<true>>;
             text: z.ZodString;
         }, z.core.$strict>]>;
         equals: z.ZodOptional<z.ZodString>;
@@ -808,6 +838,7 @@ export declare const SignedInExecutorPlanSchema: z.ZodObject<{
     roleChecks: z.ZodArray<z.ZodObject<{
         profileId: z.ZodString;
         positive: z.ZodString;
+        morePositives: z.ZodOptional<z.ZodArray<z.ZodString>>;
         negative: z.ZodString;
     }, z.core.$strict>>;
     claimText: z.ZodString;

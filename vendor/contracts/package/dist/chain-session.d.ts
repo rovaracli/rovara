@@ -4923,6 +4923,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
                     picturePending?: true | undefined | undefined;
+                    measurePending?: true | undefined | undefined;
                     implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;
@@ -9332,6 +9333,7 @@ export declare const ChainStepTaskViewReaderSchema: z.ZodType<{
                     notes?: string[] | undefined;
                     reviewPending?: true | undefined | undefined;
                     picturePending?: true | undefined | undefined;
+                    measurePending?: true | undefined | undefined;
                     implementationDetail?: true | undefined | undefined;
                 } & {
                     [other: string]: unknown;

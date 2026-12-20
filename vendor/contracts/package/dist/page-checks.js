@@ -27,13 +27,20 @@ export const PAGE_CHECK_ROLES = [
     "search", "searchbox", "separator", "slider", "spinbutton", "status", "strong", "subscript", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar", "tooltip", "tree",
     "treegrid", "treeitem",
 ];
-/** One plain line of text: no control or invisible character, not blank, not padded. */
+/** One plain line of text: no control or invisible character, not blank, not padded. Measure checks (`page-measures.ts`) use the same. */
 const NO_HIDDEN = /^[^\p{Cc}\p{Cf}]*$/u;
-const PlainText = z.string().min(1).max(PAGE_TEXT_MAX).regex(NO_HIDDEN, "one plain line").refine((value) => value === value.trim(), "no leading or trailing space");
-/** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`). Both match as Playwright does by default: a part of the text, any case. */
+export const PagePlainTextSchema = z.string().min(1).max(PAGE_TEXT_MAX).regex(NO_HIDDEN, "one plain line").refine((value) => value === value.trim(), "no leading or trailing space");
+const PlainText = PagePlainTextSchema;
+/**
+ * The letter-case rule of a locator, explicit and typed (W6: "SHIPPED" matched the old "shipped" because a locator could only match in any case). Neither: a part of the text, any case (Playwright's default, unchanged).
+ * `caseSensitive: true`: a part of the text, exact letter case. `exact: true`: the whole text, exact letter case (implies `caseSensitive`). A text locator with either is held to the RENDERED text, so CSS `text-transform` counts;
+ * a role locator's name is the accessible name.
+ */
+const LocatorCaseRule = { caseSensitive: z.literal(true).optional(), exact: z.literal(true).optional() };
+/** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`), with the letter-case rule above. */
 export const PageLocatorSchema = z.union([
-    z.object({ role: z.enum(PAGE_CHECK_ROLES), name: PlainText }).strict(),
-    z.object({ text: PlainText }).strict(),
+    z.object({ role: z.enum(PAGE_CHECK_ROLES), name: PlainText, ...LocatorCaseRule }).strict(),
+    z.object({ text: PlainText, ...LocatorCaseRule }).strict(),
 ]);
 export const PAGE_EXPECTATION_KINDS = ["visible", "hidden", "text"];
 /** One thing a page must show: `visible` (an element is shown), `hidden` (no such element is shown), or `text` (a shown element's text is exactly `equals`, spaces folded). `equals` goes with `text` and only with it. */

@@ -33,7 +33,11 @@ declare const RovaraCheckInputSchema: z.ZodObject<{
             failedChecks: z.ZodNumber;
             noResultChecks: z.ZodNumber;
             detailsNotProven: z.ZodOptional<z.ZodNumber>;
-            picturePendingOnly: z.ZodOptional<z.ZodLiteral<true>>;
+            pendingKinds: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+                tests: "tests";
+                screenshots: "screenshots";
+                "browser checks": "browser checks";
+            }>>>;
         }, z.core.$strict>>;
         noRecord: z.ZodOptional<z.ZodLiteral<true>>;
         notReady: z.ZodOptional<z.ZodLiteral<true>>;

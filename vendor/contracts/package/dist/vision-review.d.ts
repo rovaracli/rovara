@@ -195,13 +195,13 @@ export declare const VisionRowOutcomeSchema: z.ZodUnion<readonly [z.ZodObject<{
         no_reviewer: "no_reviewer";
         no_meter: "no_meter";
         no_model: "no_model";
+        gave_up: "gave_up";
         no_pictures: "no_pictures";
         picture_unreadable: "picture_unreadable";
         call_limit: "call_limit";
         cut_short: "cut_short";
         malformed: "malformed";
         review_error: "review_error";
-        gave_up: "gave_up";
     }>;
 }, z.core.$strict>]>;
 export type VisionRowOutcome = z.infer<typeof VisionRowOutcomeSchema>;

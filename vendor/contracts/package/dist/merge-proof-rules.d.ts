@@ -20,6 +20,8 @@ export type MergeProofStanding = {
     reviewPending?: number | undefined;
     /** BV9P: how many of `reviewPending` wait only on the picture check (absent: none). Merge is refused for them as for any pending review; when every pending requirement is one, the words say screenshots, not tests. */
     picturePending?: number | undefined;
+    /** BV9W: how many of `reviewPending` wait only on the independent review of their browser (measure) checks (absent: none). Refused the same way; the words name the browser checks. */
+    measurePending?: number | undefined;
     /** The plan names no requirement, so nothing is proven (absent: it names some). The same tick accepts it. */
     noRequirements?: true | undefined;
     /** Every requirement is proven but this many checks gave no result (absent: none; a repo with no CI lists its own as `uncheckedChecks`, which this does not count again). The same tick accepts them. */
@@ -86,15 +88,24 @@ export type MergeProofAnswer = {
     acceptUnchecked?: number | undefined;
     failedReason?: string | undefined;
 };
-/** BV9P: what a pending standing waits on, as a count pair (a proof's standing) or as the stored mark (`picturePendingOnly`, the stored standing's counts). */
+/** BV9W: what a pending review can be waiting on, in the words a person reads (in this order). */
+export declare const MERGE_PENDING_KINDS: readonly ["tests", "screenshots", "browser checks"];
+export type MergePendingKindName = (typeof MERGE_PENDING_KINDS)[number];
+/**
+ * What a pending standing waits on: its counts (a proof's standing: every pending review, and how many of them wait only on the picture check or only on the review of the browser checks), or the stored mark (`pendingKinds`, the
+ * stored standing's counts, written only when it is not the tests alone).
+ */
 export type MergePendingKind = {
     reviewPending?: number | undefined;
     picturePending?: number | undefined;
-    picturePendingOnly?: true | undefined;
+    measurePending?: number | undefined;
+    pendingKinds?: readonly MergePendingKindName[] | undefined;
 };
-/** Whether every pending requirement waits only on the picture check (BV9P): then the words say screenshots, not tests. */
-export declare const pendingOnlyPictures: (standing: MergePendingKind) => boolean;
-/** The words of a pending refusal: the screenshots' when every pending requirement waits only on the picture check (BV9P), else the tests'. */
+/** The kinds a pending standing waits on, in `MERGE_PENDING_KINDS` order: the tests when any pending review is neither a picture check nor a browser-check review. Never empty (a standing with no count reads the tests, as before). */
+export declare function pendingKindsOf(standing: MergePendingKind): MergePendingKindName[];
+/** The title words of a pending standing: "Rovara is still checking the tests" (the tests alone, as before), "... the screenshots", "... the browser checks", or each kind it waits on. */
+export declare const mergePendingTitleOf: (standing: MergePendingKind) => string;
+/** The words of a pending refusal: the tests' alone keep their words exactly (`MERGE_PROOF_WORDS.reviewPending`); anything else names what Rovara waits on, honestly, with a few minutes' wait (a picture check or a browser-check review runs on the reviews pass). */
 export declare function mergePendingWordsOf(standing: MergePendingKind): string;
 /**
  * Judges a press against the standing now: undefined when it may go on, else the refusal words and its kind (`pending`: a test review is still being asked; `needs_input`: an input is missing; `changed`: the count is not the count now). A tick that names a different count than the
