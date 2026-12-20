@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { STATUS_LINES } from "./task-words.js";
 import { behavioursProvenWords, checkCounts, mergeDecidingCounts, mergeProofStandingOf, proofMergeCounts } from "./proof-words.js";
-import { mergePendingWordsOf } from "./merge-proof-rules.js";
+import { mergePendingAskOf, mergePendingWordsOf } from "./merge-proof-rules.js";
 import { MERGE_NOT_READY_MESSAGES } from "./merge-messages.js";
 /**
  * How much of the pull request's requirements is proven: all of it, some of it, none of it, some could not be checked (or a check gave no result), or something failed. `checking`: a test review is still being asked, so the proof is not final and Merge is refused (owner 2026-12-13).
@@ -126,6 +126,13 @@ export function mergeProofStateOf(proof, options = {}) {
         return { state: shown.couldNotCheck > 0 ? "could_not_check" : "none", counts };
     return { state: "partly", counts };
 }
+/**
+ * The bold ask of a list row for this state: the table's own, except while a review is pending, where it names what Rovara waits on with the headline's words ("Checking the screenshots…"). Counts that carry no kind (a standing stored before the kinds,
+ * or no counts at all) keep the table's "Checking the tests…". Never changes the ask of another state.
+ */
+function askWordsOf(state, counts) {
+    return state === "checking" && counts !== undefined ? mergePendingAskOf(counts) : MERGE_ASK_TABLE[state].ask;
+}
 /** What the table says for a proof record: the state, the ask, the headline and the button. */
 export function mergeAskOf(proof, options = {}) {
     const { state: proofState, counts } = mergeProofStateOf(proof, options);
@@ -138,7 +145,7 @@ export function mergeAskOf(proof, options = {}) {
     const state = proofState;
     const row = MERGE_ASK_TABLE[state];
     // "A requirement failed" is said only when one did: a pull request whose requirements are fine but whose check failed says so ("A check failed"), never more than the proof shows.
-    const ask = state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : row.ask;
+    const ask = state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : askWordsOf(state, counts);
     return { state, ask, oneTap: row.oneTap, openLabel: row.openLabel, headline: mergeHeadlineOf(state, counts, { noRecord: options.noRecord }), primary: row.primary, mergeLabel: row.mergeLabel };
 }
 /**
@@ -153,7 +160,7 @@ export function mergeAskOfStanding(standing, options) {
     }
     const row = MERGE_ASK_TABLE[standing.state];
     const counts = standing.counts;
-    const ask = standing.state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : row.ask;
+    const ask = standing.state === "failed" && counts !== undefined && counts.failed === 0 ? FAILED_CHECK_ASK : askWordsOf(standing.state, counts);
     const headline = mergeHeadlineOf(standing.state, counts, { noRecord: standing.noRecord });
     // Ready is the standing's alone: a proven state that is not ready is never one press and never primary.
     const ready = standing.state === "proven" && options.ready;

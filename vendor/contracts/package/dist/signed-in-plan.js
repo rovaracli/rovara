@@ -95,15 +95,24 @@ export const SignedInDispatchAppSchema = z.object({
 }).strict();
 export const SignedInDispatchSchema = z.object({
     schemaVersion: z.literal("signed-in-dispatch/v1"),
-    checks: SignedInChecksSchema,
+    /** The plan's signed-in page checks. BVW2: may be absent when the dispatch carries signed-in measure checks only (an older worker is never sent such a dispatch: the measures are stripped for it, and nothing is left to send). */
+    checks: SignedInChecksSchema.optional(),
+    /**
+     * BVW2: the APPROVED plan's signed-in measure checks (`signedInMeasures`), run by the same runner, one unit per requirement after the page units. Sent only to a worker whose /ping lists `task.signedInMeasures.v1` (its runner and
+     * executor image read them); the dispatcher strips them for any other worker, and they then read "Couldn't check".
+     */
+    measures: SignedInMeasureChecksSchema.optional(),
     /** The requirements the checks prove, in the plan's own words (a requirement's text names what the check must name; the worker's runner reads it). The broker recomputes every verdict from the plan, never from these. */
-    claims: z.array(z.object({ claimId: ClaimRef, text: z.string().min(1).max(500).regex(/^[^\p{Cc}\p{Cf}]*$/u, "one plain line") }).strict()).min(1).max(SIGNED_IN_CHECKS_MAX),
+    claims: z.array(z.object({ claimId: ClaimRef, text: z.string().min(1).max(500).regex(/^[^\p{Cc}\p{Cf}]*$/u, "one plain line") }).strict()).min(1).max(SIGNED_IN_CHECKS_MAX * 2),
     app: SignedInDispatchAppSchema,
     /** The named auth fields only (`AuthFactsSchema` drops an extra key): an extra key of the profile is dropped here, not sent to the worker. */
     auth: AuthFactsSchema,
     /** Path b: how each test account is made, from the APPROVED plan's `signUpSetup`. Sent only to a worker that lists `SIGNED_IN_SIGN_UP_FEATURE`; absent for any other plan. */
     signUp: SignUpSetupSchema.optional(),
-}).strict();
+}).strict().superRefine((dispatch, context) => {
+    if (dispatch.checks === undefined && dispatch.measures === undefined)
+        context.addIssue({ code: "custom", path: ["checks"], message: "a signed-in dispatch carries signed-in checks, signed-in measure checks, or both" });
+});
 /** The worker feature that runs a signed-in unit: sent only to a worker whose /ping lists it (an older worker's strict parse would refuse the field), and listed only while the host has a runner for it. */
 export const BROWSER_EVIDENCE_SIGNED_IN_FEATURE = "task.browserEvidenceSignedIn.v1";
 /**

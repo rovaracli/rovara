@@ -86,9 +86,10 @@ export declare function isProcessRequirement(text: string): boolean;
  * the project's own whole suite that passed). Any other process ("Investigate why the build is slow", "Tell me which tests fail", "Run the linter and report") is one the run of the suite does not show: it reads Couldn't check.
  */
 export declare function isSuiteRunRequirement(text: string): boolean;
+export declare function isRunInclusionRequirement(text: string): boolean;
 /** ONE rule for "the suite passed / ran" (Fable 1213B P0-1): a suite-pass or a suite-run requirement. Only the project's own verified whole-suite run in the run record can show it (`run-record-proof.ts`). */
 export declare const isWholeSuiteRequirement: (text: string) => boolean;
-/** A requirement the run record alone judges: a process (`isProcessRequirement`) or a suite-pass line. A test of the code, or any check the plan proposed, is never its evidence. */
+/** A requirement the run record alone judges: a process (`isProcessRequirement`), a suite-pass line or a run-inclusion line (`isRunInclusionRequirement`). A test of the code, or any check the plan proposed, is never its evidence. */
 export declare const isRunRecordRequirement: (text: string) => boolean;
 /** A requirement about what a person sees or does not see on a screen. A refusal requirement is not one. */
 export declare function isVisualRequirement(text: string, proofSentence?: string): boolean;

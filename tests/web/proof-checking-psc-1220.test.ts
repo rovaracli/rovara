@@ -53,7 +53,7 @@ describe("mid-run: the card shows Checking, never couldn't check", () => {
   draw(shown);
   const text = screen.getByTestId("task-view-box").textContent ?? "";
   expect(text).toContain(proofCountLine(shown.proof));
-  expect(proofCountLine(shown.proof)).toBe("Checking: 2 of 5 in so far · 2 proven by test");
+  expect(proofCountLine(shown.proof)).toBe("Still checking: results for 2 of 5 requirements · 2 proven by test");
   expect(text).not.toContain("Proven: test");
   expect(screen.queryByTestId("task-view-how")).toBeNull();
   expect(text).not.toMatch(COULDNT);
@@ -71,7 +71,7 @@ describe("mid-run: the card shows Checking, never couldn't check", () => {
   const shown = view(midRun());
   const counts = proofCounts(shown.proof);
   expect(counts).toMatchObject({ proven: 2, checking: 3, could_not_check: 0, total: 5 });
-  expect(proofLine(shown.proof)).toBe("Checking: 2 of 5 in so far · 2 proven by test");
+  expect(proofLine(shown.proof)).toBe("Still checking: results for 2 of 5 requirements · 2 proven by test");
   expect(proofTone(shown.proof)).toBe("neutral");
   expect(proofSummaryWords(shown.proof)).toBe("2 of 5 requirements are proven. 3 are still being checked.");
   expect(proofLinesOf(shown.proof).find(line => line.key === "checking-3")).toMatchObject({ mark: "checking", text: `Requirement 3 is being checked: ${RUNNING}.` });
@@ -79,7 +79,7 @@ describe("mid-run: the card shows Checking, never couldn't check", () => {
   renderUi(h(MantineDesktopArea, null, h(ProofColumn, { proof: shown.proof })));
   const banner = screen.getByTestId("task-view-proof-banner");
   expect(banner.getAttribute("data-tone")).toBe("neutral");
-  expect(banner.textContent).toBe("Checking: 2 of 5 in so far · 2 proven by test");
+  expect(banner.textContent).toBe("Still checking: results for 2 of 5 requirements · 2 proven by test");
   expect(screen.getByTestId("task-view-proof-column").textContent).not.toMatch(COULDNT);
  });
 
@@ -122,7 +122,7 @@ describe("a final couldn't-check is still couldn't-check", () => {
   const proof = view(proofOf([proven("1"), checking("2"), couldNot("3")])).proof;
   expect(proofCounts(proof)).toMatchObject({ checking: 1, could_not_check: 1 });
   expect(proofLine(proof)).toContain("1 couldn't check");
-  expect(proofLine(proof)).toContain("Checking");
+  expect(proofLine(proof)).toContain("Still checking: results for 2 of 3 requirements");
  });
 });
 

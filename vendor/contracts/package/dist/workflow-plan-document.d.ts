@@ -11,7 +11,7 @@ import { type ExpectedTestChange } from "./test-changes.js";
 import { type PageCheck } from "./page-checks.js";
 import { type PageMeasureCheck } from "./page-measures.js";
 import { type PromptCheck, type PromptRunner } from "./prompt-checks.js";
-import { type SignedInCheck } from "./signed-in-plan.js";
+import { type SignedInCheck, type SignedInMeasureCheck } from "./signed-in-plan.js";
 import { type SignUpSetup } from "./signed-in-sign-up-setup.js";
 import { type PlanDesign } from "./plan-design.js";
 import { type RequirementKind } from "./requirement-kind.js";
@@ -160,6 +160,11 @@ export interface PlanDocument {
     pageMeasures?: PageMeasureCheck[] | undefined;
     /** Rung 3: signed-in page checks, each as a role (see `signed-in-plan.ts`); run on the base code and on the change as that role, and proven only by the signed-in rule. */
     signedInChecks?: SignedInCheck[] | undefined;
+    /**
+     * Coding plans only (BVW2, wiring item 7): signed-in MEASURE checks (`signed-in-plan.ts`, ids `sm1`...): a measure check read as one test role, with typed steps after the sign-in. Proven only by the signed-in measure rule
+     * (`signedInMeasureProofOf`: the role contrast on the same route after the same steps, the canary and the independent review). Asked only of a planner whose install runs them (`SIGNED_IN_MEASURES_FEATURE`); absent: none.
+     */
+    signedInMeasures?: SignedInMeasureCheck[] | undefined;
     /** Path b (SIGNEDIN-SIGNUP): how each test account of the signed-in checks is made, for an app whose sign-in is its own sign-up form (see `signed-in-sign-up-setup.ts`). Approved with the plan and frozen with its digest. Absent: the plan has none. */
     signUpSetup?: SignUpSetup | undefined;
     /**
@@ -430,6 +435,8 @@ export declare const pageCheckLines: (plan: PlanDocument) => string[];
 export declare const pageMeasureLines: (plan: PlanDocument) => string[];
 /** The plan's "Signed-in browser checks" section (rung 3): each page as the role that opens it, what it must show and the requirements it proves, or nothing. Frozen with the plan's digest like the page checks. */
 export declare const signedInCheckLines: (plan: PlanDocument) => string[];
+/** BVW2: the plan's "Signed-in browser measurements" section: each signed-in measure check as its role, in the measure checks' fixed words. Frozen with the plan's digest. Nothing when the plan has none. */
+export declare const signedInMeasureLines: (plan: PlanDocument) => string[];
 /** The plan's "Sign-up setup" section (path b): how each test account is made, in the setup's own fixed words, then what approving it does. Frozen with the plan's digest. Nothing when the plan has none. */
 export declare const signUpSetupSectionLines: (plan: PlanDocument) => string[];
 /** The plan's "AI behaviour checks" section: each input, whether it proves a requirement or guards behaviour, and its rules; or nothing. The coder reads it (and writes the runner and the golden file it names); it cannot change it. */

@@ -25,9 +25,10 @@ export type ProofTestReview = TestReviewOutcome;
  * HOW a requirement was proven (owner 2026-12-10): every "Proven" says it, on every surface, in the words of `PROVEN_BY_WORDS`. A real browser check run signed in, a real browser check run signed out, a test that renders as a role with a mocked
  * session ("sign-in simulated"), a plain test, or (the WEAKEST, last) reading the file's contents for a requirement about a document's or file's text. Written once by the code that proves the requirement, so the words
  * come from data. The order is strongest first. `browser-signed-in-standin` is a signed-in browser check that signed in through a Rovara stand-in for a hosted sign-in service (the requirement then carries `signIn`): weaker than a
- * real signed-in check, and it says so.
+ * real signed-in check, and it says so. `change-files` (DEEP-CHECK-1220 Issue 2d, owner 12-20) is a placement requirement shown by the change's own file list ("Proven: the change adds <path>", the path from `placedPaths`): it says only where a
+ * file is, so it sits just above reading a file's contents, which stays the weakest. A reader built before it drops the unknown method, and the requirement then reads not proven (never a false Proven).
  */
-export declare const PROVEN_BY: readonly ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "prompt-check", "run-record", "file-read"];
+export declare const PROVEN_BY: readonly ["browser-signed-in", "browser-signed-in-standin", "browser-signed-out", "test-simulated-sign-in", "test", "prompt-check", "run-record", "change-files", "file-read"];
 export type ProvenBy = (typeof PROVEN_BY)[number];
 /**
  * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
@@ -42,7 +43,9 @@ export type ProofRequirement = {
     text: string;
     status: RequirementStatus;
     evidence: EvidenceRef[]; /** How it was proven; required for `proven` (a proven requirement that does not say how reads as not proven). */
-    provenBy?: ProvenBy | undefined; /** How the signed-in check signed in, when one proved it (the stand-in mark is data, never a remembered sentence). */
+    provenBy?: ProvenBy | undefined; /** `change-files` only: the paths the change adds or edits that the placement requirement names (data for "Proven: the change adds <path>"). */
+    placedPaths?: string[] | undefined; /** `change-files` only: a named file was there before the change, so the change edits it ("Proven: the change edits <path>"). */
+    placedEdited?: true | undefined; /** How the signed-in check signed in, when one proved it (the stand-in mark is data, never a remembered sentence). */
     signIn?: SignInMark | undefined;
     testReview?: ProofTestReview | undefined;
     /** The state a person reads, one of four (`PROOF_SHOWN_STATES`): `not_checked` and `not_proven` are both "Not proven" with their own reason; a check that could not run is "Couldn't check"; a check that failed is "Failed". Absent: read it from `status`. */

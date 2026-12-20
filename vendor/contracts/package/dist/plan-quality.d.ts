@@ -5,7 +5,7 @@ import { E2E_DISPLAY_ASSERTION_KINDS } from "./e2e-view-node.js";
  * A finding is fixed codes and IDs only; both of its sentences are built here from fixed text and those IDs, so model
  * text (a label, a command, an expected value) can never reach Slack or the next planner prompt through a finding.
  */
-export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "page-measure-invalid", "role-contrast-mismatch", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "process-claim-test-linked", "plan-too-big", "proves-tests-missing", "implementation-claim-test-linked", "structure-claim-test-linked", "requirement-kind-mismatch"];
+export declare const PLAN_QUALITY_CODES: readonly ["mock-missing-for-target", "real-component-mocked", "agent-budget-exceeded", "hidden-assertion-missing", "checks-waived", "claim-not-covered", "claim-static-only", "claim-one-off-only", "e2e-kind-unavailable", "e2e-target-unavailable", "check-command-lint", "check-broken-on-base", "check-base-mismatch", "scenario-base-mismatch", "permission-server-claim-missing", "page-check-missing", "page-check-not-naming", "page-measure-invalid", "role-contrast-mismatch", "prompt-check-missing", "test-needs-new-files", "sign-up-setup-missing", "sign-up-setup-invalid", "claim-names-path", "keep-claim-expects-fail", "process-claim-test-linked", "plan-too-big", "proves-tests-missing", "implementation-claim-test-linked", "structure-claim-test-linked", "requirement-kind-mismatch", "run-inclusion-claim-mismapped", "placement-claim-mismapped"];
 export type PlanQualityCode = (typeof PLAN_QUALITY_CODES)[number];
 /** The forms of command `check-command-lint` knows. */
 export declare const PLAN_QUALITY_LINTS: readonly ["reads-code-text", "text-by-script", "grep-files-without-match-count", "grep-files-without-match", "grep-count-absence", "grep-absence", "grep-invert-match", "grep-count", "wc-line-count", "git-worktree-state", "base-sha-literal", "script-escaped-quote", "script-split-argument", "exit-ignores-match", "quoted-literal", "unverified-runner"];
@@ -46,6 +46,8 @@ export declare const PlanQualityFindingSchema: z.ZodObject<{
         "implementation-claim-test-linked": "implementation-claim-test-linked";
         "structure-claim-test-linked": "structure-claim-test-linked";
         "requirement-kind-mismatch": "requirement-kind-mismatch";
+        "run-inclusion-claim-mismapped": "run-inclusion-claim-mismapped";
+        "placement-claim-mismapped": "placement-claim-mismapped";
     }>;
     revisable: z.ZodBoolean;
     scenarioIds: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -127,6 +129,13 @@ export type PlanQualityFindingInput = {
         expected?: string;
     }>;
 };
+/** IDs as words: an ID with odd characters shows as "(unnamed)"; past five, "and N more". */
+/**
+ * Review TP-2309 follow-up 1 (owner 12-20): the planner line of `run-inclusion-claim-mismapped` for a worker whose plan parser does not know the run-inclusion kind (it does not list "task.requirementKinds.v2" and would refuse a plan that
+ * carried it). The same fix, without the new tag: the claim keeps no kind (the proof reads its words, `isRunInclusionRequirement`). `ids` is the line's own id list as written. The broker's delivery puts this line in place of the v2 one
+ * (`withoutNewRequirementKindsText`); a `placement-claim-mismapped` line is dropped there (only a v2 plan can carry the placement tag).
+ */
+export declare function runInclusionLineWithoutNewKinds(ids: string): string;
 /**
  * HO-08 (owner rule, both sides): when the request names the test file the tests go in, the proof is that file's OWN run failing on the base code, never a file check on a code or test file. The plan check (rovara-code/critic.ts) asks
  * for exactly this and the plan self-check (`reads-code-text`, `claim-static-only` below) tells the planner the same, so "Ask for changes" can satisfy both: before, the plan check asked for "the file tests/run.sh contains ..." and the

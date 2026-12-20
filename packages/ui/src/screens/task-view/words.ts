@@ -101,7 +101,7 @@ export function otherCountsLine(counts: ProofCounts, joiner = " · "): string {
 }
 /**
  * The proof in one line: "Proven 4 of 5 · 1 couldn't check", "Proven 2 of 5 · 1 failed · 1 not proven · 1 couldn't check". With no requirements, the level's word. While any result is not in yet it is Code's own count line
- * ("Checking: 6 of 8 in so far · 4 proven by test · 2 not proven"), so the rows still being checked are never counted as "couldn't check".
+ * ("Still checking: results for 6 of 8 requirements · 4 proven by test · 2 not proven"), so the rows still being checked are never counted as "couldn't check".
  */
 export function proofLine(proof: ProofSummary): string {
  const { counts, details } = decidingCountsOf(proof);

@@ -5,6 +5,7 @@ import { standInProvenByNote } from "./sign-in-mark.js";
 import { MERGE_DETAIL_IDS_MAX, uncheckedCount } from "./merge-proof-rules.js";
 import { redactText } from "./redaction.js";
 import { TEST_REQUIREMENT_WORDS } from "./test-requirement-proof.js";
+import { placementProofWords } from "./placement-proof.js";
 import { PROOF_SHOWN_STATES, PROVEN_BY, proofLevelFor } from "./proof-record.js";
 /**
  * The four words a person meets on EVERY surface (ONE-PLAN 1210 UX, FABLE-E2E-REVIEW-1211 section 4): Proven (how), Not proven (why), Couldn't check (why), Failed. One spelling: "Couldn't check", never "Could not check". Every internal
@@ -57,9 +58,16 @@ export const PROVEN_BY_WORDS = Object.freeze({
     "prompt-check": "Proven: old and new prompt run on the same inputs; old failed, new passed",
     "run-record": "Proven: shown by the run",
     "file-read": "Proven: file contents read",
+    // A placement requirement's own row names the path (`provenByWordFor` with `placedPaths`: "Proven: the change adds test/clamp.test.js"); this is the line for a surface that says how without the row.
+    "change-files": "Proven: the change adds the file it names",
 });
 /** How one method reads for these requirements: a stand-in sign-in names the service when the requirements agree on one (read from the record's `signIn`), else says "the sign-in service". */
 export function provenByWordFor(method, requirements = []) {
+    if (method === "change-files") {
+        // One requirement's own paths (owner wording 12-20); several requirements, or none named, say the fixed line.
+        const paths = requirements.length === 1 ? (requirements[0].placedPaths ?? []) : [];
+        return paths.length === 0 ? PROVEN_BY_WORDS[method] : placementProofWords(requirements[0].placedEdited === true ? "placement_edited" : "placement_added", paths);
+    }
     if (method !== "browser-signed-in-standin")
         return PROVEN_BY_WORDS[method];
     const providers = new Set(requirements.map((requirement) => requirement.signIn?.provider));
@@ -73,7 +81,7 @@ export function provenByWordFor(method, requirements = []) {
  */
 export function provenByOfRuleKinds(kinds, facts = {}) {
     const labelOf = (kind) => ({
-        test: facts.simulatedSignIn === true ? "test-simulated-sign-in" : "test", scenario: facts.scenarioSignedIn === true ? "browser-signed-in" : "browser-signed-out", page: "browser-signed-out", prompt: "prompt-check", run: "run-record",
+        test: facts.simulatedSignIn === true ? "test-simulated-sign-in" : "test", scenario: facts.scenarioSignedIn === true ? "browser-signed-in" : "browser-signed-out", page: "browser-signed-out", prompt: "prompt-check", run: "run-record", change: "change-files",
         signed_in: facts.signedInStandIn === true ? "browser-signed-in-standin" : "browser-signed-in",
     }[kind]);
     const labels = kinds.map(labelOf);
@@ -128,9 +136,9 @@ export function checkCounts(proof) {
 export function proofRequirementsSentence(proof) {
     const consistent = consistentProof(proof);
     const counts = proofCounts(consistent);
-    // DEEP-CHECK 1220 Issue 3: results still coming in are said as that, never "Couldn't check" (a failed check is final and is said first).
+    // DEEP-CHECK 1220 Issue 3: results still coming in are said as that, never "Couldn't check". A failure is final and wins: a failed check or a failed requirement is never hidden behind "Checking".
     const checking = checkingSentence(consistent);
-    if (checking !== undefined && checkCounts(consistent).fail === 0)
+    if (checking !== undefined && checkCounts(consistent).fail === 0 && proofShownCounts(consistent).failed === 0)
         return checking;
     if (consistent.level === "could_not_run")
         return counts.total === 0 ? "Couldn't check: no check could run." : `Couldn't check: no check could run for ${counts.total} ${noun(counts.total)}.`;
@@ -153,18 +161,17 @@ export function proofRequirementsSentence(proof) {
     return missingWords(counts).join(" ");
 }
 /**
- * "Checking 8 requirements." or "Checking: 6 of 8 requirements in so far; 4 proven." while any requirement's result is not in yet (`proofShownCounts().checking`); undefined when every result is in. Fixed words and numbers.
+ * "Still checking: results for 6 of 8 requirements; 4 proven." (`stillCheckingWords`, the one form every surface builds) while any requirement's result is not in yet (`proofShownCounts().checking`); undefined when every result is in. Fixed words and numbers.
  */
 export function checkingSentence(proof) {
     const counts = proofShownCounts(proof);
     const checking = counts.checking ?? 0;
     if (checking === 0)
         return undefined;
-    const arrived = counts.total - checking;
-    if (arrived === 0)
-        return `${PROOF_SHOWN_WORDS.checking} ${lines(counts.total)}.`;
-    return `${PROOF_SHOWN_WORDS.checking}: ${String(arrived)} of ${lines(counts.total)} in so far${counts.proven > 0 ? `; ${String(counts.proven)} proven` : ""}.`;
+    return `${stillCheckingWords(counts.total - checking, counts.total)}${counts.proven > 0 ? `; ${String(counts.proven)} proven` : ""}.`;
 }
+/** The one form of "results are still coming in" (owner wording 12-20): "Still checking: results for 6 of 8 requirements". The sentence, the count line and the safe sentence all build it here. */
+export const stillCheckingWords = (arrived, total) => `Still checking: results for ${String(arrived)} of ${lines(total)}`;
 /** A missing-words sentence without its own leading "Not proven:", for after a sentence that already says the state ("Not proven: 1 of 3 requirements proven. No check covers 2 requirements."). */
 const lowerLead = (words) => words.replace(/^Not proven: (.)/u, (_all, first) => first.toUpperCase());
 /** What is missing, in words: the requirements no check covers, then the ones a check ran for and did not prove. */
@@ -258,11 +265,11 @@ export function mergeBoxProofWords(proof) {
 /** HOW a requirement was proven, short, for after "by" in a count line ("Proven 6 of 8 by test"). The full words stay `PROVEN_BY_WORDS`. */
 export const PROVEN_BY_SHORT_WORDS = Object.freeze({
     "browser-signed-in": "signed-in browser check", "browser-signed-in-standin": "signed-in browser check (stand-in sign-in)", "browser-signed-out": "browser check (signed out)",
-    "test-simulated-sign-in": "test (sign-in simulated)", test: "test", "prompt-check": "prompt check", "run-record": "the run", "file-read": "reading the file",
+    "test-simulated-sign-in": "test (sign-in simulated)", test: "test", "prompt-check": "prompt check", "run-record": "the run", "change-files": "the change's files", "file-read": "reading the file",
 });
 /**
  * DEEP-CHECK 1220 Issue 3 (for the compact line): the counts in one line with HOW folded into the proven count, so no bare "Proven: test." stands beside it. "Proven 6 of 8 by test · 2 not proven"; while results are still coming in,
- * "Checking 8 requirements" or "Checking: 6 of 8 in so far · 4 proven by test · 2 not proven". No method is named beside a failed check (nothing is "proven by" anything then). Fixed words and numbers.
+ * "Still checking: results for 6 of 8 requirements · 4 proven by test · 2 not proven". No method is named beside a failed check (nothing is "proven by" anything then). Fixed words and numbers.
  */
 export function proofCountLine(proof) {
     const counts = proofShownCounts(proof);
@@ -276,9 +283,7 @@ export function proofCountLine(proof) {
     ];
     if (checking === 0)
         return [`Proven ${String(counts.proven)} of ${String(counts.total)}${by}`, ...rest].join(" · ");
-    const arrived = counts.total - checking;
-    const head = arrived === 0 ? `${PROOF_SHOWN_WORDS.checking} ${lines(counts.total)}` : `${PROOF_SHOWN_WORDS.checking}: ${String(arrived)} of ${String(counts.total)} in so far`;
-    return [head, ...(counts.proven > 0 ? [`${String(counts.proven)} proven${by}`] : []), ...rest].join(" · ");
+    return [stillCheckingWords(counts.total - checking, counts.total), ...(counts.proven > 0 ? [`${String(counts.proven)} proven${by}`] : []), ...rest].join(" · ");
 }
 // ---- the summary box (ONE-PLAN 1210 mock 06): the four counts and the two sentences, from fixed parts
 /** The state a requirement row shows: its own `state` when it carries one, else what its status maps to. A requirement made not proven by `consistentProof` reads Not proven, never Proven. */
@@ -407,7 +412,7 @@ export function proofSafeSentence(proof) {
         return { tone: "check", sentence: "Look before you merge: the plan names no requirement, so nothing was proven." };
     // DEEP-CHECK 1220 Issue 3: results still coming in: never "safe", never "couldn't be checked".
     if ((counts.checking ?? 0) > 0)
-        return { tone: "check", sentence: `Still checking: ${String(counts.total - counts.checking)} of ${lines(counts.total)} in so far. Wait for the rest before you merge.` };
+        return { tone: "check", sentence: `${stillCheckingWords(counts.total - counts.checking, counts.total)}. Wait for the rest before you merge.` };
     // A check that gave no verdict (it couldn't run, or was already failing) is no pass: never "Safe to merge" beside it, whatever a repo with CI does about it at Merge.
     if (counts.proven === counts.total)
         return allProvenSentence(proof, counts.total);

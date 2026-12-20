@@ -105,6 +105,8 @@ export type MergePendingKind = {
 export declare function pendingKindsOf(standing: MergePendingKind): MergePendingKindName[];
 /** The title words of a pending standing: "Rovara is still checking the tests" (the tests alone, as before), "... the screenshots", "... the browser checks", or each kind it waits on. */
 export declare const mergePendingTitleOf: (standing: MergePendingKind) => string;
+/** The bold ask of a list row while a review is pending: "Checking the tests…" (the tests alone, as before), "Checking the screenshots…", "Checking the browser checks…", or each kind it waits on ("Checking the tests and screenshots…"): the headline's own kinds. */
+export declare const mergePendingAskOf: (standing: MergePendingKind) => string;
 /** The words of a pending refusal: the tests' alone keep their words exactly (`MERGE_PROOF_WORDS.reviewPending`); anything else names what Rovara waits on, honestly, with a few minutes' wait (a picture check or a browser-check review runs on the reviews pass). */
 export declare function mergePendingWordsOf(standing: MergePendingKind): string;
 /**
