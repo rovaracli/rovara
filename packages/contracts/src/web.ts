@@ -219,7 +219,7 @@ export { PROOF_SHOWN_STATES, PROVEN_BY, type ProofShownState, type ProvenBy, typ
 export { type BrowserTrace, type BrowserTraceConsole, type BrowserTraceRequest } from "./browser-evidence-trace.js";
 // FALSE PROVEN 1213 (Code #2156): the words a test requirement's reason says in, so the page can tell "being reviewed" (not a fault) from a real "Couldn't check".
 export { TEST_REQUIREMENT_WORDS } from "./test-requirement-proof.js";
-export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence, mergeProofStandingOf, mergeDecidingCounts } from "./proof-words.js";
+export { PROOF_SHOWN_WORDS, PROVEN_BY_WORDS, PROVEN_BY_SHORT_WORDS, CHECKS_STILL_RUNNING_WORDS, provenByWordFor, proofReasonOf, proofShownWords, shownProofStateOf, proofSummaryLineOf, proofShownCounts, requirementShownState, proofSafeSentence, proofChangedSentence, mergeProofStandingOf, mergeDecidingCounts, proofCountLine, checkingSentence, proofMergeCounts } from "./proof-words.js";
 // JOURNEY-CLOUD 1213 (J14): the ONE status vocabulary and the ONE step-name set, Code's (`task-words.ts`): every surface that says where a task is reads these.
 export { OUTCOME_LABEL, PULL_REQUEST_OPEN_LABEL, STAGE_ACTION_LABEL, STAGE_LABEL, STAGE_ORDER, STATUS_LABEL, stageActionOf, stageOfWorkflowStage, statusWordOf } from "./task-words.js";
 // MERGE-HONEST 1213: the ONE merge ask table (Code `merge-ask.ts`): what a pull request that waits to be merged asks, by how much of it is proven. A list, a row and the task page draw `mergeAsk`; none words a merge ask of its own.

@@ -23,8 +23,10 @@ export const PROVEN_BY = ["browser-signed-in", "browser-signed-in-standin", "bro
 /**
  * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
  * (`status`, the proof levels, the table's results) are unchanged. Defined here so the record can carry it; the words and the mapping are in proof-words.ts.
+ * DEEP-CHECK 1220 Issue 3: a fifth, `checking`, is a requirement whose result is not in yet (its checks are still running, or the review or picture check it waits on has not landed). It is never a final outcome: Couldn't check is
+ * said only once a check could not run. Its `status` stays what it was (never `proven`), so a reader that does not know `checking` (the tolerant read drops it) reads the status, never a false Proven; Merge counts it as it always did.
  */
-export const PROOF_SHOWN_STATES = ["proven", "not_proven", "could_not_check", "failed"];
+export const PROOF_SHOWN_STATES = ["proven", "not_proven", "could_not_check", "failed", "checking"];
 const count = z.number().int().nonnegative();
 const beforeAfter = z.looseObject({ before: count, after: count });
 const TestReviewSchema = z.union([z.object({ ran: z.literal(true), verdict: TestReviewVerdictSchema }).strict(), z.object({ ran: z.literal(false), failure: z.string().min(1).max(40) }).strict()]);
@@ -36,7 +38,7 @@ const PictureSchema = z.looseObject({
     signedInAs: maybe(shortText(80)), bytes: maybe(beforeAfter), capturedAt: maybe(z.string().max(64)), trace: maybe(PictureTraceSchema),
 });
 const NotCheckedSchema = z.looseObject({ what: shortText(200), why: shortText(300), fix: maybe(TaskViewActionSchema) });
-const ShownCountsSchema = z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count });
+const ShownCountsSchema = z.looseObject({ total: count, proven: count, notProven: count, couldNotCheck: count, failed: count, checking: maybe(count) });
 export const SummaryLineSchema = z.looseObject({ counts: ShownCountsSchema, changed: maybe(shortText(300)), safe: shortText(400), tone: z.enum(["safe", "check", "blocked"]) });
 const CandidateSchema = z.looseObject({ repos: listOf(z.string().max(256), 50), files: count, plus: count, minus: count, setupFilesExcluded: count });
 /** Tolerant: a malformed requirement, check, picture or gap is dropped, not the whole proof. The level is required (a proof without a level is not a proof). */

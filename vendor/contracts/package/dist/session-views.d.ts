@@ -4710,7 +4710,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                         notes?: string[] | undefined;
@@ -4918,6 +4918,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -5442,6 +5443,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -5454,7 +5456,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     notProven?: ({
                         id: string;
                         text: string;
-                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                     } & {
@@ -9450,7 +9452,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                         } & {
                             [other: string]: unknown;
                         }) | undefined;
-                        state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                        state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                         notes?: string[] | undefined;
@@ -9658,6 +9660,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -10182,6 +10185,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                             notProven: number;
                             couldNotCheck: number;
                             failed: number;
+                            checking?: number | undefined | undefined;
                         } & {
                             [other: string]: unknown;
                         };
@@ -10194,7 +10198,7 @@ export declare const SessionViewReaderSchema: z.ZodType<{
                     notProven?: ({
                         id: string;
                         text: string;
-                        state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                        state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                         reason?: string | undefined | undefined;
                         reviewerWords?: string | undefined | undefined;
                     } & {
@@ -17929,7 +17933,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -18137,6 +18141,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -18661,6 +18666,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -18673,7 +18679,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -22675,7 +22681,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -22883,6 +22889,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -23407,6 +23414,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -23419,7 +23427,7 @@ export declare const SessionResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -31179,7 +31187,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -31387,6 +31395,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -31911,6 +31920,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -31923,7 +31933,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -35932,7 +35942,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                             } & {
                                 [other: string]: unknown;
                             }) | undefined;
-                            state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                            state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                             notes?: string[] | undefined;
@@ -36140,6 +36150,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -36664,6 +36675,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                                 notProven: number;
                                 couldNotCheck: number;
                                 failed: number;
+                                checking?: number | undefined | undefined;
                             } & {
                                 [other: string]: unknown;
                             };
@@ -36676,7 +36688,7 @@ export declare const SessionCloseResponseReaderSchema: z.ZodType<{
                         notProven?: ({
                             id: string;
                             text: string;
-                            state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                            state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                             reason?: string | undefined | undefined;
                             reviewerWords?: string | undefined | undefined;
                         } & {
@@ -43917,7 +43929,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
@@ -44125,6 +44137,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -44649,6 +44662,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -44661,7 +44675,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 notProven?: ({
                     id: string;
                     text: string;
-                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                 } & {
@@ -48324,7 +48338,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                     } & {
                         [other: string]: unknown;
                     }) | undefined;
-                    state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                    state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                     notes?: string[] | undefined;
@@ -48532,6 +48546,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -49056,6 +49071,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                         notProven: number;
                         couldNotCheck: number;
                         failed: number;
+                        checking?: number | undefined | undefined;
                     } & {
                         [other: string]: unknown;
                     };
@@ -49068,7 +49084,7 @@ export declare const SessionStepTaskResponseReaderSchema: z.ZodType<{
                 notProven?: ({
                     id: string;
                     text: string;
-                    state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                    state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                     reason?: string | undefined | undefined;
                     reviewerWords?: string | undefined | undefined;
                 } & {
@@ -53863,7 +53879,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
                 notes?: string[] | undefined;
@@ -54071,6 +54087,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -54595,6 +54612,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -54607,7 +54625,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             notProven?: ({
                 id: string;
                 text: string;
-                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
             } & {
@@ -58266,7 +58284,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                 } & {
                     [other: string]: unknown;
                 }) | undefined;
-                state?: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check" | undefined;
+                state?: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check" | undefined;
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
                 notes?: string[] | undefined;
@@ -58474,6 +58492,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -58998,6 +59017,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
                     notProven: number;
                     couldNotCheck: number;
                     failed: number;
+                    checking?: number | undefined | undefined;
                 } & {
                     [other: string]: unknown;
                 };
@@ -59010,7 +59030,7 @@ export declare const DeveloperTaskViewReaderSchema: z.ZodType<{
             notProven?: ({
                 id: string;
                 text: string;
-                state: "unknown" | "failed" | "proven" | "not_proven" | "could_not_check";
+                state: "unknown" | "failed" | "proven" | "checking" | "not_proven" | "could_not_check";
                 reason?: string | undefined | undefined;
                 reviewerWords?: string | undefined | undefined;
             } & {

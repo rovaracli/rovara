@@ -32,8 +32,10 @@ export type ProvenBy = (typeof PROVEN_BY)[number];
 /**
  * The four states a person meets on every surface (ONE-PLAN 1210 UX): Proven (how), Not proven (why), Couldn't check (why), Failed. Every internal state maps to one of them (`shownProofStateOf`, proof-words.ts); the internal codes
  * (`status`, the proof levels, the table's results) are unchanged. Defined here so the record can carry it; the words and the mapping are in proof-words.ts.
+ * DEEP-CHECK 1220 Issue 3: a fifth, `checking`, is a requirement whose result is not in yet (its checks are still running, or the review or picture check it waits on has not landed). It is never a final outcome: Couldn't check is
+ * said only once a check could not run. Its `status` stays what it was (never `proven`), so a reader that does not know `checking` (the tolerant read drops it) reads the status, never a false Proven; Merge counts it as it always did.
  */
-export declare const PROOF_SHOWN_STATES: readonly ["proven", "not_proven", "could_not_check", "failed"];
+export declare const PROOF_SHOWN_STATES: readonly ["proven", "not_proven", "could_not_check", "failed", "checking"];
 export type ProofShownState = (typeof PROOF_SHOWN_STATES)[number];
 export type ProofRequirement = {
     id: string;
@@ -131,6 +133,8 @@ export type ProofShownCounts = {
     notProven: number;
     couldNotCheck: number;
     failed: number;
+    /** Requirements still being checked (DEEP-CHECK 1220 Issue 3): their results are not in yet. Absent: none (a record an older Code wrote never has it). The five always add up to `total`. */
+    checking?: number | undefined;
 };
 /**
  * The proof summary box (ONE-PLAN 1210 mock 06): the four counts, one sentence on what changed and one on why it is, or is not, safe to merge. Built by Code from fixed parts and numbers (`proofSummaryLineOf`, proof-words.ts), never by a model.

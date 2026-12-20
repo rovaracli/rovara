@@ -2,7 +2,7 @@
 // (Code's headline), one primary button, the proof in one line with "Not checked" one click away, and for a stop its cause, who can fix it and a button that works. Nothing here decides a status or an action.
 import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Anchor, Box, Checkbox, Flex, Group, List, Paper, Stack, Text, Textarea, VisuallyHidden } from "@mantine/core";
-import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergePendingWordsOf, mergeProofStandingOf, planCardCostRow, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
+import { MERGE_FAILED_REASON_MIN, MERGE_PROOF_WORDS, mergePendingWordsOf, mergeProofStandingOf, planCardCostRow, proofCountLine, proofReasonOf, stageActionOf, type MergeAcceptGaps, type OneTaskView, type ProofSummary, type TaskViewAction, type TypedStop } from "@agentx/contracts/web";
 import { Button } from "../../design/Button.js";
 import { mergeAskWordsOf, quietMergeOf, quietMergeWhileChecking } from "../../api/merge-quiet.js";
 import { VisibleText } from "../../design/VisibleText.js";
@@ -11,7 +11,7 @@ import { ApiError } from "../../api/errors.js";
 import { RULE, linkProps, tabular, useBelow, useSafeLink } from "./links.js";
 import { PicturePair } from "./pictures.js";
 import type { PressAnswer, PressExtras, PressPending } from "../../api/task-view.js";
-import { SANDBOX_NOTE, howLine, usedSandboxAccounts } from "./proof-how.js";
+import { SANDBOX_NOTE, usedSandboxAccounts } from "./proof-how.js";
 import { CARD_WORDS } from "./plan-card.js";
 import { checkForm, formFieldsOf, initialAnswers, readFields, titleOf, type FormAnswers, type FormField, type FormValues } from "./form-spec.js";
 import { FormFields } from "./FormFields.js";
@@ -235,12 +235,11 @@ export function Gaps({ lines }: { lines: ReactNode[] }) {
  return <List size="xs" withPadding mt={4} spacing={4}>{lines.map((line, index) => <List.Item key={index}>{line}</List.Item>)}</List>;
 }
 
-/** The compact proof line (a box with nothing to decide): the proof in one line beside the action, with "Not checked" one click away (P5). */
+/** The compact proof line (a box with nothing to decide): the proof in one line beside the action (Code's `proofCountLine`: HOW it was proven is folded into the count, "Proven 6 of 8 by test · 2 not proven", with no bare "Proven: test." beside it), with "Not checked" one click away (P5). */
 function ProofLine({ proof, onProof }: { proof: ProofSummary; onProof: () => void }) {
- const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId(), how = howLine(proof);
+ const [open, setOpen] = useState(false), gaps = notCheckedLine(proof.notChecked), listId = useId();
  return <Text component="div" size="xs" style={tabular} data-level={proof.level}>
-  <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>{proofLine(proof)}</Anchor>
-  {how !== undefined && <Text span inherit c="dimmed" data-testid="task-view-how"> · {how}</Text>}
+  <Anchor component="button" type="button" mih={24} {...linkProps} onClick={onProof}>{proofCountLine(proof)}</Anchor>
   {gaps !== undefined && <> · <Anchor component="button" type="button" mih={24} {...linkProps} aria-expanded={open} aria-controls={listId} onClick={() => { setOpen(!open); }}>{gaps} {open ? "▾" : "▸"}</Anchor></>}
   {open && <Box id={listId}><Gaps lines={proof.notChecked.map(gap => <><VisibleText text={gap.what} /> <Text span inherit c="dimmed">(<VisibleText text={gap.why} />)</Text></>)} /></Box>}
   {usedSandboxAccounts(proof) && <Text inherit component="p" c="dimmed" data-testid="task-view-box-sandbox-note">{SANDBOX_NOTE}</Text>}
@@ -282,7 +281,7 @@ export function FactRows({ rows }: { rows: ReadonlyArray<readonly [label: string
  return shown.length === 0 ? null : <Stack component="dl" gap={4} m={0} pt={8} fz="xs" style={{ borderTop: RULE }}>{shown.map(([label, words, key]) => <Facts key={key} label={label} testId={`fact-${key}`}>{words}</Facts>)}</Stack>;
 }
 
-const MARKS = { ok: "\u2713", bad: "\u2715", attention: "\u26a0", unknown: "?", note: "\u2022" } as const;
+const MARKS = { ok: "\u2713", bad: "\u2715", attention: "\u26a0", unknown: "?", checking: "\u2026", note: "\u2022" } as const;
 const MARK_COLOR = { ok: "var(--rv-status-done)", bad: "var(--rv-status-failed)", attention: "var(--rv-status-needs-you)" } as const;
 /** One mark and one sentence per line (a plan check, a proof column). */
 export function MarkList({ lines }: { lines: ReadonlyArray<{ key: string; mark: keyof typeof MARKS; text: string }> }) {
@@ -427,7 +426,9 @@ export function ActionBox({ view, presser, onProof, onWords, onPicture, asked, o
  const quiet = [...(view.stop !== undefined && view.action !== undefined && view.action.id !== view.stop.action.id ? [view.action] : []), ...view.secondary].filter(action => action.id !== primary?.id);
  // Code's `mergeApproval` (the one list the door, Slack and the merge core read) says how many couldn't be checked or failed and what to ask; it is present only while Merge is the move.
  const counts = proofCounts(view.proof), merging = (view.mergeApproval !== undefined || view.mergeAsk !== undefined) && view.stop === undefined, atMerge = view.wait?.code === "READY_TO_MERGE" && view.stop === undefined;
- const ask = view.mergeApproval === undefined ? counts : { ...counts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
+ // Merge reads a row whose result is not in yet as it always did, Couldn't check (Code's `proofMergeCounts`): the card, its tick and its refusal do not move while results come in.
+ const mergeCounts = { ...counts, could_not_check: counts.could_not_check + counts.checking, checking: 0 };
+ const ask = view.mergeApproval === undefined ? mergeCounts : { ...mergeCounts, could_not_check: view.mergeApproval.couldNotCheck, failed: view.mergeApproval.failed };
  // No CI: Code also asks this tick for each of Rovara's own checks that gave no verdict and covers no requirement, one line each (the field's `lines`); its value is the two counts together.
  const checks = view.mergeApproval?.fields.find(field => field.id === "accept_unchecked")?.lines ?? [];
  // An older Code sends no `mergeApproval`: the page then reads the merge gate's cases from the proof with Code's own function (never its own count), so the tick, its words and the pending refusal match what Code's merge core asks.

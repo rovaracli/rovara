@@ -141,7 +141,7 @@ const newestFirst = (a: TodayRow, b: TodayRow) => Date.parse(b.updatedAt) - Date
 const oldestFirst = (a: TodayRow, b: TodayRow) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
 /** The order of "Needs you", so a cap of five always shows the best five: what this reader can decide now first, then merges (the fully proven first), then stops; newest first inside each. */
 const needsRank = (row: TodayRow): number => row.status === "stopped" ? 2 : row.proof === undefined ? 0 : 1;
-const fullyProven = (row: TodayRow): number => row.proof === undefined || (row.proof.notProven === 0 && row.proof.couldNotCheck === 0 && row.proof.failed === 0) ? 0 : 1;
+const fullyProven = (row: TodayRow): number => row.proof === undefined || (row.proof.notProven === 0 && row.proof.couldNotCheck === 0 && row.proof.failed === 0 && (row.proof.checking ?? 0) === 0) ? 0 : 1;
 
 /** The three lists. A task the person cannot act on is never in "Needs you": a stop someone else must fix stays, because its row says who and offers "Ask an admin" (PLAN.md 5.3). A row with no view is left out. */
 export function todayOf(tasks: readonly ReadTask[], now: Date): Today {

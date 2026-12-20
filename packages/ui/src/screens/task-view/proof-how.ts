@@ -1,6 +1,6 @@
 // ONE-PLAN 1210 (owner 2026-12-10, Fable F2): HOW each requirement was proven, in the owner's exact words, and the four states with their reason (ONE-PLAN 1210 UX). The ways and their words are Code's (`PROVEN_BY`,
 // `PROVEN_BY_WORDS` and `provenByWordFor` in the vendored contracts): this file draws them and keeps only what the page itself says. A `provenBy` this page does not know (a newer Code) reads "Proven (this page can't show
-// how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name. A row says its state and its reason together: Proven (how), Not proven (why), Couldn't check (why), Failed (what failed).
+// how; reload for the latest version)", ranked weakest, never a plain "Proven" and never a way it did not name. A row says its state and its reason together: Proven (how), Not proven (why), Couldn't check (why), Failed (what failed), Checking (what it waits on).
 import { PROOF_SHOWN_WORDS, PROVEN_BY, TEST_REQUIREMENT_WORDS, proofReasonOf, provenByWordFor, type ProofRequirement, type ProofShownState, type ProofSummary, type ProvenBy } from "@agentx/contracts/web";
 import { shownStateOf } from "./words.js";
 
@@ -43,7 +43,10 @@ export const usedSandboxAccounts = (proof: Requirements): boolean => distinctWay
 
 /** What a requirement says while Rovara's own test waits for its independent review (Code's "Rovara's test is being reviewed", said as what happens next): on its way, automatic, not a fault. */
 export const REVIEW_WAITING_WORDS = "Checking: Rovara's test is waiting for its independent review. This is automatic and takes a few minutes.";
-/** Rovara's own test of a requirement is still being reviewed (Code #2156 `review_not_asked`): the work is under way, not a fault and not a gap, so the row says that in Code's own sentence alone, never behind "Couldn't check:". Its state stays Couldn't check (the counts say so until the review lands and the record is replaced). */
+/**
+ * An OLDER Code (before the fifth state, Checking) sends a requirement whose test is still being reviewed (Code #2156 `review_not_asked`) as Couldn't check: the work is under way, not a fault and not a gap, so the row says that in its own sentence alone,
+ * never behind "Couldn't check:". A newer Code sends such a row as `checking` with the same reason, and the row says "Checking" and the reason (`requirementResult`).
+ */
 export const isBeingReviewed = (state: ProofShownState, reason: string | undefined): boolean => state === "could_not_check" && proofReasonOf(reason) === TEST_REQUIREMENT_WORDS.review_not_asked;
 
 /**
@@ -58,6 +61,7 @@ export function requirementResult(requirement: ProofRequirement): { state: Proof
   return way === undefined ? { state, word: PROOF_SHOWN_WORDS.proven } : { state, word: wordsOfWay(way, [requirement]) };
  }
  if (isBeingReviewed(state, requirement.reason)) return { state, word: REVIEW_WAITING_WORDS };
+ // Checking (Code's fifth state): the result is not in yet. The word and the reason Code sent ("its checks are still running", "Rovara's test is being reviewed"); never "Couldn't check".
  const reason = proofReasonOf(requirement.reason) ?? (state === "not_proven" && requirement.evidence.some(item => item.kind === "picture") ? PICTURE_ONLY_WORDS : undefined);
  return { state, word: PROOF_SHOWN_WORDS[state], ...(reason === undefined ? {} : { sentence: reason }) };
 }
