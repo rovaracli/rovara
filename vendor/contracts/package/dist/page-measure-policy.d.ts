@@ -92,8 +92,8 @@ export declare const PageMeasurePolicySchema: z.ZodObject<{
     }, z.core.$strict>;
     stableReads: z.ZodNumber;
     canaryRequiredFor: z.ZodArray<z.ZodEnum<{
-        fits: "fits";
         style: "style";
+        fits: "fits";
     }>>;
     review: z.ZodObject<{
         reviewsRequired: z.ZodNumber;

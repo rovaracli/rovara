@@ -16,6 +16,7 @@
 import { z } from "zod";
 import { BROWSER_EVIDENCE_NOT_RUN_WORDS } from "./browser-evidence.js";
 import { PAGE_CHECK_PROOF_WORDS } from "./page-checks.js";
+import { LEDGER_VERDICT_WORDS } from "./proof-ledger.js";
 import { judgePageMeasureSide } from "./page-measure-judge.js";
 import { pageViewportSizeOf } from "./page-measure-policy.js";
 import { isPositivePageMeasureKind, pageMeasureAssertionsOf, pageMeasureCheckIdOf, pageMeasureCheckPolicyIssues, } from "./page-measures.js";
@@ -73,6 +74,8 @@ export const PAGE_MEASURE_PROOF_WORDS = {
     review_not_set_up: "Couldn't check: the review of browser checks is not set up",
     // BV9W: the owed review ended with no answer (its attempts or its time): final, never "being reviewed" for good.
     review_gave_up: "Couldn't check: the browser check could not be reviewed",
+    // Issue 1b: a planned measure check that no run took, and the ledger says why (the same words as a page check's).
+    ...LEDGER_VERDICT_WORDS,
 };
 const NOT_RUN = { result: "could_not_check", reason: "not_run" };
 const MISMATCH = { verdict: "could_not_check", reason: "viewport_mismatch" };

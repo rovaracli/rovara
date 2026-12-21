@@ -27,6 +27,17 @@ export const PAGE_CHECK_ROLES = [
     "search", "searchbox", "separator", "slider", "spinbutton", "status", "strong", "subscript", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar", "tooltip", "tree",
     "treegrid", "treeitem",
 ];
+/**
+ * Deep check 12-20, issue 7: the roles whose accessible name always comes from their content (WAI-ARIA 1.2 "Name From: contents"; the list Playwright's `getByRole` uses, which the kit's axe-core agrees with for all of them). Every other
+ * role takes a name only from its author (`aria-label`, `aria-labelledby`, a `<label>`), so `<p role="alert">Name is required</p>` has the name "" and a plan's `{ role: "alert", name: "Name is required" }` would never find it: a
+ * false "fails on the change" on correct code. A role locator therefore reads (`pageRoleMatchesByText`): an element of the role whose accessible name meets `name`, or, for a role NOT on this list, an element of the role that has no
+ * accessible name at all and whose text meets `name` (the same case rule, on its text content). An element its author named is matched by that name only, as ARIA says; an unnamed one is known by what it shows.
+ */
+export const PAGE_ROLES_NAMED_FROM_CONTENT = [
+    "button", "cell", "checkbox", "columnheader", "gridcell", "heading", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "row", "rowheader", "switch", "tab", "tooltip", "treeitem",
+];
+/** Whether a role locator also matches an UNNAMED element of the role by its text (issue 7): true for every role whose name never comes from its content (`alert`, `status`, `dialog`, `region`, `log`, ...). */
+export const pageRoleMatchesByText = (role) => PAGE_CHECK_ROLES.includes(role) && !PAGE_ROLES_NAMED_FROM_CONTENT.includes(role);
 /** One plain line of text: no control or invisible character, not blank, not padded. Measure checks (`page-measures.ts`) use the same. */
 const NO_HIDDEN = /^[^\p{Cc}\p{Cf}]*$/u;
 export const PagePlainTextSchema = z.string().min(1).max(PAGE_TEXT_MAX).regex(NO_HIDDEN, "one plain line").refine((value) => value === value.trim(), "no leading or trailing space");
@@ -34,7 +45,7 @@ const PlainText = PagePlainTextSchema;
 /**
  * The letter-case rule of a locator, explicit and typed (W6: "SHIPPED" matched the old "shipped" because a locator could only match in any case). Neither: a part of the text, any case (Playwright's default, unchanged).
  * `caseSensitive: true`: a part of the text, exact letter case. `exact: true`: the whole text, exact letter case (implies `caseSensitive`). A text locator with either is held to the RENDERED text, so CSS `text-transform` counts;
- * a role locator's name is the accessible name.
+ * a role locator's name is the accessible name (for a role that never takes its name from its content, an unnamed element of the role is matched by its text: `pageRoleMatchesByText`).
  */
 const LocatorCaseRule = { caseSensitive: z.literal(true).optional(), exact: z.literal(true).optional() };
 /** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`), with the letter-case rule above. */

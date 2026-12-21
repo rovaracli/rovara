@@ -7,7 +7,7 @@
 //     the pull request's text lines are written from;
 // Browser-safe and pure: nothing here imports a Node module.
 import { z } from "zod";
-import { BrowserEvidenceSignInValuesSchema, BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_NOT_PROOF_WORDS, BROWSER_EVIDENCE_VIDEO_CHECK_ID, BROWSER_EVIDENCE_VIDEO_MAX_BYTES, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_WORDS, BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES, isBrowserEvidenceNotRunLine, browserEvidenceNotRunLine, browserEvidenceNotRunReasonOfLine, BROWSER_EVIDENCE_NOT_SHOWN_REASONS, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, BROWSER_EVIDENCE_RUN_BY_WORDS, BROWSER_EVIDENCE_ASSERTION_RESULTS, BROWSER_EVIDENCE_TOTAL_MAX_BYTES, BrowserEvidenceRecipeSchema, checkedBrowserEvidenceCaptured, isBrowserEvidenceRoute, } from "./browser-evidence.js";
+import { BrowserEvidenceSignInValuesSchema, BROWSER_EVIDENCE_CHECK_ID, BROWSER_EVIDENCE_NOT_PROOF_WORDS, BROWSER_EVIDENCE_VIDEO_CHECK_ID, BROWSER_EVIDENCE_VIDEO_MAX_BYTES, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS, BROWSER_EVIDENCE_VIDEO_NOT_KEPT_WORDS, BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES, isBrowserEvidenceNotRunLine, browserEvidenceNotRunLine, browserEvidenceNotRunReasonOfLine, BROWSER_EVIDENCE_NOT_SHOWN_REASONS, BROWSER_EVIDENCE_NOT_SHOWN_WORDS, BROWSER_EVIDENCE_RUN_BY_WORDS, BROWSER_EVIDENCE_ASSERTION_RESULTS, BROWSER_EVIDENCE_TOTAL_MAX_BYTES, BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES, BROWSER_EVIDENCE_STATE_PICTURES_MAX, BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES, BrowserEvidenceRecipeSchema, browserEvidenceStateKeyOf, checkedBrowserEvidenceCaptured, isBrowserEvidenceRoute, } from "./browser-evidence.js";
 import { PAGE_ASSERTION_ID, PAGE_ASSERTIONS_MAX, PageAssertionSchema, PageChecksSchema } from "./page-checks.js";
 import { SignedInDispatchSchema, SignedInUnitRowSchema } from "./signed-in-plan.js";
 import { SignedInMeasureUnitRowSchema } from "./signed-in-measure.js";
@@ -49,6 +49,16 @@ export const BrowserEvidencePageChecksPayloadSchema = PageChecksSchema;
 export const BROWSER_EVIDENCE_MEASURES_IMAGE_LABEL = "io.rovara.browser-evidence.measures";
 export const BROWSER_EVIDENCE_MEASURES_IMAGE_LABEL_VALUE = "v1";
 /**
+ * PCV: a run that carries measure checks also takes one picture per measure visit AFTER the visit's steps, at its own screen size (`BrowserEvidenceStatePair`), for the picture check. The broker sends `browserEvidenceStatePictures` only
+ * to a worker that lists this feature (an older worker's strict parse would refuse the field); the worker lists it only while its executor image carries `BROWSER_EVIDENCE_STATES_IMAGE_LABEL` (an older image refuses the plan
+ * field whole, and would lose the pictures too).
+ */
+export const BROWSER_EVIDENCE_STATES_FEATURE = "task.browserEvidenceStates.v1";
+export const BROWSER_EVIDENCE_STATES_IMAGE_LABEL = "io.rovara.browser-evidence.states";
+export const BROWSER_EVIDENCE_STATES_IMAGE_LABEL_VALUE = "v1";
+/** PCV: the invocation payload's field: take the state pictures. Only beside `browserEvidencePageMeasures`. */
+export const BrowserEvidenceStatePicturesPayloadSchema = z.literal(true);
+/**
  * The approved plan's `pageMeasures` (typed browser assertions), as the dispatch carries them: the plan's own words, frozen with its digest (`pageMeasuresDigestOfDispatch`). The same rule as the page checks: only beside a recipe
  * with no sign-in (signed-out pages), in a verification run or a coding run that takes the pictures (judged there only in a clean proof round). Sent only to a worker that lists `PAGE_MEASURES_FEATURE`.
  */
@@ -69,13 +79,13 @@ export const BrowserEvidenceSignInAnswerSchema = z.discriminatedUnion("status", 
 /** The room the header of an upload may take (the run's rows, never the pictures). */
 export const BROWSER_EVIDENCE_UPLOAD_HEADER_MAX_BYTES = 64 * 1024;
 /** The most one upload holds: the run's picture budget (4 MiB), its video budget (4 MiB) and its header. The broker refuses an `init` over this before it keeps a byte. */
-export const BROWSER_EVIDENCE_UPLOAD_MAX_BYTES = BROWSER_EVIDENCE_TOTAL_MAX_BYTES + BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES + BROWSER_EVIDENCE_UPLOAD_HEADER_MAX_BYTES;
+export const BROWSER_EVIDENCE_UPLOAD_MAX_BYTES = BROWSER_EVIDENCE_TOTAL_MAX_BYTES + BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES + BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES + BROWSER_EVIDENCE_UPLOAD_HEADER_MAX_BYTES;
 const UPLOAD_MAGIC = new Uint8Array([0x52, 0x42, 0x45, 0x31]); // "RBE1"
 const SHA = /^[a-f0-9]{64}$/u;
 const INVALID_UPLOAD = "browser evidence upload is not valid";
 /** The run as one byte string: `RBE1`, the header's length (4 bytes, big endian), the header (JSON), then the pictures. Throws on a run `checkedBrowserEvidenceCaptured` refuses. */
 export function encodeBrowserEvidenceUpload(captured) {
-    const checked = checkedBrowserEvidenceCaptured(captured);
+    const { states: statePairs, ...checked } = checkedBrowserEvidenceCaptured(captured);
     const pictures = [];
     const header = {
         ...checked,
@@ -93,6 +103,12 @@ export function encodeBrowserEvidenceUpload(captured) {
             return { ...rest, before: { sha256: row.before.sha256, bytes: row.before.bytes.byteLength }, after: { sha256: row.after.sha256, bytes: row.after.bytes.byteLength }, ...tail };
         }),
     };
+    // PCV: the state pictures' bytes follow every route's, pair by pair (before, then after), in the header's order.
+    if (statePairs !== undefined) {
+        header.states = statePairs.map((pair) => ({ route: pair.route, checks: [...pair.checks], viewport: { ...pair.viewport }, before: { sha256: pair.before.sha256, bytes: pair.before.bytes.byteLength }, after: { sha256: pair.after.sha256, bytes: pair.after.bytes.byteLength } }));
+        for (const pair of statePairs)
+            pictures.push(pair.before.bytes, pair.after.bytes);
+    }
     const text = new TextEncoder().encode(JSON.stringify(header));
     const total = UPLOAD_MAGIC.byteLength + 4 + text.byteLength + pictures.reduce((sum, picture) => sum + picture.byteLength, 0);
     if (text.byteLength > BROWSER_EVIDENCE_UPLOAD_HEADER_MAX_BYTES || total > BROWSER_EVIDENCE_UPLOAD_MAX_BYTES)
@@ -155,14 +171,30 @@ export function decodeBrowserEvidenceUpload(bytes) {
             }
             return { ...row, ...pictures };
         });
+        const states = statesOfHeader(parsed.states, take);
         // Not one byte more than the header says, or the upload carries something nobody checked.
         if (at !== bytes.byteLength)
             throw new Error(INVALID_UPLOAD);
-        return checkedBrowserEvidenceCaptured({ ...(parsed), routes });
+        return checkedBrowserEvidenceCaptured({ ...(parsed), routes, ...(states === undefined ? {} : { states }) });
     }
     catch {
         throw new Error(INVALID_UPLOAD);
     }
+}
+/** PCV: the header's state pairs with their bytes taken in order, or undefined when the header names none. Anything that is not a list of pairs is refused (the caller's fixed sentence). */
+function statesOfHeader(states, take) {
+    if (states === undefined)
+        return undefined;
+    if (!Array.isArray(states))
+        throw new Error(INVALID_UPLOAD);
+    return states.map((pair) => {
+        if (typeof pair !== "object" || pair === null)
+            throw new Error(INVALID_UPLOAD);
+        const entry = pair;
+        const before = HeaderShotSchema.parse(entry.before);
+        const after = HeaderShotSchema.parse(entry.after);
+        return { ...pair, before: { sha256: before.sha256, bytes: take(before.bytes) }, after: { sha256: after.sha256, bytes: take(after.bytes) } };
+    });
 }
 /** The browser-evidence check of a v2 pack: the one check of that id and the `visual` kind. Anything else is not a browser-evidence check, whatever it is called. */
 function browserEvidenceCheckOf(pack) {
@@ -188,6 +220,18 @@ export function browserEvidenceServableImages(pack, candidateDigest) {
                 out.push(ref);
     }
     return out;
+}
+/**
+ * PCV: the state pictures (taken after each measure visit's steps) the task's CURRENT v2 pack names, for exactly this candidate, read strictly (`statesOfCheck`). For the picture check's own read only: the task page's download rule
+ * (`browserEvidenceServableImages`) does not serve them, and the page never shows them.
+ */
+export function browserEvidenceStatePairsOfPack(pack, candidateDigest) {
+    if (pack === undefined || candidateDigest === undefined || pack.candidate?.digest !== candidateDigest)
+        return [];
+    const check = browserEvidenceCheckOf(pack);
+    if (check === undefined || check.runBy !== "rovara")
+        return [];
+    return statesOfCheck(check).states ?? [];
 }
 /** The ref a request for `sha256` may be served, or undefined (see `browserEvidenceServableImages`). */
 export function servableBrowserEvidenceImage(pack, candidateDigest, sha256) {
@@ -306,6 +350,26 @@ function measureRunOfCheck(check) {
     const run = readPageMeasureRun(measureRun);
     return run === undefined || typeof measureRunFor !== "string" || !/^[a-f0-9]{64}$/u.test(measureRunFor) ? {} : { measureRun: run, measureRunFor };
 }
+/** PCV: one state pair of a pack's check as an outcome's, or undefined when it does not read exactly (a page, measure check ids, a screen size, two JPEG refs). */
+const StateRefPairSchema = z.object({
+    id: z.string().refine(isBrowserEvidenceRoute), checks: z.array(z.string().regex(/^pm[1-9][0-9]?$/u)).min(1).max(10), viewport: PageViewportSizeSchema,
+    before: z.custom((ref) => isJpegRef(ref)), after: z.custom((ref) => isJpegRef(ref)),
+}).strict();
+const isJpegRef = (ref) => typeof ref === "object" && ref !== null && ref.kind === "jpeg" && typeof ref.sha256 === "string" && SHA.test(ref.sha256);
+/** PCV: the check's state pairs, read strictly, or nothing: a member that does not read whole (a pair that is not one, a visit twice, too many) is left out, never a reason to drop the pictures or the outcome. */
+function statesOfCheck(check) {
+    const raw = (typeof check === "object" && check !== null ? check : {});
+    if (!Array.isArray(raw.states) || raw.states.length === 0 || raw.states.length > BROWSER_EVIDENCE_STATE_PICTURES_MAX)
+        return {};
+    const states = [];
+    for (const entry of raw.states) {
+        const parsed = StateRefPairSchema.safeParse(entry);
+        if (!parsed.success)
+            return {};
+        states.push({ route: parsed.data.id, checks: parsed.data.checks, viewport: parsed.data.viewport, before: parsed.data.before, after: parsed.data.after });
+    }
+    return new Set(states.map(browserEvidenceStateKeyOf)).size === states.length ? { states } : {};
+}
 export function browserEvidenceOutcomeOfPack(pack, candidateDigest) {
     if (pack === undefined || candidateDigest === undefined || pack.candidate?.digest !== candidateDigest)
         return undefined;
@@ -397,7 +461,7 @@ export function browserEvidenceOutcomeOfPack(pack, candidateDigest) {
     }
     if (routes.length === 0 && notRun === undefined && notShown.length === 0 && moreNotShown === 0)
         return undefined;
-    return { isolation, durationMs, routes, notShown, moreNotShown, ...(notRun === undefined ? {} : { notRun }), ...measureRunOfCheck(check) };
+    return { isolation, durationMs, routes, notShown, moreNotShown, ...(notRun === undefined ? {} : { notRun }), ...measureRunOfCheck(check), ...statesOfCheck(check) };
 }
 /** The task page's panel from the outcome: who ran it, that it is not proof, each shown pair by the digests of its pictures, and one fixed line for everything not shown. */
 export function browserEvidencePanelOf(outcome) {
@@ -429,6 +493,10 @@ export const BROWSER_EVIDENCE_EXECUTOR_OUTPUT_MAX_BYTES = 4 * 1_048_576;
 /** The same for the candidate's side of a recipe with `video` (slice 4): the pictures' bound and the run's video budget in base64. Only that side's plan asks for video, and only that side gets this bound. */
 export const BROWSER_EVIDENCE_EXECUTOR_VIDEO_OUTPUT_MAX_BYTES = BROWSER_EVIDENCE_EXECUTOR_OUTPUT_MAX_BYTES + Math.ceil(BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES / 3) * 4 + 4_096;
 const VIDEO_BASE64_MAX = Math.ceil(BROWSER_EVIDENCE_VIDEO_MAX_BYTES / 3) * 4 + 8;
+/** PCV: what one side's state pictures may add to the program's output (the state budget in base64, and their small rows). Only a plan that asks for them (`statePictures`) gets it. */
+export const BROWSER_EVIDENCE_EXECUTOR_STATE_OUTPUT_MAX_BYTES = Math.ceil(BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES / 3) * 4 + 4_096;
+/** The most the capture program may print for one side, for what its plan asks. */
+export const browserEvidenceExecutorOutputMax = (asked) => (asked.video === true ? BROWSER_EVIDENCE_EXECUTOR_VIDEO_OUTPUT_MAX_BYTES : BROWSER_EVIDENCE_EXECUTOR_OUTPUT_MAX_BYTES) + (asked.statePictures === true ? BROWSER_EVIDENCE_EXECUTOR_STATE_OUTPUT_MAX_BYTES : 0);
 const PLAIN_LINE = /^[^\p{Cc}\p{Cf}]*$/u;
 const RouteField = z.string().refine(isBrowserEvidenceRoute, "a path on the app's own origin");
 /** What the worker tells the capture program (one command-line argument): the app's port, the pages, the elements to paint over, and the time. Everything is bounded; nothing else crosses. */
@@ -496,7 +564,11 @@ export const BrowserEvidenceExecutorPlanSchema = z.object({
     measureBase: z.array(z.object({ id: z.string().regex(PAGE_MEASURE_ASSERTION_ID), read: PageMeasuredValueSchema }).strict()).max(PAGE_MEASURE_ASSERTIONS_MAX).optional(),
     /** BV5: which side of the run this program reads the measure checks for (the capture program runs once per side): only the change's side runs the canary. Present exactly when `measures` is. */
     measureSide: z.enum(["before", "after"]).optional(),
+    /** PCV: take one picture per measure visit after its steps, at its screen size (`t: "state"` lines). Only with `measures`. An executor built before PCV refuses the field (strict). */
+    statePictures: z.literal(true).optional(),
 }).strict().superRefine((plan, context) => {
+    if (plan.statePictures !== undefined && plan.measures === undefined)
+        context.addIssue({ code: "custom", path: ["statePictures"], message: "state pictures go only with measure checks" });
     if ((plan.measures === undefined) !== (plan.measureSide === undefined))
         context.addIssue({ code: "custom", path: ["measureSide"], message: "a run with measure checks says which side it reads them for, and only such a run" });
     if (plan.measureBase !== undefined && plan.measureSide !== "after")
@@ -525,6 +597,8 @@ export const BrowserEvidenceExecutorLineSchema = z.union([
     z.object({ t: z.literal("assertion"), id: z.string().regex(PAGE_ASSERTION_ID), result: z.enum(BROWSER_EVIDENCE_ASSERTION_RESULTS) }).strict(),
     /** BV5: one measure assertion's side (numbers, booleans and enums only), the screen size it was read at, the change's canary and the policy it was measured under. After the pages. */
     z.object({ t: z.literal("measure"), id: z.string().regex(PAGE_MEASURE_ASSERTION_ID), policyId: z.string().min(1).max(64), viewport: PageViewportSizeSchema, side: PageMeasureSideSchema, canary: z.enum(PAGE_MEASURE_CANARY_RESULTS).optional() }).strict(),
+    /** PCV: one measure visit's picture after its steps (the page, the measure check ids it read, its screen size): base64 of a JPEG within the screenshot cap. After the pages. */
+    z.object({ t: z.literal("state"), route: RouteField, checks: z.array(z.string().regex(/^pm[1-9][0-9]?$/u)).min(1).max(10), viewport: PageViewportSizeSchema, jpegBase64: z.string().min(4).max(Math.ceil(BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES / 3) * 4 + 8) }).strict(),
     z.object({ t: z.literal("shot"), route: RouteField, ok: z.literal(true), consoleErrors: z.number().int().min(0).max(1_000_000), trace: BrowserTraceSchema.optional(), jpegBase64: z.string().min(4).max(Math.ceil(BROWSER_EVIDENCE_TOTAL_MAX_BYTES / 8 * 4 / 3) + 8), ...VideoFields }).strict(),
     z.object({ t: z.literal("shot"), route: RouteField, ok: z.literal(false), reason: z.enum(["page_did_not_load", "time_limit", "capture_failed", "masked_content"]), ...VideoFields }).strict(),
 ]);

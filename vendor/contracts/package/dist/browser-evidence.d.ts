@@ -10,6 +10,12 @@ export declare function browserEvidenceOn(policy: unknown): boolean;
 export declare const BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES: number;
 /** Everything one run keeps, before and after together. */
 export declare const BROWSER_EVIDENCE_TOTAL_MAX_BYTES: number;
+/**
+ * PCV: the pictures a run takes AFTER each measure visit's steps (one page, one screen size, one list of steps), on each side, for the picture check only (never shown as a page's pictures): how many pairs a run keeps and their
+ * byte budget, before and after together. A pair past either is left out (the picture check then has no picture for that check, never a wrong one).
+ */
+export declare const BROWSER_EVIDENCE_STATE_PICTURES_MAX = 6;
+export declare const BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES: number;
 /** Pages one run photographs (each twice: before and after). */
 export declare const BROWSER_EVIDENCE_ROUTES_MAX = 5;
 /** Changed files read to pick pages; a longer list is refused whole, never cut. */
@@ -244,6 +250,20 @@ export type BrowserEvidenceRouteResult<Shot, Video = Shot> = ({
     status: "not_run";
     reason: BrowserEvidenceNotRunReason;
 } & VideoOf<Video>);
+/**
+ * PCV: one measure visit's pictures, before and after, taken after the visit's steps at its own screen size: the page, the plan's measure check ids the visit read (`pm1`), the screen size, and the two pictures. For the picture
+ * check only: never a page's pictures, never proof.
+ */
+export type BrowserEvidenceStatePair<Shot> = {
+    route: string;
+    checks: string[];
+    viewport: {
+        width: number;
+        height: number;
+    };
+    before: Shot;
+    after: Shot;
+};
 /** Rung 2: what the executor says of one page assertion on one side (`browser-evidence-assertion-results.ts`). */
 export { BROWSER_EVIDENCE_ASSERTION_RESULTS, type BrowserEvidenceAssertionResult };
 /** One assertion of the plan's page checks, with its verdict on the base code and on the change, from the same run. The assertion's own words are the plan's, never repeated here. */
@@ -278,6 +298,8 @@ type RunResult<Shot, Video = Shot> = {
     measureRun?: BrowserEvidenceMeasureRunWire;
     /** BV5: the digest of the measure checks this run answers (set by the broker from the dispatch it recorded, never by the worker). */
     measureRunFor?: string;
+    /** PCV: the pictures taken after each measure visit's steps, paired by visit (`BrowserEvidenceStatePair`). Absent: none taken (the run was not asked, or none was paired). */
+    states?: Array<BrowserEvidenceStatePair<Shot>>;
 };
 /** The wire's own bound on a measure run: its version and a size. The strict reading is BV1's schema (`readPageMeasureRun`), applied before anything reads it. */
 export type BrowserEvidenceMeasureRunWire = {
@@ -298,6 +320,14 @@ export declare const BROWSER_EVIDENCE_SIGNED_IN_ROW_MAX_CHARS = 6000;
 export type BrowserEvidenceCaptured = RunResult<BrowserEvidenceShot>;
 /** What the pack and the pull request are written from: the screenshots (and videos) as stored refs. */
 export type BrowserEvidenceOutcome = RunResult<ArtifactRef>;
+export declare const browserEvidenceStateKeyOf: (pair: {
+    route: string;
+    checks: readonly string[];
+    viewport: {
+        width: number;
+        height: number;
+    };
+}) => string;
 /** The runner's result checked whole before anything of it is stored: the shape, every shot within the screenshot cap, and all of them within the run's budget. Throws otherwise. */
 export declare function checkedBrowserEvidenceCaptured(captured: unknown): BrowserEvidenceCaptured;
 /**

@@ -142,6 +142,16 @@ export declare const BrowserEvidencePageChecksPayloadSchema: z.ZodArray<z.ZodObj
 export declare const BROWSER_EVIDENCE_MEASURES_IMAGE_LABEL: "io.rovara.browser-evidence.measures";
 export declare const BROWSER_EVIDENCE_MEASURES_IMAGE_LABEL_VALUE: "v1";
 /**
+ * PCV: a run that carries measure checks also takes one picture per measure visit AFTER the visit's steps, at its own screen size (`BrowserEvidenceStatePair`), for the picture check. The broker sends `browserEvidenceStatePictures` only
+ * to a worker that lists this feature (an older worker's strict parse would refuse the field); the worker lists it only while its executor image carries `BROWSER_EVIDENCE_STATES_IMAGE_LABEL` (an older image refuses the plan
+ * field whole, and would lose the pictures too).
+ */
+export declare const BROWSER_EVIDENCE_STATES_FEATURE: "task.browserEvidenceStates.v1";
+export declare const BROWSER_EVIDENCE_STATES_IMAGE_LABEL: "io.rovara.browser-evidence.states";
+export declare const BROWSER_EVIDENCE_STATES_IMAGE_LABEL_VALUE: "v1";
+/** PCV: the invocation payload's field: take the state pictures. Only beside `browserEvidencePageMeasures`. */
+export declare const BrowserEvidenceStatePicturesPayloadSchema: z.ZodLiteral<true>;
+/**
  * The approved plan's `pageMeasures` (typed browser assertions), as the dispatch carries them: the plan's own words, frozen with its digest (`pageMeasuresDigestOfDispatch`). The same rule as the page checks: only beside a recipe
  * with no sign-in (signed-out pages), in a verification run or a coding run that takes the pictures (judged there only in a clean proof round). Sent only to a worker that lists `PAGE_MEASURES_FEATURE`.
  */
@@ -5020,6 +5030,11 @@ type PackLike = Pick<EvidencePackV2, "candidate" | "checks"> | Pick<EvidencePack
  * nothing), only JPEG refs, only the check of that id and kind. A digest the store happens to hold, or one another check of the pack names, is never served by this answer.
  */
 export declare function browserEvidenceServableImages(pack: PackLike | undefined, candidateDigest: string | undefined): ArtifactRef[];
+/**
+ * PCV: the state pictures (taken after each measure visit's steps) the task's CURRENT v2 pack names, for exactly this candidate, read strictly (`statesOfCheck`). For the picture check's own read only: the task page's download rule
+ * (`browserEvidenceServableImages`) does not serve them, and the page never shows them.
+ */
+export declare function browserEvidenceStatePairsOfPack(pack: PackLike | undefined, candidateDigest: string | undefined): NonNullable<BrowserEvidenceOutcome["states"]>;
 /** The ref a request for `sha256` may be served, or undefined (see `browserEvidenceServableImages`). */
 export declare function servableBrowserEvidenceImage(pack: PackLike | undefined, candidateDigest: string | undefined, sha256: string): ArtifactRef | undefined;
 /**
@@ -5077,6 +5092,13 @@ export declare const BROWSER_EVIDENCE_EXECUTOR_ENTRY = "/opt/agentx/packages/ver
 export declare const BROWSER_EVIDENCE_EXECUTOR_OUTPUT_MAX_BYTES: number;
 /** The same for the candidate's side of a recipe with `video` (slice 4): the pictures' bound and the run's video budget in base64. Only that side's plan asks for video, and only that side gets this bound. */
 export declare const BROWSER_EVIDENCE_EXECUTOR_VIDEO_OUTPUT_MAX_BYTES: number;
+/** PCV: what one side's state pictures may add to the program's output (the state budget in base64, and their small rows). Only a plan that asks for them (`statePictures`) gets it. */
+export declare const BROWSER_EVIDENCE_EXECUTOR_STATE_OUTPUT_MAX_BYTES: number;
+/** The most the capture program may print for one side, for what its plan asks. */
+export declare const browserEvidenceExecutorOutputMax: (asked: {
+    video?: boolean | undefined;
+    statePictures?: boolean | undefined;
+}) => number;
 /** How the capture program signs in (never the values: those come in its environment, `BROWSER_EVIDENCE_SIGN_IN_ENV`). */
 export declare const BrowserEvidenceExecutorSignInSchema: z.ZodObject<{
     path: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
@@ -9957,6 +9979,7 @@ export declare const BrowserEvidenceExecutorPlanSchema: z.ZodObject<{
         before: "before";
         after: "after";
     }>>;
+    statePictures: z.ZodOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>;
 export type BrowserEvidenceExecutorPlan = z.infer<typeof BrowserEvidenceExecutorPlanSchema>;
 export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.ZodObject<{
@@ -10194,6 +10217,15 @@ export declare const BrowserEvidenceExecutorLineSchema: z.ZodUnion<readonly [z.Z
         caught: "caught";
         not_caught: "not_caught";
     }>>;
+}, z.core.$strict>, z.ZodObject<{
+    t: z.ZodLiteral<"state">;
+    route: z.ZodString & z.ZodType<string, string, z.core.$ZodTypeInternals<string, string>>;
+    checks: z.ZodArray<z.ZodString>;
+    viewport: z.ZodObject<{
+        width: z.ZodNumber;
+        height: z.ZodNumber;
+    }, z.core.$strict>;
+    jpegBase64: z.ZodString;
 }, z.core.$strict>, z.ZodObject<{
     videoBase64: z.ZodOptional<z.ZodString>;
     videoNotKept: z.ZodOptional<z.ZodEnum<{

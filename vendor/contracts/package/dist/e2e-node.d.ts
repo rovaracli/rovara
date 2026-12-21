@@ -1585,8 +1585,8 @@ export declare const E2EDiscoveredApplicationSchema: z.ZodObject<{
     kind: z.ZodEnum<{
         api: "api";
         web: "web";
-        mobile: "mobile";
         desktop: "desktop";
+        mobile: "mobile";
     }>;
     sourcePaths: z.ZodArray<z.ZodString>;
     recipe: z.ZodNullable<z.ZodObject<{
@@ -1674,8 +1674,8 @@ export declare const E2ERepositoryInspectionSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             api: "api";
             web: "web";
-            mobile: "mobile";
             desktop: "desktop";
+            mobile: "mobile";
         }>;
         sourcePaths: z.ZodArray<z.ZodString>;
         recipe: z.ZodNullable<z.ZodObject<{
@@ -1919,8 +1919,8 @@ export declare const E2ESetupProposalSchema: z.ZodObject<{
         kind: z.ZodEnum<{
             api: "api";
             web: "web";
-            mobile: "mobile";
             desktop: "desktop";
+            mobile: "mobile";
         }>;
         sourcePaths: z.ZodArray<z.ZodString>;
         recipe: z.ZodNullable<z.ZodObject<{

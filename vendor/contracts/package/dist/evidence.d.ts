@@ -3064,7 +3064,7 @@ export declare const EvidenceViewReaderSchema: z.ZodType<{
     [other: string]: unknown;
 }, unknown>>;
 /**
- * What the worker writes at the end of a CHECKS run (`evidence-raw.json`, through the evidence upload path) and the broker reads as UNTRUSTED input: the parts only a worker can know (a check's test
+ * What the worker writes at the end of a CHECKS run (`evidence-raw.json`, through the evidence upload path; a coding run writes the tests of its clean proof round's reports only) and the broker reads as UNTRUSTED input: the parts only a worker can know (a check's test
  * report, coverage, findings, migrations and output tail, the test selection, and the API and browser artifacts it uploaded). The broker takes labels, outcomes and classes from its own check report and
  * the environment from the approved setting, so none of those is here. A file larger than `EVIDENCE_RAW_MAX_BYTES` is not read.
  */
@@ -4449,6 +4449,46 @@ export declare const EvidencePackV2Schema: z.ZodObject<{
             schemaVersion: z.ZodLiteral<"page-measure-run/v1">;
         }, z.core.$loose>>;
         measureRunFor: z.ZodOptional<z.ZodString>;
+        states: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            checks: z.ZodArray<z.ZodString>;
+            viewport: z.ZodObject<{
+                width: z.ZodNumber;
+                height: z.ZodNumber;
+            }, z.core.$strict>;
+            before: z.ZodObject<{
+                kind: z.ZodEnum<{
+                    jpeg: "jpeg";
+                    webm: "webm";
+                    trace_zip: "trace_zip";
+                    api_sample_json: "api_sample_json";
+                    log_txt: "log_txt";
+                }>;
+                sha256: z.ZodString;
+                bytes: z.ZodNumber;
+                retentionClass: z.ZodEnum<{
+                    "evidence-short": "evidence-short";
+                    "evidence-std": "evidence-std";
+                    "evidence-record": "evidence-record";
+                }>;
+            }, z.core.$strict>;
+            after: z.ZodObject<{
+                kind: z.ZodEnum<{
+                    jpeg: "jpeg";
+                    webm: "webm";
+                    trace_zip: "trace_zip";
+                    api_sample_json: "api_sample_json";
+                    log_txt: "log_txt";
+                }>;
+                sha256: z.ZodString;
+                bytes: z.ZodNumber;
+                retentionClass: z.ZodEnum<{
+                    "evidence-short": "evidence-short";
+                    "evidence-std": "evidence-std";
+                    "evidence-record": "evidence-record";
+                }>;
+            }, z.core.$strict>;
+        }, z.core.$strict>>>;
         attribution: z.ZodOptional<z.ZodEnum<{
             none: "none";
             per_test: "per_test";
