@@ -15,7 +15,8 @@ export declare const PAGE_MEASURE_FITS_INSIDE_MAX = 5;
  * (BATCH-P-FIELDS, "BV2 executor <-> BV1 contract", item 1; `LocatorCaseRule` in page-checks.ts):
  *   - `caseSensitive`: a part of the text, letter case must match. W6 row 1 ("SHIPPED" matched the old "shipped") needs this;
  *   - `exact`: the whole text (or name), spaces folded, letter case must match (`exact` implies `caseSensitive`).
- * A text locator with either is held to the RENDERED text (CSS `text-transform` counts); a role locator's name is the accessible name. The executor builds the match from the text itself (an escaped literal); a planner never
+ * A text locator with either is held to the RENDERED text (CSS `text-transform` counts); a role locator's name is the accessible name, and for a role that never takes its name from its content an UNNAMED element of the role is
+ * matched by its text content instead (`pageRoleMatchesByText`, issue 7: `{ role: "alert", name: "Name is required" }` finds `<p role="alert">Name is required</p>`). The executor builds the match from the text itself (an escaped literal); a planner never
  * sends a pattern.
  */
 export declare const PageMeasureLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{

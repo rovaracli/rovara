@@ -1025,8 +1025,8 @@ export declare const E2EExecutorPlanSchema: z.ZodObject<{
                     kind: z.ZodEnum<{
                         api: "api";
                         web: "web";
-                        mobile: "mobile";
                         desktop: "desktop";
+                        mobile: "mobile";
                     }>;
                     sourcePaths: z.ZodArray<z.ZodString>;
                     recipe: z.ZodNullable<z.ZodObject<{

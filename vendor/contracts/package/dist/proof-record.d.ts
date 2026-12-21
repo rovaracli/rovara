@@ -180,6 +180,11 @@ export type ProofSummary = {
      * it. Absent: no AI behaviour check ran or was due.
      */
     promptChecks?: ProofPromptChecksBlock | undefined;
+    /**
+     * CW 1220: set ONLY on the copy a task page is served while a fix round is building (the stage is before Verify and a candidate exists): the counts and rows are the PREVIOUS version's, which is being replaced. A reader that knows the
+     * flag says so (`earlierVersionWords`); a reader that does not shows the record as it always did. Never stored, never part of the merge or the Check.
+     */
+    earlierVersion?: true | undefined;
 };
 export type ProofRecord = ProofSummary;
 export declare const SummaryLineSchema: z.ZodType<ProofSummaryLine, unknown>;

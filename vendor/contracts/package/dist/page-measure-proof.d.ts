@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type PageCheckProofResult } from "./page-checks.js";
+import { type LedgerVerdictReason } from "./proof-ledger.js";
 import { type PageJudgeCouldNotCheck } from "./page-measure-judge.js";
 import type { PageMeasurePolicy, PageViewportSize } from "./page-measure-policy.js";
 import { type PageMeasureCheck, type PageMeasureCouldNotCheck, type PageMeasureOutcome, type PageMeasureRun, type PageMeasureSide } from "./page-measures.js";
@@ -60,7 +61,8 @@ export declare function pageMeasureReviewInputOf(input: {
     policy: PageMeasurePolicy;
 }): PageMeasureReviewInput | undefined;
 export declare const PAGE_MEASURE_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "passes_without_change", "negative_only", "base_not_run", "needs_sign_in", "app_not_started", "no_page_to_open", "policy_mismatch", "unknown_policy_term", "canary_not_caught", "canary_not_run", "review_disagrees", "review_not_asked", "review_not_set_up", "review_gave_up"];
-export type PageMeasureProofReason = (typeof PAGE_MEASURE_PROOF_REASONS)[number];
+/** Deep check 12-20, issue 1b: a measure check no run took may carry the ledger's reason (`ledger_<reason>`, `proof-ledger.ts`), as a page check's does: "the check was not run (<why>)", never "did not run on the change". */
+export type PageMeasureProofReason = (typeof PAGE_MEASURE_PROOF_REASONS)[number] | LedgerVerdictReason;
 /** The fixed sentences. Reasons rung 2 also has keep rung 2's words. */
 export declare const PAGE_MEASURE_PROOF_WORDS: Readonly<Record<PageMeasureProofReason, string>>;
 export interface PageMeasureProofInput {

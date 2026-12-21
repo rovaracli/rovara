@@ -10,6 +10,15 @@ export declare const PAGE_TEXT_MAX = 120;
 /** The roles `getByRole` takes. A fixed list, so a role is never a string the executor passes on unchecked. */
 export declare const PAGE_CHECK_ROLES: readonly ["alert", "alertdialog", "application", "article", "banner", "blockquote", "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox", "complementary", "contentinfo", "definition", "deletion", "dialog", "directory", "document", "emphasis", "feed", "figure", "form", "generic", "grid", "gridcell", "group", "heading", "img", "insertion", "link", "list", "listbox", "listitem", "log", "main", "marquee", "math", "meter", "menu", "menubar", "menuitem", "menuitemcheckbox", "menuitemradio", "navigation", "none", "note", "option", "paragraph", "presentation", "progressbar", "radio", "radiogroup", "region", "row", "rowgroup", "rowheader", "scrollbar", "search", "searchbox", "separator", "slider", "spinbutton", "status", "strong", "subscript", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar", "tooltip", "tree", "treegrid", "treeitem"];
 export type PageCheckRole = (typeof PAGE_CHECK_ROLES)[number];
+/**
+ * Deep check 12-20, issue 7: the roles whose accessible name always comes from their content (WAI-ARIA 1.2 "Name From: contents"; the list Playwright's `getByRole` uses, which the kit's axe-core agrees with for all of them). Every other
+ * role takes a name only from its author (`aria-label`, `aria-labelledby`, a `<label>`), so `<p role="alert">Name is required</p>` has the name "" and a plan's `{ role: "alert", name: "Name is required" }` would never find it: a
+ * false "fails on the change" on correct code. A role locator therefore reads (`pageRoleMatchesByText`): an element of the role whose accessible name meets `name`, or, for a role NOT on this list, an element of the role that has no
+ * accessible name at all and whose text meets `name` (the same case rule, on its text content). An element its author named is matched by that name only, as ARIA says; an unnamed one is known by what it shows.
+ */
+export declare const PAGE_ROLES_NAMED_FROM_CONTENT: readonly ["button", "cell", "checkbox", "columnheader", "gridcell", "heading", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "row", "rowheader", "switch", "tab", "tooltip", "treeitem"];
+/** Whether a role locator also matches an UNNAMED element of the role by its text (issue 7): true for every role whose name never comes from its content (`alert`, `status`, `dialog`, `region`, `log`, ...). */
+export declare const pageRoleMatchesByText: (role: string) => boolean;
 export declare const PagePlainTextSchema: z.ZodString;
 /** Where an assertion looks: an element by its role and name (`getByRole(role, { name })`), or any element by its text (`getByText(text)`), with the letter-case rule above. */
 export declare const PageLocatorSchema: z.ZodUnion<readonly [z.ZodObject<{

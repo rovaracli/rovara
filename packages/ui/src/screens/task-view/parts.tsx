@@ -403,9 +403,11 @@ export function MergeProofList({ view, onProof }: { view: OneTaskView; onProof: 
   <Text component="h3" size="sm" fw={600} m={0}>Proof{routine && <Text span inherit fw={400} c="dimmed" style={tabular}> · {proofLine(view.proof)}</Text>}</Text>
   {rows.length > 0 && <Stack component="ul" gap={10} m={0} p={0} aria-label="Not proven" data-testid="merge-not-proven" style={{ listStyle: "none" }}>
    {rows.map(row => { const reason = proofReasonOf(row.reason);
-    return <li key={row.id} data-state={row.state}>
+    // CW-C 1220: Code marks a row that is only being checked (`checking: true`, its state stays could_not_check for Merge and older readers): it reads "Checking", never "Couldn't check". The gate is Code's and does not move.
+    const word = row.checking === true ? PROOF_WORDS.checking : PROOF_WORDS[row.state];
+    return <li key={row.id} data-state={row.checking === true ? "checking" : row.state}>
      <Text component="p" size="sm" fw={600} m={0} style={{ overflowWrap: "anywhere" }}>{row.id} <VisibleText text={row.text} /></Text>
-     <Text component="p" size="sm" m="2px 0 0" c={row.state === "failed" ? "var(--rv-status-failed)" : "dimmed"}><Text span inherit fw={600}>{PROOF_WORDS[row.state]}</Text>{reason !== undefined && <>: <VisibleText text={reasonSentence(reason)} /></>}</Text>
+     <Text component="p" size="sm" m="2px 0 0" c={row.state === "failed" ? "var(--rv-status-failed)" : "dimmed"}><Text span inherit fw={600}>{word}</Text>{reason !== undefined && <>: <VisibleText text={reasonSentence(reason)} /></>}</Text>
      {(detailNotes.get(row.id) ?? []).map((note, at) => <Text key={at} size="xs" c="dimmed" m="2px 0 0" data-testid="merge-detail-note"><VisibleText text={note} /></Text>)}
      {row.reviewerWords !== undefined && <WhyFold words={row.reviewerWords} />}
     </li>; })}

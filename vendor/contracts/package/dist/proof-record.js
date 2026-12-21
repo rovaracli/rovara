@@ -55,6 +55,7 @@ export const ProofSummarySchema = z.looseObject({
     testProof: listOf(shortText(300), 5).transform((lines) => (lines.length === 0 ? undefined : lines)),
     // Kept loose here (the view's own schema reaches the prompt-change detector, which is not browser-safe): a reader parses it with `PromptChecksViewSchema` (prompt-checks-view.ts).
     promptChecks: maybe(z.custom((value) => typeof value === "object" && value !== null && !Array.isArray(value))),
+    earlierVersion: maybe(z.literal(true)),
 });
 export const ProofRecordSchema = ProofSummarySchema;
 /** What a view shows when the proof it was sent does not read: nothing proven, nothing claimed. Never a false "proven". */

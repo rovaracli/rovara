@@ -11,6 +11,7 @@ import { ArtifactRefSchema, EVIDENCE_ARTIFACT_MAX_BYTES, EVIDENCE_CHECKS_MAX, EV
 import { matchPolicyGlob, validPolicyPath, POLICY_PATTERN_MAX } from "./policy-glob.js";
 import { redactText } from "./redaction.js";
 import { AgentXNameSchema } from "./names.js";
+import { PageViewportSizeSchema } from "./page-measure-policy.js";
 import { BROWSER_EVIDENCE_FAILED_REQUESTS_UNIT, BrowserTracePairSchema, browserTraceFindings, browserTraceWords } from "./browser-evidence-trace.js";
 // ---- the setting
 /** The project setting (a row of the policy registry, `POLICY_FIELDS`): `off` today and in every preset; only an explicit `on` runs anything. */
@@ -31,6 +32,12 @@ export function browserEvidenceOn(policy) {
 export const BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES = EVIDENCE_ARTIFACT_MAX_BYTES.jpeg;
 /** Everything one run keeps, before and after together. */
 export const BROWSER_EVIDENCE_TOTAL_MAX_BYTES = 4 * 1_048_576;
+/**
+ * PCV: the pictures a run takes AFTER each measure visit's steps (one page, one screen size, one list of steps), on each side, for the picture check only (never shown as a page's pictures): how many pairs a run keeps and their
+ * byte budget, before and after together. A pair past either is left out (the picture check then has no picture for that check, never a wrong one).
+ */
+export const BROWSER_EVIDENCE_STATE_PICTURES_MAX = 6;
+export const BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES = 3 * 1_048_576;
 /** Pages one run photographs (each twice: before and after). */
 export const BROWSER_EVIDENCE_ROUTES_MAX = 5;
 /** Changed files read to pick pages; a longer list is refused whole, never cut. */
@@ -433,6 +440,13 @@ const CountSchema = z.number().int().min(0).max(1_000_000);
 const JpegRefSchema = ArtifactRefSchema.refine((ref) => ref.kind === "jpeg", "a screenshot is a JPEG");
 const WebmRefSchema = ArtifactRefSchema.refine((ref) => ref.kind === "webm" && ref.bytes > 0 && ref.bytes <= BROWSER_EVIDENCE_VIDEO_MAX_BYTES, "a video is a WebM within the video cap");
 const NotKeptSchema = z.enum(BROWSER_EVIDENCE_VIDEO_NOT_KEPT_REASONS);
+/** PCV: a state pair's own fields (the pictures are the caller's: refs in an outcome, bytes in a capture). */
+const STATE_CHECK_ID = /^pm[1-9][0-9]?$/u;
+const stateFields = { route: RouteSchema, checks: z.array(z.string().regex(STATE_CHECK_ID)).min(1).max(10), viewport: PageViewportSizeSchema };
+/** A pair per visit: no two with the same page, checks and screen size. */
+const stateKeyOf = (pair) => `${pair.route}|${pair.checks.join(",")}|${String(pair.viewport.width)}x${String(pair.viewport.height)}`;
+export const browserEvidenceStateKeyOf = stateKeyOf;
+const statesUnique = (states) => states === undefined || new Set(states.map(stateKeyOf)).size === states.length;
 const OutcomeBaseSchema = z.object({
     isolation: z.enum(BROWSER_EVIDENCE_ISOLATIONS),
     durationMs: z.number().int().min(0).max(86_400_000),
@@ -451,6 +465,7 @@ const OutcomeBaseSchema = z.object({
     signedInMeasuresFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     measureRun: MeasureRunWireSchema.optional(),
     measureRunFor: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
+    states: z.array(z.object({ ...stateFields, before: JpegRefSchema, after: JpegRefSchema }).strict()).max(BROWSER_EVIDENCE_STATE_PICTURES_MAX).optional(),
 }).strict();
 const OutcomeSchema = OutcomeBaseSchema.superRefine((outcome, context) => {
     if (new Set(outcome.routes.map((row) => row.route)).size !== outcome.routes.length)
@@ -465,9 +480,13 @@ const OutcomeSchema = OutcomeBaseSchema.superRefine((outcome, context) => {
         context.addIssue({ code: "custom", message: "a run keeps at most the run's number of videos" });
     if (outcome.routes.reduce((sum, row) => sum + (row.video?.bytes ?? 0), 0) > BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES)
         context.addIssue({ code: "custom", message: "a run keeps at most the run's video byte budget" });
+    if (!statesUnique(outcome.states))
+        context.addIssue({ code: "custom", message: "one state pair per visit" });
 });
 /** BV5: the check's members for the measure run (a copy) and its digest, or nothing when the run was sent no measure checks. */
 const measureRunCheckField = (outcome) => outcome.measureRun === undefined ? {} : { measureRun: { ...outcome.measureRun }, ...(outcome.measureRunFor === undefined ? {} : { measureRunFor: outcome.measureRunFor }) };
+/** PCV: the check's member for the state pairs (a copy, each pair by its page as `id`), or nothing when the run kept none. */
+const stateRowsField = (outcome) => outcome.states === undefined || outcome.states.length === 0 ? {} : { states: outcome.states.map((pair) => ({ id: pair.route, checks: [...pair.checks], viewport: { ...pair.viewport }, before: pair.before, after: pair.after })) };
 /** The check's members for the signed-in rows (a copy), or nothing when the run kept none or none are tied to checks. */
 const signedInRowsField = (outcome) => outcome.signedIn === undefined || outcome.signedInFor === undefined ? {} : { signedIn: outcome.signedIn.map((row) => ({ ...row })), signedInFor: outcome.signedInFor };
 /** BVW2: the check's members for the signed-in measure rows (a copy), or nothing when the run kept none or none are tied to checks. */
@@ -476,6 +495,7 @@ const INVALID = "browser evidence outcome is not valid";
 const ShotSchema = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/u), bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= BROWSER_EVIDENCE_SCREENSHOT_MAX_BYTES) }).strict();
 const VideoShotSchema = z.object({ sha256: z.string().regex(/^[a-f0-9]{64}$/u), bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= BROWSER_EVIDENCE_VIDEO_MAX_BYTES && isWebm(bytes)) }).strict();
 const CapturedSchema = OutcomeBaseSchema.extend({
+    states: z.array(z.object({ ...stateFields, before: ShotSchema, after: ShotSchema }).strict()).max(BROWSER_EVIDENCE_STATE_PICTURES_MAX).optional(),
     routes: z.array(z.discriminatedUnion("status", [
         z.object({ route: RouteSchema, status: z.literal("shown"), before: ShotSchema, after: ShotSchema, consoleErrors: z.object({ before: CountSchema, after: CountSchema }).strict(), trace: BrowserTracePairSchema.optional(), video: VideoShotSchema.optional(), videoNotKept: NotKeptSchema.optional() }).strict(),
         z.object({ route: RouteSchema, status: z.literal("not_run"), reason: z.enum(BROWSER_EVIDENCE_NOT_RUN_REASONS), video: VideoShotSchema.optional(), videoNotKept: NotKeptSchema.optional() }).strict(),
@@ -497,6 +517,10 @@ const CapturedSchema = OutcomeBaseSchema.extend({
         context.addIssue({ code: "custom", message: "a run keeps at most the run's number of videos" });
     if (videos.reduce((sum, size) => sum + size, 0) > BROWSER_EVIDENCE_VIDEO_TOTAL_MAX_BYTES)
         context.addIssue({ code: "custom", message: "a run keeps at most the run's video byte budget" });
+    if (!statesUnique(captured.states))
+        context.addIssue({ code: "custom", message: "one state pair per visit" });
+    if ((captured.states ?? []).reduce((sum, pair) => sum + pair.before.bytes.byteLength + pair.after.bytes.byteLength, 0) > BROWSER_EVIDENCE_STATE_TOTAL_MAX_BYTES)
+        context.addIssue({ code: "custom", message: "a run keeps at most the run's state picture budget" });
     // A video is kept only for a page that failed or showed errors (never a healthy page, never one withheld for what it showed): the producer's own rule, held again here.
     if (captured.routes.some((row) => (row.video !== undefined || row.videoNotKept !== undefined) && !browserEvidenceVideoEligible(row)))
         context.addIssue({ code: "custom", message: "a video is kept only for a page that failed" });
@@ -537,6 +561,8 @@ export function browserEvidenceCheck(outcome) {
         ...signedInMeasureRowsField(checked),
         // BV5: the measure checks' run (typed sides only) and the digest of the checks it answers. Absent when no measure check was sent (the pack is then as it was, byte for byte). The check's class stays neutral.
         ...measureRunCheckField(checked),
+        // PCV: the pictures taken after each measure visit's steps (for the picture check only; never a page's pairs). Absent when none was taken (the pack is then as it was, byte for byte).
+        ...stateRowsField(checked),
         // M10: the console and network trace of each page's two visits, and the failed request counts beside the console error counts (so a review and a page read them the same way).
         ...(traced.length === 0 ? {} : { traces: traced.map((row) => ({ id: row.route, before: row.trace.before, after: row.trace.after })) }),
         // Stage 3: the console errors each page printed before and after (name: the page; base: before, head: after), so a review can be told them. A count is a fact about the page, not a result: the check's class stays neutral.
