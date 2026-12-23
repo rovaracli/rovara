@@ -14,6 +14,7 @@ export declare const PageMeasureReviewVerdictSchema: z.ZodDiscriminatedUnion<[z.
         agrees: "agrees";
         disagrees: "disagrees";
     }>;
+    rule: z.ZodOptional<z.ZodNumber>;
     checkIds: z.ZodArray<z.ZodString>;
 }, z.core.$strict>, z.ZodObject<{
     status: z.ZodLiteral<"not_asked">;
@@ -60,7 +61,11 @@ export declare function pageMeasureReviewInputOf(input: {
     run: PageMeasureRun | undefined;
     policy: PageMeasurePolicy;
 }): PageMeasureReviewInput | undefined;
-export declare const PAGE_MEASURE_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "passes_without_change", "negative_only", "base_not_run", "needs_sign_in", "app_not_started", "no_page_to_open", "policy_mismatch", "unknown_policy_term", "canary_not_caught", "canary_not_run", "review_disagrees", "review_not_asked", "review_not_set_up", "review_gave_up"];
+/** FX3 item 5: the reviewer's rule number (`PAGE_REVIEW_RULES` in the broker) that failed, as the reason the row is worded from. Rule 4 is the one BV-06 met: the old page did not have what the check measures. */
+export declare const PAGE_MEASURE_REVIEW_RULE_REASONS: readonly ["review_disagrees_element", "review_disagrees_comparator", "review_disagrees_screen_size", "review_disagrees_old_state", "review_disagrees_part_missing", "review_disagrees_letter_case", "review_disagrees_roles"];
+/** The reason for a rule number (1 to 7); the generic "review_disagrees" for none or one that is not a rule. */
+export declare const pageMeasureReviewReasonOf: (rule: number | undefined) => "review_disagrees" | (typeof PAGE_MEASURE_REVIEW_RULE_REASONS)[number];
+export declare const PAGE_MEASURE_PROOF_REASONS: readonly ["failed_before_passes_now", "candidate_failed", "candidate_not_run", "candidate_unreadable", "passes_without_change", "negative_only", "base_not_run", "base_unreadable", "needs_sign_in", "app_not_started", "no_page_to_open", "policy_mismatch", "unknown_policy_term", "canary_not_caught", "canary_not_run", "review_disagrees", "review_disagrees_element", "review_disagrees_comparator", "review_disagrees_screen_size", "review_disagrees_old_state", "review_disagrees_part_missing", "review_disagrees_letter_case", "review_disagrees_roles", "review_not_asked", "review_not_set_up", "review_gave_up"];
 /** Deep check 12-20, issue 1b: a measure check no run took may carry the ledger's reason (`ledger_<reason>`, `proof-ledger.ts`), as a page check's does: "the check was not run (<why>)", never "did not run on the change". */
 export type PageMeasureProofReason = (typeof PAGE_MEASURE_PROOF_REASONS)[number] | LedgerVerdictReason;
 /** The fixed sentences. Reasons rung 2 also has keep rung 2's words. */
