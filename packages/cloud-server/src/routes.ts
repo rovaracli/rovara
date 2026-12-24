@@ -28,6 +28,7 @@ import { AI_SPEND_ROUTES } from "./ai-spend-routes.js";
 import { LEARNING_MODEL_ROUTES } from "./learning-model-routes.js";
 import { AGENT_MODELS_ROUTES } from "./agent-models-routes.js";
 import { EGRESS_ADDRESSES_ROUTES } from "./egress-addresses-routes.js";
+import { VISION_CAL_TOKEN_ROUTES } from "./vision-cal-token-routes.js";
 import { SETUP_CHECKLIST_ROUTES, projectSetupStatusOf } from "./setup-checklist-routes.js";
 import { codeOwnerOf, openTaskByCodeId, openTaskByCodeSession } from "./open-task.js";
 import { WIKI_ROUTES } from "./wiki-routes.js";
@@ -1372,6 +1373,8 @@ export const ROUTES: Route[] = [
   ...AGENT_MODELS_ROUTES,
   // Rovara's outbound addresses (L4-EGR): a read for company owners and admins, answered by Code as the person.
   ...EGRESS_ADDRESSES_ROUTES,
+  // BV9 calibration (beta only, no screen): the calibration token step, answered by Code as the person; Code decides who may and whether this Rovara serves it (404 where it does not).
+  ...VISION_CAL_TOKEN_ROUTES,
   // The in-app inbox (web task channel K5): Code's C7 routes, as the person.
   // Dismiss and snooze (Batch 1204AD): stands before INBOX_ROUTES, which it hands every ordinary inbox read to.
   ...INBOX_HIDE_ROUTES,
