@@ -6,6 +6,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { ConditionalCheckFailedException, CreateTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { PERSON_REQUESTS_PER_HOUR } from "../../packages/cloud-server/src/public-access.js";
 import {
   COMPANY_TABLE, CompanyStoreConflict, companySettings, ensureCompanySettings, saveDefaultCompanyLimit, DynamoCompanyStore, LocalCompanyStore, StoreCompanyRules, StoreHookInstalls, cloudDocumentClient, defaultCompanySettings, hookRulesOf,
   validHookInstall, type CompanyStore, type HookInstall, type InviteRecord, type PendingSettingsChange,
@@ -651,12 +652,17 @@ describe.skipIf(!docker)("DynamoCompanyStore on DynamoDB Local", () => {
   it("persists the network challenge without counting retries twice", async () => {
     const gate = (await fresh()).publicAccess;
     const now = new Date("2026-12-24T14:00:00Z");
-    const attempt = (n: number, time = now) => gate.network("bucket", "user", String(n), time.toISOString(), now);
+    // Five distinct requests a person: one person's own hour ends before the shared network's does.
+    const attempt = (n: number, time = now) => gate.network("bucket", `user-${Math.floor(n / PERSON_REQUESTS_PER_HOUR)}`, String(n), time.toISOString(), now);
     for (let i = 0; i < 10; i++) {
       expect(await attempt(i)).toBe("ok");
       expect(await attempt(i)).toBe("ok");
     }
     expect(await attempt(10)).toBe("challenge");
     expect(await attempt(10, new Date(now.getTime() + 1000))).toBe("ok");
+    // A sixth distinct request by one person is refused, on another network too; a retry of an earlier one is not.
+    expect(await gate.network("bucket", "user-0", "sixth", now.toISOString(), now)).toBe("limited");
+    expect(await gate.network("elsewhere", "user-0", "sixth", now.toISOString(), now)).toBe("limited");
+    expect(await attempt(0)).toBe("ok");
   });
 });
