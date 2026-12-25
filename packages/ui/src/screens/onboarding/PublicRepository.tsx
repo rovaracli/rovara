@@ -6,7 +6,7 @@ import { useAppHost } from "../../host.js";
 import { RepositoryPicker } from "./steps/RepositoryPicker.js";
 import { useGithubConnect } from "./steps/ConnectGithubStep.js";
 
-const funding = z.object({ state: z.enum(["byok", "pending", "granted", "used", "capacity", "paused"]), ownKey: z.boolean() });
+const funding = z.object({ state: z.enum(["disconnected", "byok", "pending", "granted", "used", "capacity", "paused"]), ownKey: z.boolean() });
 export function PublicRepository({ onCreated }: { onCreated: (name: string) => void }) {
   const api = createApiClient(useAppHost()), connect = useGithubConnect();
   const decision = useQuery({ queryKey: ["github", "public-funding"], queryFn: () => api.get("/v1/app/companies/funding", funding), retry: false });
@@ -21,12 +21,13 @@ export function PublicRepository({ onCreated }: { onCreated: (name: string) => v
       <RepositoryPicker onCreated={onCreated} solo />
     </> : <>
       <p role="status">{decision.isError ? "We couldn't verify your workspace funding." :
+        state === "disconnected" ? "We couldn't verify your selected AI provider. Reconnect it or choose an available source before setup." :
         state === "capacity" ? "The current trial allocation is full. Check again later." :
         state === "paused" ? "New grants are paused. Your connection is saved." :
         state === "byok" ? "This workspace requires your own AI source. Choose and validate a provider before setup." :
         state === "used" ? "This account has already used its trial. Select your own AI source to continue." :
         "Funding isn't confirmed. Authorize the installation with the GitHub account you signed in with."}</p>
-      {state === "used" || state === "byok" ? <a href="/app/admin/ai-spending">Connect your own AI</a> :
+      {state === "disconnected" || state === "used" || state === "byok" ? <a href="/app/admin/ai-spending">Connect your own AI</a> :
         <Button busy={connect.busy} onClick={() => void connect.start("authorize")}>Recheck GitHub access</Button>}
       {connect.error && <p role="alert">{connect.error}</p>}
       <Button onClick={() => void decision.refetch()}>Check funding again</Button>

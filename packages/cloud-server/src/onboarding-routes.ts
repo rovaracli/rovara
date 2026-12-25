@@ -21,7 +21,8 @@ import { recordFunnel } from "./funnel.js";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
-import { explicitAgentChoice, COMPANY_ID, rovaraAiAllowanceDefault, saveDefaultCompanyLimit, saveDefaultRovaraAiAllowance, type CompanyStore, type InviteRecord } from "./company-store.js";
+import { publicSetup } from "./public-setup.js";
+import { COMPANY_ID, rovaraAiAllowanceDefault, saveDefaultCompanyLimit, saveDefaultRovaraAiAllowance, type CompanyStore, type InviteRecord } from "./company-store.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
 export const JOIN_UNUSABLE = "This invite can't be used. Ask your company admin for a new one.";
@@ -114,11 +115,18 @@ async function eligibility(context: Context): Promise<RouteAnswer> {
 async function funding(context: Context): Promise<RouteAnswer> {
   const member = companyOf(await context.client.access(context.session, { cache: false }));
   if (!member || !isPublicCompany(member.companyId)) return { status: 200, body: { state: "legacy" } };
-  const store = context.company?.store;
-  if (!store?.publicAccess) return paused;
-  const state = await store.publicAccess.status(member.companyId, context.now());
-  const choice = explicitAgentChoice(await store.agentAi(member.companyId));
-  return { status: 200, body: { state, ownKey: choice !== undefined && choice.source !== "rovara" } };
+  const { state, ownKey } = await publicSetup(context, member.companyId);
+  return { status: 200, body: { state, ownKey } };
+}
+
+// A lost create reply can leave the old companyless token behind a committed membership.
+// Refresh only after a submit. Never repeat the write, infer a grant or report an unconfirmed creation.
+async function recoverMembership(context: Context, developerId: string) {
+  try {
+    if (await context.client.renew(context.session) !== "ok") return false;
+    const fresh = await context.client.access(context.session, { cache: false });
+    return fresh.developerId === developerId && companyOf(fresh) !== undefined;
+  } catch { return false; }
 }
 
 async function createCompany(context: Context): Promise<RouteAnswer> {
@@ -149,6 +157,10 @@ async function createCompany(context: Context): Promise<RouteAnswer> {
   try {
     answer = await context.client.json<unknown>(context.session, COMPANY_CREATE_PATH, { method: "POST", body: github ? { mode: "github", name, requestId } : { name, inviteCode } });
   } catch (error) {
+    if (github && error instanceof CodeError && (error.status === 409 || error.status >= 500)) {
+      const member = await recoverMembership(context, access.developerId);
+      if (member && !isCodeOutcomeUnknown(error)) return CREATE_WORDS.already;
+    }
     if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
     if (!(error instanceof CodeError)) throw error;
     // Code's own words never pass through: each outcome has Cloud's fixed answer.

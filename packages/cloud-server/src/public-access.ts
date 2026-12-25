@@ -41,6 +41,22 @@ function busy(error: unknown) {
     e.CancellationReasons?.some(r => r.Code === "ConditionalCheckFailed" || r.Code === "TransactionConflict"));
 }
 
+const isoDate = (v: unknown) => typeof v === "string" && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v;
+function validateHolder(holder: Row | undefined, companyId: string, githubUserId: unknown) {
+  if (!holder || holder.githubUserId !== githubUserId || typeof holder.companyId !== "string" ||
+      !/^org_[0-9a-z]{20}$/u.test(holder.companyId) || holder.companyId === companyId || !isoDate(holder.claimedAt))
+    throw new Error("Unreadable GitHub trial");
+}
+
+function validateDecision(row: Row, companyId: string, holder?: Row, trial?: Row, amount?: Row) {
+  if (row.companyId !== companyId || row.version !== 1 || !positive(row.githubUserId) || !positive(row.installationId) || !isoDate(row.at))
+    throw new Error("Unreadable public decision");
+  if (row.state === "granted") return validateGrant(row, holder, trial, amount);
+  if (trial || amount) throw new Error("Conflicting public funding");
+  if (row.state === "used") return validateHolder(holder, companyId, row.githubUserId);
+  if (row.state !== "byok" || !companyId.startsWith("org_inv1")) throw new Error("Unreadable grant");
+}
+
 function validateGrant(row: Row, holder?: Row, trial?: Row, amount?: Row) {
   if (typeof row.at !== "string" || !Number.isFinite(Date.parse(row.at)) ||
     trial?.companyId !== row.companyId || trial?.githubUserId !== row.githubUserId || trial?.unlockedAt !== row.at ||
@@ -123,16 +139,13 @@ export class DynamoPublicAccess implements PublicAccess {
     if (companyId !== undefined) {
       const row = await this.get({ pk: "COMPANY#" + companyId, sk: "PUBLIC_ACCESS" });
       if (row) {
-        if (row.companyId !== companyId || row.version !== 1 || !positive(row.githubUserId) || !positive(row.installationId) ||
-          (row.state !== "used" && row.state !== "granted" && !(row.state === "byok" && companyId.startsWith("org_inv1")))) throw new Error("Unreadable public decision");
-        const policy = await this.get(POLICY);
+        if (!positive(row.githubUserId)) throw new Error("Unreadable public decision");
+        const pk = "COMPANY#" + companyId;
+        const [policy, holder, trial, amount] = await this.snapshot(POLICY, { pk: "GITHUBTRIAL#" + String(row.githubUserId), sk: "TRIAL" },
+          { pk, sk: "TRIAL" }, { pk, sk: "ROVARA_AI_ALLOWANCE" });
         if (policy?.version !== 1 || policy.runs !== true) return "paused";
-        if (row.state === "granted") {
-          const pk = "COMPANY#" + companyId;
-          const [holder, trial, amount] = await Promise.all([this.get({ pk: "GITHUBTRIAL#" + String(row.githubUserId), sk: "TRIAL" }),
-            this.get({ pk, sk: "TRIAL" }), this.get({ pk, sk: "ROVARA_AI_ALLOWANCE" })]);
-          validateGrant(row, holder, trial, amount);
-        }
+        validateDecision(row, companyId, holder, trial, amount);
+        if (row.state !== "granted" && row.state !== "used" && row.state !== "byok") throw new Error("Unreadable grant");
         return row.state;
       }
     }
@@ -151,14 +164,11 @@ export class DynamoPublicAccess implements PublicAccess {
       const [decision, holder, own, amount] = await this.snapshot(access, claim, trial, allowance);
       if (decision) {
         if (decision.companyId !== companyId || decision.githubUserId !== githubUserId || decision.version !== 1) return "mismatch";
-        if (decision.state === "used" || decision.state === "byok") return decision.state;
-        if (decision.state !== "granted" || !positive(decision.installationId)) throw new Error("Unreadable grant");
-        validateGrant(decision, holder, own, amount);
-        return "held";
+        validateDecision(decision, companyId, holder, own, amount);
+        return decision.state === "granted" ? "held" : decision.state === "used" ? "used" : "byok";
       }
       if (own || amount) throw new Error("Existing funding needs reconciliation");
-      if (holder && (holder.githubUserId !== githubUserId || typeof holder.companyId !== "string" ||
-        !/^org_[0-9a-z]{20}$/u.test(holder.companyId) || holder.companyId === companyId)) throw new Error("Unreadable GitHub trial");
+      if (holder) validateHolder(holder, companyId, githubUserId);
       const state = mode === "byok" ? "byok" : holder ? "used" : "granted";
       const grant = { ...access, companyId, version: 1, githubUserId, installationId, state, at };
       const audit = this.put({ ...grant, sk: "AUDIT#PUBLIC_TRIAL#V1", action: "public_trial_" + state });

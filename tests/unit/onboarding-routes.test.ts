@@ -756,6 +756,29 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
 });
 
 describe("self-service through the authenticated API", () => {
+  it("refreshes a lost GitHub create result without a second write or an inferred allowance", async () => {
+    const w = world(), cid = "org_plg1aaaaaaaaaaaaaaaa";
+    Object.assign(w.store, { publicAccess: { network: async () => "ok", status: async () => "pending" } });
+    vi.stubEnv("ROVARA_PUBLIC_SIGNUP", "on");
+    vi.stubEnv("ROVARA_PUBLIC_GRANTS", "on");
+    try {
+      w.setCompany({ signInMethod: "github", githubSignup: true });
+      const cookie = await w.signIn();
+      w.setCreate(() => new Response("", { status: 200 }));
+      w.setToken(() => {
+        w.setCompany({ signInMethod: "github", companyId: cid, companyRole: "owner" });
+        return respond(200, { access_token: "nova-token-2", refresh_token: "nova-refresh-2" });
+      }, "nova-token-2");
+      const answer = await w.api(cookie, "POST", "/companies", { mode: "github", name: "My workspace", requestId: randomUUID() });
+      // The write itself stays unknown. Only the follow-up authenticated read can resume onboarding.
+      expect(answer.status).toBe(503);
+      expect(answer.body.error?.code).toBe("RUNTIME_UNAVAILABLE");
+      expect(w.calls.filter(c => c.path === "/v1/auth/token")).toHaveLength(1);
+      expect((await w.api(cookie, "GET", "/companies/eligibility")).body).toEqual({ state: "member" });
+      expect(w.calls.filter(c => c.path === "/v1/dev/company")).toHaveLength(1);
+      expect(await w.store.rovaraAiAllowance(cid)).toBeUndefined();
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("requires server eligibility, trusted network, open capacity and one explicit request with no browser identity", async () => {
     const w = world();
     const request = { name: "My workspace", mode: "github", requestId: randomUUID() };

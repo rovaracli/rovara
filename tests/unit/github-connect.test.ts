@@ -647,20 +647,24 @@ describe("nothing secret leaks", () => {
   });
 });
 
-it.each([true, false])("checks the original human before a grant on a connected callback, matching=%s", async matching => {
-  const w = world(), nova = await w.signIn(NOVA), companyId = "org_plg1aaaaaaaaaaaaaaaa";
+it.each(["match", "other human", "workspace changed", "owner changed"])("checks original human and company before a grant, %s", async scenario => {
+  const w = world(), companyId = "org_plg1aaaaaaaaaaaaaaaa";
   const grant = vi.fn().mockResolvedValue("granted");
   const legacy = vi.spyOn(w.companies, "unlockTrial");
   Object.assign(w.companies, { publicAccess: { grant } });
-  const developerId = id64("https://github.com\0" + String(matching ? NOVA.githubUserId : MAX.githubUserId));
+  const developerId = id64("https://github.com\0" + String(scenario !== "other human" ? NOVA.githubUserId : MAX.githubUserId));
+  const nova = await w.signIn({ ...NOVA, developerId, companyId });
+  let afterStart = false;
   w.overrides.set("POST /v1/dev/access", () => respond(200, {
-    developerId, signInMethod: "github", companyRole: "owner", companyId, displayName: "Nova", administrator: false, projects: [], notices: [],
+    developerId: afterStart && scenario === "owner changed" ? MAX.developerId : developerId,
+    signInMethod: "github", companyRole: "owner", companyId: afterStart && scenario === "workspace changed" ? A : companyId, displayName: "Nova", administrator: false, projects: [], notices: [],
   }));
   vi.stubEnv("ROVARA_PUBLIC_GRANTS", "on");
   try {
     const { binder, state } = await w.connect(nova);
+    afterStart = true;
     await w.callback({ installation_id: "77", setup_action: "install", state, code: CODES.connected }, { session: nova.cookie, binder });
-    if (matching) expect(grant).toHaveBeenCalledWith(companyId, NOVA.githubUserId, 77, expect.any(Date), "verified");
+    if (scenario === "match") expect(grant).toHaveBeenCalledWith(companyId, NOVA.githubUserId, 77, expect.any(Date), "verified");
     else expect(grant).not.toHaveBeenCalled();
     expect(legacy).not.toHaveBeenCalled();
   } finally { vi.unstubAllEnvs(); }

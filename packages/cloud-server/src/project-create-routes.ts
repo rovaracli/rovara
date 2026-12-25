@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
 import { isPublicCompany } from "./public-access.js";
-import { explicitAgentChoice } from "./company-store.js";
+import { publicSetup } from "./public-setup.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import type { CodeSession } from "./sessions.js";
@@ -202,10 +202,7 @@ export async function createProjects(context: RouteContext): Promise<RouteAnswer
     return { status: 200, body: { duplicate: true, project: { definition: { name: earlier.name }, registeredAt: earlier.at } } };
   }
   if (isPublicCompany(who.companyId)) {
-    const store = context.company?.store;
-    const state = await store?.publicAccess?.status(who.companyId, context.now());
-    const source = explicitAgentChoice(await store?.agentAi(who.companyId))?.source;
-    if (state !== "granted" && !((state === "used" || state === "byok") && source !== undefined && source !== "rovara")) {
+    if (!(await publicSetup(context, who.companyId)).allowed) {
       return refusal(403, "TRIAL_LOCKED", "Confirm GitHub and your workspace AI source before starting setup.");
     }
   }

@@ -89,6 +89,7 @@ export type GithubResult =
 /** A pending-store row of a GitHub connect: the cookie binding ("state") or the callback's outcome ("result"). Hashes and ids only. */
 export interface GithubPending {
   kind: "state" | "result";
+  companyId?: string;
   /** L4-GH: kind state only. `link`: the person's own GitHub account link (github-link.ts), whose return the callback hands to that module; absent: the company connect. */
   flow?: "link";
   /** sha256 of this sign-in's cookie key (sessionBinding). */
@@ -173,7 +174,7 @@ function claimAnswer(body: unknown, allow: "claim" | "choose"): { result: Github
   if (!isObject(user) || !validGithubUserId(user.id) || !login(user.login)) return undefined;
   if (body.status === "connected") {
     const installation = body.installation;
-    if (typeof body.alreadyConnected !== "boolean" || !isObject(installation) || !installationId(installation.installationId) || !login(installation.accountLogin) || !accountType(installation.accountType)) return undefined;
+    if (typeof body.alreadyConnected !== "boolean" || !isObject(installation) || (installation.suspended !== undefined && installation.suspended !== false) || !installationId(installation.installationId) || !login(installation.accountLogin) || !accountType(installation.accountType)) return undefined;
     return {
       result: { status: "connected", alreadyConnected: body.alreadyConnected, accountLogin: installation.accountLogin, accountType: installation.accountType },
       githubUserId: user.id, installationId: installation.installationId,
@@ -226,12 +227,12 @@ export function createGithubConnect(deps: GithubConnectDeps) {
   }
 
   /** The trial rule on a connected answer: the first company to connect a GitHub account unlocks its trial; no other company does. Never fails the connection. */
-  async function applyTrial(session: CodeSession, result: GithubResult, githubUserId: number | undefined, installation: number | undefined): Promise<GithubResult> {
+  async function applyTrial(session: CodeSession, expected: { developerId: string; companyId?: string }, result: GithubResult, githubUserId: number | undefined, installation: number | undefined): Promise<GithubResult> {
     if (result.status !== "connected" || githubUserId === undefined || deps.companies === undefined) return result;
     try {
       const access = await deps.client.access(session, { cache: false });
       const companyId = companyOf(access)?.companyId;
-      if (companyId === undefined) return result;
+      if (companyId === undefined || companyId !== expected.companyId || access.developerId !== expected.developerId) return result;
       recordFunnel("github_connected", { company: companyId, outcome: "active" });
       if (isPublicCompany(companyId)) {
         const controls = deps.companies.publicAccess;
@@ -262,17 +263,17 @@ export function createGithubConnect(deps: GithubConnectDeps) {
   }
 
   /** Keeps an outcome for this sign-in (sealed, single use, ten minutes). */
-  async function keepResult(sessionCookie: string, developerId: string, result: GithubResult, at = nowMs()): Promise<void> {
-    await deps.store.putPending(githubResultKey(sessionCookie), { verifier: "", returnTo: LANDING, at, github: { kind: "result", session: sessionBinding(sessionCookie), developerId, result } });
+  async function keepResult(sessionCookie: string, { developerId, companyId }: { developerId: string; companyId?: string }, result: GithubResult, at = nowMs()): Promise<void> {
+    await deps.store.putPending(githubResultKey(sessionCookie), { verifier: "", returnTo: LANDING, at, github: { kind: "result", session: sessionBinding(sessionCookie), developerId, ...(companyId ? { companyId } : {}), result } });
   }
 
   /** Takes this sign-in's kept outcome, when it is this sign-in's, this person's and fresh. */
-  async function takeResult(session: CodeSession, sessionCookie: string): Promise<{ result: GithubResult; at: number } | undefined> {
+  async function takeResult(session: CodeSession, sessionCookie: string): Promise<{ result: GithubResult; at: number; developerId: string; companyId: string } | undefined> {
     const kept = await deps.store.takePending(githubResultKey(sessionCookie));
     const github = kept?.github;
     if (kept === undefined || github?.kind !== "result" || github.result === undefined || !sameDigest(github.session, sessionBinding(sessionCookie))
-      || github.developerId !== session.access.developerId || nowMs() - kept.at > GITHUB_CONNECT_TTL_MS) return undefined;
-    return { result: github.result, at: kept.at };
+      || github.developerId !== session.access.developerId || !github.companyId || github.companyId !== session.access.companyId || nowMs() - kept.at > GITHUB_CONNECT_TTL_MS) return undefined;
+    return { result: github.result, at: kept.at, developerId: github.developerId, companyId: github.companyId };
   }
 
   return {
@@ -280,7 +281,8 @@ export function createGithubConnect(deps: GithubConnectDeps) {
     async start(session: CodeSession, sessionCookie: string, body: unknown): Promise<GithubAnswer> {
       // The browser sends nothing: no company, no installation, no return address.
       if (body !== undefined && !(isObject(body) && Object.keys(body).length === 0)) return refusal(400, "CONFIG_INVALID", GITHUB_WORDS.noDetails);
-      if (await liveCompany(session) === undefined) return refusal(403, "NO_COMPANY", "You're not in a company yet.");
+      const companyId = await liveCompany(session);
+      if (companyId === undefined) return refusal(403, "NO_COMPANY", "You're not in a company yet.");
       let answer: unknown;
       try {
         answer = await deps.client.json<unknown>(session, `${CODE_GITHUB}/connect`, { method: "POST", body: {} });
@@ -300,7 +302,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const binder = randomBytes(32).toString("base64url");
       await deps.store.putPending(githubStateKey(binder), {
         verifier: "", returnTo: LANDING, at: nowMs(),
-        github: { kind: "state", session: sessionBinding(sessionCookie), developerId: session.access.developerId, stateHash: sha256(checked.state), adminUrl: checked.adminUrl },
+        github: { kind: "state", companyId, session: sessionBinding(sessionCookie), developerId: session.access.developerId, stateHash: sha256(checked.state), adminUrl: checked.adminUrl },
       });
       deps.log({ event: "cloud.github_connect_started", developerId: session.access.developerId });
       return { status: 200, body: { installUrl: checked.installUrl, authorizeUrl: checked.authorizeUrl, expiresAt: checked.expiresAt }, setCookie: cookie(binder, GITHUB_CONNECT_TTL_MS / 1000) };
@@ -346,6 +348,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const id = installation === undefined ? undefined : Number(installation);
       if (id !== undefined && !Number.isSafeInteger(id)) return refuse("query");
 
+      if (!binding.companyId || binding.companyId !== session.access.companyId) return refuse("session");
       identifyFunnel(session.access);
       let outcome: GithubResult;
       try {
@@ -358,7 +361,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
             // Another server refreshed this sign-in first: Code answered 401 before reading the state, so asking once more as the stored sign-in is safe.
             if (!(error instanceof SignInEnded)) throw error;
             const stored = await deps.store.get(sessionCookie);
-            if (stored === undefined || stored.refreshToken === session.refreshToken || stored.access.developerId !== binding.developerId) throw error;
+            if (stored === undefined || stored.refreshToken === session.refreshToken || stored.access.developerId !== binding.developerId || stored.access.companyId !== binding.companyId) throw error;
             session = stored;
             answer = await deps.client.json<unknown>(session, `${CODE_GITHUB}/claim`, { method: "POST", body: claim });
           }
@@ -371,12 +374,12 @@ export function createGithubConnect(deps: GithubConnectDeps) {
           return { location: landing(refused), setCookie: clearCookie };
         }
         const checked = claimAnswer(answer, "claim");
-        if (checked === undefined) {
+        if (checked === undefined || (id !== undefined && checked.result.status === "connected" && checked.installationId !== id)) {
           recordFunnel("github_connect_result", { outcome: "unavailable" });
           deps.log({ event: "cloud.github_claim_unreadable", developerId: session.access.developerId });
           return { location: landing("unavailable"), setCookie: clearCookie };
         }
-        outcome = checked.result.status === "requested" ? { status: "requested", ...(binding.adminUrl === undefined ? {} : { adminUrl: binding.adminUrl }) } : await applyTrial(session, checked.result, checked.githubUserId, checked.installationId);
+        outcome = checked.result.status === "requested" ? { status: "requested", ...(binding.adminUrl === undefined ? {} : { adminUrl: binding.adminUrl }) } : await applyTrial(session, binding, checked.result, checked.githubUserId, checked.installationId);
         if (outcome.status !== "connected") recordFunnel("github_connect_result", { outcome: outcome.status });
         deps.log({ event: "cloud.github_claimed", developerId: session.access.developerId, outcome: outcome.status, ...(checked.installationId === undefined ? {} : { installationId: checked.installationId }) });
       } catch (error) {
@@ -388,7 +391,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
         delete session.changed;
         await deps.store.save(sessionCookie, session);
       }
-      await keepResult(sessionCookie, session.access.developerId, outcome);
+      await keepResult(sessionCookie, binding, outcome);
       return { location: landing("result"), setCookie: clearCookie };
     },
 
@@ -397,7 +400,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const taken = await takeResult(session, sessionCookie);
       if (taken === undefined) return { status: 200, body: { status: "none" } };
       // The list stays until a choice (or ten minutes from the callback), so a reload shows it again.
-      if (taken.result.status === "choose") await keepResult(sessionCookie, session.access.developerId, taken.result, taken.at);
+      if (taken.result.status === "choose") await keepResult(sessionCookie, taken, taken.result, taken.at);
       return { status: 200, body: view(taken.result) };
     },
 
@@ -407,13 +410,13 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const wanted = body.installationId;
       const taken = await takeResult(session, sessionCookie);
       if (taken === undefined || taken.result.status !== "choose") {
-        if (taken !== undefined) await keepResult(sessionCookie, session.access.developerId, taken.result, taken.at);
+        if (taken !== undefined) await keepResult(sessionCookie, taken, taken.result, taken.at);
         return outcomeRefusal("start_again");
       }
       const listed = taken.result;
       const row = listed.installations.find((entry) => entry.installationId === wanted);
       if (row === undefined || row.connection === "another_company" || row.suspended) {
-        await keepResult(sessionCookie, session.access.developerId, listed, taken.at);
+        await keepResult(sessionCookie, taken, listed, taken.at);
         return refusal(400, "CONFIG_INVALID", GITHUB_WORDS.chooseListed);
       }
       let answer: unknown;
@@ -426,8 +429,8 @@ export function createGithubConnect(deps: GithubConnectDeps) {
         return outcomeRefusal(claimOutcome(error.status));
       }
       const checked = claimAnswer(answer, "choose");
-      if (checked === undefined) return outcomeRefusal("unavailable");
-      const outcome = await applyTrial(session, checked.result, checked.githubUserId, checked.installationId);
+      if (checked?.installationId !== wanted) return outcomeRefusal("unavailable");
+      const outcome = await applyTrial(session, taken, checked.result, checked.githubUserId, checked.installationId);
       deps.log({ event: "cloud.github_claimed", developerId: session.access.developerId, outcome: outcome.status, installationId: wanted });
       return { status: 200, body: view(outcome) };
     },

@@ -50,6 +50,8 @@ describe("trial allocation", () => {
     expect(rows.get("COMPANY#" + winner + "/ROVARA_AI_ALLOWANCE")?.allowanceUsdMicros).toBe(50_000_000);
     expect(rows.has("COMPANY#" + loser + "/ROVARA_AI_ALLOWANCE")).toBe(false);
     rows.delete("GITHUBTRIAL#1/TRIAL");
+    await expect(gate.status(loser, now)).rejects.toThrow();
+    await expect(gate.grant(loser, 1, 3, now, "verified")).rejects.toThrow();
     await expect(gate.status(winner, now)).rejects.toThrow();
     await expect(gate.grant(winner, 1, 2, now, "verified")).rejects.toThrow();
   });

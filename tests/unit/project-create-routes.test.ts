@@ -286,6 +286,19 @@ describe("answers Cloud does not trust", () => {
     expect(await failing.send("GET", "/github/repository-choices")).toEqual({ status: 503, body: PICKER_WORDS.listUnavailable.body });
   });
 
+  it("a saved but disconnected key stops the picker and the project write even with an allowance", async () => {
+    const companies = new LocalCompanyStore(), companyId = "org_plg1aaaaaaaaaaaaaaaa";
+    let state = "used";
+    Object.assign(companies, { publicAccess: { status: async () => state } });
+    await companies.putAgentAi({ companyId, source: "anthropic_key", updatedBy: PERSON, updatedAt: new Date().toISOString() }, 0);
+    const w = stub(() => json(200, { name: "made" }), companyId, companies);
+    for (state of ["used", "byok", "granted"]) {
+      expect((await w.send("GET", "/companies/funding")).body).toEqual({ state: "disconnected", ownKey: false });
+      expect((await w.send("POST", "/projects", { requestId: ID(88), repositories: ["a/one"] })).status).toBe(403);
+    }
+    expect(w.calls).not.toContain("/v1/dev/client/projects");
+  });
+
   it("admits one funded repository and refuses bulk, automatic work and unknown funding", async () => {
     const companies = new LocalCompanyStore();
     let state = "pending";

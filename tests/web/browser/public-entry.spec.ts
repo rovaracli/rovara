@@ -43,7 +43,34 @@ test("the eligible Start page sends only the confirmed name, mode and request ID
     expect(Object.keys(payload).sort()).toEqual(["mode", "name", "requestId"]);
     expect(payload).toMatchObject({ mode: "github", name: "Tiny tools" });
     expect(payload.requestId).toMatch(/^[0-9a-f-]{36}$/u);
+    await page.goto("/app/start?confirm=" + String(payload.requestId));
+    await name.fill("Edited name");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await expect(page.getByRole("button", { name: "Confirm with GitHub" })).toBeVisible();
+    expect(sent[1]).toMatchObject({ name: "Edited name", requestId: payload.requestId });
     await expect(page.getByRole("link", { name: "Use an access code" })).toHaveAttribute("href", "/app/create-company");
     await expect(page.getByRole("heading", { name: "Have an invite?" })).toBeVisible();
+  } finally { await setNoCompany(page, false); }
+});
+
+test("an uncertain create resumes onboarding only after a fresh membership read", async ({ page }) => {
+  let writes = 0, confirmed = false;
+  await page.route("**/v1/web/companies/eligibility", async route => {
+    confirmed = writes > 0;
+    await route.fulfill({ json: { state: confirmed ? "member" : "eligible" } });
+  });
+  await page.route("**/v1/web/companies", async route => {
+    writes++;
+    await setNoCompany(page, false);
+    await route.fulfill({ status: 503, json: { error: { code: "RUNTIME_UNAVAILABLE", message: "Outcome unknown." } } });
+  });
+  await setNoCompany(page, true);
+  try {
+    await page.goto(ROUTES.home);
+    const opened = page.waitForRequest(r => r.isNavigationRequest() && new URL(r.url()).pathname === ROUTES.firstDay);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await opened;
+    expect(confirmed).toBe(true);
+    expect(writes).toBe(1);
   } finally { await setNoCompany(page, false); }
 });

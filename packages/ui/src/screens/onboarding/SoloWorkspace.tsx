@@ -22,7 +22,7 @@ export function useSoloEligibility() {
 export function SoloWorkspace() {
   const host = useAppHost(), identity = useSignInIdentity(), api = createApiClient(host);
   const [params] = useSearchParams();
-  const [requestId, setId] = useState(() => {
+  const [requestId] = useState(() => {
     const prior = params.get("confirm");
     return prior && z.uuidv4().safeParse(prior).success ? prior : crypto.randomUUID();
   });
@@ -58,11 +58,13 @@ export function SoloWorkspace() {
   return <Stack component="section" gap="xs" aria-labelledby="solo-title">
     <Title order={2} size="h5" id="solo-title">Create your workspace</Title>
     {state === "paused" || state === "capacity" ? <p role="status">{state === "capacity" ? "New trial places are full. Check again later." : "Self-service is paused."} You can still join a team or use an access code.</p>
-      : state === "verify" || verify ? <><p>Confirm your GitHub sign-in with a verified primary email to continue.</p><Button onClick={confirm}>Confirm with GitHub</Button></>
+      : state === "verify" || verify ? <><p>{params.get("confirm") === requestId
+        ? "Solo access is still unavailable. Check that your primary GitHub email is verified and that you have no pending team invitation. If you already created a workspace, sign in again to open it."
+        : "Confirm your GitHub sign-in with a verified primary email to continue."}</p><Button onClick={confirm}>Confirm with GitHub</Button></>
       : state === "eligible" && <>
         <p>You can belong to one workspace at a time. If your team invited you, open their link instead.</p>
         <form onSubmit={event => { event.preventDefault(); void create(); }}>
-          <TextField label="Workspace name" value={name} maxLength={80} onChange={e => { setDraft(e.target.value); setId(crypto.randomUUID()); }} />
+          <TextField label="Workspace name" value={name} maxLength={80} disabled={busy} onChange={e => setDraft(e.target.value)} />
           <p>Connect GitHub next to check your eligibility for a one-time $50 AI allowance. No card required.</p>
           <Button type="submit" variant="primary" busy={busy} disabled={!name.trim() || busy}>Create workspace</Button>
         </form>
