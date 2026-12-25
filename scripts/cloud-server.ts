@@ -95,7 +95,8 @@ const cloud = createCloudHandler({
   ...(process.env.CLOUD_COMPANY_DATA === "memory" ? { company: { store: new LocalCompanyStore() } } : {}),
 });
 const appDirectory = process.env.CLOUD_APP_DIRECTORY ?? join(resolve(process.cwd(), "packages/web/dist"), "app");
-const app = createAppHandler({ publicPolicy: publicPolicy(process.env), appDirectory, assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
+const site = publicPolicy(process.env);
+const app = createAppHandler({ publicPolicy: site, appDirectory, assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -106,6 +107,11 @@ async function readBody(req: IncomingMessage): Promise<string> {
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", origin);
   const method = req.method ?? "GET";
+  // With the public signup switch off `/` is the 302 to the app for every method, as it always was; on, a GET is the public home.
+  if (url.pathname === "/" && !(site.entry && method === "GET")) {
+    res.writeHead(302, { location: "/app" }).end();
+    return;
+  }
   const headers = Object.fromEntries(Object.entries(req.headers).map(([name, value]) => [name.toLowerCase(), Array.isArray(value) ? value.join(", ") : value]));
   const answer = await cloud({ method, path: url.pathname, query: url.searchParams, headers, ...((method === "GET" && !/^\/v1\/web\/task-start-requests(?:\/|$)/u.test(url.pathname)) || method === "HEAD" ? {} : { body: await readBody(req) }) });
   if (answer !== undefined) {

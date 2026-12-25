@@ -20,11 +20,12 @@ const setup = async () => {
   return { options, cookie, store, signal, authorized };
 };
 describe("public pages", () => {
+  const signupOn = { ROVARA_PUBLIC_SIGNUP: "on" };
   it("keeps every offer and email conditional, with no fabricated run, secret or untrusted markup", async () => {
-    const enabled = { ROVARA_PUBLIC_SIGNUP: "on", ROVARA_PUBLIC_GRANTS: "on", ROVARA_SUPPORT_EMAIL: "help@example.org" };
+    const enabled = { ...signupOn, ROVARA_PUBLIC_GRANTS: "on", ROVARA_SUPPORT_EMAIL: "help@example.org" };
     const read = (rawPath: string, env: Record<string, string>) => createAppHandler({ appDirectory: "/no-app", publicPolicy: publicPolicy(env), realtimeHttpHost: "", realtimeWsHost: "", assetOrigin: "" })({ rawPath, requestContext: { http: { method: "GET" } } });
     for (const path of ["/", "/pricing", "/docs/quickstart"]) {
-      const closed = await read(path, {});
+      const closed = await read(path, signupOn);
       expect(closed.statusCode).toBe(200);
       expect(closed.body).toContain("/app/signup");
       expect(closed.body).not.toMatch(/\$50|support@|mailto:|See a worked example|data-choice="allow"/u);
@@ -35,7 +36,7 @@ describe("public pages", () => {
     }
     expect((await read("/pricing", enabled)).body).toContain("up to $50");
     const policy = publicPolicy(enabled);
-    expect((await livePublicPolicy(policy, async () => "capacity"))).toMatchObject({ allowance: false, signup: false, capacity: true });
+    expect((await livePublicPolicy(policy, async () => "capacity"))).toMatchObject({ allowance: false, signup: false, capacity: true, entry: true });
     expect((await livePublicPolicy(policy, async () => { throw Error("offline"); })).allowance).toBe(false);
     expect((await livePublicPolicy(policy, async () => "pending")).allowance).toBe(true);
     for (const extra of [{ ROVARA_PUBLIC_GRANTS: "off" }, { CLOUD_ROVARA_AI_ALLOWANCE_USD: "off" }, { CLOUD_ROVARA_AI_ALLOWANCE_USD: "100" }]) {
@@ -44,12 +45,36 @@ describe("public pages", () => {
     expect((await read("/docs/quickstart", enabled)).body).toContain("mailto:help@example.org");
     expect((await read("/docs/quickstart", { ...enabled, ROVARA_SUPPORT_EMAIL: 'evil"><script>' })).body).not.toContain("mailto:");
   });
+
+  it("is off with the signup switch off: nothing is served at the two addresses and / moves to the app, whatever else is set", async () => {
+    const read = (rawPath: string, env: Record<string, string>) => createAppHandler({ appDirectory: "/no-app", publicPolicy: publicPolicy(env), realtimeHttpHost: "", realtimeWsHost: "", assetOrigin: "" })({ rawPath, requestContext: { http: { method: "GET" } } });
+    for (const env of [{}, { ROVARA_PUBLIC_GRANTS: "on" }, { ROVARA_PUBLIC_GRANTS: "on", ROVARA_SUPPORT_EMAIL: "help@example.org", ROVARA_FUNNEL: "on" }]) {
+      expect((await read("/", env)).statusCode).toBe(302);
+      expect((await read("/pricing", env)).statusCode).toBe(404);
+      expect((await read("/docs/quickstart", env)).statusCode).toBe(404);
+    }
+    expect(publicPolicy({ ROVARA_PUBLIC_GRANTS: "on" }).entry).toBe(false);
+  });
+
+  it("draws no help link, and never says support is not configured, when no support address is set", async () => {
+    const read = (rawPath: string, env: Record<string, string>) => createAppHandler({ appDirectory: "/no-app", publicPolicy: publicPolicy(env), realtimeHttpHost: "", realtimeWsHost: "", assetOrigin: "" })({ rawPath, requestContext: { http: { method: "GET" } } });
+    for (const path of ["/", "/pricing", "/docs/quickstart"]) {
+      const bare = (await read(path, signupOn)).body;
+      expect(bare, path).not.toMatch(/Get help|#support|Private support is not configured|id="support"/u);
+      const withAddress = (await read(path, { ...signupOn, ROVARA_SUPPORT_EMAIL: "help@example.org" })).body;
+      expect(withAddress, path).toContain("Get help");
+      expect(withAddress, path).toContain("#support");
+    }
+    expect((await read("/docs/quickstart", { ...signupOn, ROVARA_SUPPORT_EMAIL: "help@example.org" })).body).toContain('id="support"');
+  });
 });
 
 describe("first-party consent and authoritative evidence", () => {
   it("accepts only consented, same-origin fixed events. DNT, opt-out and disabled installs write nothing", async () => {
     const { signal, store, options, cookie } = await setup();
-    expect((await withFunnel(undefined, request("allow"), origin, true, at, empty))?.status).toBe(404);
+    // Measurement off: the address is not claimed (it falls through to the app, which answers GET 404 and HEAD/POST 405 as it always did), and no cookie is set.
+    expect(await withFunnel(undefined, request("allow"), origin, true, at, empty)).toBeUndefined();
+    expect(await withFunnel({ secret: "", store }, request("allow"), origin, true, at, empty)).toBeUndefined();
     expect((await withFunnel(options, request("allow"), "https://wrong.example", true, at, empty))?.status).toBe(403);
     await signal("landing_viewed", "");
     await signal("landing_viewed", cookie.slice(0, -1));

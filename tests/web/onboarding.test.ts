@@ -15,7 +15,7 @@ import { expectNoAxeViolations } from "./support/axe.js";
 import type { ReactElement } from "react";
 const me = { developer: { id: "a".repeat(64), name: "Maya", orgRole: "owner" }, org: { orgId: "org_aaaaaaaaaaaaaaaaaaaa", name: "Acme", plan: "cloud", nameIsDefault: false }, identities: [] };
 const project = { name: "web", description: "Customer fixes", status: "active", latestRevision: 2, repositories: [{fullName: "acme/web", defaultBranch: "main"}], myRole: "maintainer", setup: {status: "failed", failedStep: "Install dependencies failed"}, settings: {setupCommands:["npm ci"],testCommands:["npm test"],devcontainer:null,allowedDomains:[]},createdAt:"2026-10-23T12:00:00.000Z",createdBy:{developerId:"a".repeat(64),name:"Maya"} };
-function setup(element: ReactElement, options: { path?:string; solo?:string; funding?:string; member?:boolean; defaultName?:boolean; connected?:boolean; canonicalSave?:string[]; saveStartsCheck?:boolean; theme?:"light"|"dark" } = {}) {
+function setup(element: ReactElement, options: { path?:string; solo?:string; funding?:string; member?:boolean; defaultName?:boolean; connected?:boolean; canonicalSave?:string[]; saveStartsCheck?:boolean; theme?:"light"|"dark"; entry?:boolean|"help" } = {}) {
  const f = fakeHost(async request => {
   if (request.path === "/v1/app/companies/funding") return { status: 200, body: { state: options.funding, ownKey: false } };
   if (request.path === "/v1/app/companies/eligibility") return { status: 200, body: { state: options.solo } };
@@ -32,20 +32,20 @@ function setup(element: ReactElement, options: { path?:string; solo?:string; fun
   if (request.path === "/v1/app/org") return {status:200,body:{org:me.org,role:"owner"}};
   return {status:200,body:{project,warnings:[]}};
  });
- const navigate=vi.fn<(url:string)=>void>();f.host.navigate=navigate;const query=createQueryClient();
+ const navigate=vi.fn<(url:string)=>void>();f.host.navigate=navigate;if(options.entry)f.host.environment=()=>({publicEntry:true,...(options.entry==="help"?{publicHelp:true}:{})});const query=createQueryClient();
  const ui=renderUi(h(AppHostProvider,{host:f.host,children:h(QueryClientProvider,{client:query,children:h(MemoryRouter,{initialEntries:[options.path??"/app/onboard"],children:element})})}),{theme:options.theme??"light"});
  return {...f,navigate,query,close(){ui.unmount();query.clear();}};
 }
-it("signup explains the trial and performs no API read",()=>{const f=setup(h(SignupScreen));expect(screen.getByRole("heading",{name:"Start with Rovara"})).toBeTruthy();expect(screen.getByText("Trial eligibility is checked when you connect GitHub.")).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Sign up or sign in"}));expect(f.host.signIn).toHaveBeenCalledWith("/app");expect(f.request).not.toHaveBeenCalled();f.close();});
+it("signup explains the trial and performs no API read",()=>{const f=setup(h(SignupScreen),{entry:true});expect(screen.getByRole("heading",{name:"Start with Rovara"})).toBeTruthy();expect(screen.getByText("Trial eligibility is checked when you connect GitHub.")).toBeTruthy();fireEvent.click(screen.getByRole("button",{name:"Sign up or sign in"}));expect(f.host.signIn).toHaveBeenCalledWith("/app");expect(f.request).not.toHaveBeenCalled();f.close();});
 it("a plain member is told to ask an owner or admin, with no request for the admin-only members list",async()=>{const f=setup(h(OnboardScreen),{member:true});await screen.findByText("Only owners and admins can add projects. Ask your organization owner or an admin to add one.");expect(screen.queryByRole("button",{name:"Connect GitHub"})).toBeNull();expect(screen.queryByRole("alert")).toBeNull();expect(screen.queryByRole("button",{name:"Try again"})).toBeNull();await act(async()=>{await new Promise(resolve=>setTimeout(resolve,50));});expect(f.request.mock.calls.map(([r])=>r.path)).toEqual(["/v1/app/me"]);f.close();});
 it("verifies an installation and resumes repository selection",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=connected&step=repositories"});await screen.findByRole("heading",{name:"Choose repositories"});expect(screen.getByText("Step 2 of 2")).toBeTruthy();await screen.findByRole("checkbox",{name:/^acme\/web/});f.close();});
 it("the old step=setup address shows the project's checklist page, with no commands form",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?project=web&step=setup"});expect(await screen.findByRole("heading",{name:"Set up web"})).toBeTruthy();expect(screen.getByRole("link",{name:"Open the project"})).toBeTruthy();expect(screen.queryByRole("textbox")).toBeNull();expect(screen.queryByText("Make the environment reproducible for everyone who works on this project.")).toBeNull();f.close();});
 it("Code is prechecked but its excluded start is never invented",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?project=web&step=agents"});expect(await screen.findByRole("checkbox",{name:"Rovara Code"})).toHaveProperty("checked",true);expect(f.request.mock.calls.filter(([r])=>r.path.endsWith("/runs"))).toHaveLength(0);f.close();});
-it("shows the exact trial-used explanation",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=trial_used"});await screen.findByText("This GitHub account already started a free trial for another organization. Return to that workspace or choose your own AI source.");f.close();});
+it("shows the exact trial-used explanation",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=trial_used",entry:true});await screen.findByText("This GitHub account already started a free trial for another organization. Return to that workspace or choose your own AI source.");f.close();});
 for(const theme of ["light","dark"] as const)it("keeps onboarding accessible in "+theme,async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=connected&step=repositories",theme});await screen.findByRole("checkbox",{name:/^acme\/web/});await expectNoAxeViolations(document.body);f.close();});
 
 it("does not trust the connected query when the server has no installation",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=connected",connected:false});await screen.findByRole("heading",{name:"Connect GitHub"});expect(screen.queryByRole("heading",{name:"Choose repositories"})).toBeNull();f.close();});
-it("keeps a requested installation pending with honest recovery",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=requested",connected:false});await screen.findByText("Waiting for your GitHub admin. Return here after approval and check the connection.");expect(screen.getByRole("button",{name:"Check connection"})).toBeTruthy();f.close();});
+it("keeps a requested installation pending with honest recovery",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?github=requested",connected:false,entry:true});await screen.findByText("Waiting for your GitHub admin. Return here after approval and check the connection.");expect(screen.getByRole("button",{name:"Check connection"})).toBeTruthy();f.close();});
 it("a ready project can finish without manufacturing a first code session",async()=>{const f=setup(h(OnboardScreen),{path:"/app/onboard?project=web&step=first"});await screen.findByRole("link",{name:"Open project"});expect(screen.queryByRole("button",{name:/Start/})).toBeNull();expect(f.request.mock.calls.some(([r])=>r.path.endsWith("/runs"))).toBe(false);f.close();});
 
 
@@ -53,7 +53,7 @@ it("a ready project can finish without manufacturing a first code session",async
 
 
 it("offers an editable workspace and commits only on confirmation", async () => {
-  const f = setup(h(StartScreen), { path: "/app/start", solo: "eligible" });
+  const f = setup(h(StartScreen), { path: "/app/start", solo: "eligible", entry: true });
   try {
     const name = await screen.findByLabelText("Workspace name");
     expect(f.request.mock.calls.some(([r]) => r.method === "POST")).toBe(false);
@@ -64,7 +64,7 @@ it("offers an editable workspace and commits only on confirmation", async () => 
   } finally { f.close(); }
 });
 it.each(["paused", "capacity", "verify"])("retains invitations without signup at %s", async solo => {
-  const f = setup(h(StartScreen), { path: "/app/start", solo });
+  const f = setup(h(StartScreen), { path: "/app/start", solo, entry: true });
   try {
     await screen.findByText("Use an access code");
     expect(screen.queryByRole("button", { name: "Create workspace" })).toBeNull();
@@ -72,7 +72,7 @@ it.each(["paused", "capacity", "verify"])("retains invitations without signup at
 });
 
 it("discloses setup costs and selects one repository after funding", async () => {
-  const f = setup(h(OnboardScreen), { path: "/app/onboard?step=repositories", funding: "granted" });
+  const f = setup(h(OnboardScreen), { path: "/app/onboard?step=repositories", funding: "granted", entry: true });
   try {
     await screen.findByText(/Setup counts toward your 60 daily machine-minutes/u);
     const repo = await screen.findByRole("radio", { name: /acme\/web/u });

@@ -6,7 +6,8 @@ import { PageHeader } from "../../design/PageHeader.js";
 import { Skeleton } from "../../design/Skeleton.js";
 import { Button } from "../../design/Button.js";
 import { ConnectGithubStep } from "./steps/ConnectGithubStep.js";
-import { GithubConnectResult, TRIAL_USED } from "./steps/GithubConnectResult.js";
+import { useEnvironment } from "../../environment.js";
+import { GithubConnectResult, trialUsedWords } from "./steps/GithubConnectResult.js";
 import { AddToSlackStep, SlackConnectResult } from "../connect/SlackConnect.js";
 import { AiSpendStep } from "../setup/AiSpendStep.js";
 import { LinearConnectResult } from "../connect/LinearConnect.js";
@@ -31,7 +32,7 @@ const PROJECT_STEPS=["agents","invite","first"];
 /** `embedded`: the page's own heading (the h1) is drawn by a G5 frame around this screen (screens/account-setup-read/OnboardPage.tsx), so this screen draws its company title as a section heading and, for a project step, no title and no Back link (the frame names the project and has its own Back link). Nothing else differs. */
 export function OnboardScreen({embedded=false}:{embedded?:boolean}={}){
  const navigate=useNavigate();
- const api=useOnboardingApi(),[params,setParams]=useSearchParams(),me=useQuery({queryKey:["me"],queryFn:api.me}),canAdd=me.data?.developer.orgRole==="owner"||me.data?.developer.orgRole==="admin";
+ const api=useOnboardingApi(),{publicEntry}=useEnvironment(),[params,setParams]=useSearchParams(),me=useQuery({queryKey:["me"],queryFn:api.me}),canAdd=me.data?.developer.orgRole==="owner"||me.data?.developer.orgRole==="admin";
  const installations=useQuery({queryKey:["github","installations"],enabled:canAdd,queryFn:api.installations}),active=installations.data?.installations.filter(item=>item.status==="active")??[];
  // Guided onboarding PR 2: the company's connected GitHub accounts (Code's read): the step is Done from real state, not a saved position.
  const connections=useQuery({queryKey:["github","connections"],enabled:canAdd,queryFn:api.githubConnections,retry:false}),githubDone=(connections.data?.installations.length??0)>0||active.length>0,githubOutcome=params.get("github")??"";
@@ -52,7 +53,7 @@ export function OnboardScreen({embedded=false}:{embedded?:boolean}={}){
  if(me.isError)return <section><PageHeader title="Couldn't load your account"/><Button onClick={()=>{void me.refetch();}}>Try again</Button></section>;
  // A person who is not an owner or admin: the company member list is admin-only on Code (a plain member is answered 404 by design), so it is never asked for here and no admin is named.
  if(!canAdd)return <section><PageHeader title="Onboard a project" focusOnMount/><p>Only owners and admins can add projects. Ask your organization owner or an admin to add one.</p></section>;
- const results=<>{githubOutcome!==""&&githubDone&&<p><Link to={paths.admin.connections}>Back to Connections</Link></p>}{githubOutcome==="trial_used"&&<aside className="rv-trial-banner"><p>{TRIAL_USED}</p></aside>}<GithubConnectResult outcome={githubOutcome}/><SlackConnectResult outcome={params.get("slack")??""}/><LinearConnectResult outcome={params.get("linear")??""}/></>;
+ const results=<>{githubOutcome!==""&&githubDone&&<p><Link to={paths.admin.connections}>Back to Connections</Link></p>}{githubOutcome==="trial_used"&&<aside className="rv-trial-banner"><p>{trialUsedWords(publicEntry)}</p></aside>}<GithubConnectResult outcome={githubOutcome}/><SlackConnectResult outcome={params.get("slack")??""}/><LinearConnectResult outcome={params.get("linear")??""}/></>;
  // A project: its checklist, or one of the older single-project steps asked for by address.
  if(projectName!==undefined){
   const back=<p><Link to={"/app/projects/"+encodeURIComponent(projectName)}>Back to the project's checklist</Link></p>;

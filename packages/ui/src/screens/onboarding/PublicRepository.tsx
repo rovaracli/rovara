@@ -2,13 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { createApiClient } from "../../api/client.js";
 import { Button } from "../../design/Button.js";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { RepositoryPicker } from "./steps/RepositoryPicker.js";
 import { useGithubConnect } from "./steps/ConnectGithubStep.js";
 
 const funding = z.object({ state: z.enum(["disconnected", "byok", "pending", "granted", "used", "capacity", "paused"]), ownKey: z.boolean() });
 export function PublicRepository({ onCreated }: { onCreated: (name: string) => void }) {
-  const api = createApiClient(useAppHost()), connect = useGithubConnect();
+  const api = createApiClient(useAppHost()), connect = useGithubConnect(), { publicEntry, publicHelp } = useEnvironment();
   const decision = useQuery({ queryKey: ["github", "public-funding"], queryFn: () => api.get("/v1/app/companies/funding", funding), retry: false });
   if (decision.isPending) return <p role="status">Checking workspace access…</p>;
   const state = decision.data?.state, own = decision.data?.ownKey;
@@ -32,6 +33,6 @@ export function PublicRepository({ onCreated }: { onCreated: (name: string) => v
       {connect.error && <p role="alert">{connect.error}</p>}
       <Button onClick={() => void decision.refetch()}>Check funding again</Button>
     </>}
-    <p><a href="/docs/quickstart#setup">Setup guide</a> · <a href="/docs/quickstart#support">Get help</a></p>
+    {publicEntry && <p><a href="/docs/quickstart#setup">Setup guide</a>{publicHelp && <> · <a href="/docs/quickstart#support">Get help</a></>}</p>}
   </section>;
 }

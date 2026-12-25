@@ -13,6 +13,15 @@ type Key = { pk: string; sk: string };
 type NetworkResult = "ok" | "challenge" | "limited";
 export type GrantResult = "byok" | "granted" | "held" | "used" | "capacity" | "pending" | "mismatch";
 export type PublicStatus = "byok" | "granted" | "used" | "pending" | "capacity" | "paused";
+/** One person may open this many distinct create requests an hour. Counted before the shared network, so one person cannot use up a network's hour. */
+export const PERSON_REQUESTS_PER_HOUR = 5;
+/**
+ * Busy tries wait a short random time before they read again, so contenders for the same counters stop meeting in lockstep. Only the wait changes: every try is still the same
+ * guarded write, so a lost race never grants. The longest total wait is well inside the function's 30 second limit.
+ */
+export interface Retry { tries: number; waitMs(attempt: number): number; /** One call gives up once it has been trying this long. */ budgetMs: number }
+export const BUSY_RETRY: Retry = { tries: 12, waitMs: attempt => Math.random() * 40 * (attempt + 1), budgetMs: 8_000 };
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 export interface PublicAccess {
   network(bucket: string, person: string, requestId: string, signedInAt: string, now: Date): Promise<NetworkResult>;
   grant(companyId: string, githubUserId: number, installationId: number, now: Date, mode: "verified" | "byok"): Promise<GrantResult>;
@@ -68,13 +77,21 @@ function validateGrant(row: Row, holder?: Row, trial?: Row, amount?: Row) {
 /** The Companies table already permits conditional PutItem and ConditionCheckItem.
  * No scans, unguarded increments, new broad IAM rights or best-effort grants. */
 export class DynamoPublicAccess implements PublicAccess {
-  constructor(private readonly db: Pick<DynamoDBDocumentClient, "send">, private readonly table: string) {}
+  constructor(private readonly db: Pick<DynamoDBDocumentClient, "send">, private readonly table: string, private readonly retry: Retry = BUSY_RETRY) {}
+  /** The random wait before the next busy try; past the call's time budget it gives up instead (the caller then reports the same busy error as before). */
+  private async wait(attempt: number, since: number) {
+    const ms = this.retry.waitMs(attempt);
+    if (Date.now() - since + ms > this.retry.budgetMs) throw new Error("Public access busy");
+    await pause(ms);
+  }
   private async get(key: Key): Promise<Row | undefined> {
     return (await this.db.send(new GetCommand({ TableName: this.table, Key: key, ConsistentRead: true }))).Item;
   }
   // Independent consistent reads can straddle another grant and look like a corrupt ledger.
   private async snapshot(...keys: Key[]): Promise<(Row | undefined)[]> {
+    const since = Date.now();
     for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) await this.wait(attempt - 1, since);
       try {
         const { Responses } = await this.db.send(new TransactGetCommand({
           TransactItems: keys.map(Key => ({ Get: { TableName: this.table, Key } })),
@@ -97,20 +114,26 @@ export class DynamoPublicAccess implements PublicAccess {
   async network(bucket: string, person: string, requestId: string, signedInAt: string, now: Date): Promise<NetworkResult> {
     const hour = Math.floor(now.getTime() / 3_600_000);
     const key = { pk: `PUBLIC_NETWORK#${bucket}#${hour}`, sk: "COUNT" };
+    const mine = { pk: `PUBLIC_PERSON#${person}#${hour}`, sk: "COUNT" };
     const intent = { pk: key.pk, sk: `REQUEST#${person}#${requestId}` };
     const expiresAt = (hour + 2) * 3600;
-    for (let i = 0; i < 5; i++) {
-      const [seen, previous] = await this.snapshot(intent, key);
+    const since = Date.now();
+    for (let i = 0; i < this.retry.tries; i++) {
+      if (i > 0) await this.wait(i - 1, since);
+      const [seen, previous, own] = await this.snapshot(intent, key, mine);
       if (seen) {
         if (!count(seen.challengeAfter)) throw new Error("Unreadable challenge");
         return seen.challengeAfter === 0 || Date.parse(signedInAt) > seen.challengeAfter ? "ok" : "challenge";
       }
       if (previous && !count(previous.total)) throw new Error("Unreadable network counter");
+      if (own && !count(own.total)) throw new Error("Unreadable person counter");
+      // A new request by a person who has used up their own hour is refused here, before it counts against the shared network.
+      if (Number(own?.total ?? 0) >= PERSON_REQUESTS_PER_HOUR) return "limited";
       const used = Number(previous?.total ?? 0);
       if (used >= 30) return "limited";
       try {
         await this.db.send(new TransactWriteCommand({ TransactItems: [
-          this.next(key, previous, { expiresAt }), this.put({ ...intent, expiresAt, challengeAfter: used >= 10 ? now.getTime() : 0 }),
+          this.next(key, previous, { expiresAt }), this.next(mine, own, { expiresAt }), this.put({ ...intent, expiresAt, challengeAfter: used >= 10 ? now.getTime() : 0 }),
         ] }));
         return used >= 10 ? "challenge" : "ok";
       } catch (error) { if (!busy(error)) throw error; }
@@ -160,7 +183,9 @@ export class DynamoPublicAccess implements PublicAccess {
     const claim = { pk: "GITHUBTRIAL#" + String(githubUserId), sk: "TRIAL" };
     const trial = { pk, sk: "TRIAL" };
     const allowance = { pk, sk: "ROVARA_AI_ALLOWANCE" };
-    for (let attempt = 0; attempt < 5; attempt++) {
+    const since = Date.now();
+    for (let attempt = 0; attempt < this.retry.tries; attempt++) {
+      if (attempt > 0) await this.wait(attempt - 1, since);
       const [decision, holder, own, amount] = await this.snapshot(access, claim, trial, allowance);
       if (decision) {
         if (decision.companyId !== companyId || decision.githubUserId !== githubUserId || decision.version !== 1) return "mismatch";

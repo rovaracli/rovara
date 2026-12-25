@@ -2,6 +2,7 @@
 // fallback), then Proof (requirements with their evidence, checks with passes folded and failures open, and the honest "Not checked" list), the Plan, and Activity last (screens/task-view/activity.tsx: the step lines, or the full live stream).
 // Everything is drawn from Code's task view, except what the view points at: the plan document, the diff pages and the activity steps, each read through its existing route.
 import { candidateOf, useProofReceipts } from "./proof-visibility.js";
+import { useEnvironment } from "../../environment.js";
 import { trackFunnel } from "../../funnel.js";
 import { useState, type ReactNode } from "react";
 import { Anchor, Box, Flex, Stack, Text } from "@mantine/core";
@@ -88,7 +89,7 @@ function RequirementResult({ requirement }: { requirement: ProofSummary["require
 
 /** The Proof tab, top to bottom (mocks 06, 09, 11): the summary box (one sentence of counts, four figures, each requirement with its state and its reason), the before and after pictures large, the checks, what is not covered. */
 export function ProofPanel({ view, presser, onWords, onPicture, sessionId }: { sessionId?: string | undefined; view: OneTaskView; presser: Presser; onWords: () => void; onPicture: (index: number) => void }) {
- const receiptRoot = useProofReceipts(view, sessionId), revision = candidateOf(view);
+ const receiptRoot = useProofReceipts(view, sessionId), { publicEntry, publicHelp } = useEnvironment(), revision = publicEntry ? candidateOf(view) : undefined;
  const proof: ProofSummary = view.proof, link = useSafeLink(view.id), phone = useBelow(640), narrow = useBelow(900);
  const trouble = proof.checks.filter(check => check.result !== "pass"), passed = proof.checks.filter(check => check.result === "pass");
  const promptChecks = proofChecksOf(proof), summary = proofSummaryWords(proof), figures = proofFigures(proof, view.prs), rows = proof.requirements.map((item, index) => ({ item, number: requirementNumber(item, index) }));
@@ -130,7 +131,7 @@ export function ProofPanel({ view, presser, onWords, onPicture, sessionId }: { s
    {trouble.length > 0 && <Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{trouble.map((check, index) => <CheckRow key={index} index={proof.checks.indexOf(check)} revision={revision} check={check} taskId={view.id} />)}</Box>}
    {passed.length > 0 && <details><Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>Passed checks ({passed.length})</Text><Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{passed.map((check, index) => <CheckRow key={index} index={proof.checks.indexOf(check)} revision={revision} check={check} taskId={view.id} />)}</Box></details>}
   </>}
-  <Anchor size="sm" href="/docs/quickstart#proof" onClick={() => trackFunnel("support_opened")}>Get help reading Proof</Anchor>
+  {publicHelp && <Anchor size="sm" href="/docs/quickstart#proof" onClick={() => trackFunnel("support_opened")}>Get help reading Proof</Anchor>}
   <H3>Not covered</H3>
   {proof.notChecked.length === 0 ? <Text inherit component="p" c="dimmed">Nothing left unchecked was recorded.</Text> : <Gaps lines={proof.notChecked.map(gap => <>
    <VisibleText text={gap.what} /> <Text span inherit c="dimmed">(<VisibleText text={gap.why} />)</Text>

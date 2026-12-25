@@ -7,20 +7,23 @@ import { createApiClient } from "../../api/client.js";
 import { ApiError } from "../../api/errors.js";
 import { Button } from "../../design/Button.js";
 import { TextField } from "../../design/TextField.js";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
 
 const eligibility = z.object({ state: z.enum(["closed", "member", "verify", "capacity", "paused", "eligible"]) });
 const created = z.object({ companyId: z.string().regex(/^org_plg1[a-z0-9]{16}$/u), signInAgain: z.literal(true).optional() });
-const help = <a href="/docs/quickstart#support">Get help</a>;
+const helpLink = <a href="/docs/quickstart#support">Get help</a>;
+/** Asked only while the public signup switch is on: off, the Start page makes no such read and shows nothing of it. */
 export function useSoloEligibility() {
-  const api = createApiClient(useAppHost());
+  const api = createApiClient(useAppHost()), { publicEntry } = useEnvironment();
   return useQuery({ queryKey: ["solo-eligibility"], queryFn: () => api.get("/v1/app/companies/eligibility", eligibility),
-    retry: false, staleTime: 0, gcTime: 0 });
+    enabled: publicEntry, retry: false, staleTime: 0, gcTime: 0 });
 }
 
 export function SoloWorkspace() {
-  const host = useAppHost(), identity = useSignInIdentity(), api = createApiClient(host);
+  const host = useAppHost(), identity = useSignInIdentity(), api = createApiClient(host), { publicEntry, publicHelp } = useEnvironment();
+  const help = publicHelp ? helpLink : null;
   const [params] = useSearchParams();
   const [requestId] = useState(() => {
     const prior = params.get("confirm");
@@ -30,9 +33,9 @@ export function SoloWorkspace() {
   const [problem, setProblem] = useState<string>(), [verify, setVerify] = useState(false);
   const check = useSoloEligibility();
   const state = check.data?.state;
-  if (state === "closed" || state === "member") return null;
+  if (!publicEntry || state === "closed" || state === "member") return null;
   if (check.isPending) return <p role="status">Checking workspace options…</p>;
-  if (check.isError) return <p role="alert">We couldn't check solo access. <Button onClick={() => void check.refetch()}>Check access again</Button> · {help}</p>;
+  if (check.isError) return <p role="alert">We couldn't check solo access. <Button onClick={() => void check.refetch()}>Check access again</Button>{help && <> · {help}</>}</p>;
   const name = draft ?? (identity.name ? (identity.name.slice(0, 64) + "’s workspace") : "My workspace");
   const confirm = () => host.signIn("/app/start?confirm=" + requestId, { method: "github", chooseAccount: true });
 
@@ -70,6 +73,6 @@ export function SoloWorkspace() {
         </form>
       </>}
     {problem && <p role="alert">{problem} <a href="/app">Check workspace</a></p>}
-    <p><a href="/app/create-company">Use an access code</a> · <a href="#start-invite-title">Join a team instead</a> · {help}</p>
+    <p><a href="/app/create-company">Use an access code</a> · <a href="#start-invite-title">Join a team instead</a>{help && <> · {help}</>}</p>
   </Stack>;
 }

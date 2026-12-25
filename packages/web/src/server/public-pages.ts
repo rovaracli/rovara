@@ -1,11 +1,12 @@
 import { appHeaders, type AppEnvironment } from "./headers.js";
 import type { AppResponse } from "./assets.js";
 
-export interface PublicPolicy { signup: boolean; allowance: boolean; analytics: boolean; capacity?: boolean; email?: string }
+/** `entry` is the public signup switch itself: the public pages exist only while it is on, and a live campaign state never turns it off (the pages then say why). */
+export interface PublicPolicy { entry: boolean; signup: boolean; allowance: boolean; analytics: boolean; capacity?: boolean; email?: string }
 export function publicPolicy(env: Readonly<Record<string, string | undefined>>): PublicPolicy {
  const signup = env.ROVARA_PUBLIC_SIGNUP === "on", email = env.ROVARA_SUPPORT_EMAIL?.trim();
  const allowance = signup && env.ROVARA_PUBLIC_GRANTS === "on" && (env.CLOUD_ROVARA_AI_ALLOWANCE_USD ?? "50") === "50";
- return { signup, allowance, analytics: env.ROVARA_FUNNEL === "on",
+ return { entry: signup, signup, allowance, analytics: env.ROVARA_FUNNEL === "on",
   ...(email !== undefined && email.length <= 254 && /^[a-z0-9_.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu.test(email) ? { email } : {}) };
 }
 
@@ -107,7 +108,8 @@ const offer = (p: PublicPolicy) => p.allowance
  : p.signup ? "Check your workspace for available AI funding before starting work. Credit is subject to eligibility and capacity."
  : "Self-service signup is paused. Existing users can sign in and teammates can use their invitation links.";
 const contact = (p: PublicPolicy, label: string) => p.email === undefined ? "" : `<a href="mailto:${p.email}" data-track="support_opened">${label}</a>`;
-const help = '<a href="/docs/quickstart#support" data-track="support_opened">Get help</a>';
+// A help link goes to the support section, which exists only when there is a private address to give. With none set, no help link is drawn anywhere.
+const helpLink = (p: PublicPolicy) => p.email === undefined ? "" : '<a href="/docs/quickstart#support" data-track="support_opened">Get help</a>';
 function home(p: PublicPolicy): string {
  return `<div class="hero"><section><p class="eyebrow">Rovara Cloud / GitHub</p>
  <h1>Give Rovara a GitHub task. <span>See what changed and which checks ran.</span></h1>
@@ -126,7 +128,7 @@ function pricing(p: PublicPolicy): string {
  <div class="grid">
  <section><h2>Eligibility</h2><p>Use a verified primary email and the same GitHub account for sign-in and App authorization. One person can create one solo workspace. An organization may require administrator approval.</p><p>A previous trial, reinstall or new team member won’t unlock more credit.</p></section>
  <section id="keys"><h2>Bring your own key</h2><p>Where enabled, choose and validate your own provider in AI settings. Your provider may bill you directly. Hosted limits still apply. There’s no automatic switch to your key.</p><a href="/docs/quickstart#cost">Manage spending</a></section>
- <section><h2>Team pilot</h2><p>Try a real workflow with your team. Access and terms are arranged separately.</p>${p.email === undefined ? help : contact(p, "Ask about a team pilot")}</section></div>
+ <section><h2>Team pilot</h2><p>Try a real workflow with your team. Access and terms are arranged separately.</p>${p.email === undefined ? helpLink(p) : contact(p, "Ask about a team pilot")}</section></div>
  <div class="article"><article><section id="limits"><h2>Solo beta limits</h2><p>Each workspace can use one repository, one project and one running job at a time. The following daily limits reset at 00:00 UTC.</p>
  <ul><li>Three setup attempts and five new tasks per workspace.</li><li>60 machine-minutes per workspace, shared across setup, tasks and retries.</li><li>600 machine-minutes across the beta, with up to five workers at once.</li></ul>
  <p>Work may wait for capacity or stop sooner if a project or platform limit applies.${p.allowance ? " The initial cohort has room for up to 40 funded workspaces, with at most 20 new grants per UTC day." : ""}</p></section>
@@ -139,7 +141,7 @@ function quickstart(p: PublicPolicy): string {
  return `<p class="eyebrow">Rovara Cloud / Quickstart v1</p><h1>Run your first task and check the result</h1>
  <p>Hosted beta · 24 December 2026 · All steps run in your browser.</p>
  <div class="article"><aside aria-label="On this page"><small>On this page</small>
- ${[["account","Sign in"],["connect","Connect GitHub"],["setup","Prepare the project"],["cost","Check spending"],["task","Start a task"],["proof","Read Proof"],["disconnect","Remove access"],["support","Get help"]].map(([id,title])=>`<a href="#${id}">${title}</a>`).join("")}</aside>
+ ${[["account","Sign in"],["connect","Connect GitHub"],["setup","Prepare the project"],["cost","Check spending"],["task","Start a task"],["proof","Read Proof"],["disconnect","Remove access"],...(p.email === undefined ? [] : [["support","Get help"]])].map(([id,title])=>`<a href="#${id}">${title}</a>`).join("")}</aside>
  <article><section id="account"><h2>1. Choose your account</h2><p>Pick a small, nonempty GitHub repository you control with a test command you know works. If you have a team invitation, open it first. You can belong to one workspace at a time.</p>
  <p>${p.signup ? "Continue with GitHub, check your account and confirm the workspace name. If verification is missing, verify your primary email in GitHub and sign in again." : offer(p)}</p>
  <p>Wrong account? Sign out of Rovara and choose the right GitHub account when you sign in. Allow first-party cookies and finish sign-in in the same browser.</p><div class="actions">${signup(p)}</div></section>
@@ -154,9 +156,9 @@ function quickstart(p: PublicPolicy): string {
  <p>Earlier results can belong to a previous revision. Check the latest diff and GitHub CI separately before merging. If evidence is missing, refresh the task and confirm you still have access.</p></section>
  <section id="disconnect"><h2>Remove repository access</h2><p>Open <a href="https://github.com/settings/installations">GitHub App settings</a>, configure the installation and remove the repository or uninstall the App. Ask an organization owner if needed. Check for other projects using that installation first.</p>
  <p>Revoking access doesn’t erase existing work. For deletion and data handling questions, contact the workspace administrator or use private support. Confirm your organization permits sharing the selected repository with Rovara and the configured AI provider before connecting.</p></section></article></div>
- <section class="help" id="support"><h2>Get help</h2><p>${p.email === undefined ? "Private support is not configured here. If you already belong to a workspace, contact its administrator privately." : contact(p, p.email)} Share only the stage and time to start. Leave out code, repository names, URLs, screenshots, logs, keys and personal details.</p>
+ ${p.email === undefined ? "" : ` <section class="help" id="support"><h2>Get help</h2><p>${contact(p, p.email)} Share only the stage and time to start. Leave out code, repository names, URLs, screenshots, logs, keys and personal details.</p>
  <p><label>Stage <select id="stage">${["Sign-in","Workspace","GitHub","Setup","AI spending","Task","Proof","Privacy"].map(item=>`<option>${item}</option>`).join("")}</select></label></p>
- <button id="preview" type="button">Preview support details</button><output id="summary"></output><button id="copy" type="button" hidden>Copy details</button><output id="copied"></output><p>Nothing is sent automatically.</p></section>`;
+ <button id="preview" type="button">Preview support details</button><output id="summary"></output><button id="copy" type="button" hidden>Copy details</button><output id="copied"></output><p>Nothing is sent automatically.</p></section>`}`;
 }
 
 export function publicPage(path: string, env: AppEnvironment, nonce: string, p: PublicPolicy): AppResponse | undefined {
@@ -170,7 +172,7 @@ export function publicPage(path: string, env: AppEnvironment, nonce: string, p: 
  return { statusCode: 200, headers: { ...headers, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" }, body: `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Rovara</title><style nonce="${nonce}">${style}</style></head>
 <body data-page="${page}"><a href="#main" class="skip">Skip to content</a>
-<header><a class="brand" href="/">${logo}Rovara</a><nav aria-label="Main">${link("/docs/quickstart","Quickstart")}${link("/pricing","Pricing")}${help}<a href="/app/sign-in">Sign in</a></nav></header>
+<header><a class="brand" href="/">${logo}Rovara</a><nav aria-label="Main">${link("/docs/quickstart","Quickstart")}${link("/pricing","Pricing")}${helpLink(p)}<a href="/app/sign-in">Sign in</a></nav></header>
 <main id="main">${page === "home" ? home(p) : page === "pricing" ? pricing(p) : quickstart(p)}</main>
-<footer><a class="brand" href="/">${logo}Rovara</a><nav aria-label="More"><a href="/app">Open app</a><a href="/docs/quickstart#disconnect">Access &amp; privacy</a>${help}</nav>${metrics}</footer><script nonce="${nonce}">${script}</script></body></html>` };
+<footer><a class="brand" href="/">${logo}Rovara</a><nav aria-label="More"><a href="/app">Open app</a><a href="/docs/quickstart#disconnect">Access &amp; privacy</a>${helpLink(p)}</nav>${metrics}</footer><script nonce="${nonce}">${script}</script></body></html>` };
 }

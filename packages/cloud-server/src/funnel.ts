@@ -114,7 +114,8 @@ const reply = (status: number): CloudResponse => ({ status, headers: { "cache-co
 export async function withFunnel(options: FunnelOptions | undefined, request: CloudRequest, origin: string, secure: boolean, now: number,
   run: () => Promise<CloudResponse | undefined>): Promise<CloudResponse | undefined> {
   const signal = request.path === "/v1/funnel", blocked = request.headers["sec-gpc"] === "1" || request.headers.dnt === "1";
-  if (!options?.secret) return signal ? reply(404) : run();
+  // Measurement off: the address is not claimed at all, so it answers as any unknown address of the app does (GET 404, HEAD and POST 405), exactly as before the measurement existed.
+  if (!options?.secret) return run();
   const cookie = (secure ? "__Host-" : "") + "rovara_journey";
   const raw = request.headers.cookie?.split(/;\s*/u).find(value => value.startsWith(cookie + "="))?.slice(cookie.length + 1);
   const [nonce, expires, mac] = (raw ?? "").split(".");

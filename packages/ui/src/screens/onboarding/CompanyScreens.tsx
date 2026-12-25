@@ -14,6 +14,7 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { AuthStage } from "../signed-out/AuthStage.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
+import { useEnvironment } from "../../environment.js";
 import { SoloWorkspace, useSoloEligibility } from "./SoloWorkspace.js";
 import { FoundForYou } from "../auth-p2/FoundForYou.js";
 import { requestAccessHref } from "./request-access.js";
@@ -60,7 +61,8 @@ export const START_NOT_AN_INVITE = "That doesn't look like an invite link. Paste
  */
 export function StartScreen() {
   const solo = useSoloEligibility();
-  const standalone = !!solo.data && solo.data.state !== "closed" && solo.data.state !== "member";
+  const { publicEntry } = useEnvironment();
+  const standalone = publicEntry && !!solo.data && solo.data.state !== "closed" && solo.data.state !== "member";
   const host = useAppHost(), who = useSignInIdentity(), github = useGithubOffered(), [outFailed, setOutFailed] = useState(false), [pasted, setPasted] = useState(""), [notInvite, setNotInvite] = useState(false);
   const first = who.name?.split(/\s+/u)[0];
   const startGithub = async () => { setOutFailed(false); try { await host.signOut({ next: "github" }); } catch { setOutFailed(true); } };

@@ -187,13 +187,15 @@ function build() {
     }
     return current.handle;
   };
-  return { cloud, app, publicPage };
+  return { cloud, app, publicPage, entry: site.entry };
 }
 
 export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResult> {
   built ??= build();
   const request = cloudRequest(event);
-  if (["/", "/pricing", "/docs/quickstart"].includes(request.path)) return built.publicPage(event);
+  // With the public signup switch off, `/` is the 302 to the app for every method and the two public pages are not served (they fall through to the app handler's 404). On, a GET reads the public home and any other method keeps the 302.
+  if (request.path === "/" && !(built.entry && request.method === "GET")) return { statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" };
+  if (built.entry && ["/", "/pricing", "/docs/quickstart"].includes(request.path)) return built.publicPage(event);
   const answer = await (await built.cloud())(request);
   if (answer !== undefined) return functionUrlResult(answer);
   const page = await built.app({ rawPath: request.path, headers: request.headers, requestContext: { http: { method: request.method } } });

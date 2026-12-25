@@ -20,6 +20,7 @@ import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
 import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { agentAllows } from "../agents/agent-access.js";
@@ -97,7 +98,7 @@ export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this 
  * is full, the process line, and (only when the project has more than Rovara Code) the workflow picker. One request id per attempt at the same text, so a retry never starts twice.
  */
 export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
- const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
+ const host = useAppHost(), { publicEntry } = useEnvironment(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), page = variant === "page";
  // Subscribe to the shell's member-scoped allowance. A missing meter cannot imply an unused balance.
  const allowance = useQuery<AllowanceRead>({ queryKey: ALLOWANCE_QUERY_KEY, enabled: false }).data;
@@ -352,7 +353,7 @@ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give 
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
      onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);setNotStarted(undefined);setPrompt(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
-    {isCode && projectAllowsStart && text === "" && !locked && <Group gap="xs" wrap="wrap">
+    {publicEntry && isCode && projectAllowsStart && text === "" && !locked && <Group gap="xs" wrap="wrap">
      <Button type="button" variant="subtle" size="compact-sm" onClick={() => {
       setInsertedExample(true);
       setText("Add a regression test for [existing behavior] in [test suite]. Keep the current behavior, run the suite and show which test ran.");
@@ -362,7 +363,7 @@ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give 
      }}>Insert an editable test request</Button>
      <Text size="xs" c="dimmed">Replace the bracketed details. Keep secrets out of your request.</Text>
     </Group>}
-    {isCode && projectAllowsStart && <Text size="xs" c="dimmed">
+    {publicEntry && isCode && projectAllowsStart && <Text size="xs" c="dimmed">
      {balance !== undefined && <>Rovara AI balance at last check · {balance}. </>}
      <a style={{ color: "var(--rv-text)", textDecoration: "underline" }} href="/docs/quickstart#cost" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>How estimates and spending work</a>
     </Text>}

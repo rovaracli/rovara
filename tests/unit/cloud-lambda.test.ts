@@ -2,7 +2,7 @@
 // and the address and client secret it reads at run time.
 import { GetSecretValueCommand } from "@aws-sdk/client-secrets-manager";
 import { GetParameterCommand } from "@aws-sdk/client-ssm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CONFIG_TTL_MS, cloudConfigReader } from "../../packages/cloud-server/src/index.js";
 import { cloudRequest, functionUrlResult, handler, type FunctionUrlEvent } from "../../scripts/cloud-lambda.js";
 
@@ -38,9 +38,24 @@ describe("the function URL's request and answer", () => {
     expect(result.headers).toEqual({ location: "/app" });
   });
 
-  it("serves public pages without reading the deployment secret", async () => {
+  it("sends / to the app without reading any configuration", async () => {
     Object.assign(process.env, { CLOUD_TABLE: "t", CLOUD_ORIGIN_PARAMETER: "/p", CLOUD_CLIENT_SECRET_ID: "s", CLOUD_SESSIONS_KEY_ID: "k", CLOUD_APP_DIRECTORY: "/nowhere", ROVARA_CODE_URL: "https://code.example.test" });
-    for (const rawPath of ["/", "/pricing", "/docs/quickstart"]) expect(await handler(event({ rawPath }))).toMatchObject({ statusCode: 200, headers: { "cache-control": "no-store" } });
+    expect(await handler(event({ rawPath: "/" }))).toEqual({ statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" });
+  });
+
+  it("with the public signup switch off, / is the same 302 for every method (an uptime check using HEAD stays quiet)", async () => {
+    Object.assign(process.env, { CLOUD_TABLE: "t", CLOUD_ORIGIN_PARAMETER: "/p", CLOUD_CLIENT_SECRET_ID: "s", CLOUD_SESSIONS_KEY_ID: "k", CLOUD_APP_DIRECTORY: "/nowhere", ROVARA_CODE_URL: "https://code.example.test" });
+    for (const method of ["GET", "HEAD", "POST"]) expect(await handler(event({ rawPath: "/", method })), method).toEqual({ statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" });
+  });
+
+  it("with the switch on, a GET of / and the two public pages are served without reading the deployment secret, and any other method of / keeps the 302", async () => {
+    vi.resetModules();
+    Object.assign(process.env, { CLOUD_TABLE: "t", CLOUD_ORIGIN_PARAMETER: "/p", CLOUD_CLIENT_SECRET_ID: "s", CLOUD_SESSIONS_KEY_ID: "k", CLOUD_APP_DIRECTORY: "/nowhere", ROVARA_CODE_URL: "https://code.example.test", ROVARA_PUBLIC_SIGNUP: "on" });
+    try {
+      const { handler: on } = await import("../../scripts/cloud-lambda.js");
+      for (const rawPath of ["/", "/pricing", "/docs/quickstart"]) expect(await on(event({ rawPath })), rawPath).toMatchObject({ statusCode: 200, headers: { "cache-control": "no-store" } });
+      for (const method of ["HEAD", "POST"]) expect(await on(event({ rawPath: "/", method })), method).toEqual({ statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" });
+    } finally { delete process.env.ROVARA_PUBLIC_SIGNUP;vi.resetModules(); }
   });
 });
 

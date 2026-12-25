@@ -1,4 +1,5 @@
 import { trackFunnel } from "../funnel.js";
+import { useEnvironment } from "../environment.js";
 // AI-ALLOWANCE 1214: the company-wide banner about a new company's one-time Rovara AI allowance, at 80% used and when it is used up. An owner or admin sees the figures and the link to connect the
 // company's own AI; a member is told who can. Nothing is drawn for a company with no allowance, under 80%, or when the read fails (never a guessed state).
 import { Link } from "react-router";
@@ -12,10 +13,10 @@ export const ALLOWANCE_QUERY_KEY = ["org", "ai-allowance"] as const;
 
 /** The banner for one read (drawn without fetching: tests and the shell share it). */
 export function AllowanceBannerView({ read, admin }: { read: AllowanceRead; admin: boolean }) {
- const words = allowanceBannerWords(read, admin);
+ const words = allowanceBannerWords(read, admin), { publicHelp } = useEnvironment();
  if (words === undefined) return null;
  return <MantineAppearance><div data-testid="allowance-banner" data-tone={words.tone}><Banner tone={words.tone} title={words.title} action={admin && read.state === "set" && read.agentsUse === undefined ? <MantineButton component={Link} to={CONNECT_OWN_AI_PATH} variant="default" size="sm">{CONNECT_OWN_AI_LABEL}</MantineButton> : undefined}>
-  <p>{words.body} <a href="/docs/quickstart#cost" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>Get help with spending</a></p>
+  <p>{words.body}{publicHelp && <> <a href="/docs/quickstart#cost" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>Get help with spending</a></>}</p>
  </Banner></div></MantineAppearance>;
 }
 

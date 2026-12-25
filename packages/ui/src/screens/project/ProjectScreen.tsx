@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Anchor, Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { BookOpen, FolderGit2, GitBranch } from "lucide-react";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { createRealtimeClient } from "../../realtime/client.js";
 import { createNoticeInvalidator } from "../../realtime/invalidate.js";
@@ -71,7 +72,7 @@ export function ProjectScreen({ sourcesTabOffered = SOURCES_TAB_OFFERED }: { sou
 
 function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
  const wide = useMediaQuery("(min-width: 1024px)", true, { getInitialValueInEffect: false });
- const host = useAppHost(), { name } = useParams(), [params] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
+ const host = useAppHost(), { publicHelp } = useEnvironment(), { name } = useParams(), [params] = useSearchParams(), parsed = ProjectOverviewProjectSchema.shape.name.safeParse(name), project = parsed.success ? parsed.data : undefined, read = useProject(project), query = useQueryClient();
  const ready = project !== undefined && read.data !== undefined && !read.isError;
  // U1 (the front door): the page and its Give work box draw from the project's frame; the person's tasks are read after, a page at a time.
  const tasksRead = useProjectTasks(project, ready), priced = useProjectTaskMoney(project, ready && tasksRead.isSuccess);
@@ -201,7 +202,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    </Tabs.Panel>
    {/* Setup (one-plan C.3): the capabilities first, then each repository's setup, then the wiki and sources it folds in. */}
    <Tabs.Panel value="setup" pt="md"><Stack gap="xl">
-    <Text size="sm">You can draft a task while setup runs. <Anchor c="var(--rv-text)" underline="always" href="/docs/quickstart#setup" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>Get help with setup</Anchor></Text>
+    {publicHelp && <Text size="sm">You can draft a task while setup runs. <Anchor c="var(--rv-text)" underline="always" href="/docs/quickstart#setup" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>Get help with setup</Anchor></Text>}
     <Suspense fallback={<Skeleton label="Loading what Rovara can check" />}><Capabilities project={project} canEdit={data.you.canEditSettings} /></Suspense>
     <Suspense fallback={<Skeleton label="Loading the setup" />}>
      <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={latestSetup} />
