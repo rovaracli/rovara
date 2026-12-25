@@ -49,6 +49,22 @@ it("the list region is busy with one polite line while the tasks and decisions l
  view.unmount();query.clear();
 });
 
+it("a list that could not be read is announced by its alert only, never as loaded", async () => {
+ const replies: Record<string, ApiResponse> = {
+  "/v1/app/me": { status: 200, body: meFixture() },
+  "/v1/app/sessions": { status: 403, body: { error: { code: "FORBIDDEN", message: "no" } } },
+  "/v1/app/decisions": { status: 200, body: decisionsView() },
+  "/v1/app/nav": { status: 200, body: navFixture({ projects: [] }) },
+ };
+ const f = fakeHost(async request => replies[request.path.split("?")[0]!] ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "not served" } } });
+ const query = createQueryClient();
+ const view = renderUi(h(AppHostProvider, { host: f.host, children: h(QueryClientProvider, { client: query, children: h(MemoryRouter, { initialEntries: ["/app/live"], children: h(Announcer, { children: h(Routes, {}, h(Route, { path: "/app/live", element: h(WorkPreviewScreen) })) }) }) }) }));
+ await screen.findByTestId("load-error");
+ expect(screen.getByTestId("work-loading-live").textContent).toBe("");
+ expect(screen.getByRole("region", { name: "Work list" }).getAttribute("aria-busy")).toBe("false");
+ view.unmount();query.clear();
+});
+
 it("the status badge keeps its full width, so a long title or a narrow column never cuts the words", () => {
  const { container } = render(h(MantineProvider, {}, h(TaskStatusWord, { view: VIEWS["plan-approval"] as never })));
  const badge = container.querySelector<HTMLElement>("[data-testid=task-status-word]")!;
