@@ -72,11 +72,46 @@ function withoutMeterRead(template: ReturnType<typeof synth>): ReturnType<typeof
  */
 function withoutEnvironmentWords(template: ReturnType<typeof synth>, environmentName: string): ReturnType<typeof synth> {
   const t = structuredClone(template);
-  let found = 0, servers = 0, command = 0;
+  // Assert the complete public-mode delta before checking the original template digests.
+  const flags = {
+    ROVARA_PUBLIC_SIGNUP: "RovaraPublicSignup", ROVARA_PUBLIC_GRANTS: "RovaraPublicGrants",
+    ROVARA_FUNNEL: "RovaraFunnel", ROVARA_FUNNEL_PILOTS: "RovaraFunnelPilots", ROVARA_SUPPORT_EMAIL: "RovaraSupportEmail",
+  };
+  for (const key of Object.values(flags)) {
+    if (key === "RovaraSupportEmail") expect(t.Parameters[key]).toMatchObject({ Type: "String", Default: "" });
+    else if (key === "RovaraFunnelPilots") expect(t.Parameters[key]).toMatchObject({ Type: "String", Default: "", NoEcho: true, MaxLength: 900 });
+    else expect(t.Parameters[key]).toEqual({ Type: "String", Default: "off", AllowedValues: ["off", "on"] });
+    delete t.Parameters[key];
+  }
+  let found = 0, servers = 0, command = 0, edge = 0, grants = 0;
   for (const resource of Object.values(t.Resources)) {
+    if (resource.Type === "AWS::CloudFront::Function") {
+      const code = (resource.Properties.FunctionCode as { "Fn::Sub": [string, unknown] })["Fn::Sub"];
+      const lines = code[0].split("\n");
+      expect(lines.splice(3, 2)).toEqual([
+        "  delete request.headers['x-rovara-viewer-ip'];",
+        "  if (event.viewer && event.viewer.ip && request.uri === '/v1/web/companies') request.headers['x-rovara-viewer-ip'] = { value: event.viewer.ip };",
+      ]);
+      code[0] = lines.join("\n");
+      edge++;
+    }
+    if (resource.Type === "AWS::IAM::Policy") {
+      const doc = resource.Properties.PolicyDocument as { Statement: Statement[] };
+      doc.Statement = doc.Statement.filter(statement => {
+        if (!JSON.stringify(statement.Condition)?.includes("FUNNEL#*")) return true;
+        expect(statement.Action).toEqual(["dynamodb:GetItem", "dynamodb:PutItem"]);
+        expect(statement.Condition).toEqual({ "ForAllValues:StringLike": { "dynamodb:LeadingKeys": "FUNNEL#*" }, Null: { "dynamodb:LeadingKeys": "false" } });
+        grants++;
+        return false;
+      });
+    }
     const variables = (resource.Properties.Environment as { Variables?: Record<string, unknown> } | undefined)?.Variables;
     if (resource.Type !== "AWS::Lambda::Function" || variables === undefined || !("CLOUD_ORIGIN_PARAMETER" in variables)) continue;
     servers++;
+    for (const [name, key] of Object.entries(flags)) {
+      expect(variables[name]).toEqual({ Ref: key });
+      delete variables[name];
+    }
     // The `/rovara link` hint is on in production only (the slash command is installed on the production Slack app, not the beta one).
     if (environmentName === "production") { expect(variables.CLOUD_SLACK_LINK_COMMAND).toBe("on"); delete variables.CLOUD_SLACK_LINK_COMMAND; command++; }
     else expect(variables).not.toHaveProperty("CLOUD_SLACK_LINK_COMMAND");
@@ -85,6 +120,7 @@ function withoutEnvironmentWords(template: ReturnType<typeof synth>, environment
       delete variables.CLOUD_ENVIRONMENT_LABEL; found++;
     }
   }
+  expect({ edge, grants }).toEqual({ edge: 1, grants: 1 });
   expect(servers).toBeGreaterThan(0);
   expect(found).toBe(environmentName === "production" ? 0 : servers);
   expect(command).toBe(environmentName === "production" ? servers : 0);

@@ -21,6 +21,7 @@
 //                                                           (these two are written together, in one transaction, or not at all: L2-8)
 //
 // Every item carries `companyId` (an install carries its own issuer), and every read checks it against the key it asked for.
+import { DynamoPublicAccess } from "./public-access.js";
 import { createHash } from "node:crypto";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, type DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -88,7 +89,8 @@ const inviteOf = (item: Record<string, unknown> | undefined, companyId: string):
 };
 
 export class DynamoCompanyStore implements CompanyStore {
-  constructor(private readonly db: Db, private readonly table: string) {}
+  readonly publicAccess: DynamoPublicAccess;
+  constructor(private readonly db: Db, private readonly table: string) { this.publicAccess = new DynamoPublicAccess(db, table); }
 
   private async get(pk: string, sk: string): Promise<Record<string, unknown> | undefined> {
     const { Item } = await this.db.send(new GetCommand({ TableName: this.table, Key: { pk, sk }, ConsistentRead: true }));

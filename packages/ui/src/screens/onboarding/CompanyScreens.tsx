@@ -14,6 +14,8 @@ import { Skeleton } from "../../design/Skeleton.js";
 import { VisibleText } from "../../design/VisibleText.js";
 import { AuthStage } from "../signed-out/AuthStage.js";
 import { useSignInIdentity } from "../signed-out/IdentityStrip.js";
+import { useEnvironment } from "../../environment.js";
+import { SoloWorkspace, useSoloEligibility } from "./SoloWorkspace.js";
 import { FoundForYou } from "../auth-p2/FoundForYou.js";
 import { requestAccessHref } from "./request-access.js";
 import { inviteTokenOf } from "./invite-paste.js";
@@ -58,14 +60,18 @@ export const START_NOT_AN_INVITE = "That doesn't look like an invite link. Paste
  * the main button only because nothing was found for this person. The identity strip (who, how, Use another sign-in method, Sign out) is always there.
  */
 export function StartScreen() {
+  const solo = useSoloEligibility();
+  const { publicEntry } = useEnvironment();
+  const standalone = publicEntry && !!solo.data && solo.data.state !== "closed" && solo.data.state !== "member";
   const host = useAppHost(), who = useSignInIdentity(), github = useGithubOffered(), [outFailed, setOutFailed] = useState(false), [pasted, setPasted] = useState(""), [notInvite, setNotInvite] = useState(false);
   const first = who.name?.split(/\s+/u)[0];
   const startGithub = async () => { setOutFailed(false); try { await host.signOut({ next: "github" }); } catch { setOutFailed(true); } };
   const open = () => { const token = inviteTokenOf(pasted); if (token === undefined || host.openInviteLink === undefined) { setNotInvite(true); return; } setNotInvite(false); host.openInviteLink(token); };
   return (
     <AuthStage testId="start" eyebrow="Rovara" identity>
-      <PageHeader title={first === undefined ? "Let's find your team" : `Welcome, ${first}. Let's find your team.`} description={who.slack ? NO_COMPANY_SLACK_WORDS : "You're not in a company yet. Rovara works inside a company: its people, projects and rules."} focusOnMount />
+      <PageHeader title={standalone ? "Choose your workspace" : first === undefined ? "Let's find your team" : `Welcome, ${first}. Let's find your team.`} description={standalone ? "Start on your own or join a team that invited you." : who.slack ? NO_COMPANY_SLACK_WORDS : "You're not in a company yet. Rovara works inside a company: its people, projects and rules."} focusOnMount />
       <FoundForYou />
+      <SoloWorkspace />
       <Way id="start-invite-title" testId="start-invite" title="Have an invite?">
         <Message>Open the link from your invite, or paste it here.</Message>
         {host.openInviteLink !== undefined && (
@@ -82,12 +88,12 @@ export function StartScreen() {
         {github && <AuthActions><Button data-testid="start-github-instead" onClick={() => { void startGithub(); }}>Sign in with GitHub</Button></AuthActions>}
         {outFailed && <Text size="sm" role="alert" data-testid="start-sign-out-failed">Couldn't sign out. Try again.</Text>}
       </Way>
-      <Way id="start-create-title" testId="start-new" title="Start a new company">
+      {!standalone && <Way id="start-create-title" testId="start-new" title="Start a new company">
         <Message data-testid="start-duplicate">Is your team already on Rovara? Ask them for an invite. Creating a company here starts a new, separate one.</Message>
         <AuthActions>
           <Button variant="primary" data-testid="start-create" onClick={() => host.navigate("/app/create-company")}>Create a company</Button>
         </AuthActions>
-      </Way>
+      </Way>}
     </AuthStage>
   );
 }

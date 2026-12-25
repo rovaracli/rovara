@@ -1,0 +1,33 @@
+# Public beta access and funding
+
+This change carries no release authorization. Keep the switches off for review. No checkout, subscription, overage, card or Stripe integration is included. The companion Code build must be in place before signup, including the model gateway, signed task-cap read, identity checks, worker pool and reaper. An old gateway can infer a default allowance from the settings timestamp and is unsafe for these workspaces.
+
+## State and authority
+
+- Cloud offers an editable name on the signed-in start page. A deliberate GitHub-mode request passes a UUID and name to Code. Code verifies the current registered web session, company membership, verified primary email, pending join and link state, hourly attempts and permanent creation claim. The existing invitation payload stays separate.
+- The signed distribution removes viewer-supplied network identity. The company endpoint receives the viewer IP only from the edge. The temporary keyed counter groups IPv6 addresses by /64. The first ten distinct requests per network per UTC clock hour proceed. The next twenty need a newer GitHub sign-in. Further attempts wait until the next hour. Reusing the same person's request within that bucket does not spend another attempt. Never log the forwarded header. Keep the origin private. Rotating the HMAC secret changes the network bucket, so pause creation across rotations.
+- A new capped company starts pending by virtue of its server-issued ID. The creation path saves the normal monthly budget separately. A monthly limit does not grant AI credit. Existing members retain their existing entitlements. Newly issued operator codes create capped companies after Code enables cohort assignment. An operator-code owner entering with Slack or OIDC can bind GitHub for BYOK only. This decision is sticky. A verified direct GitHub owner must authorize the same numeric GitHub user, including on organization installations.
+- Code checks the live installation and binding before returning a connected result. The Cloud transaction is separate. Never infer a grant from a redirect or browser field. A lost reply can be recovered with **Recheck GitHub access**. A disconnect racing a committed grant does not refund or release a lifetime claim. Existing repository access controls still apply.
+- The first matching claim reserves one of 20 places per UTC day and 40 total. One transaction conditions on policy and both counter versions and writes the GitHub claim, company trial, one-time $50 allowance, decision and audit. That is $2,000 of AI face value at most. It does not bound the infrastructure bill. An already claimed account gets no second balance. New setup and model requests require an explicit own source for prior claims, with the regular credential checks. A provider may charge for BYOK.
+- Do not delete or reset claims, grant records, policy or cohort counters on disconnect, closure, pause or rollback. Before opening, reconcile previous trials, subsidized workspaces without claims, any operator sponsorships, and company IDs using the reserved Code prefixes. Uncertain historical matches must be resolved or withheld before rollout.
+
+## Reviewed beta sequence
+
+1. Review both changes, approve a separate machine budget and test with a private beta install. Verify sign-in client settings, GitHub callback domains, issuer, App, customer-key validation, alarms, release compatibility and a monitored support address. Review permissions, deletion, retention and any example before inviting external users. See [public pages and measurement](public-entry-and-funnel.md).
+2. Deploy compatible enforcement first, with issuance off. Follow Code's public-compute and public-signup runbooks. Validate no old gateway instance or old writer can serve these IDs. Use the existing $50 allowance setting. Never exempt capped companies.
+3. In the Companies table initialize the following two records **once**, with conditional puts requiring absent keys. Use an authorized audited operator. If a row already exists or is missing after previous use, stop and reconcile. Do not overwrite it with zero.
+
+| pk | sk | Additional attributes |
+|---|---|---|
+| `PUBLIC_GRANTS#V1` | `TOTAL` | `total=0` as a number |
+| `COMPANY#PUBLIC_POLICY` | `V1` | `version=1` as a number, booleans `grants=false`, `runs=false` |
+
+4. Verify the independent worker ledger and reserve, single-project constraint and gateway refusals on absent or inconsistent funding. Change policy using conditional updates against the last read state. Allow runs only after the worker controls have been tested. Allow grants only with approved capacity. Keep the existing daily rows under `PUBLIC_GRANTS#V1` with sort keys `YYYY-MM-DD`. Daily rows are created by the first grant. The lifetime record also stores the last funded day and count. Missing current-day records, inconsistent values or a clock rollback pause funding.
+5. For an approved beta, set Cloud parameters `RovaraPublicGrants` and `RovaraPublicSignup` to `on`, set `RovaraSupportEmail` to the verified address, and use the independent analytics controls only after privacy approval. Open the Code signup policy last. A missing trusted edge address, unknown policy or incomplete configuration must never admit public signup.
+6. Confirm the public path, code-only path and existing invitation path. Observe a real owner, repository, setup, user task and current-candidate check. Exercise pause, retry, account mismatch, already-used and exhausted cases. Verify no cross-company data or extra credit. Check claims against receipts, budget and meter, including held usage. Verify browser recovery after session loss. Treat five uncoached beta attempts and real worker termination as separate hosted acceptance checks.
+
+## Pause and recovery
+
+Close the Code public signup setting to stop new solo ownership, leaving team invitations available. Change `grants` to false to pause sponsored grants and keep existing balances. To stop new public spend set `runs` to false and pause the Code public-run ledger. Disable Cloud signup and grant parameters as appropriate. Keep accounting, metering, termination and reconciliation active. In-flight provider calls and instance termination are asynchronous. Preserve evidence and work.
+
+If a balance, identity, policy or counter is inconsistent, keep the affected path paused. Reconcile the original company, user claim, audit, daily and total counts, settings and meter before re-enabling. Never create a replacement tenant, replay a credit manually or roll back to software unaware of the reserved IDs. Public launch requires independent authorization.

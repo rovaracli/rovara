@@ -12,6 +12,7 @@
 //     validated here with Code's own bounds and sent as given; Cloud decides nothing from them;
 //   - a Code without the view (or the door) answers its "route not found": that is 501 NOT_ON_CODE_YET, and the app keeps its earlier task page until Code serves the view.
 // Code decides who may read the task and who may press what; its refusal passes through unchanged.
+import { answeredDecision, confirmProof, measuringProof, proofReceipt } from "./funnel.js";
 import type { Route, RouteAnswer } from "./routes.js";
 import { CodeError, isCodeAnsweredWithoutBody } from "./code-client.js";
 import { isCodeRouteMissing } from "./core-task-actions.js";
@@ -116,7 +117,24 @@ export const TASK_VIEW_ROUTES: Route[] = [
         throw error;
       }
       const view = viewOf(raw, record.taskId);
-      return view === undefined ? unreadable : { status: 200, body: { view, ...(seen.tag === undefined ? {} : { etag: seen.tag }) }, headers: tagged() };
+      const tickets = view && proofReceipt(view, context.session.access.developerId);
+      return view === undefined ? unreadable : { status: 200, body: { view, ...(tickets?.length ? { proofTickets: tickets } : {}), ...(seen.tag === undefined ? {} : { etag: seen.tag }) }, headers: tagged() };
+    },
+  },
+  {
+    // A ticket is valid only against a fresh authorized read of this very task, reader, candidate and row.
+    method: "POST", path: new RegExp(`^/sessions/${SESSION}/proof-viewed$`, "u"),
+    answer: async context => {
+      const body = context.body, empty = { status: 200, body: {} };
+      if (!measuringProof()) return empty;
+      if (!isObj(body) || Object.keys(body).length !== 1 || !Array.isArray(body.tickets) || !body.tickets.length ||
+          body.tickets.length > 12 || !body.tickets.every((ticket: unknown) => typeof ticket === "string" && /^[A-Za-z0-9_-]{43}$/u.test(ticket))) return badRequest("Invalid receipt.");
+      const record = await context.work.get(context.params[0]!);
+      if (!record) return empty;
+      const raw = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/view`);
+      const view = viewOf(raw, record.taskId);
+      if (view) await confirmProof(view, context.session.access.developerId, body.tickets as string[]).catch(() => undefined);
+      return empty;
     },
   },
   {
@@ -133,6 +151,7 @@ export const TASK_VIEW_ROUTES: Route[] = [
       if (rawValues !== undefined && values === undefined) return badRequest("values must be the answers to the form, each a text or a list of texts.");
       const record = await context.work.get(context.params[0]!);
       if (record === undefined) return sessionNotFound;
+      const answered = () => answeredDecision(record.taskId, context.params[1]!, version, requestId);
       let answer: unknown;
       try {
         answer = await context.client.json<unknown>(context.session, `/v1/dev/tasks/${encodeURIComponent(record.taskId)}/actions/${encodeURIComponent(context.params[1]!)}`, {
@@ -141,7 +160,7 @@ export const TASK_VIEW_ROUTES: Route[] = [
       } catch (error) {
         if (isCodeRouteMissing(error)) return notServed("action door");
         // Code took the press and said nothing more: done; the page reads the view again (never "outcome unknown" for an accepted press).
-        if (isCodeAnsweredWithoutBody(error)) return { status: 200, body: { done: true } };
+        if (isCodeAnsweredWithoutBody(error)) { answered();return { status: 200, body: { done: true } }; }
         // Code refused until the person confirms, or until an admin approves: said to the page (a confirm step, or who can approve), never dropped.
         const held = error instanceof CodeError ? pendingOf(error.body) : undefined;
         // A 409 that carries a confirm is Code saying the confirm the person said yes to is not the one it shows now (a merge's heads moved): the new confirm is shown, marked as changed. Nothing was done.
@@ -158,6 +177,7 @@ export const TASK_VIEW_ROUTES: Route[] = [
       if (answer["view"] !== undefined && next === undefined) return unconfirmed;
       if (answer["href"] !== undefined && href === undefined) return unconfirmed;
       if (next === undefined && href === undefined && Object.keys(answer).length > 0) return unconfirmed;
+      answered();
       return { status: 200, body: { done: true, ...(next === undefined ? {} : { view: next }), ...(href === undefined ? {} : { href }) } };
     },
   },

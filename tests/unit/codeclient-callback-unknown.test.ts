@@ -32,7 +32,7 @@ describe("callback writes preserve unknown rather than a failure redirect (revie
       path = "/callback";
     } else {
       const binder = "b".repeat(43);
-      await store.putPending(githubStateKey(binder), { verifier: "", returnTo: "/app/onboard", at: now().getTime(), github: { kind: "state", ...(provider === "github-link" ? { flow: "link" as const } : {}), session: sessionBinding("cookie"), developerId: access.developerId, stateHash: sha256(state) } });
+      await store.putPending(githubStateKey(binder), { verifier: "", returnTo: "/app/onboard", at: now().getTime(), github: { kind: "state", ...(provider === "github-link" ? { flow: "link" as const } : {}), session: sessionBinding("cookie"), developerId: access.developerId, companyId: access.companyId!, stateHash: sha256(state) } });
       cookie += `; rovara_cloud_github=${binder}`;
       path = "/api/connect/github/callback";
     }

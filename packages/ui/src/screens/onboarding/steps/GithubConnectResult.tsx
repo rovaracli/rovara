@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOnboardingApi } from "../../../api/onboarding.js";
+import { useEnvironment } from "../../../environment.js";
 import { useAppHost } from "../../../host.js";
 import { Button } from "../../../design/Button.js";
 import { VisibleText } from "../../../design/VisibleText.js";
@@ -16,6 +17,9 @@ export const GITHUB_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
  not_available: "Connecting GitHub isn't available yet.",
 });
 export const TRIAL_USED = "This GitHub account already started a free trial for another organization. Connect a different GitHub account, or ask us about a plan.";
+/** With the public signup switch on, the same fact with the way on that the public trial offers. */
+export const TRIAL_USED_PUBLIC = "This GitHub account already started a free trial for another organization. Return to that workspace or choose your own AI source.";
+export const trialUsedWords = (publicEntry: boolean) => publicEntry ? TRIAL_USED_PUBLIC : TRIAL_USED;
 const ROW_STATES = { this_company: "It's already connected to this company.", another_company: "It's connected to a different Rovara company.", suspended: "It's suspended on GitHub." } as const;
 
 function Retry({message}:{message:string}){
@@ -24,7 +28,8 @@ function Retry({message}:{message:string}){
 }
 
 function Connected({login,trialUsed}:{login:string;trialUsed:boolean}){
- return <><p role="status" data-testid="github-connected">Connected to <strong><VisibleText text={login}/></strong></p>{trialUsed&&<aside className="rv-trial-banner" data-testid="github-trial-used"><p>{TRIAL_USED}</p></aside>}</>;
+ const {publicEntry}=useEnvironment();
+ return <><p role="status" data-testid="github-connected">Connected to <strong><VisibleText text={login}/></strong></p>{trialUsed&&<aside className="rv-trial-banner" data-testid="github-trial-used"><p>{trialUsedWords(publicEntry)}</p></aside>}</>;
 }
 
 export function GithubConnectResult({outcome}:{outcome:string}){

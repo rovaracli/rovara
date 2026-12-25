@@ -27,7 +27,9 @@ export function allowanceState(allowanceMicros: number, spentMicros: number): { 
  * The install's default, for a company with no allowance item whose settings carry a set-up time (Cloud keeps one only from this change on, so every such company was set up after the cutoff): what the gateway holds it to.
  * Undefined for a company set up before it, or when the install's default is off.
  */
+import { isPublicCompany } from "./public-access.js";
 async function defaultHeld(context: RouteContext, companyId: string): Promise<{ allowanceUsdMicros: number } | undefined> {
+  if (isPublicCompany(companyId)) return undefined;
   const amount = context.company?.rovaraAiAllowanceMicros === undefined ? rovaraAiAllowanceDefault(undefined) : context.company.rovaraAiAllowanceMicros ?? undefined;
   if (amount === undefined) return undefined;
   const settings = await context.company!.store.settings(companyId);

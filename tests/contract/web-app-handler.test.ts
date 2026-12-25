@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAppHandler, environmentOf } from "../../packages/web/src/server/handler.js";
 import { renderShell } from "../../packages/web/src/server/shell.js";
 import { appHeaders } from "../../packages/web/src/server/headers.js";
+import { publicPolicy } from "../../packages/web/src/server/public-pages.js";
 const CDN = "https://assets.example", HTTP = "events.example.test", WS = "socket.example.test";
 const script = "console.log('fixture-only');", css = "body{color:blue}";
 let directory: string;
@@ -136,5 +137,32 @@ describe("the page's environment (auth phase 0, items 10 and 12)", () => {
   expect(environmentOf({})).toEqual({ slackLinkCommand: false });
   expect(environmentOf({ CLOUD_ENVIRONMENT_LABEL: "Beta", CLOUD_SLACK_LINK_COMMAND: "on" })).toEqual({ label: "Beta", slackLinkCommand: true });
   expect(environmentOf({ CLOUD_ENVIRONMENT_LABEL: "", CLOUD_SLACK_LINK_COMMAND: "true" })).toEqual({ slackLinkCommand: false });
+ });
+});
+
+describe("the public signup switch (public entry, B2): off, every address is as it was", () => {
+ const withPolicy = (env: Record<string, string>) => createAppHandler({ appDirectory: directory, assetOrigin: CDN, realtimeHttpHost: HTTP, realtimeWsHost: WS, publicPolicy: publicPolicy(env), environment: environmentOf(env) });
+ it("off (nothing set, or only the other switches set): / is the 302 to /app and /pricing and /docs/quickstart are not served", async () => {
+  for (const env of [{}, { ROVARA_PUBLIC_GRANTS: "on", ROVARA_SUPPORT_EMAIL: "help@example.org", ROVARA_FUNNEL: "on" }, { ROVARA_PUBLIC_SIGNUP: "off" }]) {
+   const handler = withPolicy(env);
+   const root = await handler(event("/"));
+   expect(root.statusCode).toBe(302);expect(root.headers.location).toBe("/app");expect(root.headers["cache-control"]).toBe("no-store");expect(root.body).toBe("");
+   for (const path of ["/pricing", "/docs/quickstart"]) expect((await handler(event(path))).statusCode, path).toBe(404);
+   for (const path of ["/", "/pricing", "/docs/quickstart"]) expect((await handler(event(path, "POST"))).statusCode, path).toBe(405);
+   expect((await handler(event("/app"))).body).not.toContain("rovara-public");
+  }
+ });
+ it("on: / is the public home and the two pages are served, and the app page carries the one fact (and the help fact only with a support address)", async () => {
+  const handler = withPolicy({ ROVARA_PUBLIC_SIGNUP: "on" });
+  for (const path of ["/", "/pricing", "/docs/quickstart"]) { const page = await handler(event(path));expect(page.statusCode, path).toBe(200);expect(page.body, path).toContain("<title>"); }
+  const shell = (await handler(event("/app"))).body;
+  expect(shell).toContain('<meta name="rovara-public-entry" content="on">');expect(shell).not.toContain("rovara-public-help");
+  expect((await withPolicy({ ROVARA_PUBLIC_SIGNUP: "on", ROVARA_SUPPORT_EMAIL: "help@example.org" })(event("/app"))).body).toContain('<meta name="rovara-public-help" content="on">');
+ });
+ it("reads the fact from the signup switch alone; a live campaign state cannot change it, and the environment is as before when off", () => {
+  expect(environmentOf({ ROVARA_PUBLIC_SIGNUP: "on" })).toEqual({ slackLinkCommand: false, publicEntry: true });
+  expect(environmentOf({ ROVARA_PUBLIC_SIGNUP: "on", ROVARA_SUPPORT_EMAIL: "help@example.org" })).toEqual({ slackLinkCommand: false, publicEntry: true, publicHelp: true });
+  for (const env of [{}, { ROVARA_PUBLIC_GRANTS: "on" }, { ROVARA_PUBLIC_SIGNUP: "true" }, { ROVARA_SUPPORT_EMAIL: "help@example.org" }]) expect(environmentOf(env)).toEqual({ slackLinkCommand: false });
+  expect(renderShell("<head></head>", CDN, "n1", { publicHelp: true })).not.toContain("rovara-public");
  });
 });

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { trackFunnel } from "../../funnel.js";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
 
@@ -31,8 +33,8 @@ function ArrowRightIcon() {
  * (read through the host, never assumed); otherwise (nothing read yet, one method, an older host) there is the one plain Sign in button, which goes to Code's own
  * method page exactly as before. "Use a different workspace" appears only when this browser remembers a Slack workspace; it signs in without that hint.
  */
-export function SignInChoices({ returnPath, label = "Sign in" }: { returnPath: string; label?: string }) {
-  const host = useAppHost();
+export function SignInChoices({ returnPath, label = "Sign in", signup = false }: { returnPath: string; label?: string; signup?: boolean }) {
+  const host = useAppHost(), { publicEntry } = useEnvironment();
   const [offer, setOffer] = useState<{ slack: boolean; github: boolean } | undefined>(undefined);
   const [remembered, setRemembered] = useState(() => host.lastWorkspace?.());
   useEffect(() => {
@@ -41,16 +43,30 @@ export function SignInChoices({ returnPath, label = "Sign in" }: { returnPath: s
     return () => { live = false; };
   }, [host]);
   const both = offer?.slack === true && offer.github === true;
+  // Public entry (the public signup switch is on): the sign-up page leads with GitHub and always keeps a way to Code's own method page, where any other method (such as OIDC) is. Off: exactly the buttons there always were.
+  const entry = signup && publicEntry && offer?.github === true;
   return (
     <div className="rv-auth-actions">
-      {both ? (
+      {entry || both ? (
         <div className="rv-signin-choices">
-          <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => host.signIn(returnPath, { method: "slack" })}>
-            <SlackIcon />Sign in with Slack
-          </Button>
-          <Button data-testid="signed-out-sign-in-github" onClick={() => host.signIn(returnPath, { method: "github" })}>
-            <GitHubIcon />Sign in with GitHub
-          </Button>
+          {entry ? <>
+            <Button variant="primary" data-testid="signed-out-sign-in-github" onClick={() => { trackFunnel("signup_started"); host.signIn(returnPath, { method: "github" }); }}>
+              <GitHubIcon />Sign in with GitHub
+            </Button>
+            {both && <Button data-testid="signed-out-sign-in" onClick={() => { trackFunnel("signup_started"); host.signIn(returnPath, { method: "slack" }); }}>
+              <SlackIcon />Sign in with Slack
+            </Button>}
+            <Button data-testid="signed-out-sign-in-other" onClick={() => { trackFunnel("signup_started"); host.signIn(returnPath); }}>
+              Other ways to sign in
+            </Button>
+          </> : <>
+            <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => host.signIn(returnPath, { method: "slack" })}>
+              <SlackIcon />Sign in with Slack
+            </Button>
+            <Button data-testid="signed-out-sign-in-github" onClick={() => host.signIn(returnPath, { method: "github" })}>
+              <GitHubIcon />Sign in with GitHub
+            </Button>
+          </>}
         </div>
       ) : (
         <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => host.signIn(returnPath)}>

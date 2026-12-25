@@ -1,5 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { ALLOWANCE_QUERY_KEY } from "../../shell/AllowanceBanner.js";
+import { allowanceDollars, type AllowanceRead } from "../../api/ai-allowance.js";
+import { trackFunnel } from "../../funnel.js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionIcon, Button, Flex, Group, Loader, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { useFocusWithin } from "@mantine/hooks";
 import { ArrowUp, FolderGit2, Workflow } from "lucide-react";
@@ -17,6 +20,7 @@ import { createRunApi } from "../../api/runs.js";
 import { ConfirmInBrowser } from "../../confirm/ConfirmInBrowser.js";
 import { AmberNotice } from "../../design/AmberNotice.js";
 import { VisibleText, visibleText } from "../../design/VisibleText.js";
+import { useEnvironment } from "../../environment.js";
 import { useAppHost } from "../../host.js";
 import { paths } from "../../paths.js";
 import { agentAllows } from "../agents/agent-access.js";
@@ -94,8 +98,12 @@ export const CHECKING_PROJECT_WORDS = "Checking that you can start work on this 
  * is full, the process line, and (only when the project has more than Rovara Code) the workflow picker. One request id per attempt at the same text, so a retry never starts twice.
  */
 export function StartComposer({ variant, project: fixed, initialProject = null, initialAgent = ROVARA_CODE_AGENT_ID }: { variant: "page" | "compact"; project?: string; initialProject?: string | null; initialAgent?: string }) {
- const host = useAppHost(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
+ const host = useAppHost(), { publicEntry } = useEnvironment(), code = useMemo(() => createCodeApi(host), [host]), runs = useMemo(() => createRunApi(host), [host]), answers = useAnswersApi();
  const field = useId(), page = variant === "page";
+ // Subscribe to the shell's member-scoped allowance. A missing meter cannot imply an unused balance.
+ const allowance = useQuery<AllowanceRead>({ queryKey: ALLOWANCE_QUERY_KEY, enabled: false }).data;
+ const balance = allowance?.state === "set" && allowance.allowanceUsdMicros !== undefined && allowance.spentMicros !== undefined
+  ? allowanceDollars(Math.max(0, allowance.allowanceUsdMicros - allowance.spentMicros)) : undefined;
  // The projects come from the read the sidebar already made (W1211-03: the projects list reads each project's setup from Code, about 10 s, only to list names here).
  const navRead = useNavRead(), nav = navRead.data, projectsFailed = nav === undefined && navRead.isError;
  const [selection, setSelection] = useState(fixed ?? initialProject);
@@ -150,7 +158,9 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  const tooLong = text.length > CODE_TEXT_MAX, locked = busy || accepted || pending !== undefined;
  // A quote that says a limit blocks the path that would run holds Start back, with the reason; "Check again" asks for a fresh quote.
  const heldBack = isCode && preview?.quote !== undefined && preview.project === project && preview.inputText === text ? startHeldBack(preview.quote, reviewPath ?? chosen) : undefined;
- const blocked = locked || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong || heldBack !== undefined;
+ const [insertedExample, setInsertedExample] = useState(false);
+ const unedited = insertedExample && (text.includes("[existing behavior]") || text.includes("[test suite]"));
+ const blocked = locked || unedited || project === undefined || !projectAllowsStart || workflow === undefined || !text.trim() || tooLong || heldBack !== undefined;
  // Start is natively disabled only while a request is really in flight (`locked`). Any other reason it cannot start greys it the same way but leaves the click live, so the press runs and says why (`startBlock`).
  const blockedMarks = blocked ? { "data-disabled": true, "aria-disabled": true } as const : {};
  // A press that was told "not yet" (projects or checks still loading) must not leave that line up once the thing it waited for has arrived.
@@ -258,6 +268,7 @@ export function StartComposer({ variant, project: fixed, initialProject = null, 
  }
  /** The first press: ask what the text needs, then do the one obvious thing (a change or a question: start Quick, as Slack does) or show the card. Start never stops at an answer. */
  async function press() {
+  if (unedited) { setNotStarted("Replace both bracketed details with a behavior and suite from your project.");return; }
   // A press that cannot start says why, in words beside the box, and keeps the text. One that is already working or already started has its own line on screen.
   const block = startBlock({ inFlight: sending.current || busy, alreadyStarted: accepted || pending !== undefined, text, tooLong, hasProject: project !== undefined, projectsLoading: page && nav === undefined && !projectsFailed, projectsFailed: page && projectsFailed, projectAllowsStart, projectRefused: projectRefused || cantStartHere, projectError, workflowFound: workflow !== undefined, workflowGone: workflowUnavailable || (projectAllowsStart && !isCode && roster.isError), heldBack: heldBack !== undefined });
   if (block !== undefined) { const words = noStartWords(block);if (words !== undefined) setNotStarted(words);return; }
@@ -342,6 +353,20 @@ const form = <Stack component="form" gap="xs" w="100%" aria-label={page ? "Give 
      disabled={locked} value={text} error={tooLong} aria-invalid={tooLong || undefined} aria-describedby={field + "-count" + (isCode && projectAllowsStart && runsLine !== undefined ? " " + field + "-runs" : "")}
      onChange={event => { setText(event.currentTarget.value);setAnswer(undefined);hinted.current = undefined;setReviewPath(undefined);setCostChange(undefined);setNotStarted(undefined);setPrompt(undefined);if (project !== undefined) setAskedFor(project); }}
      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault();void press(); } }} />
+    {publicEntry && isCode && projectAllowsStart && text === "" && !locked && <Group gap="xs" wrap="wrap">
+     <Button type="button" variant="subtle" size="compact-sm" onClick={() => {
+      setInsertedExample(true);
+      setText("Add a regression test for [existing behavior] in [test suite]. Keep the current behavior, run the suite and show which test ran.");
+      setReviewPath(undefined);setCostChange(undefined);setNotStarted(undefined);setPrompt(undefined);setAnswer(undefined);
+      if (project) setAskedFor(project);
+      promptBox.current?.focus();
+     }}>Insert an editable test request</Button>
+     <Text size="xs" c="dimmed">Replace the bracketed details. Keep secrets out of your request.</Text>
+    </Group>}
+    {publicEntry && isCode && projectAllowsStart && <Text size="xs" c="dimmed">
+     {balance !== undefined && <>Rovara AI balance at last check · {balance}. </>}
+     <a style={{ color: "var(--rv-text)", textDecoration: "underline" }} href="/docs/quickstart#cost" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>How estimates and spending work</a>
+    </Text>}
     {/* One-plan D5: Rovara's pick and why, in one line, with one switch. It replaces the Quick and Full choice. Not shown for a project the person cannot start work on. */}
     {isCode && !noProject && !cantStartHere && !projectError && <Group gap="xs" wrap="wrap" data-testid="start-path" role="group" aria-label="How Rovara will start">
      <Text size="sm" role="status" data-testid="start-path-line">{chosen === undefined && suggested === undefined ? PICK_UNSIZED_WORDS : PICK_WORDS[shownPath].line + " " + (chosen !== undefined ? PICK_CHOSEN_WORDS : PICK_WORDS[shownPath].why)}</Text>

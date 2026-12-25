@@ -39,7 +39,7 @@ export interface AppHost {
  /** S6: what Code refused in the last sign-in of this browser's join, kept on its join ticket by Cloud's server: the company, the invited address masked, and the verified address that signed in (named on a wrong-email refusal only). Undefined: nothing kept, so the page has its fixed words. */
  joinProblem?(this: void): Promise<{ kind: "mismatch" | "unverified" | "elsewhere"; companyName: string; invitedEmail: string; signedInEmail?: string } | undefined>;
  /** Where this page runs: a label for a non-production environment ("Beta"; none on production), whether the `/rovara link` Slack command is installed here, and the address of the "Request access" form when this deployment sets its own. Absent: no label, no command, the default form. */
- environment?(this: void): { label?: string; slackLinkCommand?: boolean; requestAccessUrl?: string };
+ environment?(this: void): { label?: string; slackLinkCommand?: boolean; requestAccessUrl?: string; publicEntry?: boolean; publicHelp?: boolean };
  /** Whether the server now serves a newer build of this app than the page loaded (its small `/app/version` answer, a few minutes apart). Absent on a host with no such server (desktop). Never throws: any failure is "no". */
  newerAppAvailable?(this: void): Promise<boolean>;
  /** L4-SIGNIN: which sign-in buttons Code offers (Slack, GitHub); undefined when that cannot be read, and the page then shows its one plain Sign in button. Absent on a host with one button. */

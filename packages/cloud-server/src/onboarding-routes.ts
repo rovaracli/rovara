@@ -16,9 +16,12 @@
 // into the join ticket under a key only the ticket's cookie holds (`<ticket>.<key>`), so the pending-sign-in store never keeps it readable.
 // "Sign in to join" opens it and sends `company=<id>&invite=<secret>` to Code's authorize: the only URL after the link that carries it. Cloud
 // marks the invite accepted only when Code's access answer puts the person in the invite's company AND says `joinedByInvite: true`.
+import { isPublicCompany, PUBLIC_ALLOWANCE } from "./public-access.js";
+import { recordFunnel } from "./funnel.js";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
+import { publicSetup } from "./public-setup.js";
 import { COMPANY_ID, rovaraAiAllowanceDefault, saveDefaultCompanyLimit, saveDefaultRovaraAiAllowance, type CompanyStore, type InviteRecord } from "./company-store.js";
 import type { Route, RouteAnswer } from "./routes.js";
 
@@ -88,24 +91,80 @@ export function openSecret(sealed: unknown, key: string, ticket: string): string
   }
 }
 
-async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<RouteAnswer> {
+type Context = Parameters<Route["answer"]>[0];
+const signupOpen = (context: Context) => process.env.ROVARA_PUBLIC_SIGNUP === "on" &&
+  process.env.ROVARA_PUBLIC_GRANTS === "on" && context.company?.store.publicAccess !== undefined &&
+  (context.company.rovaraAiAllowanceMicros === undefined || context.company.rovaraAiAllowanceMicros === PUBLIC_ALLOWANCE);
+const paused = refusal(503, "SIGNUP_PAUSED", "Solo signups are paused. Your invitation or access code still works.");
+const verifyGithub = refusal(403, "GITHUB_REQUIRED", "Sign in again with a verified primary GitHub email to create a solo workspace.");
+const keysOnly = (body: Record<string, unknown>, allowed: string[]) => Object.keys(body).every(key => allowed.includes(key));
+
+async function eligibility(context: Context): Promise<RouteAnswer> {
+  const reply = (state: string) => ({ status: 200, body: { state } });
+  const access = await context.client.access(context.session, { cache: false });
+  const member = companyOf(access);
+  if (member !== undefined) return reply("member");
+  if (process.env.ROVARA_PUBLIC_SIGNUP !== "on") return reply("closed");
+  const controls = context.company?.store.publicAccess;
+  if (!signupOpen(context) || !controls) return reply("paused");
+  if (access.signInMethod !== "github" || access.githubSignup !== true) return reply("verify");
+  const status = await controls.status(undefined, context.now());
+  return reply(status === "pending" ? "eligible" : status);
+}
+
+async function funding(context: Context): Promise<RouteAnswer> {
+  const member = companyOf(await context.client.access(context.session, { cache: false }));
+  if (!member || !isPublicCompany(member.companyId)) return { status: 200, body: { state: "legacy" } };
+  const { state, ownKey } = await publicSetup(context, member.companyId);
+  return { status: 200, body: { state, ownKey } };
+}
+
+// A lost create reply can leave the old companyless token behind a committed membership.
+// Refresh only after a submit. Never repeat the write, infer a grant or report an unconfirmed creation.
+async function recoverMembership(context: Context, developerId: string) {
+  try {
+    if (await context.client.renew(context.session) !== "ok") return false;
+    const fresh = await context.client.access(context.session, { cache: false });
+    return fresh.developerId === developerId && companyOf(fresh) !== undefined;
+  } catch { return false; }
+}
+
+async function createCompany(context: Context): Promise<RouteAnswer> {
   const body = context.body as Record<string, unknown> | undefined;
-  if (body === null || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).every((key) => key === "name" || key === "inviteCode")) return CREATE_WORDS.invalid;
-  const rawName = body["name"], inviteCode = body["inviteCode"];
-  if (typeof rawName !== "string" || rawName.length > 400 || typeof inviteCode !== "string" || !INVITE_CODE.test(inviteCode)) return CREATE_WORDS.invalid;
-  const name = rawName.replace(/\s+/gu, " ").trim();
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return CREATE_WORDS.invalid;
+  const github = body["mode"] === "github";
+  const rawName = body["name"], inviteCode = body["inviteCode"], requestId = body["requestId"];
+  if (typeof rawName !== "string" || rawName.length > 400) return CREATE_WORDS.invalid;
+  if (github) {
+    if (!keysOnly(body, ["mode", "name", "requestId"]) || typeof requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(requestId))
+      return refusal(400, "CONFIG_INVALID", "Check your workspace name and try again.");
+  } else if (!keysOnly(body, ["name", "inviteCode"]) || typeof inviteCode !== "string" || !INVITE_CODE.test(inviteCode)) return CREATE_WORDS.invalid;
+  const name = rawName.replace(/\s+/gu, " ").trim().normalize("NFC");
   if (name.length === 0 || Array.from(name).length > 80 || NAME_UNSAFE.test(name)) return CREATE_WORDS.invalid;
-  // One company per person (DEC 253z): Code refuses too; this spares it the call.
-  const access = await context.client.access(context.session);
+  const access = await context.client.access(context.session, { cache: false });
   if (companyOf(access) !== undefined) return CREATE_WORDS.already;
+  if (github) {
+    const controls = context.company?.store.publicAccess;
+    if (!signupOpen(context) || !controls || !context.network) return paused;
+    if (access.signInMethod !== "github" || access.githubSignup !== true) return verifyGithub;
+    const gate = await controls.network(context.network, access.developerId, String(requestId), context.session.signedInAt, context.now());
+    if (gate === "limited") return CREATE_WORDS.tooMany;
+    if (gate === "challenge") return refusal(403, "VERIFY_NETWORK", "Please confirm your GitHub sign-in before continuing.");
+    if (await controls.status(undefined, context.now()) !== "pending") return paused;
+  }
   let answer: unknown;
   try {
-    answer = await context.client.json<unknown>(context.session, COMPANY_CREATE_PATH, { method: "POST", body: { name, inviteCode } });
+    answer = await context.client.json<unknown>(context.session, COMPANY_CREATE_PATH, { method: "POST", body: github ? { mode: "github", name, requestId } : { name, inviteCode } });
   } catch (error) {
+    if (github && error instanceof CodeError && (error.status === 409 || error.status >= 500)) {
+      const member = await recoverMembership(context, access.developerId);
+      if (member && !isCodeOutcomeUnknown(error)) return CREATE_WORDS.already;
+    }
     if (isCodeOutcomeUnknown(error)) return { status: error.status, body: error.body };
     if (!(error instanceof CodeError)) throw error;
     // Code's own words never pass through: each outcome has Cloud's fixed answer.
-    if (error.status === 403) return CREATE_WORDS.badCode;
+    if (error.status === 403) return github ? verifyGithub : CREATE_WORDS.badCode;
     if (error.status === 409) return CREATE_WORDS.already;
     if (error.status === 429) return CREATE_WORDS.tooMany;
     if (error.status === 404 || error.status === 405 || error.status === 501) return CREATE_WORDS.notYet;
@@ -113,12 +172,14 @@ async function createCompany(context: Parameters<Route["answer"]>[0]): Promise<R
   }
   const made = companyOf({ ...access, ...(answer !== null && typeof answer === "object" ? answer as Record<string, unknown> : {}) });
   if (made === undefined || made.companyRole !== "owner") return CREATE_WORDS.failed;
+  if (github && !made.companyId.startsWith("org_plg1")) return CREATE_WORDS.failed;
+  recordFunnel("workspace_created", { company: made.companyId, outcome: github ? "public" : "code" });
   console.log(JSON.stringify({ event: "cloud.company_created", companyId: made.companyId, developerId: access.developerId }));
   if (context.company !== undefined) {
     await saveDefaultCompanyLimit(context.company.store, made.companyId, access.developerId, context.now());
     // AI-ALLOWANCE 1214: a new company's one-time Rovara AI allowance (the install's default). Only here: a company made before this has none, and nothing backfills one.
     const allowance = context.company.rovaraAiAllowanceMicros === undefined ? rovaraAiAllowanceDefault(undefined) : context.company.rovaraAiAllowanceMicros ?? undefined;
-    await saveDefaultRovaraAiAllowance(context.company.store, made.companyId, allowance, context.now());
+    if (!isPublicCompany(made.companyId)) await saveDefaultRovaraAiAllowance(context.company.store, made.companyId, allowance, context.now());
   }
   // The sign-in Cloud holds was made with no company. Code moves such a sign-in into the person's new company when it renews it (Code API 1.42), so renew it now and read the access
   // check again: the person goes on with no second sign-in. A Code that does not (an older one ends the sign-in at the renewal), a busy or failed renewal, or an answer that still
@@ -138,5 +199,7 @@ async function carriesCompany(context: Parameters<Route["answer"]>[0], companyId
 }
 
 export const ONBOARDING_ROUTES: Route[] = [
+  { method: "GET", path: /^\/companies\/eligibility$/u, answer: eligibility },
+  { method: "GET", path: /^\/companies\/funding$/u, answer: funding },
   { method: "POST", path: /^\/companies$/u, answer: createCompany },
 ];

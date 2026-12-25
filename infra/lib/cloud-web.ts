@@ -87,6 +87,9 @@ export const CLOUD_CUSTOM_DOMAIN_REDIRECT_CODE = [
   "function handler(event) {",
   "  var target = \"${Target}\";",
   "  var request = event.request;",
+  // Never forward a viewer-supplied identity. This origin accepts signed CloudFront requests only.
+  "  delete request.headers['x-rovara-viewer-ip'];",
+  "  if (event.viewer && event.viewer.ip && request.uri === '/v1/web/companies') request.headers['x-rovara-viewer-ip'] = { value: event.viewer.ip };",
   "  var host = request.headers.host ? request.headers.host.value : \"\";",
   "  if (target === \"\" || host === target) return request;",
   "  var parts = [];",
@@ -128,9 +131,11 @@ export const BEDROCK_ROLE_TEMPLATE_URL = "https://raw.githubusercontent.com/Prep
  *   PRESENCE# who is viewing: a heartbeat written, the partition read (Query)
  *   AUDIT#    the company audit record (#50): written once, a month's partition read (Query); never updated or deleted
  *   AUDITID#  an audit record's id marker: written once (the same transaction), never read or changed
- * and Query on the startedBy index (STARTED#<developer id>), which holds only META items the SESSION# rights already read.
+ *   FUNNEL#  consented events by opaque event ID, with a daily partition on the shared index
+ * and Query on the startedBy index (STARTED#<developer id> and FUNNEL#<day>).
  */
 export const CLOUD_WEB_TABLE_ACCESS: ReadonlyArray<{ readonly prefix: string; readonly actions: readonly string[] }> = [
+  { prefix: "FUNNEL#", actions: ["dynamodb:GetItem", "dynamodb:PutItem"] },
   { prefix: "SIGNIN#", actions: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"] },
   { prefix: "PENDING#", actions: ["dynamodb:PutItem", "dynamodb:DeleteItem"] },
   { prefix: "SESSION#", actions: ["dynamodb:PutItem", "dynamodb:Query"] },
@@ -245,7 +250,20 @@ export class CloudWebStack extends Stack {
 
     const originParameter = `${settings}web/origin`;
     const logGroup = new logs.LogGroup(this, "Logs", { retention: logs.RetentionDays.THREE_MONTHS, removalPolicy: RemovalPolicy.RETAIN });
+    const flag = (id: string) => new CfnParameter(this, id, {
+      type: "String", default: "off", allowedValues: ["off", "on"],
+    }).valueAsString;
     const environment = {
+      ROVARA_PUBLIC_SIGNUP: flag("RovaraPublicSignup"),
+      ROVARA_PUBLIC_GRANTS: flag("RovaraPublicGrants"),
+      ROVARA_FUNNEL: flag("RovaraFunnel"),
+      ROVARA_FUNNEL_PILOTS: new CfnParameter(this, "RovaraFunnelPilots", {
+        type: "String", default: "", noEcho: true, maxLength: 900,
+        allowedPattern: "^((org_[0-9a-z]{20}:[a-f0-9]{64})(,org_[0-9a-z]{20}:[a-f0-9]{64}){0,9})?$",
+      }).valueAsString,
+      ROVARA_SUPPORT_EMAIL: new CfnParameter(this, "RovaraSupportEmail", {
+        type: "String", default: "", allowedPattern: "^([A-Za-z0-9._+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,63})?$",
+      }).valueAsString,
       ROVARA_CODE_URL: codeUrl.valueAsString,
       ROVARA_CLIENT_ID: CLOUD_APP_CLIENT_ID,
       ROVARA_SCOPES: CLOUD_APP_SCOPES.join(" "),
@@ -288,7 +306,7 @@ export class CloudWebStack extends Stack {
           commandHooks: {
             beforeBundling: () => [],
             beforeInstall: () => [],
-            afterBundling: (_input: string, output: string) => [`mkdir -p ${output}/${CLOUD_WEB_SHELL_DIRECTORY}`, `cp ${join(appDirectory, "index.html")} ${output}/${CLOUD_WEB_SHELL_DIRECTORY}/index.html`],
+            afterBundling: (_input: string, output: string) => [`mkdir -p ${output}/${CLOUD_WEB_SHELL_DIRECTORY}`, `cp "${join(appDirectory, "index.html")}" "${output}/${CLOUD_WEB_SHELL_DIRECTORY}/index.html"`],
           },
         },
       });

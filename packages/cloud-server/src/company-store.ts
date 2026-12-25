@@ -5,6 +5,7 @@
 // Every record carries its company, every read checks it, and nothing is ever addressed by an id alone across companies: an invite's
 // bearer token finds the invite, and the route then checks the invite's company against the person's. `LocalCompanyStore` (memory) and
 // `DynamoCompanyStore` (company-dynamo.ts) meet the same tests (tests/unit/company-store.test.ts).
+import type { PublicAccess } from "./public-access.js";
 import { POLICY_HOOK_PATTERNS, type CompanyRules, type CompanyRulesReader, type PolicyHookInstalls, type PublicJwk } from "./policy-hook.js";
 import { COMPANY_MONTHLY_DEFAULT_USD_MICROS, defaultCompanySettings, hookRulesOf, plainObject, validateCompanySettings, type CompanyBudgets, type CompanySettings } from "./company-settings.js";
 
@@ -233,6 +234,7 @@ export const validKeyTest = (value: unknown): value is KeyTest => typeof value =
 export const KEY_TEST_PROJECT = /^[a-z][a-z0-9-]{0,62}$/u;
 
 export interface CompanyStore {
+  readonly publicAccess?: PublicAccess;
   /** The last key test of each provider on a project (AI-SETTINGS-BUILD-1202), by provider. Rows that do not read as this company's are left out. */
   keyTests(companyId: string, project: string): Promise<Partial<Record<KeyTestProvider, KeyTest>>>;
   /** Records the last key test of one provider on a project: one write, replacing the earlier one. */

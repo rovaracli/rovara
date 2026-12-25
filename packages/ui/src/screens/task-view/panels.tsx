@@ -1,6 +1,9 @@
 // ONE-PLAN 1210 (PLAN.md 7.6 and Appendix C.4): the task page's four tabs. Change first (what was asked, what changed, large before and after pictures, then the files, in the app with GitHub as the
 // fallback), then Proof (requirements with their evidence, checks with passes folded and failures open, and the honest "Not checked" list), the Plan, and Activity last (screens/task-view/activity.tsx: the step lines, or the full live stream).
 // Everything is drawn from Code's task view, except what the view points at: the plan document, the diff pages and the activity steps, each read through its existing route.
+import { candidateOf, useProofReceipts } from "./proof-visibility.js";
+import { useEnvironment } from "../../environment.js";
+import { trackFunnel } from "../../funnel.js";
 import { useState, type ReactNode } from "react";
 import { Anchor, Box, Flex, Stack, Text } from "@mantine/core";
 import type { OneTaskView, ProofCheck, ProofSummary } from "@agentx/contracts/web";
@@ -61,13 +64,17 @@ export function ChangePanel({ view, sessionId, onPicture }: { view: OneTaskView;
 }
 
 /** One check: its plain name and result; the reason and the command behind a fold, the log a link. */
-function CheckRow({ check, taskId }: { check: ProofCheck; taskId: string }) {
+function CheckRow({ check, taskId, index, revision }: { revision?: string | undefined; index: number; check: ProofCheck; taskId: string }) {
  const link = useSafeLink(taskId), log = link(check.link);
- return <Flex component="li" wrap="wrap" align="baseline" rowGap={4} columnGap={12} py={6} style={{ borderBottom: RULE }} data-result={check.result}>
+ return <Flex component="li" wrap="wrap" align="baseline" rowGap={4} columnGap={12} py={6} style={{ borderBottom: RULE }} data-proof-row={index} data-result={check.result}>
   <Box component="span" flex="2 1 0" miw={120} style={{ overflowWrap: "anywhere" }}><VisibleText text={check.name} /></Box>
   <Text span inherit fw={600} w={120} flex="none" c={check.result === "fail" ? "var(--rv-status-failed)" : check.result === "pass" ? "var(--rv-status-done)" : "var(--rv-text)"}>{CHECK_WORDS[check.result]}</Text>
   <Text span inherit c="dimmed" flex="2 1 0" miw={120}>{check.reason !== undefined && <VisibleText text={check.reason} />}</Text>
   <Box component="span" w={56} flex="none">{log !== undefined && <Anchor href={log} {...ext}>log ↗</Anchor>}</Box>
+  {revision && check.command === undefined && (check.result === "pass" || check.result === "fail") && <Box component="details" w="100%">
+   <Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>View check details</Text>
+   <Text size="xs">Candidate <code>{revision}</code> · {CHECK_WORDS[check.result]}. GitHub CI is reported separately.</Text>
+  </Box>}
   {check.command !== undefined && <Box component="details" w="100%"><Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>Command</Text><Text inherit component="code" display="block" ff="monospace" p="6px 8px" bg="var(--rv-bg-sunken)" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", borderRadius: 4 }}><VisibleText text={check.command} /></Text></Box>}
  </Flex>;
 }
@@ -81,7 +88,8 @@ function RequirementResult({ requirement }: { requirement: ProofSummary["require
 }
 
 /** The Proof tab, top to bottom (mocks 06, 09, 11): the summary box (one sentence of counts, four figures, each requirement with its state and its reason), the before and after pictures large, the checks, what is not covered. */
-export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTaskView; presser: Presser; onWords: () => void; onPicture: (index: number) => void }) {
+export function ProofPanel({ view, presser, onWords, onPicture, sessionId }: { sessionId?: string | undefined; view: OneTaskView; presser: Presser; onWords: () => void; onPicture: (index: number) => void }) {
+ const receiptRoot = useProofReceipts(view, sessionId), { publicEntry, publicHelp } = useEnvironment(), revision = publicEntry ? candidateOf(view) : undefined;
  const proof: ProofSummary = view.proof, link = useSafeLink(view.id), phone = useBelow(640), narrow = useBelow(900);
  const trouble = proof.checks.filter(check => check.result !== "pass"), passed = proof.checks.filter(check => check.result === "pass");
  const promptChecks = proofChecksOf(proof), summary = proofSummaryWords(proof), figures = proofFigures(proof, view.prs), rows = proof.requirements.map((item, index) => ({ item, number: requirementNumber(item, index) }));
@@ -97,7 +105,8 @@ export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTas
   <Stack gap={2}><RequirementResult requirement={row.item} />{requirementNotes(row.item).map((note, at) => <Text key={at} size="xs" c="dimmed" data-testid="proof-requirement-note"><VisibleText text={note} /></Text>)}</Stack>
   <Stack gap={2}>{row.item.evidence.length === 0 ? <Text span inherit c="dimmed">None</Text> : row.item.evidence.map((evidence, at) => { const href = link(evidence.link);return <span key={at}>{href === undefined ? <VisibleText text={evidence.label} /> : <Anchor href={href} {...ext}><VisibleText text={evidence.label} /></Anchor>}</span>; })}</Stack>
  </ReqRow>;
- return <Stack gap={16} pt={12} data-testid="task-view-proof">
+ return <Stack ref={receiptRoot} gap={16} pt={12} data-testid="task-view-proof">
+  {revision && <Text size="sm">Checked candidate <code>{revision}</code></Text>}
   <Stack component="section" gap={12} p={phone ? 12 : "16px 20px"} bg="var(--rv-bg-raised)" bd={RULE} bdrs="md" aria-label="Proof summary" data-testid="proof-summary">
    <Text component="h3" fz={15} fw={600} lh={1.4} data-testid={summary !== undefined ? "proof-summary-words" : undefined}>{summary ?? (proof.requirements.length === 0 ? "Nothing is proven yet." : "")}</Text>
    {proof.summary !== undefined ? <Text inherit component="p" c="dimmed" data-testid="proof-safe"><VisibleText text={[proof.summary.safe, proof.summary.changed].filter(part => part !== undefined).join(" ")} /></Text>
@@ -119,9 +128,10 @@ export function ProofPanel({ view, presser, onWords, onPicture }: { view: OneTas
   {promptChecks !== undefined && <PromptChecksProof checks={promptChecks} project={view.project.name} actions={[view.stop?.action, view.action, ...view.secondary].filter((action): action is NonNullable<typeof action> => action !== undefined)} presser={presser} onWords={onWords} />}
   <H3 note={`${checkCounts(proof.checks)}${proof.checks.length > 0 ? ". Commands are folded." : ""}`}>Checks</H3>
   {proof.checks.length === 0 ? <Text inherit component="p" c="dimmed">No checks have run yet.</Text> : <>
-   {trouble.length > 0 && <Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{trouble.map((check, index) => <CheckRow key={index} check={check} taskId={view.id} />)}</Box>}
-   {passed.length > 0 && <details><Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>Passed checks ({passed.length})</Text><Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{passed.map((check, index) => <CheckRow key={index} check={check} taskId={view.id} />)}</Box></details>}
+   {trouble.length > 0 && <Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{trouble.map((check, index) => <CheckRow key={index} index={proof.checks.indexOf(check)} revision={revision} check={check} taskId={view.id} />)}</Box>}
+   {passed.length > 0 && <details><Text component="summary" size="xs" c="dimmed" mih={24} style={{ cursor: "pointer" }}>Passed checks ({passed.length})</Text><Box component="ul" m={0} p={0} fz="xs" style={{ listStyle: "none" }}>{passed.map((check, index) => <CheckRow key={index} index={proof.checks.indexOf(check)} revision={revision} check={check} taskId={view.id} />)}</Box></details>}
   </>}
+  {publicHelp && <Anchor size="sm" href="/docs/quickstart#proof" onClick={() => trackFunnel("support_opened")}>Get help reading Proof</Anchor>}
   <H3>Not covered</H3>
   {proof.notChecked.length === 0 ? <Text inherit component="p" c="dimmed">Nothing left unchecked was recorded.</Text> : <Gaps lines={proof.notChecked.map(gap => <>
    <VisibleText text={gap.what} /> <Text span inherit c="dimmed">(<VisibleText text={gap.why} />)</Text>

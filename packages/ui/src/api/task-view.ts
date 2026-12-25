@@ -4,9 +4,11 @@
 // An answer that is final is not asked again: 404 (Cloud has no such session: the address may name Code's own session, which the page then opens), 401 or 403 (the person may not see the task), and 501 NOT_ON_CODE_YET (this Rovara
 // Code does not serve the view: the page says so honestly and offers to try again; Cloud's earlier task page is gone, W1211 D1). Any other failure of the FIRST read (a 500, a 502, a timeout, a lost connection) is tried again 3 times
 // with a growing wait, and if it still fails the page says it could not read the task and offers to try again.
+import { keepProofReceipts } from "../screens/task-view/proof-visibility.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { useEnvironment } from "../environment.js";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
@@ -38,6 +40,7 @@ export async function readTaskView(host: AppHost, sessionId: string, shown: OneT
  const body = response.body, raw = typeof body === "object" && body !== null && "view" in body ? body.view : body;
  const view = parseTaskView(raw);
  if (view === undefined) throw new ApiError(502, "INVALID_RESPONSE", "Rovara returned an unreadable task.");
+ keepProofReceipts(view, body, raw);
  const tag = tagOf(body);
  if (tag !== undefined) tags.set(view, tag);
  return view;
@@ -60,9 +63,11 @@ export type TaskViewRead = { state: "loading" } | { state: "missing" } | { state
 
 /** The task view of a session, kept fresh. `missing`: Cloud has no such session; `refused`: the person may not see it; `unreadable`: Code does not serve the view (`notServed`), or the first read still failed after its retries. */
 export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
- const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId);
+ const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId), { publicEntry } = useEnvironment();
  const read = useQuery({
   queryKey: key, staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  // Public entry keeps a view's proof receipts by the view object itself, so each answer must stay the object that was read. With the public signup switch off an unchanged answer keeps the same view, as it always did.
+  ...(publicEntry ? { structuralSharing: false as const } : {}),
   // The first read (no view held yet) is tried again 3 times with a growing wait, unless Code answered that it does not serve the view. A later poll keeps its earlier rule: twice, and not for an answer that is final.
   retry: (count, error) => client.getQueryData(key) === undefined ? count < VIEW_FIRST_READ_RETRIES && !viewNotServed(error) : count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503),
   retryDelay: attempt => client.getQueryData(key) === undefined ? VIEW_FIRST_READ_BACKOFF_MS[Math.min(attempt, VIEW_FIRST_READ_BACKOFF_MS.length - 1)]! : Math.min(1_000 * 2 ** attempt, 30_000),

@@ -28,8 +28,17 @@ const ofType = (t: Json, type: string) => Object.entries(t.Resources).filter(([,
 type Field = { value: string; multiValue?: Array<{ value: string }> };
 type Request = { method: string; uri: string; querystring: Record<string, Field>; headers: Record<string, Field> };
 /** The function as CloudFront runs it, with ${Target} filled in the way Fn::Sub fills it. */
-const handlerFor = (target: string) => runInNewContext(`${CLOUD_CUSTOM_DOMAIN_REDIRECT_CODE.replace("${Target}", target)}\nhandler;`, {}) as (event: { request: Request }) => unknown;
+const handlerFor = (target: string) => runInNewContext(`${CLOUD_CUSTOM_DOMAIN_REDIRECT_CODE.replace("${Target}", target)}\nhandler;`, {}) as (event: { request: Request; viewer?: { ip: string } }) => unknown;
 const request = (host: string | undefined, uri = "/app", querystring: Record<string, Field> = {}, method = "GET"): Request => ({ method, uri, querystring, headers: host === undefined ? {} : { host: { value: host } } });
+
+it("overwrites network identity only on company creation and strips injected headers everywhere else", () => {
+  for (const uri of ["/v1/web/companies", "/v1/web/companies/funding", "/app"]) {
+    const r = request("app.rovara.dev", uri, {}, "POST");
+    r.headers["x-rovara-viewer-ip"] = { value: "untrusted" };
+    const answer = handlerFor("app.rovara.dev")({ request: r, viewer: { ip: "192.0.2.1" } }) as Request;
+    expect(answer.headers["x-rovara-viewer-ip"]?.value).toBe(uri === "/v1/web/companies" ? "192.0.2.1" : undefined);
+  }
+});
 
 describe("Cloud web: its own name (CustomDomainName)", () => {
   const t = synth();
