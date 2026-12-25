@@ -1,4 +1,4 @@
-import { ActionIcon, Anchor, Box, Group } from "@mantine/core";
+import { ActionIcon, Anchor, Box, Group, VisuallyHidden } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Search } from "lucide-react";
 import { MantineDesktopArea } from "../../design/MantineDesktopArea.js";
@@ -40,6 +40,7 @@ const isRunning = (row: WorkRow) => isStarting(row) || (row.group === "run" && r
 const isWaiting = (row: WorkRow) => waitsInLine(row.task);
 const inFilter = (filter: string, row: WorkRow) => (filter === "running" ? isRunning(row) : filter === "waiting" ? isWaiting(row) : filter === "needs-you" ? statusOf(row) === "needs_you" : filter === "waiting-on" ? statusOf(row) === "waiting" : filter === "stopped" ? statusOf(row) === "stopped" : filter === "finished" ? row.group === "done" : true);
 
+const LOADING_WORDS = "Loading your tasks.", LOADED_WORDS = "Your tasks have loaded.";
 /** A tab's count. While Code has more tasks than are loaded no count is the total: "33 or more" says so in words ("33+" read oddly, and "0+" said nothing), and a tab with none loaded shows no number (G1204-97). */
 export const tabCount = (loaded: number, more: boolean): string | undefined => !more ? String(loaded) : loaded === 0 ? undefined : `${String(loaded)} or more`;
 
@@ -93,7 +94,9 @@ function WorkPreviewContent() {
  const updated = tasksFresh && tasks.dataUpdatedAt > 0 ? updatedWords(new Date(tasks.dataUpdatedAt).toISOString(), now) : "";
  const shown = visible.length + visibleBatches.length, all = rows.length + batches.length, startingCount = rows.filter(isStarting).length, emptyWaiting = filter === "waiting" && search === "";
  const summary = [counted ? (hasMore ? (shown === all ? `Showing ${String(all)} ${all === 1 ? "task" : "tasks"}, more available` : `${String(shown)} of ${String(all)} loaded tasks shown, more available`) : shown === all ? `${String(all)} ${all === 1 ? "task" : "tasks"} shown` : `${String(shown)} of ${String(all)} tasks shown`) : "", updated].filter(part => part !== "").join(" · ");
- const listBody = tasks.isPending || (decisions.isPending && !tasks.isError) ? <Skeleton label="Loading your work" />
+ // The list draws only when both reads are in (a row's words and order can change once the decisions arrive, so it is not drawn without them). 12-25: a screen reader hears that it is loading, and when it is done.
+ const loading = tasks.isPending || (decisions.isPending && !tasks.isError), said = loading ? LOADING_WORDS : LOADED_WORDS;
+ const listBody = loading ? <Skeleton label="Loading your work" />
   : error !== undefined && keptTasks.data === undefined ? <ErrorBlock live="alert" testId="load-error" title={error instanceof ApiError && error.status === 501 ? "Work isn't available yet." : "Rovara couldn't load your tasks."} onRetry={() => { void tasks.refetch(); }} refCode="WORK-LIST-UNREAD" todo={readFailureTodo(error)}><VisibleText text={routeUnavailable ? "The Work page is not available on this installation. This does not stop existing tasks. Contact your Rovara administrator." : readFailureWords(error, "The work list could not be refreshed. This read failure does not stop the tasks.")} /></ErrorBlock>
   : rows.length === 0 && batches.length === 0 ? <QueueEmpty testId="work-empty" title="No work yet">Start a task from a project and it shows up here.</QueueEmpty>
   : visible.length === 0 && visibleBatches.length === 0 ? <section className="rv-qp-empty" role="status" data-testid={emptyWaiting ? "work-empty-tab" : undefined}>{emptyWaiting
@@ -113,7 +116,8 @@ function WorkPreviewContent() {
   {narrow && searchExpanded && searchField}
  </div>;
  return <QueueLayout page="work" heading={headingContent} preview={peek} widePreview={shownBatch !== undefined} detailOpen={wanted !== null && !tasks.isError}>
-  <section aria-label="Work list">
+  <section aria-label="Work list" aria-busy={loading}>
+   <VisuallyHidden role="status" aria-live="polite" data-testid="work-loading-live">{said}</VisuallyHidden>
    {(decisions.isError || involved.isError || inboxFailed || (inbox.isSuccess && inbox.data.unavailable.length > 0)) && !tasks.isPending && <div className="rv-qp-notes">
     {decisions.isError && !tasks.isError && <ErrorBlock testId="decisions-unavailable" title="Rovara couldn't read your decisions." retryLabel="Reload decisions" onRetry={() => { void decisions.refetch(); }} refCode="WORK-DECISIONS-UNREAD" todo={readFailureTodo(decisions.error)}><VisibleText text={readFailureWords(decisions.error, "Decisions couldn't be loaded.")} /> This is not a confirmed empty queue.</ErrorBlock>}
     {involved.isError && <QuietNote testId="involved-unavailable" actionLabel="Load shared tasks again" onAction={() => { void involved.refetch(); }}>Tasks you're involved in couldn't be loaded. The rest of the list is incomplete.</QuietNote>}
