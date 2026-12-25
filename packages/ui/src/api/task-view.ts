@@ -8,6 +8,7 @@ import { keepProofReceipts } from "../screens/task-view/proof-visibility.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { parseTaskView, type OneTaskView } from "@agentx/contracts/web";
+import { useEnvironment } from "../environment.js";
 import { useAppHost, type AppHost } from "../host.js";
 import { createApiClient } from "./client.js";
 import { ApiError } from "./errors.js";
@@ -62,9 +63,11 @@ export type TaskViewRead = { state: "loading" } | { state: "missing" } | { state
 
 /** The task view of a session, kept fresh. `missing`: Cloud has no such session; `refused`: the person may not see it; `unreadable`: Code does not serve the view (`notServed`), or the first read still failed after its retries. */
 export function useTaskView(sessionId: string, visible: boolean): TaskViewRead {
- const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId);
+ const host = useAppHost(), client = useQueryClient(), key = taskViewKey(sessionId), { publicEntry } = useEnvironment();
  const read = useQuery({
-  queryKey: key, structuralSharing: false, staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  queryKey: key, staleTime: 0, refetchOnWindowFocus: false, refetchIntervalInBackground: true,
+  // Public entry keeps a view's proof receipts by the view object itself, so each answer must stay the object that was read. With the public signup switch off an unchanged answer keeps the same view, as it always did.
+  ...(publicEntry ? { structuralSharing: false as const } : {}),
   // The first read (no view held yet) is tried again 3 times with a growing wait, unless Code answered that it does not serve the view. A later poll keeps its earlier rule: twice, and not for an answer that is final.
   retry: (count, error) => client.getQueryData(key) === undefined ? count < VIEW_FIRST_READ_RETRIES && !viewNotServed(error) : count < 2 && !(error instanceof ApiError && error.status >= 400 && error.status < 600 && error.status !== 429 && error.status !== 503),
   retryDelay: attempt => client.getQueryData(key) === undefined ? VIEW_FIRST_READ_BACKOFF_MS[Math.min(attempt, VIEW_FIRST_READ_BACKOFF_MS.length - 1)]! : Math.min(1_000 * 2 ** attempt, 30_000),

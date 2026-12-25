@@ -17,7 +17,8 @@ import { SignInChoices } from "../../packages/ui/src/screens/signed-out/SignInCh
 import { AllowanceBannerView } from "../../packages/ui/src/shell/AllowanceBanner.js";
 import { ProjectScreen } from "../../packages/ui/src/screens/project/ProjectScreen.js";
 import { TaskViewPage } from "../../packages/ui/src/screens/task-view/TaskViewPage.js";
-import { keepProofReceipts } from "../../packages/ui/src/screens/task-view/proof-visibility.js";
+import { candidateOf, keepProofReceipts } from "../../packages/ui/src/screens/task-view/proof-visibility.js";
+import { useTaskView } from "../../packages/ui/src/api/task-view.js";
 import { TRIAL_USED } from "../../packages/ui/src/screens/onboarding/steps/GithubConnectResult.js";
 import { VIEWS } from "./support/task-view-fixtures.js";
 import { fakeHost } from "./support/fake-host.js";
@@ -270,5 +271,30 @@ describe("row 12: the 80% allowance banner", () => {
   const help = banner("help");
   expect(screen.getByRole("link", { name: "Get help with spending" })).toBeTruthy();
   help.close();
+ });
+});
+
+describe("the task page's poll", () => {
+ /** A Code that sends no tag answers the whole view every time, so each poll is a full read with the same words. */
+ const twoReads = async (mode: Switch) => {
+  const seen: OneTaskView[] = [];
+  let refresh = (): void => { throw new Error("not ready"); };
+  const Probe = () => { const read = useTaskView("ses_" + "a".repeat(20), true); if (read.state === "ready") { seen.push(read.view); refresh = read.refresh; } return null; };
+  const f = mount(h(Probe), mode, () => ({ status: 200, body: { view: structuredClone({ ...VIEWS["ready-to-merge"], checked: { candidate: "ab".repeat(32) } }) } }));
+  await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+  refresh();
+  await waitFor(() => expect(f.request.mock.calls.length).toBeGreaterThan(1));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  f.close();
+  return { first: seen[0]!, last: seen.at(-1)! };
+ };
+ it("off: an unchanged answer keeps the same view, so nothing below it is drawn again", async () => {
+  const { first, last } = await twoReads("off");
+  expect(last).toBe(first);
+ });
+ it("on: each answer is its own view, which still names the revision its proof was read with", async () => {
+  const { first, last } = await twoReads("on");
+  expect(last).not.toBe(first);
+  expect(candidateOf(last)).toBe("ab".repeat(6));
  });
 });
