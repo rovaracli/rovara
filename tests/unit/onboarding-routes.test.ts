@@ -44,7 +44,7 @@ function world() {
   const store = new LocalCompanyStore();
   const logs: Array<Record<string, unknown>> = [];
   const handler = createCloudHandler({
-    client, store: sessions, org: { orgId: "rovara", name: "Rovara", plan: "cloud" }, callbackPath: "/callback", secureCookies: true, work: new LocalWorkSessionStore(), origin: ORIGIN,
+    client, store: sessions, publicSignupKey: "test", org: { orgId: "rovara", name: "Rovara", plan: "cloud" }, callbackPath: "/callback", secureCookies: true, work: new LocalWorkSessionStore(), origin: ORIGIN,
     company: { store }, now: () => new Date(clock), log: (event) => { logs.push(event); },
   });
   const raw = async (method: string, target: string, headers: Record<string, string> = {}, body?: string) => {
@@ -64,7 +64,7 @@ function world() {
     return id;
   };
   const api = async (cookie: string, method: string, path: string, body?: unknown, csrf = "csrf-nova") => {
-    const answer = await raw(method, `/v1/web${path}`, { cookie: `rovara_cloud_session=${cookie}`, "x-rovara-csrf": csrf, "content-type": "application/json" }, body === undefined ? undefined : JSON.stringify(body));
+    const answer = await raw(method, `/v1/web${path}`, { cookie: `rovara_cloud_session=${cookie}`, "x-rovara-viewer-ip": "192.0.2.7", "x-rovara-csrf": csrf, "content-type": "application/json" }, body === undefined ? undefined : JSON.stringify(body));
     return { status: answer.status, body: JSON.parse(answer.body) as Record<string, unknown> & { error?: { code: string; message: string } } };
   };
   /** A pending invite to company `companyId`, as the invite route keeps it once Code took the pre-approval. Answers the link's token. */
@@ -752,5 +752,43 @@ describe("joining with Code's invite secret (DEC 254h)", () => {
     const { LINK_TOKEN } = await import("../../packages/cloud-server/src/onboarding-routes.js");
     expect(LINK_TOKEN.source).toBe(INVITE_LINK_TOKEN.source);
     expect(LINK_TOKEN.flags).toBe(INVITE_LINK_TOKEN.flags);
+  });
+});
+
+describe("self-service through the authenticated API", () => {
+  it("requires server eligibility, trusted network, open capacity and one explicit request with no browser identity", async () => {
+    const w = world();
+    const request = { name: "My workspace", mode: "github", requestId: randomUUID() };
+    const cookie = await w.signIn();
+    const create = () => w.api(cookie, "POST", "/companies", request);
+    const check = () => w.api(cookie, "GET", "/companies/eligibility");
+    const network = vi.fn().mockResolvedValue("ok"), status = vi.fn().mockResolvedValue("pending");
+    const cid = "org_plg1aaaaaaaaaaaaaaaa";
+    Object.assign(w.store, { publicAccess: { network, status } });
+    vi.stubEnv("ROVARA_PUBLIC_SIGNUP", "off");
+    try {
+      expect((await check()).body).toEqual({ state: "closed" });
+      expect((await create()).status).toBe(503);
+      vi.stubEnv("ROVARA_PUBLIC_SIGNUP", "on");
+      vi.stubEnv("ROVARA_PUBLIC_GRANTS", "on");
+      w.setCompany({ signInMethod: "slack", githubSignup: true });
+      expect((await check()).body).toEqual({ state: "verify" });
+      expect((await create()).status).toBe(403);
+      w.setCompany({ signInMethod: "github", githubSignup: true });
+      expect((await check()).body).toEqual({ state: "eligible" });
+      expect((await w.api(cookie, "POST", "/companies", { ...request, githubUserId: 1 })).status).toBe(400);
+      expect((await w.api(cookie, "POST", "/companies", { ...request, inviteCode: "operator-code" })).status).toBe(400);
+      network.mockResolvedValueOnce("challenge").mockResolvedValueOnce("limited");
+      expect((await create()).body.error?.code).toBe("VERIFY_NETWORK");
+      expect((await create()).status).toBe(429);
+      status.mockResolvedValueOnce("capacity");
+      expect((await create()).status).toBe(503);
+      expect(w.calls.some(c => c.path === "/v1/dev/company")).toBe(false);
+      w.setCreate(() => respond(200, { companyId: cid, companyRole: "owner" }));
+      expect((await create()).body).toMatchObject({ companyId: cid });
+      expect(w.calls.filter(c => c.path === "/v1/dev/company").map(c => c.body)).toEqual([request]);
+      expect(await w.store.rovaraAiAllowance(cid)).toBeUndefined();
+      expect(network.mock.calls[0]?.[0]).toMatch(/^[a-f0-9]{64}$/u);
+    } finally { vi.unstubAllEnvs(); }
   });
 });

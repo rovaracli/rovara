@@ -21,6 +21,8 @@
 import { createHash } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError } from "./code-client.js";
 import { engineRefusal } from "./engine-text.js";
+import { isPublicCompany } from "./public-access.js";
+import { explicitAgentChoice } from "./company-store.js";
 import { companyCaller, refused } from "./company-caller.js";
 import type { Route, RouteAnswer, RouteContext } from "./routes.js";
 import type { CodeSession } from "./sessions.js";
@@ -188,12 +190,24 @@ export async function createProjects(context: RouteContext): Promise<RouteAnswer
   if (input === undefined) return PICKER_WORDS.badBody;
   const who = await companyCaller(context);
   if (refused(who)) return who;
+  if (isPublicCompany(who.companyId)) {
+    if (input.repositories.length !== 1 || input.separate || input.wikiAuto === true) return PICKER_WORDS.badBody;
+    input.wikiAuto = false;
+  }
   const digest = digestOf(input);
   const earlier = context.session.created?.[input.requestId];
   if (earlier !== undefined && earlier.digest !== undefined) {
     if (earlier.digest !== digest) return PICKER_WORDS.sameIdOtherBody;
     if (input.separate) return earlier.results === undefined ? PICKER_WORDS.sameIdOtherBody : { status: 200, body: { duplicate: true, results: earlier.results } };
     return { status: 200, body: { duplicate: true, project: { definition: { name: earlier.name }, registeredAt: earlier.at } } };
+  }
+  if (isPublicCompany(who.companyId)) {
+    const store = context.company?.store;
+    const state = await store?.publicAccess?.status(who.companyId, context.now());
+    const source = explicitAgentChoice(await store?.agentAi(who.companyId))?.source;
+    if (state !== "granted" && !((state === "used" || state === "byok") && source !== undefined && source !== "rovara")) {
+      return refusal(403, "TRIAL_LOCKED", "Confirm GitHub and your workspace AI source before starting setup.");
+    }
   }
   const at = context.now().toISOString();
   try {

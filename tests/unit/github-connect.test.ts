@@ -3,7 +3,7 @@
 // cookie set at connect, for the same sign-in, the same person and the same state, once; refusals are Code's fixed sentences; nothing
 // GitHub or Code sent as a secret (state, code, ticket) reaches a log, a page or a URL. Two companies throughout.
 import { createHash, randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CodeClient, GITHUB_CALLBACK_PATH, type CompanyStore, GITHUB_WORDS, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CloudRequest, type PendingSignIn,
 } from "../../packages/cloud-server/src/index.js";
@@ -645,4 +645,23 @@ describe("nothing secret leaks", () => {
     const rows = JSON.stringify(w.pendingWrites.map(([key, row]) => [key, { ...row, github: { ...row.github, result: undefined } }]));
     for (const value of secrets.filter((value) => value !== ticketRow!.ticket)) expect(rows).not.toContain(value);
   });
+});
+
+it.each([true, false])("checks the original human before a grant on a connected callback, matching=%s", async matching => {
+  const w = world(), nova = await w.signIn(NOVA), companyId = "org_plg1aaaaaaaaaaaaaaaa";
+  const grant = vi.fn().mockResolvedValue("granted");
+  const legacy = vi.spyOn(w.companies, "unlockTrial");
+  Object.assign(w.companies, { publicAccess: { grant } });
+  const developerId = id64("https://github.com\0" + String(matching ? NOVA.githubUserId : MAX.githubUserId));
+  w.overrides.set("POST /v1/dev/access", () => respond(200, {
+    developerId, signInMethod: "github", companyRole: "owner", companyId, displayName: "Nova", administrator: false, projects: [], notices: [],
+  }));
+  vi.stubEnv("ROVARA_PUBLIC_GRANTS", "on");
+  try {
+    const { binder, state } = await w.connect(nova);
+    await w.callback({ installation_id: "77", setup_action: "install", state, code: CODES.connected }, { session: nova.cookie, binder });
+    if (matching) expect(grant).toHaveBeenCalledWith(companyId, NOVA.githubUserId, 77, expect.any(Date), "verified");
+    else expect(grant).not.toHaveBeenCalled();
+    expect(legacy).not.toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); }
 });

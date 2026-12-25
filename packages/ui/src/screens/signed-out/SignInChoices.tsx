@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { trackFunnel } from "../../funnel.js";
 import { useAppHost } from "../../host.js";
 import { Button } from "../../design/Button.js";
 
@@ -31,7 +32,7 @@ function ArrowRightIcon() {
  * (read through the host, never assumed); otherwise (nothing read yet, one method, an older host) there is the one plain Sign in button, which goes to Code's own
  * method page exactly as before. "Use a different workspace" appears only when this browser remembers a Slack workspace; it signs in without that hint.
  */
-export function SignInChoices({ returnPath, label = "Sign in" }: { returnPath: string; label?: string }) {
+export function SignInChoices({ returnPath, label = "Sign in", signup = false }: { returnPath: string; label?: string; signup?: boolean }) {
   const host = useAppHost();
   const [offer, setOffer] = useState<{ slack: boolean; github: boolean } | undefined>(undefined);
   const [remembered, setRemembered] = useState(() => host.lastWorkspace?.());
@@ -43,7 +44,16 @@ export function SignInChoices({ returnPath, label = "Sign in" }: { returnPath: s
   const both = offer?.slack === true && offer.github === true;
   return (
     <div className="rv-auth-actions">
-      {both ? (
+      {signup && offer?.github ? (
+        <div className="rv-signin-choices">
+          <Button variant="primary" data-testid="signed-out-sign-in-github" onClick={() => { trackFunnel("signup_started"); host.signIn(returnPath, { method: "github" }); }}>
+            <GitHubIcon />Sign in with GitHub
+          </Button>
+          {both && <Button data-testid="signed-out-sign-in" onClick={() => { trackFunnel("signup_started"); host.signIn(returnPath, { method: "slack" }); }}>
+            <SlackIcon />Sign in with Slack
+          </Button>}
+        </div>
+      ) : both ? (
         <div className="rv-signin-choices">
           <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => host.signIn(returnPath, { method: "slack" })}>
             <SlackIcon />Sign in with Slack
@@ -53,7 +63,7 @@ export function SignInChoices({ returnPath, label = "Sign in" }: { returnPath: s
           </Button>
         </div>
       ) : (
-        <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => host.signIn(returnPath)}>
+        <Button variant="primary" data-testid="signed-out-sign-in" onClick={() => { if (signup) trackFunnel("signup_started"); host.signIn(returnPath); }}>
           {label}<ArrowRightIcon />
         </Button>
       )}

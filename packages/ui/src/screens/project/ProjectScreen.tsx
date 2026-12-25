@@ -1,3 +1,4 @@
+import { trackFunnel } from "../../funnel.js";
 import { isQueuedTile } from "../session/QueuedTask.js";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Anchor, Button, Flex, Group, Paper, Stack, Tabs, Text, ThemeIcon, Title } from "@mantine/core";
@@ -200,6 +201,7 @@ function ProjectView({ sourcesTabOffered }: { sourcesTabOffered: boolean }) {
    </Tabs.Panel>
    {/* Setup (one-plan C.3): the capabilities first, then each repository's setup, then the wiki and sources it folds in. */}
    <Tabs.Panel value="setup" pt="md"><Stack gap="xl">
+    <Text size="sm">You can draft a task while setup runs. <Anchor c="var(--rv-text)" underline="always" href="/docs/quickstart#setup" target="_blank" rel="noopener noreferrer" onClick={() => trackFunnel("support_opened")}>Get help with setup</Anchor></Text>
     <Suspense fallback={<Skeleton label="Loading what Rovara can check" />}><Capabilities project={project} canEdit={data.you.canEditSettings} /></Suspense>
     <Suspense fallback={<Skeleton label="Loading the setup" />}>
      <EnvironmentTab project={project} canEdit={data.you.canEditSettings} canStartWork={data.you.canStartWork} latestSetup={latestSetup} />

@@ -175,7 +175,7 @@ export function TaskViewPage({ view, sessionId, visible, behind, onRefresh, now,
   <Box ref={tabsRef} style={{ scrollMarginTop: 16 }}>
    <Tabs label="Task details" value={tab} onValueChange={value => { setTab(value as Tab); }} items={[
     { value: "change", label: "Change", content: <ChangePanel view={view} sessionId={sessionId} onPicture={setPicture} /> },
-    { value: "proof", label: "Proof", content: <ProofPanel view={view} presser={presser} onWords={toWords} onPicture={setPicture} /> },
+    { value: "proof", label: "Proof", content: <ProofPanel sessionId={tab === "proof" && !behind ? sessionId : undefined} view={view} presser={presser} onWords={toWords} onPicture={setPicture} /> },
     { value: "plan", label: "Plan", content: tab === "plan" ? <PlanPanel taskId={view.id} /> : null },
     { value: "activity", label: "Activity", content: tab === "activity" ? <ActivityPanel sessionId={sessionId} visible={visible} version={view.version} repositories={view.prs.map(pr => pr.repo)} /> : null },
    ]} />

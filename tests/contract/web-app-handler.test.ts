@@ -96,8 +96,8 @@ describe("the app's style policy", () => {
 });
 
 describe("the addresses people type (auth phase 0, item 3)", () => {
- it("moves /, /login, /signin, /logout and /signout to the app's own pages, with a redirect that changes nothing", async () => {
-  for (const [from, to] of [["/", "/app"], ["/login", "/app/sign-in"], ["/signin", "/app/sign-in"], ["/logout", "/app/sign-out"], ["/signout", "/app/sign-out"]] as const) {
+ it("moves /login, /signin, /logout and /signout to the app's own pages, with a redirect that changes nothing", async () => {
+  for (const [from, to] of [["/login", "/app/sign-in"], ["/signin", "/app/sign-in"], ["/logout", "/app/sign-out"], ["/signout", "/app/sign-out"]] as const) {
    const response = await app()(event(from));
    expect(response.statusCode, from).toBe(302);expect(response.headers.location, from).toBe(to);expect(response.headers["cache-control"]).toBe("no-store");expect(response.headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");expect(response.body).toBe("");
   }

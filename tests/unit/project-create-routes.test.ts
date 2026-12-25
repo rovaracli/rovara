@@ -3,7 +3,7 @@
 // every refusal and for answers that don't read. The browser never names a company: the picker forwards only q, limit and after, and the create forwards only
 // the repositories and a name.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CodeClient, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
+import { CodeClient, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, type CloudRequest } from "../../packages/cloud-server/src/index.js";
 import { createCloudHandler } from "../support/browser-jar.js";
 import { PICKER_WORDS, REMEMBERED_BULK_MAX, REMEMBERED_CREATES_MAX, readCreateProjectsBody, readPickerQuery } from "../../packages/cloud-server/src/project-create-routes.js";
 import { SETUP_RUNS_AT_ONCE_PER_COMPANY, setupRunsToStart } from "../../packages/contracts/src/onboarding.js";
@@ -214,23 +214,23 @@ describe("answers Cloud does not trust", () => {
   const A = "org_aaaaaaaaaaaaaaaaaaaa";
   const PERSON = "a".repeat(64);
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  function stub(answer: (path: string) => Response) {
+  function stub(answer: (path: string) => Response, companyId = A, companies?: LocalCompanyStore) {
     const calls: string[] = [];
     const fetchImpl = (async (input: string | URL | Request) => {
       const url = new URL(input instanceof Request ? input.url : input);
       calls.push(url.pathname);
-      if (url.pathname === "/v1/dev/access") return json(200, { developerId: PERSON, displayName: "Ada", administrator: false, companyId: A, companyRole: "admin", projects: [], notices: [] });
+      if (url.pathname === "/v1/dev/access") return json(200, { developerId: PERSON, displayName: "Ada", administrator: false, companyId, companyRole: "admin", projects: [], notices: [] });
       return answer(url.pathname);
     }) as typeof fetch;
     const store = new LocalSessionStore(undefined, { environment: {} });
     const client = new CodeClient({ baseUrl: "https://code.example.test", clientId: "rovara-cloud", clientSecret: "secret", redirectUri: "http://127.0.0.1:8787/callback", scopes: "", fetch: fetchImpl });
-    const handler = createCloudHandler({ client, store, work: new LocalWorkSessionStore(), origin: "http://127.0.0.1:8787", org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: false, log: () => undefined });
+    const handler = createCloudHandler({ client, store, ...(companies ? { company: { store: companies } } : {}), work: new LocalWorkSessionStore(), origin: "http://127.0.0.1:8787", org: { orgId: "acme", name: "Acme", plan: "test" }, callbackPath: "/callback", secureCookies: false, log: () => undefined });
     const id = "cookie-stub";
     let signedIn = false;
     return {
       calls, store, id,
       send: async (method: string, target: string, body?: unknown) => {
-        if (!signedIn) await store.create(id, { accessToken: "t", refreshToken: "r", csrf: "csrf", signedInAt: "2026-11-17T00:00:00.000Z", access: { developerId: PERSON, displayName: "Ada", administrator: false, companyId: A, companyRole: "admin", projects: [], notices: [] } });
+        if (!signedIn) await store.create(id, { accessToken: "t", refreshToken: "r", csrf: "csrf", signedInAt: "2026-11-17T00:00:00.000Z", access: { developerId: PERSON, displayName: "Ada", administrator: false, companyId, companyRole: "admin", projects: [], notices: [] } });
         signedIn = true;
         const url = new URL(`/v1/web${target}`, "http://127.0.0.1:8787");
         const answer = (await handler({ method, path: url.pathname, query: url.searchParams, headers: { cookie: `rovara_cloud_session=${id}`, "x-rovara-csrf": "csrf" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }))!;
@@ -284,6 +284,22 @@ describe("answers Cloud does not trust", () => {
     expect((await page(Array.from({ length: 101 }, () => row)).send("GET", "/github/repository-choices")).status).toBe(503);
     const failing = stub(() => json(500, { error: { message: "boom arn:aws:s3:::x" } }));
     expect(await failing.send("GET", "/github/repository-choices")).toEqual({ status: 503, body: PICKER_WORDS.listUnavailable.body });
+  });
+
+  it("admits one funded repository and refuses bulk, automatic work and unknown funding", async () => {
+    const companies = new LocalCompanyStore();
+    let state = "pending";
+    Object.assign(companies, { publicAccess: { status: async () => state } });
+    const w = stub(() => json(200, { name: "made" }), "org_plg1aaaaaaaaaaaaaaaa", companies);
+    const send = (extra = {}) => w.send("POST", "/projects", { requestId: ID(88), repositories: ["a/one"], ...extra });
+    for (state of ["pending", "paused", "used", "byok", "capacity"]) expect((await send()).status).toBe(403);
+    state = "granted";
+    expect((await send({ wikiAuto: true })).status).toBe(400);
+    expect((await send({ repositories: ["a/one", "a/two"] })).status).toBe(400);
+    expect(w.calls).not.toContain("/v1/dev/client/projects");
+    expect((await send()).status).toBe(201);
+    expect((await send()).status).toBe(200);
+    expect(w.calls.filter(c => c === "/v1/dev/client/projects")).toHaveLength(1);
   });
 
   it("remembers at most the newest creations for replays", async () => {

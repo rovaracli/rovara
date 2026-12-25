@@ -2,6 +2,8 @@
 // (/v1/web/*, the browser's name for /v1/app/*) answered by the route table, and the plan approval page (/v1/app/approve/*, approve.ts).
 // Framework-neutral: a local HTTP server
 // and a Lambda both pass a CloudRequest and send back the CloudResponse.
+import { networkBucket } from "./public-access.js";
+import { bindJourney, identifyFunnel, observeRoute, withFunnel, type FunnelOptions } from "./funnel.js";
 import { renameInSessions } from "./rename.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { CloudAuditStore } from "./audit-log.js";
@@ -51,6 +53,8 @@ export interface CloudRequest {
 export interface CloudResponse { status: number; headers: Record<string, string>; body: string; cookies?: string[]; /** `body` is the base64 of the bytes (a picture); the servers send the decoded bytes. */ isBase64Encoded?: true }
 
 export interface CloudHandlerOptions {
+  funnel?: FunnelOptions;
+  publicSignupKey?: string;
   client: CodeClient;
   store: SessionStore;
   org: OrgView;
@@ -206,7 +210,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
   // Guided onboarding PR 2: Connect GitHub (github-connect.ts).
   // L4-GH: the person's own GitHub account link; its return comes through the same callback (the cookie's binding names the flow).
   const githubLink = createGithubLink({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies });
-  const github = createGithubConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, link: githubLink, ...(options.company === undefined ? {} : { companies: options.company.store }) });
+  const github = createGithubConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, link: githubLink, ...(options.company === undefined ? {} : { companies: options.company.store, allowanceMicros: options.company.rovaraAiAllowanceMicros }) });
   // Guided onboarding PR 11: Add to Slack, the channel picker, Connect Linear and the team pick (slack-connect.ts, linear-connect.ts).
   const slack = createSlackConnect({ client: options.client, store: options.store, now, log, secureCookies: options.secureCookies, origin: options.origin });
   // The person's own Linear account link and the admin's list of who linked (linear-link.ts); its return comes through the Connect Linear callback (the cookie's binding names the flow).
@@ -274,7 +278,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
       ...(method === "slack" || method === "github" ? { method } : {}),
       ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
     });
-    await options.store.putPending(state, { ...pending, ticket: ticket! });
+    await options.store.putPending(state, bindJourney({ ...pending, ticket: ticket! }));
     return toSignIn(request, url, state);
   }
 
@@ -364,7 +368,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         ...(method === "slack" || method === "github" ? { method } : {}), ...(slackTeam === undefined ? {} : { slackTeam }),
         ...(request.query.get("prompt") === "select_account" && request.query.getAll("prompt").length === 1 ? { prompt: "select_account" } : {}),
       });
-      await options.store.putPending(state, pending);
+      await options.store.putPending(state, bindJourney(pending));
       return toSignIn(request, url, state);
     }
     if (path === options.callbackPath && method === "GET" && identityLink.isReturn(request.query)) {
@@ -407,6 +411,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
           accessToken: signedIn.accessToken, ...(signedIn.refreshToken === undefined ? {} : { refreshToken: signedIn.refreshToken }),
           access: signedIn.access, csrf: randomBytes(32).toString("base64url"), signedInAt: now().toISOString(),
         });
+        identifyFunnel(signedIn.access, pending);
         log({ event: "cloud.signed_in", developerId: signedIn.access.developerId, projects: signedIn.access.projects.length });
         // Rovara-cloud#39: a name changed since this person's sessions were written (chosen in Code, or a provider's) reaches them now. Best effort.
         try {
@@ -489,6 +494,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     if (method !== "GET" && method !== "HEAD" && !sameText(request.headers["x-rovara-csrf"] ?? "", session.csrf)) {
       return json(403, { error: { code: "CSRF_INVALID", message: "Refresh the page and try again." } });
     }
+    identifyFunnel(session.access);
     const apiPath = path.slice("/v1/web".length);
     // DEC 285: after Code answered a write, no local record/projection/save failure
     // may say the action was refused. Keep this evidence for the final session save too.
@@ -572,6 +578,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
           try {
             answer = await afterForward(using, () => route.answer({
               method: route.method,
+              ...(apiPath === "/companies" ? { network: networkBucket(request.headers["x-rovara-viewer-ip"], options.publicSignupKey) } : {}),
               ...(serverReadDeadline === undefined ? {} : { serverReadDeadline }),
               client: options.client, session: using, params: match.slice(1).map((part) => decodeURIComponent(part)), query: request.query, body, org: options.org, now,
               // Cloud's sessions as the person's company sees them, by the company Code named in its latest access check for this sign-in (kept
@@ -605,6 +612,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
         }
         // A file (an evidence picture): fixed headers the route chose, never Code's own, and never JSON.
         if (answer.file !== undefined) return { status: answer.status, headers: { "cache-control": "no-store", ...answer.file.headers, "content-type": answer.file.contentType }, body: Buffer.from(answer.file.bytes).toString("base64"), isBase64Encoded: true };
+        observeRoute(method, apiPath, body, answer);
         return json(answer.status, answer.body, answer.headers);
       } catch (error) {
         // A final session-save error is after the same write boundary.
@@ -614,6 +622,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
           options.client.forgetAccess(session);
           return signInAgain();
         }
+        if (error instanceof CodeError) observeRoute(method, apiPath, body, { status: error.status, body: {} });
         // Code's own refusal (403, 404, 409 …) reaches the app as Code worded it.
         if (error instanceof CodeError) return json(error.status, error.body ?? { error: { code: "RUNTIME_UNAVAILABLE", message: "Rovara Code didn't answer." } });
         throw error;
@@ -623,7 +632,7 @@ export function createCloudHandler(options: CloudHandlerOptions): (request: Clou
     return json(501, { error: { code: "NOT_ON_CODE_YET", message: `/v1/app${apiPath} isn't connected to Rovara Code yet.` } });
   };
   return async (request) => {
-    const answer = await dispatch(request);
+    const answer = await withFunnel(options.funnel, request, appOrigin, options.secureCookies, now().getTime(), () => dispatch(request));
     // SIGNIN-BIND: the sign-in's cookie is spent by the callback it matched (and only then: a request that didn't match leaves another sign-in's cookie alone).
     if (answer === undefined || request.method !== "GET" || request.path !== options.callbackPath) return answer;
     const state = request.query.get("state") ?? "";

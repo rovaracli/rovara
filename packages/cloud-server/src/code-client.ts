@@ -58,6 +58,7 @@ export interface CodeAccess {
   /** L4-SIGNIN: the Slack workspace id of this person's own Slack sign-in (Code's record), for the browser's "last workspace" hint. Absent on a sign-in that was not Slack's, or an older Code. */
   slackTeamId?: string;
   /** AUTH-P1 (Code API 1.42): how THIS sign-in signed in, the verified email of the identity that did, and (a Slack sign-in) its workspace's name, for the "Signed in as" strip. All optional: an older Code leaves them out. */
+  githubSignup?: boolean;
   signInMethod?: "slack" | "github" | "oidc";
   signInEmail?: string;
   slackTeamName?: string;
@@ -179,6 +180,8 @@ export class SignInEnded extends Error {
 }
 
 export interface PendingSignIn {
+  /** Optional consented journey digest, kept inside the sealed pending record only. */
+  funnelJourney?: string;
   verifier: string;
   returnTo: string;
   at: number;

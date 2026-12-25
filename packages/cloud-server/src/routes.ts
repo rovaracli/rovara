@@ -83,6 +83,7 @@ import { peopleConfirmAddress } from "./people-confirm.js";
 export interface OrgView { orgId: string; name: string; plan: string }
 
 export interface RouteContext {
+  network?: string | undefined;
   /** The route's method. Only a GET (a page read) may use Code's access answer kept for a short while; any other, or none, asks Code live (`accessOptionsFor`). */
   method?: Route["method"];
   client: CodeClient;

@@ -15,7 +15,7 @@ export const GITHUB_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
  unavailable: "GitHub could not be connected just now. Start again from Rovara.",
  not_available: "Connecting GitHub isn't available yet.",
 });
-export const TRIAL_USED = "This GitHub account already started a free trial for another organization. Connect a different GitHub account, or ask us about a plan.";
+export const TRIAL_USED = "This GitHub account already started a free trial for another organization. Return to that workspace or choose your own AI source.";
 const ROW_STATES = { this_company: "It's already connected to this company.", another_company: "It's connected to a different Rovara company.", suspended: "It's suspended on GitHub." } as const;
 
 function Retry({message}:{message:string}){

@@ -13,6 +13,8 @@ docs/*
 !docs/safe-action.md
 !docs/gateway-client.md
 !docs/contracts-from-code.md
+!docs/public-entry-and-funnel.md
+!docs/public-access.md
 !docs/rovara-ai-stop.md
 !docs/rovara-ai-allowance.md
 !docs/spend-limits.md

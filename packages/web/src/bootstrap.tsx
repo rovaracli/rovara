@@ -4,7 +4,7 @@ import { createBrowserRouter } from "react-router";
 import { setNonce } from "get-nonce";
 import { configureZodForCsp } from "@agentx/contracts/web";
 import { App, PageError, ThemeProvider, type AppRouterFactory } from "@agentx/ui";
-import { createBrowserHost } from "./browser-host.js";
+import { createBrowserHost, payloadHash, PAYLOAD_HASH_HEADER } from "./browser-host.js";
 type WebWindow = Window & Pick<typeof globalThis, "URL" | "WebSocket">;
 const createRouter: AppRouterFactory = routes => createBrowserRouter(routes);
 function WebRoot({ win }: { win: WebWindow }) {
@@ -14,6 +14,18 @@ function WebRoot({ win }: { win: WebWindow }) {
 }
 export function mountWebApp(win: WebWindow) {
  configureZodForCsp();
+ win.document.addEventListener("rovara:journey", event => {
+  const signal: unknown = (event as CustomEvent<unknown>).detail;
+  if (typeof signal !== "string" || !["signup_started", "github_connect_started", "repo_selected", "support_opened"].includes(signal)) return;
+  try {
+   if (win.document.cookie.split("; ").includes("rovara_metrics=on")) {
+    const body = JSON.stringify({ event: signal, surface: "app" });
+    void payloadHash(body).then(async hash => {
+     if (hash) await win.fetch("/v1/funnel", { method: "POST", keepalive: true, credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json", [PAYLOAD_HASH_HEADER]: hash }, body });
+    }).catch(() => undefined);
+   }
+  } catch { /* Optional measurement cannot interrupt an action. */ }
+ });
  const root = win.document.getElementById("root");if (!root) throw new Error("App root missing");
  const nonce = win.document.querySelector<HTMLMetaElement>('meta[name="csp-nonce"]')?.content;
  if (!nonce) throw new Error("App nonce missing");setNonce(nonce);

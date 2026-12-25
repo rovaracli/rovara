@@ -93,3 +93,5 @@ export {
   AuditSealingNotConfigured, unconfiguredLockedStorage, unconfiguredTimestampSource,
   type AuditLockedStorage, type AuditTimestampSource, type LockedEvidenceV1, type LockedObjectWrite,
 } from "./audit-sealing-ports.js";
+
+export { DynamoFunnelStore, LocalFunnelStore, pilotRoster, type FunnelEvent } from "./funnel.js";

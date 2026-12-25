@@ -9,13 +9,14 @@ export function SignupScreen() {
       eyebrow="Rovara"
       footer={(
         <>
-          <p>A free trial starts when you connect GitHub.</p>
+          <p>Trial eligibility is checked when you connect GitHub.</p>
+          <p><a href="/docs/quickstart">Quickstart</a> · <a href="/pricing">Pricing</a> · <a href="/docs/quickstart#support">Get help</a></p>
           <p>Have an invite? Open the link you were sent.</p>
         </>
       )}
     >
-      <PageHeader title="Start with Rovara" description="Turn a useful way of working into something your team can use together." focusOnMount />
-      <SignInChoices returnPath="/app" label="Sign up or sign in" />
+      <PageHeader title="Start with Rovara" description="Sign in with GitHub first. You’ll choose which repository Rovara can access in the next step." focusOnMount />
+      <SignInChoices signup returnPath="/app" label="Sign up or sign in" />
     </AuthStage>
   );
 }

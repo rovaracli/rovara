@@ -27,6 +27,8 @@
 //     (company-store.ts unlockTrial, L2-8): the company's trial is unlocked and the GitHub account claimed in one write, so two companies
 //     racing for one GitHub account cannot both get a trial. The company that loses is still connected (Code bound the installation as the
 //     person before Cloud is told), is told only the fixed flag `trialUsed`, and gets no trial.
+import { identifyFunnel, recordFunnel } from "./funnel.js";
+import { isPublicCompany, PUBLIC_ALLOWANCE } from "./public-access.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { isCodeOutcomeUnknown, CodeError, SignInEnded, type CodeClient } from "./code-client.js";
 import { companyOf } from "./company-caller.js";
@@ -133,6 +135,7 @@ export interface GithubConnectDeps {
   log: (event: Record<string, unknown>) => void;
   /** Cloud's company data, for the trial rule. Absent: no trial is recorded (this Cloud has no company data). */
   companies?: CompanyStore;
+  allowanceMicros?: number | null | undefined;
   secureCookies: boolean;
   /** L4-GH: the person's own GitHub link (github-link.ts). Absent: a link return is refused (the install flow is unchanged). */
   link?: { finish(session: CodeSession, sessionCookie: string, query: { state: string; code: string | undefined; extra: boolean }): Promise<{ location: string }> };
@@ -223,11 +226,27 @@ export function createGithubConnect(deps: GithubConnectDeps) {
   }
 
   /** The trial rule on a connected answer: the first company to connect a GitHub account unlocks its trial; no other company does. Never fails the connection. */
-  async function applyTrial(session: CodeSession, result: GithubResult, githubUserId: number | undefined): Promise<GithubResult> {
+  async function applyTrial(session: CodeSession, result: GithubResult, githubUserId: number | undefined, installation: number | undefined): Promise<GithubResult> {
     if (result.status !== "connected" || githubUserId === undefined || deps.companies === undefined) return result;
     try {
-      const companyId = await liveCompany(session);
+      const access = await deps.client.access(session, { cache: false });
+      const companyId = companyOf(access)?.companyId;
       if (companyId === undefined) return result;
+      recordFunnel("github_connected", { company: companyId, outcome: "active" });
+      if (isPublicCompany(companyId)) {
+        const controls = deps.companies.publicAccess;
+        if (!controls || !installation || access.companyRole !== "owner" || process.env.ROVARA_PUBLIC_GRANTS !== "on" ||
+            (deps.allowanceMicros !== undefined && deps.allowanceMicros !== PUBLIC_ALLOWANCE)) return result;
+        const ownKeyOnly = companyId.startsWith("org_inv1") && (access.signInMethod === "oidc" || access.signInMethod === "slack");
+        if (!ownKeyOnly && (access.signInMethod !== "github" ||
+            createHash("sha256").update("https://github.com").update("\0").update(String(githubUserId)).digest("hex") !== access.developerId)) {
+          recordFunnel("trial_decided", { company: companyId, outcome: "mismatch" });
+          return result;
+        }
+        const outcome = await controls.grant(companyId, githubUserId, installation, deps.now(), ownKeyOnly ? "byok" : "verified");
+        recordFunnel("trial_decided", { company: companyId, outcome });
+        return outcome === "used" ? { ...result, trialUsed: true } : result;
+      }
       const unlock = await deps.companies.unlockTrial(githubUserId, companyId, deps.now().toISOString());
       if (unlock === "unlocked") deps.log({ event: "cloud.github_trial_unlocked", companyId, developerId: session.access.developerId });
       if (unlock !== "used") return result;
@@ -236,6 +255,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
     } catch (error) {
       if (isCodeOutcomeUnknown(error)) throw error;
       if (error instanceof SignInEnded) throw error;
+      recordFunnel("trial_decided", { outcome: "unknown" });
       deps.log({ event: "cloud.github_trial_check_failed", developerId: session.access.developerId });
       return result;
     }
@@ -326,6 +346,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       const id = installation === undefined ? undefined : Number(installation);
       if (id !== undefined && !Number.isSafeInteger(id)) return refuse("query");
 
+      identifyFunnel(session.access);
       let outcome: GithubResult;
       try {
         let answer: unknown;
@@ -345,15 +366,18 @@ export function createGithubConnect(deps: GithubConnectDeps) {
           if (isCodeOutcomeUnknown(error)) throw error;
           if (!(error instanceof CodeError)) throw error;
           const refused = claimOutcome(error.status);
+          recordFunnel("github_connect_result", { outcome: error.status === 403 ? "denied" : "unavailable" });
           deps.log({ event: "cloud.github_claim_refused", developerId: session.access.developerId, status: error.status });
           return { location: landing(refused), setCookie: clearCookie };
         }
         const checked = claimAnswer(answer, "claim");
         if (checked === undefined) {
+          recordFunnel("github_connect_result", { outcome: "unavailable" });
           deps.log({ event: "cloud.github_claim_unreadable", developerId: session.access.developerId });
           return { location: landing("unavailable"), setCookie: clearCookie };
         }
-        outcome = checked.result.status === "requested" ? { status: "requested", ...(binding.adminUrl === undefined ? {} : { adminUrl: binding.adminUrl }) } : await applyTrial(session, checked.result, checked.githubUserId);
+        outcome = checked.result.status === "requested" ? { status: "requested", ...(binding.adminUrl === undefined ? {} : { adminUrl: binding.adminUrl }) } : await applyTrial(session, checked.result, checked.githubUserId, checked.installationId);
+        if (outcome.status !== "connected") recordFunnel("github_connect_result", { outcome: outcome.status });
         deps.log({ event: "cloud.github_claimed", developerId: session.access.developerId, outcome: outcome.status, ...(checked.installationId === undefined ? {} : { installationId: checked.installationId }) });
       } catch (error) {
         if (!(error instanceof SignInEnded)) throw error;
@@ -403,7 +427,7 @@ export function createGithubConnect(deps: GithubConnectDeps) {
       }
       const checked = claimAnswer(answer, "choose");
       if (checked === undefined) return outcomeRefusal("unavailable");
-      const outcome = await applyTrial(session, checked.result, checked.githubUserId);
+      const outcome = await applyTrial(session, checked.result, checked.githubUserId, checked.installationId);
       deps.log({ event: "cloud.github_claimed", developerId: session.access.developerId, outcome: outcome.status, installationId: wanted });
       return { status: 200, body: view(outcome) };
     },

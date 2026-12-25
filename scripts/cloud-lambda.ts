@@ -15,9 +15,10 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { KMSClient } from "@aws-sdk/client-kms";
 import {
-  CodeClient, DynamoCloudAuditStore, DynamoCompanyStore, DynamoGatewayMeterReader, DynamoPresenceBoard, DynamoSessionStore, DynamoWorkSessionStore, EnvelopeSealer, KmsKeyService, cloudConfigReader, cloudDocumentClient, createCloudHandler, parseAiSourceKinds, parseRovaraAiExempt, rovaraAiAllowanceDefault,
+  CodeClient, DynamoFunnelStore, pilotRoster, DynamoCloudAuditStore, DynamoCompanyStore, DynamoGatewayMeterReader, DynamoPresenceBoard, DynamoSessionStore, DynamoWorkSessionStore, EnvelopeSealer, KmsKeyService, cloudConfigReader, cloudDocumentClient, createCloudHandler, parseAiSourceKinds, parseRovaraAiExempt, rovaraAiAllowanceDefault,
   type CloudRequest, type CloudResponse,
 } from "../packages/cloud-server/src/index.js";
+import { livePublicPolicy, publicPolicy } from "../packages/web/src/server/public-pages.js";
 import { createAppHandler, environmentOf } from "../packages/web/src/server/handler.js";
 import { credentialsFromEnvironment } from "@preplabsai/rovara-gateway-client/aws";
 import { awsKms, kmsFingerprinter } from "@preplabsai/rovara-gateway-client/aws-kms";
@@ -157,7 +158,13 @@ function build() {
   const productAi = productStore === undefined ? undefined : { store: productStore, issuer: `${required("ROVARA_CODE_URL")}/v1/auth`, ...(bedrock === undefined ? {} : { bedrock }), ...(peopleSpend === undefined ? {} : { stops: peopleSpend }),
     // L4-T4: Rovara's Vertex federation role (the gateway stack's VertexFederationRoleArn output), so the Vertex form's guide names Rovara's AWS account and role. Optional; unset: the guide shows placeholders. A name, not a secret.
     ...(process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === undefined || process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN === "" ? {} : { vertexFederationRoleArn: process.env.CLOUD_VERTEX_FEDERATION_ROLE_ARN }) };
-  const app = createAppHandler({ appDirectory: required("CLOUD_APP_DIRECTORY"), assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
+  const site = publicPolicy(process.env);
+  const appOptions = { appDirectory: required("CLOUD_APP_DIRECTORY"), assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" };
+  const app = createAppHandler(appOptions);
+  const publicPage = async (event: FunctionUrlEvent) => {
+    const policy = await livePublicPolicy(site, async () => company?.store.publicAccess.status(undefined, new Date()));
+    return createAppHandler({ ...appOptions, publicPolicy: policy })(event);
+  };
   // One Cloud handler per address and secret: a new pair (a rotated secret) gets a new client.
   let current: { key: string; handle: ReturnType<typeof createCloudHandler> } | undefined;
   const cloud = async () => {
@@ -171,6 +178,8 @@ function build() {
       current = {
         key,
         handle: createCloudHandler({
+          publicSignupKey: clientSecret,
+          ...(process.env.ROVARA_FUNNEL === "on" ? { funnel: { secret: clientSecret, store: new DynamoFunnelStore(db, table), pilots: pilotRoster(process.env.ROVARA_FUNNEL_PILOTS) } } : {}),
           client, store, work, presence, audit, origin, callbackPath: "/callback", secureCookies: true, ...(company === undefined ? {} : { company }), ...(productAi === undefined ? {} : { productAi }),
           org: { orgId: "rovara", name: process.env.CLOUD_ORG_NAME ?? "Rovara", plan: "cloud" },
         }),
@@ -178,13 +187,13 @@ function build() {
     }
     return current.handle;
   };
-  return { cloud, app };
+  return { cloud, app, publicPage };
 }
 
 export async function handler(event: FunctionUrlEvent): Promise<FunctionUrlResult> {
   built ??= build();
   const request = cloudRequest(event);
-  if (request.path === "/") return { statusCode: 302, headers: { location: "/app", "cache-control": "no-store" }, body: "" };
+  if (["/", "/pricing", "/docs/quickstart"].includes(request.path)) return built.publicPage(event);
   const answer = await (await built.cloud())(request);
   if (answer !== undefined) return functionUrlResult(answer);
   const page = await built.app({ rawPath: request.path, headers: request.headers, requestContext: { http: { method: request.method } } });

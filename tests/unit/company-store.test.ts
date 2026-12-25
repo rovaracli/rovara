@@ -609,14 +609,16 @@ describe.skipIf(!docker)("DynamoCompanyStore on DynamoDB Local", () => {
     }
   }, 60_000);
   afterAll(() => { if (container) execFileSync("docker", ["rm", "-f", container], { stdio: "ignore" }); });
-  const fresh = async () => {
+  const fresh = async (seed: Record<string, unknown>[] = []) => {
     const name = `companies-${String(tables++)}`;
     await client!.send(new CreateTableCommand({
       TableName: name, BillingMode: "PAY_PER_REQUEST",
       AttributeDefinitions: [{ AttributeName: COMPANY_TABLE.partitionKey, AttributeType: "S" }, { AttributeName: COMPANY_TABLE.sortKey, AttributeType: "S" }],
       KeySchema: [{ AttributeName: COMPANY_TABLE.partitionKey, KeyType: "HASH" }, { AttributeName: COMPANY_TABLE.sortKey, KeyType: "RANGE" }],
     }));
-    return new DynamoCompanyStore(cloudDocumentClient(client!), name);
+    const db = cloudDocumentClient(client!);
+    for (const Item of seed) await db.send(new PutCommand({ TableName: name, Item }));
+    return new DynamoCompanyStore(db, name);
   };
   // Each case gets its own table; the store is made lazily so `contract` can stay synchronous.
   const lazy = (): CompanyStore => {
@@ -624,4 +626,37 @@ describe.skipIf(!docker)("DynamoCompanyStore on DynamoDB Local", () => {
     return new Proxy({} as CompanyStore, { get: (_target, name) => async (...args: unknown[]) => { store ??= fresh(); const real = await store; return (real as never as Record<string, (...a: unknown[]) => unknown>)[name as string]!(...args); } });
   };
   contract("on DynamoDB Local", lazy);
+  it("commits the final public grant once across concurrent verified owners", async () => {
+    const store = await fresh([
+      { pk: "COMPANY#PUBLIC_POLICY", sk: "V1", version: 1, grants: true, runs: true },
+      { pk: "PUBLIC_GRANTS#V1", sk: "TOTAL", total: 39, lastDay: "2026-12-24", dailyCount: 19 },
+      { pk: "PUBLIC_GRANTS#V1", sk: "2026-12-24", total: 19 },
+    ]);
+    const now = new Date("2026-12-24T14:00:00Z");
+    const gate = store.publicAccess;
+    const a = "org_plg1aaaaaaaaaaaaaaaa", b = "org_inv1bbbbbbbbbbbbbbbb";
+    const [left, right] = await Promise.all([gate.grant(a, 123, 1, now, "verified"), gate.grant(b, 456, 2, now, "verified")]);
+    expect([left, right].sort()).toEqual(["capacity", "granted"]);
+    const winner = left === "granted" ? a : b, loser = winner === a ? b : a;
+    const human = winner === a ? 123 : 456;
+    expect(await gate.status(winner, now)).toBe("granted");
+    expect(await gate.status(loser, now)).toBe("capacity");
+    expect(await gate.grant(winner, human, 3, now, "verified")).toBe("held");
+    expect(await gate.grant(loser, human, 4, now, "verified")).toBe("used");
+    expect((await store.rovaraAiAllowance(winner))?.allowanceUsdMicros).toBe(50_000_000);
+    expect(await store.rovaraAiAllowance(loser)).toBeUndefined();
+    expect(await store.trial(loser)).toBeUndefined();
+    expect(await gate.status(undefined, new Date("2026-12-25T01:00:00Z"))).toBe("capacity");
+  });
+  it("persists the network challenge without counting retries twice", async () => {
+    const gate = (await fresh()).publicAccess;
+    const now = new Date("2026-12-24T14:00:00Z");
+    const attempt = (n: number, time = now) => gate.network("bucket", "user", String(n), time.toISOString(), now);
+    for (let i = 0; i < 10; i++) {
+      expect(await attempt(i)).toBe("ok");
+      expect(await attempt(i)).toBe("ok");
+    }
+    expect(await attempt(10)).toBe("challenge");
+    expect(await attempt(10, new Date(now.getTime() + 1000))).toBe("ok");
+  });
 });

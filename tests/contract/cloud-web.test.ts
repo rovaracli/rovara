@@ -100,6 +100,7 @@ describe("Rovara Cloud on CloudFront, Lambda and DynamoDB (Rovara-cloud#11)", ()
     const onTable = statements.filter((statement) => [statement.Action].flat().some((action) => action.startsWith("dynamodb:")) && JSON.stringify(statement.Resource).includes(`"${stateTable}"`));
     expect(onTable).toEqual([
       ...[
+        ["FUNNEL#", ["dynamodb:GetItem", "dynamodb:PutItem"]],
         ["SIGNIN#", ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]],
         ["PENDING#", ["dynamodb:PutItem", "dynamodb:DeleteItem"]],
         ["SESSION#", ["dynamodb:PutItem", "dynamodb:Query"]],
@@ -121,8 +122,8 @@ describe("Rovara Cloud on CloudFront, Lambda and DynamoDB (Rovara-cloud#11)", ()
   });
 
   it("names the same key prefixes the server's stores use (a new prefix in the stores needs its rights here)", () => {
-    const sources = ["packages/cloud-server/src/dynamo-stores.ts", "packages/cloud-server/src/session-table.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
-    const used = new Set([...sources.matchAll(/(?:\bpk:|":pk":)\s*`([A-Z]+#)/gu)].map((match) => match[1]!));
+    const sources = ["packages/cloud-server/src/funnel.ts", "packages/cloud-server/src/dynamo-stores.ts", "packages/cloud-server/src/session-table.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
+    const used = new Set([...sources.matchAll(/(?:\bpk:|":pk":)\s*[`"]([A-Z]+#)/gu)].map((match) => match[1]!));
     // STARTED# is the startedBy index's partition (gsi1pk), read through the index statement only.
     expect([...used].sort()).toEqual([...CLOUD_WEB_TABLE_ACCESS.map((each) => each.prefix), "STARTED#"].sort());
     expect(sources).toContain("gsi1pk: `STARTED#");

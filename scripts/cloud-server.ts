@@ -21,9 +21,10 @@ import { SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import {
-  CodeClient, DynamoCloudAuditStore, DynamoSessionStore, EnvelopeSealer, KmsKeyService, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, cloudDocumentClient, createCloudHandler,
+  LocalFunnelStore, CodeClient, DynamoCloudAuditStore, DynamoSessionStore, EnvelopeSealer, KmsKeyService, LocalCloudAuditStore, LocalCompanyStore, LocalSessionStore, LocalWorkSessionStore, cloudDocumentClient, createCloudHandler,
   isDeployedEnvironment, secretsManagerSecret, type CloudAuditStore, type CodeSession, type SecretReader, type SessionStore,
 } from "../packages/cloud-server/src/index.js";
+import { publicPolicy } from "../packages/web/src/server/public-pages.js";
 import { createAppHandler, environmentOf } from "../packages/web/src/server/handler.js";
 
 function required(name: string): string {
@@ -84,6 +85,7 @@ if (deployed && process.env.CLOUD_LEGACY_SESSIONS_FILE) {
 }
 
 const cloud = createCloudHandler({
+  ...(process.env.ROVARA_FUNNEL === "on" && typeof clientSecret === "string" ? { funnel: { secret: clientSecret, store: new LocalFunnelStore(), cohort: "synthetic" } } : {}),
   client, store, audit,
   org: { orgId: "rovara", name: process.env.CLOUD_ORG_NAME ?? "Rovara", plan: "local" },
   callbackPath: "/callback", secureCookies: secure,
@@ -93,7 +95,7 @@ const cloud = createCloudHandler({
   ...(process.env.CLOUD_COMPANY_DATA === "memory" ? { company: { store: new LocalCompanyStore() } } : {}),
 });
 const appDirectory = process.env.CLOUD_APP_DIRECTORY ?? join(resolve(process.cwd(), "packages/web/dist"), "app");
-const app = createAppHandler({ appDirectory, assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
+const app = createAppHandler({ publicPolicy: publicPolicy(process.env), appDirectory, assetOrigin: "", environment: environmentOf(process.env), realtimeHttpHost: "", realtimeWsHost: "" });
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -104,10 +106,6 @@ async function readBody(req: IncomingMessage): Promise<string> {
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url ?? "/", origin);
   const method = req.method ?? "GET";
-  if (url.pathname === "/") {
-    res.writeHead(302, { location: "/app" }).end();
-    return;
-  }
   const headers = Object.fromEntries(Object.entries(req.headers).map(([name, value]) => [name.toLowerCase(), Array.isArray(value) ? value.join(", ") : value]));
   const answer = await cloud({ method, path: url.pathname, query: url.searchParams, headers, ...((method === "GET" && !/^\/v1\/web\/task-start-requests(?:\/|$)/u.test(url.pathname)) || method === "HEAD" ? {} : { body: await readBody(req) }) });
   if (answer !== undefined) {
