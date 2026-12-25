@@ -33,7 +33,7 @@ const unset = (names: readonly string[]) => names.map((name) => `-u ${name}`).jo
 const CLEARED_FOR_CODE = unset(["FAKE_CODE_PERSON", "ROVARA_CLIENT_ID", "HOST"]);
 const CLOUD_SETTINGS = ["CLOUD_ORIGIN", "CLOUD_ORG_NAME", "CLOUD_APP_DIRECTORY", "CLOUD_SESSIONS_FILE", "CLOUD_WORK_SESSIONS_FILE", "PROTOTYPE_SESSIONS_FILE", "ROVARA_CLIENT_ID", "ROVARA_CLIENT_SECRET_FILE", "ROVARA_SCOPES", "HOST"] as const;
 const CLEARED_FOR_CLOUD = unset([...CLOUD_SETTINGS, "ROVARA_PUBLIC_SIGNUP", "ROVARA_PUBLIC_GRANTS", "ROVARA_SUPPORT_EMAIL", "ROVARA_FUNNEL"]);
-// The public-signup-on server sets those four itself, so they are not cleared for it.
+// The public-signup-on server sets its own public switches, so those are not cleared for it.
 const CLEARED_FOR_PUBLIC_CLOUD = unset(CLOUD_SETTINGS);
 
 export default defineConfig({

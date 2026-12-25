@@ -1,6 +1,6 @@
 # Hosted entry and opt-in measurement
 
-Cloud serves `/`, `/pricing` and `/docs/quickstart` separately from the signed-in app. On Lambda, the one-time offer needs both public switches, the $50 default and a fresh available campaign status from the company table. Missing or exhausted capacity hides the amount. Configure `ROVARA_SUPPORT_EMAIL` only after testing delivery in both directions. No sample run or reviewed legal policy is supplied by this change.
+Cloud serves `/`, `/pricing` and `/docs/quickstart` separately from the signed-in app, and only while `ROVARA_PUBLIC_SIGNUP` is `on`. With it off (the default) `/` is the 302 to `/app` for every method, the other two addresses are not served, and the app's sign-up page, Start page, GitHub step, task box, Setup tab, Proof tab and allowance banner read as they did before this change. The switch reaches the app as one page fact (`rovara-public-entry`); a help link to the public pages is drawn only when `ROVARA_SUPPORT_EMAIL` is also set (`rovara-public-help`), and with no address no public page links to or says anything about support. On Lambda, the one-time offer needs both public switches, the $50 default and a fresh available campaign status from the company table. Missing or exhausted capacity hides the amount. Configure `ROVARA_SUPPORT_EMAIL` only after testing delivery in both directions. No sample run or reviewed legal policy is supplied by this change.
 
 ## Before enabling measurement
 
